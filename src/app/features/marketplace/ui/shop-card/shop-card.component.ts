@@ -1,14 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { RouterLink } from '@angular/router';
-
-import {
-  GenericBadge,
-  GenericButton,
-  GenericButtonStyle,
-  GenericIcon,
-  GenericItemIcon,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -35,11 +28,10 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     ItemArtComponent,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericIcon,
     GenericItemIcon,
     ItemIcon3dComponent,
-    RouterLink,
+    NgTemplateOutlet,
     TPipe,
   ],
   host: {
@@ -48,8 +40,25 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     '[class.is-off]': 'manage() && shop().view.paused',
   },
   template: `
+    <ng-template #typeBadge>
+      <div class="badges" [attr.data-tone]="shop().view.tone">
+        <generic-badge size="sm" appearance="soft" [tone]="shop().view.tone">
+          {{ shop().view.typeLabel }}
+        </generic-badge>
+      </div>
+    </ng-template>
+
     <article class="shop-card">
-      <div class="head">
+      @if (manage()) {
+        <!-- The professor's card puts type and status on a full-width row, where a long type
+             ("Potenciador de monedas") and the status still fit side by side. -->
+        <div class="tags">
+          <ng-container [ngTemplateOutlet]="typeBadge" />
+          <!-- The dot only repeats the label: the state is told in text. -->
+          <span [class]="'state ' + stateClass()">{{ shop().view.statusLabel }}</span>
+        </div>
+      }
+      <div class="head" [class.head-manage]="manage()">
         <span [class]="'icon-box tone-' + shop().view.tone">
           @if (art3d) {
             <app-item-icon-3d
@@ -57,6 +66,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
               [tier]="shop().view.tier"
               [variant]="shop().view.variant"
               [size]="40"
+              [animated]="true"
             />
           } @else {
             <app-item-art
@@ -68,29 +78,10 @@ import { ItemArtComponent } from '../item-art/item-art.component';
           }
         </span>
         <div class="head-text">
-          <div class="badges">
-            <generic-badge size="sm" appearance="soft" [tone]="shop().view.tone">
-              {{ shop().view.typeLabel }}
-            </generic-badge>
-            @if (manage()) {
-              <generic-badge
-                size="sm"
-                appearance="outline"
-                [tone]="shop().view.state === 'ACTIVE' ? 'success' : 'neutral'"
-              >
-                {{ shop().view.statusLabel }}
-              </generic-badge>
-            }
-          </div>
-          <!-- A blocked offer's name leads to its detail page, which explains why it cannot be
-               bought; the card click is inert then, so the link never competes with buying. -->
-          <h3 class="name" [title]="shop().view.name">
-            @if (blocked() && detailLink(); as link) {
-              <a genericButton variant="link" [routerLink]="link">{{ shop().view.name }}</a>
-            } @else {
-              {{ shop().view.name }}
-            }
-          </h3>
+          @if (!manage()) {
+            <ng-container [ngTemplateOutlet]="typeBadge" />
+          }
+          <h3 class="name" [title]="shop().view.name">{{ shop().view.name }}</h3>
         </div>
       </div>
 
@@ -99,19 +90,20 @@ import { ItemArtComponent } from '../item-art/item-art.component';
       }
 
       <div class="notes">
-        @if (maxLivesReached()) {
-          <p>{{ 'marketplace.shop.maxLivesReached' | t }}</p>
-        } @else if (livesRoom(); as count) {
-          <p>
-            {{
-              (count === 1
-                ? 'marketplace.shop.livesRoomNoticeOne'
-                : 'marketplace.shop.livesRoomNoticeMany'
-              ) | t: { count }
-            }}
-          </p>
-        }
-        @if (shop().lack > 0 && !shop().soldOut) {
+        @if (blockedReason() === 'maxLivesBlocked') {
+          @if (maxLivesReached()) {
+            <p>{{ 'marketplace.shop.maxLivesReached' | t }}</p>
+          } @else if (livesRoom(); as count) {
+            <p>
+              {{
+                (count === 1
+                  ? 'marketplace.shop.livesRoomNoticeOne'
+                  : 'marketplace.shop.livesRoomNoticeMany'
+                ) | t: { count }
+              }}
+            </p>
+          }
+        } @else if (blockedReason() === 'insufficientBalance') {
           <p class="lack">{{ lackText().verb }} {{ lackAmount() }} {{ lackText().unit }}</p>
         }
         @if (shop().view.stock.text) {
@@ -131,7 +123,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
         @if (shop().view.publicationExpiry) {
           <span class="expiry">
             <generic-icon name="calendar" [size]="14" />
-            {{ shop().view.publicationExpiry }}
+            {{ expiryText() }}
           </span>
         }
         <div class="cta">
@@ -170,31 +162,59 @@ export class ShopCardComponent {
   readonly maxLivesReached = input(false);
   /** Lives left to the maximum when this LIFE offer grants more, else `null`. */
   readonly livesRoom = input<number | null>(null);
-  /** Route of the offer's detail page, linked from the name while the offer is blocked. */
-  readonly detailLink = input<readonly (string | number)[] | null>(null);
   readonly buy = output();
 
   /**
-   * Why the offer cannot be bought, in the active language; empty when it can. Precedence: course
-   * closed, sold out, off sale, lives cap, coins missing.
+   * Single blocking reason by precedence: course closed, sold out, off sale, lives cap, coins
+   * missing. Only this blocking reason is shown in both the notes and the disabled CTA.
    */
+  protected readonly blockedReason = computed<
+    'courseClosed' | 'soldOut' | 'notAvailable' | 'maxLivesBlocked' | 'insufficientBalance' | null
+  >(() => {
+    const { soldOut, unavailable, lack } = this.shop();
+    if (this.courseClosed()) return 'courseClosed';
+    if (soldOut) return 'soldOut';
+    if (unavailable) return 'notAvailable';
+    if (this.maxLivesReached() || this.livesRoom() !== null) return 'maxLivesBlocked';
+    if (lack > 0) return 'insufficientBalance';
+    return null;
+  });
+
   protected readonly blockedLabel = computed(() => {
     this.i18n.lang();
-    const { soldOut, unavailable, lack } = this.shop();
-    const key = this.courseClosed()
-      ? 'courseClosed'
-      : soldOut
-        ? 'soldOut'
-        : unavailable
-          ? 'notAvailable'
-          : this.maxLivesReached() || this.livesRoom() !== null
-            ? 'maxLivesBlocked'
-            : lack > 0
-              ? 'insufficientBalance'
-              : null;
+    const key = this.blockedReason();
     return key ? this.i18n.t(`marketplace.shop.${key}`) : '';
   });
-  protected readonly blocked = computed(() => this.blockedLabel() !== '');
+  protected readonly blocked = computed(() => this.blockedReason() !== null);
+
+  /** Modifier of the status chip: an offer waiting for its quota is paused too. */
+  protected readonly stateClass = computed(() => {
+    const state = this.shop().view.state;
+    return state === 'ACTIVE'
+      ? 'state-active'
+      : state === 'EXPIRED'
+        ? 'state-expired'
+        : 'state-paused';
+  });
+
+  /**
+   * The deadline line. In manage mode it adds the days left in parentheses; the student's line is
+   * the plain deadline.
+   */
+  protected readonly expiryText = computed(() => {
+    this.i18n.lang();
+    const { publicationExpiry, publicationDaysLeft } = this.shop().view;
+    if (!publicationExpiry || !this.manage() || publicationDaysLeft == null) {
+      return publicationExpiry;
+    }
+    const days =
+      publicationDaysLeft === 0
+        ? this.i18n.t('marketplace.shop.daysLeftToday')
+        : publicationDaysLeft === 1
+          ? this.i18n.t('marketplace.shop.daysLeftOne')
+          : this.i18n.t('marketplace.shop.daysLeftMany', { count: publicationDaysLeft });
+    return `${publicationExpiry} (${days})`;
+  });
 
   protected readonly lackText = computed(() => {
     this.i18n.lang();

@@ -46,6 +46,7 @@ import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { CourseBudgetManagerComponent } from '../../../admin/slices/17-ai-consumption/pages/course-budget-manager/course-budget-manager.component';
 import { cohortStatusAndDates } from '../../../admin/slices/16-teacher-panel/data-access/teacher-panel.view';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   type CourseAiLeaveConfirmable,
   CourseAiUnsavedChangesRegistry,
@@ -77,6 +78,7 @@ import {
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import {
   canRetryCourseCredits,
+  isTransientCourseCreditsFailure,
   searchableCreditName,
   maintainCourseCreditPage,
   compareCreditDecimal,
@@ -90,7 +92,10 @@ import { CourseAiCreditCursorStore } from '../../data-access/course-ai-credit-cu
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { isParticipantActive } from '../../data-access/cohort-groups.models';
-import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
+import {
+  getParticipantDisplayName,
+  isParticipantInactive,
+} from '../../data-access/cohort-participant.models';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import {
@@ -203,7 +208,7 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     const cohort = this.facade.cohort();
     if (!cohort?.courseBaseName || cohort.id !== this.context.cohortId()) return '';
     const context = cohortStatusAndDates(cohort, this.i18n.locale(), this.i18n, this.format);
-    return `${cohort.courseBaseName} · ${context}`;
+    return `${cohortDisplayName(cohort)} · ${context}`;
   });
 
   // Course credits ---------------------------------------------------------------------------
@@ -345,9 +350,21 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
   private readonly rosterStudents = computed(() => {
     if (this.roster.error()) return [];
     return (this.roster.value()?.students ?? [])
-      .map(student => ({ id: student.userId, name: getParticipantDisplayName(student) }))
+      .map(student => ({
+        id: student.userId,
+        name: getParticipantDisplayName(student),
+        inactive: isParticipantInactive(student.status),
+      }))
       .filter(student => student.name !== '—');
   });
+  readonly inactiveStudents = computed(
+    () =>
+      new Set(
+        this.rosterStudents()
+          .filter(student => student.inactive)
+          .map(student => student.id),
+      ),
+  );
   readonly allocationStudents = computed(() =>
     this.roster.error()
       ? []
@@ -625,17 +642,30 @@ export class CohortAiCreditsPageComponent implements CourseAiLeaveConfirmable {
     });
   }
   /**
-   * Automatic refresh reads only the light course summary; the student scan follows only when
-   * the summary shows that something changed (see `refreshStudentsOnChange`). A failed background
-   * read says nothing: the figures on screen stay, and the next round tries again.
+   * Poll the summary for balance changes. A successful table read is refreshed only when the
+   * balance changes (see refreshStudentsOnChange). Transient table failures retry on the next poll.
    */
   refreshSummary(): void {
+    this.retryTransientStudents();
     if (
       this.context.query() &&
       !this.summary.isLoading() &&
       canRetryCourseCredits(this.summary.error())
     )
       this.summary.reload();
+  }
+  /** A failed table read can recover on the next poll even when the summary balance did not change. */
+  private retryTransientStudents(): void {
+    if (
+      !this.studentsCurrent() ||
+      this.cursor.studentsPage.isLoading() ||
+      this.cursor.studentsRefresh.isLoading()
+    )
+      return;
+    const failure = this.cursor.studentsRefresh.error() ?? this.cursor.studentsPage.error();
+    if (isTransientCourseCreditsFailure(failure)) {
+      this.cursor.retryStudents();
+    }
   }
   /** Retry only the roster, preserving the financial reads and the current draft. */
   retryRoster(): void {

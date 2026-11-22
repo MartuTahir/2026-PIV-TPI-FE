@@ -136,7 +136,7 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
 
         @if (benefit(); as b) {
           <div class="goal-benefit-box">
-            <app-market-benefit [benefit]="b" layout="card" />
+            <app-market-benefit [benefit]="b" layout="card" [showArt]="false" />
           </div>
         }
 
@@ -175,41 +175,23 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
           </span>
         </div>
 
-        <!-- Only the decisive action stays in view (publish a draft, cancel an open goal). -->
+        <!-- Only non-destructive primary actions stay in view; destructive ones live in the ⋮ menu. -->
         <div class="card-actions">
           @for (action of visibleActions(); track action) {
-            @switch (action) {
-              @case ('publish') {
-                <generic-button
-                  variant="primary"
-                  size="sm"
-                  [disabled]="busy()"
-                  (click)="request('publish', goal().goalId)"
-                >
-                  {{
-                    (running() === 'publish'
-                      ? 'marketplace.goals.manage.actions.publishing'
-                      : 'marketplace.goals.manage.actions.publish'
-                    ) | t
-                  }}
-                </generic-button>
-              }
-              @case ('cancel') {
-                <!-- ui-review: cancelling a goal cannot be undone and opens a confirmation first -->
-                <generic-button
-                  variant="danger"
-                  size="sm"
-                  [disabled]="busy()"
-                  (click)="request('cancel', goal().goalId)"
-                >
-                  {{
-                    (running() === 'cancel'
-                      ? 'marketplace.goals.manage.actions.cancelling'
-                      : 'marketplace.goals.manage.actions.cancel'
-                    ) | t
-                  }}
-                </generic-button>
-              }
+            @if (action === 'publish') {
+              <generic-button
+                variant="primary"
+                size="sm"
+                [disabled]="busy()"
+                (click)="request('publish', goal().goalId)"
+              >
+                {{
+                  (running() === 'publish'
+                    ? 'marketplace.goals.manage.actions.publishing'
+                    : 'marketplace.goals.manage.actions.publish'
+                  ) | t
+                }}
+              </generic-button>
             }
           }
         </div>
@@ -316,12 +298,12 @@ export class GoalCardComponent {
 
   readonly actions = computed(() => goalActionsFor(this.goal().status, this.readOnly()));
 
-  /** The decisive actions, kept as buttons: publishing a draft and cancelling an open goal. */
+  /** Only non-destructive primary actions stay as buttons (publishing a draft). */
   protected readonly visibleActions = computed(() =>
-    this.actions().filter(action => action === 'publish' || action === 'cancel'),
+    this.actions().filter(action => action === 'publish'),
   );
 
-  /** The rest, in the "more" menu: see, edit and, last and in red, discard a draft. */
+  /** The rest, in the "more" menu: see, edit and, last and in red, cancel or discard a draft. */
   readonly menuItems = computed((): GenericMenuItem[] => {
     this.i18n.lang();
     const items: GenericMenuItem[] = [];
@@ -334,6 +316,13 @@ export class GoalCardComponent {
     }
     if (actions.includes('edit')) {
       items.push({ id: 'edit', label: this.i18n.t('marketplace.goals.manage.actions.edit') });
+    }
+    if (actions.includes('cancel')) {
+      items.push({
+        id: 'cancel',
+        label: this.i18n.t('marketplace.goals.manage.actions.cancel'),
+        danger: true,
+      });
     }
     if (actions.includes('discardDraft')) {
       items.push({
@@ -349,6 +338,7 @@ export class GoalCardComponent {
     const id = this.goal().goalId;
     if (item.id === 'viewDetail') this.viewDetail.emit(id);
     else if (item.id === 'edit') this.edit.emit(id);
+    else if (item.id === 'cancel') this.request('cancel', id);
     else if (item.id === 'discardDraft') this.request('discard', id);
   }
 

@@ -25,6 +25,7 @@ import {
   CHEST_COINS_CREDIT_RELOADS_MS,
   CourseChestsStudentPageComponent,
 } from './course-chests-student-page.component';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 
 describe('CourseChestsStudentPageComponent', () => {
   let fixture: ComponentFixture<CourseChestsStudentPageComponent>;
@@ -148,6 +149,7 @@ describe('CourseChestsStudentPageComponent', () => {
 
     const mockHeaderData = {
       accountErrorOf: vi.fn().mockReturnValue(false),
+      accountLoadingOf: vi.fn().mockReturnValue(false),
       walletOf: vi.fn().mockImplementation(() => mockWallet()),
       accountOf: vi.fn().mockImplementation(() => mockLives),
       reloadAccount: reloadAccountSpy,
@@ -182,6 +184,8 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.pick': 'Elegir',
           'marketplace.chests.student.pickAria': 'Elegir cofre {{ name }}',
           'marketplace.chests.student.back': 'Volver a los cofres',
+          'common.actions.back': 'Volver',
+          'common.actions.backTo': 'Volver a {{ name }}',
           'marketplace.chests.student.prizesTitle': 'Qué puede tocar',
           'marketplace.chests.student.remainingInPeriod': '{{ remaining }} restantes',
           'marketplace.chests.student.openFor': 'Abrir por {{ price }} monedas',
@@ -194,7 +198,9 @@ describe('CourseChestsStudentPageComponent', () => {
             'Te tocó {{ name }}, pero no se pudo acreditar: ya tenés el máximo de vidas.',
           'marketplace.chests.student.spinning': 'Sorteando recompensa...',
           'marketplace.chests.student.announcementWon':
-            '¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.',
+            '¡Felicitaciones! ¡Obtuviste {{ name }}, de rareza {{ rarity }}!',
+          'marketplace.shop.insufficientBalance': 'Saldo insuficiente',
+          'marketplace.shop.blockedAria': '{{ name }}: {{ reason }}',
           'marketplace.chests.student.confirmedTitle': '¡Compra confirmada!',
           'marketplace.chests.student.confirmedPrizePending':
             '¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.',
@@ -868,6 +874,132 @@ describe('CourseChestsStudentPageComponent', () => {
 
       expect(reload.mock.calls.length).toBe(calls);
       expect(component.coinsCreditLate()).toBe(false);
+    });
+  });
+
+  describe('QA fixes (A25, R20, R21)', () => {
+    it('announces the chest reward in Rioplatense voseo (R20)', () => {
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(mockDrawnPrize);
+      fixture.detectChanges();
+
+      expect(component.announcement()).toContain('¡Obtuviste');
+      expect(component.announcement()).not.toContain('Has obtenido');
+    });
+
+    it('renders the back link without duplicating "Volver a" in aria-label (A25)', () => {
+      component.selectChest(mockChests[0]);
+      fixture.detectChanges();
+
+      const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+        'app-page app-back-link a',
+      );
+      expect(back?.textContent).toContain('Volver a los cofres');
+      expect(back?.getAttribute('aria-label')).toBeNull();
+    });
+
+    it('disables the open button synchronously on the first click before detectChanges (R21)', () => {
+      component.selectChest(mockChests[0]);
+      fixture.detectChanges();
+
+      const openButton = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+      ).find(btn => btn.textContent?.includes('Abrir por 100'))!;
+      expect(openButton.disabled).toBe(false);
+
+      openButton.click();
+
+      // Without calling fixture.detectChanges(), the button is already disabled on the DOM.
+      expect(openButton.disabled).toBe(true);
+    });
+  });
+
+  describe('background refresh', () => {
+    function pollingPage(): ComponentFixture<CourseChestsStudentPageComponent> {
+      const page = TestBed.createComponent(CourseChestsStudentPageComponent);
+      page.componentRef.setInput('courseId', 'course-1');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the chests again on every tick, and skips a tick while a read is running', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      const reloadChests = vi.mocked(reloadChestsSpy);
+      reloadChests.mockClear();
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
+
+      isLoadingSignal.set(true);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
+
+      isLoadingSignal.set(false);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).toHaveBeenCalledTimes(2);
+    });
+
+    it('never polls while a purchase, order tracking or roulette spin is in progress', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      const comp = page.componentInstance;
+      const reloadChests = vi.mocked(reloadChestsSpy);
+      reloadChests.mockClear();
+
+      // 1. While purchasing
+      comp.selectChest(mockChests[0]);
+      comp.openChest(mockChests[0]);
+      page.detectChanges();
+      expect(comp.purchasing()).toBe(true);
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).not.toHaveBeenCalled();
+
+      // 2. While tracking order & spinning
+      purchaseSubject.next({
+        orderId: 'ord-123',
+        status: 'ACCEPTED',
+        courseId: 'course-1',
+        sseStreamUrl: '/stream',
+        createdAt: new Date().toISOString(),
+      });
+      page.detectChanges();
+      expect(comp.tracking()).toBe(true);
+      expect(comp.spinning()).toBe(true);
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).not.toHaveBeenCalled();
+
+      // 3. Delivered prize, roulette still spinning
+      trackOrderSubject.next({
+        orderId: 'ord-123',
+        courseId: 'course-1',
+        offerId: 0,
+        status: 'CONFIRMED',
+        createdAt: new Date().toISOString(),
+        drawnPrize: mockDrawnPrize,
+      });
+      page.detectChanges();
+      expect(comp.tracking()).toBe(false);
+      expect(comp.spinning()).toBe(true);
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).not.toHaveBeenCalled();
+
+      // 4. Roulette finishes
+      comp.onRouletteStopped(mockDrawnPrize);
+      page.detectChanges();
+      expect(comp.spinning()).toBe(false);
+
+      reloadChests.mockClear();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
     });
   });
 });

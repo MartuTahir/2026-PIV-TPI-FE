@@ -247,7 +247,6 @@ function deleteCohortErrorKey(status: number): string {
           [initialEndDate]="current.endDate"
           [courseBaseName]="current.courseBaseName"
           [initialCourseBaseId]="current.courseBaseId"
-          [initialCasinoEnabled]="current.casinoEnabled === true"
           [courseBases]="subjects()"
           [courseBasesUnavailable]="!!subjectsResource.error()"
           [courseBasesLoading]="subjectsResource.isLoading()"
@@ -1116,7 +1115,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           // A toast, because the page is left right away: a callout here would never be seen.
           this.toast.success(
             this.i18n.t('courses.list.courseDeletedTitle'),
-            this.i18n.t('courses.list.draftDeactivated', { name: current.courseBaseName }),
+            this.i18n.t('courses.list.draftDeactivated', { name: cohortDisplayName(current) }),
           );
           void this.router.navigate(['/courses']);
         },

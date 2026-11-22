@@ -1,7 +1,5 @@
 import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
-import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import {
@@ -616,7 +614,6 @@ describe('CohortSettingsFormComponent', () => {
       'enrollment',
       'links',
       'streaks',
-      'gameRoom',
       'integrations',
       'danger',
     ]);
@@ -1057,124 +1054,6 @@ describe('CohortSettingsFormComponent', () => {
       });
 
       expect(component.summaries().enrollment).toContain('Inscripción: cerrada');
-    });
-  });
-  describe('game room', () => {
-    function renderWithCasino(initialCasinoEnabled: boolean): void {
-      fixture.componentRef.setInput('initialCasinoEnabled', initialCasinoEnabled);
-      render();
-    }
-
-    function warningModal(): HTMLElement | null {
-      return (fixture.nativeElement as HTMLElement).querySelector(
-        'generic-confirm-modal[data-modal="casino-warning"]',
-      );
-    }
-
-    it('asks for the 18+ warning when the game room is turned on', () => {
-      renderWithCasino(false);
-
-      component.setCasino(true);
-      fixture.detectChanges();
-
-      expect(component.casinoWarningOpen()).toBe(true);
-      expect(component.casinoEnabled()).toBe(true);
-      expect(warningModal()?.textContent).toContain(
-        'La sala de juegos es solo para personas mayores de 18 años.',
-      );
-    });
-
-    it('emits casinoEnabled after the warning is confirmed', () => {
-      renderWithCasino(false);
-
-      component.setCasino(true);
-      component.confirmCasino();
-      submit();
-
-      expect(component.casinoWarningOpen()).toBe(false);
-      expect(emitted).toEqual([{ casinoEnabled: true }]);
-    });
-
-    function warningModalInstance(): GenericConfirmModal {
-      return fixture.debugElement.query(
-        By.css('generic-confirm-modal[data-modal="casino-warning"]'),
-      ).componentInstance as GenericConfirmModal;
-    }
-
-    it('reverts the game room switch when the warning is dismissed without confirming', () => {
-      renderWithCasino(false);
-      component.setCasino(true);
-      fixture.detectChanges();
-
-      warningModalInstance().open.set(false);
-      fixture.detectChanges();
-
-      expect(component.casinoWarningOpen()).toBe(false);
-      expect(component.casinoEnabled()).toBe(false);
-      expect(component.hasChanges()).toBe(false);
-    });
-
-    it('keeps the game room on when the warning is confirmed from the dialog', () => {
-      renderWithCasino(false);
-      component.setCasino(true);
-      fixture.detectChanges();
-
-      warningModalInstance().confirm();
-      fixture.detectChanges();
-
-      expect(component.casinoWarningOpen()).toBe(false);
-      expect(component.casinoEnabled()).toBe(true);
-      expect(component.changes()).toEqual({ casinoEnabled: true });
-    });
-
-    it('reverts the game room switch when the warning is cancelled', () => {
-      renderWithCasino(false);
-
-      component.setCasino(true);
-      component.cancelCasino();
-
-      expect(component.casinoWarningOpen()).toBe(false);
-      expect(component.casinoEnabled()).toBe(false);
-      expect(component.hasChanges()).toBe(false);
-    });
-
-    it('turns the game room off without a warning', () => {
-      renderWithCasino(true);
-
-      component.setCasino(false);
-
-      expect(component.casinoWarningOpen()).toBe(false);
-      expect(component.changes()).toEqual({ casinoEnabled: false });
-      expect(component.sectionState('gameRoom')).toBe('modified');
-    });
-
-    it('does not send casinoEnabled when it did not change', () => {
-      renderWithCasino(true);
-
-      component.displayName.set('Comisión 2');
-
-      expect('casinoEnabled' in component.changes()).toBe(false);
-    });
-
-    it('restores the saved game room value when the changes are discarded', () => {
-      renderWithCasino(false);
-
-      component.setCasino(true);
-      component.confirmCasino();
-      component.discard();
-
-      expect(component.casinoEnabled()).toBe(false);
-      expect(component.hasChanges()).toBe(false);
-    });
-
-    it('does not change the game room while the form is locked', () => {
-      fixture.componentRef.setInput('initialCasinoEnabled', false);
-      render({ readOnly: true });
-
-      component.setCasino(true);
-
-      expect(component.casinoEnabled()).toBe(false);
-      expect(component.casinoWarningOpen()).toBe(false);
     });
   });
 });

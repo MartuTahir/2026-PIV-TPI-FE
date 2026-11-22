@@ -787,7 +787,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -2465,7 +2464,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -2490,7 +2488,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3191,7 +3188,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
       expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
@@ -3227,7 +3223,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3364,7 +3359,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3655,7 +3649,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
   });
@@ -3678,7 +3671,6 @@ describe('ComposeQuizPageComponent', () => {
         true,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3702,31 +3694,12 @@ describe('ComposeQuizPageComponent', () => {
       expect(field?.querySelector('generic-badge')).toBeNull();
     });
 
-    it('shows the correction by default and composes with it off when the switch is turned off', async () => {
+    it('has no correction switch: the challenge settings decide when the correction shows', async () => {
       await start();
       page.addItem(firstQuestion);
       fixture.detectChanges();
-      expect(page.showCorrection()).toBe(true);
 
-      const toggle = element.querySelector<HTMLInputElement>(
-        'app-quiz-score-footer .show-correction-field input[role="switch"]',
-      );
-      expect(toggle?.checked).toBe(true);
-      toggle?.click();
-      fixture.detectChanges();
-      page.save();
-
-      expect(compose).toHaveBeenCalledWith(
-        challengeId,
-        [{ itemVersionId: 10, order: 1, points: 100 }],
-        'CLASSIC',
-        'FREE',
-        'WALKWAY',
-        false,
-        courseCohortId,
-        undefined,
-        false,
-      );
+      expect(element.querySelector('app-quiz-score-footer .show-correction-field')).toBeNull();
     });
   });
 
@@ -3774,7 +3747,6 @@ describe('ComposeQuizPageComponent', () => {
         true,
         courseCohortId,
         [{ rule: 1, drawCount: 2 }],
-        true,
       );
     });
 
@@ -3896,7 +3868,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -4081,8 +4052,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(points()).toEqual(['6,00', '4,00']);
       expect(page.navigation()).toBe('FORWARD_ONLY');
       expect(page.randomOrder()).toBe(true);
-      // A saved quiz without the field (a backend older than the switch) keeps the correction on.
-      expect(page.showCorrection()).toBe(true);
       expect(element.textContent).toContain('Editar cuestionario');
       expect(element.textContent).toContain('¿Qué es un puerto?');
     });
@@ -4115,21 +4084,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(options).toEqual(expect.arrayContaining(['0,50', '3,33', '6,00']));
       expect(options).not.toContain('6,50');
       expect(options.at(-1)).toBe('6,00');
-    });
-
-    it('restores the correction switch of the saved quiz, on when it does not say', async () => {
-      loadForEdit.mockReturnValue(
-        of({
-          challengeId,
-          openAttempts: 0,
-          submittedAttempts: 0,
-          content: { ...savedQuiz, showCorrection: false },
-        }),
-      );
-
-      await startEditing();
-
-      expect(page.showCorrection()).toBe(false);
     });
 
     it('opens a quiz that already has attempts and says they keep their version', async () => {
@@ -4204,7 +4158,6 @@ describe('ComposeQuizPageComponent', () => {
           navigation: 'FORWARD_ONLY',
           levelKind: 'TOWER',
           shuffleQuestions: true,
-          showCorrection: true,
           gradeScale: 10,
           quizMode: 'WIZARD',
           courseCohortId,

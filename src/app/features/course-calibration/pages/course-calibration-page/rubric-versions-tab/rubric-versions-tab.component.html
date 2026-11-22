@@ -52,17 +52,6 @@
       <!-- ui-review: actions depend on each row's state; GenericTable.actions is the same for every row -->
       <ng-template genericTableCell="actions" let-row>
         <span class="row-actions">
-          <generic-button
-            variant="ghost"
-            size="sm"
-            [ariaLabel]="
-              'courses.calibration.rubric.openAria'
-                | t: { name: row['name'], version: row['version'] }
-            "
-            (click)="openVersion($any(row['id']))"
-          >
-            {{ 'courses.calibration.open' | t }}
-          </generic-button>
           @if (canWrite() && row['state'] === 'PUBLISHED') {
             <generic-button
               variant="ghost"

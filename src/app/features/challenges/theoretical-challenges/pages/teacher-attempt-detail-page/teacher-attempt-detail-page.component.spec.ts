@@ -967,12 +967,64 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
         http.match(() => true);
       });
 
-      it('offers none for a suggestion of the AI', async () => {
+      describe('while a suggestion is on its way', () => {
+        const onItsWay = (correctionId: string): QueueAnswer => {
+          const base = suggested(correctionId, 0);
+          return { ...base, suggestion: { ...base.suggestion!, status: 'REQUESTED' } };
+        };
+        const keyTermsButton = (): HTMLButtonElement | null =>
+          host().querySelector<HTMLButtonElement>('[data-key-terms-open] button');
+
+        it('shows the button waiting, reads the queue every 5 s and stops once it arrives', async () => {
+          vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+          try {
+            queueAnswers.set([onItsWay('c-1')]);
+            await open();
+            queueReload.mockClear();
+
+            expect(keyTermsButton()?.disabled).toBe(true);
+            expect(host().querySelector('[data-key-terms-open] ~ generic-spinner')).not.toBeNull();
+            vi.advanceTimersByTime(5_000);
+            expect(queueReload).toHaveBeenCalledTimes(1);
+
+            queueAnswers.set([withoutMaterial('c-1')]);
+            fixture.detectChanges();
+            vi.advanceTimersByTime(20_000);
+
+            expect(queueReload).toHaveBeenCalledTimes(1);
+            expect(keyTermsButton()?.disabled).toBe(false);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('stops reading after 3 minutes and lets the professor adjust the terms again', async () => {
+          vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+          try {
+            queueAnswers.set([onItsWay('c-1')]);
+            await open();
+            queueReload.mockClear();
+
+            vi.advanceTimersByTime(180_000);
+            fixture.detectChanges();
+            const calls = queueReload.mock.calls.length;
+            vi.advanceTimersByTime(60_000);
+
+            expect(queueReload.mock.calls.length).toBe(calls);
+            expect(keyTermsButton()?.disabled).toBe(false);
+            expect(host().querySelector('[data-key-terms-open] ~ generic-spinner')).toBeNull();
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+      });
+
+      it('offers them whatever the suggestion, also one of the AI', async () => {
         queueAnswers.set([suggested('c-1', 45)]);
         await open();
 
         expect(text()).toContain('Evaluación de la IA');
-        expect(hasButton('Ajustar términos clave')).toBe(false);
+        expect(hasButton('Ajustar términos clave')).toBe(true);
       });
 
       it('offers none for an answer that already has a grade', async () => {

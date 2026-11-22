@@ -24,32 +24,92 @@ describe('StudentAttemptService', () => {
     return TestBed.inject(StudentAttemptService);
   };
 
-  const attempt = (attemptId: string, title: string): unknown => ({
+  const attempt = (
+    attemptId: string,
+    title: string,
+    extra: { challengeId?: string; courseId?: string; attemptNumber?: number | null } = {},
+  ): unknown => ({
     title,
-    detail: { attemptId },
+    challengeId: extra.challengeId ?? 'ch-1',
+    courseId: extra.courseId ?? 'co-1',
+    detail: { attemptId, attemptNumber: extra.attemptNumber ?? null },
   });
 
-  describe('challengeTitle (HU101)', () => {
+  describe('challengeAttempts (HU101)', () => {
     it("reads the challenge's title from the engine's list of the student's theoretical attempts", async () => {
       const attempts = service();
       get.mockReturnValue(
         of({ content: [attempt('other', 'Otro'), attempt('a-1', 'Herencia en Java')] }),
       );
 
-      await expect(firstValueFrom(attempts.challengeTitle('a-1'))).resolves.toBe(
-        'Herencia en Java',
-      );
-      // Only the title: a failure leaves the page untitled, with no toast.
+      await expect(firstValueFrom(attempts.challengeAttempts('a-1'))).resolves.toMatchObject({
+        title: 'Herencia en Java',
+        challengeId: 'ch-1',
+        courseId: 'co-1',
+      });
+      // Only the heading and the arrows: a failure leaves them out, with no toast.
       const [url, options] = get.mock.calls[0] as [string, RequestOptions];
       expect(url).toBe('/engine-challenge/attempts/me?page=0&size=48&type=THEORETICAL');
       expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('lists the attempts of the same challenge and course in attempt order', async () => {
+      const attempts = service();
+      get.mockReturnValue(
+        of({
+          content: [
+            attempt('a-2', 'T', { attemptNumber: 2 }),
+            attempt('x-1', 'Otro', { challengeId: 'ch-2', attemptNumber: 1 }),
+            attempt('y-1', 'T', { courseId: 'co-2', attemptNumber: 1 }),
+            attempt('a-1', 'T', { attemptNumber: 1 }),
+          ],
+        }),
+      );
+
+      const info = await firstValueFrom(attempts.challengeAttempts('a-2'));
+
+      expect(info?.attempts).toEqual([
+        { attemptId: 'a-1', attemptNumber: 1 },
+        { attemptId: 'a-2', attemptNumber: 2 },
+      ]);
     });
 
     it('gives null when the engine does not list the attempt', async () => {
       const attempts = service();
       get.mockReturnValue(of({ content: [attempt('other', 'Otro')] }));
 
-      await expect(firstValueFrom(attempts.challengeTitle('a-1'))).resolves.toBeNull();
+      await expect(firstValueFrom(attempts.challengeAttempts('a-1'))).resolves.toBeNull();
+    });
+  });
+
+  describe('challengeProgress', () => {
+    it('reads the attempts used and left of the challenge from the progress of the course', async () => {
+      const attempts = service();
+      get.mockReturnValue(
+        of({
+          page: 0,
+          totalPages: 1,
+          content: [
+            { challengeId: 'other', attemptsUsed: 5, attemptsLeft: 0 },
+            { challengeId: 'ch-1', attemptsUsed: '1', attemptsLeft: 2 },
+          ],
+        }),
+      );
+
+      await expect(firstValueFrom(attempts.challengeProgress('co-1', 'ch-1'))).resolves.toEqual({
+        attemptsUsed: 1,
+        attemptsLeft: 2,
+      });
+      const [url, options] = get.mock.calls[0] as [string, RequestOptions];
+      expect(url).toBe('/engine-challenge/courses/co-1/progress?page=0&size=48');
+      expect(options.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('gives null when the course has no row for the challenge', async () => {
+      const attempts = service();
+      get.mockReturnValue(of({ page: 0, totalPages: 1, content: [] }));
+
+      await expect(firstValueFrom(attempts.challengeProgress('co-1', 'ch-1'))).resolves.toBeNull();
     });
   });
 

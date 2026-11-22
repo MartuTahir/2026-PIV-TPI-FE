@@ -167,6 +167,14 @@ describe('ChestPublishManagePageComponent', () => {
       expect(target.at(-1)).toBe('chests');
     });
 
+    it('navigates to custom returnTo when provided', () => {
+      fixture.componentRef.setInput('returnTo', '');
+      fixture.detectChanges();
+      fixture.componentInstance.goBack();
+      const target = vi.mocked(router.navigate).mock.calls.at(-1)?.[0] as unknown[];
+      expect(target.at(-1)).toBe('market');
+    });
+
     it('publishes a new chest in two calls', () => {
       editor().submitted.emit(event('publish'));
 
@@ -193,6 +201,26 @@ describe('ChestPublishManagePageComponent', () => {
       expect(chestService.create).toHaveBeenCalledTimes(1);
       expect(chestService.publish).toHaveBeenCalledTimes(2);
       expect(router.navigate).toHaveBeenCalled();
+    });
+  });
+
+  describe('unsaved changes (R10)', () => {
+    it('leaves without asking while untouched and asks when dirty', () => {
+      const page = fixture.componentInstance;
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(true);
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
+
+      editorOf().patch({ name: 'Cofre a medias' });
+      fixture.detectChanges();
+
+      expect(page.canLeave('/courses/C1/market/chests')).toBe(false);
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).not.toBeNull();
+      expect(host().textContent).toContain('Tenés cambios sin guardar');
+
+      page.leave.stay();
+      fixture.detectChanges();
+      expect(host().querySelector('generic-confirm-modal')).toBeNull();
     });
   });
 });

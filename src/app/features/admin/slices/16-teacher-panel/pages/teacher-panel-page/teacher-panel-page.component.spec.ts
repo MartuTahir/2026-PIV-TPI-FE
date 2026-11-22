@@ -67,12 +67,17 @@ const COHORT_URL = '/api/course/course-cohorts/';
 const isCohortRead = (url: string): boolean =>
   url.startsWith(COHORT_URL) && !url.startsWith(MY_COURSES_URL);
 
+/**
+ * A cohort as `/me` lists it, with its `settings` (empty: no own name). A cohort listed without them
+ * is read by id by the course catalog to name it, which these tests do not exercise.
+ */
 const cohort = (overrides: Partial<MyCohortSummary> = {}): MyCohortSummary => ({
   id: 'CURS-1',
   courseBaseName: 'Programación IV',
   status: 'ACTIVE',
   startDate: '2026-08-03',
   endDate: '2026-11-27',
+  settings: {},
   ...overrides,
 });
 

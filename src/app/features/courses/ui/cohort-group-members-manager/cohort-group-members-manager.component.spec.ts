@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { GenericPagination } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -91,6 +93,16 @@ describe('CohortGroupMembersManagerComponent', () => {
       press('Página siguiente');
 
       expect(picked).toEqual([1]);
+    });
+
+    it('emits the new page size when pageSizeChange fires', () => {
+      const picked: number[] = [];
+      component.pageSizeChange.subscribe(size => picked.push(size));
+
+      const pagination = fixture.debugElement.query(By.directive(GenericPagination));
+      expect(pagination).not.toBeNull();
+      pagination.triggerEventHandler('pageSizeChange', 20);
+      expect(picked).toEqual([20]);
     });
 
     it('disables the pager while a membership change is in flight', () => {

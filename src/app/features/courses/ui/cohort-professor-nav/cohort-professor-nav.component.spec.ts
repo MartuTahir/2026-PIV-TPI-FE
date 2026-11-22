@@ -1,8 +1,10 @@
+import { vi } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { FakeResizeObserver } from '../../../../core/testing/fake-resize-observer';
 import { CohortProfessorNavComponent } from './cohort-professor-nav.component';
 
 @Component({ standalone: true, template: '' })
@@ -321,24 +323,26 @@ describe('CohortProfessorNavComponent', () => {
     expect(el.textContent).toContain('Panel docente');
   });
 
-  it('offers the review queue tab only with the evidence capability, right after Grades', () => {
+  it('offers the Entregas tab only with the authoring capability, right after Grades', () => {
     const el = fixture.nativeElement as HTMLElement;
     const hrefs = (): (string | null)[] =>
       Array.from(el.querySelectorAll('a.nav-link')).map(link => link.getAttribute('href'));
 
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/review-queue');
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/submissions');
 
-    fixture.componentRef.setInput('canViewAttemptEvidence', true);
+    fixture.componentRef.setInput('canAuthorChallenges', true);
     fixture.detectChanges();
     const all = hrefs();
     expect(all[all.indexOf('/courses/test-cohort-123/grades') + 1]).toBe(
-      '/courses/test-cohort-123/review-queue',
+      '/courses/test-cohort-123/submissions',
     );
-    expect(el.textContent).toContain('Entregas a revisar');
+    expect(el.textContent).toContain('Entregas');
+    expect(el.textContent).not.toContain('Entregas a revisar');
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/review-queue');
 
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/review-queue');
+    expect(hrefs()).not.toContain('/courses/test-cohort-123/submissions');
   });
 
   it('never offers the teacher panel tab to a student', () => {
@@ -424,5 +428,122 @@ describe('CohortProfessorNavComponent', () => {
     );
     expect(link?.classList.contains('active')).toBe(true);
     expect(link?.getAttribute('aria-current')).toBe('page');
+  });
+});
+
+describe('CohortProfessorNavComponent scroll arrows', () => {
+  let fixture: ComponentFixture<CohortProfessorNavComponent>;
+  let host: HTMLElement;
+  let box: HTMLElement;
+  const scrollBy = vi.fn<(options: ScrollToOptions) => void>();
+  /** Layout jsdom does not compute: the bar shows 300px of 900px of tabs. */
+  const layout = { scrollLeft: 0, clientWidth: 300, scrollWidth: 900 };
+
+  const arrow = (label: string): HTMLButtonElement => {
+    const button = host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+    if (!button) throw new Error(`Missing arrow ${label}`);
+    return button;
+  };
+  const startArrow = (): HTMLButtonElement => arrow('Ver pestañas anteriores');
+  const endArrow = (): HTMLButtonElement => arrow('Ver más pestañas');
+  const controlsHidden = (): boolean =>
+    host.querySelector('.scroll-controls')?.classList.contains('scroll-controls-hidden') ?? false;
+
+  /** Moves the bar to `scrollLeft` and lets the component react as it would to a real scroll. */
+  const scrollTo = (scrollLeft: number): void => {
+    layout.scrollLeft = scrollLeft;
+    box.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    FakeResizeObserver.latest = undefined;
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    layout.scrollLeft = 0;
+    layout.clientWidth = 300;
+    layout.scrollWidth = 900;
+
+    await TestBed.configureTestingModule({
+      imports: [CohortProfessorNavComponent],
+      providers: [provideSpanishI18n(), provideRouter([])],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(CohortProfessorNavComponent);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    host = fixture.nativeElement as HTMLElement;
+    box = host.querySelector<HTMLElement>('.nav-container')!;
+    Object.defineProperties(box, {
+      scrollLeft: { configurable: true, get: () => layout.scrollLeft },
+      clientWidth: { configurable: true, get: () => layout.clientWidth },
+      scrollWidth: { configurable: true, get: () => layout.scrollWidth },
+    });
+    scrollBy.mockClear();
+    box.scrollBy = scrollBy as unknown as HTMLElement['scrollBy'];
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the arrows when the tabs overflow, with only "more tabs" enabled at the start', () => {
+    expect(controlsHidden()).toBe(false);
+    expect(startArrow().disabled).toBe(true);
+    expect(endArrow().disabled).toBe(false);
+  });
+
+  it('enables both arrows in the middle and only "previous tabs" at the end', () => {
+    scrollTo(300);
+    expect(startArrow().disabled).toBe(false);
+    expect(endArrow().disabled).toBe(false);
+
+    scrollTo(600);
+    expect(startArrow().disabled).toBe(false);
+    expect(endArrow().disabled).toBe(true);
+  });
+
+  it('keeps the row laid out but hidden when every tab fits', () => {
+    layout.scrollWidth = 300;
+    FakeResizeObserver.latest?.report();
+    fixture.detectChanges();
+
+    expect(controlsHidden()).toBe(true);
+    expect(host.querySelector('.scroll-controls')).not.toBeNull();
+  });
+
+  it('scrolls most of the visible width in the direction of the arrow', () => {
+    endArrow().click();
+    expect(scrollBy.mock.calls.at(-1)?.[0].left).toBe(240);
+
+    scrollTo(300);
+    startArrow().click();
+    expect(scrollBy.mock.calls.at(-1)?.[0].left).toBe(-240);
+  });
+
+  it('watches the tab list too, so longer labels show the arrows without a window resize', () => {
+    expect(FakeResizeObserver.latest?.observed).toEqual([box, box.querySelector('.nav-list')!]);
+
+    layout.scrollWidth = 300;
+    FakeResizeObserver.latest?.report();
+    fixture.detectChanges();
+    expect(controlsHidden()).toBe(true);
+
+    layout.scrollWidth = 900;
+    FakeResizeObserver.latest?.report();
+    fixture.detectChanges();
+    expect(controlsHidden()).toBe(false);
+  });
+
+  it('hands the focus to the other arrow when the focused one gets disabled', () => {
+    scrollTo(300);
+    endArrow().focus();
+
+    scrollTo(600);
+    expect(document.activeElement).toBe(startArrow());
+
+    scrollTo(0);
+    expect(document.activeElement).toBe(endArrow());
   });
 });

@@ -59,6 +59,18 @@
         />
       </div>
 
+      @if (type() === 'THEORETICAL') {
+        <div class="field">
+          <generic-select
+            [label]="'challengeCreate.rules.correctionReleaseLabel' | t"
+            [options]="correctionReleaseOptions()"
+            [value]="settings().correctionRelease ?? 'ON_PASS'"
+            [disabled]="disabled()"
+            (valueChange)="setCorrectionRelease($event)"
+          />
+        </div>
+      }
+
       @if (type() === 'PRACTICAL') {
         <div class="field">
           <generic-select
@@ -76,7 +88,7 @@
           [label]="'challengeNodeCreate.rulesStep.itemsLabel' | t"
           [options]="itemsOptions()"
           [value]="settings().itemsAllowed ? 'on' : 'off'"
-          [disabled]="disabled()"
+          [disabled]="disabled() || itemsLocked()"
           (valueChange)="setItemsAllowed($event)"
         />
       </div>
@@ -102,7 +114,7 @@
         <div class="field">
           <ng-content select="[rulesLives]" />
         </div>
-        @if (!noLives()) {
+        @if (retriesShown()) {
           <div class="field">
             <generic-select
               [label]="'challengeNodeCreate.rulesStep.retriesLabel' | t"

@@ -12,6 +12,8 @@ export interface StudentKeysSettings {
   readonly disabledReason: StudentKeysLockedReason | null;
   readonly updatedAt: string | null;
   readonly updatedBy: string | null;
+  /** Teachers may add providers and models to their course's catalog. */
+  readonly teachersCanAdd: boolean;
 }
 
 /** One provider of `GET /llm/admin/student-keys/providers`. */
@@ -53,6 +55,8 @@ export interface StudentKeysAdminModelsResponse {
 /** `PUT /llm/admin/student-keys/settings`. */
 export interface StudentKeysSettingsRequest {
   readonly enabled: boolean;
+  /** Absent = unchanged. */
+  readonly teachersCanAdd?: boolean;
 }
 
 /** `PUT /llm/admin/student-keys/providers/{provider}`. */
@@ -78,4 +82,38 @@ export interface StudentKeysModelsRequest {
 export interface StudentKeysCatalogRequest {
   readonly provider: 'chatgpt-codex';
   readonly modelId: string;
+}
+
+/** `GET /llm/admin/byok-providers`: the fixed list to pick from. */
+export interface StudentKeysKnownEntry {
+  readonly knownId: string;
+  readonly label: string;
+  readonly baseUrl: string;
+}
+
+/** A provider of the organization's catalog (no credential behind it). */
+export interface StudentKeysCatalogProviderEntry {
+  readonly id: string;
+  readonly provider: string;
+  readonly label: string;
+  readonly baseUrl: string;
+  readonly knownId: string | null;
+  readonly models: number;
+}
+
+/** `GET /llm/admin/byok-providers`. */
+export interface StudentKeysByokProvidersResponse {
+  readonly known: readonly StudentKeysKnownEntry[];
+  readonly providers: readonly StudentKeysCatalogProviderEntry[];
+}
+
+/** `POST /llm/admin/byok-providers`: a known provider, or one with its own OpenAI-compatible URL. */
+export type StudentKeysByokProviderRequest =
+  { readonly knownId: string } | { readonly label: string; readonly baseUrl: string };
+
+/** `POST /llm/admin/byok-models/catalog` for a provider of the catalog (not Codex). */
+export interface StudentKeysProviderModelRequest {
+  readonly provider: string;
+  readonly modelId: string;
+  readonly acceptRetention: boolean;
 }

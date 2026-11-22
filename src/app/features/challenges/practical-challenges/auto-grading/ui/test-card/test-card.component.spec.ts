@@ -466,6 +466,16 @@ describe('TestCardComponent', () => {
     expect(fullItems[0].disabled).toBe(true);
     expect(fullItems[0].label).toContain('100');
   });
+
+  it('shows the weight with its bar in the header of an open test, and not when collapsed', () => {
+    render();
+    expect(host.querySelector('[data-testid="card-weight"]')?.textContent).toContain('30');
+    expect(host.querySelector('.test-card-weight-bar')).not.toBeNull();
+
+    render({ card: { collapsed: true } });
+    expect(host.querySelector('[data-testid="card-weight"]')).toBeNull();
+    expect(host.querySelector('.test-card-weight-bar')).toBeNull();
+  });
 });
 
 describe('TestCardComponent when the language changes', () => {

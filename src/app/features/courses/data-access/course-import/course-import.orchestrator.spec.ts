@@ -332,7 +332,7 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
     return ok({ data: { id: path.split('/')[3] } });
   }
   if (request.method === 'PUT' && path.endsWith('/agent')) return ok({ enabled: true });
-  if (request.method === 'PUT' && path.endsWith('/evaluator-skills')) return ok([]);
+  if (request.method === 'PUT' && path.endsWith('/evaluator-skill-attachments')) return ok([]);
   return refused(404, { code: 'UNEXPECTED' });
 }
 
@@ -641,6 +641,7 @@ describe('CourseImportOrchestrator', () => {
       expect(statusOf(last, dependent)?.status).toBe('blocked');
     }
     expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`))).toBe(true);
     expect(last.phase).toBe('incomplete');
   });
 
@@ -783,11 +784,12 @@ describe('CourseImportOrchestrator', () => {
       errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
     });
     expect(statusOf(last, 'practical:p1')?.errorDetail).toBeUndefined();
-    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('blocked');
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`))).toBe(false);
     expect(last.phase).not.toBe('interrupted');
   });
 
-  it('keeps a practical challenge pending on a refusal and still places its node', () => {
+  it('keeps a practical pending on a refusal without creating an orphan roadmap node', () => {
     const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
     serve(request => {
       if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
@@ -796,11 +798,7 @@ describe('CourseImportOrchestrator', () => {
       return happyRoute(request);
     });
 
-    const roadmapNodeIndex = log.findIndex(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`));
-    const practicalIndex = log.findIndex(entry =>
-      entry.line.startsWith('POST /practical-challenge'),
-    );
-    expect(roadmapNodeIndex).toBeGreaterThan(practicalIndex);
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`))).toBe(false);
     expect(bodyOf(stepPath('practical:p1'))).toEqual({
       service: 'practical',
       status: 'PENDING',
@@ -812,7 +810,7 @@ describe('CourseImportOrchestrator', () => {
       status: 'pending',
       errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING',
     });
-    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('blocked');
     expect(last.phase).toBe('incomplete');
   });
 
@@ -1176,6 +1174,15 @@ describe('CourseImportOrchestrator', () => {
       const keys = buildExpectedSteps(FULL_DOC);
       expect(keys.indexOf('publish:d1')).toBe(keys.indexOf('roadmap-node:d1') + 1);
       expect(keys.indexOf('publish:p1')).toBe(keys.indexOf('roadmap-node:p1') + 1);
+    });
+
+    it('creates the pending roadmap node when the practical was completed in an earlier run', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumeRoute(['roadmap-node:p1', 'publish:p1']));
+
+      expect(statusOf(lastOf(states), 'practical:p1')?.status).toBe('done');
+      expect(statusOf(lastOf(states), 'roadmap-node:p1')?.status).toBe('done');
+      expect(log.some(entry => entry.line === `PUT ${stepPath('roadmap-node:p1')}`)).toBe(true);
     });
 
     it('leaves a practical the Motor never accepts PENDING after the deadline; its node stays on and waits', () => {
@@ -1610,6 +1617,22 @@ describe('CourseImportOrchestrator', () => {
           : happyRoute(request),
       );
       expect(statusOf(lastOf(states), 'publish:p1')?.provisioned).toBeUndefined();
+    });
+
+    it('does not create a roadmap node when practical provisioning fails', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges'
+          ? refused(422, { code: 'STACK_UNAVAILABLE' })
+          : happyRoute(request),
+      );
+
+      expect(
+        log.some(
+          entry => entry.line.includes('/roadmap/sections/') && entry.line.endsWith('/nodes'),
+        ),
+      ).toBe(false);
+      expect(statusOf(lastOf(states), 'roadmap-node:p1')?.status).toBe('blocked');
     });
 
     it('settles the publish step when the refused challenge is already published', () => {

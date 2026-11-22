@@ -56,6 +56,9 @@
             [(value)]="query"
             [disabled]="!editable() || allSelected()"
           />
+          @if (allSelected()) {
+            <p class="note">{{ t('searchAllSelected') }}</p>
+          }
         </div>
         @if (!allSelected()) {
           <div class="matches" role="group" [attr.aria-label]="t('search')">
@@ -174,7 +177,6 @@
   [message]="confirmation()"
   [confirmLabel]="t(saving() ? 'saving' : 'confirm')"
   [cancelLabel]="'courses.aiConsumption.cancel' | t"
-  [destructive]="true"
   [closeOnConfirm]="false"
   [confirmDisabled]="saving()"
   [cancelDisabled]="saving()"

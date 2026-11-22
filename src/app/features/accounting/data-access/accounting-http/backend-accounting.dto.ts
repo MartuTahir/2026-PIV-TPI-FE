@@ -112,7 +112,10 @@ export type BackendCoinMovementType =
   | 'COINS_REVERSAL'
   /** A professor of the cohort or an admin credited or debited coins by hand. */
   | 'MANUAL_GRANT_CREDIT'
-  | 'MANUAL_GRANT_DEBIT';
+  | 'MANUAL_GRANT_DEBIT'
+  // Legacy: casino feature removed; historical movements only.
+  | 'CASINO_BUY_IN_DEBIT'
+  | 'CASINO_PAYOUT_CREDIT';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {

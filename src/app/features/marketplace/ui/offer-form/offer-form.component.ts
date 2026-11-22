@@ -24,7 +24,7 @@ import {
   GenericCallout,
   GenericCheckbox,
   GenericDisclosure,
-  GenericDateTimeField,
+  GenericDateField,
   GenericIcon,
   GenericInput,
   GenericRadioGroup,
@@ -35,6 +35,7 @@ import {
   GenericStepper,
   GenericSwitch,
   GenericTextarea,
+  GenericTimeField,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -263,7 +264,8 @@ let nextLegendGroup = 0;
     GenericCallout,
     GenericCheckbox,
     GenericDisclosure,
-    GenericDateTimeField,
+    GenericDateField,
+    GenericTimeField,
     GenericIcon,
     FieldTipComponent,
     ItemIconPickerComponent,
@@ -317,13 +319,14 @@ let nextLegendGroup = 0;
                 <div class="tpi-form-grid">
                   <div class="name-field-row tpi-full">
                     <generic-input
+                      #nameInput
                       class="name-input"
                       [label]="'marketplace.offerForm.nameLabel' | t"
                       [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
                       [required]="true"
                       [maxlength]="maxNameLength"
                       [value]="customName()"
-                      (valueChange)="onFieldChange('customName', customName, $event)"
+                      (valueChange)="onNameChange($event)"
                       [error]="visibleError('customName', customNameRawError())"
                       [hint]="nameLimitNotice()"
                     />
@@ -445,7 +448,7 @@ let nextLegendGroup = 0;
                   >
                     {{ 'marketplace.offerForm.duration.checkFields' | t }}
                   </generic-callout>
-                } @else if (durationSubmitError()) {
+                } @else if (durationSubmitError() && !untilCleared()) {
                   <generic-callout
                     tone="danger"
                     [title]="'marketplace.offerForm.duration.reviewTitle' | t"
@@ -840,20 +843,44 @@ let nextLegendGroup = 0;
             <generic-checkbox
               [label]="'marketplace.offerForm.duration.enable' | t"
               [description]="'marketplace.offerForm.duration.enableHint' | t"
-              [checked]="publicationDuration() > 0"
+              [checked]="expiryOn()"
               [disabled]="durationDisabled()"
               (checkedChange)="toggleExpiry($event)"
             />
-            @if (publicationDuration() > 0) {
-              <generic-date-time-field
-                [label]="'marketplace.offerForm.duration.until' | t"
-                [hint]="'marketplace.offerForm.duration.untilHint' | t"
-                [min]="untilMin()"
-                [max]="untilMax()"
-                [disabled]="durationDisabled()"
-                [value]="publicationUntil()"
-                (valueChange)="onUntilChange($event)"
-              />
+            @if (expiryOn()) {
+              <fieldset class="until-fields">
+                <legend class="tpi-sr-only">
+                  {{ 'marketplace.offerForm.duration.until' | t }}
+                </legend>
+                <div class="until-row">
+                  <generic-date-field
+                    [label]="'marketplace.offerForm.duration.untilDate' | t"
+                    [min]="untilMin().slice(0, 10)"
+                    [max]="untilMax().slice(0, 10)"
+                    [disabled]="durationDisabled()"
+                    [error]="untilDateError()"
+                    [placeholder]="'common.dateField.placeholder' | t"
+                    [pickerLabel]="'common.dateField.picker' | t"
+                    [previousMonthLabel]="'common.dateField.previousMonth' | t"
+                    [nextMonthLabel]="'common.dateField.nextMonth' | t"
+                    [invalidLabel]="'common.dateField.invalid' | t"
+                    [outOfRangeLabel]="'common.dateField.outOfRange' | t"
+                    [locale]="i18n.locale()"
+                    [value]="untilDate()"
+                    (valueChange)="onUntilPartsChange($event, untilTime())"
+                  />
+                  <generic-time-field
+                    [label]="'marketplace.offerForm.duration.untilTime' | t"
+                    [disabled]="durationDisabled()"
+                    [error]="untilTimeError()"
+                    [hourLabel]="'marketplace.professor.auctions.form.hourLabel' | t"
+                    [minuteLabel]="'marketplace.professor.auctions.form.minuteLabel' | t"
+                    [value]="untilTime()"
+                    (valueChange)="onUntilPartsChange(untilDate(), $event)"
+                  />
+                </div>
+                <p class="note">{{ 'marketplace.offerForm.duration.untilHint' | t }}</p>
+              </fieldset>
             }
           </div>
           <!-- What the picked time means, first, and the cohort limit it has to fit in. -->
@@ -950,7 +977,7 @@ export class OfferFormComponent {
   }
 
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
-  private readonly i18n = inject(I18nPort);
+  protected readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
 
   readonly cohortEndDate = input<string | null>(null);
@@ -1171,6 +1198,8 @@ export class OfferFormComponent {
     computation: () => 'default',
   });
   readonly customName = signal('');
+  private readonly nameInput = viewChild<GenericInput>('nameInput');
+  private readonly nameInputHost = viewChild('nameInput', { read: ElementRef });
   /** Native cap on the name field, so typing and paste stop at the backend maximum. */
   protected readonly maxNameLength = MAX_NAME_LENGTH;
   protected readonly fieldLength = MARKET_FIELD_LENGTH;
@@ -1243,6 +1272,24 @@ export class OfferFormComponent {
     const total = this.publicationDuration();
     return total
       ? toLocalInput(new Date(this.publicationReference().getTime() + total * 60000))
+      : '';
+  });
+  /** The picker's halves: a cleared half stays empty on screen while the expiry is dropped. */
+  readonly untilDate = linkedSignal(() => this.publicationUntil().slice(0, 10));
+  readonly untilTime = linkedSignal(() => this.publicationUntil().slice(11, 16));
+  /** The expiry was switched on but its date or time is empty or already past: nothing valid to save. */
+  readonly untilCleared = signal(false);
+  private readonly untilPast = signal(false);
+  readonly expiryOn = computed(() => this.publicationDuration() > 0 || this.untilCleared());
+  protected readonly untilDateError = computed(() =>
+    this.durationSubmitError() && this.untilCleared() && !this.untilDate()
+      ? this.i18n.t('marketplace.offerForm.duration.untilRequired')
+      : '',
+  );
+  protected readonly untilTimeError = computed(() => {
+    if (this.untilPast()) return this.i18n.t('marketplace.offerForm.duration.untilPast');
+    return this.durationSubmitError() && this.untilCleared() && !this.untilTime()
+      ? this.i18n.t('marketplace.offerForm.duration.untilRequired')
       : '';
   });
   readonly untilMin = computed(() => toLocalInput(new Date(this.now().getTime() + 60000)));
@@ -2003,6 +2050,44 @@ export class OfferFormComponent {
     this.touchedFields.update(set => new Set(set).add(field));
   }
 
+  onNameChange(value: string): void {
+    this.touch('customName');
+    const capped =
+      value.length > MAX_NAME_LENGTH && !this.nameUnchanged()
+        ? value.slice(0, MAX_NAME_LENGTH)
+        : value;
+    this.customName.set(capped);
+    if (capped !== value) {
+      this.nameInput()?.value.set(capped);
+      const native = (
+        this.nameInputHost()?.nativeElement as HTMLElement | undefined
+      )?.querySelector<HTMLInputElement>('input');
+      if (native) native.value = capped;
+    }
+  }
+
+  /**
+   * One half of the expiry picker changed. An empty half, or a moment that is not at least a
+   * minute ahead, drops the expiry instead of keeping the previous one behind an empty field.
+   */
+  onUntilPartsChange(date: string, time: string): void {
+    this.untilDate.set(date);
+    this.untilTime.set(time);
+    const now = new Date();
+    const target = date && time ? new Date(`${date}T${time}`).getTime() : NaN;
+    const past = !Number.isNaN(target) && target < now.getTime() + 60000;
+    this.untilPast.set(past);
+    if (Number.isNaN(target) || past) {
+      this.clearUntil();
+      this.untilCleared.set(true);
+      this.untilDate.set(date);
+      this.untilTime.set(time);
+      return;
+    }
+    this.untilCleared.set(false);
+    this.onUntilChange(`${date}T${time}`);
+  }
+
   onFieldChange(field: string, target: WritableSignal<string>, value: string): void {
     this.touch(field);
     target.set(value);
@@ -2108,6 +2193,8 @@ export class OfferFormComponent {
 
   /** The checkbox gives the offer its own expiry, a week from now (or the cohort's limit), or drops it. */
   toggleExpiry(on: boolean): void {
+    this.untilCleared.set(false);
+    this.untilPast.set(false);
     if (!on) {
       this.clearUntil();
       return;
@@ -2421,7 +2508,11 @@ export class OfferFormComponent {
       return;
     }
     this.now.set(new Date());
-    if (this.remainingMinutes() < 1 || (!this.isExpired() && this.publicationDurationRawError())) {
+    if (
+      this.remainingMinutes() < 1 ||
+      (!this.isExpired() && this.publicationDurationRawError()) ||
+      this.untilCleared()
+    ) {
       this.durationSubmitError.set(true);
       this.revealAdvanced(['publicationDurationMinutes']);
       this.activate('pricing');

@@ -88,7 +88,7 @@ describe('GoalStudentCardComponent', () => {
     expect(link?.getAttribute('aria-label')).toContain('Sesión de práctica extra');
   });
 
-  it('renders market benefit component with item art in card layout', () => {
+  it('renders market benefit component with item art in card layout without duplicate art', () => {
     show({
       benefitType: 'ITEM',
       rewardItem: {
@@ -105,10 +105,11 @@ describe('GoalStudentCardComponent', () => {
     expect(host().querySelector('.benefit-box .name')?.textContent).toBe('Escudo Dorado');
     expect(host().querySelector('.benefit-box .summary')?.textContent).toContain('Cargas: 3');
     expect(host().querySelector('.art app-item-art')).toBeTruthy();
+    expect(host().querySelector('.benefit-box app-item-art')).toBeNull();
+    expect(host().querySelectorAll('app-item-art')).toHaveLength(1);
   });
 
-  it('renders market benefit component with external badge in row layout', () => {
-    fixture.componentRef.setInput('layout', 'row');
+  it('renders market benefit component with external badge without duplicate trophy in card layout', () => {
     show({
       benefitType: 'EXTERNAL',
       externalBenefit: { title: 'Punto adicional', description: 'Para el parcial' },
@@ -116,9 +117,9 @@ describe('GoalStudentCardComponent', () => {
 
     expect(host().querySelector('.benefit-box app-market-benefit')).toBeTruthy();
     expect(host().querySelector('.benefit-box .name')?.textContent).toBe('Punto adicional');
-    expect(host().querySelector('.benefit-box .badge-row')?.textContent).toContain(
-      'Beneficio externo',
-    );
+    expect(host().querySelector('.benefit-box generic-item-icon[kind="trophy"]')).toBeNull();
+    expect(host().querySelectorAll('generic-item-icon[kind="trophy"]')).toHaveLength(1);
+    expect(host().querySelector('.art generic-item-icon[kind="trophy"]')).toBeTruthy();
   });
 
   it('shows the reward of an item as one compact line in row layout: no second icon, no description', () => {
@@ -235,5 +236,16 @@ describe('GoalStudentCardComponent', () => {
       expect(text).toContain('Terminó antes del cierre');
       expect(text).not.toContain('Cerró el');
     });
+  });
+
+  it('shows "<1%" and a visible minimum bar when confirmed > 0 rounds to 0% (A18)', () => {
+    show({ confirmedAmount: 134, targetAmount: 676767, progressPercent: 0 });
+    const progress = host().querySelector('.progress')?.textContent ?? '';
+    expect(progress).toContain('<1%');
+    expect(progress).not.toContain('(0%)');
+
+    const bar = fixture.debugElement.query(By.directive(GenericProgress))
+      .componentInstance as GenericProgress;
+    expect(bar.value()).toBeGreaterThan(0);
   });
 });

@@ -1,7 +1,7 @@
 import { Location } from '@angular/common';
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { NavigationEnd, Router, provideRouter, type Event as RouterEvent } from '@angular/router';
 import { DECORATIVE_ICON_NAMES } from '@2026-p4-fe/ui';
 import { Observable, Subject, map, of, switchMap, throwError } from 'rxjs';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
+        provideRouter([]),
         provideRoadmapEditorTesting(),
         {
           provide: ChallengesService,
@@ -2639,6 +2640,163 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(failed).not.toBe(CREATED_MISSING());
       const options = read.mock.calls[0][1];
       expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+  });
+
+  describe('materials the AI tutor cannot use yet', () => {
+    const FILE: SectionResource = {
+      id: 'content-file-1',
+      title: 'Apunte de la unidad',
+      kind: 'FILE',
+      icon: 'pdf',
+      detail: 'Archivo · 240 KB',
+      url: null,
+    };
+
+    function mountWith(
+      resources: SectionResource[],
+      inputs: { courseSectionId?: string; roadmapOnly?: boolean } = {},
+    ): Fixture {
+      vi.spyOn(store(), 'courseCohortId').mockReturnValue('cohort-1');
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/courses/cohort-1/general');
+      const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+      fixture.componentRef.setInput('sectionTitle', store().sections()[0].name);
+      fixture.componentRef.setInput('resources', resources);
+      if (inputs.courseSectionId)
+        fixture.componentRef.setInput('courseSectionId', inputs.courseSectionId);
+      if (inputs.roadmapOnly) fixture.componentRef.setInput('roadmapOnly', true);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function noticesOf(fixture: Fixture): HTMLElement[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+          'app-content-indexing-notice',
+        ),
+      );
+    }
+
+    it('draws nothing for a material without an indexing state', () => {
+      expect(noticesOf(mountWith([FILE]))).toHaveLength(0);
+    });
+
+    it('draws nothing while the material is being prepared', () => {
+      const fixture = mountWith([{ ...FILE, indexing: { status: 'pending', reason: null } }]);
+      expect(fixture.componentInstance.indexingNotices().has(FILE.id)).toBe(false);
+      expect(noticesOf(fixture)).toHaveLength(0);
+    });
+
+    it('draws the notice when the material failed', () => {
+      const fixture = mountWith([
+        { ...FILE, indexing: { status: 'failed', reason: 'INVALID_FILE' } },
+      ]);
+      expect(noticesOf(fixture)).toHaveLength(1);
+    });
+
+    it('links a failed repository to its file selection under its section', () => {
+      const repository: SectionResource = {
+        ...FILE,
+        id: 'repo-1',
+        repository: true,
+        indexing: { status: 'failed', reason: 'INVALID_FILE' },
+      };
+      const fixture = mountWith([repository], { courseSectionId: 'section-9' });
+      const link = noticesOf(fixture)[0]?.querySelector('a');
+
+      const href = new URL(link?.getAttribute('href') ?? '', 'http://host');
+      expect(href.pathname).toBe('/courses/cohort-1/general/sections/section-9/repository');
+      expect(href.searchParams.get('contentId')).toBe('repo-1');
+      expect(href.searchParams.get('returnUrl')).toBe(
+        '/courses/cohort-1/general#section-section-9',
+      );
+    });
+
+    it('keeps the way back current when the address changes after the list is drawn', () => {
+      const repository: SectionResource = {
+        ...FILE,
+        id: 'repo-1',
+        repository: true,
+        indexing: { status: 'failed', reason: 'INVALID_FILE' },
+      };
+      const fixture = mountWith([repository], { courseSectionId: 'section-9' });
+      const router = TestBed.inject(Router);
+      const moved = '/courses/cohort-1/general?group=g-2';
+      vi.spyOn(router, 'url', 'get').mockReturnValue(moved);
+      // Changing the group only moves the address: the resources and the unit stay the same.
+      (router.events as Subject<RouterEvent>).next(new NavigationEnd(2, moved, moved));
+      fixture.detectChanges();
+      const link = noticesOf(fixture)[0]?.querySelector('a');
+
+      const href = new URL(link?.getAttribute('href') ?? '', 'http://host');
+      expect(href.searchParams.get('returnUrl')).toBe(
+        '/courses/cohort-1/general?group=g-2#section-section-9',
+      );
+    });
+
+    it('comes back without a fragment when there is no section to point at', () => {
+      const repository: SectionResource = {
+        ...FILE,
+        id: 'repo-1',
+        repository: true,
+        indexing: { status: 'failed', reason: 'INVALID_FILE' },
+      };
+      // A roadmap-only list with no unit resolved has neither a Courses section nor a unit id.
+      const fixture = mountWith([repository], { roadmapOnly: true });
+      expect(fixture.componentInstance.unit()).toBeUndefined();
+      const link = noticesOf(fixture)[0]?.querySelector('a');
+
+      const href = new URL(link?.getAttribute('href') ?? '', 'http://host');
+      expect(href.searchParams.get('returnUrl')).toBe('/courses/cohort-1/general');
+    });
+
+    it('links a failed repository of a roadmap-only unit to the course-wide selection', () => {
+      const repository: SectionResource = {
+        ...FILE,
+        id: 'repo-1',
+        repository: true,
+        indexing: { status: 'failed', reason: 'QUALITY_CHECK_FAILED' },
+      };
+      const fixture = mountWith([repository], { courseSectionId: 'section-9', roadmapOnly: true });
+      const link = noticesOf(fixture)[0]?.querySelector('a');
+
+      const href = new URL(link?.getAttribute('href') ?? '', 'http://host');
+      expect(href.pathname).toBe('/courses/cohort-1/general/repository');
+      expect(href.searchParams.get('contentId')).toBe('repo-1');
+    });
+
+    it('gives no selection link to a failed file', () => {
+      const fixture = mountWith([
+        { ...FILE, indexing: { status: 'failed', reason: 'INVALID_FILE' } },
+      ]);
+      expect(noticesOf(fixture)[0]?.querySelector('a')).toBeNull();
+    });
+
+    it('hands the reason to the edit wizard, so the replacement fixes it', () => {
+      const failed: SectionResource = {
+        ...FILE,
+        indexing: { status: 'failed', reason: 'INVALID_FILE' },
+      };
+      const component = mountWith([failed]).componentInstance;
+      const row = component.rows().find(item => item.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the file');
+      component.edit(row);
+
+      expect(component.resourceEdit()?.indexingNotice).toEqual(
+        component.indexingNotices().get(FILE.id)?.notice,
+      );
+      expect(component.resourceEdit()?.indexingNotice).toBeTruthy();
+    });
+
+    it('opens the edit wizard without a notice while the material is being prepared', () => {
+      const component = mountWith([
+        { ...FILE, indexing: { status: 'pending', reason: null } },
+      ]).componentInstance;
+      const row = component.rows().find(item => item.resource?.id === FILE.id);
+      if (!row) throw new Error('no row for the file');
+      component.edit(row);
+
+      expect(component.resourceEdit()?.indexingNotice).toBeNull();
     });
   });
 });

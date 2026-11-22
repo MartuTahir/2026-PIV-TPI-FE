@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -28,8 +29,10 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import {
   ChestStudentPrize,
   ChestStudentView,
@@ -207,6 +210,7 @@ export class CourseChestsStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly walletFlight = inject(WalletFlightService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -307,6 +311,19 @@ export class CourseChestsStudentPageComponent {
       const id = this.chestInAddress();
       untracked(() => this.followAddress(id));
     });
+
+    // Chests reload silently in the background so newly created chests or state changes
+    // appear without pressing F5. Polling is paused while a purchase, roulette or order
+    // is in progress.
+    pollEvery(
+      () => {
+        this.chestsResource.reload();
+      },
+      {
+        intervalMs: MARKET_LIST_POLL_MS,
+        isBusy: () => this.chestsResource.isLoading() || this.isBusy(),
+      },
+    );
   }
 
   protected readonly isBusy = computed(
@@ -403,6 +420,8 @@ export class CourseChestsStudentPageComponent {
     this.announcement.set(this.i18n.t('marketplace.chests.student.spinning'));
     const account = this.headerData.accountOf(this.courseId());
     this.livesFullAtOpen.set(!!account && account.currentLives >= account.maxLives);
+    // Flush the disabled state onto the DOM button synchronously on the first click (zoneless).
+    this.cdr.detectChanges();
 
     const idempotencyKey = this.purchaseKeys.get(chest.chestId) ?? generateUuidV4();
     this.purchaseKeys.set(chest.chestId, idempotencyKey);
@@ -485,6 +504,7 @@ export class CourseChestsStudentPageComponent {
     if (!orderId || !chest || this.isBusy()) return;
 
     this.tracking.set(true);
+    this.cdr.detectChanges();
     this.chestsService.getOrder(orderId).subscribe({
       next: detail => {
         this.tracking.set(false);

@@ -202,7 +202,7 @@ const ENUM_ALIASES: Readonly<
     SQL: [],
     CSHARP: ['C#'],
   },
-  frontend: { NONE: [], ANGULAR: [], TYPESCRIPT: [], JAVASCRIPT: [], STATIC: [] },
+  frontend: { NONE: [], ANGULAR: [], TYPESCRIPT: [], JAVASCRIPT: [] },
   persistence: { NONE: [], H2: [] },
   // Lives policy of a roadmap node (`LivesPolicy` of tpi-roadmap).
   livesPolicy: {

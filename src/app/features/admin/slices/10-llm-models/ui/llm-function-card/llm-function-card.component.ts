@@ -194,8 +194,6 @@ export class LlmFunctionCardComponent {
   readonly scopeKind = input<'global' | 'course' | 'mine'>('global');
   /** Every model of the scope; the card keeps the ones of its kind. */
   readonly choices = input<readonly ModelChoice[]>([]);
-  /** Providers that already hold 3 registered models: their unregistered models are disabled. */
-  readonly fullProviders = input<readonly string[]>([]);
   /** What is saved today. */
   readonly saved = input<FunctionDraft>({ principal: null, backups: [] });
   readonly busy = input(false);
@@ -654,7 +652,6 @@ export class LlmFunctionCardComponent {
 
   readonly options = computed<GenericSelectOption[]>(() => {
     const kind = this.spec().kind;
-    const full = new Set(this.fullProviders());
     const fn = this.spec().key;
     const isRecommended = (choice: ModelChoice): number =>
       choice.recommendedFor.includes(fn) ? 0 : 1;
@@ -664,14 +661,11 @@ export class LlmFunctionCardComponent {
         // Recommended models first; the stable sort keeps the provider order inside each group.
         .sort((a, b) => isRecommended(a) - isRecommended(b))
         .map(choice => {
-          const blocked = choice.deploymentId === null && full.has(choice.credentialId);
           const recommended = this.i18n.t('admin.llm.functions.recommended');
           return {
             value: choice.ref,
-            label:
-              this.label(choice) +
-              (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
-            disabled: blocked,
+            label: this.label(choice),
+            disabled: false,
             // A text badge with its own accessible name, not only a color or the star.
             ...(isRecommended(choice) === 0
               ? {

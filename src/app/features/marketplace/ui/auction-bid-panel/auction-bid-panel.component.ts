@@ -88,7 +88,9 @@ const BLIND_QUICK_STEP = 10;
         <dl class="tiles">
           <div class="tile" [attr.data-flash]="flash().has('leader') ? 'true' : null">
             <dt>{{ 'marketplace.studentAuctions.bidPanel.leaderBid' | t }}</dt>
-            @if (view() === 'VISIBLE') {
+            @if (
+              view() === 'VISIBLE' && auction().bestBid !== null && auction().bestBid !== undefined
+            ) {
               <dd class="tpi-num">
                 <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
                 {{ leaderText() }}
@@ -309,9 +311,10 @@ export class AuctionBidPanelComponent {
   protected readonly leaderText = computed(() => {
     this.i18n.lang();
     const a = this.auction();
-    return this.view() === 'VISIBLE'
-      ? this.format(a.bestBid ?? a.baseAmount ?? 0)
-      : this.i18n.t(KEY + 'hiddenShort');
+    if (this.view() !== 'VISIBLE') {
+      return this.i18n.t(KEY + 'hiddenShort');
+    }
+    return a.bestBid != null ? this.format(a.bestBid) : this.i18n.t(KEY + 'noBidsYet');
   });
 
   protected readonly availableText = computed(() => {
@@ -361,10 +364,19 @@ export class AuctionBidPanelComponent {
     if (this.isSubmitting()) return this.i18n.t(KEY + 'bidPanel.sending');
     const value = this.amountValue();
     const raise = !!this.myBid();
+    const max = this.max();
+    const isValidAmount =
+      Number.isInteger(value) &&
+      value >= this.minimum() &&
+      (max === null || value <= max) &&
+      this.error() === '';
+    if (!isValidAmount) {
+      return this.i18n.t(KEY + 'bidPanel.' + (raise ? 'raiseGeneric' : 'submitGeneric'));
+    }
     const one = value === 1;
     const key = raise ? (one ? 'raiseOne' : 'raiseTo') : one ? 'submitOne' : 'submit';
     return this.i18n.t(KEY + 'bidPanel.' + key, {
-      n: Number.isNaN(value) ? '' : this.format(value),
+      n: this.format(value),
     });
   });
 

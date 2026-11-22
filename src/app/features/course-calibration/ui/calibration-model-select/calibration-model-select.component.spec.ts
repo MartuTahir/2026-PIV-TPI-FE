@@ -33,10 +33,23 @@ describe('CalibrationModelSelectComponent', () => {
     const select = host().querySelector('select')!;
     expect(host().textContent).toContain('Modelo para la calibración');
     expect([...select.options].map(option => option.textContent?.trim())).toEqual(
-      expect.arrayContaining(['anthropic · claude-a', 'openai · gpt-b']),
+      expect.arrayContaining(['anthropic · claude-a (recomendado)', 'openai · gpt-b']),
     );
     expect(select.value).toBe('d1');
     expect(host().textContent).toContain('Si no lo cambiás, se usa anthropic · claude-a.');
+  });
+
+  it('marks only the default model as recommended', () => {
+    set({ options: OPTIONS, value: 'd2', defaultId: 'd1' });
+    const labels = [...host().querySelectorAll('select option')].map(option =>
+      option.textContent?.trim(),
+    );
+    expect(labels).toEqual(['anthropic · claude-a (recomendado)', 'openai · gpt-b']);
+  });
+
+  it('marks none as recommended when there is no default model', () => {
+    set({ options: OPTIONS, value: '', defaultId: '' });
+    expect(host().textContent).not.toContain('(recomendado)');
   });
 
   it('asks to choose when there is no default model', () => {
@@ -67,18 +80,18 @@ describe('CalibrationModelSelectComponent', () => {
     expect(host().textContent).toContain('No hay un modelo para calibrar');
   });
 
-  it('sends the teacher to "Modelos LLM" when the course has no model, with a link not a button', () => {
+  it('sends the teacher to "Funciones" when the course has no model, with a link not a button', () => {
     set({ options: [], manageLink: ['/courses', 'c1', 'ai-consumption', 'models'] });
-    expect(host().textContent).toContain('Asigná un modelo evaluador en Modelos LLM del curso.');
+    expect(host().textContent).toContain('Asigná un modelo evaluador en Funciones del curso.');
     const link = host().querySelector<HTMLAnchorElement>('a[genericButton]')!;
-    expect(link.textContent?.trim()).toBe('Ir a Modelos LLM');
+    expect(link.textContent?.trim()).toBe('Ir a Funciones');
     expect(link.getAttribute('href')).toBe('/courses/c1/ai-consumption/models');
     expect(link.classList.contains('tpi-btn--link')).toBe(false);
   });
 
   it('tells the admin where to enable a model, not to wait for one', () => {
     set({ options: [], platform: true, manageLink: ['/admin', 'llm', 'models'] });
-    expect(host().textContent).toContain('Cargá y habilitá uno en Modelos LLM.');
+    expect(host().textContent).toContain('Cargá y habilitá uno en Funciones.');
     expect(host().textContent).not.toContain('administrador de la plataforma tiene que');
     expect(host().querySelector('a[genericButton]')?.getAttribute('href')).toBe(
       '/admin/llm/models',
@@ -96,7 +109,7 @@ describe('CalibrationModelSelectComponent', () => {
     expect(host().textContent).toContain(
       'El modelo del curso no está disponible para calibrar todavía.',
     );
-    expect(host().querySelector('a[genericButton]')?.textContent?.trim()).toBe('Ir a Modelos LLM');
+    expect(host().querySelector('a[genericButton]')?.textContent?.trim()).toBe('Ir a Funciones');
     // The choice is still the person's: the list is there and nothing is selected for them.
     expect(host().querySelector('select')!.value).toBe('');
     expect(host().textContent).toContain('Elegí con qué modelo se hace la calibración.');

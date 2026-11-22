@@ -66,6 +66,7 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 import { HelpHintBesideTitleDirective } from '../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AiEvaluationComponent } from '../../ui/ai-evaluation/ai-evaluation.component';
+import { AiGradeReviewActionComponent } from '../../ui/ai-grade-review-action/ai-grade-review-action.component';
 import { aiUsageVerdictOf } from '../../data-access/ai-usage-feedback.rules';
 import { AccountingApiService } from '../../../../accounting/data-access/accounting-http/accounting-api.service';
 import { itemArt } from '../../../../accounting/data-access/item-art';
@@ -137,6 +138,8 @@ import { AttemptFeedbackService } from '../../data-access/attempt-feedback.servi
 import {
   CodeCommentDraft,
   CodeReviewView,
+  PublishedCommentRetract,
+  PublishedCommentSave,
   FeedbackAckSnapshot,
   GradeChange,
   GradeCorrection,
@@ -171,8 +174,18 @@ import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.c
 import { CodeCommentRef } from '../../ui/result-breakdown/result-breakdown.component';
 import { AttemptReviewPackageComponent } from '../../ui/attempt-review-package/attempt-review-package.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
-import { authorFullName } from '../../../utils/marketplace-author.util';
 import { ReviewerProfile } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+
+/** Joins first and last names, dropping blanks and repeated spaces; empty when both are blank. */
+export function authorFullName(
+  firstNames: string | null | undefined,
+  lastNames: string | null | undefined,
+): string {
+  return [firstNames, lastNames]
+    .map(part => (part ?? '').trim().replace(/\s+/g, ' '))
+    .filter(part => part !== '')
+    .join(' ');
+}
 
 /** How often a result that is still pending is read again: a correction lands while the page is open. */
 const RESULT_POLL_MS = 5000;
@@ -335,6 +348,7 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
     HelpHintComponent,
     HelpHintBesideTitleDirective,
     AiEvaluationComponent,
+    AiGradeReviewActionComponent,
     AiUsageFeedbackComponent,
     ResultOutcomeComponent,
     XpBarComponent,
@@ -372,7 +386,7 @@ export class PracticalReviewPageComponent {
   private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
-  private readonly session = inject(TokenStoreService);
+  protected readonly session = inject(TokenStoreService);
   private readonly toast = inject(ToastService);
   private readonly lifeOutcomeService = inject(AttemptLifeOutcomeService);
 
@@ -738,33 +752,6 @@ export class PracticalReviewPageComponent {
       ? (this.studentResource.value() ?? null)
       : null,
   );
-  /**
-   * The state of the attempt's sessions, shown in the page header so it stays visible on every
-   * tab. A revoked session is the one worth noticing; otherwise the first session names the state.
-   */
-  readonly sessionBadge = computed<{
-    label: string;
-    tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral';
-  } | null>(() => {
-    this.i18n.lang();
-    const sessions = this.evidenceSummary()?.sessions ?? [];
-    const state = (sessions.find(session => session.state === 'REVOKED') ?? sessions[0])?.state;
-    if (!state) return null;
-    const tone: 'danger' | 'success' | 'primary' | 'gold' | 'neutral' =
-      state === 'REVOKED'
-        ? 'danger'
-        : state === 'ACTIVE'
-          ? 'primary'
-          : state === 'ENDED'
-            ? 'success'
-            : state === 'EXPIRED'
-              ? 'gold'
-              : 'neutral';
-    return {
-      label: this.i18n.t(`evidencePanel.catalog.values.session.${state.toLowerCase()}`),
-      tone,
-    };
-  });
   /**
    * True while the summary or the participant lookup that names the student is in flight, so the
    * header shows nothing instead of "not available" before the lookup ends.
@@ -1396,6 +1383,23 @@ export class PracticalReviewPageComponent {
       ? this.projectId()
       : undefined,
   );
+  /**
+   * Where the teacher answers a grade the AI doubted: the course and the attempt of an open review of
+   * a git delivery, under the same conditions as the AI evaluation it sits next to. The card shows
+   * nothing unless the grade is held.
+   */
+  readonly aiReviewTarget = computed(() => {
+    const courseId = this.current()?.courseId;
+    const attemptId = this.attemptId();
+    return this.isTeacher &&
+      this.aiEvaluationRequested() &&
+      !this.isSqlReview() &&
+      this.gitDelivery() &&
+      courseId &&
+      attemptId
+      ? { courseId, attemptId }
+      : null;
+  });
   readonly aiEvaluationData = computed(() => {
     const value = this.aiEvaluation.hasValue() ? this.aiEvaluation.value() : undefined;
     return value?.attemptId === this.attemptId() &&
@@ -1981,6 +1985,29 @@ export class PracticalReviewPageComponent {
   deleteComment(commentId: string): void {
     const attemptId = this.attemptId();
     if (attemptId) this.runReview(this.reviews.deleteComment(attemptId, commentId));
+  }
+
+  /** Edits a published comment of the teacher; the list is read again afterwards. */
+  savePublishedComment(request: PublishedCommentSave): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    this.runReview(
+      this.reviews.editPublishedComment(
+        attemptId,
+        request.commentId,
+        request.values,
+        request.expectedRevision,
+      ),
+    );
+  }
+
+  /** Retracts a published comment of the teacher: the student stops seeing it. */
+  retractPublishedComment(request: PublishedCommentRetract): void {
+    const attemptId = this.attemptId();
+    if (!attemptId) return;
+    this.runReview(
+      this.reviews.retractPublishedComment(attemptId, request.commentId, request.expectedRevision),
+    );
   }
 
   /** Publishes the comments of the draft with their optional summary. */
@@ -2942,17 +2969,27 @@ export class PracticalReviewPageComponent {
     }
 
     const parts = durationParts(result?.resolutionDurationSeconds);
-    const pad = (value: number): string => String(value).padStart(2, '0');
+    // Hours and minutes are the figure; the seconds go in the line under it.
     let time = { value: '—', unit: '' };
-    if (parts && parts.hours > 0) {
-      time = {
-        value: `${parts.hours}:${pad(parts.minutes)}:${pad(parts.seconds)}`,
-        unit: t('unitHours'),
-      };
-    } else if (parts) {
-      time = { value: `${parts.minutes}:${pad(parts.seconds)}`, unit: t('unitMinutes') };
+    if (parts) {
+      time =
+        parts.hours > 0
+          ? {
+              value: `${parts.hours}:${String(parts.minutes).padStart(2, '0')}`,
+              unit: t('unitHours'),
+            }
+          : parts.minutes > 0
+            ? { value: `${parts.minutes}`, unit: t('unitMinutes') }
+            : { value: `${parts.seconds}`, unit: t('unitSeconds') };
     }
     const limit = this.summaryLimit();
+    const limitHint = limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : null;
+    // Under a minute the seconds are already the figure, so they are not repeated under it.
+    const secondsHint =
+      parts && (parts.hours > 0 || parts.minutes > 0)
+        ? t('seconds', { seconds: parts.seconds })
+        : null;
+    const timeHint = [secondsHint, limitHint].filter(part => part !== null).join(' · ') || blank;
 
     const used = this.attemptsUsed();
     const left = this.attemptsLeft();
@@ -2980,7 +3017,7 @@ export class PracticalReviewPageComponent {
         label: t('time'),
         value: time.value,
         of: time.unit,
-        hint: limit ? this.i18n.t('attemptResult.summary.ofLimit', { limit }) : blank,
+        hint: timeHint,
         tone: 'neutral',
       },
       {
@@ -3340,10 +3377,9 @@ export class PracticalReviewPageComponent {
   } | null>(null);
 
   /** From the rubric: opens the code tab on the files view and, for a finding, its file and line with the composer. */
-  commentCodeFrom(request: { readonly path: string; readonly line: number | null } | null): void {
+  commentCodeFrom(request: { readonly path: string; readonly line: number | null }): void {
     this.selectTab('technical');
     this.codeView.set('files');
-    if (!request) return;
     this.filesNeeded.set(true);
     this.pendingCodeComment.set({ ...request, mode: 'compose' });
   }

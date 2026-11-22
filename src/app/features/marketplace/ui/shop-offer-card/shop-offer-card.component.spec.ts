@@ -35,6 +35,15 @@ const UNLIMITED: CatalogOfferView = toShopOffer(
   { ...OFFER, limitedStock: false, availableStock: undefined },
   undefined,
 ).view;
+const AI_CREDITS_UNKNOWN: CatalogOfferView = toShopOffer(
+  i18n,
+  {
+    ...OFFER,
+    itemType: 'AI_CREDITS',
+    configuration: { creditsQuantity: 50, packagesAvailable: null },
+  },
+  undefined,
+).view;
 
 describe('ShopOfferCardComponent', () => {
   let fixture: ComponentFixture<ShopOfferCardComponent>;
@@ -320,15 +329,12 @@ describe('ShopOfferCardComponent', () => {
     });
 
     it.each(['cards', 'list'] as const)(
-      'keeps the lives note with an "Agotada" button for a sold-out offer at max lives (%s)',
+      'tells only the blocking reason, "Agotada", for a sold-out offer at max lives (A19, %s)',
       view => {
         const root = render({ view, soldOut: true, maxLivesReached: true }, SOLD_OUT);
         const status = root.querySelector('.card-notes, .row-status')?.textContent;
 
-        expect(status?.replace(/\s+/g, ' ').trim()).toContain(
-          'Ya tenés el máximo de vidas de este curso',
-        );
-        expect(status).not.toContain('Agotada');
+        expect(status).not.toContain('Ya tenés el máximo de vidas');
         expect(buyButton(root).textContent?.trim()).toBe('Agotada');
         expect(buyButton(root).disabled).toBe(true);
       },
@@ -377,6 +383,15 @@ describe('ShopOfferCardComponent', () => {
   });
 
   describe('list states', () => {
+    it('does not call AI credits available when the LLM quota is unknown', () => {
+      const root = render({ view: 'list' }, AI_CREDITS_UNKNOWN);
+      const state = root.querySelector('.row-status')?.textContent?.replace(/\s+/g, ' ').trim();
+
+      expect(state).toContain('Cupo de paquetes sin informar');
+      expect(root.querySelector('.row-status generic-badge')).toBeNull();
+      expect(buyButton(root).disabled).toBe(false);
+    });
+
     it.each([
       [{}, 'Disponible', false],
       [{ discount: { was: 700, endsInHours: 48 } }, '50% OFF', false],

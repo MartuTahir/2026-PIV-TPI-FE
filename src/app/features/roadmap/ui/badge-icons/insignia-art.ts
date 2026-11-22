@@ -28,6 +28,7 @@ const ART: Record<string, InsigniaKind> = {
   badge_pioneer: 'flag',
   badge_boss: 'crown',
   badge_event: 'bolt',
+  badge_ide_tutorial: 'flag',
   generic_star: 'trophy',
   generic_gem: 'crown',
   generic_sword: 'shield',

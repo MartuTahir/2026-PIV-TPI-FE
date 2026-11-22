@@ -1,11 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { ShopOffer, toShopOffer } from '../catalog-offer/shop-offer-view';
+import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
 import { ShopCardComponent } from './shop-card.component';
 
 const OFFER: MarketplaceOffer = {
@@ -49,26 +50,164 @@ describe('ShopCardComponent', () => {
   beforeEach(() =>
     TestBed.configureTestingModule({
       imports: [ShopCardComponent],
-      providers: [provideSpanishI18n(), provideRouter([])],
+      providers: [provideSpanishI18n()],
     }).compileComponents(),
   );
 
-  describe('detail link', () => {
-    const LINK = ['/courses', 'c1', 'market', 'offers', '1'];
+  describe('item art', () => {
+    function art(): ItemIcon3dComponent {
+      return fixture.debugElement.query(By.directive(ItemIcon3dComponent))
+        .componentInstance as ItemIcon3dComponent;
+    }
 
-    it('links a blocked offer name to its detail page', () => {
-      const root = render({ detailLink: LINK }, { ...SHOP, lack: 10 });
+    it('turns the item on the student shop card', () => {
+      render();
+      expect(art().animated()).toBe(true);
+    });
 
-      expect(root.querySelector('.name a')?.getAttribute('href')).toBe(
-        '/courses/c1/market/offers/1',
+    it('turns the item on the staff catalog card too, paused offers included', () => {
+      render({ manage: true });
+      expect(art().animated()).toBe(true);
+
+      render({ manage: true }, { ...SHOP, view: { ...SHOP.view, paused: true } });
+      expect(art().animated()).toBe(true);
+    });
+  });
+
+  describe('status chip (manage only)', () => {
+    function chip(state: 'ACTIVE' | 'INACTIVE' | 'EXPIRED', label: string): HTMLElement | null {
+      const root = render(
+        { manage: true },
+        { ...SHOP, view: { ...SHOP.view, state, statusLabel: label } },
+      );
+      return root.querySelector<HTMLElement>('.state');
+    }
+
+    it('shows the label with a state modifier per state', () => {
+      const active = chip('ACTIVE', 'Activa');
+      expect(active?.textContent?.trim()).toBe('Activa');
+      expect(active?.classList).toContain('state-active');
+
+      const paused = chip('INACTIVE', 'Pausada');
+      expect(paused?.textContent?.trim()).toBe('Pausada');
+      expect(paused?.classList).toContain('state-paused');
+
+      const expired = chip('EXPIRED', 'Vencida');
+      expect(expired?.textContent?.trim()).toBe('Vencida');
+      expect(expired?.classList).toContain('state-expired');
+    });
+
+    it('is not an outline badge, and the student card has none', () => {
+      const manage = render({ manage: true });
+      expect(manage.querySelectorAll('.badges generic-badge').length).toBe(1);
+
+      const student = render();
+      expect(student.querySelector('.state')).toBeNull();
+      expect(student.querySelectorAll('.badges generic-badge').length).toBe(1);
+    });
+
+    it('shares a full-width row with the type badge, above the icon and the name', () => {
+      const card = render({ manage: true }).querySelector('.shop-card');
+      const row = card?.firstElementChild;
+      expect(row?.classList).toContain('tags');
+      expect(row?.querySelector('.badges generic-badge')).not.toBeNull();
+      expect(row?.querySelector('.state')).not.toBeNull();
+      expect(card?.querySelector('.head .badges')).toBeNull();
+    });
+
+    it('tags the type badge with its tone, in both cards, so a secondary type gets its own colour', () => {
+      const secondary = { ...SHOP, view: { ...SHOP.view, tone: 'secondary' as const } };
+      for (const inputs of [{}, { manage: true }]) {
+        const badges = render(inputs, secondary).querySelector<HTMLElement>('.badges');
+        expect(badges?.dataset['tone']).toBe('secondary');
+      }
+    });
+
+    it('leaves the student type badge beside the icon, as before', () => {
+      const root = render();
+      expect(root.querySelector('.tags')).toBeNull();
+      expect(root.querySelector('.head-text > .badges generic-badge')).not.toBeNull();
+    });
+  });
+
+  describe('days left under the price', () => {
+    const WITH_EXPIRY = (days: number | null): ShopOffer => ({
+      ...SHOP,
+      view: {
+        ...SHOP.view,
+        publicationExpiry: 'Disponible hasta 30/11/2026',
+        publicationDaysLeft: days,
+      },
+    });
+    const expiry = (root: HTMLElement): string =>
+      root.querySelector('.expiry')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+    it('adds the days in parentheses in manage mode', () => {
+      expect(expiry(render({ manage: true }, WITH_EXPIRY(9)))).toBe(
+        'Disponible hasta 30/11/2026 (9 días)',
+      );
+      expect(expiry(render({ manage: true }, WITH_EXPIRY(1)))).toBe(
+        'Disponible hasta 30/11/2026 (1 día)',
+      );
+      expect(expiry(render({ manage: true }, WITH_EXPIRY(0)))).toBe(
+        'Disponible hasta 30/11/2026 (vence hoy)',
       );
     });
 
-    it('keeps a buyable offer name as plain text', () => {
-      const root = render({ detailLink: LINK });
+    it('shows no parenthesis without days left', () => {
+      expect(expiry(render({ manage: true }, WITH_EXPIRY(null)))).toBe(
+        'Disponible hasta 30/11/2026',
+      );
+    });
+
+    it('leaves the student card expiry as it was', () => {
+      expect(expiry(render({}, WITH_EXPIRY(9)))).toBe('Disponible hasta 30/11/2026');
+    });
+  });
+
+  describe('paused look', () => {
+    const PAUSED: ShopOffer = { ...SHOP, view: { ...SHOP.view, paused: true } };
+
+    it('marks a paused offer as off in manage mode only', () => {
+      expect(render({ manage: true }, PAUSED).classList).toContain('is-off');
+      expect(render({}, PAUSED).classList).not.toContain('is-off');
+      expect(render({ manage: true }).classList).not.toContain('is-off');
+    });
+  });
+
+  describe('name', () => {
+    it('is plain text for a buyable offer', () => {
+      const root = render();
 
       expect(root.querySelector('.name a')).toBeNull();
+      expect(root.querySelector('.name')?.textContent?.trim()).toBe('Escudo protector');
     });
+
+    const BLOCKED: readonly [string, Record<string, unknown>, Partial<ShopOffer>][] = [
+      ['insufficient balance', {}, { lack: 10 }],
+      ['max lives reached', { maxLivesReached: true }, {}],
+      ['sold out', {}, { soldOut: true }],
+    ];
+
+    for (const [reason, inputs, overrides] of BLOCKED) {
+      it(`is plain text with no link when blocked by ${reason}`, () => {
+        const root = render(inputs, { ...SHOP, ...overrides });
+
+        expect(root.querySelector('.name a')).toBeNull();
+        expect(root.querySelector('a')).toBeNull();
+        expect(root.querySelector('.name')?.textContent?.trim()).toBe('Escudo protector');
+      });
+
+      it(`does not emit buy from a click on the card when blocked by ${reason}`, () => {
+        const root = render(inputs, { ...SHOP, ...overrides });
+        const bought = subscribeBuy();
+
+        root.click();
+        root.querySelector<HTMLElement>('.name')!.click();
+
+        expect(bought).not.toHaveBeenCalled();
+      });
+    }
   });
 
   describe('blocked label', () => {
@@ -99,11 +238,17 @@ describe('ShopCardComponent', () => {
       expect(root.querySelector('.lack')?.textContent?.trim()).toBe('Te falta 1 moneda');
     });
 
-    it('puts the lives cap before the missing coins', () => {
-      expect(label(render({ maxLivesReached: true }, { ...SHOP, lack: 10 }))).toBe(
-        'Máximo de vidas',
+    it('puts the lives cap before the missing coins and hides the missing-coins note (A19)', () => {
+      const maxed = render({ maxLivesReached: true }, { ...SHOP, lack: 10 });
+      expect(label(maxed)).toBe('Máximo de vidas');
+      expect(maxed.querySelector('.notes')?.textContent).toContain(
+        'Ya tenés el máximo de vidas de este curso',
       );
-      expect(label(render({ livesRoom: 2 }, { ...SHOP, lack: 10 }))).toBe('Máximo de vidas');
+      expect(maxed.querySelector('.lack')).toBeNull();
+
+      const room = render({ livesRoom: 2 }, { ...SHOP, lack: 10 });
+      expect(label(room)).toBe('Máximo de vidas');
+      expect(room.querySelector('.lack')).toBeNull();
     });
 
     it('explains the lives cap in the notes', () => {

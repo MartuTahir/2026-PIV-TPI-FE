@@ -18,6 +18,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
+import { CohortParticipantsService } from '../../../courses/data-access/cohort-participants.service';
 import { FormLeave } from '../../data-access/form-leave';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -130,6 +131,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [courseId]="courseId()"
             [templates]="templateList()"
             [rewardPicker]="rewardPicker"
+            [enrolledStudents]="enrolledStudents()"
             [serverFieldErrors]="fieldErrors()"
             [submitting]="isSubmitting()"
             [layout]="embedded() ? 'single' : 'steps'"
@@ -165,12 +167,23 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
   private readonly context = inject(CourseMarketContextService);
+  private readonly participants = inject(CohortParticipantsService);
 
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
   /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
   readonly embedded = input(false);
+  /** Section to return to after save or close (`goals`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
+
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals');
+  }
 
   private readonly form = viewChild(GoalFormComponent);
   /** Asks before the form is discarded; also arms the browser's own prompt. */
@@ -205,6 +218,19 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
     GOAL_REWARD_PICKER_SIZE,
   );
   readonly templates = this.catalogManage.templatesResource(() => this.canEdit());
+  // error-toast-exempt: enrolled student count is advisory for reachability warnings; failures degrade silently.
+  readonly participantsResource = this.participants.getCohortParticipantsResource(
+    () => (this.canEdit() ? this.courseId() : undefined),
+    () => '',
+    () => 'STUDENT',
+    () => 0,
+    () => 1,
+    { quiet: true },
+  );
+  readonly enrolledStudents = computed<number | null>(() => {
+    if (this.participantsResource.error()) return null;
+    return this.participantsResource.value()?.totalElements ?? null;
+  });
   /** A resource in error state throws on `value()`, so it is only read without one. */
   readonly templateList = computed(() =>
     this.templates.error() ? [] : (this.templates.value() ?? []),
@@ -257,9 +283,7 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
   }
 
   goBack(): void {
-    void this.router.navigate(
-      this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals'),
-    );
+    void this.router.navigate(this.returnTarget());
   }
 
   onSubmit(event: { request: GoalCreateRequest | GoalUpdateRequest; asDraft: boolean }): void {
@@ -297,9 +321,7 @@ export class PublishGoalPageComponent implements LeaveConfirmable {
               : 'marketplace.goals.manage.toasts.published',
           ),
         );
-        this.leave.leaveAfterSave(
-          this.embedded() ? this.link(this.courseId()) : this.link(this.courseId(), 'goals'),
-        );
+        this.leave.leaveAfterSave(this.returnTarget());
       },
       error: (err: unknown) => {
         this.isSubmitting.set(false);

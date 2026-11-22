@@ -19,8 +19,10 @@ export interface BackofficeSection {
 
 export interface BackofficeGroup {
   id: string;
-  /** Translation key of the group's name. */
+  /** Translation key of the group's name in the sidebar. */
   labelKey: string;
+  /** Optional page heading key when the screen title expands the sidebar label (e.g. AI). */
+  titleKey?: string;
   icon: NavIconName;
   sections: BackofficeSection[];
 }
@@ -86,6 +88,7 @@ export const GROUPS: readonly BackofficeGroup[] = [
   {
     id: 'ai',
     labelKey: 'admin.backoffice.groups.ai',
+    titleKey: 'admin.backoffice.groups.aiTitle',
     icon: 'bot',
     sections: [
       {
@@ -106,6 +109,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         labelKey: `${NAV}.calibration`,
         route: '/admin/llm/golden-set',
         match: '/admin/llm/golden-set',
+        capability: 'viewAiCalibration',
+      },
+      {
+        id: 'base-guide',
+        labelKey: `${NAV}.baseGuide`,
+        route: '/admin/llm/base-guide',
         capability: 'viewAiCalibration',
       },
       {
@@ -263,14 +272,24 @@ export const SUB_SCREENS: readonly {
     labelKey: 'calibrationFlow.routes.create',
   },
   {
-    segments: ['admin', 'llm', 'golden-set', 'new-cases'],
-    sectionId: 'calibration',
-    labelKey: 'calibrationFlow.newCases.title',
-  },
-  {
     segments: ['admin', 'llm', 'golden-set', 'launch'],
     sectionId: 'calibration',
     labelKey: 'calibrationFlow.launch.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'review', ':rubricId'],
+    sectionId: 'calibration',
+    labelKey: 'calibrationFlow.routes.review',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'history'],
+    sectionId: 'calibration',
+    labelKey: 'courses.routes.calibrationHistory.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'runs', ':runId'],
+    sectionId: 'calibration',
+    labelKey: 'courses.routes.calibrationRun.title',
   },
   {
     segments: ['admin', 'ai-consumption', 'users', 'course', ':courseId'],

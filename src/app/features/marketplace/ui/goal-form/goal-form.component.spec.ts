@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { DEFAULT_SYSTEM_SETTINGS } from '../../../../core/config/system-settings/system-settings.models';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { textOf } from '../../../../testing/dom.testing';
 import { BaseTemplate, CourseCatalogManageOffer } from '../../data-access/catalog-manage.models';
@@ -8,6 +9,25 @@ import { GoalCreateRequest, GoalProfessorView } from '../../data-access/course-g
 import { toLocalDateTimeInput } from '../../data-access/goal-closes-at';
 import { FakeOfferPicker, fakeOfferPicker } from '../../data-access/offer-picker.testing';
 import { GoalFormComponent } from './goal-form.component';
+
+/**
+ * `dd/MM/yyyy HH:mm` the form writes for an instant: in the zone the app writes dates in
+ * (SYS-02), not in the one of the machine that runs the spec. The picker keeps the local time of
+ * the machine, so the instants below are built from local time and only their text changes zone.
+ */
+function platformText(instant: Date): string {
+  const parts = new Intl.DateTimeFormat('es-AR', {
+    timeZone: DEFAULT_SYSTEM_SETTINGS.timeZone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(instant);
+  const part = (type: string): string => parts.find(entry => entry.type === type)?.value ?? '';
+  return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
+}
 
 /** The manage row tpi-market sends for an offer, before `mapOffer`. */
 function rawOf(offer: CourseCatalogManageOffer): Record<string, unknown> {
@@ -193,12 +213,75 @@ describe('GoalFormComponent', () => {
     expect(component.hasContributions()).toBe(false);
   });
 
-  it('starts a new goal closing at the end of today, accepted by the validation', () => {
-    expect(component.closesAt()).toBe('2026-10-18T23:59');
+  it('starts a new goal closing 7 days ahead at 23:59, accepted by the validation (R9)', () => {
+    expect(component.closesAt()).toBe('2026-10-25T23:59');
 
     component.submitCreate(true);
 
     expect(component.fieldError('closesAt')).toBe('');
+  });
+
+  it('uses DD/MM/YYYY date field and time field for closing date (R9)', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-date-field')).not.toBeNull();
+    expect(host.querySelector('generic-time-field')).not.toBeNull();
+    expect(host.querySelector('generic-date-time-field')).toBeNull();
+  });
+
+  it('uses singular "moneda" in review summary when amount is 1 (R2)', () => {
+    component.title.set('Meta de prueba');
+    component.targetAmountStr.set('1');
+    component.maxPerStudentStr.set('1');
+    fixture.detectChanges();
+
+    const target = component.reviewItems().find(item => item.label === 'Meta total de monedas');
+    expect(target?.value).toBe('1 moneda');
+    const maxPer = component.reviewItems().find(item => item.label === 'Aporte máximo por alumno');
+    expect(maxPer?.value).toBe('1 moneda');
+  });
+
+  it('warns and requires confirmation before publishing an unreachable goal (R8)', () => {
+    const published: GoalCreateRequest[] = [];
+    const drafts: GoalCreateRequest[] = [];
+    component.publishGoal.subscribe(req => published.push(req));
+    component.saveDraft.subscribe(req => drafts.push(req));
+
+    fixture.componentRef.setInput('enrolledStudents', 18);
+    component.title.set('Meta inalcanzable');
+    component.targetAmountStr.set('1000');
+    component.benefitType.set('EXTERNAL');
+    component.externalBenefitTitle.set('Beneficio');
+    component.contributionMode.set('FREE');
+    component.maxPerStudentStr.set('10');
+    component.onFailure.set('FORFEIT');
+    component.closesAt.set('2026-11-20T23:59');
+    fixture.detectChanges();
+
+    expect(component.reachabilityWarning()).toEqual({
+      enrolledStudents: 18,
+      maxCollectible: 180,
+      targetAmount: 1000,
+      forfeit: true,
+    });
+    expect(component.reachabilityMessage()).toContain(
+      'Con 18 alumnos se pueden juntar como máximo 180 monedas.',
+    );
+    expect(component.reachabilityMessage()).toContain('Retener monedas');
+
+    // Draft still saves without confirmation modal.
+    component.submitCreate(false);
+    expect(drafts.length).toBe(1);
+
+    // Publishing opens confirmation modal and blocks until confirmed.
+    component.submitCreate(true);
+    fixture.detectChanges();
+    expect(published.length).toBe(0);
+    expect(component.unreachableConfirmOpen()).toBe(true);
+
+    // Confirming emits publishGoal.
+    (component as unknown as { confirmUnreachablePublish(): void }).confirmUnreachablePublish();
+    expect(published.length).toBe(1);
+    expect(component.unreachableConfirmOpen()).toBe(false);
   });
 
   it('keeps the closing time of the loaded goal instead of the new-goal default', () => {
@@ -764,11 +847,10 @@ describe('GoalFormComponent', () => {
 
     function inputLabelled(label: string): HTMLInputElement {
       if (label === 'Fecha y hora de cierre') {
-        const field = root().querySelector('generic-date-time-field');
-        if (!field) throw new Error('No generic-date-time-field found');
-        const input = field.querySelector('input');
-        if (!input) throw new Error('No input found in generic-date-time-field');
-        input.setAttribute('max', field.getAttribute('max') ?? '');
+        // The closing date is a date field plus a time field; the limit the picker gets is the date-time one.
+        const input = root().querySelector<HTMLInputElement>('generic-date-field input');
+        if (!input) throw new Error('No closing date field found');
+        input.setAttribute('max', component.maxClosesAtValue());
         input.setAttribute('data-date-time-field', 'true');
         return input;
       }
@@ -882,7 +964,7 @@ describe('GoalFormComponent', () => {
 
         expect(descriptionOf(closesAt)).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
-            'La fecha máxima es 18/12/2026 12:00.',
+            `La fecha máxima es ${platformText(new Date('2026-12-18T12:00'))}.`,
         );
       });
 
@@ -894,7 +976,7 @@ describe('GoalFormComponent', () => {
 
         expect(descriptionOf(inputLabelled('Fecha y hora de cierre'))).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
-            'La fecha máxima es 18/12/2026 12:00.',
+            `La fecha máxima es ${platformText(new Date('2026-12-18T12:00'))}.`,
         );
       });
 
@@ -911,7 +993,9 @@ describe('GoalFormComponent', () => {
         const closesAt = inputLabelled('Fecha y hora de cierre');
         typeInto(closesAt, '2026-12-18T12:02');
         clickButton('Publicar meta');
-        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026 12:00.');
+        expect(descriptionOf(closesAt)).toContain(
+          `La fecha máxima es ${platformText(new Date('2026-12-18T12:00'))}.`,
+        );
 
         // A minute later, editing another field re-runs the validation on the new clock.
         vi.setSystemTime(new Date('2026-10-18T12:01:10'));
@@ -920,7 +1004,9 @@ describe('GoalFormComponent', () => {
         expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
           '2026-12-18T12:01',
         );
-        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026 12:01.');
+        expect(descriptionOf(closesAt)).toContain(
+          `La fecha máxima es ${platformText(new Date('2026-12-18T12:01'))}.`,
+        );
       });
     });
 

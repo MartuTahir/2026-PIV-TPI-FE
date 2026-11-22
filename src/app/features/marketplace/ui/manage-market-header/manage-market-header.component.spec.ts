@@ -32,7 +32,7 @@ describe('ManageMarketHeaderComponent', () => {
     return Array.from(elementOf(fixture).querySelectorAll<HTMLAnchorElement>('nav a'));
   }
 
-  it('links the sections of the professor market, in order, with the movements last', async () => {
+  it('links the sections of the professor market, in order', async () => {
     await render('store');
     expect(tabs().map(tab => tab.textContent?.trim())).toEqual([
       'Catálogo',

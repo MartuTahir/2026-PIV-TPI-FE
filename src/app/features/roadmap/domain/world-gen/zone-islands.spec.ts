@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Activity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
-import { archipelagoSectionsOf, worldZoneOf } from './from-nodes';
+import { archipelagoSectionsOf, worldZoneOf, zonePortalsOf } from './from-nodes';
 import { genSectionWorld } from './world-gen';
 
 function node(id: string, type: NodeType): Activity {
@@ -216,6 +216,71 @@ describe('zones as small islands of their own (HU-58)', () => {
       expect(world.portals).toEqual([{ id: 'forest', title: 'Bosque de práctica', back: true }]);
       expect(world.biome).toBe('zombie');
       expect(world.modules.map(m => m.id)).toEqual(['clear']);
+    });
+  });
+
+  describe('a zone hidden in Courses (the student does not see it)', () => {
+    function withHiddenCave(): Section[] {
+      const units = roadmap();
+      const conditionals = units[1];
+      return [
+        units[0],
+        {
+          ...conditionals,
+          subsections: conditionals.subsections!.map(z =>
+            z.id === 'cave' ? { ...z, visible: false } : z,
+          ),
+        },
+      ];
+    }
+
+    it('gives the student no island for it, and does not count it on its unit', () => {
+      const islands = archipelagoSectionsOf(withHiddenCave(), { hideUnavailable: true });
+
+      expect(islands.map(island => island.id)).toEqual(['u1', 'u2', 'forest']);
+      expect(islands[1].zoneCount).toBe(1);
+    });
+
+    it('gives the student no island for a hidden unit nor for its zones', () => {
+      const [vars, conditionals] = roadmap();
+      const islands = archipelagoSectionsOf([vars, { ...conditionals, visible: false }], {
+        hideUnavailable: true,
+      });
+
+      expect(islands.map(island => island.id)).toEqual(['u1']);
+    });
+
+    it('gives the student no portal to it on its unit island', () => {
+      const conditionals = withHiddenCave()[1];
+
+      expect(zonePortalsOf(conditionals, true).map(portal => portal.id)).toEqual(['forest']);
+    });
+
+    it('drops the portal to a hidden zone inside another zone, keeping the way back', () => {
+      const conditionals = roadmap()[1];
+      const forest = {
+        ...conditionals.subsections!.find(z => z.id === 'forest')!,
+        subsections: [
+          { ...zone('clearing', 'Claro', 1, []), parentSectionId: 'forest', visible: false },
+        ],
+      };
+      const unit = { ...conditionals, subsections: [forest] };
+
+      const zoneIsland = worldZoneOf(forest, [unit], { hideUnavailable: true });
+      const archipelagoIsland = archipelagoSectionsOf([unit], { hideUnavailable: true })[1];
+
+      expect(zoneIsland.portals).toEqual([{ id: 'u2', title: 'Condicionales', back: true }]);
+      expect(archipelagoIsland.portals).toEqual(zoneIsland.portals);
+    });
+
+    it('keeps drawing it for the teaching staff, who has to be able to show it again', () => {
+      const islands = archipelagoSectionsOf(withHiddenCave());
+
+      expect(islands.map(island => island.id)).toEqual(['u1', 'u2', 'forest', 'cave']);
+      expect(zonePortalsOf(withHiddenCave()[1]).map(portal => portal.id)).toEqual([
+        'forest',
+        'cave',
+      ]);
     });
   });
 });

@@ -28,6 +28,14 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* The app shell locks to 100dvh and scrolls inside .shell-panel, so the document itself must
+   never reserve a gutter or produce a second outer scrollbar (e.g. from subpixel 100vh rounding). */
+html:has(app-main-layout) {
+  scrollbar-gutter: auto;
+  height: 100%;
+  overflow: hidden;
+}
+
 /* Full-screen pages (the roadmap worlds) never scroll: a kept gutter would be a bare strip there. */
 html:has([data-shell-mode='fullbleed'], [data-shell-fullbleed]) {
   scrollbar-gutter: auto;
@@ -52,6 +60,12 @@ body {
   min-height: 100vh;
 }
 
+body:has(app-main-layout) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
 h1,
 h2,
 h3,
@@ -67,6 +81,11 @@ h6 {
 :root,
 :root[data-theme='light'] {
   --border-control: #64748b; /* 4.76:1 on white */
+
+  /* Floating menus of the design are white on light; the kit has no token for an elevated surface.
+     TODO(ui-kit#593): the kit now has --tpi-menu-surface for the panels it draws (merged, pending
+     release); this one goes when the front takes that version. */
+  --menu-surface: #fff;
   --link-color: #0369a1; /* 5.39:1 on --bg-app */
 
   /* Course and section colors (ui-kit categories) lean towards the text: deeper on light. */
@@ -79,6 +98,7 @@ h6 {
 
 :root[data-theme='dark'] {
   --border-control: #7c8696; /* 4.77:1 on --bg-surface */
+  --menu-surface: var(--bg-app);
   --link-color: #38bdf8; /* 8.81:1 on --bg-app */
 
   /* On dark they lean towards the surface instead, so they glow less. */
@@ -92,6 +112,8 @@ h6 {
    still follow the active theme/appearance. Components had been hardcoding a
    light-mode fallback color for each of these instead (wrong in dark mode). */
 :root {
+  /* The kit item tile is a fixed 52px square; the backpack draws it this much larger, as a whole. */
+  --tile-zoom: 1.25;
   --tpi-surface-alt: var(--bg-surface-alt);
   --tpi-shadow-modal: 0 16px 36px rgb(0 0 0 / 45%);
   --tpi-radius-sm: 4px;
@@ -103,7 +125,7 @@ h6 {
      shell breakpoint of `main-layout` (820px, defined there too: change both). The variables sit on
      :root, so pages outside the shell (auth) see them too; only shell pages read them. */
   --shell-pad-top: 12px;
-  --shell-pad-inline: 32px;
+  --shell-pad-inline: 48px;
   --shell-pad-bottom: 32px;
 
   /* Height of the bottom navigation of narrow screens; floating controls sit above it. */
@@ -166,6 +188,56 @@ generic-disclosure.student-section-disclosure .title-text {
   overflow-wrap: anywhere;
 }
 
+/* TODO(ui-kit#551): Replicates PR #556 (GenericDisclosure appearance="section", Figma 587:3964)
+   until @2026-p4-fe/ui > 0.21.0 releases: right-aligned status meta, neutral closed card, and
+   tinted open header with accented border and 4px left accent bar. */
+.student-section > generic-disclosure.student-section-disclosure > .shell {
+  background: var(--bg-surface);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell > .head > .slot-meta {
+  margin-left: auto;
+}
+
+.student-section
+  > generic-disclosure.student-section-disclosure
+  > .shell
+  > .head
+  > .slot-meta
+  ~ .slot-actions:not(:empty) {
+  margin-left: var(--space-3);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell.is-open {
+  border-color: var(--accent-primary);
+}
+
+.student-section > generic-disclosure.student-section-disclosure > .shell.is-open > .head {
+  --text-muted: var(--text-primary);
+
+  background: color-mix(in srgb, var(--accent-primary) 14%, var(--bg-surface));
+  box-shadow: inset 4px 0 0 var(--accent-primary);
+}
+
+.student-section
+  > generic-disclosure.student-section-disclosure
+  > .shell.is-open
+  > .head:has(> .title .toggle:hover) {
+  background: color-mix(in srgb, var(--accent-primary) 20%, var(--bg-surface));
+}
+
+/* TODO(ui-kit#550): Abbreviate large coin balances inside GenericCoursePill until @2026-p4-fe/ui
+   ships [compactCoins]. GenericCoursePill keeps announcing the full exact count in aria-label. */
+generic-course-pill .stat.coins[data-compact-coins] > .tpi-num {
+  display: none;
+}
+
+generic-course-pill .stat.coins[data-compact-coins]::after {
+  content: attr(data-compact-coins);
+  font-variant-numeric: tabular-nums;
+}
+
 /* TODO(ui-kit): a dropdown trigger is as wide as its label and the menu that matches it is as wide
    as the trigger, so a column filter changed size with its choice and cut the longer options
    ("Avanzada"). The component cannot reach the trigger (no ::ng-deep), so the filters of a list
@@ -179,9 +251,23 @@ generic-disclosure.student-section-disclosure .title-text {
 /* TODO(ui-kit): the toasts sit at a fixed offset from the bottom of the window, so on a page whose
    action bar sticks to the bottom (a wizard's Next / Save) they covered its buttons, and hovering
    them there paused their countdown (#2735). They go up by the height that bar publishes
-   (StickyActionsDirective); 24px is the kit's own offset. */
+   (StickyActionsDirective); 24px is the kit's own offset. When the floating assistant button is on
+   screen, clear it too so toasts never cover it. */
 .tpi-toast-container {
   bottom: calc(24px + var(--page-sticky-actions-height, 0px));
+}
+
+body:has(.assistant-chat) .tpi-toast-container {
+  bottom: calc(var(--floating-help-clearance) + var(--page-sticky-actions-height, 0px));
+}
+
+@media (width <= 820px) {
+  body:has(.assistant-chat) .tpi-toast-container {
+    bottom: calc(
+      var(--shell-bottom-nav-height) + var(--floating-help-clearance) +
+        env(safe-area-inset-bottom, 0px) + var(--page-sticky-actions-height, 0px)
+    );
+  }
 }
 
 /* The full-screen chat is a modal owned by the dropdown. Hide that dropdown
@@ -825,4 +911,89 @@ body.student-tour-open [role='tooltip'] {
   z-index: 999999999;
   width: 9rem;
   pointer-events: none;
+}
+
+/* TODO(ui-kit#562): move active sober accent tint, expanded fold alignment and secondary divider
+   into GenericAppShell; keeps the active rail item text/icon aligned with a custom sober accent. */
+:root[data-appearance='sober'] generic-app-shell .shell-rail .shell-item[aria-current='page'],
+:root[data-appearance='sober']
+  generic-app-shell
+  .shell-rail.is-expanded
+  .shell-item[aria-current='page'] {
+  color: color-mix(in srgb, var(--accent-primary-fill) 70%, var(--text-primary));
+}
+
+/* Align the collapse button with the brand row when expanded, and separate secondary help items. */
+generic-app-shell .shell-rail {
+  transition: box-shadow 0.15s ease;
+}
+
+generic-app-shell .shell-rail.is-expanded .shell-fold {
+  top: 50px;
+  right: 16px;
+  left: auto;
+}
+
+generic-app-shell .shell-rail .shell-secondary {
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+/* Center student course header tabs (General, Mi progreso, Ranking, Comunidad) while keeping overflow reachable. */
+generic-app-shell:has([data-focus-task]) generic-course-header {
+  display: none;
+}
+
+generic-course-header .header.student .tabs .tpi-tabs {
+  justify-content: safe center;
+}
+
+/* TODO(ui-kit#593): the panel of GenericFilter (Figma "Panel de filtros") lives on <body>, outside any
+   component, so it is set here. Sober only: arcade keeps the kit's own look. The design has a
+   deeper shadow, quiet 12px group titles, and 18px boxes with a 2px muted border that sit on rows
+   of 4px of air. It leaves the colour of the panel alone, which Figma draws as plain white and the
+   theme gives as the surface colour. */
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) {
+  box-shadow: 0 8px 24px color-mix(in srgb, black 16%, transparent);
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) > .panel {
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-3);
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) legend {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  font-weight: 400;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .options {
+  gap: 0;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .tpi-check {
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+:root[data-appearance='sober']
+  .tpi-popover-panel:has(> .panel > .group > .options)
+  .tpi-check-text {
+  line-height: 1.2;
+}
+
+:root[data-appearance='sober'] .tpi-popover-panel:has(> .panel > .group > .options) .tpi-check-box {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: 0;
+}
+
+:root[data-appearance='sober']
+  .tpi-popover-panel:has(> .panel > .group > .options)
+  .tpi-check
+  input:not(:checked)
+  + .tpi-check-box {
+  border: 2px solid var(--tpi-text-secondary);
 }

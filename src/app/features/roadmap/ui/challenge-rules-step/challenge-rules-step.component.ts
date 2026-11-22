@@ -22,6 +22,7 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { ChallengeDifficulty } from '../../../challenges/types/challenge-response';
 import {
+  CHALLENGE_CORRECTION_RELEASE_OPTIONS,
   CHALLENGE_ITEM_EFFECTS,
   type ChallengeSettings,
   type ChallengeTimeLimitAction,
@@ -87,11 +88,10 @@ export class ChallengeRulesStepComponent {
   readonly timeLimitMax = input<number | null>(null);
   /** The lives option the page shows, for the attempts summary. */
   readonly livesLabel = input('');
-  /**
-   * Whether the challenge puts no life at stake («No consume vidas»): then there are no attempts
-   * «sin perder vida» to choose, so that field and its part of the summary are not shown.
-   */
-  readonly noLives = input(false);
+  /** False with «no consume vida»: there is no attempt to take without losing a life. */
+  readonly retriesShown = input(true);
+  /** An exam allows no items: the select stays on «No permitir». */
+  readonly itemsLocked = input(false);
   /** Whether the course has AI; without it the «Inteligencia artificial» section is not shown. */
   readonly aiShown = input(true);
   readonly disabled = input(false);
@@ -133,6 +133,12 @@ export class ChallengeRulesStepComponent {
 
   readonly roundingOptions = computed(() =>
     this.optionsFor(ROUNDING_MODES, 'challengeCreate.rules.roundingOption'),
+  );
+  readonly correctionReleaseOptions = computed(() =>
+    this.optionsFor(
+      CHALLENGE_CORRECTION_RELEASE_OPTIONS,
+      'challengeCreate.rules.correctionRelease',
+    ),
   );
   readonly gradingOptions = computed(() =>
     this.optionsFor(GRADING_MODES, 'challengeCreate.rules.grading'),
@@ -197,7 +203,7 @@ export class ChallengeRulesStepComponent {
     const minutes = this.timeLimit();
     return [
       this.livesLabel(),
-      this.noLives()
+      !this.retriesShown()
         ? ''
         : retries > 0
           ? this.i18n.t('challengeNodeCreate.rulesStep.summary.retries', { count: retries })
@@ -218,6 +224,12 @@ export class ChallengeRulesStepComponent {
 
   setRounding(value: string): void {
     if (isOneOf(value, ROUNDING_MODES)) this.patch({ scoreRounding: value });
+  }
+
+  setCorrectionRelease(value: string): void {
+    if (this.type() === 'THEORETICAL' && isOneOf(value, CHALLENGE_CORRECTION_RELEASE_OPTIONS)) {
+      this.patch({ correctionRelease: value });
+    }
   }
 
   setGrading(value: string): void {

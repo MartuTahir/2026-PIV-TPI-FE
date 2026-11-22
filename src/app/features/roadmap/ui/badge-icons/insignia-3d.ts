@@ -183,6 +183,7 @@ function sculptedEmblem(code: string | undefined, outline: string, surface: stri
     badge_pioneer: `<path d="M44 29v52" fill="none" stroke="url(#emblem-accent)" stroke-width="7"/><path d="M48 31h31l-8 14 8 14H48z" ${face}/><path d="M48 31h31l-8 14H48z" ${accent}/><path d="M36 82h18" stroke="${outline}" stroke-width="5"/>`,
     badge_boss: `<path d="M42 43 49 31l15 8 15-8 7 12-4 25-18 13-18-13z" ${face}/><path d="m49 31 15 8-9 10zM79 31l-15 8 9 10z" ${accent}/><path d="M54 55h4m12 0h4M58 67l6 4 6-4" fill="none" stroke="${surface}" stroke-width="3"/>`,
     badge_event: star(face, accent),
+    badge_ide_tutorial: `<rect x="40" y="48" width="48" height="36" rx="10" ${face}/><path d="M64 48V36" fill="none" stroke="url(#emblem-accent)" stroke-width="5" stroke-linecap="round"/><circle cx="64" cy="32" r="5" ${accent}/><circle cx="53" cy="62" r="5" ${accent}/><circle cx="75" cy="62" r="5" ${accent}/><path d="M54 74h20" fill="none" stroke="${surface}" stroke-width="4" stroke-linecap="round"/>`,
     generic_star: star(face, accent),
     generic_gem: `<path d="m43 31 12-8h18l12 8 8 15-29 38-29-38z" ${face}/><path d="m43 31 12-8 9 23H34zm30-8 12 8 8 15H64z" ${accent}/><path d="M34 46h58L64 84z" fill="none" stroke="${surface}" stroke-width="2" opacity=".75"/>`,
     generic_sword: `<path d="m64 22 12 39-12 19-12-19z" ${face}/><path d="m64 22 12 39H64z" ${accent}/><path d="M45 59h38l-5 8H50zM60 67h8v15h-8zM54 82h20v7H54z" ${face}/>`,

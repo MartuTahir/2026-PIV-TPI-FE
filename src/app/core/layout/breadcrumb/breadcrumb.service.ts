@@ -143,7 +143,14 @@ export class BreadcrumbService {
     trail.push(...sources.filter(s => s.placement() === 'after').flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
-    return trail.filter((crumb, index) => crumb.label !== trail[index - 1]?.label);
+    const prefix = organizationPathPrefix(url);
+    return trail
+      .filter((crumb, index) => crumb.label !== trail[index - 1]?.label)
+      .map(crumb =>
+        crumb.path?.startsWith('/')
+          ? { ...crumb, path: scopeOrganizationPath(prefix, crumb.path) }
+          : crumb,
+      );
   });
 
   /** Items for `generic-breadcrumb`; empty on the section's own home page and on unknown routes. */
@@ -212,11 +219,16 @@ export class BreadcrumbService {
   ): PageCrumb[] {
     if (!section) return routeTrail;
     const start = routeTrail.findIndex(
-      crumb => !!crumb.path && sectionPaths.includes(crumb.path) && crumb.label === section.label,
+      crumb =>
+        !!crumb.path &&
+        sectionPaths.includes(crumb.path) &&
+        (crumb.label === section.label ||
+          ROLE_HOME_PATHS.has(stripOrganizationRoutePrefix(section.path ?? ''))),
     );
     if (start < 0) return routeTrail;
+    const matchedLabel = routeTrail[start].label;
     let end = start + 1;
-    while (routeTrail[end]?.label === section.label) end++;
+    while (routeTrail[end]?.label === matchedLabel) end++;
     return [...routeTrail.slice(0, start), ...routeTrail.slice(end)];
   }
 
@@ -256,28 +268,20 @@ export class BreadcrumbService {
     return false;
   }
 
-  private routeCrumbs(
-    node: ActivatedRouteSnapshot,
-    parent = '',
-    hiddenTitle?: string,
-  ): PageCrumb[] {
+  private routeCrumbs(node: ActivatedRouteSnapshot, parent = ''): PageCrumb[] {
     const path = [parent, ...node.url.map(segment => segment.path)].filter(Boolean).join('/');
     // A grouping route (`path: ''`) has no URL of its own: `data.breadcrumbPath` says where its crumb goes.
     const breadcrumbPath = node.routeConfig?.data?.['breadcrumbPath'] as BreadcrumbPath | undefined;
     const target = typeof breadcrumbPath === 'function' ? breadcrumbPath(node) : breadcrumbPath;
-    const title = this.titleOf(node);
+    const title = node.routeConfig?.title ? this.titleOf(node) : undefined;
     // A group can keep its title (the page title, the tests that every screen has one) and still
     // stay out of the trail, when the screens below it are reached from somewhere else.
     const hidden = node.routeConfig?.data?.['breadcrumbHidden'] === true;
-    // A route without a title of its own (a lazy group such as `practical`) inherits the one of the
-    // hidden group above it: that inherited title must stay out of the trail too.
-    const inherited = !node.routeConfig?.title && !!title && title === hiddenTitle;
     const own =
-      title && !hidden && !inherited && !this.trailStartsBelow(node)
+      title && !hidden && !this.trailStartsBelow(node)
         ? [{ label: title, path: target ?? `/${path}` }]
         : [];
-    const nextHidden = hidden ? title : hiddenTitle;
-    return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path, nextHidden)] : own;
+    return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;
   }
 
   /**

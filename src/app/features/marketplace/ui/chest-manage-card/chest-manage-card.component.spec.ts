@@ -111,12 +111,14 @@ describe('ChestManageCardComponent', () => {
     expect(host().textContent).not.toContain('aviso');
   });
 
-  it('names the warnings badge with its count and plural', () => {
+  it('names the warnings badge with its count, plural, and tooltip explanation (P7)', () => {
     const one = { code: 'AVERAGE_RETURN_ABOVE_PRICE', message: 'x' } as const;
     fixture.componentRef.setInput('chest', { ...MOCK_CHEST, warnings: [one] });
     fixture.detectChanges();
     expect(host().textContent).toContain('1 aviso');
     expect(host().textContent).not.toContain('1 avisos');
+    const goldBadge = host().querySelectorAll('generic-badge')[1];
+    expect(goldBadge?.getAttribute('title') ?? goldBadge?.textContent).toBeTruthy();
 
     fixture.componentRef.setInput('chest', { ...MOCK_CHEST, warnings: [one, one, one] });
     fixture.detectChanges();
@@ -147,23 +149,35 @@ describe('ChestManageCardComponent', () => {
         .find(name => /^tpi-btn-(?!sm|md|lg)/.test(name))
         ?.replace('tpi-btn-', '');
     /** The entries of the "more" menu, as the card hands them to the kit dropdown. */
-    const menu = (): { id: string; label: string }[] => fixture.componentInstance.menuItems();
+    const menu = (): { id: string; label: string; danger?: boolean }[] =>
+      fixture.componentInstance.menuItems();
     const setChest = (patch: Partial<ChestResponse>): void => {
       fixture.componentRef.setInput('chest', { ...MOCK_CHEST, ...patch });
       fixture.detectChanges();
     };
 
     it.each<[ChestResponse['status'], string[]]>([
-      ['DRAFT', ['Publicar', 'Descartar borrador']],
-      ['PUBLISHED', ['Desactivar']],
+      ['DRAFT', ['Publicar']],
+      ['PUBLISHED', []],
       ['DEACTIVATED', ['Reactivar']],
-    ])('keeps the commands of a %s chest in view', (status, expected) => {
+    ])('keeps only non-destructive commands of a %s chest in view (P7)', (status, expected) => {
       setChest({ status });
       expect(labels()).toEqual(expected);
     });
 
-    it('puts seeing and editing the chest in the menu', () => {
-      expect(menu().map(item => item.label)).toEqual(['Ver detalle', 'Editar']);
+    it('puts seeing, editing, and destructive commands in the menu with danger flag (P7)', () => {
+      expect(menu()).toEqual([
+        { id: 'viewDetail', label: 'Ver detalle' },
+        { id: 'edit', label: 'Editar' },
+        { id: 'deactivate', label: 'Desactivar', danger: true },
+      ]);
+
+      setChest({ status: 'DRAFT' });
+      expect(menu()).toEqual([
+        { id: 'viewDetail', label: 'Ver detalle' },
+        { id: 'edit', label: 'Editar' },
+        { id: 'discardDraft', label: 'Descartar borrador', danger: true },
+      ]);
     });
 
     it('emits detail and edit requests without navigating from the card', () => {
@@ -179,12 +193,9 @@ describe('ChestManageCardComponent', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
-    it('uses the variants of goal-card', () => {
+    it('uses primary variants for visible non-destructive commands', () => {
       setChest({ status: 'DRAFT' });
       expect(variantOf('Publicar')).toBe('primary');
-      expect(variantOf('Descartar borrador')).toBe('danger');
-      setChest({ status: 'PUBLISHED' });
-      expect(variantOf('Desactivar')).toBe('danger');
       setChest({ status: 'DEACTIVATED' });
       expect(variantOf('Reactivar')).toBe('primary');
     });
@@ -194,7 +205,7 @@ describe('ChestManageCardComponent', () => {
       expect(control('Publicar')?.getAttribute('aria-label')).toBe('Publicar: Cofre Legendario');
     });
 
-    it('emits the chest of each command', () => {
+    it('emits the chest of each command (from buttons or menu)', () => {
       const emitted: string[] = [];
       const component = fixture.componentInstance;
       component.publish.subscribe(c => emitted.push(`publish ${c.chestId}`));
@@ -204,9 +215,9 @@ describe('ChestManageCardComponent', () => {
 
       setChest({ status: 'DRAFT' });
       control('Publicar')?.click();
-      control('Descartar borrador')?.click();
+      component.pick(menu()[2]);
       setChest({ status: 'PUBLISHED' });
-      control('Desactivar')?.click();
+      component.pick(menu()[2]);
       setChest({ status: 'DEACTIVATED' });
       control('Reactivar')?.click();
 
@@ -221,7 +232,6 @@ describe('ChestManageCardComponent', () => {
       fixture.componentInstance.publish.subscribe(() => (emitted = true));
 
       expect(control('Publicar')?.hasAttribute('disabled')).toBe(true);
-      expect(control('Descartar borrador')?.hasAttribute('disabled')).toBe(true);
       control('Publicar')?.click();
       expect(emitted).toBe(false);
     });

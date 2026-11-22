@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ResourceWizardComponent } from './resource-wizard.component';
 import { MAX_BATCH_RESOURCES, type ResourceUploadPort } from './resource-wizard.batch';
+import type { WizardPanelRow } from './resource-wizard.state';
 import type { ResourceUploadEvent } from './resource-wizard.upload';
 
 function el(debug: DebugElement): HTMLElement {
@@ -43,6 +44,30 @@ describe('ResourceWizardComponent: the batch', () => {
       .queryAll(By.css('.footer generic-button'))
       .find(button => el(button).textContent.trim() === key);
   }
+
+  it('previews each resource with its own requirement and availability', async () => {
+    const fixture = await create();
+    const batch = fixture.componentInstance.batch;
+    batch.add();
+    const [first, second] = batch.items();
+    first.state.patch({ title: 'Guía' });
+    second.state.patch({ title: 'Video' });
+    first.state.setRequirementKind('none');
+    second.state.availability.set({ kind: 'from', from: '2026-11-24', to: '' });
+
+    // The one in the editor must not paint the others, whichever it is.
+    for (const active of [first, second]) {
+      batch.select(active.id);
+      const rows = (
+        fixture.componentInstance as unknown as { newPanelRows: () => WizardPanelRow[] }
+      ).newPanelRows();
+
+      expect(rows[0].requirement).toContain('roadmapNodes.requirement.none');
+      expect(rows[1].requirement).toContain('roadmapNodes.requirement.after');
+      expect(rows[0].availability).toContain('roadmapNodes.availability.always');
+      expect(rows[1].availability).toContain('roadmapNodes.availability.from');
+    }
+  });
 
   it('lists every resource with its state: missing parts, then ready', async () => {
     const fixture = await create();

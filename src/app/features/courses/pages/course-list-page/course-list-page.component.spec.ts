@@ -560,6 +560,56 @@ describe('CourseListPageComponent', () => {
     });
   });
 
+  describe('Go to Backoffice action', () => {
+    /** Builds a new page for the role and capabilities given, as the permissions are read on render. */
+    const renderAs = (role: string, capabilities: readonly string[]): HTMLElement => {
+      authService.currentUser.set({
+        id: 'user-1',
+        email: 'person@utn.edu.ar',
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        role: role as unknown as 'teacher',
+      });
+      permissions.can.mockImplementation((capability: string) => capabilities.includes(capability));
+      fixture = TestBed.createComponent(CourseListPageComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+    const backofficeLink = (root: HTMLElement): HTMLAnchorElement | undefined =>
+      Array.from(root.querySelectorAll<HTMLAnchorElement>('.back-to-home a[genericButton]')).find(
+        link => link.textContent?.trim() === 'Volver al inicio',
+      );
+
+    it('offers a manager with Backoffice access a header action to the Backoffice home', () => {
+      const link = backofficeLink(renderAs('gestor', ['openBackoffice']));
+
+      expect(link?.getAttribute('href')).toBe('/admin');
+      expect(link?.closest('.back-to-home')).not.toBeNull();
+    });
+
+    it('keeps the organization of the current URL in the destination', () => {
+      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses');
+
+      const link = backofficeLink(renderAs('admin', ['openBackoffice']));
+
+      expect(link?.getAttribute('href')).toBe('/o/tup/admin');
+    });
+
+    it('hides it from an admin without Backoffice access, whose /admin would be a 404', () => {
+      expect(backofficeLink(renderAs('admin', []))).toBeUndefined();
+    });
+
+    it('hides it from a professor even when the capability is granted', () => {
+      expect(backofficeLink(renderAs('teacher', ['openBackoffice']))).toBeUndefined();
+    });
+
+    it('draws no back link of its own: no arrow icon', () => {
+      const root = renderAs('admin', ['openBackoffice']);
+
+      expect(root.querySelector('generic-icon[name="arrow-left"]')).toBeNull();
+    });
+  });
+
   describe('Student Mis Cursos', () => {
     let studentFixture: ComponentFixture<CourseListPageComponent>;
     let studentEl: HTMLElement;
@@ -588,7 +638,7 @@ describe('CourseListPageComponent', () => {
             startDate: '2025-03-01',
             endDate: '2025-07-15',
           },
-        ] as CourseCohortItem[],
+        ] as unknown as CourseCohortItem[],
         page: 0,
         size: 12,
         totalElements: 2,
@@ -666,6 +716,16 @@ describe('CourseListPageComponent', () => {
       studentFixture.detectChanges();
       expect(component.studentTab()).toBe('history');
       expect(studentEl.textContent).toContain('Curso Viejo');
+    });
+
+    it('changes student page size and resets page to 0', () => {
+      const component = studentFixture.componentInstance;
+      component.facade.page.set(2);
+      expect(component.page()).toBe(2);
+
+      component.onStudentPageSizeChange(16);
+      expect(component.pageSize()).toBe(16);
+      expect(component.page()).toBe(0);
     });
 
     it('opens the course cohort detail with the cohort id', () => {
@@ -749,7 +809,25 @@ describe('CourseListPageComponent', () => {
     it('renders the toolbar with search field, sort dropdown, and view toggle', () => {
       expect(compiled.querySelector('.toolbar')).toBeTruthy();
       expect(compiled.querySelector('generic-search-field')).toBeTruthy();
+      expect(compiled.querySelector('.toolbar-left generic-select')).toBeTruthy();
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
+    });
+
+    it('changes sort order when sort option is selected', () => {
+      component.onSortChange('name');
+      expect(component.sort()).toBe('name');
+
+      component.onSortChange('recent');
+      expect(component.sort()).toBe('recent');
+    });
+
+    it('changes page size and resets page to 0', () => {
+      component.facade.page.set(2);
+      expect(component.page()).toBe(2);
+
+      component.onStudentPageSizeChange(16);
+      expect(component.pageSize()).toBe(16);
+      expect(component.page()).toBe(0);
     });
 
     it('shows the server search results', () => {

@@ -221,6 +221,21 @@ export const BADGE_ICONS: Record<string, BadgeIcon> = {
     ],
     colors: { 1: NEUTRAL, 2: CONTENT, 3: ACCENT },
   },
+  // Insignia de bienvenida del tutorial del IDE (solo del sistema): la cabeza del robot guía.
+  badge_ide_tutorial: {
+    grid: [
+      [0, 0, 0, 0, 4, 0, 0, 0, 0],
+      [0, 0, 0, 0, 1, 0, 0, 0, 0],
+      [0, 1, 1, 1, 1, 1, 1, 1, 0],
+      [1, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 2, 3, 2, 2, 2, 3, 2, 1],
+      [1, 2, 2, 2, 2, 2, 2, 2, 1],
+      [1, 2, 3, 3, 3, 3, 3, 2, 1],
+      [0, 1, 1, 1, 1, 1, 1, 1, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0],
+    ],
+    colors: { 1: NEUTRAL, 2: PRIMARY, 3: CONTENT, 4: ACCENT },
+  },
   badge_event: {
     grid: [
       [0, 1, 1, 1, 1, 1, 1, 1, 0],

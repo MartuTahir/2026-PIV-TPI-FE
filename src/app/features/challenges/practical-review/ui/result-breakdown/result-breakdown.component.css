@@ -9,7 +9,8 @@
 }
 
 .hint,
-.muted {
+.muted,
+.preview-note-muted {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -25,14 +26,20 @@
 }
 
 /* ui-kit#270: the table of the mock, drawn here until GenericTable covers it. */
+.breakdown,
+.preview-figures,
+.component,
+.facts {
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
 .breakdown {
   display: flex;
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .panel-head {
@@ -48,11 +55,6 @@
   border-collapse: collapse;
   font-size: var(--fs-body);
   scroll-margin-top: 5.5rem;
-}
-
-.table:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: -2px;
 }
 
 .w-weight {
@@ -120,13 +122,8 @@
   text-align: right;
 }
 
-.sort-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: auto;
-  min-height: 0;
-  padding: 0;
+.sort-button,
+.row-toggle {
   border: 0;
   background: none;
   color: inherit;
@@ -134,9 +131,13 @@
   cursor: pointer;
 }
 
-.sort-button:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: 2px;
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: auto;
+  min-height: 0;
+  padding: 0;
 }
 
 /* Same look as the sortable headers of the kit tables: a faint ↕, a full ↑ / ↓ on the sorted one. */
@@ -205,14 +206,10 @@
   min-height: 1.875rem;
   margin: -5px -6px;
   padding: 5px 6px;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
+.sort-button:focus-visible,
 .row-toggle:focus-visible {
   outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
   outline-offset: 2px;
@@ -334,7 +331,91 @@
 
 .criterion-preview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 17.5rem);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.criterion-preview:not(:has(.preview-figures)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.preview-text,
+.preview-aside {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.preview-figures {
+  display: grid;
   gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.preview-figure-slider {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.preview-figure-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.preview-figure-input {
+  justify-self: end;
+  width: 9rem;
+  max-width: 100%;
+}
+
+.preview-strip-label,
+.evidence-title {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.preview-student-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.preview-student-toggle-text {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.preview-student-toggle-btn.is-active {
+  color: var(--tpi-primary);
+}
+
+.preview-context {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.preview-context-block {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.preview-context-block h5 {
+  margin: 0;
+}
+
+@media (width <= 768px) {
+  .criterion-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .criterion-actions {
@@ -348,28 +429,12 @@
   margin: 0;
 }
 
-/* One block per value: heading on top, control at full width, so every block starts on the same edge. */
-.preview-field {
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 .preview-heading {
   margin: 0;
   color: var(--tpi-text);
   font-size: var(--fs-body);
   font-weight: 700;
   line-height: 1.3;
-}
-
-/* The bar takes the free width; the exact number keeps a narrow box at its right. */
-.preview-score {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 6.5rem;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 32rem;
 }
 
 /* What the student reads. While the row is edited it is framed as a live preview of that reading. */
@@ -417,77 +482,9 @@
   font-weight: 600;
 }
 
-/* The box and the weight it is out of, written like the Peso column. */
-.preview-contribution {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.preview-contribution-input {
-  width: 9rem;
-}
-
 .preview-of {
   color: var(--tpi-text-secondary);
   white-space: nowrap;
-}
-
-/* The two estimates: the achievement takes the wider column, the XP keeps the size of the XP column. */
-.preview-stats {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-.preview-stats > generic-callout {
-  grid-column: 1 / -1;
-}
-
-.preview-result {
-  display: grid;
-  align-content: start;
-  gap: var(--space-1);
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
-  background: var(--tpi-surface);
-}
-
-.preview-result-label {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.preview-result-value {
-  color: var(--tpi-text);
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.preview-result-value .of {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-body);
-  font-weight: 400;
-}
-
-.preview-result-value.fail,
-.preview-result-hint.fail {
-  color: var(--tpi-danger);
-}
-
-.preview-result-hint {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-@media (width <= 480px) {
-  .preview-score,
-  .preview-stats {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .eval-detail.is-pass {
@@ -503,13 +500,6 @@
   align-content: start;
   gap: var(--space-2);
   min-width: 0;
-}
-
-.evidence-title {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
 }
 
 .lines {
@@ -541,9 +531,6 @@
   display: grid;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .component-head {
@@ -612,9 +599,6 @@
 .facts {
   width: 100%;
   padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
 }
 
 .table .foot-total {
@@ -676,12 +660,6 @@
   background: var(--tpi-bg);
 }
 
-.preview-note-muted {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
 .rectification-publish {
   display: flex;
   flex-wrap: wrap;
@@ -706,11 +684,6 @@
   content: '';
   position: absolute;
   inset: -8px 0;
-}
-
-.mini.is-editable:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
-  outline-offset: 4px;
 }
 
 .mini-thumb {
@@ -743,4 +716,20 @@
 
 .mini.is-editable.is-disabled .mini-thumb {
   display: none;
+}
+
+.table:focus-visible,
+.sort-button:focus-visible,
+.row-toggle:focus-visible,
+.mini.is-editable:focus-visible {
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+  outline-offset: 2px;
+}
+
+.table:focus-visible {
+  outline-offset: -2px;
+}
+
+.mini.is-editable:focus-visible {
+  outline-offset: 4px;
 }

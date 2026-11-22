@@ -246,6 +246,16 @@
       </div>
     </div>
   </section>
+  <!-- Hidden, not destroyed: the notebook edits survive a visit to the other tabs. -->
+  @if (hasNotebookTab()) {
+    <section
+      class="tab-panel"
+      [hidden]="activeTab() !== 'notebook'"
+      [attr.aria-label]="'admin.llm.functionPage.tabs.notebook' | t"
+    >
+      <app-notebook-settings-panel [courses]="notebookCourses()" />
+    </section>
+  }
   @if (activeTab() === 'history') {
     <section class="tab-panel" [attr.aria-label]="'admin.llm.functionPage.tabs.history' | t">
       <generic-select
@@ -277,7 +287,9 @@
         <ol class="history-list">
           @for (entry of history.value(); track entry.changedAt + entry.action) {
             <li>
-              <strong>{{ 'admin.llm.policy.history.action.' + entry.action | t }}</strong>
+              <strong>
+                {{ 'admin.llm.policy.history.action.' + entry.action | tOr: 'common.unknownValue' }}
+              </strong>
               · {{ formatHistoryDate(entry.changedAt) }} · {{ entry.reason }}
             </li>
           }
@@ -296,7 +308,11 @@
           <ol class="history-list">
             @for (entry of courseHistory.value(); track entry.changedAt + entry.action) {
               <li>
-                <strong>{{ 'admin.llm.policy.history.action.' + entry.action | t }}</strong>
+                <strong>
+                  {{
+                    'admin.llm.policy.history.action.' + entry.action | tOr: 'common.unknownValue'
+                  }}
+                </strong>
                 · {{ formatHistoryDate(entry.changedAt) }} · {{ entry.reason }}
               </li>
             }

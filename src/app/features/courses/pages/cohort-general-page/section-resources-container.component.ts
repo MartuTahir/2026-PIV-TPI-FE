@@ -33,6 +33,7 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CourseContent } from '../../data-access/course-content.models';
+import { indexingOf } from '../../data-access/course-content-indexing';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { errorStatus } from '../../data-access/http-error.utils';
@@ -371,6 +372,9 @@ export class SectionResourcesContainerComponent {
     }
     const progressNode = this.progressNodesById().get(node.id);
     const reason = progressNode?.blockReason ?? this.entryRefusalOf()(node);
+    if (node.livesPolicy === 'RECOVERY' && reason === 'lives_available') {
+      return this.i18n.t('unitNodeList.recoveryWaiting');
+    }
     // A pure XP gate has no missing element to name: show the XP it still needs, as the world does.
     if (reason === 'prerequisite_pending' || reason === 'unit_prerequisite_pending') {
       const missing = progressNode?.missing ?? progressNode?.unitMissing;
@@ -762,6 +766,7 @@ export class SectionResourcesContainerComponent {
           // This page, with its unit and its fragment: the attempt and the introduction return
           // here and not to the 3D world, which they were not opened from.
           returnUrl: this.returnUrlOf(sectionId),
+          sectionTitle: this.sectionTitle().trim() || undefined,
         },
       },
     );
@@ -960,6 +965,7 @@ export class SectionResourcesContainerComponent {
             : contentPreviewKindOf(content) === 'markdown'
               ? 'markdown'
               : undefined;
+      const indexing = indexingOf(content);
       return {
         id: content.id,
         courseSectionId: content.courseSectionId,
@@ -976,6 +982,7 @@ export class SectionResourcesContainerComponent {
           : contentDetails(this.i18n, content),
         url: opensThroughCourses(content) ? null : content.externalUrl,
         ...(richContentFormat ? { richContentFormat } : {}),
+        ...(indexing ? { indexing } : {}),
         // A repository opens its folders under its own row, without leaving the page.
         ...(content.type === 'GITHUB_REPO'
           ? {
@@ -1116,17 +1123,21 @@ export class SectionResourcesContainerComponent {
       window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
       return;
     }
+    const sectionId = resource.courseSectionId ?? this.courseSectionId();
+    const returnUrl = sectionId ? this.returnUrlOf(sectionId) : this.router.url;
+    const sectionTitle = this.sectionTitle().trim() || undefined;
     if (resource.richContentFormat === 'html') {
       void this.router.navigate(
         ['/courses', this.courseCohortId(), 'general', 'pages', contentId],
-        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+        { queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle } },
       );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', contentId], {
       queryParams: {
-        sectionId: resource.courseSectionId ?? undefined,
-        returnUrl: this.router.url,
+        sectionId: sectionId || undefined,
+        returnUrl,
+        sectionTitle,
       },
     });
   }
@@ -1180,11 +1191,15 @@ export class SectionResourcesContainerComponent {
     ) {
       return;
     }
+    const sectionId = content.courseSectionId ?? this.courseSectionId();
+    const returnUrl = sectionId ? this.returnUrlOf(sectionId) : this.router.url;
+    const sectionTitle = this.sectionTitle().trim() || undefined;
     if (content.type === 'GITHUB_REPO') {
       void this.router.navigate(['/courses', this.courseCohortId(), 'repositories', content.id], {
         queryParams: {
-          sectionId: content.courseSectionId ?? undefined,
-          returnUrl: this.router.url,
+          sectionId: sectionId || undefined,
+          returnUrl,
+          sectionTitle,
         },
       });
       return;
@@ -1204,12 +1219,12 @@ export class SectionResourcesContainerComponent {
     if (isHtmlPage(content)) {
       void this.router.navigate(
         ['/courses', this.courseCohortId(), 'general', 'pages', content.id],
-        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+        { queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle } },
       );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
-      queryParams: { sectionId: content.courseSectionId ?? undefined, returnUrl: this.router.url },
+      queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle },
     });
   }
 }

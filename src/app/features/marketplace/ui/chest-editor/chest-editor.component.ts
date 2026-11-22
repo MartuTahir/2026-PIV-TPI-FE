@@ -462,6 +462,9 @@ export class ChestEditorComponent {
   /** Adds the offer as a prize, or takes it out when it already is one. */
   toggleOffer(offerId: number): void {
     if (this.frozen()) return;
+    const alreadyInChest = this.value().prizes.some(prize => prize.sourceOfferId === offerId);
+    const pickerEntry = this.pickerOffers().find(entry => entry.option.id === offerId);
+    if (!alreadyInChest && pickerEntry?.option.state === 'INACTIVE') return;
     // Kept so the prize keeps its name, icon, value and stock once the grid shows another page.
     const picked = this.pageOffers().find(offer => offer.id === offerId);
     if (picked) this.pickedOffers.update(offers => new Map(offers).set(offerId, picked));

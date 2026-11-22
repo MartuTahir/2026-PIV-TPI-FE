@@ -140,6 +140,34 @@ describe('SubsectionCreatePageComponent', () => {
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
   });
 
+  it('creates a top-level section, with no parent, when the route says so', () => {
+    mount({ kind: 'section', sectionId: '' });
+
+    fixture.componentInstance.create({ title: 'Unidad 2', description: '', isVisible: false });
+
+    expect(createSection).toHaveBeenCalledWith(COHORT_ID, {
+      title: 'Unidad 2',
+      description: '',
+      isVisible: false,
+    });
+    expect(fixture.componentInstance.parentMissing()).toBe(false);
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('creates a top-level section of a secondary roadmap through the roadmap store', () => {
+    mount({ kind: 'section', sectionId: '', roadmapId: 'rm-2' });
+
+    fixture.componentInstance.create({ title: 'Unidad propia', description: '', isVisible: true });
+
+    expect(createSection).not.toHaveBeenCalled();
+    expect(addSection).toHaveBeenCalledWith(
+      { name: 'Unidad propia', description: '', xpThreshold: 0 },
+      '__end',
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
   it('attaches the prerequisites once the roadmap knows the new subsection', () => {
     mount();
     syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());

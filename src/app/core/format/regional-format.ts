@@ -312,3 +312,55 @@ export function formatPlatformNumber(
 ): string {
   return formatAmount(value, supportedLocale(locale), digitsInfo);
 }
+
+const COMPACT_UNITS: readonly { readonly threshold: number; readonly suffix: string }[] = [
+  { threshold: 1e12, suffix: 'T' },
+  { threshold: 1e9, suffix: 'B' },
+  { threshold: 1e6, suffix: 'M' },
+  { threshold: 1e3, suffix: 'K' },
+];
+
+/**
+ * Formats large numbers in compact notation (`K`, `M`, `B`, `T`) with up to `maxFractionDigits`
+ * decimals (default 2, capped at 2) using the active regional separators (SYS-04).
+ * Numbers below 1,000 keep their regular formatted value.
+ */
+export function formatCompactAmount(
+  value: NumberInput,
+  locale: string,
+  maxFractionDigits = 2,
+): string {
+  if (value === null || value === undefined || value === '') return '';
+  const amount = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(amount)) return String(value);
+
+  const clampedDigits = Math.max(0, Math.min(2, Math.trunc(maxFractionDigits)));
+  const digitsInfo = `1.0-${clampedDigits}`;
+  const abs = Math.abs(amount);
+
+  const sign = amount < 0 ? '-' : '';
+  const factor = 10 ** clampedDigits;
+
+  if (abs < 1e3) {
+    const rounded = Math.round(abs * factor) / factor;
+    if (rounded >= 1e3) {
+      return `${sign}${formatAmount(1, locale, digitsInfo)}K`;
+    }
+    return formatAmount(amount, locale, digitsInfo);
+  }
+
+  for (let i = 0; i < COMPACT_UNITS.length; i++) {
+    const unit = COMPACT_UNITS[i];
+    if (abs >= unit.threshold) {
+      const scaled = Math.round((abs / unit.threshold) * factor) / factor;
+      if (scaled >= 1000 && i > 0) {
+        const nextUnit = COMPACT_UNITS[i - 1];
+        const nextScaled = Math.round((abs / nextUnit.threshold) * factor) / factor;
+        return `${sign}${formatAmount(nextScaled, locale, digitsInfo)}${nextUnit.suffix}`;
+      }
+      return `${sign}${formatAmount(scaled, locale, digitsInfo)}${unit.suffix}`;
+    }
+  }
+
+  return formatAmount(amount, locale, digitsInfo);
+}

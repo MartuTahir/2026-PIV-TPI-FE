@@ -86,8 +86,11 @@ describe('CourseCreditAdministrationComponent', () => {
     page.toggleAll(true);
     expect(page.recipients()).toEqual(['a', 'b']);
     expect(page.allSelected()).toBe(true);
-    // Everyone chosen: the search and its matches are gone.
     expect(page.query()).toBe('');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Quitá la selección para buscar.',
+    );
     page.clearSelection();
     page.review();
     expect(page.recipientError()).toContain('al menos un alumno');
@@ -273,6 +276,7 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = draft();
     page.toggleAll(true);
     page.review();
+    expect(page.confirmation()).toContain('Todos los alumnos activos (2)');
     expect(page.confirmation()).toContain('100.000');
     expect(page.confirmation()).toContain('Authorized top-up');
     page.save();
@@ -280,6 +284,34 @@ describe('CourseCreditAdministrationComponent', () => {
       studentIds: ['a', 'b'],
     });
   });
+  it('separates the shown names with commas when the confirmation counts additional students', async () => {
+    await create();
+    const students = Array.from({ length: 16 }, (_, index) => ({
+      id: String(index),
+      name: 'Alumno ' + (index + 1),
+    }));
+    fixture.componentRef.setInput('students', students);
+    const page = draft();
+    page.selected.set(students.slice(0, 15).map(student => student.id));
+    page.review();
+    expect(page.confirmation()).toContain('Alumno 11, Alumno 12 y 3 más');
+    expect(page.confirmation()).not.toContain('Alumno 13');
+  });
+
+  it('names only the count when the pending operation has no visible recipient names', async () => {
+    commands.pending.mockReturnValue({
+      subjectId: 'teacher',
+      cohortId: 'course',
+      studentIds: ['old-1', 'old-2'],
+      credits: '20000',
+      reason: 'Ajuste',
+    });
+    await create();
+    const confirmation = fixture.componentInstance.confirmation();
+    expect(confirmation).toContain('2 alumno(s) seleccionado(s)');
+    expect(confirmation).not.toContain('old-');
+  });
+
   it('offers only top-ups: no operation replaces what a student already has', async () => {
     await create();
     draft();
@@ -299,7 +331,8 @@ describe('CourseCreditAdministrationComponent', () => {
     });
     await create();
     const page = fixture.componentInstance;
-    expect(page.confirmation()).toContain('Motivo: Ajuste');
+    expect(page.confirmation()).toContain('Ana');
+    expect(page.confirmation()).toContain('Ajuste');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Revisar y reintentar la misma recarga',
     );

@@ -123,7 +123,10 @@ const PRELOAD_HEAD_CLASSES = [
   'Skeleton_Rogue',
 ] as const;
 
-/** Assembled character ready to enter the scene.. */
+/** Scene-owned terrain motion; returns whether the ground companion actually advanced. */
+export type GroundPetMotion = (pet: THREE.Group, time: number, delta: number) => boolean;
+
+/** Assembled character ready to enter the scene. */
 export interface AvatarBuild {
   /** Player group (rig + modular parts + cosmetics + flying pet). */
   group: THREE.Group;
@@ -134,7 +137,7 @@ export interface AvatarBuild {
   /** Ground pet in world space (added to the scene by whoever owns the scene). */
   groundPet: THREE.Group | null;
   /** Per-frame advance: RGB + pets. Called by the world loop. */
-  tick(t: number, dt: number): void;
+  tick(t: number, dt: number, groundMotion?: GroundPetMotion): void;
   /** Detaches the ground pet and releases references (no GPU dispose: cached geometries). */
   detach(): void;
   /** Incremental in-place update when the base torso class has not changed. */
@@ -1422,7 +1425,7 @@ export class AvatarModularService {
     }
     let currentPet = this.applyPet(group, config, rgb, baseHeight);
 
-    const tick = (t: number, dt: number): void => {
+    const tick = (t: number, dt: number, groundMotion?: GroundPetMotion): void => {
       for (const o of rgb) {
         if (!o.parent) {
           rgb.delete(o);
@@ -1430,7 +1433,7 @@ export class AvatarModularService {
         }
         (o.userData['updateRGB'] as RgbTick)(t);
       }
-      currentPet.tick(t, dt);
+      currentPet.tick(t, dt, groundMotion);
     };
 
     let modularGen = 0;
@@ -2255,7 +2258,10 @@ export class AvatarModularService {
     config: AvatarModularConfig,
     rgb: Set<THREE.Object3D>,
     baseHeight = 0,
-  ): { ground: THREE.Group | null; tick: (t: number, dt: number) => void } {
+  ): {
+    ground: THREE.Group | null;
+    tick: (t: number, dt: number, motion?: GroundPetMotion) => void;
+  } {
     const petType = config.pet || 'none';
     if (petType === 'none') return { ground: null, tick: () => undefined };
 
@@ -2374,7 +2380,7 @@ export class AvatarModularService {
     const worldVec = new THREE.Vector3();
     const worldScale = new THREE.Vector3();
 
-    const tick = (t: number, dt: number): void => {
+    const tick = (t: number, dt: number, groundMotion?: GroundPetMotion): void => {
       if (flyingPet) {
         const kind = (flyingPet.name || '').replace('pet_', '') || 'drone';
         const p = profiles[kind] ?? profiles['drone'];
@@ -2459,7 +2465,15 @@ export class AvatarModularService {
         (flyingPet.userData['mixer'] as THREE.AnimationMixer | undefined)?.update(step);
         (flyingPet.userData['updateAnim'] as AnimTick | undefined)?.(t, step);
       }
-      if (groundPet) this.updateGroundPet(groundPet, t, dt, playerGroup, baseHeight);
+      if (groundPet) {
+        if (groundMotion) {
+          const walking = groundMotion(groundPet, t, dt);
+          (groundPet.userData['mixer'] as THREE.AnimationMixer | undefined)?.update(
+            Math.min(dt, 0.1),
+          );
+          (groundPet.userData['setWalking'] as ((moving: boolean) => void) | undefined)?.(walking);
+        } else this.updateGroundPet(groundPet, t, dt, playerGroup, baseHeight);
+      }
     };
     return { ground: groundPet, tick };
   }

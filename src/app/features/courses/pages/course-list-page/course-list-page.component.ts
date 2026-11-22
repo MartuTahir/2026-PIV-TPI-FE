@@ -23,6 +23,8 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -31,6 +33,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
 import {
@@ -138,6 +144,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
+    GenericSelect,
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
@@ -196,6 +203,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
             (tabChange)="onStudentTabChange($event)"
             [(search)]="search"
             [(sort)]="sort"
+            [(view)]="view"
             (opened)="openStudentCourse($event)"
           />
           @if (totalElements() > pageSizeOptions[0]) {
@@ -203,7 +211,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
               <generic-pagination
                 [page]="page()"
                 (pageChange)="goToStudentPage($event)"
-                (pageSizeChange)="goToStudentPage(0)"
+                (pageSizeChange)="onStudentPageSizeChange($event)"
                 [(pageSize)]="pageSize"
                 [pageSizeOptions]="pageSizeOptions"
                 allowCustomPageSize
@@ -235,10 +243,21 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
-        <header class="page-header">
+        @if (showBackToHome()) {
+          <div class="back-to-home">
+            <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
+              {{ 'admin.backoffice.nav.backToHome' | t }}
+            </a>
+          </div>
+        }
+        <header class="page-header" [class.page-header-admin]="showBackToHome()">
           <div class="page-titles">
-            <h1>{{ 'courses.list.title' | t }}</h1>
-            <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
+            <h1>
+              {{ (showBackToHome() ? 'admin.backoffice.nav.courses' : 'courses.list.title') | t }}
+            </h1>
+            @if (!showBackToHome()) {
+              <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
+            }
           </div>
           <div class="header-actions">
             @if (canManageSubjects()) {
@@ -279,6 +298,14 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
+            <div class="toolbar-sort">
+              <generic-select
+                [label]="'courses.list.sortAria' | t"
+                [options]="sortOptions()"
+                [value]="sort()"
+                (valueChange)="onSortChange($event)"
+              />
+            </div>
           </div>
           <generic-view-toggle
             [groupLabel]="'courses.list.view.group' | t"
@@ -450,6 +477,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       gap: var(--page-gap);
     }
 
+    .page-header-admin {
+      align-items: flex-start;
+    }
+
     .pending-survey-banner {
       margin-bottom: 0.5rem;
     }
@@ -521,7 +552,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
@@ -535,7 +566,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       display: flex;
       flex: 1 1 auto;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       gap: 0.75rem;
       min-width: 0;
     }
@@ -543,6 +574,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .toolbar-search {
       flex: 1 1 15rem;
       max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 14rem;
     }
 
     .cohorts-rows {
@@ -689,6 +724,13 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly isStudentView = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
+  readonly showBackToHome = computed(() => {
+    const role = (this.auth.currentUser()?.role ?? '').toUpperCase();
+    return (role === 'ADMIN' || role === 'GESTOR') && this.permissions.can('openBackoffice');
+  });
+  backofficeHomeLink(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin');
+  }
 
   /** Cohorts shown on the student cards: active and archived ones. */
   private readonly studentCohorts = computed(() =>
@@ -795,6 +837,12 @@ export class CourseListPageComponent implements LeaveConfirmable {
     this.studentList()?.nativeElement.focus();
   }
 
+  onStudentPageSizeChange(newSize: number): void {
+    this.facade.pageSize.set(newSize);
+    this.facade.page.set(0);
+    this.studentList()?.nativeElement.focus();
+  }
+
   checkPendingSurveys(): void {
     this.surveyLoadError.set(false);
     this.surveysService.refreshPendingSurveys().subscribe({
@@ -881,6 +929,20 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY));
+
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
+    ];
+  });
+
+  onSortChange(value: string): void {
+    if (value === 'recent' || value === 'name') {
+      this.sort.set(value);
+    }
+  }
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();

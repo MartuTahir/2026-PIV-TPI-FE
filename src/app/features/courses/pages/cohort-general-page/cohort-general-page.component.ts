@@ -58,7 +58,6 @@ import {
   SectionRestrictionConfiguration,
 } from '../../data-access/course-section.models';
 import {
-  CreateSectionRequest,
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SECTIONS_PAGE_SIZE,
   SectionBlockedBy,
@@ -68,7 +67,6 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
-import { SectionEditorDrawerComponent } from './section-editor-drawer.component';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
@@ -86,8 +84,6 @@ import { TourPracticeUnitComponent } from '../../../student-tour/ui/tour-practic
 import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/challenge-pool.store';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionLoadTracker } from './section-load-tracker';
-import { prerequisiteOptionsOf } from '../../../roadmap/domain/prerequisite-options';
-import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
 import {
   isEditableActivity,
   type MaterialChoices,
@@ -162,7 +158,6 @@ const STUDENT_REVALIDATION_MS = 45_000;
     CourseImportRunComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
-    SectionEditorDrawerComponent,
     SectionFormModalComponent,
     GeneralSectionCardComponent,
     RoadmapCourseStatusComponent,
@@ -177,60 +172,82 @@ const STUDENT_REVALIDATION_MS = 45_000;
       <!-- The roadmap selector lives in this header: a roadmap with no units yet must not hide it,
            or the student has no way back to the other roadmaps. -->
       @if (cardSections().length > 0 || canWrite() || hasMultipleRoadmaps()) {
-        <app-course-tab-header
-          [heading]="'courses.general.contentTitle' | t"
-          [description]="isStudent() ? '' : contentSummary()"
-        >
-          <span titleExtra class="title-extra">
+        @if (isStudent()) {
+          <div class="student-content-toolbar">
             @if (hasMultipleRoadmaps()) {
               <generic-select
                 class="roadmap-select"
-                [label]="isStudent() ? ('courseEditor.roadmapSelect.label' | t) : ''"
+                [label]="'courseEditor.roadmapSelect.label' | t"
                 [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
                 [options]="roadmapOptions()"
                 [value]="selectedRoadmapId()"
                 (valueChange)="onRoadmapChange($event)"
               />
             }
-            @if (!isStudent()) {
-              <app-help-hint [topic]="help.sectionVisibility" />
-            }
-          </span>
-          <div actions class="content-toolbar-actions">
-            @if (canWrite()) {
-              <generic-button variant="primary" size="sm" (click)="openCreateSection()">
-                {{ 'courses.general.newSection' | t }}
+            <div class="content-toolbar-actions">
+              <generic-button
+                variant="quiet"
+                size="sm"
+                [disabled]="sections().length === 0"
+                (click)="toggleAllSectionsExpanded()"
+              >
+                {{
+                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+                }}
               </generic-button>
-              <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
-                {{ 'courses.general.roadmap' | t }}
-              </generic-button>
-            }
-            <generic-button
-              variant="ghost"
-              size="sm"
-              [disabled]="sections().length === 0"
-              (click)="toggleAllSectionsExpanded()"
-            >
-              @if (!isStudent()) {
-                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
-              }
-              {{
-                (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
-              }}
-            </generic-button>
-          </div>
-          @if (canWrite() && commissionOptions().length > 1) {
-            <div class="content-toolbar-filters">
-              <generic-select
-                class="commission-select"
-                [ariaLabel]="'courseEditor.commissionSelect.label' | t"
-                [options]="commissionOptions()"
-                [value]="selectedGroupId() ?? ''"
-                (valueChange)="onGroupChange($event)"
-              />
             </div>
-          }
-        </app-course-tab-header>
+          </div>
+        } @else {
+          <app-course-tab-header
+            [heading]="'courses.general.contentTitle' | t"
+            [description]="contentSummary()"
+          >
+            <span titleExtra class="title-extra">
+              @if (hasMultipleRoadmaps()) {
+                <generic-select
+                  class="roadmap-select"
+                  [ariaLabel]="'courseEditor.roadmapSelect.label' | t"
+                  [options]="roadmapOptions()"
+                  [value]="selectedRoadmapId()"
+                  (valueChange)="onRoadmapChange($event)"
+                />
+              }
+              <app-help-hint [topic]="help.sectionVisibility" />
+            </span>
+            <div actions class="content-toolbar-actions">
+              @if (canWrite()) {
+                <generic-button variant="primary" size="sm" (click)="openCreateSection()">
+                  {{ 'courses.general.newSection' | t }}
+                </generic-button>
+                <generic-button variant="gold" size="sm" (click)="openRoadmapEditor()">
+                  {{ 'courses.general.roadmap' | t }}
+                </generic-button>
+              }
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="sections().length === 0"
+                (click)="toggleAllSectionsExpanded()"
+              >
+                <generic-icon [name]="allExpanded() ? 'arrow-up' : 'arrow-down'" [size]="14" />
+                {{
+                  (allExpanded() ? 'courses.general.collapseAll' : 'courses.general.expandAll') | t
+                }}
+              </generic-button>
+            </div>
+            @if (canWrite() && commissionOptions().length > 1) {
+              <div class="content-toolbar-filters">
+                <generic-select
+                  class="commission-select"
+                  [ariaLabel]="'courseEditor.commissionSelect.label' | t"
+                  [options]="commissionOptions()"
+                  [value]="selectedGroupId() ?? ''"
+                  (valueChange)="onGroupChange($event)"
+                />
+              </div>
+            }
+          </app-course-tab-header>
+        }
       }
       <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
         <!-- An import of this course that stopped halfway: any teacher who can edit it may resume it. -->
@@ -275,16 +292,6 @@ const STUDENT_REVALIDATION_MS = 45_000;
         }
 
         <p class="sr-only" role="status" aria-live="polite">{{ sectionStatus() }}</p>
-
-        @if (sectionPrerequisitesPending()) {
-          <generic-callout
-            class="prerequisites-pending"
-            tone="warning"
-            [title]="'courses.general.prerequisitesPendingTitle' | t"
-          >
-            {{ 'courses.general.prerequisitesPendingBody' | t }}
-          </generic-callout>
-        }
 
         @if (firstLoadWaiting() || (isStudent() && isContentLoading())) {
           <!-- One loader for the whole wait: the cards load hidden below, so they show complete. -->
@@ -376,18 +383,6 @@ const STUDENT_REVALIDATION_MS = 45_000;
       </section>
     </div>
 
-    @if (isCreateSectionOpen()) {
-      <app-section-form-modal
-        mode="create"
-        [entityKind]="subsectionParent() ? 'subsection' : 'section'"
-        [submitting]="isCreatingSection()"
-        [requestError]="sectionCreateError()"
-        [showPrerequisites]="true"
-        [prerequisiteOptions]="sectionPrerequisiteOptions()"
-        (submitted)="createSection($event)"
-        (cancelled)="closeCreateSection()"
-      />
-    }
     @if (editingSection(); as section) {
       <app-section-form-modal
         mode="edit"
@@ -407,15 +402,6 @@ const STUDENT_REVALIDATION_MS = 45_000;
         (cancelled)="cancelSectionDelete()"
       />
     }
-    @if (drawerSection(); as section) {
-      <app-section-editor-drawer
-        [section]="section"
-        [subsections]="descendantsOf(section.id)"
-        [roadmapGroupIds]="selectedRoadmapGroupIds()"
-        (saved)="onSectionSettingsSaved()"
-        (closed)="drawerSection.set(null)"
-      />
-    }
     @if (assistantOpen()) {
       <app-create-type-chooser
         [sections]="roadmapStore.sections()"
@@ -432,7 +418,19 @@ const STUDENT_REVALIDATION_MS = 45_000;
     }
 
     .student-view {
-      gap: var(--space-4);
+      gap: var(--space-3);
+    }
+
+    .student-view .section-list {
+      gap: var(--space-3);
+    }
+
+    .student-content-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
     }
 
     .general-page-container {
@@ -652,19 +650,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       visible[0]?.roadmapId ??
       ''
     );
-  });
-
-  readonly selectedRoadmapGroupIds = computed<readonly string[]>(() => {
-    const roadmap = this.visibleRoadmaps().find(
-      item => item.roadmapId === this.selectedRoadmapId(),
-    );
-    if (!roadmap) return [];
-    if (roadmap.visibleToAll !== false) {
-      return (this.groupsResource.error() ? [] : (this.groupsResource.value() ?? [])).map(
-        group => group.id,
-      );
-    }
-    return roadmap.groupIds ?? [];
   });
 
   readonly roadmapOptions = computed<GenericSelectOption[]>(() => {
@@ -981,11 +966,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   });
   readonly hasSubsections = computed(() => this.subsectionsByParent().size > 0);
 
-  /** Subsections inside a section at any depth, parents before their children. */
-  descendantsOf(sectionId: string): SectionResponse[] {
-    const children = this.subsectionsByParent().get(sectionId) ?? [];
-    return children.flatMap(child => [child, ...this.descendantsOf(child.id)]);
-  }
   readonly groupsResource = this.cohortGroupsService.listGroups(
     () => (this.canListGroups() ? this.cohortId() : undefined),
     { quiet: true },
@@ -1015,28 +995,9 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
       ),
   );
   readonly sectionStatus = signal('');
-  /** The section was created but the roadmap had not synced it yet, so its rule is still pending. */
-  readonly sectionPrerequisitesPending = signal(false);
-
-  /**
-   * What the new section can require, as the picker lists it: units, their subsections and the
-   * nodes inside each one. Built with the same rules the node editor uses — boundaries and optional
-   * nodes are not candidates — and with an empty owner, since the section does not exist yet and
-   * cannot close a cycle.
-   */
-  readonly sectionPrerequisiteOptions = computed<readonly PrerequisiteSection[]>(
-    () =>
-      prerequisiteOptionsOf(this.roadmapStore.sections(), this.roadmapStore.connections(), '')
-        .sections,
-  );
-  readonly isCreateSectionOpen = signal(false);
-  readonly isCreatingSection = signal(false);
-  readonly sectionCreateError = signal('');
   readonly editingSection = signal<SectionResponse | null>(null);
-  readonly drawerSection = signal<SectionResponse | null>(null);
   readonly isEditingSection = signal(false);
   readonly sectionEditError = signal('');
-  readonly subsectionParent = signal<SectionResponse | null>(null);
   readonly mutatingSectionId = signal<string | null>(null);
   /** A student completion mutation currently in flight. */
   readonly completingSectionId = signal<string | null>(null);
@@ -1438,10 +1399,14 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   }
 
   openCreateSection(): void {
-    if (!this.canWrite()) return;
-    this.sectionCreateError.set('');
-    this.subsectionParent.set(null);
-    this.isCreateSectionOpen.set(true);
+    const cohortId = this.cohortId();
+    if (!this.canWrite() || !cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'section', 'new'], {
+      queryParams: {
+        returnUrl: this.router.url,
+        ...(this.isNonPrimaryRoadmap() ? { roadmapId: this.selectedRoadmapId() } : {}),
+      },
+    });
   }
 
   /** Opens the roadmap editor for this course, keeping the selected group and roadmap. */
@@ -1474,21 +1439,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
         },
       },
     );
-  }
-
-  /** Opens the subsection form under `parent`; only up to the fifth level. */
-  openCreateSubsection(parent: SectionResponse): void {
-    if (!this.canWrite() || this.getSectionDepth(parent) >= 5) return;
-    this.sectionCreateError.set('');
-    this.subsectionParent.set(parent);
-    this.isCreateSectionOpen.set(true);
-  }
-
-  closeCreateSection(): void {
-    if (!this.isCreatingSection()) {
-      this.isCreateSectionOpen.set(false);
-      this.subsectionParent.set(null);
-    }
   }
 
   /** Opens the node assistant from the sections workspace; the unit is chosen in its stepper. */
@@ -1669,105 +1619,6 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     );
   }
 
-  /**
-   * Attaches the picked units to the roadmap section. The section is already created, so a failure
-   * here never undoes it: it only leaves the rule pending and says so.
-   */
-  private savePrerequisites(
-    sectionId: string,
-    prerequisiteIds: readonly string[] | undefined,
-  ): void {
-    if (!prerequisiteIds?.length) return;
-    // The rule is being saved: the notice goes off now and comes back only if the save fails.
-    this.sectionPrerequisitesPending.set(false);
-    this.roadmapStore.updateSectionRules(
-      sectionId,
-      'AND',
-      [...prerequisiteIds],
-      () => this.sectionPrerequisitesPending.set(false),
-      () => this.sectionPrerequisitesPending.set(true),
-    );
-  }
-
-  createSection(value: SectionFormValue): void {
-    const cohortId = this.cohortId();
-    if (!this.canWrite() || !cohortId || this.isCreatingSection()) return;
-
-    if (this.isNonPrimaryRoadmap()) {
-      this.isCreatingSection.set(true);
-      this.sectionCreateError.set('');
-      const parentSection = this.subsectionParent();
-      this.roadmapStore.addSection(
-        {
-          name: value.title,
-          description: value.description,
-          xpThreshold: 0,
-          ...(parentSection ? { parentSectionId: parentSection.id } : {}),
-        },
-        '__end',
-        created => {
-          this.isCreatingSection.set(false);
-          this.isCreateSectionOpen.set(false);
-          const entity = this.i18n.t(
-            parentSection ? 'courses.general.entity.subsection' : 'courses.general.entity.section',
-          );
-          this.subsectionParent.set(null);
-          // The roadmap store already shows the success and the failure in a toast.
-          this.sectionStatus.set(
-            this.i18n.t('courses.general.createdStatus', { entity, title: value.title }),
-          );
-          this.savePrerequisites(created.id, value.prerequisiteIds);
-        },
-        () => this.isCreatingSection.set(false),
-      );
-      return;
-    }
-
-    const parentSectionId = this.subsectionParent()?.id;
-    const payload: CreateSectionRequest = {
-      title: value.title,
-      description: value.description,
-      isVisible: value.isVisible,
-      ...(parentSectionId ? { parentSectionId } : {}),
-    };
-    this.isCreatingSection.set(true);
-    this.sectionCreateError.set('');
-    this.sectionsService
-      .createSection(cohortId, payload)
-      .pipe(finalize(() => this.isCreatingSection.set(false)))
-      .subscribe({
-        next: section => {
-          this.isCreateSectionOpen.set(false);
-          const entity = this.i18n.t(
-            section.parentSectionId
-              ? 'courses.general.entity.subsection'
-              : 'courses.general.entity.section',
-          );
-          this.subsectionParent.set(null);
-          this.toast.success(
-            this.i18n.t('courses.general.created', { entity, title: section.title }),
-          );
-          this.sectionStatus.set(
-            this.i18n.t('courses.general.createdStatus', { entity, title: section.title }),
-          );
-          // The section belongs to the course first: the roadmap learns about it on the sync that
-          // `reloadSections` already starts, and only then can the rule be attached to it. The
-          // notice is armed first: if the sync fails or never runs, the chosen prerequisites are
-          // not lost silently.
-          if (value.prerequisiteIds?.length) this.sectionPrerequisitesPending.set(true);
-          this.reloadSections(() => {
-            if (!value.prerequisiteIds?.length) return;
-            const unit = this.roadmapStore.unitOfCourseSection(section.title, section.id);
-            if (unit) this.savePrerequisites(unit.id, value.prerequisiteIds);
-          });
-        },
-        error: (error: unknown) =>
-          this.sectionCreateError.set(
-            requestErrorMessage(error, 'courses.general.createError', this.i18n),
-          ),
-      });
-  }
-
   updateSection(value: SectionFormValue): void {
     const section = this.editingSection();
     if (!this.canWrite() || !section || this.isEditingSection()) return;
@@ -1796,15 +1647,11 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   }
 
   openSectionSettings(section: SectionResponse): void {
-    this.drawerSection.set(section);
-  }
-
-  /**
-   * Re-read the section and reconcile the roadmap after settings save. Course section names are
-   * mirrored into roadmap units, which are the source used by the new-content editor.
-   */
-  onSectionSettingsSaved(): void {
-    this.reloadSections();
+    const cohortId = this.cohortId();
+    if (!this.canWrite() || !cohortId) return;
+    void this.router.navigate(['/courses', cohortId, 'general', 'sections', section.id, 'edit'], {
+      queryParams: { returnUrl: withFragment(this.router.url, `section-${section.id}`) },
+    });
   }
 
   openSectionDetail(section: SectionResponse): void {
