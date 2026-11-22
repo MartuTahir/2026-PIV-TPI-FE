@@ -20,10 +20,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -83,10 +83,8 @@ type FileAction = 'open' | 'download';
   selector: 'app-content-preview-page',
   standalone: true,
   imports: [
-    BackLinkComponent,
     ContentPreviewComponent,
     ErrorStateComponent,
-    BackLinkComponent,
     GenericButton,
     GenericButtonStyle,
     GenericPageLoading,
@@ -96,8 +94,6 @@ type FileAction = 'open' | 'download';
   ],
   template: `
     <section class="preview-page">
-      <app-back-link [to]="backLink()" [label]="'courses.preview.back' | t" />
-
       @if (contentsResource.error()) {
         <app-error-state
           [title]="'courses.preview.loadErrorTitle' | t"
@@ -209,6 +205,8 @@ export class ContentPreviewPageComponent {
   readonly sectionId = input<string>();
   /** Page the user came from, offered as the way back when it is a local path. */
   readonly returnUrl = input<string>();
+  /** Section title passed in query params when opened from a course section. */
+  readonly sectionTitle = input<string>();
 
   protected readonly cohortId = computed(() => this.facade.cohort()?.id);
 
@@ -300,6 +298,12 @@ export class ContentPreviewPageComponent {
   private objectUrl: string | undefined;
 
   constructor() {
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const title = this.sectionTitle()?.trim().slice(0, 80);
+      if (!title) return null;
+      const returnPath = safeReturnUrl(this.returnUrl() ?? null)?.split(/[?#]/)[0];
+      return { label: title, path: returnPath ?? undefined };
+    });
     inject(DestroyRef).onDestroy(() => this.keepObjectUrl({ kind: 'none' }));
   }
 

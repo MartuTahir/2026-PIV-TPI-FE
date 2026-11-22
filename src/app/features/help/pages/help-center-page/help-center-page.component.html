@@ -47,16 +47,6 @@
       }
     }
   } @else if (article(); as guide) {
-    <a
-      genericButton
-      variant="secondary"
-      size="sm"
-      [routerLink]="[]"
-      [queryParams]="{ article: null }"
-      queryParamsHandling="merge"
-    >
-      {{ 'helpCenter.back' | t }}
-    </a>
     <article class="guide">
       <app-help-hero>
         <span class="pill">{{ 'helpCenter.categories.' + guide.category + '.title' | t }}</span>

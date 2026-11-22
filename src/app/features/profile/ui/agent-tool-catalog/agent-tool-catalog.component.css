@@ -1,0 +1,64 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.tools-panel {
+  display: grid;
+  gap: var(--page-gap);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.search {
+  flex: 1 1 16rem;
+  max-width: 26rem;
+}
+
+.results {
+  margin: var(--space-2) 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.groups,
+.tool-list {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tool-list {
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cannot {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-2) var(--space-5);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cannot li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.cannot-icon {
+  flex: none;
+  margin-top: var(--space-1);
+  color: var(--urgent);
+}

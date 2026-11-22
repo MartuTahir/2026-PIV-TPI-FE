@@ -372,6 +372,7 @@ const COMMUNITY_CODES = [
   'COMMUNITY_CHALLENGE_NOT_FOUND',
   'COMMUNITY_CHALLENGE_NOT_PUBLISHED',
   'COMMUNITY_RESOLUTION_NOT_ALLOWED_YET',
+  'COMMUNITY_FORUM_ARCHIVED',
 ];
 
 /** Accounting codes that reach a student; the ones only services call get the text of the status. */
