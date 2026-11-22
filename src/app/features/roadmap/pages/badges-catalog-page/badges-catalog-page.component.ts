@@ -65,6 +65,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { WholeNumberFieldDirective } from '../../../../core/ui/whole-number-field/whole-number-field.directive';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
   persistViewMode,
@@ -282,6 +283,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericTextarea,
     GenericTitle,
     GenericViewToggle,
+    WholeNumberFieldDirective,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
