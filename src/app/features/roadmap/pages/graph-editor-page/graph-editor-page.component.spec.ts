@@ -1155,7 +1155,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
       );
     expect(sectionRelation).toBeDefined();
 
-    page.selectRelation(sectionRelation!.key);
+    page.selectRelation(sectionRelation!);
     page.editRequiresRule();
 
     expect(navigate).toHaveBeenCalledWith(
