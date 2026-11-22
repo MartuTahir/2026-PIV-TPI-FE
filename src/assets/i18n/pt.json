@@ -27361,7 +27361,8 @@
         "type": "Tipo",
         "submitted": "Entregaram",
         "passed": "Aprovados",
-        "pending": "Pendentes de correção"
+        "pending": "Pendentes de correção",
+        "retest": "Recorreção"
       },
       "types": {
         "PRACTICAL": "Prático",
@@ -27375,6 +27376,12 @@
       "error": {
         "title": "Não foi possível carregar as entregas",
         "description": "Tente novamente em alguns instantes."
+      },
+      "retest": {
+        "outdated": "{{ count }} com versão anterior · Recorrigir",
+        "running": "Recorrigindo {{ done }}/{{ total }}",
+        "awaitingAi": "A IA está pontuando",
+        "ready": "Pronto para confirmar"
       }
     },
     "term": {

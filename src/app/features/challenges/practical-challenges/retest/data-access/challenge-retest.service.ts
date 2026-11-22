@@ -8,6 +8,7 @@ import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.intercep
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../data-access/practical-challenges.service';
 
 import {
+  CohortRetestOverview,
   ConfirmRetestRequest,
   CreateRetestRequest,
   GradeReview,
@@ -16,6 +17,7 @@ import {
   RetestCandidatesResponse,
   RetestPlan,
   isInProgress,
+  normalizeCohortRetestEntry,
   normalizeRetestBatch,
   normalizeRetestCandidate,
   normalizeRetestPlan,
@@ -44,6 +46,14 @@ export const retestBatchesEndpoint = (challengeId: string): string =>
  */
 export const gradeReviewEndpoint = (attemptId: string): string =>
   `${PRACTICAL_CHALLENGE_API_PATH}/assessment/attempts/${encodeURIComponent(attemptId)}/grade-review`;
+
+/**
+ * Endpoint of the retest overview of a course.
+ * @param cohortId course cohort identifier
+ * @returns the endpoint that tells, challenge by challenge, what the retest has to say
+ */
+export const cohortRetestOverviewEndpoint = (cohortId: string): string =>
+  `${PRACTICAL_CHALLENGE_API_PATH}/assessment/cohorts/${encodeURIComponent(cohortId)}/retest-overview`;
 
 /** Time between two reads of an open batch that is still running, for the notices outside the retest page. */
 export const OPEN_BATCH_POLL_MS = 10000;
@@ -86,6 +96,24 @@ export class ChallengeRetestService {
     return this.httpService
       .get<RetestPlan>(`${retestEndpoint(challengeId)}/retest-plan`, { context: this.ownErrors() })
       .pipe(map(normalizeRetestPlan));
+  }
+
+  /**
+   * Reads, for every challenge of a course, how many attempts have an older revision and how its open batch
+   * stands. A `404` (the feature is off or the caller has no access) is the caller's to treat as "nothing to show".
+   * @param cohortId course cohort identifier
+   * @returns one entry per challenge that has something to say
+   */
+  cohortOverview(cohortId: string): Observable<CohortRetestOverview> {
+    return this.httpService
+      .get<CohortRetestOverview>(cohortRetestOverviewEndpoint(cohortId), {
+        context: this.ownErrors(),
+      })
+      .pipe(
+        map(response => ({
+          challenges: (response.challenges ?? []).map(normalizeCohortRetestEntry),
+        })),
+      );
   }
 
   /**

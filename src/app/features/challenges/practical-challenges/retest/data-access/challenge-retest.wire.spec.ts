@@ -276,4 +276,62 @@ describe('challenge retest wire contract (snake_case)', () => {
       reviewCount: 2,
     });
   });
+
+  it('reads the retest plan as camelCase', async () => {
+    const pending = firstValueFrom(service.plan('challenge-1'));
+
+    const request = http.expectOne(`${BASE}/retest-plan`);
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      published_revision: 3,
+      outdated: 12,
+      sandbox_only: 9,
+      may_need_ai: 3,
+      max_ai_calls: 6,
+      skipped_by_reason: { ADJUSTED_BY_PROFESSOR: 1 },
+    });
+
+    const plan = await pending;
+    expect(plan.publishedRevision).toBe(3);
+    expect(plan.outdated).toBe(12);
+    expect(plan.sandboxOnly).toBe(9);
+    expect(plan.mayNeedAi).toBe(3);
+    expect(plan.maxAiCalls).toBe(6);
+  });
+
+  it('reads the retest overview of a course as camelCase, with null for what the backend omits', async () => {
+    const pending = firstValueFrom(service.cohortOverview('cohort-1'));
+
+    const request = http.expectOne(
+      '/api/practical-challenge/assessment/cohorts/cohort-1/retest-overview',
+    );
+    expect(request.request.method).toBe('GET');
+    request.flush({
+      challenges: [
+        {
+          challenge_id: 'c1',
+          published_revision: 2,
+          outdated: 4,
+          open_batch_id: 'b1',
+          open_batch_phase: 'RUNNING',
+          done: 3,
+          total: 10,
+        },
+        { challenge_id: 'c2', outdated: 0, done: 0, total: 0 },
+      ],
+    });
+
+    const { challenges } = await pending;
+    expect(challenges[0]).toMatchObject({
+      challengeId: 'c1',
+      publishedRevision: 2,
+      openBatchId: 'b1',
+      openBatchPhase: 'RUNNING',
+      done: 3,
+      total: 10,
+    });
+    expect(challenges[1].openBatchId).toBeNull();
+    expect(challenges[1].openBatchPhase).toBeNull();
+    expect(challenges[1].publishedRevision).toBeNull();
+  });
 });

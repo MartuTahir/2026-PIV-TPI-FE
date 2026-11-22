@@ -514,3 +514,41 @@ export const normalizeRetestPlan = (plan: RetestPlan): RetestPlan => ({
   maxAiCalls: plan.maxAiCalls ?? 0,
   skippedByReason: plan.skippedByReason ?? {},
 });
+
+/** Where the open batch of a challenge stands, as the course overview reads it. */
+export type CohortRetestPhase = 'RUNNING' | 'AWAITING_AI' | 'READY';
+
+/** What the retest of one challenge looks like from the list of the course. */
+export interface CohortRetestEntry {
+  readonly challengeId: string;
+  /** The revision the challenge has published, or null when it has none. */
+  readonly publishedRevision: number | null;
+  /** Submitted attempts of the course graded with an older revision. */
+  readonly outdated: number;
+  /** The batch that was not confirmed yet, if any. */
+  readonly openBatchId: string | null;
+  readonly openBatchPhase: CohortRetestPhase | null;
+  /** Attempts of the open batch that already have an outcome, out of `total`. */
+  readonly done: number;
+  readonly total: number;
+}
+
+/** Answer of the retest overview of a course: one entry per challenge that has something to say. */
+export interface CohortRetestOverview {
+  readonly challenges: readonly CohortRetestEntry[];
+}
+
+/**
+ * Fills the fields of an overview entry that the backend omits when they are null.
+ * @param entry the entry as it arrived
+ * @returns the same entry with `null` or zero in every missing field
+ */
+export const normalizeCohortRetestEntry = (entry: CohortRetestEntry): CohortRetestEntry => ({
+  ...entry,
+  publishedRevision: entry.publishedRevision ?? null,
+  outdated: entry.outdated ?? 0,
+  openBatchId: entry.openBatchId ?? null,
+  openBatchPhase: entry.openBatchPhase ?? null,
+  done: entry.done ?? 0,
+  total: entry.total ?? 0,
+});

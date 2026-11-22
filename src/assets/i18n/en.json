@@ -27271,7 +27271,8 @@
         "type": "Type",
         "submitted": "Submitted",
         "passed": "Passed",
-        "pending": "Pending grading"
+        "pending": "Pending grading",
+        "retest": "Regrade"
       },
       "types": {
         "PRACTICAL": "Practical",
@@ -27285,6 +27286,12 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "retest": {
+        "outdated": "{{ count }} with an earlier version · Regrade",
+        "running": "Regrading {{ done }}/{{ total }}",
+        "awaitingAi": "The AI is scoring",
+        "ready": "Ready to confirm"
       }
     },
     "reviewQueue": {
