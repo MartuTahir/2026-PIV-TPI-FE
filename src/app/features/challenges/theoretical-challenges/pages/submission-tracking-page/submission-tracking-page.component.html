@@ -496,7 +496,7 @@
             <p>{{ 'challengeAudience.loadFailedBody' | t }}</p>
           </generic-callout>
         }
-        @if (audience.value(); as current) {
+        @if (currentAudience(); as current) {
           @if (audienceCohortId(); as cohortId) {
             <app-challenge-audience-picker
               [courseCohortId]="cohortId"

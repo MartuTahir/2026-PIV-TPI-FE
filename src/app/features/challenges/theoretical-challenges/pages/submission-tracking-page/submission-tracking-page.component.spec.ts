@@ -218,12 +218,18 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
   /** The audience stored for the challenge: read when the drawer opens, written on save. */
   const storedAudience = signal<ChallengeAudience | undefined>(undefined);
+  /** A failed read of the audience. Like Angular's resource, `value()` then throws. */
+  const audienceError = signal<Error | undefined>(undefined);
   const audienceSave = vi.fn();
   const audienceServiceMock = {
     audienceResource: vi.fn(() => ({
-      value: storedAudience,
-      hasValue: (): boolean => storedAudience() !== undefined,
-      error: (): undefined => undefined,
+      value: (): ChallengeAudience | undefined => {
+        const error = audienceError();
+        if (error) throw error;
+        return storedAudience();
+      },
+      hasValue: (): boolean => !audienceError() && storedAudience() !== undefined,
+      error: audienceError,
       isLoading: (): boolean => false,
       reload: vi.fn(),
     })),
@@ -256,6 +262,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     namesOf.mockClear();
     response.set(data);
     storedAudience.set(undefined);
+    audienceError.set(undefined);
     loading.set(false);
     error.set(undefined);
     reload.mockReset();
@@ -934,6 +941,29 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       );
       cohortGroupsValue.set([GROUP_A]);
       cohortRosterValue.set({ content: [STUDENT_JUAN] });
+    });
+
+    it('si no se pudo leer la audiencia, la página se ve igual con todos y el panel avisa el error', () => {
+      const outside = { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' };
+      response.set({ ...data, enrollments: [...data.enrollments, outside] });
+      audienceError.set(new Error('audience read failed'));
+      const fixture = render();
+      const page = fixture.componentInstance;
+
+      expect(page.rows().map(row => row.studentId)).toEqual(expect.arrayContaining(['s1', 's2']));
+      expect(page.audienceModifiedLabel()).toBe('');
+
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('.summary-actions generic-button'),
+      ).find(candidate => candidate.textContent?.includes('Audiencia'));
+      (button as HTMLElement).click();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('No pudimos cargar grupos y alumnos');
+      expect(host.querySelector('app-challenge-audience-picker')).toBeNull();
+      page.saveAudience();
+      expect(audienceSave).not.toHaveBeenCalled();
     });
 
     /** Renders the page and opens the drawer through its Audiencia button. */

@@ -217,9 +217,17 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
    * "was not theirs".
    */
   readonly audience = this.audienceService.audienceResource(() => this.challengeId());
+  /**
+   * The audience read, or undefined while unknown or after a failed read. The resource's `value()`
+   * throws while it is in error, and the drawer's content is evaluated even when it is closed: a
+   * failed read must leave the page as it is (everyone counted), not break its render.
+   */
+  readonly currentAudience = computed(() =>
+    this.audience.hasValue() ? this.audience.value() : undefined,
+  );
   /** The students admitted, or null while unknown or when the challenge is for everyone. */
   private readonly admitted = computed<ReadonlySet<string> | null>(() => {
-    const audience = this.audience.hasValue() ? this.audience.value() : undefined;
+    const audience = this.currentAudience();
     if (audience?.mode !== 'RESTRICTED' || !audience.admittedStudentIds) return null;
     return new Set(audience.admittedStudentIds);
   });
@@ -237,7 +245,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
 
   readonly audienceModifiedLabel = computed(() => {
     this.audienceI18n.lang();
-    const current = this.audience.value();
+    const current = this.currentAudience();
     if (!current) return '';
     if (!current.updatedAt) return this.audienceI18n.t('challengeAudience.modifiedNobody');
     const date = this.audienceFormat.dateTime(current.updatedAt);
@@ -502,7 +510,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   /** Writes the audience read when the drawer opened, or the picks made since. */
   saveAudience(): void {
     const id = this.challengeId();
-    const current = this.audience.value();
+    const current = this.currentAudience();
     if (!id || !current || this.audience.isLoading() || !this.audiencePickValid()) return;
     const selection = this.audiencePick() ?? audienceToSelection(current);
     this.audienceSaving.set(true);
