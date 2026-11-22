@@ -78,8 +78,15 @@ export class SectionEditPageComponent {
   readonly sectionId = input.required<string>();
   /** Optional secondary roadmap id when opened from a non-primary roadmap. */
   readonly roadmapId = input<string>();
+  /** Optional starting step query param (`general`, `rules`, `content`). */
+  readonly step = input<string>();
   /** Query `returnUrl`: the course page the teacher came from. */
   readonly returnUrl = input<string>();
+
+  readonly initialTab = computed<'general' | 'rules' | 'content'>(() => {
+    const requested = this.step();
+    return requested === 'rules' || requested === 'content' ? requested : 'general';
+  });
 
   protected readonly editor = viewChild(SectionEditorDrawerComponent);
 
