@@ -41211,12 +41211,6 @@
           "hint": "They are missing the logo or the name shown at sign-in.",
           "action": "Complete branding",
           "actionFor": "Complete branding of {{ name }}"
-        },
-        "suspended": {
-          "title": "Suspended",
-          "hint": "Their members cannot sign in until you reactivate them.",
-          "action": "Reactivate",
-          "actionFor": "Reactivate {{ name }}"
         }
       }
     },

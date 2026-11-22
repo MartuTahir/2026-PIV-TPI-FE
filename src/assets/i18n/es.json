@@ -41211,12 +41211,6 @@
           "hint": "Les falta el logo o el nombre que se muestra en el login.",
           "action": "Completar marca",
           "actionFor": "Completar marca de {{ name }}"
-        },
-        "suspended": {
-          "title": "Suspendidas",
-          "hint": "Sus integrantes no pueden ingresar hasta que las reactives.",
-          "action": "Reactivar",
-          "actionFor": "Reactivar {{ name }}"
         }
       }
     },
