@@ -499,7 +499,7 @@ export class WorldsPageComponent implements OnDestroy {
           id: roadmap.courseCohortId,
           name: roadmap.name,
           // Each unit, then a small island per zone next to it, reached through a portal (HU-58)
-          sections: archipelagoSectionsOf(roadmap.sections),
+          sections: archipelagoSectionsOf(roadmap.sections, { hideUnavailable: this.student() }),
         }
       : null;
   });

@@ -44,6 +44,7 @@ import {
   Roadmap,
   Section,
   SectionMaterials,
+  SectionSyncOptions,
   SectionSyncState,
   sortOrderOf,
   withSubsections,
@@ -410,6 +411,9 @@ export class RoadmapStore {
   // Sync of the units with Courses (HU-37, T-37.2), asked by the teacher from the list editor.
   private readonly _sectionSync = signal<SectionSyncState>({ status: 'idle' });
   readonly sectionSync = this._sectionSync.asReadonly();
+  // Syncs asked while one was running. Courses may have changed after the running one read it (a
+  // subsection hidden right after the page opened), so they run once more when it answers.
+  private queuedSyncs: SectionSyncOptions[] = [];
   // Units with nodes a sync took out (HU-37, T-37.3), until the teacher dismisses the notice.
   private readonly _retiredUnits = signal<RetiredUnit[]>([]);
   readonly retiredUnits = this._retiredUnits.asReadonly();
@@ -645,6 +649,7 @@ export class RoadmapStore {
       this._materials.set({});
       this._materialsStatus.set('idle');
       this._sectionSync.set({ status: 'idle' });
+      this.dropQueuedSyncs();
       this._retiredUnits.set([]);
     }
     // Set the gate before publishing the new course id: progressQuery observes both signals and
@@ -670,6 +675,7 @@ export class RoadmapStore {
       this._materials.set({});
       this._materialsStatus.set('idle');
       this._sectionSync.set({ status: 'idle' });
+      this.dropQueuedSyncs();
       this._retiredUnits.set([]);
     }
     this._courseCohortId.set(courseCohortId);
@@ -699,19 +705,13 @@ export class RoadmapStore {
    *   (sync turned off or no units in Courses yet) is not an error, there was just nothing to do.
    * @param onDone runs once the sync answered and the roadmap is in memory, so the caller can look
    *   up a section it just created in Courses. It never runs when the sync is skipped or fails.
+   *
+   * A sync asked while another one runs is not dropped: the running one may have read Courses
+   * before the change that asked for this one (a subsection hidden right after the page opened
+   * would stay visible in the student's world). It runs once more when the running one answers,
+   * with every request asked meanwhile folded into that single follow-up.
    */
-  syncSections(
-    options: {
-      quiet?: boolean;
-      includeSecondary?: boolean;
-      onOk?: () => void;
-      onError?: () => void;
-    } = {},
-  ): void {
-    if (this._sectionSync().status === 'syncing') {
-      options.onError?.();
-      return;
-    }
+  syncSections(options: SectionSyncOptions = {}): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
       options.onError?.();
@@ -724,6 +724,10 @@ export class RoadmapStore {
       options.onError?.();
       return;
     }
+    if (this._sectionSync().status === 'syncing') {
+      this.queuedSyncs.push(options);
+      return;
+    }
     this._sectionSync.set({ status: 'syncing' });
     this.port.syncSections(courseCohortId).subscribe({
       next: roadmap => {
@@ -731,6 +735,7 @@ export class RoadmapStore {
         if (this._roadmapId() !== selectedRoadmapId) {
           this._sectionSync.set({ status: 'idle' });
           options.onError?.();
+          this.runQueuedSyncs();
           return;
         }
         if (selectedRoadmapId) {
@@ -739,6 +744,7 @@ export class RoadmapStore {
             () => options.onOk?.(),
             () => options.onError?.(),
           );
+          this.runQueuedSyncs();
           return;
         }
         this._retiredUnits.set(
@@ -751,6 +757,7 @@ export class RoadmapStore {
         this._sectionSync.set({ status: 'idle' });
         if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
         options.onOk?.();
+        this.runQueuedSyncs();
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
@@ -766,8 +773,29 @@ export class RoadmapStore {
           options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
         );
         options.onError?.();
+        this.runQueuedSyncs();
       },
     });
+  }
+
+  /** Runs the syncs asked while one was running as one follow-up sync (see `syncSections`). */
+  private runQueuedSyncs(): void {
+    const queued = this.queuedSyncs;
+    if (queued.length === 0) return;
+    this.queuedSyncs = [];
+    this.syncSections({
+      quiet: queued.every(request => request.quiet),
+      includeSecondary: queued.some(request => request.includeSecondary),
+      onOk: () => queued.forEach(request => request.onOk?.()),
+      onError: () => queued.forEach(request => request.onError?.()),
+    });
+  }
+
+  /** Another course opened: the syncs queued for the previous one no longer apply. */
+  private dropQueuedSyncs(): void {
+    const queued = this.queuedSyncs;
+    this.queuedSyncs = [];
+    queued.forEach(request => request.onError?.());
   }
 
   /** Closes the notice of the units retired in Courses (HU-37, T-37.3). */
