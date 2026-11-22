@@ -27284,7 +27284,7 @@
       "title": "Entregas",
       "noun": "desafios",
       "range": "Mostrando {{ from }}–{{ to }} de {{ total }} desafios",
-      "description": "Cada desafio do curso com quantos alunos entregaram e foram aprovados. Os que têm correções pendentes aparecem primeiro.",
+      "description": "Cada desafio do curso com quantos alunos entregaram, foram aprovados ou aguardam correção. Os que têm correções pendentes aparecem primeiro.",
       "caption": "Entregas por desafio",
       "search": "Buscar desafio",
       "clearSearch": "Limpar a busca",
@@ -27322,7 +27322,8 @@
         "challenge": "Desafio",
         "type": "Tipo",
         "submitted": "Entregaram",
-        "passed": "Aprovados"
+        "passed": "Aprovados",
+        "pending": "Pendentes de correção"
       },
       "types": {
         "PRACTICAL": "Prático",

@@ -27194,7 +27194,7 @@
       "title": "Submissions",
       "noun": "challenges",
       "range": "Showing {{ from }}–{{ to }} of {{ total }} challenges",
-      "description": "Each challenge of the course with how many students submitted and passed. Those with pending corrections come first.",
+      "description": "Every challenge of the course with how many students submitted, passed or are waiting for grading. Those with pending grading come first.",
       "caption": "Submissions by challenge",
       "search": "Search challenge",
       "clearSearch": "Clear search",
@@ -27232,7 +27232,8 @@
         "challenge": "Challenge",
         "type": "Type",
         "submitted": "Submitted",
-        "passed": "Passed"
+        "passed": "Passed",
+        "pending": "Pending grading"
       },
       "types": {
         "PRACTICAL": "Practical",
