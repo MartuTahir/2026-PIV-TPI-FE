@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+
 import { catchError, from, map, mergeMap, of, toArray } from 'rxjs';
 
 import {
@@ -22,6 +23,8 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericModal,
+  GenericPagination,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -31,17 +34,31 @@ import {
   GenericTable,
   GenericTableCell,
   GenericTableRow,
+  GenericTableRowDetail,
   GenericTextarea,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
 import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
-import { participantBelongsToGroup } from '../../../../courses/data-access/cohort-groups.models';
+import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
+import { pollEvery } from '../../../../../core/utils/poll-every';
+import { ListFilterBarComponent } from '../../../../../shared/ui/list-filter-bar/list-filter-bar.component';
+import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
+import {
+  CohortParticipant,
+  participantBelongsToGroup,
+} from '../../../../courses/data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
 import {
   StudentException,
@@ -49,19 +66,15 @@ import {
   StudentExceptionRequest,
 } from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
 import { StudentExceptionsService } from '../../../../roadmap/data-access/student-exceptions/student-exceptions.service';
-import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
-import { UserMiniProfileComponent } from '../../../../../shared/ui/user-mini-profile/user-mini-profile.component';
-import { PageComponent } from '../../../../../core/layout/page/page.component';
-import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
-import { PermissionsService } from '../../../../../core/services/permissions.service';
-import { TokenStoreService } from '../../../../../core/services/token-store.service';
-import { ToastService } from '../../../../../core/services/toast.service';
-import { pollEvery } from '../../../../../core/utils/poll-every';
-
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { TrackingRow, isDelivered } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingPageComponent } from '../../../pages/submission-tracking-page/submission-tracking-page.component';
+import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
+import {
+  ChallengeAudienceSelection,
+  audienceToSelection,
+} from '../../data-access/challenge-audience.models';
 import {
   CorrectionProgress,
   correctionProgress,
@@ -69,6 +82,7 @@ import {
 } from '../../data-access/correction-progress.rules';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
+import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 
 /**
  * Why the backend refused a student exception, from the HTTP status: a refused value (400), a role
@@ -88,6 +102,21 @@ function reopenFailureOf(status: number | null): StudentExceptionFailure {
     default:
       return 'unknown';
   }
+}
+
+/** Human name carried by a cohort roster entry, or null when missing. */
+function participantFullName(participant: CohortParticipant): string | null {
+  const user = participant.user;
+  const full = participant.fullName?.trim() ?? user?.fullName?.trim();
+  if (full) return full;
+  const composed = [
+    participant.firstName ?? participant.firstNames ?? user?.firstName ?? user?.firstNames,
+    participant.lastName ?? participant.lastNames ?? user?.lastName ?? user?.lastNames,
+  ]
+    .map(part => part?.trim())
+    .filter((part): part is string => Boolean(part))
+    .join(' ');
+  return composed || null;
 }
 
 /** Reopenings written at the same time: a few at a time, so the backend is not flooded. */
@@ -110,6 +139,9 @@ interface BatchReopenSummary {
 @Component({
   selector: 'app-theoretical-submission-tracking-page',
   imports: [
+    AnnouncePaginationDirective,
+    ErrorStateComponent,
+    ListFilterBarComponent,
     PageComponent,
     OverlayFocusDirective,
     StudentExceptionDrawerComponent,
@@ -123,6 +155,8 @@ interface BatchReopenSummary {
     GenericEmptyState,
     GenericIcon,
     GenericModal,
+    GenericPagination,
+    GenericSearchField,
     GenericSelect,
     RouterLink,
     GenericSkeleton,
@@ -131,6 +165,7 @@ interface BatchReopenSummary {
     GenericSwitch,
     GenericTable,
     GenericTableCell,
+    GenericTableRowDetail,
     GenericTextarea,
     GenericTooltip,
     EvidenceEntryLinkComponent,
@@ -155,8 +190,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly cohortGroups = inject(CohortGroupsService);
 
   /**
-   * The roster only names the students it matches by legajo, and attempts are tied to the account,
-   * so the rows without a name are named by their account in one batch read.
+   * Rows whose name came back null (e.g. a student absent from the roster) are named by their
+   * account in one batch read per visible page.
    */
   private readonly accountNames = rxResource({
     params: computed(
@@ -175,7 +210,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     stream: ({ params }) => this.studentNames.names(params),
   });
 
-  /** The roster name, else the name of the account; null while neither is known. */
+  /** The row's name, else the name of the account; null while neither is known. */
   private nameOf(row: TrackingRow): string | null {
     return row.name ?? this.accountNames.value()?.get(row.studentId) ?? null;
   }
@@ -255,24 +290,19 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
 
   /** Polite announcement of the corrections that just became ready, for screen readers. */
   readonly progressAnnouncement = signal('');
-  /** Hides the students who have not started: in a big cohort they fill whole pages of the table. */
-  readonly hideNotStarted = signal(false);
-  override readonly tableRows = computed<GenericTableRow[]>(() =>
-    this.rows()
-      .filter(row => !this.hideNotStarted() || row.attempt)
-      .map(row => ({ id: row.id })),
-  );
 
   /** The students whose correction was in progress at the previous read. */
   private inProgressBefore = new Set<string>();
 
   constructor() {
     super();
+    // Documented exception (Plan 05): manual-correction queue state comes from tpi-theoretical-challenge
+    // (out of scope for engine SSE invalidations) and only triggers reloads while corrections run.
     pollEvery(() => this.refreshCorrections(), {
       isBusy: () =>
         this.courseCorrections.queue.isLoading() ||
         this.courseCorrections.pendingByContent.isLoading() ||
-        this.resource.isLoading(),
+        this.pageResource.isLoading(),
     });
     effect(() => {
       const progress = this.progressByStudent();
@@ -298,7 +328,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
       row =>
         this.progressByStudent().get(row.studentId) === 'inProgress' && !waiting.has(row.studentId),
     );
-    if (dispatching) this.refreshQuietly();
+    if (dispatching) this.reloadInBackground();
   }
 
   /** Names the students whose correction went from in progress to ready since the last read. */
@@ -429,8 +459,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
    */
   override readonly showsTeacherReview = computed(
     () =>
-      this.snapshot()?.challenge.type === 'THEORETICAL' &&
-      this.tokenStore.hasAnyRole(['PROFESSOR']),
+      this.header()?.challenge.type === 'THEORETICAL' && this.tokenStore.hasAnyRole(['PROFESSOR']),
   );
 
   /**
@@ -528,7 +557,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   readonly groupOptions = computed<GenericSelectOption[]>(() =>
     (this.groups.value() ?? []).map(group => ({ value: group.id, label: group.name })),
   );
-  /** The students picked for a batch reopening, by student id. */
+  /** The students picked for a batch reopening, by student id (persisted across server pages). */
   readonly batchPicked = signal<ReadonlySet<string>>(new Set());
   readonly batchCount = computed(() => this.batchPicked().size);
   /** The batch is offered where a single reopening is: who may edit the map, one node. */
@@ -547,10 +576,18 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   /** The group of the selector; it is cleared after each pick so the same group can be chosen again. */
   readonly groupPick = signal('');
 
-  /** The name of a student of the table, or the neutral text when they left the course. */
+  /** Resolves a student's name across the current page, full roster, and account names cache. */
   private reopeningStudentName(studentId: string): string {
     const row = this.rows().find(candidate => candidate.studentId === studentId);
-    return (row && this.nameOf(row)) ?? this.i18n.t('studentException.unknownStudent');
+    const fromRow = row ? this.nameOf(row) : null;
+    if (fromRow) return fromRow;
+    const participant = this.roster.students().find(candidate => candidate.userId === studentId);
+    const fromRoster = participant ? participantFullName(participant) : null;
+    return (
+      fromRoster ??
+      this.accountNames.value()?.get(studentId) ??
+      this.i18n.t('studentException.unknownStudent')
+    );
   }
 
   /** A date of the list, in the regional format of the session. */
@@ -636,14 +673,13 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   }
 
   /**
-   * The table's own selection (UI Kit): every row the table shows of a picked student is ticked. Rows
-   * hidden as not started are left out, so what the table reports back never drops their pick.
+   * The table's own selection (UI Kit): every visible row whose student id is in `batchPicked` is
+   * ticked. Students picked on other pages keep their pick in `batchPicked`.
    */
   readonly selectedRowKeys = computed(() => {
     const picked = this.batchPicked();
-    const shown = new Set(this.tableRows().map(row => String(row['id'])));
     return this.rows()
-      .filter(row => picked.has(row.studentId) && shown.has(row.id))
+      .filter(row => picked.has(row.studentId))
       .map(row => row.id);
   });
 
@@ -655,35 +691,26 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.i18n.t('studentException.batch.selected', { count });
 
   /**
-   * The table ticked or unticked rows. A student has one row per attempt and the table ticks them all
-   * together, so the click is read against the ticks it started from: a row that was ticked and is not
-   * any more unpicks its student, a row that was not and is now picks them. Reading the ticks that remain
-   * would keep a student with two attempts picked whichever row is unticked. Students the table does not
-   * show (hidden as not started) keep their pick.
-   * @param keys the ticked row keys, as the table reports them
+   * Updates `batchPicked` for the students currently shown on this page (`row.id === studentId`),
+   * preserving every student picked on other server pages.
+   * @param keys the ticked row keys reported by the table for the current page
    */
   selectTableRows(keys: string[]): void {
     const ticked = new Set(keys);
-    const before = new Set(this.selectedRowKeys());
-    const studentOf = new Map(this.rows().map(row => [row.id, row.studentId]));
     const next = new Set(this.batchPicked());
-    for (const key of ticked) {
-      const studentId = studentOf.get(key);
-      if (studentId && !before.has(key)) next.add(studentId);
-    }
-    for (const key of before) {
-      const studentId = studentOf.get(key);
-      if (studentId && !ticked.has(key)) next.delete(studentId);
+    for (const row of this.rows()) {
+      if (ticked.has(row.id)) next.add(row.studentId);
+      else next.delete(row.studentId);
     }
     this.batchPicked.set(next);
   }
 
-  /** Whether the checkbox of a student of the table is ticked for the batch. */
+  /** Whether the checkbox of a student is ticked for the batch. */
   isBatchPicked(studentId: string): boolean {
     return this.batchPicked().has(studentId);
   }
 
-  /** Ticks or unticks one student of the table for the batch. */
+  /** Ticks or unticks one student for the batch. */
   toggleBatchStudent(studentId: string, picked: boolean): void {
     const next = new Set(this.batchPicked());
     if (picked) next.add(studentId);
@@ -692,35 +719,35 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   }
 
   /**
-   * Ticks the students of the table who belong to the group chosen. It adds to the pick, so a group
-   * can be added to students already picked.
+   * Ticks every student of the chosen group across the full cohort roster (all pages, not only the
+   * visible rows). Adds to the existing pick.
    * @param groupId the group of the selector, or an empty value
    */
   pickGroup(groupId: string): void {
     this.groupPick.set('');
     if (!groupId || !this.rosterReady()) return;
-    const members = new Set(
-      this.roster
-        .students()
-        .filter(participant => participantBelongsToGroup(participant, groupId))
-        .map(participant => participant.userId)
-        .filter((id): id is string => !!id),
-    );
+    const members = this.roster
+      .students()
+      .filter(participant => participantBelongsToGroup(participant, groupId))
+      .map(participant => participant.userId)
+      .filter((id): id is string => !!id);
+    if (!members.length) return;
     const next = new Set(this.batchPicked());
-    for (const row of this.rows()) {
-      if (members.has(row.studentId)) next.add(row.studentId);
-    }
+    for (const studentId of members) next.add(studentId);
     this.batchPicked.set(next);
   }
 
-  /** Opens the drawer for the students ticked that are in the table. */
+  /** Opens the batch drawer for every picked student across pages, naming them from the roster. */
   openBatch(): void {
-    const picked = this.rows().filter(row => this.batchPicked().has(row.studentId));
-    if (!picked.length || !this.batchReady()) return;
+    const pickedIds = [...this.batchPicked()];
+    if (!pickedIds.length || !this.batchReady()) return;
     this.batchSummary.set(null);
     this.reopenFailure.set(null);
     this.batchTargets.set(
-      picked.map(row => ({ studentId: row.studentId, name: this.studentLabel(row) })),
+      pickedIds.map(studentId => ({
+        studentId,
+        name: this.reopeningStudentName(studentId),
+      })),
     );
   }
 

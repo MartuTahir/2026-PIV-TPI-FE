@@ -175,8 +175,9 @@
         [publishedYaml]="publishedGradingYaml()"
         [cardsCount]="store.cards().length"
         [cardErrors]="cardErrorsSummary()"
+        [blockedReason]="yamlBlockedReason()"
         [targetChange]="targetChange()"
-        (review)="reviewFirstError()"
+        (review)="onYamlReview()"
       />
       <div footer>
         <generic-button variant="secondary" (click)="yamlDrawerOpen.set(false)">
@@ -191,19 +192,18 @@
       <p>{{ 'autoGrading.languageFileTests' | t }}</p>
     }
 
-    @if (showSaveBar()) {
-      <app-save-bar
-        [status]="saveBarStatus()"
-        [dirty]="isDirty()"
-        [blockerKey]="saveBlocker()?.key ?? null"
-        [blockerText]="saveBlocker()?.text ?? ''"
-        [showToTop]="showToTop()"
-        (save)="onSave()"
-        (blockedSave)="onBlockedSave()"
-        (review)="reviewFirstError()"
-        (toTop)="scrollToTop()"
-      />
-    }
+    <app-save-bar
+      [barVisible]="showSaveBar()"
+      [status]="saveBarStatus()"
+      [dirty]="isDirty()"
+      [blockerKey]="saveBlocker()?.key ?? null"
+      [blockerText]="saveBlocker()?.text ?? ''"
+      [showToTop]="showToTop()"
+      (save)="onSave()"
+      (blockedSave)="onBlockedSave()"
+      (review)="reviewFirstError()"
+      (toTop)="scrollToTop()"
+    />
   }
 
   <!-- The assistant budget is saved on its own, apart from the grading.yml of the page Save. -->

@@ -22,6 +22,19 @@ const FOCUS_DURATION = 0.9;
 const FOCUS_ORBIT_SPEED = 0.18;
 
 /**
+ * Sizes the drawing buffer of a world. The CSS keeps sizing the canvas: inline pixels would pin it,
+ * and after a browser zoom out it could never grow back to its container.
+ */
+export function sizeWorldRenderer(
+  renderer: Pick<THREE.WebGLRenderer, 'setPixelRatio' | 'setSize'>,
+  width: number,
+  height: number,
+): void {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(width, height, false);
+}
+
+/**
  * Base movement yaw: in third it moves relative to the character's front
  * (the +π inverts the camera yaw convention, which looks toward the character);
  * in the rest, relative to the camera as always.
@@ -114,6 +127,7 @@ export class CameraController {
     };
 
     const rs = (): void => {
+      // Read from the layout: the CSS sizes the canvas, the renderer only follows it.
       const w = canvas.clientWidth || window.innerWidth;
       const h = canvas.clientHeight || window.innerHeight;
       this.camera.aspect = w / h;
@@ -132,8 +146,12 @@ export class CameraController {
     canvas.addEventListener('wheel', wh, { passive: false });
     canvas.addEventListener('contextmenu', cm);
     window.addEventListener('resize', rs);
+    // The layout can change the canvas without a window resize (the side menu opening).
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(rs);
+    observer?.observe(canvas);
 
     this.disposers.push(() => {
+      observer?.disconnect();
       canvas.removeEventListener('pointerdown', pd);
       canvas.removeEventListener('pointermove', pm);
       canvas.removeEventListener('pointerup', pu);

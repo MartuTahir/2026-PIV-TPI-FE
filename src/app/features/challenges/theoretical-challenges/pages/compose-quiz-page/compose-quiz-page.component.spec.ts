@@ -2454,7 +2454,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
       expect(
         element.querySelector('app-recalculation-confirm [role="dialog"]')?.textContent,
-      ).toContain('Esto recalcula 3 entregas; algunas notas pueden bajar.');
+      ).toContain('Esto recalcula 3 entregas; algunas notas pueden cambiar.');
     });
 
     it('a late impact after the professor opened the bank opens no dialog over it (FE-07)', async () => {
@@ -2575,7 +2575,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain(
-        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
+        'Esto recalcula 3 entregas; algunas notas pueden cambiar.',
       );
       expect(updateItem).not.toHaveBeenCalled();
       expect(createItem).not.toHaveBeenCalled();
@@ -2939,7 +2939,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain(
-        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden bajar.',
+        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden cambiar.',
       );
       const questions = Array.from(dialog()!.querySelectorAll('.impact-question')).map(item =>
         item.textContent?.replace(/\s+/g, ' ').trim(),

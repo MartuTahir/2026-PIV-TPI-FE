@@ -16,6 +16,12 @@
           </generic-button>
         </generic-callout>
       }
+      @case ('forbidden') {
+        <app-error-state
+          [title]="'dashboard.studentProgress.forbidden.title' | t"
+          [description]="'dashboard.studentProgress.forbidden.description' | t"
+        />
+      }
       @case ('empty') {
         <generic-empty-state
           [description]="'dashboard.studentProgress.staff.attendanceClasses.empty' | t"

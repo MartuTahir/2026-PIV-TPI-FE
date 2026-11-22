@@ -30,6 +30,7 @@ import { chestIconOf } from '../../data-access/chest-icon';
 import { ChestStudentService } from '../../data-access/chest-student.service';
 import { auctionItemKind, auctionLotName } from '../../data-access/auction-manage-view';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { goalBenefitArt } from '../../data-access/goal-benefit-art';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -489,7 +490,10 @@ export class MarketDashboardPageComponent {
     return {
       name: goal.title,
       icon: {
-        kind: goal.benefitType === 'EXTERNAL' ? 'trophy' : auctionItemKind(reward?.itemType),
+        kind:
+          goal.benefitType === 'EXTERNAL'
+            ? goalBenefitArt(goal).kind
+            : auctionItemKind(reward?.itemType),
         tier: icon.shape,
         variant: icon.variant,
       },
