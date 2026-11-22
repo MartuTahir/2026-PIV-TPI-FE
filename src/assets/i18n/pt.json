@@ -8141,6 +8141,8 @@
         "category": "Categoria (opcional)",
         "noCategory": "Sem categoria",
         "noCategoriesHint": "Você ainda não tem categorias. Pode criar uma aqui, sem sair do formulário.",
+        "subcategory": "Subcategoria (opcional)",
+        "noSubcategory": "Sem subcategoria",
         "origin": {
           "write": "Escrever",
           "bank": "Banco",
@@ -8571,16 +8573,11 @@
     },
     "draw": {
       "label": "Sortear perguntas por aluno",
-      "help": "Cada aluno recebe uma seleção diferente das perguntas carregadas, em ordem aleatória. Os pontos são divididos automaticamente entre as que ele recebe.",
+      "help": "Cada aluno recebe uma seleção diferente das perguntas carregadas, em ordem aleatória. Os pontos são divididos automaticamente entre as que ele recebe. Se houver perguntas abertas, cada aluno recebe pelo menos uma, e todas as entregas ficam pendentes até você corrigi-las.",
       "helpLabel": "Mais informações",
       "helpSplit": "Os pontos do questionário são divididos em partes iguais entre as perguntas que cada aluno recebe.",
       "helpAll": "Se ele recebe todas, ninguém tem perguntas diferentes: só muda a ordem.",
       "unsupportedHelp": "Este questionário tem perguntas fixas junto com sorteadas, ou vários grupos de sorteio. Foi criado fora do compositor e aqui o sorteio não pode ser ativado nem alterado.",
-      "openNotice": "Há perguntas abertas que não podem entrar no sorteio.",
-      "openHelp": "O professor corrige as abertas. Se uma estivesse no sorteio, um aluno que não a recebeu ficaria esperando uma correção que não existe. Por enquanto só são aceitas as de correção automática.",
-      "openNotAllowed": "As perguntas abertas ({{ positions }}) não podem entrar no sorteio. Remova-as do questionário.",
-      "removeOpen": "Remover as abertas",
-      "excluded": "Remova-a para sortear",
       "each": "Cada aluno recebe",
       "of": "de {{ total }} perguntas",
       "fewer": "Uma pergunta a menos por aluno",
@@ -39456,7 +39453,8 @@
             "approval": "Aprovação",
             "attempts": "Tentativas médias",
             "pending": "A corrigir",
-            "noData": "Sem dados"
+            "noData": "Sem dados",
+            "noun": "desafios"
           },
           "heatmap": {
             "caption": "Mapa de notas por aluno e desafio",
@@ -39494,7 +39492,8 @@
             "score": "Nota média",
             "noData": "Sem dados",
             "untitled": "Prático {{ number }}",
-            "ai": "Correção com IA"
+            "ai": "Correção com IA",
+            "noun": "práticos"
           },
           "noData": {
             "title": "Ainda não há entregas",

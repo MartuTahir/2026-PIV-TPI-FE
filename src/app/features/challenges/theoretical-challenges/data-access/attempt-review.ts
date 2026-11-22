@@ -1,5 +1,8 @@
 import { I18nPort } from '../../../../core/i18n';
-import { responseField } from '../ui/theory-question-answer/theory-question-answer.models';
+import {
+  ANSWERABLE_TYPES,
+  responseField,
+} from '../ui/theory-question-answer/theory-question-answer.models';
 import {
   CalculatedStudentPayload,
   ClozePayloadView,
@@ -32,8 +35,32 @@ export type ReviewTranslate = (key: string, params?: Record<string, string | num
 
 const line = (text: string, label: string | null = null): ReviewAnswerLine => ({ label, text });
 
-/** The types whose whole question (options and key) the review can show, as the arcade does. */
-const KEY_VIEW_TYPES: ReadonlySet<string> = new Set(['MULTIPLE_CHOICE', 'TRUE_FALSE']);
+/**
+ * The types the review draws with the answer component, read-only, with the student's answer. Every
+ * answerable type but an open answer, whose text is read as it is (a professor reads it, it is not drawn).
+ */
+const DRAWN_TYPES: ReadonlySet<string> = new Set(
+  ANSWERABLE_TYPES.filter(type => type !== 'OPEN_ANSWER'),
+);
+
+/**
+ * The key as the answer component marks it. A calculated choice marks the option of the student's draw,
+ * which the key does not carry: its options come from the payload the student got.
+ * @param type    the question type
+ * @param key     the key of the question, or undefined
+ * @param payload the payload the student got
+ * @returns the key to mark with
+ */
+const markedKey = (type: string, key: unknown, payload: unknown): unknown => {
+  if (key === undefined || key === null || typeof key !== 'object') {
+    return key;
+  }
+  if (type !== 'CALCULATED_MULTIPLE_CHOICE' || 'options' in key) {
+    return key;
+  }
+  const options = (payload as CalculatedStudentPayload | null)?.options;
+  return options === undefined ? key : { ...key, options };
+};
 
 /**
  * Classifies what the student got in a question.
@@ -415,13 +442,13 @@ export const buildAttemptReview = (
       aiAssisted: written?.aiAssisted === true,
       annulled: written?.annulled === true,
       points: question.points,
-      // Only the types the page shows with their options; the rest never carries its payload here.
-      payload: KEY_VIEW_TYPES.has(question.type) ? question.payload : null,
+      // Only the types the page draws with their options; an open answer never carries its payload here.
+      payload: DRAWN_TYPES.has(question.type) ? (question.payload ?? null) : null,
       response: answers.get(question.itemVersionId),
       // The key only once the review reveals it; a null key counts as none.
       answerKey:
         correctionVisible && feedback?.answersRevealed
-          ? (written?.correctAnswer ?? undefined)
+          ? markedKey(question.type, written?.correctAnswer ?? undefined, question.payload)
           : undefined,
     };
   });
