@@ -229,8 +229,18 @@ describe('copilot presentational pieces', () => {
       fixture.componentInstance.editWeight.set('40');
       fixture.componentInstance.saveDimension(row);
       expect(emitted).toEqual([
-        { type: 'saveDimension', key: 'claridad', name: 'Claridad del texto', weight: 40 },
+        {
+          type: 'saveDimension',
+          key: 'claridad',
+          name: 'Claridad del texto',
+          weight: 40,
+          onSuccess: expect.any(Function) as unknown,
+        },
       ]);
+      expect(fixture.componentInstance.editing()).toBe('dim:claridad');
+      const saved = emitted[0];
+      if (saved.type === 'saveDimension') saved.onSuccess?.();
+      expect(fixture.componentInstance.editing()).toBeNull();
     });
 
     it('asks for a change with the path of the element and a label', () => {
@@ -351,6 +361,7 @@ describe('copilot presentational pieces', () => {
           level: 'medium',
           behavior: 'Explica algunos pasos con sus palabras.',
           example: 'Dice «el bucle recorre la lista».',
+          onSuccess: expect.any(Function) as unknown,
         },
       ]);
     });

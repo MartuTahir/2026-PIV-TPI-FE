@@ -368,7 +368,10 @@ describe('CalibrationCopilotPageComponent', () => {
       }),
     });
     buttonWith('calibrationCopilot.proposal.accept')?.click();
-    expect(store.editDraft).toHaveBeenCalledWith([{ op: 'accept_proposal', proposal_id: 'p-1' }]);
+    expect(store.editDraft).toHaveBeenCalledWith(
+      [{ op: 'accept_proposal', proposal_id: 'p-1' }],
+      expect.any(Function),
+    );
   });
 
   it('sends the edited ops of the proposal with the same proposal id', () => {
@@ -376,13 +379,27 @@ describe('CalibrationCopilotPageComponent', () => {
     fixture.componentInstance.editProposal();
     fixture.componentInstance.editProposalField(0, 'weight', '35');
     fixture.componentInstance.acceptProposal();
-    expect(store.editDraft).toHaveBeenCalledWith([
-      {
-        op: 'accept_proposal',
-        proposal_id: 'p-1',
-        ops: [expect.objectContaining({ op: 'upsert_dimension', key: 'claridad', weight: 35 })],
-      },
-    ]);
+    expect(store.editDraft).toHaveBeenCalledWith(
+      [
+        {
+          op: 'accept_proposal',
+          proposal_id: 'p-1',
+          ops: [expect.objectContaining({ op: 'upsert_dimension', key: 'claridad', weight: 35 })],
+        },
+      ],
+      expect.any(Function),
+    );
+  });
+
+  it('keeps proposal edits until the patch succeeds', () => {
+    setUp({ session: sessionView({ stage: 'FOCUS', pending_proposals: [PENDING_FOCUS] }) });
+    fixture.componentInstance.editProposal();
+    fixture.componentInstance.editProposalField(0, 'weight', '35');
+    fixture.componentInstance.acceptProposal();
+    expect(fixture.componentInstance.editing()).not.toBeNull();
+    const completion = store.editDraft.mock.calls[0][1] as () => void;
+    completion();
+    expect(fixture.componentInstance.editing()).toBeNull();
   });
 
   it('drops the edits of a proposal that a newer one replaces', () => {
@@ -398,7 +415,10 @@ describe('CalibrationCopilotPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.editing()).toBeNull();
     fixture.componentInstance.acceptProposal();
-    expect(store.editDraft).toHaveBeenCalledWith([{ op: 'accept_proposal', proposal_id: 'p-2' }]);
+    expect(store.editDraft).toHaveBeenCalledWith(
+      [{ op: 'accept_proposal', proposal_id: 'p-2' }],
+      expect.any(Function),
+    );
   });
 
   it('asks for a change on the proposal: the turn carries the focus proposal:<id>', () => {
@@ -593,9 +613,10 @@ describe('CalibrationCopilotPageComponent', () => {
       name: 'Claridad',
       weight: 40,
     });
-    expect(store.editDraft).toHaveBeenCalledWith([
-      expect.objectContaining({ op: 'upsert_dimension', key: 'claridad', weight: 40 }),
-    ]);
+    expect(store.editDraft).toHaveBeenCalledWith(
+      [expect.objectContaining({ op: 'upsert_dimension', key: 'claridad', weight: 40 })],
+      undefined,
+    );
   });
 
   it('saves one grade as a set_levels operation, with its behavior and example', () => {
@@ -607,13 +628,16 @@ describe('CalibrationCopilotPageComponent', () => {
       behavior: 'Describe el código sin decir qué hace.',
       example: 'Dice «funciona».',
     });
-    expect(store.editDraft).toHaveBeenCalledWith([
-      {
-        op: 'set_levels',
-        key: 'claridad',
-        low: { behavior: 'Describe el código sin decir qué hace.', example: 'Dice «funciona».' },
-      },
-    ]);
+    expect(store.editDraft).toHaveBeenCalledWith(
+      [
+        {
+          op: 'set_levels',
+          key: 'claridad',
+          low: { behavior: 'Describe el código sin decir qué hace.', example: 'Dice «funciona».' },
+        },
+      ],
+      undefined,
+    );
   });
 
   it('asks for a change on one grade: the composer keeps the path of that grade and its label', () => {
@@ -671,9 +695,10 @@ describe('CalibrationCopilotPageComponent', () => {
   it('saves the notes of a conversation as set_case_note operations', () => {
     setUp();
     fixture.componentInstance.onItem({ type: 'saveNotes', index: 1, scores: { claridad: 70 } });
-    expect(store.editDraft).toHaveBeenCalledWith([
-      { op: 'set_case_note', case: 1, key: 'claridad', score: 70 },
-    ]);
+    expect(store.editDraft).toHaveBeenCalledWith(
+      [{ op: 'set_case_note', case: 1, key: 'claridad', score: 70 }],
+      undefined,
+    );
   });
 
   it('asks for the conversations with the targets of each dimension', () => {

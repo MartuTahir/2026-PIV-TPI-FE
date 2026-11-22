@@ -131,6 +131,18 @@ describe('CopilotStore', () => {
     expect(store.session()).not.toBeNull();
   });
 
+  it('calls the edit completion only after a successful patch', () => {
+    setUp();
+    store.enter('c-1');
+    const completed = vi.fn();
+    api.patchDraft.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    store.editDraft([{ op: 'approve_summary' }], completed);
+    expect(completed).not.toHaveBeenCalled();
+    expect(store.notice()).toBe('NETWORK');
+    store.editDraft([{ op: 'approve_summary' }], completed);
+    expect(completed).toHaveBeenCalledTimes(1);
+  });
+
   it('resumes polling a restored turn after repeated failures without sending it again', () => {
     setUp();
     const pending = turnView({ id: 'reply-9', status: 'RUNNING' });

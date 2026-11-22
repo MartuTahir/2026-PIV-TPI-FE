@@ -248,7 +248,13 @@
               }
             </div>
             <div class="proposal-actions">
-              <button genericButton variant="primary" type="button" (click)="acceptProposal()">
+              <button
+                genericButton
+                variant="primary"
+                type="button"
+                [disabled]="store.saving()"
+                (click)="acceptProposal()"
+              >
                 {{
                   (editing()
                     ? 'calibrationCopilot.edit.save'
@@ -281,6 +287,7 @@
           [summaries]="summaries()"
           [checklist]="checklist()"
           [items]="items()"
+          [saving]="store.saving()"
           [complete]="complete()"
           [canBack]="canBack()"
           [missingKey]="missingKey()"

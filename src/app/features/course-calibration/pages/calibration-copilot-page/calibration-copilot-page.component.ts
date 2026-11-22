@@ -439,12 +439,16 @@ export class CalibrationCopilotPageComponent {
   acceptProposal(): void {
     const proposal = this.pendingProposal();
     const edits = this.editing();
-    if (proposal) {
-      this.store.editDraft([
-        { op: 'accept_proposal', proposal_id: proposal.id, ...(edits ? { ops: edits } : {}) },
-      ]);
-      this.proposalEdits.set(null);
-      this.proposalEditId.set(null);
+    if (proposal && !this.store.saving()) {
+      this.store.editDraft(
+        [{ op: 'accept_proposal', proposal_id: proposal.id, ...(edits ? { ops: edits } : {}) }],
+        () => {
+          if (this.editing() === edits) {
+            this.proposalEdits.set(null);
+            this.proposalEditId.set(null);
+          }
+        },
+      );
     }
   }
 
@@ -515,20 +519,26 @@ export class CalibrationCopilotPageComponent {
         const op = draft
           ? upsertDimension(draft, event.key, { name: event.name, weight: event.weight })
           : null;
-        if (op) this.store.editDraft([op]);
+        if (op) this.store.editDraft([op], event.onSuccess);
         return;
       }
       case 'saveCriterion': {
         const op = draft
           ? upsertDimension(draft, event.key, { description: event.description })
           : null;
-        if (op) this.store.editDraft([op]);
+        if (op) this.store.editDraft([op], event.onSuccess);
         return;
       }
       case 'saveLevel':
-        this.store.editDraft([
-          setLevelOp(event.key, event.level, { behavior: event.behavior, example: event.example }),
-        ]);
+        this.store.editDraft(
+          [
+            setLevelOp(event.key, event.level, {
+              behavior: event.behavior,
+              example: event.example,
+            }),
+          ],
+          event.onSuccess,
+        );
         return;
       case 'saveNotes': {
         const patch: CopilotPatchOp[] = Object.entries(event.scores).map(([key, score]) => ({
@@ -537,7 +547,7 @@ export class CalibrationCopilotPageComponent {
           key,
           score,
         }));
-        this.store.editDraft(patch);
+        this.store.editDraft(patch, event.onSuccess);
         return;
       }
       case 'confirmNotes':

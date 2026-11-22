@@ -31,7 +31,11 @@
               }
             </ul>
             @if (items(); as view) {
-              <app-copilot-draft-items [view]="view" (itemEvent)="itemEvent.emit($event)" />
+              <app-copilot-draft-items
+                [view]="view"
+                [saving]="saving()"
+                (itemEvent)="itemEvent.emit($event)"
+              />
             }
             <p class="tip">
               <generic-icon class="tip-icon" name="info" [size]="16" aria-hidden="true" />

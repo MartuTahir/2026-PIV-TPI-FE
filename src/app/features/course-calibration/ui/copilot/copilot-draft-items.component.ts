@@ -70,6 +70,7 @@ export class CopilotDraftItemsComponent {
   /** What to show; the page builds it from the draft and the case status. */
   private readonly i18n = inject(I18nPort);
   readonly view = input.required<CopilotItemsView>();
+  readonly saving = input(false);
   readonly itemEvent = output<CopilotItemEvent>();
 
   /** Row being edited: `dim:<key>`, `crit:<key>`, `lvl:<key>:<level>` or `case:<index>`. */
@@ -232,6 +233,7 @@ export class CopilotDraftItemsComponent {
 
   /** Saves one grade (both texts are needed) as one event; the page sends it as `set_levels`. */
   saveLevel(row: CopilotDimensionRow, level: CopilotLevelRow): void {
+    if (this.saving()) return;
     const behavior = this.editBehavior().trim();
     const example = this.editExample().trim();
     if (behavior === '' || example === '') {
@@ -246,8 +248,15 @@ export class CopilotDraftItemsComponent {
       level: level.level,
       behavior,
       example,
+      onSuccess: () => {
+        if (
+          this.editing() === this.levelRowKey(row, level) &&
+          this.editBehavior().trim() === behavior &&
+          this.editExample().trim() === example
+        )
+          this.cancel();
+      },
     });
-    this.cancel();
   }
 
   /**
@@ -276,24 +285,46 @@ export class CopilotDraftItemsComponent {
   }
 
   saveDimension(row: CopilotDimensionRow): void {
+    if (this.saving()) return;
     const name = this.editName().trim();
     const weight = Number(this.editWeight());
     if (name === '') return this.editError.set('calibrationCopilot.edit.emptyName');
     if (!Number.isInteger(weight) || weight < WEIGHT_MIN || weight > WEIGHT_MAX) {
       return this.editError.set('calibrationCopilot.edit.invalidWeight');
     }
-    this.itemEvent.emit({ type: 'saveDimension', key: row.key, name, weight });
-    this.cancel();
+    this.itemEvent.emit({
+      type: 'saveDimension',
+      key: row.key,
+      name,
+      weight,
+      onSuccess: () => {
+        if (
+          this.editing() === `dim:${row.key}` &&
+          this.editName().trim() === name &&
+          Number(this.editWeight()) === weight
+        )
+          this.cancel();
+      },
+    });
   }
 
   saveCriterion(row: CopilotDimensionRow): void {
+    if (this.saving()) return;
     const description = this.editText().trim();
     if (description === '') return this.editError.set('calibrationCopilot.edit.emptyCriterion');
-    this.itemEvent.emit({ type: 'saveCriterion', key: row.key, description });
-    this.cancel();
+    this.itemEvent.emit({
+      type: 'saveCriterion',
+      key: row.key,
+      description,
+      onSuccess: () => {
+        if (this.editing() === `crit:${row.key}` && this.editText().trim() === description)
+          this.cancel();
+      },
+    });
   }
 
   saveCase(row: CopilotCaseRow): void {
+    if (this.saving()) return;
     const scores: Record<string, number> = {};
     for (const note of row.notes) {
       const raw = this.editScores()[note.key] ?? '';
@@ -304,9 +335,19 @@ export class CopilotDraftItemsComponent {
       if (score !== note.score) scores[note.key] = score;
     }
     if (Object.keys(scores).length > 0) {
-      this.itemEvent.emit({ type: 'saveNotes', index: row.index, scores });
+      const sentScores = this.editScores();
+      this.itemEvent.emit({
+        type: 'saveNotes',
+        index: row.index,
+        scores,
+        onSuccess: () => {
+          if (this.editing() === `case:${row.index}` && this.editScores() === sentScores)
+            this.cancel();
+        },
+      });
+    } else {
+      this.cancel();
     }
-    this.cancel();
   }
 
   /** Writes one score of the open edit. */

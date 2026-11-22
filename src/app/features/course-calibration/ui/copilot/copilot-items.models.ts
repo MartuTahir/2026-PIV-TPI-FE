@@ -147,19 +147,27 @@ export type CopilotItemEvent =
       readonly key: string;
       readonly name: string;
       readonly weight: number;
+      readonly onSuccess?: () => void;
     }
-  | { readonly type: 'saveCriterion'; readonly key: string; readonly description: string }
+  | {
+      readonly type: 'saveCriterion';
+      readonly key: string;
+      readonly description: string;
+      readonly onSuccess?: () => void;
+    }
   | {
       readonly type: 'saveLevel';
       readonly key: string;
       readonly level: CopilotLevelName;
       readonly behavior: string;
       readonly example: string;
+      readonly onSuccess?: () => void;
     }
   | {
       readonly type: 'saveNotes';
       readonly index: number;
       readonly scores: Readonly<Record<string, number>>;
+      readonly onSuccess?: () => void;
     }
   | { readonly type: 'confirmNotes'; readonly index: number }
   | { readonly type: 'generate'; readonly count?: number }

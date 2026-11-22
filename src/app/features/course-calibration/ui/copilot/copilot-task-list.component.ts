@@ -31,6 +31,7 @@ export class CopilotTaskListComponent {
   );
   /** The sublist of the current stage, or null when the stage has none. */
   readonly items = input<CopilotItemsView | null>(null);
+  readonly saving = input(false);
   /** Whether the current stage is complete (the server's checklist). */
   readonly complete = input(false);
   /** Whether there is a previous stage to go back to. */

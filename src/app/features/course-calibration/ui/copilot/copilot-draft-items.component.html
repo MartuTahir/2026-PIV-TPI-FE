@@ -34,6 +34,7 @@
                   variant="primary"
                   size="sm"
                   type="button"
+                  [disabled]="saving()"
                   (click)="saveDimension(row)"
                 >
                   {{ 'calibrationCopilot.edit.save' | t }}
@@ -117,6 +118,7 @@
                   variant="primary"
                   size="sm"
                   type="button"
+                  [disabled]="saving()"
                   (click)="saveCriterion(row)"
                 >
                   {{ 'calibrationCopilot.edit.save' | t }}
@@ -215,6 +217,7 @@
                             variant="primary"
                             size="sm"
                             type="button"
+                            [disabled]="saving()"
                             (click)="saveLevel(row, level)"
                           >
                             {{ 'calibrationCopilot.edit.save' | t }}
@@ -319,6 +322,7 @@
                   variant="primary"
                   size="sm"
                   type="button"
+                  [disabled]="saving()"
                   (click)="saveCase(row)"
                 >
                   {{ 'calibrationCopilot.edit.save' | t }}

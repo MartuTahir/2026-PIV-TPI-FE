@@ -259,7 +259,7 @@ export class CopilotStore {
    *
    * @param patch the operations to apply, in order
    */
-  editDraft(patch: readonly CopilotPatchOp[]): void {
+  editDraft(patch: readonly CopilotPatchOp[], onSuccess?: () => void): void {
     const session = this.session();
     if (!session || !this.course || patch.length === 0) return;
     this.notice.set(null);
@@ -272,6 +272,7 @@ export class CopilotStore {
         { revision: session.revision, patch: [...patch] },
         newIdempotencyKey(),
       ),
+      onSuccess,
     );
   }
 
@@ -586,7 +587,7 @@ export class CopilotStore {
   }
 
   /** A write (draft, stage) in flight: `saving` stays on until every write ends. */
-  private mutate(request: Observable<SessionView>): void {
+  private mutate(request: Observable<SessionView>, onSuccess?: () => void): void {
     this.inflight += 1;
     this.saving.set(true);
     request
@@ -598,7 +599,10 @@ export class CopilotStore {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: session => this.adopt(session),
+        next: session => {
+          this.adopt(session);
+          onSuccess?.();
+        },
         error: failure => this.onFailure(failure),
       });
   }
