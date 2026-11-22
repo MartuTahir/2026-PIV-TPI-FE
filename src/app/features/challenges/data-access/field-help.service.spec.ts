@@ -30,6 +30,7 @@ const ADVANCED_FIELDS: HelpField[] = [
   'allowedItemEffects',
   'maxItemsPerAttempt',
   'resultsVisibility',
+  'correctionRelease',
 ];
 
 /** The AI block of the rules card: one help for the challenge and one for a single node. */
@@ -42,6 +43,7 @@ const REWRITTEN_FIELDS: HelpField[] = [
   'gradingMode',
   'scoreRounding',
   'itemsAllowed',
+  'correctionRelease',
 ];
 
 /** Fields of the create screen that were explained only there: they share the same help now. */
@@ -144,10 +146,14 @@ describe('FieldHelpService', () => {
   it('explains the rewritten options in short steps, without the old labels', () => {
     const { help } = setup();
 
-    const twoStepFields = REWRITTEN_FIELDS.filter(field => field !== 'onTimeLimit');
+    const twoStepFields = REWRITTEN_FIELDS.filter(
+      field => field !== 'onTimeLimit' && field !== 'correctionRelease',
+    );
 
     expect(twoStepFields.filter(field => help.steps(field).length !== 2)).toEqual([]);
     expect(help.steps('onTimeLimit').length).toBe(3);
+    // What it does, one step per mode, and what the student sees meanwhile.
+    expect(help.steps('correctionRelease').length).toBe(5);
     expect(
       REWRITTEN_FIELDS.filter(field => /Qué hace:|Cuándo:|Ojo:/.test(help.text(field))),
     ).toEqual([]);

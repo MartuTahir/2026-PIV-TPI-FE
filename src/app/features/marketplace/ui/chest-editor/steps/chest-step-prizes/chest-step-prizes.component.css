@@ -108,6 +108,30 @@
   margin-top: calc(1lh + 5px);
 }
 
+.added-prizes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--border-subtle);
+  list-style: none;
+}
+
+.added-prize-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.added-prize-row .prize-name {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
 /* The frame of the shop takes the height the head, the coins and the XP leave; the grid fills the rest. */
 app-manage-market-frame {
   flex: 1;

@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ import {
   CreatedAgentToken,
 } from '../../data-access/agent-access.models';
 import { AgentAccessService } from '../../data-access/agent-access.service';
+import { AGENT_TOOLS } from '../../data-access/agent-tools.catalog';
 import { TotpApi } from '../../data-access/totp.api';
 import { AgentAccessPageComponent } from './agent-access-page.component';
 
@@ -129,6 +130,115 @@ describe('AgentAccessPageComponent', () => {
     host = fixture.nativeElement as HTMLElement;
     page = fixture.componentInstance as unknown as PageInternals;
     fixture.detectChanges();
+  });
+
+  const tabButtons = (): HTMLButtonElement[] =>
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-tabs [role="tab"]'));
+  const panel = (id: string): HTMLElement | null =>
+    host.querySelector<HTMLElement>(`#agent-access-tabs-panel-${id}`);
+  const query = (): URLSearchParams =>
+    new URLSearchParams(TestBed.inject(Router).url.split('?')[1] ?? '');
+
+  async function settle(): Promise<void> {
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('offers three tabs and starts on the tokens', async () => {
+    expect(tabButtons().map(tab => tab.textContent?.trim())).toEqual([
+      'Tokens',
+      'Conectar agente',
+      'Herramientas',
+    ]);
+    expect(host.querySelector('[role="tablist"]')?.getAttribute('aria-label')).toBe(
+      'Secciones de acceso para agentes',
+    );
+    expect(panel('tokens')?.hidden).toBe(false);
+    expect(panel('connect')?.hidden).toBe(true);
+    expect(panel('tools')?.hidden).toBe(true);
+    await settle();
+    expect(query().get('tab')).toBe('tokens');
+    expect(query().has('os')).toBe(false);
+  });
+
+  it('labels each panel with its tab', () => {
+    expect(panel('connect')?.getAttribute('role')).toBe('tabpanel');
+    expect(panel('connect')?.getAttribute('aria-labelledby')).toBe(tabButtons()[1].id);
+  });
+
+  it('follows ?tab=, ?os= and ?client= and keeps them only on "connect"', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?tab=connect&os=windows&client=codex');
+    await settle();
+    expect(panel('connect')?.hidden).toBe(false);
+    expect(tabButtons()[1].getAttribute('aria-selected')).toBe('true');
+    expect(panel('connect')?.textContent).toContain('Pasos para Codex CLI en Windows');
+
+    tabButtons()[2].click();
+    await settle();
+    expect(panel('tools')?.hidden).toBe(false);
+    expect(query().get('tab')).toBe('tools');
+    expect(query().has('os')).toBe(false);
+    expect(query().has('client')).toBe(false);
+
+    tabButtons()[1].click();
+    await settle();
+    expect(query().get('tab')).toBe('connect');
+    expect(query().get('os')).toBe('windows');
+    expect(query().get('client')).toBe('codex');
+  });
+
+  it('ignores an unknown tab, system or client in the query', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?tab=admin&os=beos&client=cursor');
+    await settle();
+    expect(panel('tokens')?.hidden).toBe(false);
+    expect(query().get('tab')).toBe('tokens');
+  });
+
+  it('moves between tabs with the arrow keys, Home and End', async () => {
+    const list = host.querySelector<HTMLElement>('[role="tablist"]');
+    const press = (key: string): void => {
+      (document.activeElement ?? list)?.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true }),
+      );
+      fixture.detectChanges();
+    };
+    tabButtons()[0].focus();
+    press('ArrowRight');
+    expect(panel('connect')?.hidden).toBe(false);
+    press('End');
+    expect(panel('tools')?.hidden).toBe(false);
+    press('Home');
+    expect(panel('tokens')?.hidden).toBe(false);
+    await settle();
+    expect(query().get('tab')).toBe('tokens');
+  });
+
+  it('shows readable scope badges instead of the raw scopes', () => {
+    const cells = Array.from(host.querySelectorAll('td .scopes'));
+    expect(cells).toHaveLength(2);
+    const badges = (cell: Element): (string | undefined)[] =>
+      Array.from(cell.querySelectorAll('generic-badge')).map(badge => badge.textContent?.trim());
+    expect(badges(cells[0])).toEqual(['Lectura']);
+    expect(badges(cells[1])).toEqual(['Lectura', 'Escritura']);
+    expect(host.querySelector('table')?.textContent).not.toContain('agent.read');
+  });
+
+  it('opens the token dialog from the connect tab', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?tab=connect');
+    await settle();
+    const create = Array.from(
+      panel('connect')?.querySelectorAll<HTMLButtonElement>('.step-actions button') ?? [],
+    ).find(button => button.textContent?.includes('Crear token'));
+    create?.click();
+    expect(page.dialogOpen()).toBe(true);
+  });
+
+  it('shows the catalog of tools on its tab', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?tab=tools');
+    await settle();
+    expect(panel('tools')?.textContent).toContain(
+      `${AGENT_TOOLS.length} de ${AGENT_TOOLS.length} herramientas`,
+    );
   });
 
   it('lists the tokens with their status, last use and no secret', () => {

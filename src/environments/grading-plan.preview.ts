@@ -2,6 +2,8 @@ export const environment = {
   production: false,
   godMode: true,
   apiUrl: '/api',
+  // Professor MCP server address shown by the agent access tutorial; the app never calls it.
+  agentMcpServerUrl: 'https://aulaquest-mcp.marketplace-utn.tech/mcp',
   helpFromManual: false,
   // Organization logo (SYS-07). Off until the backend knows the key: the shell keeps the text brand
   // and the settings form hides the logo field.

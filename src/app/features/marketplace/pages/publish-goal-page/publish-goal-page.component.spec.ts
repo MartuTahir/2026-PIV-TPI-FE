@@ -390,4 +390,36 @@ describe('PublishGoalPageComponent', () => {
       expect(textOf(fixture)).toContain('No tenés permisos para gestionar esta vitrina');
     });
   });
+
+  it('navigates back to the custom returnTo section on save or back', async () => {
+    await renderAs('PROFESSOR');
+    fixture.componentRef.setInput('returnTo', '');
+    fixture.detectChanges();
+    http
+      .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
+      .flush(catalogPage([]));
+    http.expectOne('/api/market/templates').flush([]);
+    await settle();
+
+    const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.goBack();
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market']);
+
+    fixture.componentInstance.onSubmit({
+      request: {
+        title: 'Meta grupal',
+        benefitType: 'EXTERNAL',
+        externalBenefit: { title: 'Puntos extra' },
+        targetAmount: 500,
+        contributionMode: 'FREE',
+        closesAt: '2026-11-20T12:00:00Z',
+      },
+      asDraft: true,
+    });
+    http.expectOne('/api/market/courses/C1/goals').flush({ goalId: 103 });
+    await settle();
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market']);
+  });
 });

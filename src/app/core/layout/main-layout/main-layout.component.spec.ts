@@ -215,9 +215,9 @@ describe('MainLayoutComponent', () => {
     expect(host.querySelector('generic-app-shell')).not.toBeNull();
   });
 
-  it('shows no breadcrumb to a student, and keeps it for the other roles', () => {
+  it('shows the breadcrumb for a student as well as other roles', () => {
     create('STUDENT');
-    expect(host.querySelector('app-shell-crumbs')).toBeNull();
+    expect(host.querySelector('app-shell-crumbs')).not.toBeNull();
 
     TestBed.resetTestingModule();
     create('PROFESSOR');

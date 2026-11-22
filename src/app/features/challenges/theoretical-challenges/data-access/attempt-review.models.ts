@@ -1,3 +1,5 @@
+import type { ChallengeCorrectionRelease } from '../../types/challenge-settings';
+
 /** How one question of the review went. `pending` also covers a question the result does not list. */
 export type ReviewOutcome = 'correct' | 'partial' | 'incorrect' | 'penalized' | 'pending';
 
@@ -73,10 +75,21 @@ export interface AttemptReviewFeedback {
     annulled?: boolean;
   }[];
   /**
-   * The professor lets the student see the review of this challenge. False hides the questions;
-   * undefined (a backend without the field) counts as true.
+   * The back sends the correction of this attempt: the professor shows it and Motor confirmed a
+   * pass. Undefined (a backend without the field) counts as true.
    */
   correctionVisible?: boolean;
+  /**
+   * The student may read the answers they submitted, even when the correction is withheld (an
+   * attempt that did not pass). False only when the professor chose to show the grade alone;
+   * undefined (a backend without the field) follows `correctionVisible`.
+   */
+  submittedAnswersVisible?: boolean;
+  /**
+   * When the challenge shows the correction, as Engine reports it: `ON_PASS`, `AFTER_NODE_CLOSE` or
+   * `NEVER`. Null when Engine could not be read; undefined on a backend without the field.
+   */
+  correctionRelease?: string | null;
   /** The professor annulled the whole attempt (integrity): the review says so instead of the answers' verdicts. */
   annulled?: boolean;
 }
@@ -92,8 +105,15 @@ export interface AttemptReview {
   manuallyAdjusted: boolean;
   scale: number;
   correctCount: number;
-  /** False when the professor hid the questions: the page then shows only the summary. */
+  /** The correction travels: outcomes, points and the key of each question can be shown. */
   correctionVisible: boolean;
+  /**
+   * The questions with the submitted answers can be shown. With the correction withheld they show
+   * neutral: what the student picked, never whether it was right. False shows only the summary.
+   */
+  submittedAnswersVisible: boolean;
+  /** Why the correction is withheld, for its message; null when the back does not say or failed. */
+  correctionRelease: ChallengeCorrectionRelease | null;
   /** The professor annulled the whole attempt (integrity); its grade stands as the back sends it. */
   annulled: boolean;
   questions: ReviewQuestion[];

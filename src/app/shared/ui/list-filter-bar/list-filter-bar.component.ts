@@ -40,7 +40,7 @@ import { TPipe } from '../../../core/i18n';
           <div class="more"><ng-content select="[more]" /></div>
         </generic-disclosure>
       }
-      <p class="results-count" role="status">
+      <p class="results-count" [class.tpi-sr-only]="hideCount()" role="status">
         @let count = total();
         @if (count === 1) {
           {{ 'common.filters.resultsOne' | t }}
@@ -108,6 +108,8 @@ export class ListFilterBarComponent {
   readonly moreCount = input(0);
   /** Disclosure title; defaults to "Más filtros". */
   readonly moreLabel = input('');
+  /** Keeps the count for screen readers but does not draw it (the list shows it by itself). */
+  readonly hideCount = input(false, { transform: booleanAttribute });
   /** Drops `role="search"` for bars inside a modal or a panel. */
   readonly embedded = input(false, { transform: booleanAttribute });
 

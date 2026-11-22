@@ -159,6 +159,8 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { PRACTICAL_CHALLENGES_ROUTES } from '../../practical-challenges.routes';
 import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
+import { AssistantUsageBudgetService } from '../../data-access/assistant-usage-budget.service';
+import { AssistantUsageBudgetSectionComponent } from '../../ui/assistant-usage-budget-section/assistant-usage-budget-section.component';
 import { TestCardsSectionComponent } from '../../auto-grading/pages/test-cards-section/test-cards-section.component';
 import {
   AutoGradingProfilesStatus,
@@ -198,6 +200,19 @@ describe('TemplateAuthoringV2PageComponent', () => {
   const canConfigureAutoGrading = signal(true);
   const canAuthorChallenges = signal(true);
   const canManageChallengeGitAuthorizations = signal(true);
+  /** The turn budget of the execution tab, read without HTTP so the page settles. */
+  const budgetServiceStub = {
+    budget: (): object => ({
+      isLoading: (): boolean => false,
+      error: (): unknown => undefined,
+      hasValue: (): boolean => false,
+      value: (): undefined => undefined,
+      set: vi.fn(),
+      reload: vi.fn(),
+    }),
+    save: vi.fn(),
+  };
+
   const permissionsStub = {
     can: vi.fn((cap: string) => {
       if (cap === 'configureAutoGrading') return canConfigureAutoGrading();
@@ -695,6 +710,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
         { provide: DRAFT_STORAGE, useValue: storage },
         { provide: PermissionsService, useValue: permissionsStub },
+        { provide: AssistantUsageBudgetService, useValue: budgetServiceStub },
         { provide: AutoGradingStore, useValue: autoGradingStoreMock },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
@@ -5859,6 +5875,149 @@ describe('TemplateAuthoringV2PageComponent', () => {
     );
   });
 
+  describe('a turn budget left unsaved in the execution tab', () => {
+    const openExecution = (): AutoGradingPageComponent => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      render([{ path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' }]);
+      fixture.componentInstance.selectTab('execution');
+      fixture.detectChanges();
+      return fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+        .componentInstance as AutoGradingPageComponent;
+    };
+    /** Types a budget in the form of the execution tab, the way the teacher would. */
+    const leaveBudgetDirty = (page: AutoGradingPageComponent): void => {
+      const form = fixture.debugElement.query(By.directive(AssistantUsageBudgetSectionComponent))
+        .componentInstance as unknown as {
+        changeMode(mode: string): void;
+        changeValue(value: string): void;
+      };
+      form.changeMode('custom');
+      form.changeValue('7');
+      fixture.detectChanges();
+      expect(page.budgetDirty()).toBe(true);
+    };
+
+    it('counts in the header and names the budget in the leave notice', () => {
+      const page = openExecution();
+      leaveBudgetDirty(page);
+
+      expect(fixture.componentInstance.headerDirty()).toBe(true);
+      expect(fixture.componentInstance.headerPending()).toBe(1);
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      expect(fixture.componentInstance.leaveScope()).toBe('budget');
+      fixture.detectChanges();
+      expect(document.body.textContent).toContain(
+        'Hay un cambio sin guardar en el presupuesto de turnos del asistente.',
+      );
+      expect(document.body.textContent).toContain('El presupuesto no se guarda solo');
+    });
+
+    it('asks before the header exit drops it, and drops it when confirmed', () => {
+      const page = openExecution();
+      leaveBudgetDirty(page);
+      const dropped = vi.spyOn(page, 'cancelBudgetChange');
+      // The exit then navigates to the context's destination, which this test bed has no route for.
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      fixture.componentInstance.cancelHeader();
+      expect(fixture.componentInstance.discardTarget()).toBe('budget');
+
+      fixture.componentInstance.confirmDiscard();
+      expect(dropped).toHaveBeenCalled();
+    });
+
+    it('asks too when leaving after a commit', () => {
+      const page = openExecution();
+      leaveBudgetDirty(page);
+
+      fixture.componentInstance.leaveAfterCommit();
+
+      expect(fixture.componentInstance.discardTarget()).toBe('budget');
+    });
+
+    it('names the budget too when the exit drops it together with the files', () => {
+      const page = openExecution();
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      leaveBudgetDirty(page);
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.discardTarget()).toBe('files');
+      expect(document.body.textContent).toContain(
+        'También se descarta el cambio del presupuesto de turnos del asistente.',
+      );
+    });
+
+    it('names the budget too in the leave notice when the files changed as well', () => {
+      const page = openExecution();
+      fixture.componentInstance.editContent('class Main { int changed; }');
+      leaveBudgetDirty(page);
+
+      expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.leaveScope()).toBe('files');
+      expect(document.body.textContent).toContain(
+        'También se pierde el cambio del presupuesto de turnos del asistente.',
+      );
+    });
+
+    it('says why the header Save does not save an invalid budget', () => {
+      const page = openExecution();
+      const form = fixture.debugElement.query(By.directive(AssistantUsageBudgetSectionComponent))
+        .componentInstance as unknown as {
+        changeMode(mode: string): void;
+        changeValue(value: string): void;
+      };
+      form.changeMode('custom');
+      form.changeValue('0');
+      fixture.detectChanges();
+      const saved = vi.spyOn(page, 'saveBudgetChange');
+
+      fixture.componentInstance.saveHeader();
+
+      expect(saved).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.saveMessage()).toBe(
+        'El presupuesto de turnos del asistente tiene un valor inválido: corregilo en «Ejecución y límites».',
+      );
+      expect(fixture.componentInstance.activeTab()).toBe('execution');
+    });
+
+    it('is saved by the header Save, alone when nothing else changed', () => {
+      const page = openExecution();
+      leaveBudgetDirty(page);
+      const saved = vi.spyOn(page, 'saveBudgetChange').mockImplementation(() => undefined);
+
+      fixture.componentInstance.saveHeader();
+
+      expect(saved).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('holds the navigation back while the turn budget of the execution tab is being saved', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    render([{ path: 'tests/grading.yml', content: 'version: 1\nprofile: java21-junit' }]);
+    fixture.componentInstance.selectTab('execution');
+    fixture.detectChanges();
+    const page = fixture.debugElement.query(By.directive(AutoGradingPageComponent))
+      .componentInstance as AutoGradingPageComponent;
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(false);
+
+    page.budgetSaving.set(true);
+
+    expect(fixture.componentInstance.hasUnsavedChanges()).toBe(true);
+    expect(fixture.componentInstance.canLeave('/courses')).toBe(false);
+    expect(fixture.componentInstance.leaveScope()).toBe('saving');
+    fixture.componentInstance.cancelLeave();
+    page.budgetSaving.set(false);
+    expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+  });
+
   it('shows a callout in the execution tab when tests/grading.yml does not exist and does not create files', () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     const initialFiles = [{ path: 'Main.java', content: 'class Main {}' }];
@@ -9752,6 +9911,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
           { provide: CourseGoldenSetsService, useValue: calibrationGoldenSets },
           { provide: DRAFT_STORAGE, useValue: storage },
           { provide: PermissionsService, useValue: permissionsStub },
+          { provide: AssistantUsageBudgetService, useValue: budgetServiceStub },
           { provide: AutoGradingStore, useValue: autoGradingStoreMock },
           provideHttpClient(withInterceptors([caseConverterInterceptor])),
           provideHttpClientTesting(),

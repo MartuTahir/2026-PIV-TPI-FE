@@ -9,6 +9,7 @@ import { GoalPageResponse } from '../../data-access/course-goals-manage.models';
 import { GoalStatus, GoalSummary } from '../../data-access/course-goals-student.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { CourseGoalsStudentPageComponent } from './course-goals-student-page.component';
 
 function goal(goalId: number, status: GoalStatus, title = `Meta ${goalId}`): GoalSummary {
@@ -351,5 +352,36 @@ describe('CourseGoalsStudentPageComponent', () => {
 
   it('has no back link of its own: the breadcrumb goes up to the course market', () => {
     expect(native().querySelector('app-back-link')).toBeNull();
+  });
+
+  describe('background refresh', () => {
+    function pollingPage(): ComponentFixture<CourseGoalsStudentPageComponent> {
+      const page = TestBed.createComponent(CourseGoalsStudentPageComponent);
+      page.componentRef.setInput('courseId', 'course-prog4');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the goals and benefit counts on every tick, and skips while a read is running', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      reload.mockClear();
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reload).toHaveBeenCalled();
+      const callsAfterFirstTick = reload.mock.calls.length;
+
+      loading.set(true);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(callsAfterFirstTick);
+
+      loading.set(false);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reload.mock.calls.length).toBeGreaterThan(callsAfterFirstTick);
+    });
   });
 });

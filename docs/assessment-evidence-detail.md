@@ -13,6 +13,58 @@ each event type renders, what the erasure notice shows, and which states the det
 take. It is derived from the backend read model and the shared event catalog; the frontend
 never invents payload shapes that the backend does not write.
 
+## Explorar proceso and Origen y proceso (2026-11-20)
+
+The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-11-19-evidence-process-tabs-design.md`).
+
+- **Explorar proceso** is the attempt step by step: the signal notice, the stat band and the trail. The band
+  keeps its captured activity; the AI spend lives in Origen y proceso only. The evidence summary chart left
+  this tab: the trail and Origen y proceso tell the same.
+- **One row per AI turn.** A turn is the row of the request that opened it, named by the student's question
+  (`questionPreview` of the AI usage read) and qualified by its steps, tools and edits. There is no expand
+  button: the other events of the turn only show as rows when a flag or a mark reveals one of them, or when a
+  subfilter or a search lists the events one by one. A request without a turn (web tutor) folds the answers
+  that follow it until the next request.
+- **Subfilters name their category.** `generic-filter-chips` only carries its `label` as `aria-label`, so a
+  visible caption ("Dentro de Tutor IA") sits above the chips, with a hint on how the tutor rows group.
+- **The detail of a turn is its conversation.** The request that opened a turn shows `app-evidence-ai-turn`
+  directly (spend line first: steps, time, input and output tokens, model), with the request facts folded in a
+  `generic-disclosure` ("Datos del pedido"). "Ver la salida" of a command (a button) opens its output in the inspector, which then offers **Volver** to
+  the turn it came from (`detailTrail` of the timeline; a click on a row starts over). It opens the first
+  output chunk after the command among the loaded rows; otherwise the page reads it
+  (`EvidencePanelService.readEvent` / `readCommandOutput`, the timeline read with `event_id` or `from_ts`) and
+  opens it beside the list, so the filter and the open turn stay as they were. "Ver el comando" of an output
+  is a button too and goes back the same way.
+- **Subfilters offered.** The tutor offers its requests, answers, turns and blocks; its tools and agent edits
+  read inside the conversation, and the AI settings changes are not offered. The `other` category leaves out
+  the session bookkeeping (`ENV_REPORTED`, `SESSION_STARTED`, `SESSION_STATE_CHANGED`,
+  `SESSION_CONSENT_RECORDED`): those events stay in the list, without a filter of their own.
+- **Origen y proceso** is the whole attempt in figures: two panels side by side, stretched to the same height
+  (`app-evidence-origin-overview`), and the build-up of the code below them at full width. The overview reads
+  the AI usage, the usage profile (only with AI activity) and the provenance once each and hands them down.
+  - **Uso de IA** (first panel): the policy, the spend as framed stats (messages, turns of the limit with a
+    bar, steps, tokens with input and output; the budget's steps shown once), what the student asked, the
+    feedback and the policy denials. The note that the profile never grades sits behind the "i".
+  - **Origen del código** (second panel): the key metrics, how the text appeared (characters) and how the lines
+    of the final code appeared (lines), each as one compact bar with its legend, and what became of the agent's
+    changes. The provenance table is gone; what each way of appearing means is behind the "i", and the notice
+    from 50 % not typed stays.
+  - Gone: the conversation indicators, the profile's collapsed detail, the patterns of use, the turn list
+    (each turn is a row of the process) and the app exits table (each exit is in the process).
+  - **Build-up of the code** keeps the chart, the one-line total away and the pastes table; the chart legend is
+    behind the "i" and the chart no longer shades the absences.
+  - The review of an attempt is wider: `main-layout` caps `app-practical-review-page` (and the standalone
+    `app-evidence-panel-page`) at `max(1600px, 92%)` instead of the 1600px reading width, from the first
+    tab on. The tabs of the panel name themselves, so
+    their titles are for screen readers only and their description is one quiet line.
+  - **Chart workaround.** `@2026-p4-fe/ui` 0.21.0 declares only its CSS as `sideEffects`, so the bundler drops
+    the `use([...])` of its time-chart engine and ECharts has no renderer (`Renderer 'undefined' is not
+imported`). `evidence-chart-engine.ts` registers the series, components and SVG renderer the chart uses
+    on the same `echarts/core`; drop it once the kit keeps its engine's side effects.
+- **Data limits.** The timeline preview carries no tokens and no question text, and there are no tokens per
+  profile: per-turn tokens appear in the turn detail (`ai-turns/{turnId}`), totals in the band and in the AI
+  usage card. The AI usage read follows `EVIDENCE_TELEMETRY_CONFIG.enabled`, like the other analytical reads.
+
 ## Task-based review tabs (2026-10-25)
 
 Both roles start on Summary by default. The practical review accepts `?tab=` for an

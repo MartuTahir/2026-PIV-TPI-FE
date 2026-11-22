@@ -295,6 +295,19 @@ export class ResourceBatchState {
 
   /** Navigation of the stepper. Going forward checks every resource; the editor shows the first bad one. */
   goTo(target: WizardStep): boolean {
+    // Availability and requirements are per resource: the state only checks the one in the editor.
+    // Content (step 1) is shared, so the state below keeps answering for it.
+    for (let step = this.state.step(); step < target; step++) {
+      if (step === 1 && !this.state.contentValid()) break;
+      const bad = this.entries().find(entry => !entry.state.stepValid(step));
+      if (bad) {
+        this.activeId.set(bad.id);
+        bad.state.showErrors(step);
+        this.state.step.set(step);
+        if (step > this.state.reached()) this.state.reached.set(step);
+        return false;
+      }
+    }
     const ok = this.state.goTo(target);
     if (!ok && this.state.step() === 1) {
       const bad = this.entries().find(entry => contentIssues(entry.state.draft()).length > 0);

@@ -115,7 +115,12 @@ interface FakeResource<T> {
  */
 export function fakeStorefront(
   offers: () => readonly MarketplaceOffer[] | undefined,
-  state: { isLoading?: Signal<boolean>; error?: Signal<unknown>; reload?: () => void } = {},
+  state: {
+    isLoading?: Signal<boolean>;
+    error?: Signal<unknown>;
+    reload?: () => void;
+    reloadTotal?: () => void;
+  } = {},
 ): {
   readonly queries: StorefrontQuery[];
   readonly catalog: (query: StorefrontQuery) => FakeResource<StorefrontPage>;
@@ -125,13 +130,16 @@ export function fakeStorefront(
   ) => FakeResource<StorefrontPage>;
 } {
   const error = state.error ?? signal<unknown>(undefined);
-  const resourceOf = <T>(read: () => T | undefined): FakeResource<T> => {
+  const resourceOf = <T>(
+    read: () => T | undefined,
+    reload: () => void = state.reload ?? ((): void => undefined),
+  ): FakeResource<T> => {
     const value = computed(() => (error() ? undefined : read()));
     return {
       value,
       isLoading: state.isLoading ?? signal(false),
       error,
-      reload: state.reload ?? ((): void => undefined),
+      reload,
       hasValue: () => value() !== undefined,
     };
   };
@@ -143,12 +151,12 @@ export function fakeStorefront(
       return resourceOf(() => {
         const all = offers();
         return all && serveStorefront(all, query);
-      });
+      }, state.reload);
     },
     catalogTotal: (courseId, itemType) =>
       resourceOf(() => {
         const all = offers();
         return all && serveStorefront(all, { courseId, itemType: () => itemType, size: () => 1 });
-      }),
+      }, state.reloadTotal ?? state.reload),
   };
 }

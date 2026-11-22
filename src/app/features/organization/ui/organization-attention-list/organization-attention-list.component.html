@@ -1,5 +1,4 @@
 <generic-disclosure
-  #disclosure
   [title]="'organization.platform.attention.title' | t"
   [count]="total()"
   [(open)]="open"
@@ -51,27 +50,6 @@
                   >
                     {{ 'organization.platform.viewDetails' | t }}
                   </a>
-                }
-                @if (group.kind === 'suspended' && canSuspend()) {
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="busyId() !== null"
-                    [ariaLabel]="
-                      busyId() === organization.id
-                        ? undefined
-                        : ('organization.platform.attention.suspended.actionFor'
-                          | t: { name: organization.name })
-                    "
-                    (click)="reactivate.emit(organization)"
-                  >
-                    {{
-                      (busyId() === organization.id
-                        ? 'organization.platform.reactivating'
-                        : 'organization.platform.attention.suspended.action'
-                      ) | t
-                    }}
-                  </generic-button>
                 }
               </span>
             </li>

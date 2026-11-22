@@ -49,6 +49,7 @@ interface World3dInternals {
   nodeMarks: Map<string, unknown>;
   nodeMarksToAnimate: Set<string>;
   nodeSpots: Map<string, unknown>;
+  interactionBuildings: Map<string, THREE.Object3D>;
   colliders: unknown[];
   walk: Set<string>;
   roadKeys: Set<string>;
@@ -227,6 +228,7 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       internals.nodeMarks = new Map();
       internals.nodeMarksToAnimate = new Set();
       internals.nodeSpots = new Map();
+      internals.interactionBuildings = new Map();
       internals.colliders = [];
       internals.walk = new Set();
       internals.roadKeys = new Set();

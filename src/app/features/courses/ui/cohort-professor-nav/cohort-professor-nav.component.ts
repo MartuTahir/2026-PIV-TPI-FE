@@ -102,6 +102,24 @@ function withNotebookTab(tabs: readonly NavTab[]): NavTab[] {
   return [...tabs.slice(0, general + 1), NOTEBOOK_TAB, ...tabs.slice(general + 1)];
 }
 
+/** The student's AI credits: only listed in a course with AI enabled (see studentCourseTabs). */
+const MY_AI_CREDITS_TAB: NavTab = {
+  id: 'my-ai-credits',
+  label: 'courses.nav.myAiCredits',
+  path: 'my-ai-credits',
+  icon: 'star',
+};
+
+/** Ordered navigation tabs visible to a student in a course, filtered by permissions. */
+export function studentCourseTabs(aiEnabled: boolean, hiddenTabs: readonly string[]): NavTab[] {
+  // The student's AI credits and notebook exist only in a course with AI enabled, so the tabs
+  // join here and not in STUDENT_COURSE_TABS, which the quick search offers for every course.
+  const tabs = aiEnabled
+    ? [...withNotebookTab(STUDENT_COURSE_TABS), MY_AI_CREDITS_TAB]
+    : STUDENT_COURSE_TABS;
+  return tabs.filter(tab => !hiddenTabs.includes(tab.id));
+}
+
 /**
  * Presentational navigation bar for the professor and student cohort layout.
  * Keyboard accessible, with semantic navigation links and active route highlighting.
@@ -424,23 +442,10 @@ export class CohortProfessorNavComponent {
   readonly canViewTeacherPanel = input<boolean>(false);
   /** Whether the user can read attempt evidence: the capability the review queue route asks for. */
   readonly canViewAttemptEvidence = input<boolean>(false);
-  /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
-  private readonly myAiCreditsTab: NavTab = {
-    id: 'my-ai-credits',
-    label: 'courses.nav.myAiCredits',
-    path: 'my-ai-credits',
-    icon: 'star',
-  };
-
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      // The student's AI credits and notebook exist only in a course with AI enabled, so the tabs
-      // join here and not in STUDENT_COURSE_TABS, which the quick search offers for every course.
-      const tabs = this.aiEnabled()
-        ? [...withNotebookTab(STUDENT_COURSE_TABS), this.myAiCreditsTab]
-        : STUDENT_COURSE_TABS;
-      return tabs.filter(tab => !hidden.includes(tab.id));
+      return studentCourseTabs(this.aiEnabled(), hidden);
     }
     return PROFESSOR_COURSE_TABS.filter(
       tab =>

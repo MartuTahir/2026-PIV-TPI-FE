@@ -17,6 +17,7 @@ import {
   WORLD_BIOMES,
 } from './world-gen';
 import { CYBER, cyberFitOf, isCyberModel } from './cyberpunk-kit';
+import { CEMETERY_KIT } from './cemetery-kit';
 import { zombieThin } from './zombie-assets';
 import { LIBRARIAN } from '../npc/npc-dialogue';
 
@@ -783,7 +784,8 @@ describe('world-gen v2 (world per section)', () => {
     const isTower = (m: { moduleId: string }): boolean => !m.moduleId.startsWith('__');
     expect(placed(wC1.modules, isTower)).toEqual(placed(wP.modules, isTower));
     expect(placed(wC1.attachments, () => true)).toEqual(placed(wP.attachments, () => true));
-    expect(wC1.castle).toEqual(wP.castle);
+    // The necropolis changes the asset and its fitting scale, not the final destination.
+    expect(wC1.castle).toEqual({ ...wP.castle, model: CEMETERY_KIT.castle, s: 1 });
     expect([wC1.spawn, wC1.boundR]).toEqual([wP.spawn, wP.boundR]);
     // Only the librarian: space uses the same chests as any other biome
     expect(wC1.annexesByNpc).toBe(false);

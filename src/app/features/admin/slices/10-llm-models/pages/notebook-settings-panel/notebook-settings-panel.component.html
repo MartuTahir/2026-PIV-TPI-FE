@@ -55,6 +55,9 @@
           <div class="text">
             <p class="name">{{ 'admin.llm.notebookSettings.questions.when' | t }}</p>
             <p class="hint">{{ 'admin.llm.notebookSettings.questions.zone' | t }}</p>
+            @if (timeError()) {
+              <p class="hint time-error" role="alert">{{ timeError() }}</p>
+            }
           </div>
           <div class="controls">
             @if (values.questions.period !== 'DAILY') {
@@ -82,8 +85,9 @@
               align="center"
               labelHidden
               [label]="'admin.llm.notebookSettings.questions.hour' | t"
+              [appCyclicNumber]="23"
               [value]="text(values.questions.resetHour)"
-              [error]="errorOf('questions.resetHour')"
+              [invalid]="!!errorOf('questions.resetHour')"
               (valueChange)="setQuestion('resetHour', $event)"
             />
             <span class="colon" aria-hidden="true">:</span>
@@ -94,8 +98,10 @@
               align="center"
               labelHidden
               [label]="'admin.llm.notebookSettings.questions.minute' | t"
-              [value]="text(values.questions.resetMinute)"
-              [error]="errorOf('questions.resetMinute')"
+              [appCyclicNumber]="59"
+              [cyclicPad]="2"
+              [value]="minutes(values.questions.resetMinute)"
+              [invalid]="!!errorOf('questions.resetMinute')"
               (valueChange)="setQuestion('resetMinute', $event)"
             />
             <span class="sep">{{ 'admin.llm.notebookSettings.questions.hs' | t }}</span>
@@ -150,6 +156,21 @@
             [value]="text(values.files.maxFileMb)"
             [error]="errorOf('files.maxFileMb')"
             (valueChange)="setFiles('maxFileMb', $event)"
+          />
+        </div>
+        <div class="row">
+          <div class="text">
+            <p class="name">{{ 'admin.llm.notebookSettings.files.links' | t }}</p>
+            <p class="hint">{{ 'admin.llm.notebookSettings.files.linksHint' | t }}</p>
+          </div>
+          <generic-input
+            class="number"
+            type="number"
+            [stepper]="false"
+            [ariaLabel]="'admin.llm.notebookSettings.files.links' | t"
+            [value]="text(values.files.maxLinksAndNotes)"
+            [error]="errorOf('files.maxLinksAndNotes')"
+            (valueChange)="setFiles('maxLinksAndNotes', $event)"
           />
         </div>
       </generic-section-card>
@@ -213,6 +234,20 @@
             (valueChange)="setTeacherFiles('maxFileMb', $event)"
           />
         </div>
+        <div class="row">
+          <div class="text">
+            <p class="name">{{ 'admin.llm.notebookSettings.files.links' | t }}</p>
+          </div>
+          <generic-input
+            class="number"
+            type="number"
+            [stepper]="false"
+            [ariaLabel]="'admin.llm.notebookSettings.teacher.links' | t"
+            [value]="text(values.teacherLimits.maxLinksAndNotes)"
+            [error]="errorOf('teacherLimits.maxLinksAndNotes')"
+            (valueChange)="setTeacherFiles('maxLinksAndNotes', $event)"
+          />
+        </div>
       </generic-disclosure>
 
       @if (saveError()) {
@@ -261,6 +296,15 @@
               {{
                 'admin.llm.notebookSettings.preview.of'
                   | t: { used: 0, total: text(values.files.maxFiles) }
+              }}
+            </dd>
+          </div>
+          <div>
+            <dt>{{ 'admin.llm.notebookSettings.preview.links' | t }}</dt>
+            <dd>
+              {{
+                'admin.llm.notebookSettings.preview.of'
+                  | t: { used: 0, total: text(values.files.maxLinksAndNotes) }
               }}
             </dd>
           </div>
