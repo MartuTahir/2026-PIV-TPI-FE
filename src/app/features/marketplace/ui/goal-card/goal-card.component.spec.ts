@@ -79,6 +79,9 @@ describe('GoalCardComponent', () => {
     expect(root.querySelector('.goal-benefit-box .description')?.textContent).toBe(
       'Protege contra fallas',
     );
+    expect(root.querySelectorAll('app-item-art')).toHaveLength(1);
+    expect(root.querySelector('.goal-title-link app-item-art')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-box app-item-art')).toBeNull();
   });
 
   it('renders external benefit with badge and description', () => {
@@ -99,6 +102,25 @@ describe('GoalCardComponent', () => {
     expect(root.querySelector('.goal-benefit-box .description')?.textContent).toBe(
       'Válido para el recuperatorio',
     );
+    expect(root.querySelector('.goal-benefit-box generic-item-icon[kind="trophy"]')).toBeNull();
+  });
+
+  it('renders only a single reward icon on the card, hiding the duplicate icon in the benefit preview', () => {
+    const root = render({
+      benefitType: 'ITEM',
+      rewardItem: {
+        customName: 'Escudo protector',
+        customDescription: 'Protege contra fallas',
+        itemType: 'SHIELD',
+        configuration: { charges: 2, applicableChallenges: 'ALL' },
+      },
+    });
+
+    const itemArtIcons = root.querySelectorAll('app-item-art');
+    expect(itemArtIcons).toHaveLength(1);
+    expect(root.querySelector('.goal-title-link app-item-art.goal-icon')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-box app-item-art')).toBeNull();
+    expect(root.querySelector('.goal-benefit-box .art')).toBeNull();
   });
 
   it('renders goal title and progress, with the thousands grouped', () => {
