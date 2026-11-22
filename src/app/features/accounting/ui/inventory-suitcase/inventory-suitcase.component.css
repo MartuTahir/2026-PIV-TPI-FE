@@ -86,7 +86,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2) var(--space-3);
   align-items: center;
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3);
 }
 
 .compartment + .compartment {
@@ -115,6 +115,7 @@
 
 .drop {
   display: inline-flex;
+  zoom: 0.88;
 }
 
 /* The ghost of an item dragged out of its slot stays in that slot, faded. */
@@ -184,13 +185,13 @@
    screen instead of scrolling a little; it never goes below a readable size. */
 @media (width >= 900px) {
   .pack-art {
-    width: clamp(10rem, calc(100dvh - 46rem), 20rem);
+    width: clamp(14.5rem, calc(100dvh - 35rem), 19rem);
   }
 }
 
 /* Short windows (e.g. 1360x760): the backpack shrinks, with the slots in use and their meter
    under it, and the card and its compartments tighten their padding so the three rows fit the screen. */
-@media (width >= 900px) and (height < 840px) {
+@media (width >= 900px) and (height < 800px) {
   .suitcase-body {
     gap: var(--space-2);
     padding: var(--space-3);
@@ -201,26 +202,21 @@
   }
 
   .pack-art {
-    width: clamp(11rem, calc(100dvh - 35rem), 14rem);
+    width: clamp(12rem, calc(100dvh - 30rem), 15rem);
   }
 
   .compartment {
     padding: var(--space-2) var(--space-3);
   }
 
-  /* TODO(ui-kit): generic-item-slot has a fixed 72px size; here the slots are drawn a tenth
-     smaller, as a whole like the list tiles, so the three rows and a larger backpack fit the
-     screen without a scroll. */
   .drop {
-    zoom: 0.9;
+    zoom: 0.85;
   }
 }
 
-/* The full inventory keeps that compact look up to 900px of height, where the page still does not
-   fit otherwise, and puts the title and the slots in use beside the backpack instead of under it:
-   that height goes to the three rows and the status line. The map menu lays its suitcase out in
-   its own grid, so it keeps the block above as it is. */
-@media (width >= 900px) and (height < 900px) {
+/* Very short windows: put the title and the slots in use beside the backpack instead of under it,
+   so that height goes to the three rows and the status line. */
+@media (width >= 900px) and (height < 720px) {
   .suitcase-body:not(.horizontal) {
     gap: var(--space-2);
     padding: var(--space-3);
@@ -240,8 +236,8 @@
   }
 
   .suitcase-body:not(.horizontal) .pack-art {
-    min-width: 11rem;
-    width: clamp(11rem, calc(100dvh - 35rem), 14rem);
+    min-width: 10rem;
+    width: clamp(10rem, calc(100dvh - 28rem), 13rem);
   }
 
   /* Beside the backpack, the count needs no room under it. */
@@ -253,15 +249,13 @@
     padding: var(--space-2) var(--space-3);
   }
 
-  /* TODO(ui-kit): generic-item-slot has a fixed 72px size, drawn a tenth smaller as above. */
   .suitcase-body:not(.horizontal) .drop {
-    zoom: 0.9;
+    zoom: 0.85;
   }
 }
 
-/* Very short windows (a 1360x768 screen leaves about 640px to the page): the backpack goes below
-   its usual floor, so the title of the item movements under the equipment shows without a scroll. */
-@media (width >= 900px) and (height < 700px) {
+/* Extremely short windows (e.g. 1360x768 with browser bars leaving ~640px): the backpack shrinks further. */
+@media (width >= 900px) and (height < 650px) {
   .suitcase-body:not(.horizontal) .pack-art {
     min-width: 7rem;
     width: 7rem;

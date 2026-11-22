@@ -5,6 +5,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
+  GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
   GenericSkeleton,
@@ -33,6 +34,7 @@ export const ITEM_LEDGER_ROWS = 10;
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
+    GenericIcon,
     GenericItemIcon,
     GenericSectionCard,
     GenericSkeleton,
@@ -81,12 +83,10 @@ export class ItemLedgerComponent {
     return movementParts(movement);
   }
 
-  protected itemArt(movement: WalletMovement): ItemArt {
-    return this.parts(movement).find(part => part.item)?.item?.art ?? { kind: 'chest', tier: 1 };
-  }
-
-  protected isPurchase(movement: WalletMovement): boolean {
-    return this.parts(movement).some(part => part.item?.purchase);
+  /** Sprite of a movement: its item, or the one of its resource. */
+  protected art(movement: WalletMovement): ItemArt {
+    if (movement.item) return movement.item.art;
+    return { kind: movement.resource === 'lives' ? 'heart' : 'coin', tier: 1 };
   }
 
   protected unitLabel(movement: WalletMovement): string {

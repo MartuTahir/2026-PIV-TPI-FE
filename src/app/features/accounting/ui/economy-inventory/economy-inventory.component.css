@@ -148,8 +148,38 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+.pool:has(.empty) {
+  display: flex;
+  flex-direction: column;
+}
+
 .pool .empty {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   grid-column: 1 / -1;
+  min-height: 0;
+  height: 100%;
+}
+
+.pool .empty generic-empty-state {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+/* TODO(ui-kit#345): GenericEmptyState boxed variant does not fill its parent height.
+   ui-review: UI-004; empty catalog occupies the card height left under the filter bar. */
+.pool .empty ::ng-deep .tpi-empty {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  height: 100%;
 }
 
 .pagination {

@@ -33,12 +33,17 @@
     <ul class="list" [attr.aria-label]="'accounting.itemLedger.title' | t">
       @for (movement of latest(); track movement.id) {
         <li class="row">
-          <span class="ico" [class.purchase]="isPurchase(movement)" aria-hidden="true">
-            <generic-item-icon
-              [kind]="itemArt(movement).kind"
-              [tier]="itemArt(movement).tier"
-              [size]="22"
-            />
+          <span class="ico" [class]="movement.resource" aria-hidden="true">
+            <!-- The XP has no item sprite: it is the same star the XP card uses. -->
+            @if (movement.resource === 'xp') {
+              <generic-icon name="star" [size]="22" />
+            } @else {
+              <generic-item-icon
+                [kind]="art(movement).kind"
+                [tier]="art(movement).tier"
+                [size]="22"
+              />
+            }
           </span>
           <div class="main">
             <p class="name">{{ movement.title }}</p>
@@ -62,15 +67,17 @@
       }
     </ul>
   }
-  <a
-    genericButton
-    variant="ghost"
-    size="sm"
-    class="see-more"
-    routerLink="/accounting/movements"
-    [queryParams]="moreParams()"
-    [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
-  >
-    {{ 'accounting.recent.seeMore' | t }}
-  </a>
+  @if (movements().length > 0) {
+    <a
+      genericButton
+      variant="ghost"
+      size="sm"
+      class="see-more"
+      routerLink="/accounting/movements"
+      [queryParams]="moreParams()"
+      [attr.aria-label]="'accounting.itemLedger.seeMore' | t"
+    >
+      {{ 'accounting.recent.seeMore' | t }}
+    </a>
+  }
 </generic-section-card>

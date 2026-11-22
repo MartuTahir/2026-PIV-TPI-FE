@@ -64,7 +64,7 @@ describe('ItemLedgerComponent', () => {
   it('shows the same joined transaction information as the full movements list', async () => {
     await fixture.whenStable();
     expect(host().querySelector('.name')?.textContent).toContain('Compra en la tienda - Escudo');
-    expect(host().querySelector('.ico')?.classList).toContain('purchase');
+    expect(host().querySelector('.ico')?.classList).toContain('coins');
     expect(host().querySelectorAll('app-resource-amount')).toHaveLength(2);
     expect(host().querySelector('.balance')?.textContent).toContain(
       'accounting.movements.balanceAfter',
