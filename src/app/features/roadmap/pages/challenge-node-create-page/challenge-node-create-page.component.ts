@@ -2661,8 +2661,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly pendingTurnOff = signal(false);
   private openingPractical = false;
   /**
-   * The practical editor handed the challenge back with its content saved: the page goes on to
-   * «Revisión» and saves there by itself, landing on the unit (see the constructor).
+   * The practical editor handed the challenge back with its content saved: the page moves on to
+   * «Revisión» once its preconditions settle and waits for the teacher to confirm there (see the
+   * constructor).
    */
   private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
@@ -2961,9 +2962,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         });
       }
     });
-    // Handed back with its content saved, the challenge needs nothing more from the teacher: the
-    // page saves as «Guardar» on «Revisión» would, once it has read the map, the course's AI and
-    // the repository. A repository not ready, or a step that lacks a value, leaves the page open.
+    // Handed back with its content saved, the page advances to «Revisión» once it has read the
+    // map, the course's AI and the repository, and waits for the teacher to confirm (it never
+    // publishes or submits on its own). A repository not ready leaves the page on «Contenido».
     effect(() => {
       if (!this.finishOnReturn() || this.loading() || this.aiPermission() === 'checking') return;
       const generation = this.practicalGeneration();
@@ -2972,7 +2973,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.finishOnReturn.set(false);
         if (generation !== 'ready' || !this.unit()) return;
         this.next();
-        if (this.step() === 'review') this.submit();
       });
     });
   }
@@ -2992,7 +2992,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   /**
    * Handed back by the practical editor: the page opens «Contenido» as the teacher left it or, when
-   * the editor saved the content, goes on and saves by itself.
+   * the editor saved the content, moves on to «Revisión» so the teacher can review and confirm.
    */
   ngOnInit(): void {
     if (!this.permissions.can('authorChallenges')) this.source.set('existing');

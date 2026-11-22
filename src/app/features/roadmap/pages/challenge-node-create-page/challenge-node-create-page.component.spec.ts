@@ -609,7 +609,7 @@ function editorHandBack(saved: boolean): void {
   });
 }
 
-/** Answers the course read, whose AI switch the page waits for before it saves by itself. */
+/** Answers the course read, whose AI switch the page waits for before advancing on return. */
 async function answerCourse(): Promise<void> {
   fixture.detectChanges();
   TestBed.inject(HttpTestingController)
@@ -2071,8 +2071,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
   });
 
-  it('adds the node and lands on the unit when the editor hands the challenge back saved', async () => {
+  it('moves to «Revisión» without adding the node or publishing when the editor hands the challenge back saved', async () => {
     sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    getChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL', status: 'DRAFT' }));
     editorHandBack(true);
     fixture.componentRef.setInput('resume', 'content');
 
@@ -2080,24 +2081,52 @@ describe('ChallengeNodeCreatePageComponent', () => {
     await answerCourse();
     await settle();
 
-    // As «Siguiente» and «Guardar» on «Revisión»: the node goes into the unit, hidden and linked.
+    // Returning saved advances to «Revisión» and waits for explicit confirmation from the teacher.
     expect(page.step()).toBe('review');
+    expect(page.contentState()).toBe('generated');
     expect(createChallenge).not.toHaveBeenCalled();
-    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
-    expect(store.addActivityAfterPrevious.mock.calls[0][0]).toBe(UNIT_ID);
-    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, {
-      state: {
-        [CREATED_CHALLENGE_STATE_KEY]: {
-          nodeUnitId: UNIT_ID,
-          challengeId: CREATED.id,
-          nodeId: 'node-1',
-          publishVisible: true,
-        },
-      },
-    });
-    // The hand-back is taken: a reload reopens «Contenido» instead of saving again.
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    // The hand-back is taken: a reload reopens «Contenido» instead of advancing again.
     const state = TestBed.inject(Location).getState() as Record<string, unknown> | null;
     expect(state?.[CREATED_CHALLENGE_STATE_KEY]).toBeUndefined();
+  });
+
+  it('stays on «Contenido» when returning from discarding changes even if content was saved earlier', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved(CREATED.id);
+    getChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL', status: 'DRAFT' }));
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    // Only confirming explicitly on «Revisión» creates the node, publishes and navigates.
+    page.next();
+    expect(page.step()).toBe('review');
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(publishChallenge).toHaveBeenCalledWith(
+      CREATED.id,
+      'PUBLISHED',
+      undefined,
+      undefined,
+      'PRACTICAL',
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
   });
 
   it('only reopens «Contenido» when the editor was left without saving', async () => {
