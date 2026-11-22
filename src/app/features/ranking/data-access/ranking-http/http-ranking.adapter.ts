@@ -1,7 +1,18 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
-import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  concatMap,
+  forkJoin,
+  map,
+  of,
+  range,
+  switchMap,
+  throwError,
+  toArray,
+} from 'rxjs';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { API } from '../../../../core/config/api.config';
@@ -21,9 +32,10 @@ import {
   RankingDataPort,
   RankingFailure,
   RankingLoadError,
+  RankingQuery,
 } from '../ranking-data.port';
 import { RankingGroupMembers, RankingView, StaffRankingView } from '../ranking.models';
-import { BackendRankingView } from './backend-ranking.dto';
+import { BackendStaffRankingView, BackendRankingView } from './backend-ranking.dto';
 import { SelfProfile, StudentIdentity, toRankingView } from './ranking-mapper';
 
 /**
@@ -109,6 +121,21 @@ export function rankingFailureOf(error: unknown): RankingFailure {
   return (status === undefined ? undefined : FAILURE_BY_STATUS[status]) ?? 'unknown';
 }
 
+function isStaffRanking(view: BackendRankingView): view is BackendStaffRankingView {
+  return view.role === 'STAFF';
+}
+
+function appendStaffPages(
+  first: BackendRankingView,
+  pages: readonly BackendRankingView[],
+): BackendRankingView {
+  if (!isStaffRanking(first)) return first;
+  return {
+    ...first,
+    rows: [...first.rows, ...pages.filter(isStaffRanking).flatMap(page => page.rows)],
+  };
+}
+
 /**
  * HTTP implementation of {@link RankingDataPort} against `tpi-roadmap` (HU-24, T-24.4). The
  * server decides the view by the session role and enforces anonymity (RF-RNK-03): this adapter
@@ -121,60 +148,118 @@ export class HttpRankingAdapter extends RankingDataPort {
   private readonly auth = inject(AuthService);
   private readonly avatars = inject(AvatarService);
 
-  override getRanking(courseCohortId: string, groupId?: string | null): Observable<RankingView> {
-    const trimmed = groupId?.trim();
-    const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
-    return this.http
-      .get<ApiResponse<BackendRankingView>>(
-        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/ranking${query}`,
-        quiet(),
-      )
-      .pipe(
-        switchMap((response: ApiResponse<BackendRankingView>) => {
-          const view = response.data;
-          if (view.role !== 'STAFF') return of(toRankingView(view, this.self()));
-          const ids = view.rows.map(row => row.studentId).filter((id): id is string => !!id);
-          return forkJoin([
-            this.students(courseCohortId),
-            this.profiles(ids, courseCohortId),
-            this.fileNumbers(courseCohortId),
-          ]).pipe(
-            map(([students, profiles, fileNumbers]): StaffRankingView => {
-              const identities = merge(students.people, profiles, fileNumbers.byId);
-              return {
-                ...(toRankingView(view, this.self(), identities) as StaffRankingView),
-                groupMembers: students.groups,
-                // A failed read only matters when some row ended up without its name or file number.
-                identityIncomplete:
-                  (students.failed || fileNumbers.failed) &&
-                  ids.some(id => {
-                    const identity = identities.get(id);
-                    return !identity?.name || !identity.fileNumber;
-                  }),
-              };
-            }),
-          );
-        }),
-        catchError((error: unknown) =>
-          throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
-        ),
-      );
+  override getRanking(
+    courseCohortId: string,
+    groupId?: string | null,
+    query?: RankingQuery,
+  ): Observable<RankingView> {
+    return this.rankingPage(
+      `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/ranking`,
+      groupId,
+      query,
+    ).pipe(
+      switchMap(view => {
+        if (!isStaffRanking(view)) return of(toRankingView(view, this.self()));
+        if (!query?.allPages || view.page === undefined || (view.totalPages ?? 1) <= 1) {
+          return this.mapStaffRanking(view, courseCohortId);
+        }
+        const url = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/ranking`;
+        return this.remainingStaffPages(url, groupId, query, view).pipe(
+          switchMap(fullView => this.mapStaffRanking(fullView, courseCohortId)),
+        );
+      }),
+      catchError((error: unknown) =>
+        throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
+      ),
+    );
   }
 
-  override getRoadmapRanking(roadmapId: string, groupId?: string | null): Observable<RankingView> {
-    const trimmed = groupId?.trim();
-    const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
+  private mapStaffRanking(
+    view: BackendStaffRankingView,
+    courseCohortId: string,
+  ): Observable<StaffRankingView> {
+    const ids = view.rows.map(row => row.studentId).filter((id): id is string => !!id);
+    return forkJoin([
+      this.students(courseCohortId),
+      this.profiles(ids, courseCohortId),
+      this.fileNumbers(courseCohortId),
+    ]).pipe(
+      map(([students, profiles, fileNumbers]): StaffRankingView => {
+        const identities = merge(students.people, profiles, fileNumbers.byId);
+        return {
+          ...(toRankingView(view, this.self(), identities) as StaffRankingView),
+          groupMembers: students.groups,
+          // A failed read only matters when some row ended up without its name or file number.
+          identityIncomplete:
+            (students.failed || fileNumbers.failed) &&
+            ids.some(id => {
+              const identity = identities.get(id);
+              return !identity?.name || !identity.fileNumber;
+            }),
+        };
+      }),
+    );
+  }
+
+  /** Sequential paging is used only by exports and the whole-course group comparison. */
+  private remainingStaffPages(
+    url: string,
+    groupId: string | null | undefined,
+    query: RankingQuery,
+    first: BackendStaffRankingView,
+  ): Observable<BackendStaffRankingView> {
+    const pages = first.totalPages ?? 1;
+    if (pages <= 1) return of(first);
+    return range(1, pages - 1).pipe(
+      concatMap(page => this.rankingPage(url, groupId, { ...query, page, allPages: false })),
+      toArray(),
+      map(rest => appendStaffPages(first, rest) as BackendStaffRankingView),
+    );
+  }
+
+  private rankingPage(
+    url: string,
+    groupId?: string | null,
+    query?: RankingQuery,
+  ): Observable<BackendRankingView> {
+    const params = new URLSearchParams();
+    if (groupId?.trim()) params.set('group_id', groupId.trim());
+    if (query) {
+      params.set('page', String(query.page));
+      params.set('size', String(query.size));
+      if (query.sort) params.set('sort', query.sort);
+      if (query.q?.trim()) params.set('q', query.q.trim());
+      if (query.zone) params.set('zone', query.zone);
+    }
+    const suffix = params.size ? `?${params.toString()}` : '';
     return this.http
-      .get<ApiResponse<BackendRankingView>>(
-        `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking${query}`,
-        quiet(),
-      )
-      .pipe(
-        map(response => toRankingView(response.data, this.self())),
-        catchError((error: unknown) =>
-          throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
-        ),
-      );
+      .get<ApiResponse<BackendRankingView>>(`${url}${suffix}`, quiet())
+      .pipe(map(response => response.data));
+  }
+
+  override getRoadmapRanking(
+    roadmapId: string,
+    groupId?: string | null,
+    query?: RankingQuery,
+  ): Observable<RankingView> {
+    const url = `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking`;
+    return this.rankingPage(url, groupId, query).pipe(
+      switchMap(view => {
+        if (
+          !query?.allPages ||
+          !isStaffRanking(view) ||
+          view.page === undefined ||
+          (view.totalPages ?? 1) <= 1
+        ) {
+          return of(view);
+        }
+        return this.remainingStaffPages(url, groupId, query, view);
+      }),
+      map(view => toRankingView(view, this.self())),
+      catchError((error: unknown) =>
+        throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
+      ),
+    );
   }
 
   /**

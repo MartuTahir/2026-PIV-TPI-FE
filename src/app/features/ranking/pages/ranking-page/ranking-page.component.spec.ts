@@ -1744,7 +1744,11 @@ describe('RankingPageComponent', () => {
     params.next(convertToParamMap({ cohortId: 'b' }));
     fixture.detectChanges();
 
-    expect(getRanking).toHaveBeenCalledWith('b', null);
+    expect(getRanking).toHaveBeenCalledWith(
+      'b',
+      null,
+      expect.objectContaining({ page: 0, size: 20, sort: 'pos,asc' }),
+    );
     expect(page.page()).toBe(0);
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule))').length).toBe(3);
@@ -2291,7 +2295,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
     ]);
   });
 
-  it('filters by group on the page, with no backend flag and no new request', () => {
+  it('filters by group on the server while retaining the local membership check', () => {
     // The table view, to read the places.
     const { fixture, el, router, route, queryParamSubject, getRanking } = createWithFilter({
       groups: GROUPS,
@@ -2306,8 +2310,11 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
 
     queryParamSubject.next(convertToParamMap({ group: 'g-1' }));
     fixture.detectChanges();
-    expect(getRanking).toHaveBeenCalledTimes(1);
-    expect(getRanking).toHaveBeenCalledWith('c-1', null);
+    expect(getRanking).toHaveBeenCalledWith(
+      'c-1',
+      'g-1',
+      expect.objectContaining({ page: 0, size: 20, sort: 'pos,asc' }),
+    );
     // Only the three members, numbered among themselves, out of three.
     const places = [
       ...el.querySelectorAll('tbody tr:not(.cut):not(:has(.cut-rule)) td:first-child'),

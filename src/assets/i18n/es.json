@@ -20014,6 +20014,8 @@
       },
       "export": {
         "csv": "Exportar CSV",
+        "exporting": "Preparando CSV…",
+        "failed": "No se pudo preparar el CSV. Probá de nuevo.",
         "position": "Puesto",
         "lastName": "Apellido",
         "firstName": "Nombre"

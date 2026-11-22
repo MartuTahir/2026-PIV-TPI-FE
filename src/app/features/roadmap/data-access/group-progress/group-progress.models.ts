@@ -22,6 +22,10 @@ export interface GroupStudentProgress {
 export interface GroupProgress {
   group: ProgressGroup;
   totalStudents: number;
+  /** Group-wide aggregates; present on Roadmap versions that support paged comparisons. */
+  averageProgress?: number;
+  averageXp?: number;
+  studentsWithoutProgress?: number;
   /** One row per student of the requested page, ordered by XP descending by the server. */
   students: GroupStudentProgress[];
   /** Zero-based page the server returned; absent on an older backend that ignores `page`/`size`. */
