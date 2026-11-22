@@ -11,7 +11,7 @@ import { Observable, firstValueFrom, isObservable, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
-import { AuthService } from '../../../core/auth/auth.service';
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortMembership } from './cohort-membership.model';
 import { CohortMembershipService } from './cohort-membership.service';
@@ -47,13 +47,13 @@ function routeSnapshotWith(
 describe('cohortMembershipGuard', () => {
   let membershipService: CohortMembershipServiceStub;
   let canEditRoadmap: boolean;
-  let authRole: string | null;
+  let sessionRoles: string[];
   let hasMembershipErrorFor: ReturnType<typeof vi.fn>;
   let setMembershipFailure: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     canEditRoadmap = false;
-    authRole = 'teacher';
+    sessionRoles = ['PROFESSOR'];
     membershipService = new CohortMembershipServiceStub();
     hasMembershipErrorFor = vi.fn(() => false);
     setMembershipFailure = vi.fn();
@@ -72,7 +72,7 @@ describe('cohortMembershipGuard', () => {
           },
         },
         { provide: PermissionsService, useValue: { can: (): boolean => canEditRoadmap } },
-        { provide: AuthService, useValue: { roles: (): string | null => authRole } },
+        { provide: TokenStoreService, useValue: { roles: (): string[] => sessionRoles } },
       ],
     });
   });
@@ -176,7 +176,7 @@ describe('cohortMembershipGuard', () => {
 
     it('resolves the teaching assignment of a GESTOR on an authoring page (F-09)', async () => {
       canEditRoadmap = true;
-      authRole = 'gestor';
+      sessionRoles = ['GESTOR'];
       membershipService.nextResponse = of({
         courseCohortId: 'cohort-1',
         role: 'GESTOR',
@@ -191,7 +191,7 @@ describe('cohortMembershipGuard', () => {
 
     it('still denies the authoring page to a GESTOR without a membership', async () => {
       canEditRoadmap = true;
-      authRole = 'gestor';
+      sessionRoles = ['GESTOR'];
       membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 403 }));
 
       const result = await runGuard(
