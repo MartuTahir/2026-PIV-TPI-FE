@@ -111,6 +111,7 @@ export class WhitelistAdminPageComponent {
   private readonly perms = inject(PermissionsService);
   private readonly backofficeStatus = inject(BackofficeStatusService, { optional: true });
   private entriesRequest?: Subscription;
+  private pendingRequest?: Subscription;
   private searchTimer?: ReturnType<typeof setTimeout>;
   /** A deadline rejection is authoritative even before the scheduler updates stored status. */
   private readonly confirmedExpiredIds = new Set<string>();
@@ -140,6 +141,12 @@ export class WhitelistAdminPageComponent {
 
   protected readonly requests = signal<WhitelistRequest[] | null | undefined>(undefined);
   protected readonly requestsError = signal('');
+  protected readonly pendingItems = signal<WhitelistRequest[] | null | undefined>(undefined);
+  protected readonly pendingPage = signal(0);
+  protected readonly pendingTotalElements = signal(0);
+  protected readonly pendingTotalPages = signal(0);
+  protected readonly pendingLoading = signal(false);
+  protected readonly pendingError = signal('');
   protected readonly processingId = signal<string | null>(null);
   protected readonly rejectTarget = signal<WhitelistRequest | null>(null);
   protected readonly rejectReason = signal('');
@@ -168,9 +175,7 @@ export class WhitelistAdminPageComponent {
   protected readonly searching = computed(() => this.query().trim() !== '');
   private readonly term = computed(() => this.query().trim().toLowerCase());
 
-  protected readonly pending = computed(
-    () => this.requests()?.filter(r => r.status === 'PENDING') ?? [],
-  );
+  protected readonly pending = computed(() => this.pendingItems() ?? []);
   protected readonly resolved = computed(
     () => this.requests()?.filter(r => r.status !== 'PENDING') ?? [],
   );
@@ -186,7 +191,7 @@ export class WhitelistAdminPageComponent {
         value: 'pending',
         label: this.i18n.t('admin.whitelist.views.pending'),
         // The number only shows while something waits for review.
-        count: this.pending().length > 0 ? this.pending().length : undefined,
+        count: this.pendingTotalElements() > 0 ? this.pendingTotalElements() : undefined,
       },
       {
         value: 'done',
@@ -247,6 +252,10 @@ export class WhitelistAdminPageComponent {
 
   protected readonly showPager = computed(
     () => this.view() === 'enabled' && !!this.entries() && this.totalElements() > 0,
+  );
+
+  protected readonly showPendingPager = computed(
+    () => this.view() === 'pending' && !!this.pendingItems() && this.pendingTotalElements() > 0,
   );
 
   protected readonly roleOptions = computed<GenericFilterChipOption[]>(() => {
@@ -377,6 +386,7 @@ export class WhitelistAdminPageComponent {
   });
 
   constructor() {
+    this.loadPending();
     this.load();
     this.loadEntries();
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
@@ -546,6 +556,25 @@ export class WhitelistAdminPageComponent {
     this.load();
   }
 
+  protected retryPending(): void {
+    if (!this.pendingLoading()) this.loadPending();
+  }
+
+  /** Moves to a page of pending requests; ignored while loading or out of range. */
+  protected goToPendingPage(target: number): void {
+    if (this.pendingLoading() || this.pendingItems() == null) return;
+    if (target < 0 || target >= this.pendingTotalPages() || target === this.pendingPage()) return;
+    this.loadPending(true, target);
+  }
+
+  /** Changes rows per page of the pending list and goes back to its first page. */
+  protected setPendingPageSize(size: number): void {
+    if (size === this.requestsPageSize()) return;
+    this.requestsPageSize.set(size);
+    this.pendingPage.set(0);
+    this.loadPending(false, 0);
+  }
+
   private loadEntries(
     showLoading = true,
     preserveScroll = false,
@@ -649,6 +678,10 @@ export class WhitelistAdminPageComponent {
           );
           this.rejectTarget.set(null);
           this.rejectReason.set('');
+          this.pendingItems.update(
+            current => current?.filter(item => item.id !== request.id) ?? current,
+          );
+          this.pendingTotalElements.update(total => Math.max(0, total - 1));
           this.requests.update(
             current =>
               current?.map(item =>
@@ -661,10 +694,18 @@ export class WhitelistAdminPageComponent {
                   : item,
               ) ?? current,
           );
-          if (this.view() === 'pending' && this.pending().length === 0) this.view.set('enabled');
+          if (this.view() === 'pending' && this.pendingTotalElements() === 0) {
+            this.view.set('enabled');
+          }
           this.restoreScrollPosition(scrollPosition);
           // Keep the tab's pending counter in step with the review that just landed.
           this.backofficeStatus?.reloadPendingWhitelist();
+          if (this.pendingTotalPages() > 1) {
+            if (this.pendingItems()?.length === 0 && this.pendingPage() > 0) {
+              this.pendingPage.update(page => page - 1);
+            }
+            this.loadPending(false);
+          }
           if (body.approve) {
             this.page.set(0);
             this.loadEntries(false, true);
@@ -677,6 +718,7 @@ export class WhitelistAdminPageComponent {
             this.rejectTarget.set(null);
             this.rejectReason.set('');
             this.toast.error(this.i18n.t('admin.whitelist.toasts.requestExpired'));
+            this.loadPending();
             this.load();
             return;
           }
@@ -713,10 +755,53 @@ export class WhitelistAdminPageComponent {
   }
 
   /**
-   * Loads every request. A failure only says the service is off when the backend answers so
-   * (`service-unavailable`); anything else gets its agreed text or the generic retry one.
-   * Any known contract code keeps its agreed text on purpose, whitelist ones included: the
-   * texts are written for the user and never carry the backend `detail`.
+   * Loads one server-paginated page of pending requests (`status=PENDING`) without draining the
+   * whole review queue.
+   */
+  private loadPending(showLoading = true, requestedPage = this.pendingPage()): void {
+    this.pendingRequest?.unsubscribe();
+    this.pendingLoading.set(true);
+    this.pendingError.set('');
+    if (showLoading && this.pendingItems() == null) this.pendingItems.set(undefined);
+    this.pendingRequest = this.adminService
+      .listWhitelistRequestsPage({
+        status: 'PENDING',
+        page: requestedPage,
+        size: this.requestsPageSize(),
+        quiet: true,
+      })
+      .pipe(
+        catchError((error: unknown) => {
+          this.pendingError.set(
+            userErrorMessage(error, this.i18n, this.i18n.t('admin.whitelist.errors.loadEntries')),
+          );
+          return of(null);
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(response => {
+        this.pendingLoading.set(false);
+        if (!response) {
+          this.pendingItems.set(null);
+          return;
+        }
+        const items = response.content.filter(request => !this.confirmedExpiredIds.has(request.id));
+        const expiredDropped = response.content.length - items.length;
+        const totalElements = Math.max(0, response.totalElements - expiredDropped);
+        this.pendingItems.set(items);
+        this.pendingPage.set(response.page);
+        this.pendingTotalElements.set(totalElements);
+        this.pendingTotalPages.set(response.totalPages);
+        if (!this.initialViewChosen) {
+          this.initialViewChosen = true;
+          if (totalElements > 0) this.view.set('pending');
+        }
+      });
+  }
+
+  /**
+   * Loads every request for the resolved tab and approved-reason lookup until `tpi-users#293`
+   * adds multi-status filtering to `/api/users/whitelist/requests/paged`.
    */
   private load(): void {
     this.requests.set(undefined);
@@ -740,10 +825,6 @@ export class WhitelistAdminPageComponent {
               : request,
           ) ?? null;
         this.requests.set(next);
-        if (!this.initialViewChosen && next) {
-          this.initialViewChosen = true;
-          if (next.some(request => request.status === 'PENDING')) this.view.set('pending');
-        }
       });
   }
 }

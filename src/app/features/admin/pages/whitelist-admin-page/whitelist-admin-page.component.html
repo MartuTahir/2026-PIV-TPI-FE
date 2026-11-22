@@ -174,12 +174,12 @@
 
     <!-- ───────── Pending ───────── -->
     @case ('pending') {
-      @if (requests() === undefined) {
+      @if (pendingItems() === undefined) {
         <generic-skeleton variant="text" [lines]="skeletonLines" aria-hidden="true" />
-      } @else if (requests() === null) {
+      } @else if (pendingItems() === null) {
         <generic-callout tone="danger" [title]="'admin.whitelist.loadError.requests' | t">
-          {{ requestsError() }}
-          <generic-button action variant="ghost" size="sm" (click)="retryRequests()">
+          {{ pendingError() }}
+          <generic-button action variant="ghost" size="sm" (click)="retryPending()">
             {{ 'common.actions.retry' | t }}
           </generic-button>
         </generic-callout>
@@ -190,17 +190,14 @@
           .
         </p>
         <generic-table
+          [attr.aria-busy]="pendingLoading()"
           [caption]="'admin.whitelist.views.pending' | t"
           [columns]="pendingColumns()"
           [rows]="pendingRows()"
           [searchable]="false"
-          [(pageSize)]="requestsPageSize"
-          [pageSizeOptions]="pageSizeOptions"
-          allowCustomPageSize
+          [pageSize]="requestsPageSize()"
           [actionsHeader]="'admin.whitelist.columns.actions' | t"
           [actions]="pendingActions()"
-          [paginationLabels]="requestsPagination()"
-          [rangeLabel]="requestsRange"
           (actionClick)="onPendingAction($event.row, $event.action.id)"
         >
           <ng-template genericTableCell="reason" let-row>
@@ -215,6 +212,29 @@
             }
           </ng-template>
         </generic-table>
+
+        @if (showPendingPager()) {
+          <div class="pager-row">
+            <generic-pagination
+              appAnnouncePagination
+              [noun]="'admin.whitelist.nounRequests' | t"
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [pageSizeLabel]="'common.pagination.pageSize' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
+              [page]="pendingPage()"
+              [pageSize]="requestsPageSize()"
+              [pageSizeOptions]="pageSizeOptions"
+              allowCustomPageSize
+              [total]="pendingTotalElements()"
+              (pageChange)="goToPendingPage($event)"
+              (pageSizeChange)="setPendingPageSize($event)"
+            />
+          </div>
+        }
       } @else {
         <generic-empty-state
           [title]="
