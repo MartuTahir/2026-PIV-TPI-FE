@@ -1,4 +1,5 @@
 import { CdkDragHandle } from '@angular/cdk/drag-drop';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +21,7 @@ import {
   GenericCard,
   GenericConfirmModal,
   GenericDrawer,
+  GenericIcon,
   GenericPopover,
   GenericSelect,
   type GenericSelectOption,
@@ -54,10 +56,12 @@ import {
     GenericCard,
     GenericConfirmModal,
     GenericDrawer,
+    GenericIcon,
     GenericPopover,
     GenericSelect,
     GenericSkeleton,
     GenericStatusIcon,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -98,9 +102,9 @@ export class ChatModerationCardComponent {
   /** The "discard the unsaved changes?" question is open. */
   readonly confirmingDiscard = signal(false);
   readonly helpOpen = signal(false);
-  readonly drawerHelpOpen = signal(false);
-  readonly pipelineHelpOpen = signal(false);
   readonly saving = signal(false);
+
+  readonly maxBackups = MAX_CHAT_MODERATION_BACKUPS;
 
   readonly name = computed(() => this.i18n.t('admin.llm.chatModeration.name'));
   readonly description = computed(() => this.i18n.t('admin.llm.chatModeration.description'));
@@ -133,6 +137,7 @@ export class ChatModerationCardComponent {
   readonly assigned = computed(() => !!this.savedValue().principal);
   readonly dirty = computed(() => !sameDraft(this.draft(), this.savedValue()));
   readonly sameModel = computed(() => !!this.principal() && this.principal() === this.backup());
+  readonly hasEmptyBackup = computed(() => this.draft().backups.some(backup => !backup));
   /** Like the function cards: "Activo", or "Sin guardar" while the selectors have changes. */
   readonly status = computed<{ tone: 'success' | 'primary'; text: string }>(() =>
     this.dirty()
@@ -141,7 +146,13 @@ export class ChatModerationCardComponent {
   );
   readonly canSave = computed(
     () =>
-      !this.loading() && !this.busy() && !this.saving() && !!this.principal() && !this.sameModel(),
+      this.dirty() &&
+      !this.loading() &&
+      !this.busy() &&
+      !this.saving() &&
+      !!this.principal() &&
+      !this.sameModel() &&
+      !this.hasEmptyBackup(),
   );
 
   private readonly classifiers = computed(() =>
@@ -237,6 +248,14 @@ export class ChatModerationCardComponent {
   onMoveKey(event: Event, offset: -1 | 1): void {
     event.preventDefault();
     this.moveRequested.emit(offset);
+  }
+
+  addBackup(): void {
+    this.draft.update(draft =>
+      draft.backups.length >= MAX_CHAT_MODERATION_BACKUPS
+        ? draft
+        : { ...draft, backups: [...draft.backups, null] },
+    );
   }
 
   removeBackup(): void {
