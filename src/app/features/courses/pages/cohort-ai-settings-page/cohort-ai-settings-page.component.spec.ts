@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import {
   FakeHttpResource,
   fakeHttpResource,
@@ -98,6 +99,13 @@ describe('CohortAiSettingsPageComponent', () => {
           useValue: { myCredentialsResource: (): FakeHttpResource<unknown> => myKeys },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me', role }) } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: signal([role]),
+            hasAnyRole: (allowed: string[]): boolean => allowed.includes(role),
+          },
+        },
       ],
     });
     TestBed.overrideComponent(CohortAiSettingsPageComponent, {

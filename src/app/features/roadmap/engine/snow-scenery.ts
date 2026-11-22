@@ -4,6 +4,7 @@ import { SnowResources } from './snow-resources';
 import { findSnowPonds, SNOW_POND_CLEARANCE } from './snow-wildlife-placement';
 import { buildSnowWildlife } from './snow-wildlife';
 import { maximumSnowTerrainHeight } from './snow-terrain-height';
+import type { WorldFootprint } from './world-footprint';
 
 /** Scene art palette, independent of the application's UI tokens. */
 export const SNOW_NIGHT = { sky: 0x172c51, haze: 0x566d91 };
@@ -20,6 +21,7 @@ export function buildSnowScenery(
   cz: number,
   islandRadius: number,
   obstacles: readonly THREE.Box3[] = [],
+  footprint?: WorldFootprint,
 ): SnowScenery {
   const owner = new SnowResources();
   const group = new THREE.Group();
@@ -75,28 +77,38 @@ export function buildSnowScenery(
     ground.receiveShadow = true;
     ground.raycast = (): void => undefined;
     group.add(ground);
-    const mountains = owner.batch(group, 'snow-mountains', cone, rock, 44);
-    const caps = owner.batch(group, 'snow-mountain-caps', cone, snow, 44);
-    for (let i = 0; i < 44; i++) {
+    const mountainAnchors = footprint?.land.length ? footprint.anchors(32, 48, 28) : null;
+    const mountainCount = mountainAnchors?.length ?? 44;
+    const mountains = owner.batch(group, 'snow-mountains', cone, rock, mountainCount);
+    const caps = owner.batch(group, 'snow-mountain-caps', cone, snow, mountainCount);
+    for (let i = 0; i < mountainCount; i++) {
       const angle = (i / 22) * Math.PI * 2 + random() * 0.13;
       const width = 10 + random() * 14,
         height = (i >= 22 ? 28 : 13) + random() * 25;
       const distance = radius + (i >= 22 ? 75 : 33) + width;
-      const x = cx + Math.cos(angle) * distance,
-        z = cz + Math.sin(angle) * distance,
+      const x = mountainAnchors?.[i].x ?? cx + Math.cos(angle) * distance,
+        z = mountainAnchors?.[i].z ?? cz + Math.sin(angle) * distance,
         yaw = random() * Math.PI;
       owner.put(mountains, i, x, height / 2 - 2, z, width, height, width, yaw);
       owner.put(caps, i, x, height * 0.8 - 1.8, z, width * 0.42, height * 0.4, width * 0.42, yaw);
     }
-    const trees = owner.batch(group, 'snow-forest', cone, pine, 720);
-    const treeSnow = owner.batch(group, 'snow-forest-caps', cone, snow, 720);
+    const forest = footprint?.land.length ? footprint.anchors(8, 8, 4) : null;
+    const treeCount = forest?.length ?? 240;
+    const trees = owner.batch(group, 'snow-forest', cone, pine, treeCount * 3);
+    const treeSnow = owner.batch(group, 'snow-forest-caps', cone, snow, treeCount * 3);
     const trunkShape = owner.geometry(new THREE.CylinderGeometry(0.17, 0.23, 1, 6));
-    const trunks = owner.batch(group, 'snow-tree-trunks', trunkShape, owner.surface(0x594330), 240);
-    for (let i = 0; i < 240; i++) {
+    const trunks = owner.batch(
+      group,
+      'snow-tree-trunks',
+      trunkShape,
+      owner.surface(0x594330),
+      treeCount,
+    );
+    for (let i = 0; i < treeCount; i++) {
       const angle = random() * Math.PI * 2,
         distance = radius + 12 + random() * 65;
-      const x = cx + Math.cos(angle) * distance,
-        z = cz + Math.sin(angle) * distance;
+      const x = forest?.[i].x ?? cx + Math.cos(angle) * distance,
+        z = forest?.[i].z ?? cz + Math.sin(angle) * distance;
       const originalSize = 0.8 + random() * 1.5,
         size = reserved(x, z, originalSize * 1.5) ? 0 : originalSize;
       const groundY = groundHeight(x - cx, z - cz);
@@ -121,20 +133,34 @@ export function buildSnowScenery(
       }
     }
     const crystal = owner.geometry(new THREE.CylinderGeometry(0, 1, 1, 5));
-    const crystals = owner.batch(group, 'snow-ice-crystals', crystal, owner.surface(0x71c8e0), 48);
-    const posts = owner.batch(group, 'snow-lantern-posts', box, owner.surface(0x59483f), 24);
+    const iceAnchors = footprint?.land.length ? footprint.anchors(5, 12, 1) : null;
+    const lampAnchors = footprint?.land.length ? footprint.anchors(3, 20, 0.6) : null;
+    const crystals = owner.batch(
+      group,
+      'snow-ice-crystals',
+      crystal,
+      owner.surface(0x71c8e0),
+      iceAnchors?.length ?? 48,
+    );
+    const posts = owner.batch(
+      group,
+      'snow-lantern-posts',
+      box,
+      owner.surface(0x59483f),
+      lampAnchors?.length ?? 24,
+    );
     const lamps = owner.batch(
       group,
       'snow-lantern-glow',
       box,
       owner.material(new THREE.MeshBasicMaterial({ color: 0xffc878 })),
-      24,
+      lampAnchors?.length ?? 24,
     );
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < (iceAnchors?.length ?? 48); i++) {
       const angle = random() * Math.PI * 2,
         distance = radius + 7 + random() * 12;
-      const x = cx + Math.cos(angle) * distance,
-        z = cz + Math.sin(angle) * distance;
+      const x = iceAnchors?.[i].x ?? cx + Math.cos(angle) * distance,
+        z = iceAnchors?.[i].z ?? cz + Math.sin(angle) * distance;
       const visible = reserved(x, z, 1) ? 0 : 1;
       owner.put(
         crystals,
@@ -148,10 +174,10 @@ export function buildSnowScenery(
         angle,
       );
     }
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < (lampAnchors?.length ?? 24); i++) {
       const angle = (i / 24) * Math.PI * 2,
-        x = cx + Math.cos(angle) * (radius + 5),
-        z = cz + Math.sin(angle) * (radius + 5);
+        x = lampAnchors?.[i].x ?? cx + Math.cos(angle) * (radius + 5),
+        z = lampAnchors?.[i].z ?? cz + Math.sin(angle) * (radius + 5);
       const v = reserved(x, z, 0.6) ? 0 : 1;
       owner.put(posts, i, x, 0.6, z, 0.14 * v, 2.8 * v, 0.14 * v);
       owner.put(lamps, i, x, 2, z, 0.4 * v, 0.55 * v, 0.4 * v);

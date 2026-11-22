@@ -8,6 +8,8 @@ export interface HexPathCosts {
   road: ReadonlySet<string>;
   /** Tiles the walk must not cross even if walkable (e.g. beyond the fog barrier). */
   blocked?: (tile: TileRef) => boolean;
+  /** Reject impassable elevation changes between neighboring tiles. */
+  canStep?: (from: TileRef, to: TileRef) => boolean;
 }
 
 /** Cost of stepping on a road tile and on any other walkable tile (roads are preferred). */
@@ -40,7 +42,8 @@ export function hexPath(from: TileRef, to: TileRef, costs: HexPathCosts): TileRe
     for (const [dq, dr] of NB) {
       const next = { q: here.q + dq, r: here.r + dr };
       const nk = key(next.q, next.r);
-      if (!costs.walkable.has(nk) || costs.blocked?.(next)) continue;
+      if (!costs.walkable.has(nk) || costs.blocked?.(next) || costs.canStep?.(here, next) === false)
+        continue;
       const cost = current.cost + (costs.road.has(nk) ? ROAD_COST : LAND_COST);
       if (cost < (best.get(nk) ?? Infinity)) {
         best.set(nk, cost);

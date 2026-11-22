@@ -10,7 +10,17 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http';
@@ -21,6 +31,7 @@ import { TokenStoreService } from '../../../core/services/token-store.service';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type {
   CohortStatus,
+  CourseCohortItem,
   CourseCohortPageResponse,
   MyCohortSummary,
 } from '../../courses/data-access/course-cohort.models';
@@ -37,6 +48,13 @@ export const COURSE_CATALOG_PAGE_SIZE = 100;
 /** One page of `GET /course/course-cohorts/me`, which lists every non-deleted cohort to an ADMIN. */
 export const courseCatalogPageEndpoint = (page: number): string =>
   `/course/course-cohorts/me?page=${page}&size=${COURSE_CATALOG_PAGE_SIZE}`;
+
+/** One cohort of T02 by id: unlike the ADMIN list, it carries the `settings` with the cohort name. */
+export const courseCatalogCohortEndpoint = (id: string): string =>
+  `/course/course-cohorts/${encodeURIComponent(id)}`;
+
+/** Cohorts read by id at once, so a large catalog does not flood T02. */
+export const COURSE_CATALOG_DETAIL_CONCURRENCY = 6;
 
 /** Where the catalog is: nothing asked yet, on its way, answered, or the answer failed. */
 export type CourseCatalogState = 'idle' | 'loading' | 'ready' | 'error';
@@ -58,8 +76,10 @@ export interface CourseCatalogEntry {
  * the signed-in user (every non-deleted cohort for an ADMIN), page by page, and keeps them for the
  * whole session so every screen names and offers the same courses without asking again.
  *
- * It answers two things the by-id lookup cannot for an ADMIN (T02 refuses `GET /course-cohorts/{id}`
- * to that role): the list of courses to choose from, and the name of each one.
+ * It answers the list of courses to choose from and the name of each one. T02 lists the cohorts to an
+ * ADMIN without their `settings`, where each cohort keeps its own name ("Bases de Datos VI - Cohorte
+ * 2027"), so those cohorts are read one by one to name them as the teacher sees them; one that
+ * cannot be read keeps the name of its course.
  *
  * The read is optional: it carries `SKIP_ERROR_TOAST`, and a failure leaves the catalog empty, so a
  * screen falls back to the courses it already knows instead of breaking. Nothing is asked until a
@@ -180,8 +200,13 @@ export class AdminCourseCatalogService {
     this.loadState.set('idle');
   }
 
-  /** Every page of the list: the first tells how many more there are. */
+  /** Every course of the list, each with the settings that name it. */
   private fetchAll(): Observable<MyCohortSummary[]> {
+    return this.fetchPages().pipe(switchMap(cohorts => this.withOwnNames(cohorts)));
+  }
+
+  /** Every page of the list: the first tells how many more there are. */
+  private fetchPages(): Observable<MyCohortSummary[]> {
     return this.fetchPage(0).pipe(
       switchMap(first => {
         const rest = Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, index) =>
@@ -191,6 +216,41 @@ export class AdminCourseCatalogService {
       }),
       map(pages => pages.flatMap(page => page.content ?? [])),
     );
+  }
+
+  /** Fills the settings the list left out, from each cohort read by id. */
+  private withOwnNames(cohorts: MyCohortSummary[]): Observable<MyCohortSummary[]> {
+    const unnamed = cohorts.filter(cohort => !cohort.settings);
+    if (unnamed.length === 0) {
+      return of(cohorts);
+    }
+    return from(unnamed).pipe(
+      mergeMap(
+        cohort =>
+          this.fetchSettings(cohort.id).pipe(map(settings => [cohort.id, settings] as const)),
+        COURSE_CATALOG_DETAIL_CONCURRENCY,
+      ),
+      toArray(),
+      map(found => {
+        const settingsById = new Map(found);
+        return cohorts.map(cohort => {
+          const settings = settingsById.get(cohort.id);
+          return settings ? { ...cohort, settings } : cohort;
+        });
+      }),
+    );
+  }
+
+  /** Settings of one cohort, or null when T02 does not give them: the course name stays. */
+  private fetchSettings(id: string): Observable<Record<string, unknown> | null> {
+    return this.httpService
+      .get<CourseCohortItem>(courseCatalogCohortEndpoint(id), {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        map(cohort => cohort?.settings ?? null),
+        catchError(() => of(null)),
+      );
   }
 
   private fetchPage(page: number): Observable<CourseCohortPageResponse> {
