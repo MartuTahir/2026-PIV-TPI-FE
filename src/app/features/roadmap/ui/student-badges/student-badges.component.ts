@@ -39,6 +39,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
+import { RecoveryEventsService } from '../../data-access/recovery/recovery-events.service';
 import { BadgeSpotlight } from '../../data-access/badges/badge-spotlight';
 import {
   newlyEarned,
@@ -98,6 +99,7 @@ export class StudentBadgesComponent {
   readonly nodes = input<ReadonlyMap<string, BadgeNodeRef>>(new Map());
 
   private readonly data = inject(BadgesDataPort);
+  private readonly events = inject(RecoveryEventsService);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
   /** What the drawn badge images depend on; shared by every screen that draws them. */
@@ -262,6 +264,16 @@ export class StudentBadgesComponent {
   });
 
   constructor() {
+    effect(onCleanup => {
+      const courseId = this.courseCohortId();
+      const studentId = this.auth.currentUser()?.id;
+      if (!courseId || !studentId) return;
+      const unsubscribe = this.events.subscribe(courseId, (type, payload) => {
+        if (type !== 'badges_changed' || !isBadgeEventForStudent(payload, studentId)) return;
+        this.badges.reload();
+      });
+      onCleanup(unsubscribe);
+    });
     effect(() => {
       // `value()` throws while the resource is in error: only read it when there is one.
       const earned = this.badges.hasValue() ? this.badges.value().earned : undefined;
@@ -404,4 +416,11 @@ export class StudentBadgesComponent {
       ),
     );
   });
+}
+
+/** Only an event scoped to this student (or a course-wide catalog event) refreshes their badges. */
+function isBadgeEventForStudent(payload: unknown, studentId: string): boolean {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const eventStudentId = (payload as { student_id?: unknown }).student_id;
+  return eventStudentId === undefined || eventStudentId === studentId;
 }

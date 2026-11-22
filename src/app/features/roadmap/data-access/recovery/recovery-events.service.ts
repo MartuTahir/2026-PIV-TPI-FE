@@ -1,25 +1,19 @@
 import { InjectionToken, Injectable, inject } from '@angular/core';
 
-/** Abre la conexión SSE de recuperación. Los tests la reemplazan. */
+/** Opens the course event stream; tests replace the browser EventSource. */
 export type RecoveryEventSourceFactory = (url: string, withCredentials: boolean) => EventSource;
 
-/** Fábrica de `EventSource`; jsdom no la implementa, así que los tests la sustituyen. */
 export const RECOVERY_EVENT_SOURCE_FACTORY = new InjectionToken<RecoveryEventSourceFactory>(
   'RECOVERY_EVENT_SOURCE_FACTORY',
   {
     providedIn: 'root',
-    factory: (): RecoveryEventSourceFactory => {
-      return (url: string, withCredentials: boolean): EventSource => {
-        if (typeof EventSource === 'undefined') {
-          throw new Error('EventSource is not available');
-        }
-        return new EventSource(url, { withCredentials });
-      };
+    factory: (): RecoveryEventSourceFactory => (url, withCredentials) => {
+      if (typeof EventSource === 'undefined') throw new Error('EventSource is not available');
+      return new EventSource(url, { withCredentials });
     },
   },
 );
 
-/** Eventos que publica el backend de recuperación. */
 export type RecoveryStreamEvent =
   | 'recovery_job_updated'
   | 'recovery_review_required'
@@ -27,7 +21,10 @@ export type RecoveryStreamEvent =
   | 'recovery_node_created'
   | 'recovery_retry_exhausted'
   | 'roadmap_section_changed'
-  | 'progress_changed';
+  | 'progress_changed'
+  | 'roadmaps_changed'
+  | 'badges_changed'
+  | 'ranking_changed';
 
 const EVENTS: readonly RecoveryStreamEvent[] = [
   'recovery_job_updated',
@@ -37,50 +34,87 @@ const EVENTS: readonly RecoveryStreamEvent[] = [
   'recovery_retry_exhausted',
   'roadmap_section_changed',
   'progress_changed',
+  'roadmaps_changed',
+  'badges_changed',
+  'ranking_changed',
 ];
 
-/**
- * SSE por curso de Roadmap. La conexión usa la cookie de sesión (`withCredentials`) y se
- * reconecta sola; si el navegador no soporta `EventSource`, el store sigue con el snapshot REST.
- */
+/** Shared, credentialed Roadmap SSE connections, one per course and active consumer set. */
 @Injectable({ providedIn: 'root' })
 export class RecoveryEventsService {
   private readonly createEventSource = inject(RECOVERY_EVENT_SOURCE_FACTORY);
-  private source: EventSource | null = null;
+  private readonly subscribers = new Map<
+    string,
+    Set<(type: RecoveryStreamEvent, payload: unknown) => void>
+  >();
+  private readonly sources = new Map<string, EventSource>();
+  private readonly legacyUnsubscribers = new Map<string, () => void>();
 
-  /**
-   * Abre el stream de una cohorte.
-   * @param courseCohortId cohorte
-   * @param onEvent qué hacer con cada evento y su payload
-   */
+  /** Adds a consumer and returns the teardown callback for its course stream subscription. */
+  subscribe(
+    courseCohortId: string,
+    onEvent: (type: RecoveryStreamEvent, payload: unknown) => void,
+  ): () => void {
+    let listeners = this.subscribers.get(courseCohortId);
+    if (!listeners) {
+      listeners = new Set();
+      this.subscribers.set(courseCohortId, listeners);
+    }
+    listeners.add(onEvent);
+    if (!this.sources.has(courseCohortId)) this.open(courseCohortId);
+    return () => this.unsubscribe(courseCohortId, onEvent);
+  }
+
+  /** Backwards-compatible registration used by RecoveryStore. */
   connect(
     courseCohortId: string,
     onEvent: (type: RecoveryStreamEvent, payload: unknown) => void,
   ): void {
-    this.disconnect();
+    this.disconnect(courseCohortId);
+    this.legacyUnsubscribers.set(courseCohortId, this.subscribe(courseCohortId, onEvent));
+  }
+
+  /** Removes the RecoveryStore consumer without closing other consumers' course stream. */
+  disconnect(courseCohortId: string): void {
+    const unsubscribe = this.legacyUnsubscribers.get(courseCohortId);
+    if (!unsubscribe) return;
+    this.legacyUnsubscribers.delete(courseCohortId);
+    unsubscribe();
+  }
+
+  private open(courseCohortId: string): void {
     try {
       const source = this.createEventSource(
         `/api/roadmap/courses/${encodeURIComponent(courseCohortId)}/events`,
         true,
       );
       for (const type of EVENTS) {
-        source.addEventListener(type, (event: Event) => {
-          onEvent(type, payloadOf(event));
-        });
+        source.addEventListener(type, (event: Event) =>
+          this.dispatch(courseCohortId, type, payloadOf(event)),
+        );
       }
-      source.onmessage = (event: MessageEvent<string>): void => {
-        onEvent('recovery_job_updated', parse(event.data));
-      };
-      this.source = source;
+      source.onmessage = (event: MessageEvent<string>): void =>
+        this.dispatch(courseCohortId, 'recovery_job_updated', parse(event.data));
+      this.sources.set(courseCohortId, source);
     } catch {
-      this.source = null;
+      this.sources.delete(courseCohortId);
     }
   }
 
-  /** Cierra la conexión. */
-  disconnect(): void {
-    this.source?.close();
-    this.source = null;
+  private dispatch(courseCohortId: string, type: RecoveryStreamEvent, payload: unknown): void {
+    for (const listener of this.subscribers.get(courseCohortId) ?? []) listener(type, payload);
+  }
+
+  private unsubscribe(
+    courseCohortId: string,
+    onEvent: (type: RecoveryStreamEvent, payload: unknown) => void,
+  ): void {
+    const listeners = this.subscribers.get(courseCohortId);
+    listeners?.delete(onEvent);
+    if (listeners?.size) return;
+    this.subscribers.delete(courseCohortId);
+    this.sources.get(courseCohortId)?.close();
+    this.sources.delete(courseCohortId);
   }
 }
 

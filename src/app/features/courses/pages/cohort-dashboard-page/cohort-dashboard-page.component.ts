@@ -4,8 +4,10 @@ import {
   ResourceRef,
   Signal,
   computed,
+  effect,
   inject,
   linkedSignal,
+  type EffectRef,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -19,6 +21,7 @@ import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
+import { RecoveryEventsService } from '../../../roadmap/data-access/recovery/recovery-events.service';
 import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
 import { CohortPracticalSummaryService } from '../../data-access/cohort-practical-summary.service';
 import { COHORT_SURVEY_COMMENTS_ENABLED } from '../../data-access/cohort-survey-comments.flag';
@@ -98,6 +101,7 @@ export class CohortDashboardPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly facade = inject(CohortContextFacade);
   private readonly dashboard = inject(CohortDashboardService);
+  private readonly recoveryEvents = inject(RecoveryEventsService);
   private readonly aiConsumption = inject(CourseAiConsumptionService);
   private readonly gradesSummary = inject(CohortGradesSummaryService);
   private readonly practicalSummary = inject(CohortPracticalSummaryService);
@@ -164,6 +168,16 @@ export class CohortDashboardPageComponent {
       timeline => timeline.courseId,
     ),
   );
+
+  /** Re-read this dashboard's timeline when Roadmap reports a course progress change. */
+  private readonly timelineEvents: EffectRef = effect(onCleanup => {
+    const courseId = this.cohortId();
+    if (!courseId) return;
+    const unsubscribe = this.recoveryEvents.subscribe(courseId, type => {
+      if (type === 'progress_changed') this.xpTimeline.reload();
+    });
+    onCleanup(unsubscribe);
+  });
 
   /**
    * Posts, questions, reports and activity of the community of the cohort: Community, which asks

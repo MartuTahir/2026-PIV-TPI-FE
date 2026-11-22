@@ -100,6 +100,7 @@ import {
   ruleKey,
 } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryEventsService } from '../../data-access/recovery/recovery-events.service';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-catalog-card.component';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
@@ -300,6 +301,7 @@ export class BadgesCatalogPageComponent {
   protected readonly isStudent = computed(() => this.roles.role() === 'STUDENT');
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
+  private readonly events = inject(RecoveryEventsService);
   private readonly route = inject(ActivatedRoute);
   private readonly permissions = inject(PermissionsService);
 
@@ -346,6 +348,14 @@ export class BadgesCatalogPageComponent {
   private readonly accounting = inject(AccountingService, { optional: true });
 
   constructor() {
+    effect(onCleanup => {
+      const courseId = this.courseCohortId();
+      if (this.isStudent() || !this.permissions.can('manageBadges') || !courseId) return;
+      const unsubscribe = this.events.subscribe(courseId, type => {
+        if (type === 'badges_changed') this.catalog.reload();
+      });
+      onCleanup(unsubscribe);
+    });
     inject(BreadcrumbService).bindPageCrumbs(() => {
       if (!this.isStudent()) return [];
       const cohortId = this.courseCohortId();

@@ -116,6 +116,7 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { compareText } from '../../../../core/format';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
+import { RecoveryEventsService } from '../../../roadmap/data-access/recovery/recovery-events.service';
 import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.models';
 import { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
 export { rankingRoadmapSelection } from '../../../roadmap/data-access/course-roadmaps/roadmap-selection';
@@ -411,6 +412,7 @@ export class RankingPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly roadmapData = inject(RoadmapDataPort);
+  private readonly recoveryEvents = inject(RecoveryEventsService);
 
   private readonly injector = inject(Injector);
   private readonly auth = inject(AuthService);
@@ -508,6 +510,14 @@ export class RankingPageComponent {
   });
 
   constructor() {
+    effect(onCleanup => {
+      const courseId = this.courseId();
+      if (!courseId) return;
+      const unsubscribe = this.recoveryEvents.subscribe(courseId, type => {
+        if (type === 'ranking_changed') this.reloadCount.update(count => count + 1);
+      });
+      onCleanup(unsubscribe);
+    });
     // A podium that comes back (another course, or after a failure) is waited for again.
     effect(() => {
       if (!this.immersive()) this.podiumSettled.set(false);

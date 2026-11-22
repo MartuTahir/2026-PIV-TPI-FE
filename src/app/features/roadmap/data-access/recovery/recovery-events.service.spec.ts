@@ -60,20 +60,51 @@ describe('RecoveryEventsService', () => {
     expect(received).toEqual([{ type: 'recovery_retry_exhausted', payload: { job_id: 'j-1' } }]);
   });
 
-  it('closes the previous connection before opening another one', () => {
+  it('forwards roadmap, badge and ranking invalidation events', () => {
+    const received: RecoveryStreamEvent[] = [];
+    service.connect('c-1', type => received.push(type));
+
+    FakeEventSource.last?.emit('roadmaps_changed', { change: 'updated' });
+    FakeEventSource.last?.emit('badges_changed', { change: 'awarded', student_id: 's-1' });
+    FakeEventSource.last?.emit('ranking_changed', { change: 'recalculated' });
+
+    expect(received).toEqual(['roadmaps_changed', 'badges_changed', 'ranking_changed']);
+  });
+
+  it('opens independent course streams for their consumers', () => {
     service.connect('c-1', () => undefined);
     const first = FakeEventSource.last;
     service.connect('c-2', () => undefined);
 
-    expect(first?.close).toHaveBeenCalled();
+    expect(first?.close).not.toHaveBeenCalled();
     expect(FakeEventSource.last?.url).toContain('/courses/c-2/events');
+    service.disconnect('c-1');
+    expect(first?.close).toHaveBeenCalledOnce();
+  });
+
+  it('shares one course stream until its last consumer unsubscribes', () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const unsubscribeFirst = service.subscribe('c-1', first);
+    const source = FakeEventSource.last;
+    const unsubscribeSecond = service.subscribe('c-1', second);
+
+    expect(FakeEventSource.last).toBe(source);
+    FakeEventSource.last?.emit('ranking_changed', {});
+    expect(first).toHaveBeenCalledWith('ranking_changed', {});
+    expect(second).toHaveBeenCalledWith('ranking_changed', {});
+
+    unsubscribeFirst();
+    expect(source?.close).not.toHaveBeenCalled();
+    unsubscribeSecond();
+    expect(source?.close).toHaveBeenCalledOnce();
   });
 
   it('disconnects the active stream', () => {
     service.connect('c-1', () => undefined);
     const source = FakeEventSource.last;
 
-    service.disconnect();
+    service.disconnect('c-1');
 
     expect(source?.close).toHaveBeenCalled();
   });

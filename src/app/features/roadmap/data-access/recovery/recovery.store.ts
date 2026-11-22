@@ -47,6 +47,7 @@ export class RecoveryStore {
 
   private courseCohortId = '';
   private eventsConnected = false;
+  private unsubscribeEvents: (() => void) | null = null;
 
   constructor() {
     effect(() => {
@@ -54,10 +55,12 @@ export class RecoveryStore {
       if (!courseId || courseId === this.courseCohortId) return;
       this.courseCohortId = courseId;
       this.eventsConnected = false;
+      this.unsubscribeEvents?.();
+      this.unsubscribeEvents = null;
       this.jobsSettled.set(false);
       this.reload();
     });
-    this.destroyRef.onDestroy(() => this.events.disconnect());
+    this.destroyRef.onDestroy(() => this.unsubscribeEvents?.());
   }
 
   /**
@@ -67,7 +70,9 @@ export class RecoveryStore {
   connectEvents(): void {
     if (this.eventsConnected || !this.courseCohortId) return;
     this.eventsConnected = true;
-    this.events.connect(this.courseCohortId, (type, payload) => this.onEvent(type, payload));
+    this.unsubscribeEvents = this.events.subscribe(this.courseCohortId, (type, payload) =>
+      this.onEvent(type, payload),
+    );
   }
 
   /** Aplica un evento SSE: refresca solo lo que cambió. */
@@ -75,6 +80,12 @@ export class RecoveryStore {
     switch (type) {
       case 'progress_changed':
         this.roadmap.refreshProgress();
+        return;
+      case 'roadmaps_changed':
+        this.roadmap.reload();
+        return;
+      case 'badges_changed':
+      case 'ranking_changed':
         return;
       case 'recovery_node_created':
       case 'recovery_candidate_added':

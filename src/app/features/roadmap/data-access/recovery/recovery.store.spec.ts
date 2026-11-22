@@ -48,7 +48,7 @@ describe('RecoveryStore — failures reach the teacher', () => {
           useValue: { courseCohortId, reload: vi.fn(), refreshProgress: vi.fn() },
         },
         { provide: RecoveryService, useValue: { pool, cancel, generationStarted, listJobs } },
-        { provide: RecoveryEventsService, useValue: { connect: vi.fn(), disconnect: vi.fn() } },
+        { provide: RecoveryEventsService, useValue: { subscribe: vi.fn(() => vi.fn()) } },
         { provide: ToastService, useValue: { error: vi.fn(), show: vi.fn() } },
       ],
     });
@@ -121,7 +121,7 @@ describe('RecoveryStore — opening a review never discards its proposal', () =>
           provide: RecoveryService,
           useValue: { generationStarted, listJobs, pool: vi.fn(() => of(POOL)) },
         },
-        { provide: RecoveryEventsService, useValue: { connect: vi.fn(), disconnect: vi.fn() } },
+        { provide: RecoveryEventsService, useValue: { subscribe: vi.fn(() => vi.fn()) } },
         { provide: ToastService, useValue: { error: vi.fn(), show: vi.fn() } },
       ],
     });
