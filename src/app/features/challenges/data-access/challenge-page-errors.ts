@@ -68,6 +68,9 @@ export function challengeLoadErrorKey(error: unknown, namespace: string): string
  */
 const FREEZE_DIAGNOSTIC_KEYS: readonly (readonly [string, string])[] = [
   ['COMPOSITION_NOT_PUBLISHABLE', 'teacherCatalog.publication.compositionNotPublishable'],
+  ['HIDDEN_TEST_OUTSIDE_COMPONENT', 'teacherCatalog.publication.hiddenTestOutsideComponent'],
+  ['HIDDEN_TEST_SYNTAX_ERROR', 'teacherCatalog.publication.hiddenTestSyntaxError'],
+  ['POOL_VARIANTS_NOT_PUBLISHABLE', 'teacherCatalog.publication.poolVariantsNotPublishable'],
   ['STATEMENT_EMPTY', 'teacherCatalog.publication.statementEmpty'],
   ['BASELINE_STALE', 'teacherCatalog.publication.baselineStale'],
   ['BASELINE_NOT_READY', 'teacherCatalog.publication.baselineNotReady'],
