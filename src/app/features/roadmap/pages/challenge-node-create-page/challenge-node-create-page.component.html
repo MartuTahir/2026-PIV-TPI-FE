@@ -1200,6 +1200,19 @@
 
                     <ng-container [ngTemplateOutlet]="technologyCallouts" />
 
+                    <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
+                    @if (offersIdeTutorial()) {
+                      <div class="field cn-ide-tutorial">
+                        <generic-switch
+                          [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+                          [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+                          [checked]="form.ideTutorialChosen()"
+                          (checkedChange)="form.ideTutorialChosen.set($event)"
+                          [disabled]="saving()"
+                        />
+                      </div>
+                    }
+
                     <generic-callout tone="info" density="compact" [live]="false">
                       <p>{{ 'challengeNodeCreate.content.practicalWizard.draftNotice' | t }}</p>
                     </generic-callout>
@@ -1290,6 +1303,19 @@
                           }
                         </div>
                       </div>
+
+                      <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
+                      @if (offersIdeTutorial()) {
+                        <div class="field cn-ide-tutorial">
+                          <generic-switch
+                            [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+                            [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+                            [checked]="form.ideTutorialChosen()"
+                            (checkedChange)="form.ideTutorialChosen.set($event)"
+                            [disabled]="saving()"
+                          />
+                        </div>
+                      }
 
                       <div class="field cn-tech-field" role="group" aria-labelledby="cnTechLabel">
                         <div class="lbl cn-tech-head">

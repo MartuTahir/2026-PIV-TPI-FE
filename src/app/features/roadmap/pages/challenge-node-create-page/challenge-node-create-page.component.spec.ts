@@ -4229,6 +4229,51 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     );
   });
 
+  describe('IDE tutorial switch in «Contenido»', () => {
+    const tutorialSwitch = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.cn-ide-tutorial generic-switch');
+
+    it('is offered for a practical workspace challenge, off by default', () => {
+      reachPracticalContent();
+      fixture.detectChanges();
+      expect(tutorialSwitch()).not.toBeNull();
+      expect(page.form.ideTutorialChosen()).toBe(false);
+    });
+
+    it('is not offered for a modality that does not open the IDE', () => {
+      reachPracticalContent();
+      page.form.practicalType.set(PracticalChallengeType.SqlQuery);
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(tutorialSwitch()).toBeNull();
+    });
+
+    it('marks Motor and Practical with the same value when it is on', async () => {
+      reachPracticalContent();
+      fixture.detectChanges();
+      createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+      page.form.ideTutorialChosen.set(true);
+
+      page.generatePractical();
+      await settle();
+
+      expect(createChallenge.mock.calls[0][0]).toMatchObject({ ideTutorial: true });
+      expect(ensureFromMotor.mock.calls[0].at(-1)).toBe(true);
+    });
+
+    it('does not mark anything when it is off, and calls the service as always', async () => {
+      reachPracticalContent();
+      fixture.detectChanges();
+      createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+
+      page.generatePractical();
+      await settle();
+
+      expect(createChallenge.mock.calls[0][0]).not.toHaveProperty('ideTutorial');
+      expect(ensureFromMotor.mock.calls[0]).toHaveLength(7);
+    });
+  });
+
   it('offers the stack only once a technology that has one is picked (Figma 2.10a/2.10b)', () => {
     reachPracticalContent();
     selection().stackOptions.set([SPRING]);

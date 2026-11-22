@@ -299,6 +299,8 @@ interface PageDraft {
   readonly settings: ChallengeSettings;
   readonly practicalType: string;
   readonly aiEvaluator: boolean;
+  /** The IDE tutorial mark the draft challenge was created with, so a reload keeps Motor and Practical in step. */
+  readonly ideTutorial?: boolean;
   readonly technologies: readonly string[];
   readonly executionFunction: ExecutionFunction | null;
   /** Web stack chosen for the backend, so «Contenido» comes back as the teacher left it. */
@@ -1172,6 +1174,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * its definition and rules are kept as created, out of reach on their steps.
    */
   readonly challengeLocked = computed(() => !!this.progress().challenge);
+  /** The IDE tutorial switch: only while creating a practical workspace challenge, never once it exists. */
+  readonly offersIdeTutorial = computed(
+    () => this.form.offersIdeTutorial() && !this.challengeLocked() && !this.nodeId(),
+  );
   /**
    * Something is already saved for this page (the new challenge, or the node): its source and the
    * chosen challenge stay as they are, so the node, the saved challenge and the hand-back to the
@@ -3181,6 +3187,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       settings: this.form.settings(),
       practicalType: this.form.practicalType(),
       aiEvaluator: this.form.aiEvaluator(),
+      ...(this.form.ideTutorial() ? { ideTutorial: true } : {}),
       technologies: this.form.selection.selection(),
       executionFunction: this.form.selection.chosenFunction(),
       stackId: this.form.selection.chosenStackId(),
@@ -3234,6 +3241,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.loadSettings(draft.settings);
     this.form.practicalType.set(draft.practicalType);
     this.form.aiEvaluator.set(draft.aiEvaluator);
+    this.form.ideTutorialChosen.set(draft.ideTutorial === true);
     this.form.selection.replace(draft.technologies);
     if (draft.executionFunction) this.form.selection.chooseFunction(draft.executionFunction);
     this.form.selection.chooseStack(draft.stackId ?? null);
@@ -4135,6 +4143,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         destination.cohortId,
         ...this.form.creationArguments(modality),
         this.form.composition(),
+        // Only when marked, so a normal creation calls the service exactly as it always did.
+        ...(this.form.ideTutorial() ? ([true] as const) : ([] as const)),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
