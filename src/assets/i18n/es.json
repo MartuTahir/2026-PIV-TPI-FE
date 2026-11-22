@@ -825,6 +825,20 @@
       "THEORY_CONTENT_POINTS_HAS_ATTEMPTS": "No podés cambiar los puntajes mientras el cuestionario tenga intentos abiertos.",
       "THEORY_CONTENT_POINTS_QUESTIONS_MISMATCH": "Los puntajes no corresponden a las preguntas del cuestionario. Revisá la selección.",
       "THEORY_CONTENT_POINTS_TOTAL_MISMATCH": "La suma de puntajes no coincide con el total del cuestionario. Revisá los puntajes.",
+      "content": {
+        "draw_rule": {
+          "not_enough_questions": "Pediste sortear más preguntas de las que hay.",
+          "points_mismatch": "Las preguntas que se sortean tienen que valer lo mismo.",
+          "teacher_review_not_allowed": "Las preguntas de respuesta abierta no pueden entrar en el sorteo: las corrige el profesor. Dejalas fuera del sorteo o quitá el sorteo.",
+          "wizard_not_allowed": "Un cuestionario creado con el Mago no admite sorteo de preguntas. Desactivá «Sortear preguntas por alumno» o creá el cuestionario sin el Mago.",
+          "duplicated": "Una pregunta figura repetida en el sorteo. Quitá la repetida y volvé a guardar.",
+          "unknown": "La regla del sorteo no se pudo validar. Revisá la cantidad a sortear y los puntajes, y volvé a intentar."
+        },
+        "points": {
+          "total_mismatch": "La suma de puntajes no coincide con el total del cuestionario. Revisá los puntajes."
+        }
+      },
+      "THEORY_CONTENT_DRAW_RULE_INVALID": "La configuración del sorteo no es válida. Revisá la cantidad a sortear y los puntajes.",
       "THEORY_RECALCULATION_MANUAL_REVIEW_REQUIRED": "Este cambio requiere revisar correcciones manuales de las preguntas afectadas.",
       "THEORY_QUIZ_ITEMS_INVALID": "Revisá las preguntas seleccionadas antes de guardar el cuestionario.",
       "THEORY_ITEM_OPTION_ID_REUSED": "Este cambio reutiliza una opción con otro significado. Creá una pregunta nueva para ese contenido.",
@@ -7938,7 +7952,7 @@
   },
   "quizHistory": {
     "title": "Historial del cuestionario",
-    "action": "Historial",
+    "action": "Historial de versiones",
     "loading": "Cargando historial",
     "loadFailed": "No pudimos cargar el historial",
     "retry": "Reintentar",
@@ -7962,6 +7976,9 @@
     "questionsSameCount": "Cambió el orden o se reemplazó alguna pregunta; hay {{ count }}.",
     "textDetail": "Se editó el texto de {{ count }} preguntas.",
     "textDetailOne": "Se editó el texto de 1 pregunta.",
+    "textDetailNamed": "Se editó la pregunta {{ order }}: «{{ statement }}».",
+    "textDetailNamedMany": "Se editó el texto de {{ count }} preguntas. {{ list }}.",
+    "editedQuestion": "Pregunta {{ order }}: «{{ statement }}»",
     "configDetail": "Configuración: {{ changes }}.",
     "restoreDetail": "Se restauró la versión {{ number }} ({{ operation }}).",
     "restoreDetailUnknown": "Se restauró una versión anterior.",
@@ -8022,7 +8039,7 @@
     "tabStudents": "Alumnos",
     "search": "Buscar por apellido y nombre",
     "clearSearch": "Borrar búsqueda",
-    "groupsEmpty": "Esta cohorte todavía no tiene grupos.",
+    "groupsEmpty": "Esta cohorte todavía no tiene grupos. Podés crearlos en «Crear o editar grupos del curso».",
     "studentsEmpty": "No hay alumnos que coincidan.",
     "chosen": "Elegidos",
     "removeNamed": "Quitar a {{ name }} de la audiencia",
@@ -8039,13 +8056,14 @@
     "action": "Audiencia",
     "actionTooltip": "Elegí qué alumnos pueden empezar este desafío",
     "nobodyPicked": "Elegí al menos un grupo o alumno, o volvé a «Todos».",
-    "modifiedBy": "Modificado por {{ name }} el {{ date }}",
-    "modifiedAt": "Modificado el {{ date }}",
-    "modifiedNobody": "Sin cambios desde su creación",
+    "manageGroups": "Crear o editar grupos del curso",
     "drawerTitle": "Quiénes pueden hacerlo",
     "drawerDescription": "Elegí los grupos y alumnos que pueden empezar este desafío, o dejalo en Todos los alumnos.",
     "continue": "Continuar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "wizardFailedTitle": "El contenido se guardó, pero no pudimos guardar quiénes pueden hacerlo",
+    "wizardFailedBody": "Reintentá para guardar la audiencia. No hace falta volver a escribir las preguntas.",
+    "wizardRetry": "Reintentar audiencia"
   },
   "studentException": {
     "action": "Reabrir para este alumno",
@@ -8172,8 +8190,6 @@
       },
       "points": "Puntos",
       "rowMenu": "Acciones de la pregunta {{ position }}",
-      "lockPoints": "Fijar puntos",
-      "unlockPoints": "Liberar puntos",
       "moveUp": "Subir",
       "moveDown": "Bajar",
       "scoreLabel": "Puntaje asignado",
@@ -8236,15 +8252,12 @@
       "failed": "No se pudo rectificar esta respuesta. Reintentá."
     },
     "composer": {
-      "lockShort": "Fijar",
-      "unlockShort": "Liberar",
       "settingsLabel": "Configuración del cuestionario",
       "presentation": "Presentación",
       "scaleLabel": "Escala de la nota",
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Puntaje asignado sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "splitEvenly": "Repartir equitativamente",
       "newQuestion": "Nueva pregunta",
       "moveQuestion": "Mover la pregunta {{ position }}",
       "moveHint": "Arrastrá, o usá las flechas arriba y abajo",
@@ -8292,8 +8305,6 @@
       "questionAdded": "Agregada al cuestionario: «{{ statement }}». Podés escribir la siguiente.",
       "addedToast": "Pregunta agregada al cuestionario",
       "keepChanges": "Guardar cambios",
-      "lockPoints": "Fijar el puntaje de la pregunta {{ position }}",
-      "unlockPoints": "Liberar el puntaje de la pregunta {{ position }}: vuelve al reparto automático",
       "fixed": "Fijo",
       "automatic": "Auto",
       "editQuestion": "Editar la pregunta {{ position }}",
@@ -8324,8 +8335,6 @@
       "showPreview": "Ver",
       "hidePreview": "Ocultar",
       "pointsLabel": "Puntaje",
-      "customPoints": "Personalizado",
-      "customPointsLabel": "Puntaje personalizado",
       "arcadeHelp": {
         "trigger": "¿Qué es el modo arcade?",
         "title": "Modo arcade",
@@ -8348,9 +8357,6 @@
           "title": "Clásico"
         }
       },
-      "splitEvenlyTitle": "Reparte el total en partes iguales y libera los puntajes que habías fijado.",
-      "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
-      "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
         "label": "Pasos para crear el cuestionario",
         "compose": "Preguntas",
@@ -8548,8 +8554,7 @@
     "pointsErrors": {
       "empty": "Falta",
       "invalid": "No válido",
-      "notPositive": "Mayor a 0",
-      "aboveMax": "No puede pasar de {{ max }}"
+      "notPositive": "Mayor a 0"
     },
     "validation": {
       "missingChallenge": "No pudimos identificar el desafío. Volvé a abrir el editor desde el desafío.",
@@ -8576,7 +8581,7 @@
       "help": "Cada alumno recibe una selección distinta de las preguntas cargadas, en orden aleatorio. Los puntos se reparten solos entre las que recibe. Si hay preguntas abiertas, cada alumno recibe al menos una y todas las entregas quedan pendientes hasta que las corrijas.",
       "helpLabel": "Más información",
       "helpSplit": "Los puntos del cuestionario se dividen en partes iguales entre las preguntas que recibe cada alumno.",
-      "helpAll": "Si recibe todas, nadie tiene preguntas distintas: solo cambia el orden.",
+      "helpAll": "Todos los alumnos van a ver todas las preguntas: con este valor solo cambia el orden.",
       "unsupportedHelp": "Este cuestionario tiene preguntas fijas junto con sorteadas, o varios grupos de sorteo. Se creó fuera del compositor y acá no se puede activar ni cambiar el sorteo.",
       "each": "Cada alumno recibe",
       "of": "de {{ total }} preguntas",
@@ -8585,7 +8590,11 @@
       "share": "Cada pregunta vale {{ points }} puntos.",
       "panelLabel": "Preguntas por alumno",
       "reviewValue": "Sorteo: {{ count }} de {{ total }} por alumno",
-      "splitDoesNotFit": "Con {{ count }} preguntas por alumno los puntos no se pueden repartir en partes iguales y sumar el total. Probá con otra cantidad."
+      "splitDoesNotFit": "Con {{ count }} preguntas por alumno los puntos no se pueden repartir en partes iguales y sumar el total. Probá con otra cantidad.",
+      "allTitle": "El sorteo no cambia nada",
+      "allMessage": "Con esta configuración todos los alumnos van a ver todas las preguntas: solo cambia el orden. ¿Querés continuar?",
+      "allContinue": "Continuar",
+      "allBack": "Volver"
     },
     "mode": {
       "navigation": "Navegación",
@@ -45020,6 +45029,9 @@
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
       "enableFailed": "El desafío quedó publicado, pero el nodo no se habilitó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
+      "editNotLoaded": "No se pudo cargar el desafío para editarlo. Recargá la página y volvé a intentar. No se guardó nada.",
+      "editContentPartial": "El desafío se guardó, pero las preguntas no: {{ reason }}",
+      "editGeneralPartial": "El nodo se guardó, pero los datos generales del desafío no: {{ reason }}",
       "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo."
     },
     "leaveDraft": "El desafío ya se creó en borrador y no se agrega a la sección. Queda en el «Catálogo de desafíos», donde podés seguir editándolo o archivarlo.",

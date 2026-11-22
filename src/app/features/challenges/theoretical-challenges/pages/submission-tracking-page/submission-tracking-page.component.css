@@ -187,24 +187,6 @@ generic-table {
   margin-block-end: var(--space-2);
 }
 
-.audience-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.audience-meta {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.audience-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
-}
-
 .reopenings {
   display: flex;
   flex-direction: column;

@@ -825,6 +825,20 @@
       "THEORY_CONTENT_POINTS_HAS_ATTEMPTS": "Você não pode alterar a pontuação enquanto o questionário tiver tentativas abertas.",
       "THEORY_CONTENT_POINTS_QUESTIONS_MISMATCH": "As pontuações não correspondem às perguntas do questionário. Revise a seleção.",
       "THEORY_CONTENT_POINTS_TOTAL_MISMATCH": "A soma das pontuações não corresponde ao total do questionário. Revise a pontuação.",
+      "content": {
+        "draw_rule": {
+          "not_enough_questions": "Você pediu para sortear mais perguntas do que há.",
+          "points_mismatch": "As perguntas sorteadas precisam valer o mesmo.",
+          "teacher_review_not_allowed": "As perguntas de resposta aberta não podem entrar no sorteio: o professor as corrige. Deixe-as fora do sorteio ou desative o sorteio.",
+          "wizard_not_allowed": "Um questionário criado com o Mago não admite sorteio de perguntas. Desative «Sortear perguntas por aluno» ou crie o questionário sem o Mago.",
+          "duplicated": "Uma pergunta aparece repetida no sorteio. Remova a repetida e salve de novo.",
+          "unknown": "A regra do sorteio não pôde ser validada. Revise a quantidade a sortear e as pontuações e tente de novo."
+        },
+        "points": {
+          "total_mismatch": "A soma das pontuações não corresponde ao total do questionário. Revise a pontuação."
+        }
+      },
+      "THEORY_CONTENT_DRAW_RULE_INVALID": "A configuração do sorteio não é válida. Revise a quantidade a sortear e as pontuações.",
       "THEORY_RECALCULATION_MANUAL_REVIEW_REQUIRED": "Esta alteração exige revisar as correções manuais das perguntas afetadas.",
       "THEORY_QUIZ_ITEMS_INVALID": "Revise as perguntas selecionadas antes de salvar o questionário.",
       "THEORY_ITEM_OPTION_ID_REUSED": "Esta alteração reutiliza uma opção com outro significado. Crie uma nova pergunta para esse conteúdo.",
@@ -7938,7 +7952,7 @@
   },
   "quizHistory": {
     "title": "Histórico do questionário",
-    "action": "Histórico",
+    "action": "Histórico de versões",
     "loading": "Carregando histórico",
     "loadFailed": "Não foi possível carregar o histórico",
     "retry": "Tentar novamente",
@@ -7962,6 +7976,9 @@
     "questionsSameCount": "A ordem foi alterada ou alguma questão foi substituída; há {{ count }}.",
     "textDetail": "O texto de {{ count }} questões foi editado.",
     "textDetailOne": "O texto de 1 questão foi editado.",
+    "textDetailNamed": "A pergunta {{ order }} foi editada: «{{ statement }}».",
+    "textDetailNamedMany": "O texto de {{ count }} perguntas foi editado. {{ list }}.",
+    "editedQuestion": "Pergunta {{ order }}: «{{ statement }}»",
     "configDetail": "Configuração: {{ changes }}.",
     "restoreDetail": "A versão {{ number }} foi restaurada ({{ operation }}).",
     "restoreDetailUnknown": "Uma versão anterior foi restaurada.",
@@ -8022,7 +8039,7 @@
     "tabStudents": "Alunos",
     "search": "Buscar por sobrenome e nome",
     "clearSearch": "Limpar busca",
-    "groupsEmpty": "Esta turma ainda não tem grupos.",
+    "groupsEmpty": "Esta turma ainda não tem grupos. Você pode criá-los em «Criar ou editar grupos do curso».",
     "studentsEmpty": "Nenhum aluno corresponde.",
     "chosen": "Escolhidos",
     "removeNamed": "Remover {{ name }} da audiência",
@@ -8039,13 +8056,14 @@
     "action": "Audiência",
     "actionTooltip": "Escolha quais alunos podem começar este desafio",
     "nobodyPicked": "Escolha pelo menos um grupo ou aluno, ou volte para «Todos».",
-    "modifiedBy": "Modificado por {{ name }} em {{ date }}",
-    "modifiedAt": "Modificado em {{ date }}",
-    "modifiedNobody": "Sem alterações desde a criação",
+    "manageGroups": "Criar ou editar grupos do curso",
     "drawerTitle": "Quem pode fazer",
     "drawerDescription": "Escolha os grupos e alunos que podem começar este desafio, ou deixe em Todos os alunos.",
     "continue": "Continuar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "wizardFailedTitle": "O conteúdo foi salvo, mas não conseguimos salvar quem pode fazê-lo",
+    "wizardFailedBody": "Tente de novo para salvar a audiência. Não precisa escrever as perguntas outra vez.",
+    "wizardRetry": "Tentar a audiência de novo"
   },
   "studentException": {
     "action": "Reabrir para este aluno",
@@ -8172,8 +8190,6 @@
       },
       "points": "Pontos",
       "rowMenu": "Ações da pergunta {{ position }}",
-      "lockPoints": "Fixar pontos",
-      "unlockPoints": "Liberar pontos",
       "moveUp": "Subir",
       "moveDown": "Descer",
       "scoreLabel": "Pontuação atribuída",
@@ -8236,15 +8252,12 @@
       "failed": "Não foi possível retificar esta resposta. Tente novamente."
     },
     "composer": {
-      "lockShort": "Fixar",
-      "unlockShort": "Liberar",
       "settingsLabel": "Configurações do questionário",
       "presentation": "Apresentação",
       "scaleLabel": "Escala da nota",
       "scaleOption": "0 a {{ scale }}",
       "scoreLabel": "Pontuação atribuída sobre {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "splitEvenly": "Distribuir por igual",
       "newQuestion": "Nova pergunta",
       "moveQuestion": "Mover a pergunta {{ position }}",
       "moveHint": "Arraste ou use as setas para cima e para baixo",
@@ -8292,8 +8305,6 @@
       "addedToast": "Pergunta adicionada ao questionário",
       "keepChanges": "Salvar alterações",
       "pendingBankWrite": "Será salvo no banco",
-      "lockPoints": "Definir a pontuação da pergunta {{ position }}",
-      "unlockPoints": "Liberar a pontuação da pergunta {{ position }}: volta à distribuição automática",
       "fixed": "Fixo",
       "automatic": "Auto",
       "editQuestion": "Editar pergunta {{ position }}",
@@ -8324,8 +8335,6 @@
       "showPreview": "Ver",
       "hidePreview": "Ocultar",
       "pointsLabel": "Pontuação",
-      "customPoints": "Personalizado",
-      "customPointsLabel": "Pontuação personalizada",
       "arcadeHelp": {
         "trigger": "O que é o modo arcade?",
         "title": "Modo arcade",
@@ -8348,9 +8357,6 @@
           "title": "Clássico"
         }
       },
-      "splitEvenlyTitle": "Distribui o total em partes iguais e libera as pontuações fixas.",
-      "automaticHint": "Pontuação automática: é distribuída sozinha. Toque para fixá-la",
-      "fixedHint": "Pontuação fixa. Toque para devolvê-la à distribuição automática",
       "steps": {
         "label": "Passos para criar o questionário",
         "compose": "Perguntas",
@@ -8548,8 +8554,7 @@
     "pointsErrors": {
       "empty": "Falta",
       "invalid": "Inválido",
-      "notPositive": "Maior que 0",
-      "aboveMax": "Não pode passar de {{ max }}"
+      "notPositive": "Maior que 0"
     },
     "validation": {
       "missingChallenge": "Não foi possível identificar o desafio. Abra novamente o editor a partir do desafio.",
@@ -8576,7 +8581,7 @@
       "help": "Cada aluno recebe uma seleção diferente das perguntas carregadas, em ordem aleatória. Os pontos são divididos automaticamente entre as que ele recebe. Se houver perguntas abertas, cada aluno recebe pelo menos uma, e todas as entregas ficam pendentes até você corrigi-las.",
       "helpLabel": "Mais informações",
       "helpSplit": "Os pontos do questionário são divididos em partes iguais entre as perguntas que cada aluno recebe.",
-      "helpAll": "Se ele recebe todas, ninguém tem perguntas diferentes: só muda a ordem.",
+      "helpAll": "Todos os alunos vão ver todas as perguntas: com este valor só muda a ordem.",
       "unsupportedHelp": "Este questionário tem perguntas fixas junto com sorteadas, ou vários grupos de sorteio. Foi criado fora do compositor e aqui o sorteio não pode ser ativado nem alterado.",
       "each": "Cada aluno recebe",
       "of": "de {{ total }} perguntas",
@@ -8585,7 +8590,11 @@
       "share": "Cada pergunta vale {{ points }} pontos.",
       "panelLabel": "Perguntas por aluno",
       "reviewValue": "Sorteio: {{ count }} de {{ total }} por aluno",
-      "splitDoesNotFit": "Com {{ count }} perguntas por aluno os pontos não podem ser divididos em partes iguais e somar o total. Tente outra quantidade."
+      "splitDoesNotFit": "Com {{ count }} perguntas por aluno os pontos não podem ser divididos em partes iguais e somar o total. Tente outra quantidade.",
+      "allTitle": "O sorteio não muda nada",
+      "allMessage": "Com esta configuração todos os alunos vão ver todas as perguntas: só muda a ordem. Quer continuar?",
+      "allContinue": "Continuar",
+      "allBack": "Voltar"
     },
     "mode": {
       "navigation": "Navegação",
@@ -45089,6 +45098,9 @@
       "nodeFailed": "O desafio foi salvo, mas não conseguimos adicioná-lo à seção. Toque em «Tentar de novo»: não se cria outro.",
       "enableFailed": "O desafio foi publicado, mas o nó não foi habilitado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
+      "editNotLoaded": "O desafio não foi carregado para edição. Recarregue a página e tente de novo. Nada foi salvo.",
+      "editContentPartial": "O desafio foi salvo, mas as perguntas não: {{ reason }}",
+      "editGeneralPartial": "O nó foi salvo, mas os dados gerais do desafio não: {{ reason }}",
       "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo."
     },
     "leaveDraft": "O desafio já foi criado como rascunho e não é adicionado à seção. Ele fica no «Catálogo de Desafios», onde você pode continuar editando ou arquivá-lo.",

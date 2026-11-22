@@ -825,6 +825,20 @@
       "THEORY_CONTENT_POINTS_HAS_ATTEMPTS": "You cannot change the points while the quiz has open attempts.",
       "THEORY_CONTENT_POINTS_QUESTIONS_MISMATCH": "The points do not match the quiz questions. Review the selection.",
       "THEORY_CONTENT_POINTS_TOTAL_MISMATCH": "The points do not add up to the quiz total. Review the points.",
+      "content": {
+        "draw_rule": {
+          "not_enough_questions": "You asked to draw more questions than there are.",
+          "points_mismatch": "The drawn questions must be worth the same.",
+          "teacher_review_not_allowed": "Open-answer questions cannot be part of the draw: the teacher grades them. Leave them out of the draw or turn the draw off.",
+          "wizard_not_allowed": "A quiz created with the Wizard does not allow a question draw. Turn off «Draw questions for each student» or create the quiz without the Wizard.",
+          "duplicated": "A question appears twice in the draw. Remove the repeated one and save again.",
+          "unknown": "The draw rule could not be validated. Check the number to draw and the points, and try again."
+        },
+        "points": {
+          "total_mismatch": "The points do not add up to the quiz total. Review the points."
+        }
+      },
+      "THEORY_CONTENT_DRAW_RULE_INVALID": "The draw setup is not valid. Check the number to draw and the points.",
       "THEORY_RECALCULATION_MANUAL_REVIEW_REQUIRED": "This change requires reviewing manual grades for the affected questions.",
       "THEORY_QUIZ_ITEMS_INVALID": "Review the selected questions before saving the quiz.",
       "THEORY_ITEM_OPTION_ID_REUSED": "This change reuses an option with a different meaning. Create a new question for that content.",
@@ -7938,7 +7952,7 @@
   },
   "quizHistory": {
     "title": "Quiz history",
-    "action": "History",
+    "action": "Version history",
     "loading": "Loading history",
     "loadFailed": "Could not load the history",
     "retry": "Retry",
@@ -7962,6 +7976,9 @@
     "questionsSameCount": "The order changed or a question was replaced; there are {{ count }}.",
     "textDetail": "The text of {{ count }} questions was edited.",
     "textDetailOne": "The text of 1 question was edited.",
+    "textDetailNamed": "Question {{ order }} was edited: «{{ statement }}».",
+    "textDetailNamedMany": "The text of {{ count }} questions was edited. {{ list }}.",
+    "editedQuestion": "Question {{ order }}: «{{ statement }}»",
     "configDetail": "Settings: {{ changes }}.",
     "restoreDetail": "Version {{ number }} was restored ({{ operation }}).",
     "restoreDetailUnknown": "An earlier version was restored.",
@@ -8022,7 +8039,7 @@
     "tabStudents": "Students",
     "search": "Search by last and first name",
     "clearSearch": "Clear search",
-    "groupsEmpty": "This cohort has no groups yet.",
+    "groupsEmpty": "This cohort has no groups yet. You can create them under «Create or edit course groups».",
     "studentsEmpty": "No students match.",
     "chosen": "Chosen",
     "removeNamed": "Remove {{ name }} from the audience",
@@ -8039,13 +8056,14 @@
     "action": "Audience",
     "actionTooltip": "Choose which students can start this challenge",
     "nobodyPicked": "Pick at least one group or student, or go back to «Everyone».",
-    "modifiedBy": "Modified by {{ name }} on {{ date }}",
-    "modifiedAt": "Modified on {{ date }}",
-    "modifiedNobody": "Unchanged since it was created",
+    "manageGroups": "Create or edit course groups",
     "drawerTitle": "Who can take it",
     "drawerDescription": "Pick the groups and students who can start this challenge, or leave it on All students.",
     "continue": "Continue",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "wizardFailedTitle": "The content was saved, but we could not save who can do it",
+    "wizardFailedBody": "Try again to save the audience. You do not need to write the questions again.",
+    "wizardRetry": "Retry audience"
   },
   "studentException": {
     "action": "Reopen for this student",
@@ -8172,8 +8190,6 @@
       },
       "points": "Points",
       "rowMenu": "Actions of question {{ position }}",
-      "lockPoints": "Fix points",
-      "unlockPoints": "Release points",
       "moveUp": "Move up",
       "moveDown": "Move down",
       "scoreLabel": "Score assigned",
@@ -8236,15 +8252,12 @@
       "failed": "Could not rectify this answer. Retry."
     },
     "composer": {
-      "lockShort": "Fix",
-      "unlockShort": "Release",
       "settingsLabel": "Quiz settings",
       "presentation": "Presentation",
       "scaleLabel": "Grade scale",
       "scaleOption": "0 to {{ scale }}",
       "scoreLabel": "Score assigned out of {{ total }}",
       "scoreValue": "{{ sum }} / {{ total }}",
-      "splitEvenly": "Split evenly",
       "newQuestion": "New question",
       "moveQuestion": "Move question {{ position }}",
       "moveHint": "Drag, or use the up and down arrows",
@@ -8292,8 +8305,6 @@
       "questionAdded": "Added to the quiz: «{{ statement }}». You can write the next one.",
       "addedToast": "Question added to the quiz",
       "keepChanges": "Save changes",
-      "lockPoints": "Fix the score of question {{ position }}",
-      "unlockPoints": "Release the points of question {{ position }}: back to the automatic split",
       "fixed": "Fixed",
       "automatic": "Auto",
       "editQuestion": "Edit question {{ position }}",
@@ -8324,8 +8335,6 @@
       "showPreview": "View",
       "hidePreview": "Hide",
       "pointsLabel": "Score",
-      "customPoints": "Custom",
-      "customPointsLabel": "Custom points",
       "arcadeHelp": {
         "trigger": "What is the arcade mode?",
         "title": "Arcade mode",
@@ -8348,9 +8357,6 @@
           "title": "Classic"
         }
       },
-      "splitEvenlyTitle": "Splits the total evenly and drops the fixed scores",
-      "automaticHint": "Automatic score: it splits itself. Click to fix it",
-      "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
         "label": "Steps to create the quiz",
         "compose": "Questions",
@@ -8548,8 +8554,7 @@
     "pointsErrors": {
       "empty": "Required",
       "invalid": "Invalid",
-      "notPositive": "Greater than 0",
-      "aboveMax": "Cannot exceed {{ max }}"
+      "notPositive": "Greater than 0"
     },
     "validation": {
       "missingChallenge": "We could not identify the challenge. Open the editor from the challenge again.",
@@ -8576,7 +8581,7 @@
       "help": "Each student gets a different selection of the questions loaded, in random order. The points are split automatically between the ones they get. If there are open questions, each student gets at least one, and all attempts stay pending until you grade them.",
       "helpLabel": "More information",
       "helpSplit": "The points of the quiz are split evenly between the questions each student gets.",
-      "helpAll": "If they get all of them, nobody has different questions: only the order changes.",
+      "helpAll": "All students will see all the questions: with this value only the order changes.",
       "unsupportedHelp": "This quiz has fixed questions next to drawn ones, or several draw groups. It was created outside the composer and the draw cannot be turned on or changed here.",
       "each": "Each student gets",
       "of": "of {{ total }} questions",
@@ -8585,7 +8590,11 @@
       "share": "Each question is worth {{ points }} points.",
       "panelLabel": "Questions per student",
       "reviewValue": "Draw: {{ count }} of {{ total }} per student",
-      "splitDoesNotFit": "With {{ count }} questions per student the points cannot be split evenly and add up to the total. Try another amount."
+      "splitDoesNotFit": "With {{ count }} questions per student the points cannot be split evenly and add up to the total. Try another amount.",
+      "allTitle": "The draw changes nothing",
+      "allMessage": "With this setting all students will see all the questions: only the order changes. Do you want to continue?",
+      "allContinue": "Continue",
+      "allBack": "Back"
     },
     "mode": {
       "navigation": "Navigation",
@@ -45020,6 +45029,9 @@
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
+      "editNotLoaded": "The challenge could not be loaded for editing. Reload the page and try again. Nothing was saved.",
+      "editContentPartial": "The challenge was saved, but the questions were not: {{ reason }}",
+      "editGeneralPartial": "The node was saved, but the general data of the challenge were not: {{ reason }}",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
     "leaveDraft": "The challenge was already created as a draft and is not added to the section. It stays in the «Challenge catalog», where you can keep editing or archive it.",

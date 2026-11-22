@@ -151,6 +151,7 @@
 .draw-panel {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   margin: 0.75rem 1.25rem 1rem;
   padding: 0.75rem 1rem;
@@ -183,6 +184,13 @@
   border-radius: var(--tpi-radius-md, 0.75rem);
   font-variant-numeric: tabular-nums;
   text-align: center;
+}
+
+.draw-all-notice {
+  flex-basis: 100%;
+  margin: 0.5rem 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 .draw-share {

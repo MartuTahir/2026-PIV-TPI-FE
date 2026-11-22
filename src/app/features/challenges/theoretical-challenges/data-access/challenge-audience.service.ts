@@ -70,6 +70,18 @@ export class ChallengeAudienceService {
   }
 
   /**
+   * Reads the audience the backend stores for a challenge, once. Used to know what is persisted
+   * before a save, so the audience is written only when the professor changed it.
+   * @param challengeId the challenge
+   * @returns the stored audience; quiet, the editor shows its own state on failure
+   */
+  getAudience(challengeId: string): Observable<ChallengeAudience> {
+    return this.httpService.get<ChallengeAudience>(audiencePath(challengeId), {
+      context: skipErrorToast(),
+    });
+  }
+
+  /**
    * Reads the audience of a challenge as a resource: it re-reads when the id changes, and reads
    * nothing while the id is undefined (the drawer that edits it is closed).
    * @param challengeId a function returning the challenge id, or undefined to read nothing

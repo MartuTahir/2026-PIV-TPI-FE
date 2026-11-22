@@ -1511,6 +1511,8 @@ export class RoadmapStore {
     onError: (error: unknown) => void,
     options: {
       inlineError?: boolean;
+      /** The screen says the success itself, once its whole flow is saved. */
+      silent?: boolean;
       onInlineError?: (error: unknown) => void;
       onTurnOffError?: (error: unknown) => void;
     } = {},
@@ -1573,13 +1575,15 @@ export class RoadmapStore {
     };
     this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
       inlineError: options.inlineError,
+      silent: options.silent,
     });
   }
 
   /**
    * Saves the edit of a node. With `inlineError` a plain failure is left to the screen; a node
    * saved without its material, or a last recovery node that cannot stop being one, still says so
-   * in a toast, since neither is a failed save.
+   * in a toast, since neither is a failed save. With `silent` the success is not toasted: the screen
+   * says it once its whole flow is saved.
    */
   editActivity(
     sectionId: string,
@@ -1587,7 +1591,7 @@ export class RoadmapStore {
     dto: NewActivity,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
-    options: SaveFailureOptions = {},
+    options: SaveFailureOptions & { silent?: boolean } = {},
   ): void {
     // The last recovery node cannot stop being one: the course would lose its only way back.
     if (this.isLastRecoveryNode(activityId) && dto.livesPolicy !== 'RECOVERY') {
@@ -1616,7 +1620,7 @@ export class RoadmapStore {
             return;
           }
           this.reload();
-          this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+          if (!options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
           onOk();
         },
         error: err => {

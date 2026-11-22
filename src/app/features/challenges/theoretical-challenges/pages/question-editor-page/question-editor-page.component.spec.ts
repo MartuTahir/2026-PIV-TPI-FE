@@ -1588,6 +1588,25 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(updateItem).reason).toBeUndefined();
     });
 
+    it('a recalculation that touches no delivery saves right away, with no panel and no reason', () => {
+      const untouched: TheoryItemImpact = {
+        editClassification: 'RECALCULATION',
+        estimatedSubmissions: 0,
+        requeuedAnswers: 0,
+        affectedContents: [],
+      };
+      previewImpact.mockReturnValue(of(untouched));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      expect(updateItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
+      expect(sentRequest(updateItem).reason).toBeUndefined();
+    });
+
     it('cancelling saves nothing and lets the professor save again', () => {
       previewImpact.mockReturnValue(of(RECALCULATION));
       const page = render('7');

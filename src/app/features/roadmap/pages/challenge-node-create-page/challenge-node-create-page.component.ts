@@ -148,6 +148,14 @@ import { elementFitHeight } from '../../../../core/ui/window-fit/window-fit';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
+import { ChallengeAudiencePickerComponent } from '../../../challenges/theoretical-challenges/ui/challenge-audience-picker/challenge-audience-picker.component';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
+import {
+  ChallengeAudienceSelection,
+  EVERYONE_AUDIENCE,
+  audienceToSelection,
+  sameAudience,
+} from '../../../challenges/theoretical-challenges/data-access/challenge-audience.models';
 import { theoryItemTypeLabel } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import {
   CREATED_CHALLENGE_STATE_KEY,
@@ -492,6 +500,7 @@ const NOTHING_SAVED: Progress = {
     ChallengeRulesCardComponent,
     ChallengeRulesStepComponent,
     ComposeQuizPageComponent,
+    ChallengeAudiencePickerComponent,
     ExistingChallengeDrawerComponent,
     GenericButton,
     GenericCallout,
@@ -1129,8 +1138,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (this.identityLocked()) return false;
     const name = this.nodeName().toLowerCase();
     const ownId = this.nodeId();
+    // Editing: the node keeps its saved name, and the challenge it edits is never a clash of its own.
+    // The reload may give the node another id, so both are compared, not only the id.
+    if (ownId && name === (this.node()?.name ?? '').trim().toLowerCase()) return false;
+    const editedChallengeId = this.existingId();
     return (this.unit()?.activities ?? []).some(
-      node => node.id !== ownId && node.name.trim().toLowerCase() === name,
+      node =>
+        node.id !== ownId &&
+        !(editedChallengeId && node.challengeId === editedChallengeId) &&
+        node.name.trim().toLowerCase() === name,
     );
   });
   /** The challenge being written, as plain text: "Crear con IA" of the quiz starts from it. */
@@ -1731,6 +1747,23 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     () => (!!this.nodeId() || this.source() === 'new') && this.form.type() === 'THEORETICAL',
   );
   private readonly composer = viewChild(ComposeQuizPageComponent);
+  private readonly audienceService = inject(ChallengeAudienceService);
+  /** Who may start the quiz, picked above the composer; written once the content is saved. */
+  readonly audienceSelection = signal<ChallengeAudienceSelection>(EVERYONE_AUDIENCE);
+  /** The audience the backend stores for the challenge being edited; everyone for a new one. */
+  private readonly audiencePersisted = signal<ChallengeAudienceSelection>(EVERYONE_AUDIENCE);
+  /** The challenge whose content is saved but whose audience could not be written yet. */
+  readonly audienceFailedFor = signal<string | null>(null);
+  /** The editing page reads the stored audience once per challenge, before the picker starts. */
+  private audienceLoadedFor = '';
+  /** The picker starts from the stored audience of a node being edited, so it waits for it. */
+  readonly audienceReady = signal(false);
+  /** Editing a node: its challenge's stored audience is read once the challenge id is known. */
+  private readonly audienceOnEdit = effect(() => {
+    const challengeId = this.existingId();
+    if (!this.nodeId() || !challengeId || challengeId === this.audienceLoadedFor) return;
+    untracked(() => this.loadPersistedAudience(challengeId));
+  });
   /** Questions of the quiz, and its points out of the full score, for the review. */
   readonly quizQuestionCount = computed(() => this.composer()?.selected().length ?? 0);
   readonly contentState = computed<ContentState>(() => {
@@ -3750,6 +3783,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   submit(): void {
     if (this.saving()) return;
+    // The content is saved already: only its audience is left to write.
+    if (this.audienceFailedFor()) {
+      this.retryAudience();
+      return;
+    }
     const invalid = this.firstInvalidStep();
     if (invalid) {
       this.show(invalid);
@@ -3761,6 +3799,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     if (this.nodeId()) {
+      if (this.blockedEdit()) return;
       this.saveEditedNode();
       return;
     }
@@ -3768,6 +3807,48 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.saving.set(true);
     this.target = 'save';
     this.saveChallenge();
+  }
+
+  /**
+   * Checks, before anything is written, what would stop the edit: a name that clashes, a quiz or
+   * a challenge that did not load, or a quiz that does not add up. Shows ONE message and reports
+   * true; nothing is saved then. A name clash is told by the title field only, not twice.
+   */
+  private blockedEdit(): boolean {
+    if (this.nodeNameError()) {
+      this.show('challenge');
+      return true;
+    }
+    const composer = this.composer();
+    const general =
+      this.generalEdited() &&
+      this.source() !== 'replacement' &&
+      this.challengeSnapshot() !== this.editSnapshot &&
+      (this.editChallengeLoading() ||
+        this.editChallengeFailed() ||
+        this.loadedChallengeId() !== this.existingId() ||
+        !this.loadedVersion());
+    if (general) {
+      this.blockEdit('challenge', this.i18n.t('challengeNodeCreate.errors.editNotLoaded'));
+      return true;
+    }
+    if (this.form.type() === 'THEORETICAL' && composer?.hasUnsavedComposition()) {
+      if (composer.editLoad() !== 'ready') {
+        this.blockEdit('content', this.i18n.t('challengeNodeCreate.errors.editNotLoaded'));
+        return true;
+      }
+      const problem = composer.contentProblem();
+      if (problem) {
+        this.blockEdit('content', problem.text);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private blockEdit(step: ChallengeNodeStep, message: string): void {
+    this.show(step);
+    this.errorMessage.set(message);
   }
 
   private saveEditedNode(confirmed = false, generalSaved = false): void {
@@ -3894,7 +3975,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.fail(
           this.store.failureMessage(error, this.i18n.t('challengeNodeCreate.errors.nodeFailed')),
         ),
-      { inlineError: true },
+      // The success is said once the whole flow is saved (finishEditedNode), not after this write.
+      { inlineError: true, silent: true },
     );
   }
 
@@ -3971,8 +4053,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           this.editSnapshot = this.challengeSnapshot();
           this.saveEditedQuiz();
         },
+        // The node is saved already: say what stayed and why, once.
         error: error =>
-          this.fail(this.i18n.t(challengeMutationErrorKey(error, 'challengeForm.errors.create'))),
+          this.fail(
+            this.i18n.t('challengeNodeCreate.errors.editGeneralPartial', {
+              reason: this.i18n.t(challengeMutationErrorKey(error, 'challengeForm.errors.create')),
+            }),
+          ),
       });
   }
 
@@ -4011,12 +4098,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.next();
       return;
     }
+    if (this.blockedEdit()) {
+      this.openingPractical = false;
+      return;
+    }
     this.saveEditedNode();
   }
 
   private openExistingPractical(): void {
     this.openingPractical = false;
     this.leaveConfirmed = true;
+    // The node is saved: the practical editor opens next, so the success is said here.
+    this.toast.success(this.i18n.t('roadmapStore.nodeSaved'));
     void this.router
       .navigate(['/challenges/practical/setup', this.existingId()], {
         queryParams: {
@@ -4036,8 +4129,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .finally(() => this.saving.set(false));
   }
 
+  /** Leaves the edit once everything is saved: the one success message of the flow goes here. */
   private finishEditedNode(): void {
     this.leaveConfirmed = true;
+    this.toast.success(this.i18n.t('roadmapStore.nodeSaved'));
     const tree = this.router.parseUrl(this.exitUrl());
     tree.queryParams = { ...tree.queryParams, select: this.nodeId() };
     void this.router.navigateByUrl(tree).finally(() => this.saving.set(false));
@@ -4339,9 +4434,69 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     composer.save(challenge.id);
   }
 
-  onContentSaved(): void {
+  onContentSaved(challengeId: string): void {
     if (!this.awaitingContent) return;
     this.awaitingContent = false;
+    this.continueAfterContent(challengeId);
+  }
+
+  /** Writes the audience when the professor changed it, then goes on; a failed write stays here. */
+  private continueAfterContent(challengeId: string): void {
+    if (challengeId && !sameAudience(this.audienceSelection(), this.audiencePersisted())) {
+      this.writeAudience(challengeId);
+      return;
+    }
+    this.afterContentSaved();
+  }
+
+  /**
+   * Writes the audience of the challenge whose content is saved. A failure keeps the content as
+   * saved and offers a retry (see retryAudience), instead of saying the content did not save.
+   * @param challengeId the challenge
+   */
+  private writeAudience(challengeId: string): void {
+    const selection = this.audienceSelection();
+    this.saving.set(false);
+    this.audienceService
+      .saveAudience(challengeId, selection, true)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.audiencePersisted.set(selection);
+          this.audienceFailedFor.set(null);
+          this.afterContentSaved();
+        },
+        error: () => this.audienceFailedFor.set(challengeId),
+      });
+  }
+
+  /** Tries again to write the audience of the content already saved. */
+  retryAudience(): void {
+    const challengeId = this.audienceFailedFor();
+    if (challengeId) this.writeAudience(challengeId);
+  }
+
+  /** Reads the audience stored for the challenge being edited, so only a real change is written. */
+  private loadPersistedAudience(challengeId: string): void {
+    this.audienceLoadedFor = challengeId;
+    this.audienceService
+      .getAudience(challengeId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: audience => {
+          const selection = audienceToSelection(audience);
+          this.audiencePersisted.set(selection);
+          this.audienceSelection.set(selection);
+          this.audienceReady.set(true);
+        },
+        error: () => {
+          this.audienceLoadedFor = '';
+          this.audienceReady.set(true);
+        },
+      });
+  }
+
+  private afterContentSaved(): void {
     if (this.nodeId() && !this.recoveryJobId()) {
       this.finishEditedNode();
       return;
@@ -4354,7 +4509,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   onContentFailed(): void {
     if (!this.awaitingContent) return;
     this.awaitingContent = false;
-    this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
+    // The composer keeps the real reason (its 422, its conflict); the generic text is only the fallback.
+    const reason = this.composer()?.submitError() ?? this.i18n.t('myQuiz.save.genericError');
+    // Editing: the node was written already, so the message says what stayed saved and what did not.
+    this.fail(
+      this.nodeId()
+        ? this.i18n.t('challengeNodeCreate.errors.editContentPartial', { reason })
+        : (this.composer()?.submitError() ??
+            this.i18n.t('challengeNodeCreate.errors.contentFailed')),
+    );
     this.show('content');
   }
 

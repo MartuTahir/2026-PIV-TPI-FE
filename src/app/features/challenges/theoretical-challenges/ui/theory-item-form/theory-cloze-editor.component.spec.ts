@@ -111,7 +111,7 @@ describe('TheoryClozeEditorComponent', () => {
     fixture.detectChanges();
     const options = component.pointsOptions({ ...blanks[0], points: '33.34' });
     expect(options).toEqual(
-      expect.arrayContaining([expect.objectContaining({ value: '33.33333', label: '33,33333' })]),
+      expect.arrayContaining([expect.objectContaining({ value: '33.33333', label: '33,33' })]),
     );
     expect(options).toEqual(
       expect.arrayContaining([expect.objectContaining({ value: '33.34', label: '33,34' })]),

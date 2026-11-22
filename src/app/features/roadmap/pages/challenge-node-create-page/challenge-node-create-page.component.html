@@ -2022,6 +2022,21 @@
                in «Contenido», so its questions survive going back and forth. Saved last. -->
           @if (composesQuiz()) {
             <div class="cn-quiz" [class.is-hidden]="step() !== 'content'">
+              @if (audienceFailedFor()) {
+                <generic-callout tone="danger" [title]="'challengeAudience.wizardFailedTitle' | t">
+                  <p>{{ 'challengeAudience.wizardFailedBody' | t }}</p>
+                  <generic-button action variant="secondary" size="sm" (click)="retryAudience()">
+                    {{ 'challengeAudience.wizardRetry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+              @if (!nodeId() || audienceReady()) {
+                <app-challenge-audience-picker
+                  [courseCohortId]="cohortId()"
+                  [initial]="audienceSelection()"
+                  (changed)="audienceSelection.set($event)"
+                />
+              }
               <app-compose-quiz-page
                 [embedded]="true"
                 [wizard]="rulesInWizard()"
@@ -2039,7 +2054,7 @@
                   recoveryGenerates() && !!recoveryGeneratedTitle() && step() === 'content'
                 "
                 (aiRetryExhausted)="onRecoveryGenerationExhausted()"
-                (saved)="onContentSaved()"
+                (saved)="onContentSaved($event)"
                 (saveFailed)="onContentFailed()"
               />
             </div>
