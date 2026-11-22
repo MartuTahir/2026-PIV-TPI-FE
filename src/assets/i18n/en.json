@@ -18615,6 +18615,12 @@
         "loading": "Loading the base guide",
         "retry": "Try again",
         "loadErrorTitle": "We could not show the base guide",
+        "leave": {
+          "title": "Leave without saving the base guide?",
+          "message": "The changes you made to the guide text will be lost.",
+          "confirm": "Leave without saving",
+          "cancel": "Keep editing"
+        },
         "recalibrationNotice": "When you publish a new version, courses that already have a calibration will need to recalibrate to apply it.",
         "editor": {
           "title": "Version in use",

@@ -742,8 +742,12 @@ describe('admin route guards (05-N3)', () => {
     });
   }
 
-  // The review and the run of a calibration hold pending edits: leaving them asks first.
-  for (const path of ['llm/golden-set/review/:rubricId', 'llm/golden-set/runs/:runId']) {
+  // The review and run of a calibration and the base guide hold pending edits: leaving them asks first.
+  for (const path of [
+    'llm/golden-set/review/:rubricId',
+    'llm/golden-set/runs/:runId',
+    'llm/base-guide',
+  ]) {
     it(`holds back leaving "${path}" with the unsaved-changes guard`, () => {
       expect(findAnyRoute(path).canDeactivate).toContain(unsavedChangesGuard);
     });

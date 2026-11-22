@@ -603,4 +603,35 @@ describe('EvaluatorBaseGuidePageComponent', () => {
     await settle();
     expect(buttonByText('Guardar nueva versión').disabled).toBe(true);
   });
+
+  it('lets the admin leave and reload without asking while there is no unsaved draft', async () => {
+    await load();
+    expect(fixture.componentInstance.canLeave()).toBe(true);
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('asks before leaving with an unsaved draft and warns before the tab unloads', async () => {
+    await load();
+    type('Texto de la guía', 'Algo distinto');
+    await settle();
+
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+
+    const decision = fixture.componentInstance.canLeave();
+    expect(decision).toBeInstanceOf(Promise);
+    await settle();
+    expect(fixture.componentInstance.confirmLeave()).toBe(true);
+    expect(text()).toContain('¿Salir sin guardar la guía base?');
+    fixture.componentInstance.resolveLeave(false);
+    await expect(decision).resolves.toBe(false);
+    expect(fixture.componentInstance.confirmLeave()).toBe(false);
+
+    const second = fixture.componentInstance.canLeave();
+    fixture.componentInstance.resolveLeave(true);
+    await expect(second).resolves.toBe(true);
+  });
 });

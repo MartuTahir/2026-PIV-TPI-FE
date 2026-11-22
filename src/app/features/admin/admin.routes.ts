@@ -131,6 +131,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/base-guide',
         canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/10-llm-models/pages/evaluator-base-guide-page/evaluator-base-guide-page.component').then(
             m => m.EvaluatorBaseGuidePageComponent,

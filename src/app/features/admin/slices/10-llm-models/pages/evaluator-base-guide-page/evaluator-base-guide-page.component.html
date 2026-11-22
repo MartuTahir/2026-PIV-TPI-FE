@@ -253,4 +253,14 @@
       </div>
     </generic-modal>
   }
+  <generic-confirm-modal
+    [(open)]="confirmLeave"
+    [title]="'admin.llm.baseGuide.leave.title' | t"
+    [message]="'admin.llm.baseGuide.leave.message' | t"
+    [confirmLabel]="'admin.llm.baseGuide.leave.confirm' | t"
+    [cancelLabel]="'admin.llm.baseGuide.leave.cancel' | t"
+    [destructive]="true"
+    (confirmed)="resolveLeave(true)"
+    (cancelled)="resolveLeave(false)"
+  />
 </section>

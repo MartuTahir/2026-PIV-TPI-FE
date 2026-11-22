@@ -7,12 +7,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NavigationExtras } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericModal,
   GenericSelect,
   GenericSelectOption,
@@ -23,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
@@ -74,6 +77,7 @@ type PendingChange =
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericModal,
     GenericSelect,
     GenericSkeleton,
@@ -87,8 +91,9 @@ type PendingChange =
   templateUrl: './evaluator-base-guide-page.component.html',
   styleUrl: './evaluator-base-guide-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
 })
-export class EvaluatorBaseGuidePageComponent {
+export class EvaluatorBaseGuidePageComponent implements LeaveConfirmable {
   private readonly service = inject(EvaluatorBaseGuideService);
   private readonly userLookup = inject(UserLookupService);
   private readonly i18n = inject(I18nPort);
@@ -111,6 +116,11 @@ export class EvaluatorBaseGuidePageComponent {
   readonly revertReason = signal('');
   readonly pendingFloor = signal<PendingChange | null>(null);
   readonly floorUnderstood = signal(false);
+  /** Whether the dialog that asks before leaving with an unsaved draft is open. */
+  readonly confirmLeave = signal(false);
+  private leaveDecision: Promise<boolean> | undefined;
+  private leaveResolver: ((leave: boolean) => void) | undefined;
+  private leaveApproved = false;
 
   /** Version whose differences are on screen; null follows the one in force. */
   readonly chosen = signal<number | null>(null);
@@ -286,6 +296,35 @@ export class EvaluatorBaseGuidePageComponent {
     this.currentResource.reload();
     this.historyResource.reload();
     this.userLookup.retryFailed();
+  }
+
+  /** Router guard: leaving with an unsaved draft asks first. */
+  canLeave(
+    _targetUrl?: string,
+    _byHistory?: boolean,
+    _extras?: NavigationExtras,
+  ): boolean | Promise<boolean> {
+    if (!this.dirty() || this.leaveApproved) return true;
+    this.confirmLeave.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  resolveLeave(leave: boolean): void {
+    this.confirmLeave.set(false);
+    this.leaveApproved = leave;
+    this.leaveResolver?.(leave);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+
+  /** Closing or reloading the tab with an unsaved draft shows the browser's own warning. */
+  warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!this.dirty()) return;
+    event.preventDefault();
+    event.returnValue = '';
   }
 
   discardDraft(): void {

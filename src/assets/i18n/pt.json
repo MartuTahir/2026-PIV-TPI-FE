@@ -18615,6 +18615,12 @@
         "loading": "Carregando o guia base",
         "retry": "Tentar de novo",
         "loadErrorTitle": "Não conseguimos mostrar o guia base",
+        "leave": {
+          "title": "Sair sem salvar o guia base?",
+          "message": "As alterações que você fez no texto do guia serão perdidas.",
+          "confirm": "Sair sem salvar",
+          "cancel": "Continuar editando"
+        },
         "recalibrationNotice": "Ao publicar uma versão nova, os cursos que já têm calibração terão de recalibrar para aplicá-la.",
         "editor": {
           "title": "Versão em uso",
