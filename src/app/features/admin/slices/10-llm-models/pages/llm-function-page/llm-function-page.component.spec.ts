@@ -315,7 +315,19 @@ describe('LlmFunctionPageComponent', () => {
   });
 
   it('anExceptionOfACourseTheCatalogDoesNotListCountsNowhere', async () => {
-    const own = (courseId: string) => ({
+    const own = (
+      courseId: string,
+    ): {
+      courseId: string;
+      courseName: string;
+      function: string;
+      mode: string;
+      version: number;
+      fallbackToOrganization: boolean;
+      aiHoldHours: number;
+      updatedAt: null;
+      pendingRemoval: boolean;
+    } => ({
       courseId,
       courseName: courseId,
       function: 'TUTOR',

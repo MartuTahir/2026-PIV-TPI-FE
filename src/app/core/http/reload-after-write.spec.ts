@@ -1,11 +1,14 @@
-import { Injector, signal } from '@angular/core';
+import { Injector, signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, Mock, vi } from 'vitest';
 
 import { reloadAfterWrite } from './reload-after-write';
 
 /** Behaves like Angular's resource: `reload()` is refused while a load is running. */
-function fakeResource(loading: boolean) {
+function fakeResource(loading: boolean): {
+  isLoading: WritableSignal<boolean>;
+  reload: Mock<() => boolean>;
+} {
   const isLoading = signal(loading);
   const reload = vi.fn(() => {
     if (isLoading()) return false;

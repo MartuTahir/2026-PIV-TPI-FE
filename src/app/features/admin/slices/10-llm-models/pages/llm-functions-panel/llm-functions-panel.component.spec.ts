@@ -530,7 +530,7 @@ describe('LlmFunctionsPanelComponent', () => {
       const host = render();
       expect(panel.agentHasOwnModel()).toBe(false);
       expect(panel.savedDrafts().AGENT).toEqual({ principal: null, backups: [] });
-      expect(host.textContent).toContain('agente del curso está apagado');
+      expect(host.textContent).toContain('asistente del cuaderno está apagado');
     });
 
     it('aNullModelResponseKeepsTheAgentVisibleAndOff', () => {
@@ -540,7 +540,7 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(panel.functions().map(fn => fn.key)).toContain('AGENT');
       expect(panel.savedDrafts().AGENT.principal).toBeNull();
       expect(panel.agentHasOwnModel()).toBe(false);
-      expect(host.textContent).toContain('agente del curso está apagado');
+      expect(host.textContent).toContain('asistente del cuaderno está apagado');
     });
 
     it('offersRemovalInTheInlineEditorAndConfirmsBeforeDeleting', () => {
@@ -581,7 +581,9 @@ describe('LlmFunctionsPanelComponent', () => {
 
       expect(models['removeAgentModel']).toHaveBeenCalled();
       expect(resources['agent'].reload).toHaveBeenCalled();
-      expect(toast.success).toHaveBeenCalledWith('El agente del curso quedó sin modelo y apagado.');
+      expect(toast.success).toHaveBeenCalledWith(
+        'El asistente del cuaderno quedó sin modelo y apagado.',
+      );
     });
 
     it('savesItsOwnModelAsASingleModel', () => {

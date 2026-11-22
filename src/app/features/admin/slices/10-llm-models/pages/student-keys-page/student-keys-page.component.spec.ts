@@ -2,7 +2,7 @@ import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -210,11 +210,12 @@ describe('StudentKeysPageComponent with the real panel', () => {
         {
           provide: StudentKeysAdminService,
           useValue: {
-            settings: () => of(settings),
-            providers: () => of([]),
-            models: () => of([]),
-            byokProviders: () => of({ known: [], providers: [] }),
-            saveSettings: () => saveSettings,
+            settings: (): Observable<StudentKeysSettings> => of(settings),
+            providers: (): Observable<never[]> => of([]),
+            models: (): Observable<never[]> => of([]),
+            byokProviders: (): Observable<{ known: never[]; providers: never[] }> =>
+              of({ known: [], providers: [] }),
+            saveSettings: (): Observable<StudentKeysSettings> => saveSettings,
           },
         },
       ],
