@@ -40680,7 +40680,8 @@
         "difficulty": "Difficulty",
         "modalityLocked": "With {{ language }}, only {{ modality }} is available.",
         "ideTutorial": "IDE tutorial challenge",
-        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student."
+        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student.",
+        "ideTutorialRulesNotice": "The tutorial uses no AI, retries, pass mark, items, time limit, experience or coins: they are switched off and need no setup."
       },
       "dateTime": {
         "weekdays": {
