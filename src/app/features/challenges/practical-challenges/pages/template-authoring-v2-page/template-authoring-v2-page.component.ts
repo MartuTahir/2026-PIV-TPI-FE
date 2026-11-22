@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
@@ -63,7 +63,10 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import { RevisionPublicationComponent } from '../../retest/ui/revision-publication/revision-publication.component';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { supportsStatementPreview } from '../../data-access/statement-preview';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
@@ -399,6 +402,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    RevisionPublicationComponent,
     RouterLink,
     GenericBadge,
     GenericDisclosure,
@@ -1656,6 +1660,12 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             </div>
           </generic-modal>
         }
+        @if (publishingRevision()) {
+          <tpi-revision-publication
+            [challengeId]="challengeId()"
+            (finished)="finishRevisionExit()"
+          />
+        }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
         <app-git-local-clone
           [open]="cloneDrawerOpen()"
@@ -1741,6 +1751,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly challengesCatalog = inject(ChallengesService);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
@@ -1948,6 +1959,24 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the leave guard lets that navigation through.
    */
   private leaveConfirmed = false;
+
+  /** The editor landed at least one commit in this session: the only case where leaving can publish a revision. */
+  private readonly committedInSession = signal(false);
+  /** Whether the challenge is a published practical one, read once when the first commit lands. */
+  private readonly publishedPractical = signal(false);
+  private publishedRead = false;
+  /** The new revision is being published before the editor is left. */
+  protected readonly publishingRevision = signal(false);
+  /** Where the editor goes once the revision dialog ends, when the exit came from a navigation. */
+  private exitUrlAfterRevision: string | null = null;
+
+  /**
+   * Whether leaving now must publish the new revision: a commit landed in this session on a published practical
+   * challenge. An editor opened from «Contenido» never does: the wizard it returns to freezes it with its final save.
+   */
+  private readonly freezesOnExit = computed(
+    () => this.committedInSession() && this.publishedPractical() && !this.opensFromContent(),
+  );
   /** The rubric tab was opened once: its course is read once and kept for the next visits. */
   protected readonly rubricVisited = signal(false);
   /** The live statement preview tab exists only for the challenge types that support it. */
@@ -4901,6 +4930,37 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * leave guard asking again after the page already confirmed the departure.
    */
   private leaveToBackTarget(): void {
+    if (this.startRevisionExit(null)) return;
+    this.navigateToBackTarget();
+  }
+
+  /**
+   * Opens the publication of the new revision before an exit, once per edit flow.
+   * @param url the address a guarded navigation was heading to, or null for the exit button
+   * @returns true when the dialog took over and the exit waits for it
+   */
+  private startRevisionExit(url: string | null): boolean {
+    if (!this.freezesOnExit() || this.publishingRevision()) return false;
+    this.exitUrlAfterRevision = url;
+    // Asked once: the navigation the dialog may start (the retest) must not ask again.
+    this.committedInSession.set(false);
+    this.publishingRevision.set(true);
+    return true;
+  }
+
+  /** The revision dialog ended: the editor goes where the professor was heading. */
+  protected finishRevisionExit(): void {
+    this.publishingRevision.set(false);
+    const url = this.exitUrlAfterRevision;
+    this.exitUrlAfterRevision = null;
+    if (url) {
+      void this.runUnguarded(() => this.router.navigateByUrl(url));
+      return;
+    }
+    this.navigateToBackTarget();
+  }
+
+  private navigateToBackTarget(): void {
     const target = this.backTarget();
     const state = this.backState();
     void this.runUnguarded(() =>
@@ -5106,7 +5166,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   canLeave(targetUrl: string): boolean {
     if (this.leaveConfirmed) return true;
     if (this.exitBlocked()) return false;
-    if (!this.hasUnsavedChanges()) return true;
+    if (!this.hasUnsavedChanges()) return !this.startRevisionExit(targetUrl);
     if (!this.pendingLeave()) this.pendingLeave.set({ url: targetUrl });
     return false;
   }
@@ -5116,6 +5176,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const pending = this.pendingLeave();
     this.pendingLeave.set(null);
     if (!pending) return;
+    if (this.startRevisionExit(pending.url)) return;
     void this.runUnguarded(() => this.router.navigateByUrl(pending.url));
   }
 
@@ -6860,9 +6921,32 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       });
   }
 
+  /**
+   * Remembers that a commit landed in this session and, once, reads whether the challenge is a published practical
+   * one, so leaving can publish its new revision. The read is quiet: without its answer nothing is published.
+   */
+  private noteCommit(): void {
+    this.committedInSession.set(true);
+    const id = this.challengeId();
+    if (this.publishedRead || !id || this.opensFromContent()) return;
+    this.publishedRead = true;
+    // error-toast-exempt: only decides whether leaving publishes the revision; without it nothing is published.
+    this.challengesCatalog
+      .getChallenge(id, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: challenge =>
+          this.publishedPractical.set(
+            challenge.type === 'PRACTICAL' && challenge.status === 'PUBLISHED',
+          ),
+        error: () => this.publishedPractical.set(false),
+      });
+  }
+
   /** Refreshes what a landed save affects and reports it. */
   private completeSave(commitSha: string | undefined, onSettled?: (saved: boolean) => void): void {
     this.savedContent.set(true);
+    this.noteCommit();
     const savedChallengeId = this.challengeId();
     if (savedChallengeId) markPracticalContentSaved(savedChallengeId);
     // The resource is shared by every page instance: keep it fresh so a later visit does not

@@ -135,6 +135,9 @@ import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.se
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
+import { RevisionPublicationComponent } from '../../retest/ui/revision-publication/revision-publication.component';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import type { ChallengeCatalog } from '../../../types/challenge-response';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -2181,6 +2184,120 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(button('after-commit-leave')).toBeNull();
       });
     }
+  });
+
+  describe('publishing the new revision when the editor is left', () => {
+    const openStandalone = (): void => {
+      params.next(convertToParamMap({ origin: 'course', returnUrl: RETURN_URL }));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    };
+    const openFromWizard = (): void => {
+      params.next(
+        convertToParamMap({ origin: 'course', returnUrl: RETURN_URL, returnTo: 'content' }),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    };
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    let freezePublication: MockInstance<ChallengesService['freezePublication']>;
+    let getChallenge: MockInstance<ChallengesService['getChallenge']>;
+    let navigateByUrl: MockInstance<Router['navigateByUrl']>;
+
+    const commit = (): void => {
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      const catalog = TestBed.inject(ChallengesService);
+      freezePublication = vi.spyOn(catalog, 'freezePublication').mockReturnValue(of(undefined));
+      getChallenge = vi
+        .spyOn(catalog, 'getChallenge')
+        .mockReturnValue(of({ type: 'PRACTICAL', status: 'PUBLISHED' } as ChallengeCatalog));
+      navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    });
+
+    it('freezes once, shows the dialog and leaves only when it ends, after a commit', () => {
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+      expect(freezePublication).toHaveBeenCalledWith('challenge-1');
+      expect(host().querySelector('tpi-revision-publication')).not.toBeNull();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      (
+        fixture.debugElement.query(By.directive(RevisionPublicationComponent))
+          .componentInstance as RevisionPublicationComponent
+      ).finished.emit();
+      fixture.detectChanges();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+    });
+
+    it('does not freeze twice for the same edit flow', () => {
+      openStandalone();
+      commit();
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave('/elsewhere')).toBe(true);
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not freeze when nothing was committed in the session', () => {
+      openStandalone();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(getChallenge).not.toHaveBeenCalled();
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not freeze when it was opened from the wizard, which freezes with its final save', () => {
+      openFromWizard();
+      commit();
+      fixture.componentInstance.leaveAfterCommit();
+      fixture.detectChanges();
+
+      expect(getChallenge).not.toHaveBeenCalled();
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not freeze a challenge that is not published', () => {
+      getChallenge.mockReturnValue(of({ type: 'PRACTICAL', status: 'DRAFT' } as ChallengeCatalog));
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the editor and offers to try again when the freeze fails', () => {
+      freezePublication.mockReturnValueOnce(throwError(() => new Error('boom')));
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('la versión nueva no se pudo publicar');
+      expect(host().textContent).toContain('Reintentar');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
   });
 
   describe('commit message before a file save', () => {
