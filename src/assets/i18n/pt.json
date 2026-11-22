@@ -24373,7 +24373,6 @@
       "loading": "Carregando presença…",
       "nav": {
         "aria": "Seções de presença",
-        "take": "Registrar presença",
         "history": "Histórico e alertas",
         "ranking": "Classificação",
         "settings": "Configurações"
@@ -24427,18 +24426,13 @@
         "conflict": "O curso está arquivado ou a alteração colide com outra já feita."
       },
       "start": {
-        "methodTitle": "Métodos de presença",
         "errorTitle": "Não foi possível abrir a lista",
         "manual": {
           "title": "Carregamento manual",
-          "body": "Marque cada aluno com o teclado ou com caixas de seleção.",
-          "action": "Abrir lista",
           "opening": "Abrindo lista…"
         },
         "qr": {
           "title": "Código QR",
-          "body": "Os alunos escaneiam um código que muda e confirmam no celular.",
-          "action": "Iniciar aula com QR",
           "opening": "Abrindo aula…"
         },
         "existing": {
@@ -24451,8 +24445,6 @@
         },
         "qrExit": {
           "title": "QR de saída",
-          "body": "Cada aluno mostra seu passe pelo app. Você ou seus monitores o escaneiam na saída e só então ele fica presente.",
-          "action": "Iniciar aula com QR de saída",
           "opening": "Abrindo aula…"
         }
       },
@@ -24483,8 +24475,8 @@
         "noName": "Aluno sem nome",
         "endOfList": "Você chegou ao fim da lista.",
         "noClassTitle": "Não há aula aberta",
-        "noClassBody": "Abra uma lista em «Registrar presença» para começar a marcar.",
-        "backToStart": "Ir para Registrar presença",
+        "noClassBody": "Abra uma lista em «Aula de hoje», acima do histórico, para começar a marcar.",
+        "backToStart": "Ir para Presenças",
         "loadError": "Não foi possível carregar a turma.",
         "modeLabel": "Modo de carregamento",
         "modeKeys": "Teclado",
@@ -24545,7 +24537,7 @@
         "matrix": {
           "title": "Presença por aula",
           "emptyTitle": "Ainda não há aulas para mostrar.",
-          "emptyBody": "Abra uma lista em «Registrar presença» para iniciar o histórico.",
+          "emptyBody": "Abra uma lista em «Aula de hoje», logo acima, para iniciar o histórico.",
           "saved": "Alteração salva.",
           "cellAria": "Situação de {{ student }} na aula de {{ date }}: {{ status }}",
           "hint": "Clique em uma célula para escolher Presente ou Ausente e seus rótulos; cada mudança é salva na hora. Com a célula escolhida você também pode usar as letras dos estados e as setas para se mover. Clique no ícone da observação para vê-la.",
@@ -24680,8 +24672,6 @@
       "qr": {
         "codeAlt": "Código QR para registrar a presença",
         "countdown": "Tempo até o código mudar",
-        "presentCaption": "presentes",
-        "ofTotal": "de {{ total }} alunos",
         "loadErrorTitle": "Não foi possível carregar a turma",
         "loadErrorBody": "Pode ser que já não exista ou que você não tenha acesso.",
         "liveSyncErrorTitle": "Não foi possível atualizar a presença ao vivo.",
@@ -24695,7 +24685,6 @@
           "confirm": "Encerrar aula e sair"
         },
         "tabPanel": "Painel do professor",
-        "tabProjector": "Visualização do projetor",
         "live": "Ao vivo",
         "closed": "Fechado",
         "projectorClosedTitle": "A aula está encerrada.",
@@ -24770,7 +24759,31 @@
         "reopenedToast": "Aula reaberta. O código volta a funcionar.",
         "tokenUnavailableTitle": "O QR não está disponível",
         "tokenUnavailableBody": "Não foi possível obter um código válido. Tente novamente ou registre a presença manualmente pelo painel.",
-        "tokenLoading": "Obtendo um QR válido…"
+        "tokenLoading": "Obtendo um QR válido…",
+        "titleToday": "Aula de hoje · {{ day }}",
+        "titleOtherDay": "Aula de {{ day }}",
+        "presentOfTotal": "{{ present }} de {{ total }}",
+        "changesIn": "O código muda em {{ seconds }} s para que não possa ser compartilhado com uma foto.",
+        "howTo": {
+          "title": "Como registrar",
+          "body": "Escaneiem o código com a câmera do celular e entrem na conta para confirmar."
+        },
+        "fullscreen": {
+          "open": "Projetar QR",
+          "exit": "Sair da tela cheia",
+          "close": "Encerrar presença"
+        },
+        "static": {
+          "title": "QR fixo",
+          "body": "O código não muda até você encerrar a presença. Se alguém compartilhar com uma foto, você vai ver nos alertas do painel.",
+          "enable": "Deixar QR fixo",
+          "disable": "Voltar ao QR que muda",
+          "confirmTitle": "Deixar o QR fixo?",
+          "confirmBody": "O código vai parar de mudar até você encerrar a presença. Ajuda quando os celulares demoram para escanear, mas qualquer pessoa com uma foto do código poderia se registrar sem estar na sala.",
+          "confirm": "Deixar fixo",
+          "soonTitle": "Disponível em breve",
+          "soonBody": "O QR fixo ainda não está conectado: por enquanto o código continua mudando para que não possa ser compartilhado com uma foto."
+        }
       },
       "scan": {
         "title": "Assistência",
@@ -24889,7 +24902,17 @@
           "NOT_IN_ROSTER": "O aluno não está mais habilitado neste curso."
         },
         "otherClass": "Esse passe é de outra aula."
-      }
+      },
+      "today": {
+        "title": "Aula de hoje · {{ day }}",
+        "none": "Você ainda não registrou a presença. Escolha como.",
+        "done": "Você já registrou a presença hoje. Se precisar de outro registro, escolha como.",
+        "running": "Há uma aula em andamento: {{ method }}.",
+        "resume": "Voltar para a aula",
+        "loadError": "Não conseguimos verificar se já há aulas hoje. Você pode tentar de novo ou escolher como registrar a presença mesmo assim."
+      },
+      "settingsTitle": "Configuração de presença",
+      "settingsDescription": "Status, presença por QR e alertas de faltas deste curso."
     },
     "harbor": {
       "title": "Cais do Arquipélago",
