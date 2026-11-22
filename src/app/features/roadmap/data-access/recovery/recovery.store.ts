@@ -1,4 +1,4 @@
-import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import type { Observable } from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
@@ -26,7 +26,6 @@ export class RecoveryStore {
   private readonly i18n = inject(I18nPort);
   private readonly events = inject(RecoveryEventsService);
   private readonly toast = inject(ToastService);
-  private readonly destroyRef = inject(DestroyRef);
 
   /** Jobs de la cohorte abierta. */
   readonly jobs = signal<readonly RecoveryJob[]>([]);
@@ -46,21 +45,28 @@ export class RecoveryStore {
   readonly pendingJobs = computed(() => this.jobs().filter(job => recoveryJobIsPending(job)));
 
   private courseCohortId = '';
-  private eventsConnected = false;
-  private unsubscribeEvents: (() => void) | null = null;
+  /** The teacher's view asked for the live stream; it stays on across cohort changes. */
+  private readonly eventsWanted = signal(false);
 
   constructor() {
     effect(() => {
       const courseId = this.roadmap.courseCohortId();
       if (!courseId || courseId === this.courseCohortId) return;
       this.courseCohortId = courseId;
-      this.eventsConnected = false;
-      this.unsubscribeEvents?.();
-      this.unsubscribeEvents = null;
       this.jobsSettled.set(false);
       this.reload();
     });
-    this.destroyRef.onDestroy(() => this.unsubscribeEvents?.());
+    // `subscribe()` reads the stream the session may open, so this effect also re-subscribes when
+    // the capability snapshot arrives after the editor mounted (a staff account with permission
+    // packs and no legacy role starts on the student stream and moves to the staff one).
+    effect(onCleanup => {
+      const courseId = this.roadmap.courseCohortId();
+      if (!courseId || !this.eventsWanted()) return;
+      const unsubscribe = this.events.subscribe(courseId, (type, payload) =>
+        untracked(() => this.onEvent(type, payload)),
+      );
+      onCleanup(unsubscribe);
+    });
   }
 
   /**
@@ -68,11 +74,7 @@ export class RecoveryStore {
    * navegador reintentaría el stream en vano.
    */
   connectEvents(): void {
-    if (this.eventsConnected || !this.courseCohortId) return;
-    this.eventsConnected = true;
-    this.unsubscribeEvents = this.events.subscribe(this.courseCohortId, (type, payload) =>
-      this.onEvent(type, payload),
-    );
+    this.eventsWanted.set(true);
   }
 
   /** Aplica un evento SSE: refresca solo lo que cambió. */

@@ -249,6 +249,21 @@ describe('BadgesCatalogPageComponent', () => {
       expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 1);
     });
 
+    it('refreshes own badges from a badge event of the student stream, which has no student_id', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const calls = badgesDataMock.getStudentBadges.mock.calls.length;
+
+      emitBadgeEvent({ change: 'awarded' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 1);
+
+      emitBadgeEvent({ change: 'catalog' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 2);
+    });
+
     it('has an info button beside the title that says what the badges are for', async () => {
       await setup([SAMPLE_BADGE], 'STUDENT');
       await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);

@@ -1,3 +1,4 @@
+import { effect, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,18 +37,18 @@ class FakeEventSource {
 
 describe('RecoveryEventsService', () => {
   let service: RecoveryEventsService;
-  let canEditRoadmap: boolean;
+  let canEditRoadmap: WritableSignal<boolean>;
 
   beforeEach(() => {
     FakeEventSource.instances = [];
-    canEditRoadmap = true;
+    canEditRoadmap = signal(true);
     TestBed.configureTestingModule({
       providers: [
         RecoveryEventsService,
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: string): boolean => capability === 'editRoadmap' && canEditRoadmap,
+            can: (capability: string): boolean => capability === 'editRoadmap' && canEditRoadmap(),
           },
         },
         {
@@ -73,13 +74,13 @@ describe('RecoveryEventsService', () => {
   });
 
   it('chooses the staff stream by the graph-write capability, including for a GESTOR', () => {
-    canEditRoadmap = true;
+    canEditRoadmap.set(true);
     service.subscribe('c-1', () => undefined);
     expect(FakeEventSource.instances[0].url).toBe('/api/roadmap/courses/c-1/events');
   });
 
   it('chooses the student stream when the session lacks graph-write capability', () => {
-    canEditRoadmap = false;
+    canEditRoadmap.set(false);
     const received: { type: RecoveryStreamEvent; payload: unknown }[] = [];
     service.subscribe('course 1', (type, payload) => received.push({ type, payload }));
     const source = FakeEventSource.instances[0];
@@ -96,10 +97,10 @@ describe('RecoveryEventsService', () => {
   });
 
   it('keeps separate connections when the same cohort is observed through different streams', () => {
-    canEditRoadmap = true;
+    canEditRoadmap.set(true);
     const staffUnsubscribe = service.subscribe('c-1', () => undefined);
     const staff = FakeEventSource.instances[0];
-    canEditRoadmap = false;
+    canEditRoadmap.set(false);
     const studentUnsubscribe = service.subscribe('c-1', () => undefined);
     const student = FakeEventSource.instances[1];
 
@@ -166,5 +167,65 @@ describe('RecoveryEventsService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('gives up after five failed reconnections in a row, and a new consumer tries again', () => {
+    vi.useFakeTimers();
+    try {
+      const unsubscribe = service.subscribe('c-1', () => undefined);
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const source = FakeEventSource.instances.at(-1)!;
+        source.readyState = 2;
+        source.onerror?.(new Event('error'));
+        vi.advanceTimersByTime(60_000);
+      }
+
+      // The first connection plus five retries; a 403/404 is not retried while the tab stays open.
+      expect(FakeEventSource.instances).toHaveLength(6);
+      const again = service.subscribe('c-1', () => undefined);
+      expect(FakeEventSource.instances).toHaveLength(7);
+      unsubscribe();
+      again();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores the error of a source that is no longer the current one', () => {
+    vi.useFakeTimers();
+    try {
+      const unsubscribe = service.subscribe('c-1', () => undefined);
+      const stale = FakeEventSource.instances[0];
+      stale.readyState = 2;
+      stale.onerror?.(new Event('error'));
+      vi.advanceTimersByTime(1000);
+      const current = FakeEventSource.instances[1];
+
+      stale.onerror?.(new Event('error'));
+      vi.advanceTimersByTime(60_000);
+
+      expect(FakeEventSource.instances).toHaveLength(2);
+      expect(current.close).not.toHaveBeenCalled();
+      unsubscribe();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves an effect consumer to the staff stream when the capabilities arrive late', () => {
+    canEditRoadmap.set(false);
+    TestBed.runInInjectionContext(() =>
+      effect(onCleanup => onCleanup(service.subscribe('c-1', () => undefined))),
+    );
+    TestBed.tick();
+    const student = FakeEventSource.instances[0];
+    expect(student.url).toBe('/api/roadmap/courses/c-1/students/me/events');
+
+    canEditRoadmap.set(true);
+    TestBed.tick();
+
+    expect(student.close).toHaveBeenCalledOnce();
+    expect(FakeEventSource.instances.at(-1)!.url).toBe('/api/roadmap/courses/c-1/events');
+    expect(FakeEventSource.instances).toHaveLength(2);
   });
 });

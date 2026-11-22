@@ -160,6 +160,9 @@ export class CohortDashboardPageComponent {
   protected readonly progress = this.blockOf(
     this.dashboard.progressResource(this.cohortId, this.filters.period),
     progress => progress.courseId,
+    this.cohortId,
+    // Re-read on every Roadmap progress event: keep the figures drawn while it reads again.
+    true,
   );
 
   /** XP generated per week in the period, of the cohort or of the chosen student: Roadmap. */

@@ -611,6 +611,8 @@ export class RankingPageComponent {
   private readonly eventRefreshes = new Subject<void>();
   private readonly backgroundRefreshing = signal(false);
   private readonly lastSuccessfulRanking = signal<{ key: string; view: RankingView } | null>(null);
+  /** Course, group, roadmap, page, search and filters of the ranking being read now. */
+  private readonly activeRequestKey = signal<string | null>(null);
 
   protected readonly searchQuery = signal('');
   /**
@@ -837,7 +839,10 @@ export class RankingPageComponent {
       // Without a course there is no ranking to read: the course picker shows instead.
       switchMap(
         ([id, group, _reloadCount, roadmapId, page, size, q, zone, sort, direction, groups]) => {
-          if (!id) return of(undefined);
+          if (!id) {
+            untracked(() => this.activeRequestKey.set(null));
+            return of(undefined);
+          }
           const query = this.isStudent()
             ? undefined
             : groups
@@ -855,6 +860,7 @@ export class RankingPageComponent {
             direction,
             groups,
           ]);
+          untracked(() => this.activeRequestKey.set(requestKey));
           const read = (): Observable<RankingView> => {
             const request = roadmapId
               ? this.data.getRoadmapRanking(roadmapId, group, { courseCohortId: id, query })
@@ -908,12 +914,17 @@ export class RankingPageComponent {
       ),
     ),
   );
-  /** Last valid ranking stays visible during background fetches and transient event refresh errors. */
-  protected readonly view = computed(() => {
+  /**
+   * `undefined` while loading, `null` on failure. The last valid ranking of the same course, group,
+   * roadmap, page, search and filters stays visible while it is read again; one of another query is
+   * never drawn, and a failed foreground read shows its error even during an event refresh.
+   */
+  protected readonly view = computed((): RankingView | null | undefined => {
     const result = this.result();
     if (result && !('failure' in result)) return result;
-    if (!result || this.backgroundRefreshing()) return this.lastSuccessfulRanking()?.view ?? null;
-    return result && 'failure' in result ? null : result;
+    if (result) return null;
+    const last = this.lastSuccessfulRanking();
+    return last && last.key === this.activeRequestKey() ? last.view : undefined;
   });
 
   /** Map the controls to Roadmap's allow-listed sort keys and server filters. */

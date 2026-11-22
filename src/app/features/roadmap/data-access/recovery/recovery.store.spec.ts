@@ -159,3 +159,74 @@ describe('RecoveryStore — opening a review never discards its proposal', () =>
     expect(store.error()).not.toBeNull();
   });
 });
+
+describe('RecoveryStore — live course stream', () => {
+  const courseCohortId = signal('');
+  const stream = signal<'events' | 'students/me/events'>('students/me/events');
+  const unsubscribes: ReturnType<typeof vi.fn>[] = [];
+  const subscribe = vi.fn((_courseId: string, _onEvent: unknown) => {
+    // Like the real service, the stream choice is read inside the consumer's effect.
+    stream();
+    const unsubscribe = vi.fn();
+    unsubscribes.push(unsubscribe);
+    return unsubscribe;
+  });
+  let store: RecoveryStore;
+
+  beforeEach(() => {
+    courseCohortId.set('');
+    stream.set('students/me/events');
+    unsubscribes.length = 0;
+    subscribe.mockClear();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        RecoveryStore,
+        {
+          provide: RoadmapStore,
+          useValue: { courseCohortId, reload: vi.fn(), refreshProgress: vi.fn() },
+        },
+        { provide: RecoveryService, useValue: { listJobs: vi.fn(() => of([])) } },
+        { provide: RecoveryEventsService, useValue: { subscribe } },
+        { provide: ToastService, useValue: { error: vi.fn(), show: vi.fn() } },
+      ],
+    });
+    store = TestBed.inject(RecoveryStore);
+  });
+
+  it('opens nothing until the teacher view asks for it', () => {
+    courseCohortId.set('cohort-1');
+    TestBed.tick();
+    expect(subscribe).not.toHaveBeenCalled();
+
+    store.connectEvents();
+    TestBed.tick();
+    expect(subscribe).toHaveBeenCalledOnce();
+    expect(subscribe.mock.calls[0][0]).toBe('cohort-1');
+  });
+
+  it('re-subscribes when the capabilities arrive late and pick the staff stream', () => {
+    courseCohortId.set('cohort-1');
+    store.connectEvents();
+    TestBed.tick();
+
+    stream.set('events');
+    TestBed.tick();
+
+    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(unsubscribes[0]).toHaveBeenCalledOnce();
+    expect(unsubscribes[1]).not.toHaveBeenCalled();
+  });
+
+  it('moves to the stream of another cohort and closes the previous one', () => {
+    courseCohortId.set('cohort-1');
+    store.connectEvents();
+    TestBed.tick();
+
+    courseCohortId.set('cohort-2');
+    TestBed.tick();
+
+    expect(subscribe.mock.calls.at(-1)![0]).toBe('cohort-2');
+    expect(unsubscribes[0]).toHaveBeenCalledOnce();
+  });
+});

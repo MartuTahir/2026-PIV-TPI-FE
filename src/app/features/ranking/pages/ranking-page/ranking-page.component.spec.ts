@@ -563,6 +563,43 @@ describe('RankingPageComponent', () => {
     }
   });
 
+  it('never draws the ranking of another query while the new one loads, and shows its failure', async () => {
+    const first = new ReplaySubject<StaffRankingView>(1);
+    const second = new Subject<StaffRankingView>();
+    const getRanking = vi.fn((): Observable<StaffRankingView> =>
+      getRanking.mock.calls.length === 1 ? first : second,
+    );
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideSystemSettingsTesting(),
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        { provide: RankingDataPort, useValue: { getRanking } },
+        { provide: RecoveryEventsService, useValue: { subscribe: () => () => undefined } },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    const page = internals(fixture.componentInstance);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(page.view()).toBeUndefined();
+    first.next(staffOf(3));
+    await fixture.whenStable();
+    expect(page.view()).toEqual(staffOf(3));
+
+    page.page.set(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(getRanking.mock.calls.length).toBeGreaterThan(1);
+    expect(page.view()).toBeUndefined();
+    second.error(new RankingLoadError('unavailable'));
+    fixture.detectChanges();
+    expect(page.view()).toBeNull();
+  });
+
   it('draws a profile photo only once it loads, and the initials for a broken one', async () => {
     // Fake image loader: urls with "ok" load, the rest fail (an expired presigned url).
     class FakeImage {
