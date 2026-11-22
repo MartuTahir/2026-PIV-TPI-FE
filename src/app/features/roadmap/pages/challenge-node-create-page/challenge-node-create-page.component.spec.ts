@@ -3141,6 +3141,48 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('stays on «Revisión» with its own error when the question service is unavailable, and retries only the quiz', async () => {
+    fillTheoretical();
+    let fails = true;
+    const composer = fakeComposer(null, () =>
+      fails ? page.onContentFailed('unavailable') : page.onContentSaved(),
+    );
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(composer.save).toHaveBeenCalledWith(CREATED.id);
+    expect(page.step()).toBe('review');
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.theoryServiceUnavailable'),
+    );
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    fails = false;
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(composer.save).toHaveBeenCalledTimes(2);
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens «Contenido» with the questions error when the service refused the questions', async () => {
+    fillTheoretical();
+    fakeComposer(null, () => page.onContentFailed('validation'));
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(page.step()).toBe('content');
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.contentFailed'),
+    );
+  });
+
   it('does not go on from «Contenido» with a quiz whose points do not add up', () => {
     fillTheoretical();
     fakeComposer({ text: 'faltan puntos', position: 1 });

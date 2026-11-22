@@ -44484,6 +44484,7 @@
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
+      "theoryServiceUnavailable": "The challenge and its node were saved, but the question service is not available right now. Try «Retry» in a few minutes: no other challenge is created.",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
     "leaveDraft": "The challenge was already created as a draft and is not added to the section. It stays in the «Challenge catalog», where you can keep editing or archive it.",

@@ -148,7 +148,10 @@ import { elementFitHeight } from '../../../../core/ui/window-fit/window-fit';
 import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
-import { theoryItemTypeLabel } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
+import {
+  type QuizSaveFailureReason,
+  theoryItemTypeLabel,
+} from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type ChallengeAuthoringContext,
@@ -4664,10 +4667,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.finish();
   }
 
-  /** The quiz did not save: its reason is in the composer, so «Contenido» opens to show it. */
-  onContentFailed(): void {
+  /**
+   * The quiz did not save. When its questions were refused, their reasons are in the composer, so
+   * «Contenido» opens to show them. When the question service was down, there is nothing to fix in
+   * the questions: the page stays where it is and its own error offers «Reintentar» (the composer's
+   * message with the wait lives on «Contenido», so it is not shown twice).
+   * @param reason why the composer stopped; older callers that send nothing are treated as `other`
+   */
+  onContentFailed(reason: QuizSaveFailureReason = 'other'): void {
     if (!this.awaitingContent) return;
     this.awaitingContent = false;
+    if (reason === 'unavailable') {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.theoryServiceUnavailable'));
+      return;
+    }
     this.fail(this.i18n.t('challengeNodeCreate.errors.contentFailed'));
     this.show('content');
   }

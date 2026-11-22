@@ -44484,6 +44484,7 @@
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
       "enableFailed": "El desafío quedó publicado, pero el nodo no se habilitó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
+      "theoryServiceUnavailable": "El desafío y su nodo se guardaron, pero el servicio de preguntas no está disponible en este momento. Probá «Reintentar» en unos minutos: no se crea otro desafío.",
       "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo."
     },
     "leaveDraft": "El desafío ya se creó en borrador y no se agrega a la sección. Queda en el «Catálogo de desafíos», donde podés seguir editándolo o archivarlo.",
