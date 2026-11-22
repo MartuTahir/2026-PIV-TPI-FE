@@ -324,7 +324,7 @@ describe('CopilotStore', () => {
     expect(store.hasPendingTurn()).toBe(false);
   });
 
-  it('starts a failed terminal turn again with a fresh key and the adopted revision', () => {
+  it('retries a failed terminal turn with its original key and revision', () => {
     setUp();
     store.enter('c-1');
     store.composer.set('Hola #fallar');
@@ -342,8 +342,8 @@ describe('CopilotStore', () => {
     const [course, session, body, retryKey] = api.sendTurn.mock.calls[1];
     expect(course).toBe('c-1');
     expect(session).toBe('session-1');
-    expect(body).toEqual({ text: 'Hola #fallar', revision: 8, focus: null });
-    expect(retryKey).not.toBe(firstKey);
+    expect(body).toEqual({ text: 'Hola #fallar', revision: 7, focus: null });
+    expect(retryKey).toBe(firstKey);
     expect(store.composer()).toBe('Hola #fallar');
   });
 

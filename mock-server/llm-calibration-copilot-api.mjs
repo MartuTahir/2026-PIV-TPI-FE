@@ -924,7 +924,16 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         return problem(res, 404, 'COPILOT_SESSION_NOT_FOUND', 'No encontramos la conversación.');
       if (!key) return validation(res, [{ path: 'Idempotency-Key', code: 'required' }]);
       const replay = session.keys.get(`turn:${key}`);
-      if (replay) return res.status(202).json(turnOut(session.works.get(replay)));
+      if (replay) {
+        const turn = session.works.get(replay);
+        if (turn.view.status === 'FAILED' && !session.pending) {
+          turn.view.status = 'PENDING';
+          turn.view.error_code = null;
+          turn.reads = 0;
+          session.pending = turn;
+        }
+        return res.status(202).json(turnOut(turn));
+      }
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (text === '' || text.length > 2000)
         return validation(res, [{ path: 'text', code: 'length' }]);

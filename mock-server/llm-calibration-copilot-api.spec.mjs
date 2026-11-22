@@ -212,6 +212,12 @@ test('a message with #fallar ends FAILED with COPILOT_PROVIDER_UNAVAILABLE', asy
     assert.equal(ended.turn.status, 'FAILED');
     assert.equal(ended.turn.error_code, 'COPILOT_PROVIDER_UNAVAILABLE');
     assert.equal(ended.session.revision, session.revision, 'a failed turn changes nothing');
+    const retried = await call('POST', `/sessions/${session.id}/turns`, {
+      key: 'k-f',
+      body: { text: 'Hola #fallar', revision: session.revision, focus: null },
+    });
+    assert.equal(retried.body.id, sent.body.id);
+    assert.equal(retried.body.status, 'PENDING');
   } finally {
     server.close();
   }
