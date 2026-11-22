@@ -419,12 +419,14 @@ function buildMarket(course, courseIndex) {
     closesAt: at(closesInHours).slice(0, 19),
     remainingSeconds: Math.max(0, closesInHours * 3600),
     // The list carries the reward too, as tpi-market's GoalSummaryDto does.
-    ...rewardOf(goalId, title, benefitType),
+    ...rewardOf(goalId, title, benefitType, EXTERNAL_ICONS[goalId] ?? null),
   });
+  // Sprite the professor picked for some external benefits; the others have none (a trophy shows).
+  const EXTERNAL_ICONS = { [base + 1]: 'fire', [base + 3]: 'chest-coins' };
   // What each goal gives: an item (copied from the store) or an external benefit.
-  function rewardOf(goalId, title, benefitType) {
+  function rewardOf(goalId, title, benefitType, icon = null) {
     if (benefitType !== 'ITEM') {
-      return { externalBenefit: { title, description: 'Sábado 10 h, aula 12' } };
+      return { externalBenefit: { title, description: 'Sábado 10 h, aula 12', icon } };
     }
     const xp = /XP/.test(title);
     return {
@@ -481,7 +483,7 @@ function buildMarket(course, courseIndex) {
       ...row,
       description:
         'Si juntamos las monedas entre todos, el equipo docente cumple el beneficio antes del cierre.',
-      ...rewardOf(row.goalId, row.title, row.benefitType),
+      ...rewardOf(row.goalId, row.title, row.benefitType, row.externalBenefit?.icon ?? null),
       minContribution: row.contributionMode === 'FREE' ? 10 : null,
       maxPerStudent: row.contributionMode === 'FREE' ? 100 : null,
       fixedAmount: row.contributionMode === 'FIXED' ? 20 : null,
@@ -1086,6 +1088,12 @@ export function registerProfessorMarketDemo(app, { requireSession, courses }) {
     `${M}/goals/:goalId`,
     goalRoute((req, res, row, market) => {
       if (req.body?.title) row.title = req.body.title;
+      if (req.body?.external_benefit && row.externalBenefit) {
+        row.externalBenefit = {
+          ...row.externalBenefit,
+          icon: req.body.external_benefit.icon ?? null,
+        };
+      }
       res.json(market.goalDetail(row));
     }),
   );
@@ -1102,6 +1110,17 @@ export function registerProfessorMarketDemo(app, { requireSession, courses }) {
         confirmedAmount: 0,
         progressPercent: 0,
         contributorsCount: 0,
+        // An external benefit replaces whatever reward the copied goal had: no item rides along.
+        ...(body.external_benefit
+          ? {
+              benefitType: 'EXTERNAL',
+              rewardItem: undefined,
+              externalBenefit: {
+                title: body.external_benefit.title ?? body.title ?? 'Nueva meta',
+                icon: body.external_benefit.icon ?? null,
+              },
+            }
+          : {}),
       };
       market.goals.unshift(row);
       res.status(201).json(market.goalDetail(row));

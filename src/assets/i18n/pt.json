@@ -10054,6 +10054,28 @@
           "externalBenefitPlaceholder": "Ex. Aula extra de consulta ou atividade especial",
           "externalDesc": "Detalhes de benefícios externos",
           "externalDescPlaceholder": "Detalhe as condições ou como será concedido",
+          "externalIcon": {
+            "note": "Opcional. Os alunos o veem na meta. Sem escolha, aparece um troféu.",
+            "hint": "Opcional. Escolha o ícone que os alunos veem para este benefício; por padrão é um troféu.",
+            "changeAria": "Alterar ícone (atual: {{ shape }})",
+            "shapes": {
+              "shield": "Escudo",
+              "heart": "Coração",
+              "xp": "Experiência",
+              "xpBoost": "Boost de XP",
+              "coinsBoost": "Boost de moedas",
+              "coin": "Moeda",
+              "aiToken": "Token de IA",
+              "chest": "Baú",
+              "chestCheap": "Baú barato",
+              "chestIron": "Baú de ferro",
+              "chestEmerald": "Baú esmeralda",
+              "chestCoins": "Baú de moedas",
+              "chestHearts": "Baú de vidas",
+              "fire": "Chama",
+              "trophy": "Troféu"
+            }
+          },
           "targetAmount": "Meta total de moedas",
           "targetAmountPlaceholder": "Ex. 500",
           "contributionMode": "Modalidade de contribuição",

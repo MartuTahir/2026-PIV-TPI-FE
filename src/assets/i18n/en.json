@@ -10054,6 +10054,28 @@
           "externalBenefitPlaceholder": "E.g. Extra office hours or special activity",
           "externalDesc": "External benefit details",
           "externalDescPlaceholder": "Detail conditions or how it will be granted",
+          "externalIcon": {
+            "note": "Optional. Students see it on the goal. Without a choice, a trophy shows.",
+            "hint": "Optional. Pick the icon students see for this benefit; by default it is a trophy.",
+            "changeAria": "Change icon (current: {{ shape }})",
+            "shapes": {
+              "shield": "Shield",
+              "heart": "Heart",
+              "xp": "Experience",
+              "xpBoost": "XP boost",
+              "coinsBoost": "Coins boost",
+              "coin": "Coin",
+              "aiToken": "AI token",
+              "chest": "Chest",
+              "chestCheap": "Cheap chest",
+              "chestIron": "Iron chest",
+              "chestEmerald": "Emerald chest",
+              "chestCoins": "Coin chest",
+              "chestHearts": "Life chest",
+              "fire": "Flame",
+              "trophy": "Trophy"
+            }
+          },
           "targetAmount": "Total coin target",
           "targetAmountPlaceholder": "E.g. 500",
           "contributionMode": "Contribution mode",
