@@ -44650,13 +44650,25 @@
     },
     "reviewStep": {
       "title": "Review and create the challenge",
+      "editTitle": "Review and save changes",
+      "viewTitle": "Challenge summary",
       "hint": "See how it looks. «Change» takes you back to its step.",
+      "viewHint": "Read-only view. Use «View» to inspect each step.",
+      "viewStep": "View",
+      "viewStepLabel": "View {{ step }}",
+      "noNodeContext": "No linked course node",
       "publishTitle": "Published on save",
       "publishBody": "Students see it as soon as you create it.",
       "toDraft": "Keep as draft",
       "draftTitle": "Stays as a draft",
       "draftBody": "Students will not see it until you publish it.",
       "toPublish": "Publish on save",
+      "editVisibleTitle": "Visible to students",
+      "editVisibleBody": "Students can see it in the course according to its dates and prerequisites.",
+      "toHidden": "Hide in course",
+      "editHiddenTitle": "Hidden from students",
+      "editHiddenBody": "The node stays unavailable until you enable it again.",
+      "toVisible": "Show in course",
       "errorTitle": "We could not create the challenge",
       "baselineWaitTitle": "Validating the challenge",
       "baselineWaitBody": "We are running the tests against the original code. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
@@ -44838,6 +44850,13 @@
         "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
         "buildInEditor": "Build in the editor"
       },
+      "practicalEdit": {
+        "title": "Practical content",
+        "description": "This challenge's modality and technologies are already set. Open the editor to update the statement, starter files, or tests.",
+        "replacementDescription": "Saving creates the new practical challenge as a draft so you can build its content in the editor.",
+        "viewDescription": "The modality, technologies, and content of this practical challenge are managed in its editor. They cannot be changed in this read-only view.",
+        "openNotice": "Opening the editor saves any pending changes to the challenge and node, and brings you back to this step when you finish."
+      },
       "publishRequiredTitle": "Content required",
       "publishRequiredBody": "The challenge is published when you add it, so you need the quiz configured (or the practical challenge generated).",
       "practical": {
@@ -44938,7 +44957,8 @@
       "chosenTitle": "Chosen challenge",
       "chosenRules": "The course uses its rules as they are.",
       "change": "Change",
-      "createNew": "Create a new one"
+      "createNew": "Create a new one",
+      "restoreLinked": "Back to linked"
     },
     "missing": {
       "title": "The challenge title is missing.",
@@ -44980,6 +45000,9 @@
     "courseStep": {
       "title": "When it opens",
       "description": "By default the student sees it and can start it as soon as you publish it.",
+      "editDescription": "Set when students can open it, whether it is mandatory, and its prerequisites.",
+      "noNodeContextTitle": "No course context",
+      "noNodeContextBody": "You opened this challenge without an associated course node. Availability dates, mandatory status, and prerequisites are shown when opened from a course.",
       "opens": "Opens",
       "opensHint": "Empty: opens when published.",
       "closes": "Closes (optional)",

@@ -125,7 +125,7 @@ answer key and is never run, so it is written in exactly one standalone language
 `language` and no `framework` (`isStandaloneLanguage`). The backend enforces the rule
 (`inline_single_technology_only`); the form follows it while one of these types is chosen
 (`TechnologySelectionStore.singleTechnology`). Two screens render the technology selector and both wire
-this mode the same way: the course node wizard that creates and edits challenges (`/courses/:cohortId/general[/sections/:sectionId]/challenge/(new|:nodeId/edit)`, `ChallengeDefinitionCard`; `/challenges/new` and `/challenges/:id/edit` only redirect to the course) and the
+this mode the same way: the course node wizard that creates and edits challenges (`/courses/:cohortId/general[/sections/:sectionId]/challenge/(new|:nodeId/edit)`, `ChallengeNodeCreatePageComponent`; `/challenges/new` and `/challenges/:id/edit` only redirect to the course) and the
 practical setup (`/challenges/practical/setup/:id`, `ChallengeContentPage`). Both read
 `singleTechnology`, `notStandaloneIds` and `droppedNames` from the store, so a screen that renders the
 selector must pass them too:

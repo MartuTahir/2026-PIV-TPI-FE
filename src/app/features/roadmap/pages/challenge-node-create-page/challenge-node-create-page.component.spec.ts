@@ -662,9 +662,16 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
 
   it('walks the steps with «Siguiente» while editing, until the review only saves', () => {
     const host = fixture.nativeElement as HTMLElement;
-    const nextButton = (): HTMLElement | null =>
-      host.querySelector('[data-testid="edit-next-step"]');
+    const nextButton = (): HTMLElement | null => host.querySelector('[data-testid="next-step"]');
     expect(page.step()).toBe('challenge');
+    expect(page.steps().map(step => step.label)).toEqual([
+      'Desafío',
+      'Reglas',
+      'Curso',
+      'Contenido',
+      'Revisión',
+    ]);
+    expect(host.querySelector('.cn-actions')?.textContent).not.toContain('Guardar');
 
     nextButton()?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
@@ -673,6 +680,9 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.goTo(4);
     fixture.detectChanges();
     expect(nextButton()).toBeNull();
+    expect(host.querySelector('.cn-rv')).not.toBeNull();
+    expect(host.querySelector('.cn-grid-review')).toBeNull();
+    expect(host.querySelector('.cn-actions')?.textContent).toContain('Guardar');
   });
 
   it('does not ask to discard an untouched existing challenge after opening its steps', () => {
@@ -718,10 +728,8 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.hasUnsavedChanges()).toBe(false);
   });
 
-  it('shows the linked challenge definition pre-filled and locks its type', () => {
-    const card = (fixture.nativeElement as HTMLElement).querySelector(
-      'app-challenge-definition-card',
-    );
+  it('shows the linked challenge basics pre-filled and locks its type', () => {
+    const card = (fixture.nativeElement as HTMLElement).querySelector('app-challenge-basics-card');
     expect(card).not.toBeNull();
     expect(page.source()).toBe('new');
     expect(page.form.title()).toBe(CREATED.title);
@@ -1573,7 +1581,7 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
 
 describe('ChallengeNodeCreatePageComponent — change challenge', () => {
   it('opens the existing challenge picker', async () => {
-    await createPage({ realTemplate: true });
+    await createPage({ mountStep1: true });
     store.sections.set([
       {
         id: UNIT_ID,
@@ -1598,8 +1606,16 @@ describe('ChallengeNodeCreatePageComponent — change challenge', () => {
     fixture.detectChanges();
     expect(page.step()).toBe('challenge');
     expect(page.source()).toBe('existing');
+    const basics = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent))
+      .componentInstance as ChallengeBasicsCardComponent;
+    expect(basics.readOnly()).toBe(true);
+    basics.changeExisting.emit();
+    fixture.detectChanges();
+    expect(page.existingDrawerOpen()).toBe(true);
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-searchable-select'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-existing-challenge-drawer generic-drawer',
+      ),
     ).not.toBeNull();
   });
 });
@@ -5780,8 +5796,8 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     expect(page.xpFor('CUSTOM')).toBeNull();
   });
 
-  it('keeps rendering the old step-1 grid in edit mode', async () => {
-    await createPage({ realTemplate: true });
+  it('uses the creation wizard layout across all five steps in edit mode while locking linked type', async () => {
+    await createPage({ mountStep1: true });
     const node: Activity = {
       id: 'node-edit',
       name: 'Original',
@@ -5797,11 +5813,176 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     await settle();
     fixture.detectChanges();
 
-    expect(host().querySelector('.cn-grid.cn-grid-side')).not.toBeNull();
-    expect(host().querySelector('app-challenge-definition-card')).not.toBeNull();
-    expect(host().querySelector('generic-icon-picker')).not.toBeNull();
-    expect(host().querySelector('.cn-preview')).not.toBeNull();
-    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
+    // Step 1: shared basics card without legacy source segmented bar, linked type locked.
+    expect(host().querySelector('app-challenge-basics-card')).not.toBeNull();
+    expect(host().querySelector('app-challenge-definition-card')).toBeNull();
+    expect(host().querySelector('.cn-source')).toBeNull();
+    const card = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent))
+      .componentInstance as ChallengeBasicsCardComponent;
+    expect(card.typeLocked()).toBe(true);
+
+    // Step 2: both node and challenge scopes share ChallengeRulesStepComponent (no legacy grid).
+    page.step.set('rules');
+    fixture.detectChanges();
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-items')).toBeNull();
+    page.setRuleScope('challenge');
+    fixture.detectChanges();
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-items')).toBeNull();
+
+    // Step 3: single-card wizard course layout (no legacy two-card grid).
+    page.step.set('course');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-course-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-even')).toBeNull();
+
+    // Step 4: theoretical composer uses wizard layout.
+    page.step.set('content');
+    fixture.detectChanges();
+    const composer = host().querySelector<HTMLElement & { wizard?: boolean }>(
+      'app-compose-quiz-page',
+    );
+    expect(composer?.wizard).toBe(true);
+
+    // Step 5: wizard review layout with 4 step blocks and Guardar action.
+    page.step.set('review');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-review')).toBeNull();
+    expect(host().querySelectorAll('.cn-rv-block').length).toBe(4);
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+  });
+
+  it('reuses the exact five-step wizard in read-only detail mode with zero mutations even for authors', async () => {
+    await createPage({ mountStep1: true });
+    const node: Activity = {
+      id: 'node-view',
+      name: 'Desafío visible',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      isMandatory: true,
+      available: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    // Distinct from author permissions: professor has write permissions, yet readOnly disables writes.
+    expect(page.permissions.can('authorChallenges')).toBe(true);
+    expect(page.isReadOnly()).toBe(true);
+    expect(page.canWrite()).toBe(false);
+    expect(page.hasNodeContext()).toBe(true);
+    expect(page.pageTitle()).toBe('Detalle de desafío');
+
+    // All 5 steps are unlocked and directly navigable.
+    expect(page.steps().map(step => step.label)).toEqual([
+      'Desafío',
+      'Reglas',
+      'Curso',
+      'Contenido',
+      'Revisión',
+    ]);
+    expect(page.steps().every(step => !step.locked)).toBe(true);
+
+    for (let i = 0; i < 5; i++) {
+      page.goTo(i);
+      fixture.detectChanges();
+      expect(page.stepIndex()).toBe(i);
+    }
+
+    // Step 5 review has no save/create button and no publish toggle button.
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('[data-testid="review-publish"] generic-button')).toBeNull();
+    expect(host().querySelector('.cn-actions')?.textContent).not.toContain('Guardar');
+    expect(host().querySelector('.cn-actions')?.textContent).not.toContain('Crear');
+
+    // Enforce readOnly in every mutation handler.
+    const initialTitle = page.form.title();
+    page.setBasicsType('PRACTICAL');
+    page.setSource('replacement');
+    page.setPublishVisible(false);
+    page.setLivesMode('NONE');
+    page.setNodeRetries('3');
+    page.resetRules();
+    page.inheritNodeRules();
+    page.generatePractical();
+    page.editPracticalContent();
+    page.submit();
+    await settle();
+
+    expect(page.form.title()).toBe(initialTitle);
+    expect(page.form.type()).toBe('THEORETICAL');
+    expect(page.publishVisible()).toBe(true);
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(page.canLeave('/courses')).toBe(true);
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale node context belonging to a different challenge in read-only detail', async () => {
+    await createPage({ mountStep1: true });
+    const node: Activity = {
+      id: 'stale-node',
+      name: 'Another challenge',
+      type: 'theoretical-challenge',
+      challengeId: 'another-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unit', activities: [node] }]);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.resolvedChallengeId()).toBe(CREATED.id);
+    expect(page.hasNodeContext()).toBe(false);
+    expect(page.node()).toBeUndefined();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+  });
+
+  it('handles missing course/node context explicitly in read-only detail without fabricating a node', async () => {
+    await createPage({ mountStep1: true });
+    store.sections.set([]);
+    fixture.componentRef.setInput('cohortId', '');
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(page.isReadOnly()).toBe(true);
+    expect(page.hasNodeContext()).toBe(false);
+    expect(page.nodeMissing()).toBe(false);
+    expect(page.unitMissing()).toBe(false);
+    expect(page.steps().every(step => !step.locked)).toBe(true);
+
+    // Step 3 explicitly reports missing course node context instead of fabricated dates.
+    page.goTo(2);
+    fixture.detectChanges();
+    expect(host().textContent).toContain('Sin contexto de curso');
+    expect(host().querySelector('.cn-course-step')).toBeNull();
+
+    // Step 5 review stays accessible with no fabricated visibility toggle.
+    page.goTo(4);
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('[data-testid="review-publish"]')).toBeNull();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
   });
 });
 

@@ -44650,13 +44650,25 @@
     },
     "reviewStep": {
       "title": "Revisá y creá el desafío",
+      "editTitle": "Revisá y guardá los cambios",
+      "viewTitle": "Resumen del desafío",
       "hint": "Mirá cómo queda. Con «Cambiar» volvés al paso que corresponde.",
+      "viewHint": "Vista de solo lectura. Con «Ver» podés recorrer cada paso.",
+      "viewStep": "Ver",
+      "viewStepLabel": "Ver {{ step }}",
+      "noNodeContext": "Sin nodo de curso vinculado",
       "publishTitle": "Se publica al guardar",
       "publishBody": "Los alumnos lo ven apenas lo creás.",
       "toDraft": "Dejar en borrador",
       "draftTitle": "Queda en borrador",
       "draftBody": "Los alumnos no lo van a ver hasta que lo publiques.",
       "toPublish": "Publicar al guardar",
+      "editVisibleTitle": "Visible para los alumnos",
+      "editVisibleBody": "Los alumnos pueden verlo en el curso según sus fechas y prerrequisitos.",
+      "toHidden": "Ocultar en el curso",
+      "editHiddenTitle": "Oculto para los alumnos",
+      "editHiddenBody": "El nodo queda no disponible hasta que vuelvas a habilitarlo.",
+      "toVisible": "Mostrar en el curso",
       "errorTitle": "No pudimos crear el desafío",
       "baselineWaitTitle": "Validando el desafío",
       "baselineWaitBody": "Estamos corriendo los tests contra el código original. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
@@ -44838,6 +44850,13 @@
         "draftNotice": "Al terminar se arma el desafío en su editor. Queda en borrador, con su nodo oculto, hasta que lo publiques.",
         "buildInEditor": "Armar en el editor"
       },
+      "practicalEdit": {
+        "title": "Contenido del práctico",
+        "description": "La modalidad y las tecnologías de este desafío ya están definidas. Abrí el editor para cambiar la consigna, los archivos iniciales o las pruebas.",
+        "replacementDescription": "Al guardar se crea el nuevo desafío práctico en borrador para que armes su contenido en el editor.",
+        "viewDescription": "La modalidad, las tecnologías y el contenido de este desafío práctico se administran desde su editor. En esta vista de solo lectura no se pueden modificar.",
+        "openNotice": "Al abrir el editor se guardan los cambios pendientes del desafío y el nodo, y volvés a este paso cuando termines."
+      },
       "publishRequiredTitle": "Contenido obligatorio",
       "publishRequiredBody": "El desafío se publica al agregarlo, así que necesitás el quiz configurado (o el práctico generado).",
       "practical": {
@@ -44938,7 +44957,8 @@
       "chosenTitle": "Desafío elegido",
       "chosenRules": "El curso usa sus reglas tal como están.",
       "change": "Cambiar",
-      "createNew": "Crear uno nuevo"
+      "createNew": "Crear uno nuevo",
+      "restoreLinked": "Volver al vinculado"
     },
     "missing": {
       "title": "Falta el título del desafío.",
@@ -44980,6 +45000,9 @@
     "courseStep": {
       "title": "Cuándo se habilita",
       "description": "Por defecto el alumno lo ve y puede empezarlo apenas lo publicás.",
+      "editDescription": "Definí cuándo pueden abrirlo los alumnos, si es obligatorio y sus prerrequisitos.",
+      "noNodeContextTitle": "Sin contexto de curso",
+      "noNodeContextBody": "Abriste este desafío sin un nodo de curso asociado. Las fechas de disponibilidad, obligatoriedad y prerrequisitos se consultan desde el curso.",
       "opens": "Abre",
       "opensHint": "Vacío: abre al publicarlo.",
       "closes": "Cierra (opcional)",

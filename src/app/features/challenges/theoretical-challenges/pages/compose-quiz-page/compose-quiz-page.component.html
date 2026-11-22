@@ -106,7 +106,12 @@
     }
   }
 
-  @if (!canWriteQuiz() && courseContextReady() && (!isEditing() || editLoad() === 'ready')) {
+  @if (
+    !readOnly() &&
+    !canWriteQuiz() &&
+    courseContextReady() &&
+    (!isEditing() || editLoad() === 'ready')
+  ) {
     <generic-callout tone="info" [title]="'myQuiz.readOnly.title' | t">
       <p>{{ 'myQuiz.readOnly.description' | t }}</p>
       @if (currentContentId(); as contentId) {
@@ -231,6 +236,7 @@
       <ng-template #scoreFooter>
         <app-quiz-score-footer
           [wizard]="wizard()"
+          [readOnly]="readOnly()"
           [totalCents]="totalCents()"
           [fullScore]="fullScore()"
           [withinTolerance]="sumWithinTolerance()"
@@ -296,7 +302,9 @@
                     [listLabel]="'myQuiz.composer.view.list' | t"
                     [listTitle]="'myQuiz.composer.view.listTitle' | t"
                   />
-                  <ng-container [ngTemplateOutlet]="addMenu" />
+                  @if (!readOnly()) {
+                    <ng-container [ngTemplateOutlet]="addMenu" />
+                  }
                 </div>
               }
             } @else {
@@ -360,18 +368,24 @@
                 <!-- Figma 2.8a, and in red once «Siguiente» needs a question (2.8d). -->
                 <generic-empty-state
                   class="wizard-empty"
-                  [class.is-missing]="contentMissing()"
-                  [tone]="contentMissing() ? 'error' : 'neutral'"
+                  [class.is-missing]="!readOnly() && contentMissing()"
+                  [tone]="!readOnly() && contentMissing() ? 'error' : 'neutral'"
                   [title]="'myQuiz.wizard.emptyTitle' | t"
                   [description]="
-                    (contentMissing() ? 'myQuiz.wizard.emptyMissing' : 'myQuiz.wizard.emptyHint')
-                      | t
+                    readOnly()
+                      ? ''
+                      : ((contentMissing()
+                          ? 'myQuiz.wizard.emptyMissing'
+                          : 'myQuiz.wizard.emptyHint'
+                        ) | t)
                   "
                 >
                   <generic-icon icon name="quiz" [size]="32" />
-                  <div action>
-                    <ng-container [ngTemplateOutlet]="addMenu" />
-                  </div>
+                  @if (!readOnly()) {
+                    <div action>
+                      <ng-container [ngTemplateOutlet]="addMenu" />
+                    </div>
+                  }
                 </generic-empty-state>
               } @else {
                 <generic-empty-state [title]="'myQuiz.empty.title' | t">
@@ -392,10 +406,11 @@
                     [class.is-compact]="listView() === 'cards'"
                     app-quiz-question-row
                     cdkDrag
-                    [cdkDragDisabled]="wizard()"
+                    [cdkDragDisabled]="wizard() || readOnly()"
                     [attr.data-question-position]="row.position"
                     [row]="row"
                     [menuLayout]="wizard()"
+                    [readOnly]="readOnly()"
                     [last]="row.position === selected().length"
                     (move)="moveQuestion(index, $event)"
                     [pointsOptions]="pointsLimits().get(row.key)?.options ?? []"
@@ -457,7 +472,7 @@
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [disabled]="drawLess() === null"
+                      [disabled]="readOnly() || drawLess() === null"
                       [ariaLabel]="'myQuiz.draw.fewer' | t"
                       (click)="onDrawStep(-1)"
                     >
@@ -467,7 +482,7 @@
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [disabled]="drawMore() === null"
+                      [disabled]="readOnly() || drawMore() === null"
                       [ariaLabel]="'myQuiz.draw.more' | t"
                       (click)="onDrawStep(1)"
                     >
@@ -540,7 +555,7 @@
   </generic-button>
 </ng-template>
 
-@if (wizard() && addOpen()) {
+@if (wizard() && !readOnly() && addOpen()) {
   <app-quiz-add-panel
     [tab]="addTab()"
     (tabChange)="onAddTab($event)"

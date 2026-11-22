@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Provider, signal, WritableSignal } from '@angular/core';
+import { Component, input, Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 
@@ -12,91 +12,42 @@ import {
   BreadcrumbService,
   type ParentCrumb,
 } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-
-import { JAVA_LANGUAGE } from '../../practical-challenges/data-access/language-registry';
-import {
-  provideFakeLanguageCatalog,
-  publishingOption,
-} from '../../practical-challenges/data-access/language-catalog-testing';
-import { provideFakeTechnologySelection } from '../../practical-challenges/data-access/technology-selection-testing';
-import { ChallengesService } from '../../data-access/challenges.service';
-import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
-import { Challenge, ChallengeVersion } from '../../types/challenge-response';
+import { ChallengeNodeCreatePageComponent } from '../../../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component';
 import { ChallengeCreatePageComponent } from './challenge-create-page.component';
 
 const COHORT_ID = '550e8400-e29b-41d4-a716-446655440000';
+const CHALLENGE_ID = 'challenge-123';
 const COURSE_RETURN_URL = '/courses/12/sections/34?tab=students#challenges';
 
-const CHALLENGE: Challenge = {
-  id: 'challenge-123',
-  authorId: 'author-1',
-  type: 'PRACTICAL',
-  status: 'DRAFT',
-  incomplete: false,
-  currentVersion: 1,
-  title: 'Introducción a Algoritmos',
-  description: 'Resolver ejercicios básicos',
-  difficulty: 'MEDIUM',
-  mandatory: true,
-  retries: 2,
-  approvalThreshold: 70,
-  createdAt: '2026-09-27T00:00:00Z',
-};
-
-interface ResourceStub<T> {
-  value: WritableSignal<T | undefined>;
-  isLoading: WritableSignal<boolean>;
-  error: WritableSignal<unknown>;
-  hasValue: () => boolean;
-  reload: () => boolean;
+@Component({
+  selector: 'app-challenge-node-create-page',
+  template: '<div data-testid="wizard-host"></div>',
+})
+class WizardHostStubComponent {
+  readonly readOnly = input<unknown>();
+  readonly challengeId = input<string | undefined>();
+  readonly cohortId = input<string>();
+  readonly sectionId = input<string | undefined>();
+  readonly nodeId = input<string | undefined>();
+  readonly nodeUnitId = input<string | undefined>();
+  readonly roadmapId = input<string | undefined>();
+  readonly returnUrl = input<string | undefined>();
+  readonly readOnlyUsesAi = input<boolean | undefined>();
+  readonly backLabelKey = input<string>();
 }
 
-function resourceStub<T>(value: T | undefined): ResourceStub<T> {
-  const val = signal(value);
-  return {
-    value: val,
-    isLoading: signal(false),
-    error: signal<unknown>(undefined),
-    hasValue: () => val() !== undefined,
-    reload: vi.fn(() => true),
-  };
-}
-
-class ChallengesServiceStub {
-  readonly catalog = resourceStub<Challenge>(undefined);
-  readonly versions = resourceStub<ChallengeVersion[]>([]);
-
-  getChallengeResource(): ResourceStub<Challenge> {
-    return this.catalog;
-  }
-
-  getChallengeVersionsResource(): ResourceStub<ChallengeVersion[]> {
-    return this.versions;
-  }
-
-  /** The challenge as the Engine answers it, with its single version. */
-  load(challenge: Challenge): void {
-    this.catalog.value.set(challenge);
-    this.versions.value.set([
-      { ...challenge, versionNumber: 1, changedFields: [], createdBy: challenge.authorId },
-    ]);
-  }
-}
-
-describe('ChallengeCreatePageComponent (read-only view)', () => {
+describe('ChallengeCreatePageComponent (read-only route host)', () => {
   let component: ChallengeCreatePageComponent;
   let fixture: ComponentFixture<ChallengeCreatePageComponent>;
-  let serviceStub: ChallengesServiceStub;
+  let wizard: WizardHostStubComponent;
   const navigate = vi.fn<Router['navigate']>().mockResolvedValue(true);
   const navigateByUrl = vi.fn<Router['navigateByUrl']>().mockResolvedValue(true);
 
-  /** Opens the view of a challenge with the query string of the entry link. */
   async function open(
     queryParams: Record<string, string> = {},
     extraProviders: Provider[] = [],
   ): Promise<void> {
     TestBed.resetTestingModule();
-    serviceStub = new ChallengesServiceStub();
     navigate.mockClear();
     navigateByUrl.mockClear();
     const queryParamMap = new BehaviorSubject(convertToParamMap(queryParams));
@@ -105,22 +56,13 @@ describe('ChallengeCreatePageComponent (read-only view)', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideFakeLanguageCatalog([JAVA_LANGUAGE], {
-          options: [
-            publishingOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name, [
-              'ALGORITHMS_WITH_AUTOMATIC_TESTS',
-            ]),
-          ],
-        }),
-        provideFakeAuthoringParameters(),
-        { provide: ChallengesService, useValue: serviceStub },
         { provide: Router, useValue: { navigate, navigateByUrl, events: new Subject(), url: '/' } },
         provideSpanishI18n(),
         {
           provide: ActivatedRoute,
           useValue: {
             snapshot: {
-              paramMap: convertToParamMap({ challengeId: CHALLENGE.id }),
+              paramMap: convertToParamMap({ challengeId: CHALLENGE_ID }),
               queryParamMap: queryParamMap.value,
               data: { readOnly: true },
             },
@@ -131,15 +73,16 @@ describe('ChallengeCreatePageComponent (read-only view)', () => {
       ],
     })
       .overrideComponent(ChallengeCreatePageComponent, {
-        set: { providers: [provideFakeTechnologySelection()] },
+        remove: { imports: [ChallengeNodeCreatePageComponent] },
+        add: { imports: [WizardHostStubComponent] },
       })
       .compileComponents();
     fixture = TestBed.createComponent(ChallengeCreatePageComponent);
     fixture.detectChanges();
     component = fixture.componentInstance;
+    wizard = fixture.debugElement.children[0].componentInstance as WizardHostStubComponent;
   }
 
-  /** Answers the reads the page makes on the course of the challenge. */
   function answerCohort(): void {
     const httpMock = TestBed.inject(HttpTestingController);
     for (const req of httpMock.match(r => r.url.includes('/course/course-cohorts/'))) {
@@ -155,7 +98,6 @@ describe('ChallengeCreatePageComponent (read-only view)', () => {
     }
   }
 
-  /** Captures the factory the page binds as the parent crumb. */
   function captureParentCrumb(): { factory: () => ParentCrumb } {
     const captured = { factory: (): ParentCrumb => null };
     vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
@@ -172,129 +114,56 @@ describe('ChallengeCreatePageComponent (read-only view)', () => {
 
   afterEach(() => {
     const controller = TestBed.inject(HttpTestingController);
-    // The page reads the practical challenge to learn its course; tests that do not care leave it open.
-    controller
-      .match(request => request.url.includes('/practical-challenge/challenges/'))
-      .forEach(request => request.flush({}));
     controller
       .match(request => request.url.includes('/course/course-cohorts/'))
       .forEach(request => request.flush({}));
-    controller
-      .match(request => request.url.includes('/composition-capabilities'))
-      .forEach(request => request.flush({ max_components: 3, capabilities: [] }));
     controller.verify({ ignoreCancelled: true });
   });
 
-  it('shows the challenge read-only: notice, heading, both cards and no way to save', async () => {
-    await open();
-    serviceStub.load(CHALLENGE);
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('h1')?.textContent).toContain('Ver desafío');
-    expect(root.textContent).toContain('Los datos de este desafío no se pueden modificar');
-    expect(root.querySelector('generic-callout[tone="info"]')?.hasAttribute('role')).toBe(false);
-    expect(root.querySelector('app-challenge-definition-card')).not.toBeNull();
-    expect(root.querySelector('app-challenge-rules-card')).not.toBeNull();
-    expect(root.querySelector('form')?.hidden).toBe(false);
-    expect(root.querySelector('footer.actions')).toBeNull();
-    expect(root.querySelector('[data-testid="submit-challenge"]')).toBeNull();
-    expect(root.querySelector('generic-date-field, generic-time-field')).toBeNull();
-    expect(
-      root.querySelector('app-challenge-definition-card .cardh app-field-help'),
-    ).not.toBeNull();
-    expect(root.querySelector('app-challenge-rules-card .cardh app-field-help')).not.toBeNull();
-  });
-
-  it('fills the cards with the values of the latest version', async () => {
-    await open();
-    serviceStub.load({ ...CHALLENGE, retries: 3, approvalThreshold: 80 });
-    fixture.detectChanges();
-
-    expect(component.title()).toBe(CHALLENGE.title);
-    expect(component.retries()).toBe('3');
-    expect(component.approvalThreshold()).toBe('80');
-    expect(component.type()).toBe('PRACTICAL');
-  });
-
-  it('keeps the form hidden behind a skeleton until the challenge arrived', async () => {
-    await open();
-
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('form')?.hidden).toBe(true);
-    expect(root.querySelector('generic-skeleton')).not.toBeNull();
-  });
-
-  it('says the load failed and retries every read from the button', async () => {
-    await open();
-    serviceStub.catalog.error.set(new Error('boom'));
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).toContain('No pudimos cargar');
-    root.querySelector<HTMLElement>('generic-empty-state generic-button')?.click();
-
-    expect(serviceStub.catalog.reload).toHaveBeenCalled();
-    expect(serviceStub.versions.reload).toHaveBeenCalled();
-  });
-
-  it('shows nothing of a challenge dado de baja, only that it is gone', async () => {
-    await open();
-    serviceStub.load({ ...CHALLENGE, status: 'ARCHIVED' });
-    fixture.detectChanges();
-
-    const root = fixture.nativeElement as HTMLElement;
-    expect(root.textContent).toContain('Este desafío fue dado de baja');
-    expect(root.querySelector('form')?.hidden).toBe(true);
-  });
-
-  it('goes back to the course home when the entry carried no return path', async () => {
-    await open({ origin: 'course', courseCohortId: COHORT_ID });
-    serviceStub.load(CHALLENGE);
-    fixture.detectChanges();
-
-    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.btn-cancel');
-    expect(back?.textContent).toContain('Volver al curso');
-    back?.click();
-
-    expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${COHORT_ID}/general`);
-  });
-
-  it('goes back to the return URL of the entry link', async () => {
-    await open({ origin: 'course', courseCohortId: COHORT_ID, returnUrl: COURSE_RETURN_URL });
-    serviceStub.load(CHALLENGE);
-    fixture.detectChanges();
-
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.btn-cancel')?.click();
-
-    expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
-  });
-
-  it('falls back to the courses when the entry carried nothing, and when its return URL is unsafe', async () => {
-    await open();
-    component.goBack();
-    expect(navigateByUrl).toHaveBeenLastCalledWith('/courses');
-
-    await open({ returnUrl: 'https://evil.example/login' });
-    component.goBack();
-    expect(navigateByUrl).toHaveBeenLastCalledWith('/courses');
-  });
-
-  it('opened from a roadmap node, its button names the node and goes back to it', async () => {
+  it('delegates /challenges/:challengeId/view directly to the shared wizard in readOnly mode', async () => {
     await open({
       origin: 'course',
       courseCohortId: COHORT_ID,
+      nodeId: 'node-42',
+      nodeUnitId: 'unit-7',
+      roadmapId: 'rm-3',
+      usesAi: 'false',
+      returnUrl: COURSE_RETURN_URL,
+    });
+    answerCohort();
+
+    expect(wizard.readOnly()).toBe('');
+    expect(wizard.challengeId()).toBe(CHALLENGE_ID);
+    expect(wizard.cohortId()).toBe(COHORT_ID);
+    expect(wizard.nodeId()).toBe('node-42');
+    expect(wizard.nodeUnitId()).toBe('unit-7');
+    expect(wizard.roadmapId()).toBe('rm-3');
+    expect(wizard.readOnlyUsesAi()).toBe(false);
+    expect(wizard.returnUrl()).toBe(COURSE_RETURN_URL);
+    expect(wizard.backLabelKey()).toBe('challengeForm.backToCourse');
+  });
+
+  it('names the node when opened directly from the roadmap canvas without course origin', async () => {
+    await open({
+      courseCohortId: COHORT_ID,
+      nodeId: 'node-42',
       nodeUnitId: 'unit-7',
       returnUrl: COURSE_RETURN_URL,
     });
-    serviceStub.load(CHALLENGE);
-    fixture.detectChanges();
+    answerCohort();
 
-    const back = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.btn-cancel');
-    expect(back?.textContent?.trim()).toBe('Volver al nodo');
-    back?.click();
+    expect(wizard.backLabelKey()).toBe('challengeForm.backToNode');
+  });
 
-    expect(navigateByUrl).toHaveBeenCalledWith(COURSE_RETURN_URL);
+  it('falls back safely to /courses when returnUrl is absent or unsafe, and names the course when not from a node', async () => {
+    await open({ origin: 'course', courseCohortId: COHORT_ID });
+    answerCohort();
+    expect(component.resolvedReturnUrl()).toBe(`/courses/${COHORT_ID}/general`);
+    expect(component.backButtonKey()).toBe('challengeForm.backToCourse');
+
+    await open({ returnUrl: 'https://evil.example/login' });
+    expect(component.resolvedReturnUrl()).toBe('/courses');
+    expect(component.courseCohortId()).toBe('');
   });
 
   describe('parent breadcrumb', () => {
@@ -353,54 +222,6 @@ describe('ChallengeCreatePageComponent (read-only view)', () => {
       await open();
 
       expect(crumb.factory()).toBeNull();
-    });
-  });
-
-  describe('AI of the challenge', () => {
-    it('hides the AI block when the roadmap node does not use AI', async () => {
-      await open({ origin: 'course', courseCohortId: COHORT_ID, usesAi: 'false' });
-      answerCohort();
-      serviceStub.load(CHALLENGE);
-      fixture.detectChanges();
-
-      expect(component.aiHidden()).toBe(true);
-    });
-
-    it('hides the AI block of a theoretical challenge', async () => {
-      await open({ origin: 'course', courseCohortId: COHORT_ID, usesAi: 'true' });
-      answerCohort();
-      serviceStub.load({ ...CHALLENGE, type: 'THEORETICAL' });
-      fixture.detectChanges();
-
-      expect(component.aiHidden()).toBe(true);
-    });
-
-    it('reads the course of a practical challenge when the URL carries none, never of a theoretical one', async () => {
-      await open();
-      serviceStub.load(CHALLENGE);
-      fixture.detectChanges();
-      TestBed.flushEffects();
-      await new Promise(resolve => setTimeout(resolve));
-      const httpMock = TestBed.inject(HttpTestingController);
-      httpMock
-        .match(r => r.url.includes('/practical-challenge/challenges/'))
-        .forEach(request => request.flush({ courseCohortId: COHORT_ID, type: 'ALGORITHMS' }));
-      await new Promise(resolve => setTimeout(resolve));
-      TestBed.flushEffects();
-      fixture.detectChanges();
-      expect(component.aiCohortId()).toBe(COHORT_ID);
-      answerCohort();
-
-      await open();
-      serviceStub.load({ ...CHALLENGE, type: 'THEORETICAL' });
-      fixture.detectChanges();
-      TestBed.flushEffects();
-      await new Promise(resolve => setTimeout(resolve));
-      expect(
-        TestBed.inject(HttpTestingController).match(r =>
-          r.url.includes('/practical-challenge/challenges/'),
-        ),
-      ).toHaveLength(0);
     });
   });
 });

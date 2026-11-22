@@ -44572,6 +44572,9 @@
     "courseStep": {
       "title": "Quando é liberado",
       "description": "Por padrão o aluno o vê e pode começá-lo assim que você o publica.",
+      "editDescription": "Defina quando os alunos podem abri-lo, se é obrigatório e os pré-requisitos.",
+      "noNodeContextTitle": "Sem contexto de curso",
+      "noNodeContextBody": "Você abriu este desafio sem um nó de curso associado. As datas de disponibilidade, obrigatoriedade e pré-requisitos são exibidos ao abrir a partir de um curso.",
       "opens": "Abre",
       "opensHint": "Vazio: abre ao publicar.",
       "closes": "Fecha (opcional)",
@@ -44719,13 +44722,25 @@
     },
     "reviewStep": {
       "title": "Revise e crie o desafio",
+      "editTitle": "Revise e salve as alterações",
+      "viewTitle": "Resumo do desafio",
       "hint": "Veja como fica. Com «Alterar» você volta à etapa correspondente.",
+      "viewHint": "Visualização somente leitura. Use «Ver» para percorrer cada etapa.",
+      "viewStep": "Ver",
+      "viewStepLabel": "Ver {{ step }}",
+      "noNodeContext": "Sem nó de curso vinculado",
       "publishTitle": "É publicado ao salvar",
       "publishBody": "Os alunos o veem assim que você o cria.",
       "toDraft": "Deixar como rascunho",
       "draftTitle": "Fica como rascunho",
       "draftBody": "Os alunos não vão vê-lo até que você o publique.",
       "toPublish": "Publicar ao salvar",
+      "editVisibleTitle": "Visível para os alunos",
+      "editVisibleBody": "Os alunos podem vê-lo no curso de acordo com as datas e os pré-requisitos.",
+      "toHidden": "Ocultar no curso",
+      "editHiddenTitle": "Oculto para os alunos",
+      "editHiddenBody": "O nó fica indisponível até você habilitá-lo novamente.",
+      "toVisible": "Mostrar no curso",
       "errorTitle": "Não conseguimos criar o desafio",
       "baselineWaitTitle": "Validando o desafio",
       "baselineWaitBody": "Estamos executando os testes contra o código original. Publicamos assim que terminar; costuma levar menos de um minuto e pode chegar a alguns minutos.",
@@ -44907,6 +44922,13 @@
         "draftNotice": "Ao terminar, o desafio é montado no editor. Fica como rascunho, com o nó oculto, até você publicá-lo.",
         "buildInEditor": "Montar no editor"
       },
+      "practicalEdit": {
+        "title": "Conteúdo do prático",
+        "description": "A modalidade e as tecnologias deste desafio já estão definidas. Abra o editor para alterar o enunciado, os arquivos iniciais ou os testes.",
+        "replacementDescription": "Ao salvar, o novo desafio prático é criado como rascunho para você montar o conteúdo no editor.",
+        "viewDescription": "A modalidade, as tecnologias e o conteúdo deste desafio prático são gerenciados no editor. Não é possível modificá-los nesta visualização somente leitura.",
+        "openNotice": "Ao abrir o editor, as alterações pendentes do desafio e do nó são salvas e você volta a esta etapa ao terminar."
+      },
       "publishRequiredTitle": "Conteúdo obrigatório",
       "publishRequiredBody": "O desafio é publicado ao adicioná-lo, então você precisa do quiz configurado (ou do prático gerado).",
       "practical": {
@@ -45007,7 +45029,8 @@
       "chosenTitle": "Desafio escolhido",
       "chosenRules": "O curso usa as regras dele como estão.",
       "change": "Trocar",
-      "createNew": "Criar um novo"
+      "createNew": "Criar um novo",
+      "restoreLinked": "Voltar ao vinculado"
     },
     "missing": {
       "title": "Falta o título do desafio.",

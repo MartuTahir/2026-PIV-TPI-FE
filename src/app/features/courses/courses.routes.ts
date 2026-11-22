@@ -260,7 +260,7 @@ export const COURSES_ROUTES: Routes = [
       // «Añadir a la sección → Desafío»: the challenge and its node set once, the content last.
       {
         path: 'general/sections/:sectionId/challenge/:nodeId/edit',
-        title: titleOf('challengeNodeCreate.title'),
+        title: titleOf('challengeNodeCreate.editTitle'),
         canMatch: [permissionGuard('editRoadmap')],
         canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
@@ -285,7 +285,7 @@ export const COURSES_ROUTES: Routes = [
       // The same page for a unit that exists only in its roadmap.
       {
         path: 'general/challenge/:nodeId/edit',
-        title: titleOf('challengeNodeCreate.title'),
+        title: titleOf('challengeNodeCreate.editTitle'),
         canMatch: [permissionGuard('editRoadmap')],
         canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],

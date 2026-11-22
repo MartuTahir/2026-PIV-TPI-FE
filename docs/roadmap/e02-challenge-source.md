@@ -2,7 +2,32 @@
 
 Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supplied.
 
-## Course content: one page for a new challenge (supersedes the drawer roundtrip below)
+## Shared challenge wizard (create, edit, and read-only detail)
+
+Creation, node editing, and read-only challenge detail (`/challenges/:challengeId/view`) all share
+the exact same five-step wizard (`ChallengeNodeCreatePageComponent`): **Desafío**, **Reglas**,
+**Curso**, **Contenido**, and **Revisión**, with the same stepper, cards, disclosures, quiz wizard
+layout, review layout, and footer structure.
+
+- **Editing (`/courses/:cohortId/general[/sections/:sectionId]/challenge/:nodeId/edit`)** prefills
+  all five steps, locks the linked challenge's type and practical composition, distinguishes
+  node-only rule overrides from general challenge rules inside `ChallengeRulesStepComponent`
+  without reverting to a legacy two-column layout, and saves on **Revisión** instead of creating or
+  publishing.
+- **Read-only detail (`/challenges/:challengeId/view`)** mounts `ChallengeNodeCreatePageComponent`
+  in `readOnly` mode (distinct from professor authoring permissions). Every step and disclosure is
+  directly navigable while all write controls and mutation handlers are disabled. When opened from
+  a course node, it resolves the node context; when opened without course/node context, it states
+  that explicitly on **Curso** and **Revisión** without fabricating a node, while preserving
+  archived-state handling, load retry, breadcrumbs, and safe return navigation.
+
+## Original course-content flow (historical reference)
+
+The initial creation flow below is retained for its persistence and hand-back contracts. Its
+older visual descriptions are superseded by the shared five-step wizard above: editing and
+read-only detail never skip steps, the current creation rules use disclosures, and course dates
+are entered directly rather than enabled by a separate window switch. Node rule overrides are
+also available in the wizard's node scope, not only in the original node drawer.
 
 «Añadir a la sección → Desafío» no longer opens the node drawer. It opens
 `/courses/:cohortId/general[/sections/:sectionId]/challenge/new?nodeUnitId=…&returnUrl=…`

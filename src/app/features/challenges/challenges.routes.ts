@@ -3,6 +3,7 @@ import { Params, Router, Routes, UrlTree, convertToParamMap } from '@angular/rou
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
+import { provideRoadmapEditor } from '../roadmap/embeds';
 import { readChallengeAuthoringContext } from './utils/challenge-authoring-context.util';
 import { theoreticalTrackingGuard } from './theoretical-challenges/data-access/theoretical-tracking.guard';
 
@@ -61,6 +62,7 @@ export const CHALLENGES_ROUTES: Routes = [
         canMatch: [permissionGuard('authorChallenges')],
         title: () => inject(I18nPort).t('challengeForm.viewTitle'),
         data: { readOnly: true },
+        providers: provideRoadmapEditor(),
         loadComponent: () =>
           import('./pages/challenge-create-page/challenge-create-page.component').then(
             m => m.ChallengeCreatePageComponent,

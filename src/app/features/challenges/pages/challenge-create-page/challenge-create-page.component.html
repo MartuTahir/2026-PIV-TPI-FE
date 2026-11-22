@@ -1,80 +1,12 @@
-<section class="create-page">
-  @if (!isFormInitialized()) {
-    @if (loadingFailed()) {
-      <generic-empty-state
-        role="status"
-        [title]="'teacherCatalog.errorTitle' | t"
-        [description]="'teacherCatalog.errorDescription' | t"
-      >
-        <generic-button action variant="ghost" size="sm" (click)="reloadChallenge()">
-          {{ 'teacherCatalog.retry' | t }}
-        </generic-button>
-      </generic-empty-state>
-    } @else {
-      <div class="loading-state" role="status"><generic-skeleton variant="card" /></div>
-    }
-  }
-  @if (archivedView()) {
-    <generic-empty-state
-      role="status"
-      [title]="'challengeForm.archivedTitle' | t"
-      [description]="'challengeForm.archivedDescription' | t"
-    >
-      <generic-button action variant="secondary" size="sm" (click)="goBack()">
-        {{ 'challengeForm.archivedBack' | t }}
-      </generic-button>
-    </generic-empty-state>
-  }
-  <form class="create-challenge-form" [hidden]="!isFormInitialized() || archivedView()" novalidate>
-    <generic-callout tone="info" [title]="'challengeForm.viewNoticeTitle' | t">
-      <p>{{ 'challengeForm.viewNotice' | t }}</p>
-    </generic-callout>
-    <!-- Read only there is nothing to save: the way back sits on top, as on the other screens. -->
-    <button
-      genericButton
-      variant="secondary"
-      size="sm"
-      class="btn btn-cancel back-top"
-      type="button"
-      (click)="goBack()"
-    >
-      <generic-icon name="arrow-left" [size]="14" />
-      {{ backButtonKey() | t }}
-    </button>
-    <header class="headrow">
-      <h1 id="pageTitle">{{ pageHeadingKey() | t }}</h1>
-    </header>
-    <div class="e">
-      <!-- cdkScrollable: the kit popover of the rich text preview follows (and closes with) this scroll. -->
-      <div class="main cards-grid board" cdkScrollable>
-        <app-challenge-definition-card
-          [(title)]="title"
-          [(description)]="description"
-          [(type)]="type"
-          [(difficulty)]="difficulty"
-          [practicalType]="practicalType()"
-          [(programmingLanguage)]="programmingLanguage"
-          [(frontendKind)]="frontendKind"
-          [practicalTypeOptions]="practicalTypeOptions()"
-          [disabled]="true"
-          [isTypeLocked]="true"
-          [hidePracticalFields]="true"
-          [readOnly]="true"
-        />
-        <app-challenge-rules-card
-          [(settings)]="settings"
-          [(approvalThreshold)]="approvalThreshold"
-          [(retries)]="retries"
-          [type]="type()"
-          [disabled]="true"
-          [aiPermission]="aiPermission()"
-          [aiHidden]="aiHidden()"
-          [(aiEvaluator)]="aiEvaluator"
-          [evaluatorAvailable]="evaluatorAvailable()"
-          [evaluatorReason]="evaluatorReason()"
-          (aiRetry)="retryAiPermission()"
-        />
-      </div>
-    </div>
-  </form>
-</section>
+<app-challenge-node-create-page
+  readOnly
+  [challengeId]="activeChallengeId()"
+  [cohortId]="courseCohortId()"
+  [sectionId]="authoringContext().sectionId"
+  [nodeId]="authoringContext().nodeId"
+  [nodeUnitId]="authoringContext().nodeUnitId"
+  [roadmapId]="roadmapId()"
+  [returnUrl]="resolvedReturnUrl()"
+  [readOnlyUsesAi]="authoringContext().usesAi"
+  [backLabelKey]="backButtonKey()"
+/>
