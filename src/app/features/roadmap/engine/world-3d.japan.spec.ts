@@ -67,8 +67,16 @@ describe('World3dService Japan scenery', () => {
     const positions = geometry.getAttribute('position');
     const colors = geometry.getAttribute('color');
     let index = 0;
+    let nearest = Infinity;
     for (let i = 0; i < positions.count; i++) {
-      if (Math.hypot(positions.getX(i) - 70, positions.getZ(i) + 35) < 1) index = i;
+      const distance = Math.hypot(
+        positions.getX(i) + internals.ocean!.mesh.position.x - 70,
+        positions.getZ(i) + internals.ocean!.mesh.position.z + 35,
+      );
+      if (distance < nearest) {
+        nearest = distance;
+        index = i;
+      }
     }
     const shore = new THREE.Color(JAPAN_ATMOSPHERE.sea.shore);
     expect(colors.getX(index)).toBeCloseTo(shore.r, 5);

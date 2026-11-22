@@ -49,9 +49,11 @@ import {
   CONTENT_FILE_ACCEPT,
   MAX_CONTENT_FILE_MB,
 } from '../../../courses/data-access/course-content.models';
+import type { TeacherIndexingNotice } from '../../../courses/data-access/course-content-indexing';
 import { renderHtmlPage } from '../../../courses/data-access/html-page';
 import { interactiveHtmlDocument } from '../../../courses/data-access/interactive-html';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
+import { ContentIndexingNoticeComponent } from '../content-indexing-notice/content-indexing-notice.component';
 import {
   MAX_BATCH_RESOURCES,
   ResourceBatchState,
@@ -140,6 +142,7 @@ interface ItemStatus {
     CdkDragHandle,
     CdkDragPlaceholder,
     CdkDropList,
+    ContentIndexingNoticeComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -200,6 +203,8 @@ export class ResourceWizardComponent {
   /** Edit mode: the resource as Courses holds it, with its node. Applied once, when it arrives. */
   readonly editSeed = input<ResourceEditSeed | null>(null);
   readonly allowInteractiveHtml = input(false);
+  /** Edit mode: why the AI tutor could not use the material, shown on top of the fields. */
+  readonly indexingNotice = input<TeacherIndexingNotice | null>(null);
 
   /** The wizard's output: the resources of the batch, all valid, with their common settings. */
   readonly submitted = output<readonly BatchItemSubmission[]>();

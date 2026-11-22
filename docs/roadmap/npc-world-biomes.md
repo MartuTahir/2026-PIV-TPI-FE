@@ -25,6 +25,22 @@ calls `POST /nodes/{id}/read` (HU-06), the annex panel still asks the node detai
 challenge still opens through `ChallengesService.startAttempt` →
 `/challenges/theoretical/attempts/:id` or `/challenges/practical/attempts/:id`.
 
+## Final landmark size
+
+All ten playable biomes use `final-castle-fit.ts` after their model-specific fitting.
+The final building targets **7 world units high**, with **6 units maximum width or
+depth** measured in its own axes. Scaling is uniform; the width cap takes precedence
+for broad silhouettes. The necropolis finishes at 7 units high, while the pirate
+ship finishes near 6.5 because it reaches the width cap. Their base remains seated
+on the local terrain and their entrance keeps its heading. The collider is measured
+after this final adjustment. This policy only affects the section's final building;
+challenge towers, annexes and scenery retain their existing sizes.
+
+Approach selection also rejects points whose hex center lies inside a building:
+route planning traverses those centers, so a free edge alone cannot be a valid
+destination beside an enlarged castle. This check uses the existing collision
+bounds and does not run path searches during minimap updates.
+
 ## Historical moon behavior (prototype)
 
 The following describes the prototype interaction. It is not active behavior to rely on when
@@ -156,7 +172,7 @@ Includes Torii gates, Pagoda, Train Station, Red Plum trees, stone lanterns, woo
 and Maestro Panda.
 
 - **Buildings** (`BIOME_BUILDINGS.japan`): challenge towers are Pagodas (`pagoda.glb`), the unit
-  end castle is the Japanese Train Station (`train_station.glb`, scale 0.9), and annexes use Japanese
+  end landmark is a larger Pagoda governed by the shared final-castle size policy, and annexes use Japanese
   houses and market stalls (`House_4x5.gltf`, `MarketStall_Table_Flat.gltf`, `MarketStall_Table_Tiered.gltf`).
   Torii gates are placed along paths leading to challenge doors and endpoints.
 - **Terrain and Ambience:** FX ON uses a blue sky (`JAPAN_ATMOSPHERE.sky`: `#b9dce6`),
@@ -235,7 +251,13 @@ takes `CEMETERY_DEFAULT_SCALE`).
 the walls by origin as the moon pieces do, so the engine seats it on top of the walls, measured
 from the model (`addParts`, `CEMETERY_ROOFS`). Annexes rotate between two tombs (`crypt_a`,
 `crypt_b`) and a stone altar (`altar_stone`); none of them is scattered as decor, so a chest is
-told apart from scenery. Castle, market, flag and Biblioteca keep the medieval pack.
+told apart from scenery. The final castle uses the project-supplied
+`necropolis_cementerio.glb` (see `decoration/cemetery/PROVIDED_BUILDINGS.md`),
+initially fitted to a 4.48-unit footprint by `cemetery-buildings.ts`, then normalized
+by the shared final-landmark policy above. It retains its
+spectral green emission and violet stained glass, uses the shared static-building
+cache and has a measured solid collider. The portal faces the existing approach
+path. Market, flag and Biblioteca keep their existing models.
 
 **Terrain and decor** (`world-gen.ts`): gravestones, crosses, autumn pines and rocks on free
 tiles; crypt, obelisk, fence, lamps and pumpkins on the peninsulas; a coffin and urns next to the
@@ -281,7 +303,7 @@ layout is the same as meadow's. `?biome=pirate` previews it without editing
 the section.
 
 **Assets** — `decoration/pirate/` (Quaternius _Pirate Kit_, **CC0**, with its
-`LICENSE.txt`): 71 models, **13.07 MB** in the repo; a section only downloads
+`LICENSE.txt`): the original 71 models, **13.07 MB** in the repo; a section only downloads
 the 19 placed models (**3.08 MB**). Palms and rocks on free tiles and the
 peninsulas; barrels, chests, cannons, skulls, gold and gems as decor and next
 to the market; bare mountains on the outer ring. The kit's `bird` is a flying
@@ -291,8 +313,20 @@ the procedural sky flock already covers birds. Scales in `PIRATE_SCALE`
 (0.55 / 0.61); the dock also sinks 0.14 (`PIRATE_SINK`) so the piles meet the
 shore.
 
-**Buildings** — no entry in `BIOME_BUILDINGS`: challenge towers and annexes
-keep the medieval pack, positions unchanged. The dock is placed by
+**Buildings** — `BIOME_BUILDINGS.pirate` uses three project-supplied GLBs from
+`Piratas`, documented separately in `decoration/pirate/PROVIDED_BUILDINGS.md`:
+`torre_pirata_tierra.glb` for challenges, `oficina_costera_tierra.glb` for annexes
+and readings, and `edificio_barco_jefe.glb` for the final castle. Their combined
+download is approximately **4.25 MB**, once per world cache. Static batching
+reduces their 682–900 source meshes to 5–7 per building, preserving geometry and
+materials. `pirate-buildings.ts` initially fits them to 1.92 / 2.28 / 5.76 world-unit
+footprints (annex / tower / castle); the castle then uses the shared final-landmark
+policy above. The fitter faces their doors toward the approach paths
+and seats their bases on each hex level. The existing measured colliders keep
+them solid, and content icons sit above their roofs. Node placement and ocean
+animations retain their existing behavior.
+
+The dock is placed by
 `world-gen.ts`, not by the table: on the sand/water boundary next to the
 market, pushed 0.8 toward the water and rotated to face it
 (`faceDoor(...) - π/2`). Red X marks (`red_x.glb`) are pinned to the hex

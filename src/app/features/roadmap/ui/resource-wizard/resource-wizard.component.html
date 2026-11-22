@@ -294,6 +294,9 @@
               <strong>{{ editKindLabel() }}</strong>
               · {{ 'resourceWizard.edit.locked' | t }}
             </p>
+            @if (indexingNotice(); as notice) {
+              <app-content-indexing-notice [notice]="notice" />
+            }
           }
 
           <div class="fields">

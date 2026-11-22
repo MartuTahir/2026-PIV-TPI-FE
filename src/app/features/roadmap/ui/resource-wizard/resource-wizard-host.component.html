@@ -35,6 +35,7 @@
       [mode]="edit() ? 'edit' : 'add'"
       [editSeed]="editSeed()"
       [allowInteractiveHtml]="allowInteractiveHtml()"
+      [indexingNotice]="edit()?.indexingNotice ?? null"
       (submitted)="onSubmitted($event)"
       (cancelled)="requestClose()"
       (deleteRequested)="deleteRequested.emit()"
