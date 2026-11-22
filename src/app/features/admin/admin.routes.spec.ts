@@ -19,6 +19,7 @@ import {
   SUB_SCREENS,
   matchScreen,
 } from '../../core/layout/navigation/backoffice-catalog';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { AUTHENTICATED_SHELL_ROUTE } from '../../core/routing/authenticated-shell.routes';
 import { Role } from '../../core/models/auth.model';
 import { Capability } from '../../core/services/permissions.service';
@@ -738,6 +739,13 @@ describe('admin route guards (05-N3)', () => {
     it(`gives "${path}" the platform's calibration scope`, () => {
       const providers = (findAnyRoute(path).providers ?? []).flat(2) as { provide?: unknown }[];
       expect(providers.some(provider => provider?.provide === CALIBRATION_SCOPE)).toBe(true);
+    });
+  }
+
+  // The review and the run of a calibration hold pending edits: leaving them asks first.
+  for (const path of ['llm/golden-set/review/:rubricId', 'llm/golden-set/runs/:runId']) {
+    it(`holds back leaving "${path}" with the unsaved-changes guard`, () => {
+      expect(findAnyRoute(path).canDeactivate).toContain(unsavedChangesGuard);
     });
   }
 

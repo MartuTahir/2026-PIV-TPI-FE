@@ -175,6 +175,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/golden-set/review/:rubricId',
         canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
         providers: [platformCalibrationScope()],
         data: { scope: 'platform' },
         loadComponent: () =>
@@ -195,6 +196,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/golden-set/runs/:runId',
         canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
         providers: [platformCalibrationScope()],
         data: { scope: 'platform' },
         loadComponent: () =>
