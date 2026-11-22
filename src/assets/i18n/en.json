@@ -42444,11 +42444,6 @@
     "reasonList": "{{ first }} (and {{ n }} more reasons)"
   },
   "graphEditor": {
-    "visibility": {
-      "title": "Relations for the student",
-      "hide": "Hide",
-      "requiresNote": "Hiding \"requires\" only changes the drawing, not the unlock."
-    },
     "batch": {
       "start": "Connect multiple sources",
       "close": "Close connect prerequisites",
