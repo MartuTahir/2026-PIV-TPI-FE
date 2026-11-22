@@ -274,6 +274,11 @@ export class NotificationsPageComponent implements LeaveConfirmable {
     this.applyFilters(EMPTY_NOTIFICATION_FILTERS);
   }
 
+  /** Marks every notice as read. */
+  markAllRead(): void {
+    this.service.markAllAsRead();
+  }
+
   /** Moves to another page and takes focus back to the top of the list. */
   setPage(page: number): void {
     void this.router.navigate([], {
