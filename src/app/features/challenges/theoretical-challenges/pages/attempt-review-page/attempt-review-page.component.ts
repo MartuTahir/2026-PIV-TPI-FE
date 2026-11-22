@@ -30,6 +30,7 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
+import { marksKey } from '../../ui/theory-question-answer/theory-question-answer.models';
 import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
 import { StudentAppeal } from '../../data-access/appeal.models';
 import { StudentAppealService } from '../../data-access/student-appeal.service';
@@ -178,13 +179,6 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     text: 'theoretical.attempt.result.rejectedText',
   },
 };
-
-/** The types the answer component marks with the key once the review reveals it. */
-const KEY_MARKED_TYPES: ReadonlySet<string> = new Set([
-  'MULTIPLE_CHOICE',
-  'TRUE_FALSE',
-  'CALCULATED_MULTIPLE_CHOICE',
-]);
 
 /**
  * "Ver mis respuestas" (HU74): after submitting, what the student answered in each question,
@@ -660,7 +654,7 @@ export class AttemptReviewPageComponent {
    * @returns the key, or undefined
    */
   revealOf(question: ReviewQuestion): unknown {
-    return KEY_MARKED_TYPES.has(question.type) ? question.answerKey : undefined;
+    return marksKey(question.type) ? question.answerKey : undefined;
   }
 
   /**
