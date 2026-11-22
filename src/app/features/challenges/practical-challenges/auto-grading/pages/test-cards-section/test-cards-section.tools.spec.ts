@@ -597,6 +597,25 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(store.cards()[1].uid).toBe(target.uid);
     });
 
+    it('sets typeId to methods when updating an existing class test', () => {
+      store.addCard('class', 'Clase completa');
+      const target = store.cards()[0];
+      expect(target.typeId).toBe('class');
+
+      component.onImported([
+        row({
+          name: 'Clase actualizada a metodos',
+          existingCardUid: target.uid,
+          existingCardName: target.name,
+          className: 'ej.SumaTest',
+          methods: ['suma'],
+          points: 50,
+        }),
+      ]);
+
+      expect(store.cards()[0].typeId).toBe('methods');
+    });
+
     it('can be undone as one step', () => {
       seed(2);
       const before = JSON.stringify(store.cards());

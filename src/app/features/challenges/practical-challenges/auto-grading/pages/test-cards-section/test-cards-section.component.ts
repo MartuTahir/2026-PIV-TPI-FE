@@ -714,6 +714,7 @@ export class TestCardsSectionComponent {
       updates.map(row => ({
         uid: row.existingCardUid!,
         patch: {
+          typeId: METHODS_CARD_TYPE,
           name: row.name,
           className: row.className,
           methods: [...row.methods],
