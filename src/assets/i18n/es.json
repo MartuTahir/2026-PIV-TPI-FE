@@ -42322,8 +42322,6 @@
     },
     "dialogs": {
       "biome": "Cambiar bioma de la sección",
-      "rename": "Renombrar sección",
-      "newZone": "Crear subsección",
       "moveNode": "Mover nodo"
     },
     "sectionActions": {
@@ -42342,8 +42340,7 @@
       "failed": "No se pudo guardar el cambio de sección.",
       "confirmDelete": "¿Eliminar esta sección y sus subsecciones?",
       "new": "Nueva sección",
-      "created": "Sección «{{ name }}» creada y seleccionada.",
-      "createdPending": "Sección creada en el curso. Aparece en el mapa cuando el roadmap termine de sincronizar."
+      "created": "Sección «{{ name }}» creada y seleccionada."
     },
     "mobile": {
       "new": "Nuevo",
@@ -42380,8 +42377,6 @@
     },
     "save": {
       "sectionTooDeep": "La sección ya alcanzó el nivel máximo de cinco. Elegí una sección menos profunda.",
-      "sectionPartial": "La sección se creó, pero el requisito no se guardó: {{ reason }}",
-      "nodePartial": "El nodo se creó, pero el requisito no se guardó: {{ reason }}",
       "unsaved": "Guardá o descartá los cambios de la regla antes de agregar un requisito.",
       "refreshFailed": "El servidor aceptó el cambio, pero no pudimos actualizar el mapa. Reintentá la lectura.",
       "saving": "Guardando el requisito…",
@@ -42814,10 +42809,7 @@
       "noLinkedSection": "Esta sección no está vinculada a Courses; elegí un material existente.",
       "uploadFailed": "No se pudo subir el contenido. Revisá los datos y volvé a intentar.",
       "newZone": "+ Subsección",
-      "newZoneOf": "Nueva zona de {{ name }}",
-      "zoneName": "Nombre de la zona",
-      "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
-      "createZone": "Crear zona"
+      "newZoneOf": "Nueva zona de {{ name }}"
     },
     "ownership": {
       "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",

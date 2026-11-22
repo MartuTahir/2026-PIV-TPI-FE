@@ -41344,8 +41344,7 @@
       "failed": "Não foi possível salvar a alteração da seção.",
       "confirmDelete": "Excluir esta seção e suas subseções?",
       "new": "Nova seção",
-      "created": "Seção “{{ name }}” criada e selecionada.",
-      "createdPending": "Seção criada no curso. Ela aparece no mapa quando o roadmap terminar de sincronizar."
+      "created": "Seção “{{ name }}” criada e selecionada."
     },
     "mobile": {
       "new": "Novo",
@@ -41382,8 +41381,6 @@
     },
     "save": {
       "sectionTooDeep": "A seção atingiu a profundidade máxima de cinco níveis. Escolha uma seção menos profunda.",
-      "sectionPartial": "A seção foi criada, mas o requisito não foi salvo: {{ reason }}",
-      "nodePartial": "O nó foi criado, mas o requisito não foi salvo: {{ reason }}",
       "unsaved": "Salve ou descarte as alterações da regra antes de adicionar um requisito.",
       "refreshFailed": "O servidor aceitou a alteração, mas não foi possível atualizar o mapa. Tente ler novamente.",
       "saving": "Salvando o requisito…",
@@ -41816,10 +41813,7 @@
       "noLinkedSection": "Esta seção não está vinculada a Courses; selecione um material existente.",
       "uploadFailed": "Não foi possível enviar o conteúdo. Confira os dados e tente novamente.",
       "newZone": "+ Subseção",
-      "newZoneOf": "Nova zona de {{ name }}",
-      "zoneName": "Nome da zona",
-      "zoneNameHint": "Entre {{ min }} e {{ max }} caracteres",
-      "createZone": "Criar zona"
+      "newZoneOf": "Nova zona de {{ name }}"
     },
     "ownership": {
       "zoneInCourses": "Esta subseção vem de Geral: o nome dela é editado e excluído lá.",
@@ -41874,9 +41868,7 @@
     },
     "dialogs": {
       "biome": "Alterar bioma da seção",
-      "moveNode": "Mover nó",
-      "newZone": "Criar subseção",
-      "rename": "Renomear seção"
+      "moveNode": "Mover nó"
     }
   },
   "organization": {
