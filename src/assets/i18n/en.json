@@ -2725,7 +2725,9 @@
         "description": "Compare this attempt with the submissions of other students of the same challenge and course."
       },
       "origin": {
-        "tab": "Origin and process"
+        "tab": "Origin and process",
+        "title": "Origin and process",
+        "description": "The whole attempt in figures: where the code came from, how the AI was used and what it spent. Each step is in Explore process."
       }
     },
     "help": {
@@ -3940,8 +3942,6 @@
       "chronological": "Chronological order",
       "turn": {
         "subject": "Agent turn",
-        "expand": "Show the {{ count }} events of the turn",
-        "collapse": "Hide the events of the turn",
         "stepsOne": "{{ count }} step",
         "stepsMany": "{{ count }} steps",
         "toolsOne": "{{ count }} tool",
@@ -3967,7 +3967,9 @@
         "addMark": "Add a mark",
         "close": "Close the evidence panel",
         "unavailable": "This record keeps no content to show. Its type, time and source are enough to place it in the sequence.",
-        "openHint": "The content of this event loads only when you ask for it."
+        "openHint": "The content of this event loads only when you ask for it.",
+        "back": "Back",
+        "backTo": "Back to {{ subject }}"
       },
       "signalsNote": "Signals guide the review; they do not prove misconduct.",
       "timeZone": "Local time · {{ zone }}",
@@ -3977,16 +3979,15 @@
         "shown": "The {{ count }} system events are shown; they are not student actions."
       },
       "subfilters": {
-        "label": "Filter within the category",
+        "within": "Within {{ category }}",
+        "aiGrouped": "With no filter, each turn is one row holding the whole conversation.",
+        "aiUngrouped": "Each event on its own, not grouped by turn.",
         "fileChanges": "Changes",
         "fileSnapshots": "File copies",
         "aiRequests": "Requests",
         "aiResponses": "Responses",
-        "aiTools": "Tools",
-        "agentEdits": "Agent edits",
         "aiTurns": "End of turn",
         "aiBlocked": "Rejections and blocks",
-        "aiSettings": "AI settings",
         "terminalCommands": "Commands",
         "terminalOutput": "Output",
         "terminalRuns": "Runs",
@@ -4377,9 +4378,7 @@
             "heartbeat": "A sign of life from the student's computer, not student activity.",
             "aiSettings": "Only the fact that the setting changed is recorded, not its value. Values are kept as fingerprints only.",
             "gitFetch": "The record only says the student ran a fetch; it keeps no further detail."
-          },
-          "viewTurn": "View the turn conversation",
-          "hideTurn": "Hide the conversation"
+          }
         }
       },
       "values": {
@@ -4457,6 +4456,10 @@
       },
       "flagged": {
         "title": "Why this event was flagged"
+      },
+      "turnRequest": {
+        "title": "Request data",
+        "summary": "What the request event recorded: mode, context and identifiers."
       }
     },
     "attempts": {
@@ -4596,12 +4599,6 @@
             "help": "Text an AI agent edit added, accepted by the student. Nobody typed or pasted it."
           }
         },
-        "columns": {
-          "origin": "How it appeared",
-          "meaning": "What it means",
-          "chars": "Characters",
-          "percent": "Share"
-        },
         "caption": "How the code of the attempt appeared, by estimated origin",
         "level": {
           "warning": {
@@ -4618,14 +4615,12 @@
         "title": "How the code was built up",
         "note": "It shows how much code the student added over time, not counting the code the challenge started with, and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
         "noActivity": "No activity recorded",
-        "chartDescription": "Lines of code added over time, not counting the starter code, with pastes marked by vertical lines and absences from the app shaded.",
-        "legend": "Pink bubble: a paste or a block inserted at once; the bigger, the more lines it brought. Shaded band: the app was not in the foreground. Both are listed below. Click a bubble or a paste in the list to go to that event. The horizontal axis follows the order of the changes, not the clock: a long pause takes no room and a block that arrives at once is a steep climb.",
+        "chartDescription": "Lines of code added over time, not counting the starter code, with pastes marked as bubbles.",
+        "legend": "Pink bubble: a paste or a block inserted at once; the bigger, the more lines it brought. They are listed below. Click a bubble or a paste in the list to go to that event. The horizontal axis follows the order of the changes, not the clock: a long pause takes no room and a block that arrives at once is a steep climb.",
         "lines": "Lines added",
         "paste": "Paste",
         "insertion": "Inserted block",
-        "absence": "Away from the app",
         "summary": "Away from the app in total: {{ away }} over {{ absences }} departures. Pastes or inserted blocks: {{ insertions }}.",
-        "absencesTitle": "Departures from the app",
         "insertionsTitle": "Pastes and inserted blocks",
         "duration": "{{ minutes }} min {{ seconds }} s",
         "absenceLine": "{{ time }}: {{ duration }} away from the app",
@@ -4640,12 +4635,10 @@
         },
         "columns": {
           "when": "When",
-          "duration": "Away from the app",
           "kind": "Type",
           "file": "File",
           "lines": "Lines"
         },
-        "stillAway": "{{ duration }}, up to the last event read",
         "kindPaste": "Paste",
         "kindInsertion": "Inserted block"
       },
@@ -4675,16 +4668,7 @@
         "tokens": "Tokens",
         "tokensHint": "In {{ prompt }} · Out {{ completion }}",
         "budgetTurns": "Turns used / allowed",
-        "budgetSteps": "Steps used",
         "budgetOf": "/ {{ max }}"
-      },
-      "indicators": {
-        "asksSolution": "Requests for the solution",
-        "reAsks": "Repeated questions",
-        "followedByEdit": "Requests followed by an edit",
-        "followedByRun": "Requests followed by a run",
-        "withoutActivity": "Requests with no activity after",
-        "finalSimilarity": "Similarity of the final code to the AI output"
       },
       "bar": {
         "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
@@ -4692,8 +4676,6 @@
       "origin": {
         "title": "Origin of the lines of the final code",
         "lines": "{{ lines }} lines ({{ percent }} %)",
-        "linesCount": "{{ lines }} lines",
-        "note": "This is an estimate by time of appearance: it says how each line appeared, not who wrote it.",
         "keys": {
           "human": "Written by hand",
           "agentApplied": "Applied by the agent",
@@ -4704,7 +4686,6 @@
       },
       "turns": {
         "title": "Agent turns",
-        "item": "Turn at {{ time }} · {{ steps }} steps",
         "reasons": {
           "end": "finished",
           "cap": "hit the cap",
@@ -4770,36 +4751,12 @@
       "footer": {
         "steps": "{{ count }} steps",
         "duration": "{{ value }} s",
-        "tokens": "{{ count }} tokens"
+        "tokens": "{{ count }} tokens ({{ prompt }} in, {{ completion }} out)"
       }
     },
     "aiProfile": {
-      "title": "AI usage profile",
       "note": "Describes how the assistant was used. It supports the review: it does not grade or change the grade.",
       "loadError": "The AI usage profile could not be loaded.",
-      "patterns": {
-        "title": "Usage patterns",
-        "turnsOf": "Turns behind \"{{ pattern }}\"",
-        "noTurns": "This pattern has no associated turns.",
-        "turnFallback": "Turn {{ id }}",
-        "codes": {
-          "FULL_DELEGATION": "Full delegation",
-          "ITERATIVE_BUILDING": "Iterative building",
-          "PLAN_FIRST": "Plan first",
-          "CONCEPTUAL_CONSULTATION": "Conceptual consultation",
-          "TRIAL_AND_ERROR": "Trial and error",
-          "LIMIT_PUSHING": "Limit pushing"
-        },
-        "explanations": {
-          "FULL_DELEGATION": "Asked the AI to solve the assignment and kept what it returned.",
-          "ITERATIVE_BUILDING": "Built the solution in rounds: asked, tried it alone and asked again.",
-          "PLAN_FIRST": "Laid out a step-by-step plan before asking for help and used it to guide the requests.",
-          "CONCEPTUAL_CONSULTATION": "Used the AI to understand concepts and wrote the code alone.",
-          "TRIAL_AND_ERROR": "Tried and fixed many times, leaning on the AI to get past errors.",
-          "LIMIT_PUSHING": "Kept sending requests that the AI policy or filter stopped."
-        },
-        "turnQuestion": "“{{ question }}”"
-      },
       "feedback": {
         "strengths": "Strengths",
         "improvements": "To improve",
@@ -4823,47 +4780,6 @@
           "NO_AI_USED": "Did not use the assistant in this attempt."
         }
       },
-      "groups": {
-        "beforeAsking": {
-          "title": "Before asking",
-          "priorActivity": "Turns with prior own activity"
-        },
-        "quality": {
-          "title": "Request quality",
-          "avgChars": "Average length (characters)",
-          "withError": "With error or trace",
-          "withCodeReference": "With code reference",
-          "withContext": "With attached context",
-          "planLike": "Plan-like requests"
-        },
-        "iteration": {
-          "title": "Iteration",
-          "cycles": "Answer, own work, new request cycles",
-          "reAsks": "Re-asks",
-          "withoutFollowup": "Answers without follow-up"
-        },
-        "ownership": {
-          "title": "Ownership",
-          "similarity": "Similarity of the final code to what the AI said",
-          "editedAfter": "Changes edited after being applied"
-        },
-        "verification": {
-          "title": "Verification",
-          "followedByRun": "AI changes followed by an own run",
-          "testsImproved": "Times the tests improved after editing"
-        },
-        "limits": {
-          "title": "Limits",
-          "policyDenials": "Requests denied by the policy",
-          "solutionRequests": "Solution requests",
-          "guardActions": "Answers trimmed by the filter"
-        }
-      },
-      "verdict": {
-        "kicker": "Main pattern",
-        "showTurns": "Show turns",
-        "strengthLabel": "Strength of \"{{ pattern }}\": {{ percent }} %"
-      },
       "metrics": {
         "title": "Key metrics",
         "states": {
@@ -4874,21 +4790,21 @@
         },
         "ownCode": {
           "label": "Own code",
-          "hint": "of the lines with a known origin"
+          "hint": "of known origin"
         },
         "verified": {
           "label": "AI changes verified",
-          "hint": "followed by a run of their own"
+          "hint": "with an own run"
         },
         "solution": {
           "label": "Solution requests",
           "value": "{{ count }} of {{ total }}",
-          "hint": "requests asked for the full solution"
+          "hint": "asked for the solution"
         },
         "tried": {
           "label": "Tried before asking",
           "value": "{{ minutes }} min",
-          "hint": "{{ edits }} own edits and {{ runs }} own runs"
+          "hint": "{{ edits }} edits · {{ runs }} runs"
         }
       },
       "breakdown": {
@@ -4908,10 +4824,6 @@
           "rejected": "Rejected",
           "reverted": "Reverted"
         }
-      },
-      "detail": {
-        "title": "Show detail",
-        "empty": "No data"
       }
     }
   },

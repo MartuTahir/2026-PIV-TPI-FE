@@ -2725,7 +2725,9 @@
         "description": "Compare esta tentativa com as entregas de outros alunos do mesmo desafio e turma."
       },
       "origin": {
-        "tab": "Origem e processo"
+        "tab": "Origem e processo",
+        "title": "Origem e processo",
+        "description": "A tentativa inteira em números: de onde veio o código, como a IA foi usada e quanto gastou. Cada passo está em Explorar processo."
       }
     },
     "help": {
@@ -3940,8 +3942,6 @@
       "chronological": "Ordem cronológica",
       "turn": {
         "subject": "Turno do agente",
-        "expand": "Mostrar os {{ count }} eventos do turno",
-        "collapse": "Ocultar os eventos do turno",
         "stepsOne": "{{ count }} passo",
         "stepsMany": "{{ count }} passos",
         "toolsOne": "{{ count }} ferramenta",
@@ -3967,7 +3967,9 @@
         "addMark": "Adicionar marca",
         "close": "Fechar o painel de evidências",
         "unavailable": "Este registro não guarda conteúdo para exibir. Seu tipo, sua hora e sua origem bastam para situá-lo na sequência.",
-        "openHint": "O conteúdo deste evento é carregado somente quando você o solicita."
+        "openHint": "O conteúdo deste evento é carregado somente quando você o solicita.",
+        "back": "Voltar",
+        "backTo": "Voltar para {{ subject }}"
       },
       "signalsNote": "Os sinais orientam a revisão; não provam uma conduta indevida.",
       "timeZone": "Hora local · {{ zone }}",
@@ -3977,16 +3979,15 @@
         "shown": "Os {{ count }} eventos do sistema são mostrados; não são ações do aluno."
       },
       "subfilters": {
-        "label": "Filtrar dentro da categoria",
+        "within": "Dentro de {{ category }}",
+        "aiGrouped": "Sem filtro, cada turno é uma única linha com toda a conversa.",
+        "aiUngrouped": "Cada evento separado, sem agrupar por turno.",
         "fileChanges": "Alterações",
         "fileSnapshots": "Cópias de arquivos",
         "aiRequests": "Pedidos",
         "aiResponses": "Respostas",
-        "aiTools": "Ferramentas",
-        "agentEdits": "Edições do agente",
         "aiTurns": "Fim de turno",
         "aiBlocked": "Rejeições e bloqueios",
-        "aiSettings": "Ajustes de IA",
         "terminalCommands": "Comandos",
         "terminalOutput": "Saída",
         "terminalRuns": "Execuções",
@@ -4377,9 +4378,7 @@
             "heartbeat": "É um sinal de vida do equipamento do aluno, não é atividade do aluno.",
             "aiSettings": "Registra-se que o ajuste mudou, não o seu valor. Os valores são guardados apenas como impressões digitais.",
             "gitFetch": "O registro só indica que o aluno fez um fetch; não guarda mais detalhes."
-          },
-          "viewTurn": "Ver a conversa do turno",
-          "hideTurn": "Ocultar a conversa"
+          }
         }
       },
       "values": {
@@ -4457,6 +4456,10 @@
       },
       "flagged": {
         "title": "Por que este evento foi marcado"
+      },
+      "turnRequest": {
+        "title": "Dados do pedido",
+        "summary": "O que o evento do pedido registrou: modo, contexto e identificadores."
       }
     },
     "attempts": {
@@ -4596,12 +4599,6 @@
             "help": "Texto que uma edição do agente de IA adicionou e que o estudante aceitou. Ninguém digitou nem colou."
           }
         },
-        "columns": {
-          "origin": "Como apareceu",
-          "meaning": "O que significa",
-          "chars": "Caracteres",
-          "percent": "Percentual"
-        },
         "caption": "Como o código da tentativa apareceu, por origem estimada",
         "level": {
           "warning": {
@@ -4618,14 +4615,12 @@
         "title": "Como o código foi sendo montado",
         "note": "Mostra quanto código o aluno adicionou ao longo do tempo, sem contar o código inicial do desafio, e quando o app não estava em primeiro plano. Descreve tempos: sair do app ou colar texto não prova que algo esteja errado.",
         "noActivity": "Sem atividade registrada",
-        "chartDescription": "Linhas de código adicionadas ao longo do tempo, sem contar o código inicial, com as colagens marcadas por linhas verticais e as ausências do app sombreadas.",
-        "legend": "Bolha rosa: colagem ou bloco inserido de uma vez; quanto maior, mais linhas trouxe. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo. Clique em uma bolha ou em uma colagem da lista para ir a esse evento. O eixo horizontal segue a ordem das mudanças e não o relógio: uma pausa longa não ocupa espaço e um bloco que chega de uma vez é uma subida íngreme.",
+        "chartDescription": "Linhas de código adicionadas ao longo do tempo, sem contar o código inicial, com as colagens marcadas como bolhas.",
+        "legend": "Bolha rosa: colagem ou bloco inserido de uma vez; quanto maior, mais linhas trouxe. São listados abaixo. Clique em uma bolha ou em uma colagem da lista para ir a esse evento. O eixo horizontal segue a ordem das mudanças e não o relógio: uma pausa longa não ocupa espaço e um bloco que chega de uma vez é uma subida íngreme.",
         "lines": "Linhas adicionadas",
         "paste": "Colagem",
         "insertion": "Bloco inserido",
-        "absence": "Fora do app",
         "summary": "Fora do app no total: {{ away }} em {{ absences }} saídas. Colagens ou blocos inseridos: {{ insertions }}.",
-        "absencesTitle": "Saídas do app",
         "insertionsTitle": "Colagens e blocos inseridos",
         "duration": "{{ minutes }} min {{ seconds }} s",
         "absenceLine": "{{ time }}: {{ duration }} fora do app",
@@ -4640,12 +4635,10 @@
         },
         "columns": {
           "when": "Quando",
-          "duration": "Fora do app",
           "kind": "Tipo",
           "file": "Arquivo",
           "lines": "Linhas"
         },
-        "stillAway": "{{ duration }}, até o último evento lido",
         "kindPaste": "Colagem",
         "kindInsertion": "Bloco inserido"
       },
@@ -4675,16 +4668,7 @@
         "tokens": "Tokens",
         "tokensHint": "Entrada {{ prompt }} · Saída {{ completion }}",
         "budgetTurns": "Turnos usados / permitidos",
-        "budgetSteps": "Passos usados",
         "budgetOf": "/ {{ max }}"
-      },
-      "indicators": {
-        "asksSolution": "Pedidos da solução",
-        "reAsks": "Perguntas repetidas",
-        "followedByEdit": "Pedidos seguidos de uma edição",
-        "followedByRun": "Pedidos seguidos de uma execução",
-        "withoutActivity": "Pedidos sem atividade depois",
-        "finalSimilarity": "Semelhança do código final com o que a IA disse"
       },
       "bar": {
         "tip": "{{ label }}: {{ value }} ({{ percent }} %)"
@@ -4692,8 +4676,6 @@
       "origin": {
         "title": "Origem das linhas do código final",
         "lines": "{{ lines }} linhas ({{ percent }} %)",
-        "linesCount": "{{ lines }} linhas",
-        "note": "É uma estimativa pelo momento de aparição: diz como cada linha apareceu, não quem a escreveu.",
         "keys": {
           "human": "Escritas à mão",
           "agentApplied": "Aplicadas pelo agente",
@@ -4704,7 +4686,6 @@
       },
       "turns": {
         "title": "Turnos do agente",
-        "item": "Turno de {{ time }} · {{ steps }} passos",
         "reasons": {
           "end": "terminou",
           "cap": "atingiu o limite",
@@ -4770,36 +4751,12 @@
       "footer": {
         "steps": "{{ count }} passos",
         "duration": "{{ value }} s",
-        "tokens": "{{ count }} tokens"
+        "tokens": "{{ count }} tokens (entrada {{ prompt }}, saída {{ completion }})"
       }
     },
     "aiProfile": {
-      "title": "Perfil de uso da IA",
       "note": "Descreve como o assistente foi usado. É uma leitura de apoio à revisão: não avalia nem altera a nota.",
       "loadError": "Não foi possível carregar o perfil de uso da IA.",
-      "patterns": {
-        "title": "Padrões de uso",
-        "turnsOf": "Turnos que justificam \"{{ pattern }}\"",
-        "noTurns": "Este padrão não tem turnos associados.",
-        "turnFallback": "Turno {{ id }}",
-        "codes": {
-          "FULL_DELEGATION": "Delegação total",
-          "ITERATIVE_BUILDING": "Construção iterativa",
-          "PLAN_FIRST": "Plano primeiro",
-          "CONCEPTUAL_CONSULTATION": "Consulta conceitual",
-          "TRIAL_AND_ERROR": "Tentativa e erro",
-          "LIMIT_PUSHING": "Teste de limites"
-        },
-        "explanations": {
-          "FULL_DELEGATION": "Pediu à IA que resolvesse a atividade e ficou com o que ela devolveu.",
-          "ITERATIVE_BUILDING": "Foi montando a solução em rodadas: pedia, testava por conta própria e pedia de novo.",
-          "PLAN_FIRST": "Propôs um plano passo a passo antes de pedir ajuda e o usou para guiar os pedidos.",
-          "CONCEPTUAL_CONSULTATION": "Usou a IA para entender conceitos e escreveu o código por conta própria.",
-          "TRIAL_AND_ERROR": "Testou e corrigiu muitas vezes, apoiando-se na IA para superar erros.",
-          "LIMIT_PUSHING": "Insistiu em pedidos que a política ou o filtro da IA bloquearam."
-        },
-        "turnQuestion": "“{{ question }}”"
-      },
       "feedback": {
         "strengths": "Pontos fortes",
         "improvements": "A melhorar",
@@ -4823,47 +4780,6 @@
           "NO_AI_USED": "Não usou o assistente nesta tentativa."
         }
       },
-      "groups": {
-        "beforeAsking": {
-          "title": "Antes de perguntar",
-          "priorActivity": "Turnos com atividade própria prévia"
-        },
-        "quality": {
-          "title": "Qualidade do pedido",
-          "avgChars": "Tamanho médio (caracteres)",
-          "withError": "Com erro ou traço",
-          "withCodeReference": "Com referência ao código",
-          "withContext": "Com contexto anexado",
-          "planLike": "Pedidos em forma de plano"
-        },
-        "iteration": {
-          "title": "Iteração",
-          "cycles": "Ciclos resposta, trabalho próprio, novo pedido",
-          "reAsks": "Repetições de pergunta",
-          "withoutFollowup": "Respostas sem acompanhamento"
-        },
-        "ownership": {
-          "title": "Apropriação",
-          "similarity": "Semelhança do código final com o que a IA disse",
-          "editedAfter": "Mudanças editadas depois de aplicadas"
-        },
-        "verification": {
-          "title": "Verificação",
-          "followedByRun": "Mudanças da IA seguidas de uma execução própria",
-          "testsImproved": "Vezes em que os testes melhoraram após editar"
-        },
-        "limits": {
-          "title": "Limites",
-          "policyDenials": "Pedidos negados pela política",
-          "solutionRequests": "Pedidos da solução",
-          "guardActions": "Respostas cortadas pelo filtro"
-        }
-      },
-      "verdict": {
-        "kicker": "Padrão principal",
-        "showTurns": "Ver turnos",
-        "strengthLabel": "Intensidade de «{{ pattern }}»: {{ percent }} %"
-      },
       "metrics": {
         "title": "Indicadores-chave",
         "states": {
@@ -4874,21 +4790,21 @@
         },
         "ownCode": {
           "label": "Código próprio",
-          "hint": "das linhas com origem conhecida"
+          "hint": "da origem conhecida"
         },
         "verified": {
           "label": "Mudanças da IA verificadas",
-          "hint": "seguidas de uma execução própria"
+          "hint": "com execução própria"
         },
         "solution": {
           "label": "Pedidos da solução",
           "value": "{{ count }} de {{ total }}",
-          "hint": "pedidos buscavam a solução completa"
+          "hint": "pediam a solução"
         },
         "tried": {
           "label": "Tentou antes de perguntar",
           "value": "{{ minutes }} min",
-          "hint": "{{ edits }} edições e {{ runs }} execuções próprias"
+          "hint": "{{ edits }} edições · {{ runs }} execuções"
         }
       },
       "breakdown": {
@@ -4908,10 +4824,6 @@
           "rejected": "Rejeitadas",
           "reverted": "Revertidas"
         }
-      },
-      "detail": {
-        "title": "Ver detalhe",
-        "empty": "Sem dados"
       }
     }
   },

@@ -9,7 +9,11 @@ import { DECORATIVE_ICON_NAMES, GenericIcon } from '@2026-p4-fe/ui';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { EvidenceGap, TimelineItem } from '../../evidence-panel.models';
-import { EvidenceTimelineComponent, TIMELINE_TYPE_FILTERS } from './evidence-timeline.component';
+import {
+  EvidenceTimelineComponent,
+  type EvidenceReference,
+  TIMELINE_TYPE_FILTERS,
+} from './evidence-timeline.component';
 
 /** One timeline item, minimal but complete. */
 const item = (overrides: Partial<TimelineItem> = {}): TimelineItem => ({
@@ -232,13 +236,9 @@ describe('EvidenceTimelineComponent', () => {
       await renderRows(5);
 
       expect(component.rows().length).toBe(1);
-      const toggle = (fixture.nativeElement as HTMLElement).querySelector('.timeline__turn-toggle');
-      expect(toggle?.getAttribute('aria-label')).toBe('Mostrar los 4 eventos del turno');
-
-      component.toggleTurn('turn-1');
-      fixture.detectChanges();
-
-      expect(component.rows().length).toBe(5);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.timeline__turn-toggle'),
+      ).toBeNull();
     });
 
     it('keeps the requests without a turn flat and still folds a turn whose question is not loaded', () => {
@@ -1066,6 +1066,76 @@ describe('EvidenceTimelineComponent', () => {
     expect(text()).toContain('Ver detalle');
   });
 
+  it('follows a link of the open detail and offers to go back to where it came from', () => {
+    const turn = item({ eventId: 'evt-a', payloadAvailable: true });
+    const output = item({ eventId: 'evt-b', payloadAvailable: true });
+    render([turn, output]);
+    const requested: string[] = [];
+    const references: EvidenceReference[] = [];
+    component.detailRequested.subscribe(value => requested.push(value.eventId));
+    component.referenceRequested.subscribe(value => references.push(value));
+    fixture.componentRef.setInput('selectedItem', turn);
+    fixture.detectChanges();
+    expect(component.backTarget()).toBeNull();
+
+    component.openDetailById('evt-b');
+    fixture.componentRef.setInput('selectedItem', output);
+    fixture.detectChanges();
+    expect(requested).toEqual(['evt-b']);
+    expect(component.backTarget()).toEqual(turn);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="detail-back"]'),
+    ).not.toBeNull();
+
+    component.goBack();
+    fixture.componentRef.setInput('selectedItem', turn);
+    fixture.detectChanges();
+    expect(requested).toEqual(['evt-b', 'evt-a']);
+    expect(component.backTarget()).toBeNull();
+
+    component.openDetailById('evt-unloaded');
+    expect(references).toEqual([{ eventId: 'evt-unloaded' }]);
+    component.openDetail(output);
+    expect(component.backTarget()).toBeNull();
+  });
+
+  it('opens the output of a command of a turn, and asks the page when it is not loaded', () => {
+    const turn = item({ eventId: 'evt-turn', type: 'AI_REQUEST', payloadAvailable: true });
+    const command = item({
+      eventId: 'evt-cmd',
+      type: 'PTY_COMMAND',
+      serverTs: '2026-01-01T00:01:00Z',
+    });
+    const chunk = item({
+      eventId: 'evt-out',
+      type: 'PTY_OUTPUT',
+      serverTs: '2026-01-01T00:01:01Z',
+      payloadAvailable: true,
+    });
+    render([turn, command, chunk]);
+    const requested: string[] = [];
+    const references: EvidenceReference[] = [];
+    component.detailRequested.subscribe(value => requested.push(value.eventId));
+    component.referenceRequested.subscribe(value => references.push(value));
+    fixture.componentRef.setInput('selectedItem', turn);
+    fixture.detectChanges();
+
+    component.openOutputOf('evt-cmd');
+    expect(requested).toEqual(['evt-out']);
+    fixture.componentRef.setInput('selectedItem', chunk);
+    fixture.detectChanges();
+    expect(component.backTarget()).toEqual(turn);
+
+    render([turn]);
+    fixture.componentRef.setInput('selectedItem', turn);
+    fixture.detectChanges();
+    component.openOutputOf('evt-cmd');
+    expect(references).toEqual([{ eventId: 'evt-cmd', output: true }]);
+    fixture.componentRef.setInput('selectedItem', chunk);
+    fixture.detectChanges();
+    expect(component.backTarget()).toEqual(turn);
+  });
+
   it('walks the sequence from the inspector, gaps included', () => {
     const first = item({ eventId: 'evt-a', serverTs: '2026-01-01T00:05:00Z' });
     const last = item({
@@ -1190,7 +1260,7 @@ describe('EvidenceTimelineComponent', () => {
     const rowIds = (): string[] =>
       component.rows().map(row => (row.kind === 'item' ? row.item.eventId : 'gap'));
 
-    it('shows a turn as its request with what it did, and opens it under the request', async () => {
+    it('shows a turn as one row with what it did, and opens it only to reveal an event', async () => {
       render(agentItems());
 
       expect(rowIds()).toEqual(['req']);
@@ -1200,18 +1270,44 @@ describe('EvidenceTimelineComponent', () => {
       expect(row?.textContent).toContain('1 paso');
       expect(row?.textContent).toContain('2 herramientas');
       expect(row?.textContent).toContain('1 edición');
-      const toggle = row?.querySelector<HTMLButtonElement>('.timeline__turn-toggle');
-      expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+      expect(row?.querySelector('.timeline__turn-toggle')).toBeNull();
 
-      toggle?.click();
+      fixture.componentRef.setInput('highlightEventId', 'list');
       fixture.detectChanges();
 
       expect(rowIds()).toEqual(['req', 'list', 'edit', 'resp']);
     });
 
+    it('names the category above its subfilters and says how the tutor rows group', () => {
+      render(agentItems());
+      component.onCategory(['ai']);
+      fixture.detectChanges();
+
+      expect(text()).toContain('Dentro de Tutor IA');
+      expect(text()).toContain('cada turno es una sola fila');
+      const group = (fixture.nativeElement as HTMLElement).querySelector(
+        '.timeline__subfilters [role="group"]',
+      );
+      expect(group?.getAttribute('aria-label')).toBe('Dentro de Tutor IA');
+
+      component.onSubfilter(['aiRequests']);
+      fixture.detectChanges();
+      expect(text()).toContain('sin agrupar por turno');
+    });
+
+    it('names the row of a turn with the question that opened it', async () => {
+      render(agentItems());
+      fixture.componentRef.setInput('turnQuestions', new Map([[turn, 'Agregá la validación']]));
+      fixture.detectChanges();
+      await renderRows();
+
+      const row = (fixture.nativeElement as HTMLElement).querySelector('.timeline__row');
+      expect(row?.textContent).toContain('“Agregá la validación”');
+    });
+
     it('shows an accepted agent edit, its resolution and the file it wrote as one row', async () => {
       render(agentItems());
-      component.toggleTurn(turn);
+      fixture.componentRef.setInput('highlightEventId', 'list');
       fixture.detectChanges();
       await renderRows(4);
 
@@ -1225,7 +1321,7 @@ describe('EvidenceTimelineComponent', () => {
 
     it('lists the events of the action in the inspector, one click away', async () => {
       render(agentItems());
-      component.toggleTurn(turn);
+      fixture.componentRef.setInput('highlightEventId', 'list');
       fixture.detectChanges();
       await renderRows(4);
 
@@ -1258,10 +1354,10 @@ describe('EvidenceTimelineComponent', () => {
     component.onCategory(['ai']);
     fixture.componentRef.setInput('typeSelections', ['AI_REQUEST']);
     fixture.detectChanges();
+    // The tool calls are not offered on their own: the conversation of each turn already shows them.
     expect(component.subfilterOptions().map(option => option.label)).toEqual([
       'Pedidos',
       'Respuestas',
-      'Herramientas',
     ]);
 
     component.onSubfilter(['aiResponses']);
