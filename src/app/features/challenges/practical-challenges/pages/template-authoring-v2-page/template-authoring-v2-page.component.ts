@@ -387,7 +387,6 @@ function undoShortcut(): string {
 /** What an undo puts back: the snapshot without what only the merge knows. */
 type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignature'>;
 
-/** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 /** A status text that is a function of the language: `set` takes a sentence or how to build it. */
 function liveMessage(): (() => string) & { set(value: string | (() => string)): void } {
   const source = signal<string | (() => string)>('');
@@ -400,6 +399,7 @@ function liveMessage(): (() => string) & { set(value: string | (() => string)): 
   });
 }
 
+/** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
   selector: 'app-template-authoring-v2-page',
   host: {
