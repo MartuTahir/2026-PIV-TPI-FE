@@ -152,4 +152,51 @@ describe('MonacoDiffEditorComponent', () => {
         ?.textContent?.trim(),
     ).toBe('No se pudo cargar el comparador de cambios.');
   });
+
+  describe('diff line colors', () => {
+    /** The colors the specification asks for, as the browser resolves them. */
+    const ADDED = ['var(--vpcr-diff-added)', 'rgb(0, 107, 19)'];
+    const REMOVED = ['var(--vpcr-diff-removed)', 'rgb(204, 0, 0)'];
+
+    /** The rows Monaco paints inside the diff editor, with the classes of the library. */
+    function diffRows(host: HTMLElement): { inserted: HTMLElement; deleted: HTMLElement } {
+      const editor = host.ownerDocument.createElement('div');
+      editor.className = 'monaco-diff-editor';
+      const inserted = host.ownerDocument.createElement('div');
+      inserted.className = 'line-insert';
+      const deleted = host.ownerDocument.createElement('div');
+      deleted.className = 'line-delete';
+      editor.append(inserted, deleted);
+      host.append(editor);
+      return { inserted, deleted };
+    }
+
+    it('paints the whole added and removed line, not only the gutter', async () => {
+      const fixture = TestBed.createComponent(MonacoDiffEditorComponent);
+      fixture.detectChanges();
+      await monacoReady();
+
+      const host = fixture.nativeElement as HTMLElement;
+      const rows = diffRows(host);
+
+      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-added').trim()).toBe('#006b13');
+      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-removed').trim()).toBe('#c00');
+      expect(ADDED).toContain(getComputedStyle(rows.inserted).backgroundColor);
+      expect(REMOVED).toContain(getComputedStyle(rows.deleted).backgroundColor);
+    });
+
+    it('keeps the text readable in the light theme', async () => {
+      document.documentElement.setAttribute('data-theme', 'light');
+
+      const fixture = TestBed.createComponent(MonacoDiffEditorComponent);
+      fixture.detectChanges();
+      await monacoReady();
+
+      const host = fixture.nativeElement as HTMLElement;
+      diffRows(host);
+
+      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-added').trim()).toBe('#e6ffed');
+      expect(getComputedStyle(host).getPropertyValue('--vpcr-diff-removed').trim()).toBe('#ffeef0');
+    });
+  });
 });

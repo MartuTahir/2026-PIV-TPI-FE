@@ -2,6 +2,17 @@
   display: block;
   width: 100%;
   height: 100%;
+
+  /* Colors of a full diff line, taken from the VPCR specification. */
+  --vpcr-diff-added: #006b13;
+  --vpcr-diff-removed: #c00;
+}
+
+/* The specification colors are tuned for the dark editor theme: the dark text of the
+   light theme would not read on them, so the light theme keeps pale backgrounds. */
+:host-context([data-theme='light']) {
+  --vpcr-diff-added: #e6ffed;
+  --vpcr-diff-removed: #ffeef0;
 }
 
 .monaco-diff-host {
@@ -13,6 +24,20 @@
    ui-review: UI-004; the DOM belongs to Monaco (third party), not to a kit component. */
 :host ::ng-deep .monaco-editor .overflow-guard {
   isolation: isolate;
+}
+
+/* Paint the whole line of the diff, not only the gutter. Monaco names the classes
+   `line-insert` and `line-delete`; the characters carry their own background, so both
+   are painted to cover the line the teacher reads.
+   ui-review: UI-004; the DOM belongs to Monaco (third party), not to a kit component. */
+:host ::ng-deep .monaco-diff-editor .line-insert,
+:host ::ng-deep .monaco-diff-editor .char-insert {
+  background-color: var(--vpcr-diff-added);
+}
+
+:host ::ng-deep .monaco-diff-editor .line-delete,
+:host ::ng-deep .monaco-diff-editor .char-delete {
+  background-color: var(--vpcr-diff-removed);
 }
 
 .monaco-diff-fallback {
