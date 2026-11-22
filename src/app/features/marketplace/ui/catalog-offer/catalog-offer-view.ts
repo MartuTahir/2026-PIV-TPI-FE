@@ -1,10 +1,12 @@
 import { ItemKind, Tone } from '@2026-p4-fe/ui';
 
+import type { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
 import { CourseCatalogManageOffer, ItemType } from '../../data-access/catalog-manage.models';
 import type { ItemIconColor } from '../../data-access/item-icon';
+import { formatPublicationExpiry } from '../../data-access/offer-detail.models';
 import { describeItemType } from '../../data-access/offer-effect.text';
-import { OfferPublicationState } from '../../data-access/offer-publication';
+import { OfferPublicationState, parseMarketDateTime } from '../../data-access/offer-publication';
 
 export const TYPE_TONES: Record<ItemType, Tone> = {
   SHIELD: 'primary',
@@ -44,10 +46,63 @@ export interface CatalogOfferView<Price extends number | null = number> {
   /** Publication expiry line ("Disponible hasta ..."): the shop card sets it, the management catalog leaves it null. */
   readonly publicationExpiry: string | null;
   /**
+   * Calendar days from today to the publication deadline (0 = it ends today), or `null` when
+   * there is no deadline, the offer is expired or the deadline has passed. Management catalog only.
+   */
+  readonly publicationDaysLeft?: number | null;
+  /**
    * An AI credits offer that is paused because its LLM quota was never reserved: it needs
    * "Terminar de publicar", not the plain activation (which the backend would refuse).
    */
   readonly awaitingPool?: boolean;
+}
+
+/** What the management catalog needs to show the publication deadline of an offer. */
+export interface CatalogExpiryOptions {
+  readonly format: Pick<RegionalFormatService, 'date'>;
+  /** The moment "today" is taken from. */
+  readonly now: Date;
+}
+
+/**
+ * Whole calendar days from `now`'s local date to the day of the deadline, never raw hours: a
+ * deadline at 00:05 tomorrow is 1 day away at 23:50. The day is the one `formatPublicationExpiry`
+ * shows: a zoneless deadline keeps its own day, one with a zone is the day it is for the user.
+ * The instant is read with `parseMarketDateTime`, as `isPublicationExpired` does (zoneless = UTC),
+ * and a deadline that instant has reached has no days left, so this is `null` exactly when the
+ * offer's state is EXPIRED and never "ends today" after the deadline.
+ * @param expiresAt the deadline as the backend sends it
+ * @param now the moment "today" is taken from
+ * @returns 0 for today, or `null` when there is no valid deadline or it has been reached
+ */
+export function calendarDaysLeft(expiresAt: string | null | undefined, now: Date): number | null {
+  const match = expiresAt ? /^(\d{4})-(\d{2})-(\d{2})/.exec(expiresAt) : null;
+  if (!expiresAt || !match) {
+    return null;
+  }
+  const instant = parseMarketDateTime(expiresAt);
+  if (instant && instant.getTime() <= now.getTime()) {
+    return null;
+  }
+  const zoned = /(Z|[+-]\d{2}:?\d{2})$/i.test(expiresAt);
+  let day: number;
+  if (zoned) {
+    if (!instant) {
+      return null;
+    }
+    day = Date.UTC(instant.getFullYear(), instant.getMonth(), instant.getDate());
+  } else {
+    const [year, month, date] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    day = Date.UTC(year, month - 1, date);
+    const check = new Date(day);
+    // A date that rolls over (month 13, 31 February) is not a date.
+    if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== date) {
+      return null;
+    }
+  }
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((day - today) / 86_400_000);
+  return days < 0 ? null : days;
 }
 
 /**
@@ -126,6 +181,7 @@ export function toCatalogOfferView<Price extends number | null>(
   i18n: I18nPort,
   offer: Omit<CourseCatalogManageOffer, 'coinPrice'> & { readonly coinPrice: Price },
   state: OfferPublicationState,
+  expiry?: CatalogExpiryOptions,
 ): CatalogOfferView<Price> {
   const stock = stockOf(i18n, offer);
   const sold = i18n.t(`marketplace.shop.${offer.unitsSold === 1 ? 'soldOne' : 'soldMany'}`, {
@@ -151,7 +207,13 @@ export function toCatalogOfferView<Price extends number | null>(
     paused: state !== 'ACTIVE',
     stock,
     sold,
-    publicationExpiry: null,
+    publicationExpiry: expiry
+      ? formatPublicationExpiry(i18n, expiry.format, offer.publicationExpiresAt)
+      : null,
+    publicationDaysLeft:
+      expiry && state !== 'EXPIRED'
+        ? calendarDaysLeft(offer.publicationExpiresAt, expiry.now)
+        : null,
     awaitingPool,
   };
 }

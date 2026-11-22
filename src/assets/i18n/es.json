@@ -8807,6 +8807,9 @@
         "EXPIRED": "Vencida"
       },
       "availableUntil": "Disponible hasta {{ date }}",
+      "daysLeftMany": "{{ count }} días",
+      "daysLeftOne": "1 día",
+      "daysLeftToday": "vence hoy",
       "previewTitle": "Vista previa local del ítem",
       "previewSub": "Se actualiza mientras completás el formulario.",
       "previewEmpty": "Elegí un tipo de ítem para ver la tarjeta.",

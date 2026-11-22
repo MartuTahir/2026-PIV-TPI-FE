@@ -8807,6 +8807,9 @@
         "EXPIRED": "Expired"
       },
       "availableUntil": "Available until {{ date }}",
+      "daysLeftMany": "{{ count }} days",
+      "daysLeftOne": "1 day",
+      "daysLeftToday": "ends today",
       "previewTitle": "Local item preview",
       "previewSub": "It updates as you fill in the form.",
       "previewEmpty": "Choose an item type to see the card.",
