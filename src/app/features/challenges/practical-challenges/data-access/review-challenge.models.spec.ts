@@ -77,7 +77,7 @@ describe('VPCR models', () => {
         ],
         'TYPESCRIPT',
       ).map(problem => problem.message),
-    ).toContain('vpcr.validation.invalidPath');
+    ).toContain('vpcr.validation.invalidFileExtension');
   });
 
   it('detects changed files with normalized line endings', () => {

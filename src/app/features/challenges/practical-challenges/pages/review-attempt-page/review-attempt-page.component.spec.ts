@@ -44,7 +44,6 @@ const content: VpcrReviewContentStudentResponse = {
   title: 'Review',
   statement: 'Statement',
   language: 'JAVA',
-  contentLanguage: 'es',
   pullRequest: null,
   conventions: [],
   severityScale: ['MAJOR', 'MINOR'],

@@ -42,8 +42,6 @@ const authoringDraft: VpcrAuthoringDraft = {
   language: 'JAVA',
   title: 'Review challenge',
   statement: 'Review the code.',
-  contentLanguage: 'en',
-  evaluationConfigRef: '',
   conventionsText: 'Keep methods small.',
   prNumber: '12',
   prTitle: 'Improve parsing',

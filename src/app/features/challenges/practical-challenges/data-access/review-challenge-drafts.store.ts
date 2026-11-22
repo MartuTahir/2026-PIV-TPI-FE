@@ -1,7 +1,6 @@
 import {
   VpcrBranchRole,
   VpcrCommentDraft,
-  VpcrContentLanguage,
   VpcrDecision,
   VpcrExpectedFindingDraft,
   VpcrFileInput,
@@ -34,8 +33,6 @@ export interface VpcrAuthoringDraft {
   readonly language?: VpcrLanguage;
   readonly title: string;
   readonly statement: string;
-  readonly contentLanguage: VpcrContentLanguage;
-  readonly evaluationConfigRef: string;
   readonly conventionsText: string;
   readonly prNumber: string;
   readonly prTitle: string;
@@ -189,8 +186,6 @@ function isAuthoringDraft(value: unknown): value is VpcrAuthoringDraft {
     (value['language'] === undefined || isVpcrLanguage(value['language'])) &&
     isString(value['title']) &&
     isString(value['statement']) &&
-    (value['contentLanguage'] === 'es' || value['contentLanguage'] === 'en') &&
-    isString(value['evaluationConfigRef']) &&
     isString(value['conventionsText']) &&
     isString(value['prNumber']) &&
     isString(value['prTitle']) &&

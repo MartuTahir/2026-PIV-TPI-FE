@@ -55,7 +55,6 @@ describe('ReviewSubmissionService', () => {
       title: 'Review',
       statement: 'Statement',
       language: 'JAVA',
-      content_language: 'en',
       pull_request: { number: 1, title: 'PR' },
       conventions: [],
       severity_scale: ['MAJOR'],

@@ -127,7 +127,6 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             <h1>{{ current.title || ('vpcr.untitled' | t) }}</h1>
             <div class="meta">
               <span>{{ languageLabel(current.language) }}</span>
-              <span>{{ current.contentLanguage }}</span>
               @if (current.pullRequest; as pr) {
                 <span>{{ 'vpcr.pullRequest' | t }} #{{ pr.number }}</span>
               }

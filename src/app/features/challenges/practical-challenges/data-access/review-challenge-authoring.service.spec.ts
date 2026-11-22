@@ -26,8 +26,6 @@ const request: VpcrReviewChallengeRequest = {
   },
   conventions: ['One convention'],
   language: DEFAULT_VPCR_LANGUAGE,
-  contentLanguage: 'en',
-  evaluationConfigRef: null,
   lockVersion: 3,
   files: [{ path: 'src/Main.java', originalContent: 'old', modifiedContent: 'new' }],
   expectedFindings: [
@@ -72,7 +70,6 @@ describe('ReviewChallengeAuthoringService', () => {
     const req = http.expectOne('/api/practical-challenge/challenges/challenge-1/review-content');
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toMatchObject({
-      content_language: 'en',
       lock_version: 3,
       pull_request: {
         head_branch: 'feature/a',
@@ -90,11 +87,9 @@ describe('ReviewChallengeAuthoringService', () => {
     req.flush({
       title: 'Review',
       statement: 'Find the bug',
-      content_language: 'en',
       pull_request: { number: 7, state: 'OPEN' },
       conventions: [],
       files: [],
-      evaluation_config_ref: null,
       content_version_id: 'v-1',
       version_number: 1,
       lock_version: 4,
@@ -114,7 +109,7 @@ describe('ReviewChallengeAuthoringService', () => {
       '/api/practical-challenge/challenges/challenge-1/review-content/preview',
     );
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toMatchObject({ content_language: 'en' });
+    expect(req.request.body).toMatchObject({ title: 'Review' });
     req.flush({ files: [], warnings: [], diff_hash: 'diff-1' });
   });
 
@@ -161,7 +156,6 @@ describe('ReviewChallengeAuthoringService', () => {
     const req = http.expectOne('/api/practical-challenge/challenges/challenge-1/review-content');
     req.flush({
       title: 'Review',
-      content_language: 'en',
       files: [],
       content_version_id: 'v-1',
       version_number: 1,

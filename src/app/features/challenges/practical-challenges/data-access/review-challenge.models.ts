@@ -223,6 +223,7 @@ export interface VpcrReviewContentStudentResponse {
   readonly contentVersionId: string | null;
   readonly title: string | null;
   readonly statement: string | null;
+  readonly language: string | null;
   readonly pullRequest: VpcrPullRequest | null;
   readonly conventions: readonly string[];
   readonly severityScale: readonly VpcrSeverity[];
@@ -371,12 +372,15 @@ export const vpcrFileProblems = (
     problems.push({ path: '', message: 'vpcr.validation.filesLimit' });
   const paths = new Set<string>();
   for (const file of files) {
-    if (!isSafeVpcrPath(file.path, language)) {
+    // The path is compared trimmed: two paths that only differ in the spaces
+    // around them are the same file.
+    const path = file.path.trim();
+    if (!isSafeVpcrPath(path, language)) {
       problems.push({ path: file.path, message: 'vpcr.validation.invalidFileExtension' });
-    } else if (paths.has(file.path)) {
+    } else if (paths.has(path)) {
       problems.push({ path: file.path, message: 'vpcr.validation.duplicatePath' });
     }
-    paths.add(file.path);
+    paths.add(path);
     if (file.originalContent === null && file.modifiedContent === null) {
       problems.push({ path: file.path, message: 'vpcr.validation.fileContentRequired' });
     }
