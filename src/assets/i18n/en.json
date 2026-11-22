@@ -7704,10 +7704,12 @@
           "groups": {
             "course": "Courses and structure",
             "courseDrafts": "Course drafts",
+            "cohortSummaries": "Cohort summaries",
             "courseImport": "Whole course in one step",
             "questionBank": "Question bank",
             "challenges": "Challenges",
-            "rubrics": "Rubrics and catalogs"
+            "rubrics": "Rubrics and catalogs",
+            "market": "Market"
           },
           "items": {
             "listCourseBases": "Lists the subjects (course bases) of an institution or those of your cohorts.",
@@ -7715,14 +7717,20 @@
             "getCohort": "Shows one of your cohorts.",
             "listSections": "Lists the units and sections of a cohort.",
             "listContents": "Lists the materials of a cohort or of a section.",
+            "getCourseStructure": "Shows at once the tree of a cohort you teach: units, sections and materials.",
             "createCohortDraft": "Creates a draft cohort for an existing subject.",
+            "cloneCohortDraft": "Copies a cohort you teach into a new draft cohort, with everything hidden and you as the only professor.",
             "createHiddenSection": "Creates a hidden unit or section in a draft cohort.",
             "createLinkContent": "Adds a link or an external video (https) to a hidden section.",
+            "getCohortSummary": "Shows the totals of a cohort you teach: enrollments, invitations, groups and attendance.",
+            "getPendingCorrectionsSummary": "Counts the uncorrected answers and open appeals of a cohort, without showing the answers.",
+            "getGradeSummary": "Shows the aggregated grades of a cohort (average, median, distribution), never a single student's.",
             "validateCourseImport": "Checks a whole course before creating it, without creating anything.",
             "importCourse": "Creates a whole draft course: cohort, units, sections, materials and hidden quizzes.",
             "getCourseImport": "Shows how the creation of a whole course is going.",
             "listCourseImports": "Lists the whole-course creations of a cohort.",
             "searchItems": "Searches your question bank, without showing the correct answers.",
+            "listBankCategories": "Lists the categories of the question bank of a cohort you teach.",
             "getItem": "Shows one question of the bank, with its answer key.",
             "createItem": "Creates a question in the bank of a cohort you teach.",
             "createItems": "Creates 1 to 20 questions at once in that bank.",
@@ -7730,12 +7738,19 @@
             "getChallenge": "Shows a challenge and its status.",
             "getTheoreticalContent": "Shows the quiz of a theoretical challenge, with its answer keys.",
             "createTheoreticalChallenge": "Creates a draft theoretical challenge, with no questions and unpublished.",
+            "composeTheoreticalQuiz": "Builds the quiz of a draft theoretical challenge with bank or new questions, without publishing it.",
             "getRubric": "Shows the evaluation rubric of a practical challenge.",
             "listEvaluationProfiles": "Lists the published evaluation profiles or your own.",
             "getCriteriaCatalog": "Shows the catalog of rubric criteria.",
             "getCriteriaPresets": "Shows suggested criteria for a programming language.",
             "getTechnologyCatalog": "Shows the technology catalog of practical challenges.",
-            "validateRubric": "Checks a rubric in JSON or YAML without saving it."
+            "validateRubric": "Checks a rubric in JSON or YAML without saving it.",
+            "listMarketTemplates": "Lists the market item templates and which ones the agent can use.",
+            "listMarketItems": "Lists the offers, chests, goals or auction drafts of the market of a cohort you teach.",
+            "createMarketOfferDraft": "Creates a paused shield, extra life or XP booster offer in the market of a cohort.",
+            "createChestDraft": "Creates a draft chest with prizes from the cohort offers and visible odds.",
+            "createGoalDraft": "Creates an unpublished collective goal; if it is not reached, the coins are refunded.",
+            "createAuctionDraft": "Creates an unscheduled draft auction; losing bidders never pay."
           }
         },
         "cannot": {

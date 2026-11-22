@@ -12,47 +12,57 @@ import {
   toolKey,
 } from './agent-tools.catalog';
 
-/** `@McpTool` names of tpi-mcp at the deployed commit 23a2c58 (ReadTools + DraftTools). */
-const DEPLOYED = [
-  'create_cohort_draft',
-  'create_hidden_section',
-  'create_item',
-  'create_items',
-  'create_link_content',
-  'create_theoretical_challenge',
+/**
+ * `@McpTool` names of tpi-mcp at the deployed commit 3358286 that need only `agent.read`
+ * (ReadTools and the read half of MarketTools).
+ */
+const READ = [
   'get_challenge',
   'get_cohort',
+  'get_cohort_summary',
   'get_course_import',
+  'get_course_structure',
   'get_criteria_catalog',
   'get_criteria_presets',
+  'get_grade_summary',
   'get_item',
+  'get_pending_corrections_summary',
   'get_rubric',
   'get_technology_catalog',
   'get_theoretical_content',
-  'import_course',
+  'list_bank_categories',
   'list_challenges',
   'list_contents',
   'list_course_bases',
   'list_course_imports',
   'list_evaluation_profiles',
+  'list_market_items',
+  'list_market_templates',
   'list_my_cohorts',
   'list_sections',
   'search_items',
-  'validate_course_import',
   'validate_rubric',
 ];
 
-/** Mirrors the DraftTools class of tpi-mcp: every other tool needs only `agent.read`. */
+/** Mirrors DraftTools and the write half of MarketTools: these tools need `agent.draft`. */
 const DRAFT = [
+  'clone_cohort_draft',
+  'compose_theoretical_quiz',
+  'create_auction_draft',
+  'create_chest_draft',
   'create_cohort_draft',
+  'create_goal_draft',
   'create_hidden_section',
   'create_item',
   'create_items',
   'create_link_content',
+  'create_market_offer_draft',
   'create_theoretical_challenge',
   'import_course',
   'validate_course_import',
 ];
+
+const DEPLOYED = [...READ, ...DRAFT].sort();
 
 function lookup(dictionary: unknown, key: string): unknown {
   return key
@@ -67,9 +77,14 @@ function lookup(dictionary: unknown, key: string): unknown {
 const describeFromSpanish = (tool: AgentTool): string => String(lookup(es, tool.descriptionKey));
 
 describe('agent tool catalog', () => {
-  it('lists exactly the 26 deployed tools, 18 to read and 8 to draft', () => {
+  it('lists exactly the 39 deployed tools, 25 to read and 14 to draft', () => {
     expect(AGENT_TOOLS.map(tool => tool.name).sort()).toEqual(DEPLOYED);
-    expect(AGENT_TOOLS.filter(tool => tool.scope === 'agent.read')).toHaveLength(18);
+    expect(DEPLOYED).toHaveLength(39);
+    expect(
+      AGENT_TOOLS.filter(tool => tool.scope === 'agent.read')
+        .map(tool => tool.name)
+        .sort(),
+    ).toEqual(READ);
     expect(
       AGENT_TOOLS.filter(tool => tool.scope === 'agent.draft')
         .map(tool => tool.name)
@@ -101,12 +116,12 @@ describe('agent tool catalog', () => {
   it('keeps every group, in catalog order, without a filter', () => {
     const groups = filterAgentTools(AGENT_TOOLS, '', '', describeFromSpanish);
     expect(groups.map(group => group.id)).toEqual([...AGENT_TOOL_GROUP_IDS]);
-    expect(groups.reduce((sum, group) => sum + group.tools.length, 0)).toBe(26);
+    expect(groups.reduce((sum, group) => sum + group.tools.length, 0)).toBe(AGENT_TOOLS.length);
   });
 
   it('filters by scope and drops the groups left empty', () => {
     const groups = filterAgentTools(AGENT_TOOLS, 'agent.draft', '', describeFromSpanish);
-    expect(groups.reduce((sum, group) => sum + group.tools.length, 0)).toBe(8);
+    expect(groups.reduce((sum, group) => sum + group.tools.length, 0)).toBe(DRAFT.length);
     expect(groups.map(group => group.id)).not.toContain('rubrics');
   });
 
@@ -119,6 +134,21 @@ describe('agent tool catalog', () => {
       'create_item',
       'create_items',
       'create_theoretical_challenge',
+      'compose_theoretical_quiz',
+    ]);
+  });
+
+  it('keeps the market tools together in their own group', () => {
+    const market = filterAgentTools(AGENT_TOOLS, '', '', describeFromSpanish).find(
+      group => group.id === 'market',
+    );
+    expect(market?.tools.map(tool => tool.name)).toEqual([
+      'list_market_templates',
+      'list_market_items',
+      'create_market_offer_draft',
+      'create_chest_draft',
+      'create_goal_draft',
+      'create_auction_draft',
     ]);
   });
 

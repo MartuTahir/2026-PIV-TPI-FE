@@ -4,10 +4,12 @@ import { AgentScope } from './agent-access.models';
 export const AGENT_TOOL_GROUP_IDS = [
   'course',
   'courseDrafts',
+  'cohortSummaries',
   'courseImport',
   'questionBank',
   'challenges',
   'rubrics',
+  'market',
 ] as const;
 
 export type AgentToolGroupId = (typeof AGENT_TOOL_GROUP_IDS)[number];
@@ -27,39 +29,52 @@ export interface AgentTool {
 }
 
 /**
- * The tools deployed today (tpi-mcp 23a2c58: ReadTools 18 with `agent.read`, DraftTools 8 with
- * `agent.draft`). To add a tool once it is deployed: add one row here (name, scope, group) and its
+ * The tools deployed today (tpi-mcp 3358286: ReadTools 23 with `agent.read`, DraftTools 10 with
+ * `agent.draft`, MarketTools 2 with `agent.read` and 4 with `agent.draft`). To add a tool once it is deployed: add one row here (name, scope, group) and its
  * `items.<camelCaseName>` description in es, en and pt.
  */
 // prettier-ignore
 const DEPLOYED_TOOLS: readonly (readonly [string, AgentToolScope, AgentToolGroupId])[] = [
-  // name                          scope          group
-  ['list_course_bases',            'agent.read',  'course'],
-  ['list_my_cohorts',              'agent.read',  'course'],
-  ['get_cohort',                   'agent.read',  'course'],
-  ['list_sections',                'agent.read',  'course'],
-  ['list_contents',                'agent.read',  'course'],
-  ['create_cohort_draft',          'agent.draft', 'courseDrafts'],
-  ['create_hidden_section',        'agent.draft', 'courseDrafts'],
-  ['create_link_content',          'agent.draft', 'courseDrafts'],
-  ['validate_course_import',       'agent.draft', 'courseImport'],
-  ['import_course',                'agent.draft', 'courseImport'],
-  ['get_course_import',            'agent.read',  'courseImport'],
-  ['list_course_imports',          'agent.read',  'courseImport'],
-  ['search_items',                 'agent.read',  'questionBank'],
-  ['get_item',                     'agent.read',  'questionBank'],
-  ['create_item',                  'agent.draft', 'questionBank'],
-  ['create_items',                 'agent.draft', 'questionBank'],
-  ['list_challenges',              'agent.read',  'challenges'],
-  ['get_challenge',                'agent.read',  'challenges'],
-  ['get_theoretical_content',      'agent.read',  'challenges'],
-  ['create_theoretical_challenge', 'agent.draft', 'challenges'],
-  ['get_rubric',                   'agent.read',  'rubrics'],
-  ['list_evaluation_profiles',     'agent.read',  'rubrics'],
-  ['get_criteria_catalog',         'agent.read',  'rubrics'],
-  ['get_criteria_presets',         'agent.read',  'rubrics'],
-  ['get_technology_catalog',       'agent.read',  'rubrics'],
-  ['validate_rubric',              'agent.read',  'rubrics'],
+  // name                               scope          group
+  ['list_course_bases',                 'agent.read',  'course'],
+  ['list_my_cohorts',                   'agent.read',  'course'],
+  ['get_cohort',                        'agent.read',  'course'],
+  ['list_sections',                     'agent.read',  'course'],
+  ['list_contents',                     'agent.read',  'course'],
+  ['get_course_structure',              'agent.read',  'course'],
+  ['create_cohort_draft',               'agent.draft', 'courseDrafts'],
+  ['clone_cohort_draft',                'agent.draft', 'courseDrafts'],
+  ['create_hidden_section',             'agent.draft', 'courseDrafts'],
+  ['create_link_content',               'agent.draft', 'courseDrafts'],
+  ['get_cohort_summary',                'agent.read',  'cohortSummaries'],
+  ['get_pending_corrections_summary',   'agent.read',  'cohortSummaries'],
+  ['get_grade_summary',                 'agent.read',  'cohortSummaries'],
+  ['validate_course_import',            'agent.draft', 'courseImport'],
+  ['import_course',                     'agent.draft', 'courseImport'],
+  ['get_course_import',                 'agent.read',  'courseImport'],
+  ['list_course_imports',               'agent.read',  'courseImport'],
+  ['search_items',                      'agent.read',  'questionBank'],
+  ['list_bank_categories',              'agent.read',  'questionBank'],
+  ['get_item',                          'agent.read',  'questionBank'],
+  ['create_item',                       'agent.draft', 'questionBank'],
+  ['create_items',                      'agent.draft', 'questionBank'],
+  ['list_challenges',                   'agent.read',  'challenges'],
+  ['get_challenge',                     'agent.read',  'challenges'],
+  ['get_theoretical_content',           'agent.read',  'challenges'],
+  ['create_theoretical_challenge',      'agent.draft', 'challenges'],
+  ['compose_theoretical_quiz',          'agent.draft', 'challenges'],
+  ['get_rubric',                        'agent.read',  'rubrics'],
+  ['list_evaluation_profiles',          'agent.read',  'rubrics'],
+  ['get_criteria_catalog',              'agent.read',  'rubrics'],
+  ['get_criteria_presets',              'agent.read',  'rubrics'],
+  ['get_technology_catalog',            'agent.read',  'rubrics'],
+  ['validate_rubric',                   'agent.read',  'rubrics'],
+  ['list_market_templates',             'agent.read',  'market'],
+  ['list_market_items',                 'agent.read',  'market'],
+  ['create_market_offer_draft',         'agent.draft', 'market'],
+  ['create_chest_draft',                'agent.draft', 'market'],
+  ['create_goal_draft',                 'agent.draft', 'market'],
+  ['create_auction_draft',              'agent.draft', 'market'],
 ];
 
 /** `list_course_bases` → `listCourseBases`, the i18n key segment of a tool. */

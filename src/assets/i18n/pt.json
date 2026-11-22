@@ -7704,10 +7704,12 @@
           "groups": {
             "course": "Cursos e estrutura",
             "courseDrafts": "Rascunhos de curso",
+            "cohortSummaries": "Resumos da turma",
             "courseImport": "Curso completo em um passo",
             "questionBank": "Banco de questões",
             "challenges": "Desafios",
-            "rubrics": "Rubricas e catálogos"
+            "rubrics": "Rubricas e catálogos",
+            "market": "Mercado"
           },
           "items": {
             "listCourseBases": "Lista as disciplinas (bases de curso) de uma instituição ou as das suas turmas.",
@@ -7715,14 +7717,20 @@
             "getCohort": "Mostra uma das suas turmas.",
             "listSections": "Lista as unidades e seções de uma turma.",
             "listContents": "Lista os materiais de uma turma ou de uma seção.",
+            "getCourseStructure": "Mostra de uma vez a árvore de uma turma que você leciona: unidades, seções e materiais.",
             "createCohortDraft": "Cria uma turma em rascunho para uma disciplina existente.",
+            "cloneCohortDraft": "Copia uma turma que você leciona em uma nova turma em rascunho, com tudo oculto e você como único professor.",
             "createHiddenSection": "Cria uma unidade ou seção oculta em uma turma em rascunho.",
             "createLinkContent": "Adiciona um link ou um vídeo externo (https) a uma seção oculta.",
+            "getCohortSummary": "Mostra os totais de uma turma que você leciona: inscrições, convites, grupos e frequência.",
+            "getPendingCorrectionsSummary": "Conta as respostas sem correção e os recursos abertos de uma turma, sem mostrar as respostas.",
+            "getGradeSummary": "Mostra as notas agregadas de uma turma (média, mediana, distribuição), nunca a de um aluno.",
             "validateCourseImport": "Revisa um curso completo antes de criá-lo, sem criar nada.",
             "importCourse": "Cria um curso completo em rascunho: turma, unidades, seções, materiais e questionários ocultos.",
             "getCourseImport": "Mostra o andamento da criação de um curso completo.",
             "listCourseImports": "Lista as criações de cursos completos de uma turma.",
             "searchItems": "Busca no seu banco de questões, sem mostrar as respostas corretas.",
+            "listBankCategories": "Lista as categorias do banco de questões de uma turma que você leciona.",
             "getItem": "Mostra uma questão do banco, com o seu gabarito.",
             "createItem": "Cria uma questão no banco de uma turma que você leciona.",
             "createItems": "Cria de 1 a 20 questões de uma vez nesse banco.",
@@ -7730,12 +7738,19 @@
             "getChallenge": "Mostra um desafio e o seu status.",
             "getTheoreticalContent": "Mostra o questionário de um desafio teórico, com os seus gabaritos.",
             "createTheoreticalChallenge": "Cria um desafio teórico em rascunho, sem questões e sem publicar.",
+            "composeTheoreticalQuiz": "Monta o questionário de um desafio teórico em rascunho com questões do banco ou novas, sem publicá-lo.",
             "getRubric": "Mostra a rubrica de avaliação de um desafio prático.",
             "listEvaluationProfiles": "Lista os perfis de avaliação publicados ou os seus.",
             "getCriteriaCatalog": "Mostra o catálogo de critérios de rubrica.",
             "getCriteriaPresets": "Mostra critérios sugeridos para uma linguagem de programação.",
             "getTechnologyCatalog": "Mostra o catálogo de tecnologias dos desafios práticos.",
-            "validateRubric": "Revisa uma rubrica em JSON ou YAML sem salvá-la."
+            "validateRubric": "Revisa uma rubrica em JSON ou YAML sem salvá-la.",
+            "listMarketTemplates": "Lista os modelos de itens do mercado e quais o agente pode usar.",
+            "listMarketItems": "Lista as ofertas, baús, metas ou rascunhos de leilão do mercado de uma turma que você leciona.",
+            "createMarketOfferDraft": "Cria uma oferta pausada de escudo, vida extra ou potenciador de XP no mercado de uma turma.",
+            "createChestDraft": "Cria um baú em rascunho com prêmios das ofertas da turma e probabilidades visíveis.",
+            "createGoalDraft": "Cria uma meta coletiva sem publicar; se não for alcançada, devolve as moedas.",
+            "createAuctionDraft": "Cria um leilão em rascunho e sem data; quem perde nunca paga."
           }
         },
         "cannot": {

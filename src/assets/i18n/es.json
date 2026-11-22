@@ -7704,10 +7704,12 @@
           "groups": {
             "course": "Cursos y estructura",
             "courseDrafts": "Borradores de curso",
+            "cohortSummaries": "Resúmenes de cohorte",
             "courseImport": "Curso completo en un paso",
             "questionBank": "Banco de preguntas",
             "challenges": "Desafíos",
-            "rubrics": "Rúbricas y catálogos"
+            "rubrics": "Rúbricas y catálogos",
+            "market": "Mercado"
           },
           "items": {
             "listCourseBases": "Lista las materias (bases de curso) de una institución o las de tus cohortes.",
@@ -7715,14 +7717,20 @@
             "getCohort": "Muestra una de tus cohortes.",
             "listSections": "Lista las unidades y secciones de una cohorte.",
             "listContents": "Lista los materiales de una cohorte o de una sección.",
+            "getCourseStructure": "Muestra de una vez el árbol de una cohorte que dictás: unidades, secciones y materiales.",
             "createCohortDraft": "Crea una cohorte en borrador para una materia existente.",
+            "cloneCohortDraft": "Copia una cohorte que dictás en una cohorte nueva en borrador, con todo oculto y vos como único profesor.",
             "createHiddenSection": "Crea una unidad o sección oculta en una cohorte en borrador.",
             "createLinkContent": "Agrega un enlace o un video externo (https) a una sección oculta.",
+            "getCohortSummary": "Muestra los totales de una cohorte que dictás: inscripciones, invitaciones, grupos y asistencia.",
+            "getPendingCorrectionsSummary": "Cuenta las respuestas sin corregir y las apelaciones abiertas de una cohorte, sin mostrar las respuestas.",
+            "getGradeSummary": "Muestra las notas agregadas de una cohorte (promedio, mediana, distribución), nunca la de un alumno.",
             "validateCourseImport": "Revisa un curso completo antes de crearlo, sin crear nada.",
             "importCourse": "Crea un curso completo en borrador: cohorte, unidades, secciones, materiales y cuestionarios ocultos.",
             "getCourseImport": "Muestra cómo va la creación de un curso completo.",
             "listCourseImports": "Lista las creaciones de cursos completos de una cohorte.",
             "searchItems": "Busca en tu banco de preguntas, sin mostrar las respuestas correctas.",
+            "listBankCategories": "Lista las categorías del banco de preguntas de una cohorte que dictás.",
             "getItem": "Muestra una pregunta del banco, con su clave de corrección.",
             "createItem": "Crea una pregunta en el banco de una cohorte que dictás.",
             "createItems": "Crea de 1 a 20 preguntas de una vez en ese banco.",
@@ -7730,12 +7738,19 @@
             "getChallenge": "Muestra un desafío y su estado.",
             "getTheoreticalContent": "Muestra el cuestionario de un desafío teórico, con sus claves de corrección.",
             "createTheoreticalChallenge": "Crea un desafío teórico en borrador, sin preguntas y sin publicar.",
+            "composeTheoreticalQuiz": "Arma el cuestionario de un desafío teórico en borrador con preguntas del banco o nuevas, sin publicarlo.",
             "getRubric": "Muestra la rúbrica de evaluación de un desafío práctico.",
             "listEvaluationProfiles": "Lista los perfiles de evaluación publicados o los tuyos.",
             "getCriteriaCatalog": "Muestra el catálogo de criterios de rúbrica.",
             "getCriteriaPresets": "Muestra criterios sugeridos para un lenguaje de programación.",
             "getTechnologyCatalog": "Muestra el catálogo de tecnologías de los desafíos prácticos.",
-            "validateRubric": "Revisa una rúbrica en JSON o YAML sin guardarla."
+            "validateRubric": "Revisa una rúbrica en JSON o YAML sin guardarla.",
+            "listMarketTemplates": "Lista las plantillas de objetos del mercado y cuáles puede usar el agente.",
+            "listMarketItems": "Lista las ofertas, cofres, metas o borradores de subasta del mercado de una cohorte que dictás.",
+            "createMarketOfferDraft": "Crea una oferta pausada de escudo, vida extra o potenciador de XP en el mercado de una cohorte.",
+            "createChestDraft": "Crea un cofre en borrador con premios de ofertas de la cohorte y probabilidades visibles.",
+            "createGoalDraft": "Crea una meta colectiva sin publicar; si no se alcanza, devuelve las monedas.",
+            "createAuctionDraft": "Crea una subasta en borrador y sin fecha; quienes pierden nunca pagan."
           }
         },
         "cannot": {

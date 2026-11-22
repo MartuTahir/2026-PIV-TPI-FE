@@ -14,6 +14,7 @@ import {
   CreatedAgentToken,
 } from '../../data-access/agent-access.models';
 import { AgentAccessService } from '../../data-access/agent-access.service';
+import { AGENT_TOOLS } from '../../data-access/agent-tools.catalog';
 import { TotpApi } from '../../data-access/totp.api';
 import { AgentAccessPageComponent } from './agent-access-page.component';
 
@@ -235,7 +236,9 @@ describe('AgentAccessPageComponent', () => {
   it('shows the catalog of tools on its tab', async () => {
     await TestBed.inject(Router).navigateByUrl('/?tab=tools');
     await settle();
-    expect(panel('tools')?.textContent).toContain('26 de 26 herramientas');
+    expect(panel('tools')?.textContent).toContain(
+      `${AGENT_TOOLS.length} de ${AGENT_TOOLS.length} herramientas`,
+    );
   });
 
   it('lists the tokens with their status, last use and no secret', () => {

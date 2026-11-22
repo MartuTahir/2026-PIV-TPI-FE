@@ -3,7 +3,12 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AGENT_TOOL_GROUP_IDS, AGENT_TOOLS } from '../../data-access/agent-tools.catalog';
 import { AgentToolCatalogComponent } from './agent-tool-catalog.component';
+
+const TOTAL = AGENT_TOOLS.length;
+const DRAFTS = AGENT_TOOLS.filter(tool => tool.scope === 'agent.draft').length;
+const READS = TOTAL - DRAFTS;
 
 describe('AgentToolCatalogComponent', () => {
   let fixture: ComponentFixture<AgentToolCatalogComponent>;
@@ -37,24 +42,24 @@ describe('AgentToolCatalogComponent', () => {
     fixture.detectChanges();
   }
 
-  it('shows the 26 tools in six groups, all of them folded', () => {
-    expect(results()).toBe('26 de 26 herramientas');
-    expect(groupToggles()).toHaveLength(6);
+  it('shows every tool in its group, all of them folded', () => {
+    expect(results()).toBe(`${TOTAL} de ${TOTAL} herramientas`);
+    expect(groupToggles()).toHaveLength(AGENT_TOOL_GROUP_IDS.length);
     expect(groupToggles().every(toggle => toggle.getAttribute('aria-expanded') === 'false')).toBe(
       true,
     );
   });
 
   it('counts the tools of each scope on the filter', () => {
-    expect(scopeButton('Todas')?.textContent).toContain('26');
-    expect(scopeButton('Lectura')?.textContent).toContain('18');
-    expect(scopeButton('Escritura')?.textContent).toContain('8');
+    expect(scopeButton('Todas')?.textContent).toContain(String(TOTAL));
+    expect(scopeButton('Lectura')?.textContent).toContain(String(READS));
+    expect(scopeButton('Escritura')?.textContent).toContain(String(DRAFTS));
   });
 
   it('filters by scope and keeps the groups folded', () => {
     scopeButton('Escritura')?.click();
     fixture.detectChanges();
-    expect(results()).toBe('8 de 26 herramientas');
+    expect(results()).toBe(`${DRAFTS} de ${TOTAL} herramientas`);
     expect(groupToggles().every(toggle => toggle.getAttribute('aria-expanded') === 'false')).toBe(
       true,
     );
@@ -64,7 +69,7 @@ describe('AgentToolCatalogComponent', () => {
     search('pregunta');
     scopeButton('Escritura')?.click();
     fixture.detectChanges();
-    expect(results()).toBe('3 de 26 herramientas');
+    expect(results()).toBe(`4 de ${TOTAL} herramientas`);
     expect(groupToggles().every(toggle => toggle.getAttribute('aria-expanded') === 'true')).toBe(
       true,
     );
@@ -85,14 +90,14 @@ describe('AgentToolCatalogComponent', () => {
 
   it('offers to clear the filters when nothing matches', () => {
     search('zzz');
-    expect(results()).toBe('0 de 26 herramientas');
+    expect(results()).toBe(`0 de ${TOTAL} herramientas`);
     expect(host.textContent).toContain('Ninguna herramienta coincide.');
     const clear = Array.from(
       host.querySelectorAll<HTMLButtonElement>('generic-empty-state button'),
     ).find(button => button.textContent?.includes('Limpiar filtros'));
     clear?.click();
     fixture.detectChanges();
-    expect(results()).toBe('26 de 26 herramientas');
+    expect(results()).toBe(`${TOTAL} de ${TOTAL} herramientas`);
   });
 
   it('lists what the agent can never do', () => {
