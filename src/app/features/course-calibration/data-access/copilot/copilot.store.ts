@@ -110,6 +110,7 @@ export class CopilotStore {
   private followingId: string | null = null;
   private followingKind: 'message' | 'opening' | 'other' = 'opening';
   private intent: SendIntent | null = null;
+  private lastRead: (() => void) | null = null;
   private inflight = 0;
 
   /** The challenge the session works on (null for the whole course). */
@@ -185,6 +186,7 @@ export class CopilotStore {
    * @param challengeId the challenge, or null for the whole course
    */
   enter(courseId: string, challengeId: string | null = null): void {
+    this.lastRead = () => this.enter(courseId, challengeId);
     this.course = courseId;
     this.challengeId.set(challengeId);
     this.stopFollowing();
@@ -237,6 +239,16 @@ export class CopilotStore {
    * answer instead of starting a second one. Also asks again after the poll gave up waiting.
    */
   retry(): void {
+    const pending = this.pendingTurn();
+    if (pending && (this.followingId === null || this.notice() === 'STILL_THINKING')) {
+      this.notice.set(null);
+      this.follow(pending.id);
+      return;
+    }
+    if (!this.intent && !pending) {
+      this.lastRead?.();
+      return;
+    }
     if (!this.intent) return;
     if (this.hasPendingTurn() && this.notice() !== 'STILL_THINKING') return;
     this.submit();
@@ -496,10 +508,10 @@ export class CopilotStore {
       .subscribe({
         next: state => this.onPoll(state),
         // Nothing is followed now: a reload sees the turn still pending and follows it again.
-        error: failure => {
+        error: () => {
           this.followingId = null;
           this.followSub = null;
-          this.onFailure(failure);
+          this.notice.set('NETWORK');
         },
       });
   }

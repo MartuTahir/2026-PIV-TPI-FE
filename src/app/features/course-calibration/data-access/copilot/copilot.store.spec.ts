@@ -121,6 +121,44 @@ describe('CopilotStore', () => {
     TestBed.resetTestingModule();
   });
 
+  it('retries a failed initial read', () => {
+    setUp();
+    api.activeSession.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    store.enter('c-1', 'ch-1');
+    store.retry();
+    expect(api.activeSession).toHaveBeenCalledTimes(2);
+    expect(api.activeSession).toHaveBeenLastCalledWith('c-1', 'ch-1');
+    expect(store.session()).not.toBeNull();
+  });
+
+  it('resumes polling a restored turn after repeated failures without sending it again', () => {
+    setUp();
+    const pending = turnView({ id: 'reply-9', status: 'RUNNING' });
+    api.activeSession.mockReturnValue(of(sessionView({ pending_turn: pending })));
+    api.turn.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    store.enter('c-1');
+    vi.advanceTimersByTime(30_000);
+    expect(store.notice()).toBe('NETWORK');
+    api.turn.mockReturnValue(of(finished(sessionView(), { id: 'reply-9' })));
+    store.retry();
+    expect(store.pendingTurn()).toBeNull();
+    expect(api.sendTurn).not.toHaveBeenCalled();
+  });
+
+  it('resumes a restored turn after the polling deadline', () => {
+    setUp();
+    const pending = turnView({ id: 'reply-9', status: 'RUNNING' });
+    api.activeSession.mockReturnValue(of(sessionView({ pending_turn: pending })));
+    api.turn.mockReturnValue(of(running('reply-9')));
+    store.enter('c-1');
+    vi.advanceTimersByTime(185_000);
+    expect(store.notice()).toBe('STILL_THINKING');
+    api.turn.mockReturnValue(of(finished(sessionView(), { id: 'reply-9' })));
+    store.retry();
+    expect(store.pendingTurn()).toBeNull();
+    expect(api.sendTurn).not.toHaveBeenCalled();
+  });
+
   it('sends a message: pending at once, with the revision seen, then the session after the answer', () => {
     setUp();
     api.turn
