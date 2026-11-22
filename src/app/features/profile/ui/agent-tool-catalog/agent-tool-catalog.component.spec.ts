@@ -102,7 +102,8 @@ describe('AgentToolCatalogComponent', () => {
 
   it('lists what the agent can never do', () => {
     expect(host.textContent).toContain('Lo que el agente no puede hacer');
-    expect(host.querySelectorAll('.cannot li')).toHaveLength(7);
+    expect(host.querySelectorAll('.cannot li')).toHaveLength(8);
+    expect(host.textContent).toContain('solo ve resúmenes agregados');
     expect(host.textContent).toContain('Ve lo mismo que vos');
   });
 });

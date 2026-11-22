@@ -7523,9 +7523,9 @@
         },
         "agent.draft": {
           "label": "Write access",
-          "description": "Create hidden drafts. Nothing is published or edited without your review."
+          "description": "Create hidden drafts and questions in your bank. Nothing is published without your review."
         },
-        "hint": "\"Write access\" only creates hidden drafts: it never publishes, edits or deletes anything."
+        "hint": "\"Write access\" only creates hidden drafts and bank questions: it never publishes or deletes anything."
       },
       "dialog": {
         "title": "Create agent token",
@@ -7588,8 +7588,8 @@
           "title": "How it works",
           "short": {
             "reads": "Reads your courses, questions and rubrics",
-            "drafts": "Creates hidden drafts",
-            "never": "Never publishes or sees your students"
+            "drafts": "Creates hidden drafts and questions",
+            "never": "Never publishes or sees a student's data"
           },
           "server": "Server address"
         },
@@ -7657,7 +7657,7 @@
           "copy": "Copy example",
           "copied": "Example copied",
           "copyFailed": "Could not copy",
-          "note": "Whatever the agent creates stays hidden or as a draft. Review it and publish it yourself from AulaQuest."
+          "note": "Whatever the agent creates stays hidden, as a draft or in your question bank. Review it and publish it yourself from AulaQuest."
         },
         "manage": {
           "title": "Change or revoke the token",
@@ -7757,9 +7757,10 @@
           "title": "What the agent cannot do",
           "lead": "Even if you ask it to, AulaQuest refuses:",
           "publish": "Publish, activate or archive courses, sections or challenges.",
-          "edit": "Edit or delete anything that already exists.",
-          "visible": "Show anything to your students: everything it creates stays hidden or as a draft.",
-          "grade": "Grade or correct, or see student enrollments, submissions, attempts or grades.",
+          "edit": "Edit or delete anything that already exists, except building the quiz of a draft theoretical challenge.",
+          "visible": "Show anything to your students: everything it creates stays hidden, as a draft or paused.",
+          "market": "Activate offers or publish market chests, goals or auctions, charge losing bidders, or offer AI credits or coin boosters.",
+          "grade": "Grade or correct, or see a student's data (enrollments, submissions, attempts or grades): of a cohort it only sees aggregated summaries.",
           "files": "Upload files, create repositories or create practical challenges.",
           "settings": "Save rubrics, assign professors or turn on the AI assistant of a course.",
           "accounts": "See invitation codes, other users or other tokens.",

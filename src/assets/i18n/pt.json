@@ -7523,9 +7523,9 @@
         },
         "agent.draft": {
           "label": "Escrita",
-          "description": "Criar rascunhos ocultos. Nada é publicado nem editado sem a sua revisão."
+          "description": "Criar rascunhos ocultos e questões no seu banco. Nada é publicado sem a sua revisão."
         },
-        "hint": "«Escrita» só cria rascunhos ocultos: nunca publica, edita nem apaga nada."
+        "hint": "«Escrita» só cria rascunhos ocultos e questões de banco: nunca publica nem apaga nada."
       },
       "dialog": {
         "title": "Criar token para agente",
@@ -7588,8 +7588,8 @@
           "title": "Como funciona",
           "short": {
             "reads": "Lê seus cursos, questões e rubricas",
-            "drafts": "Cria rascunhos ocultos",
-            "never": "Nunca publica nem vê seus alunos"
+            "drafts": "Cria rascunhos ocultos e questões",
+            "never": "Nunca publica nem vê dados de um aluno"
           },
           "server": "Endereço do servidor"
         },
@@ -7657,7 +7657,7 @@
           "copy": "Copiar exemplo",
           "copied": "Exemplo copiado",
           "copyFailed": "Não foi possível copiar",
-          "note": "O que o agente cria fica oculto ou em rascunho. Revise e publique você mesmo pelo AulaQuest."
+          "note": "O que o agente cria fica oculto, em rascunho ou no seu banco de questões. Revise e publique você mesmo pelo AulaQuest."
         },
         "manage": {
           "title": "Trocar ou revogar o token",
@@ -7757,9 +7757,10 @@
           "title": "O que o agente não pode fazer",
           "lead": "Mesmo que você peça, o AulaQuest recusa:",
           "publish": "Publicar, ativar ou arquivar cursos, seções ou desafios.",
-          "edit": "Editar ou apagar nada que já exista.",
-          "visible": "Mostrar algo aos seus alunos: tudo o que cria fica oculto ou em rascunho.",
-          "grade": "Dar nota ou corrigir, nem ver inscrições, entregas, tentativas ou notas de alunos.",
+          "edit": "Editar ou apagar nada que já exista, exceto montar o questionário de um desafio teórico em rascunho.",
+          "visible": "Mostrar algo aos seus alunos: tudo o que cria fica oculto, em rascunho ou pausado.",
+          "market": "Ativar ofertas nem publicar baús, metas ou leilões do mercado, cobrar de quem perde um leilão nem oferecer créditos de IA ou potenciadores de moedas.",
+          "grade": "Dar nota ou corrigir, nem ver dados de um aluno (inscrições, entregas, tentativas ou notas): de uma turma só vê resumos agregados.",
           "files": "Enviar arquivos, criar repositórios ou criar desafios práticos.",
           "settings": "Salvar rubricas, atribuir professores ou ativar o assistente de IA de um curso.",
           "accounts": "Ver códigos de convite, outros usuários ou outros tokens.",

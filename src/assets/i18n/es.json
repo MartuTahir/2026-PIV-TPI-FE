@@ -7523,9 +7523,9 @@
         },
         "agent.draft": {
           "label": "Escritura",
-          "description": "Crear borradores ocultos. Nada se publica ni se edita sin que lo revises."
+          "description": "Crear borradores ocultos y preguntas en tu banco. Nada se publica sin que lo revises."
         },
-        "hint": "«Escritura» solo crea borradores ocultos: nunca publica, edita ni borra nada."
+        "hint": "«Escritura» solo crea borradores ocultos y preguntas de banco: nunca publica ni borra nada."
       },
       "dialog": {
         "title": "Crear token para agente",
@@ -7588,8 +7588,8 @@
           "title": "Cómo funciona",
           "short": {
             "reads": "Lee tus cursos, preguntas y rúbricas",
-            "drafts": "Crea borradores ocultos",
-            "never": "Nunca publica ni ve a tus alumnos"
+            "drafts": "Crea borradores ocultos y preguntas",
+            "never": "Nunca publica ni ve datos de un alumno"
           },
           "server": "Dirección del servidor"
         },
@@ -7657,7 +7657,7 @@
           "copy": "Copiar ejemplo",
           "copied": "Ejemplo copiado",
           "copyFailed": "No se pudo copiar",
-          "note": "Lo que el agente crea queda oculto o en borrador. Revisalo y publicalo vos desde AulaQuest."
+          "note": "Lo que el agente crea queda oculto, en borrador o en tu banco de preguntas. Revisalo y publicalo vos desde AulaQuest."
         },
         "manage": {
           "title": "Cambiar o revocar el token",
@@ -7757,9 +7757,10 @@
           "title": "Lo que el agente no puede hacer",
           "lead": "Aunque se lo pidas, AulaQuest lo rechaza:",
           "publish": "Publicar, activar ni archivar cursos, secciones o desafíos.",
-          "edit": "Editar ni borrar nada que ya exista.",
-          "visible": "Mostrar algo a tus alumnos: todo lo que crea queda oculto o en borrador.",
-          "grade": "Calificar o corregir, ni ver inscripciones, entregas, intentos o notas de alumnos.",
+          "edit": "Editar ni borrar nada que ya exista, salvo armar el cuestionario de un desafío teórico en borrador.",
+          "visible": "Mostrar algo a tus alumnos: todo lo que crea queda oculto, en borrador o pausado.",
+          "market": "Activar ofertas ni publicar cofres, metas o subastas del mercado, cobrarle a quien pierde una subasta ni ofrecer créditos de IA o potenciadores de monedas.",
+          "grade": "Calificar o corregir, ni ver datos de un alumno (inscripciones, entregas, intentos o notas): de una cohorte solo ve resúmenes agregados.",
           "files": "Subir archivos, crear repositorios ni crear desafíos prácticos.",
           "settings": "Guardar rúbricas, asignar profesores ni activar el asistente de IA de un curso.",
           "accounts": "Ver códigos de invitación, otros usuarios ni otros tokens.",

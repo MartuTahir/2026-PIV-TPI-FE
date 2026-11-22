@@ -24,7 +24,16 @@ import {
 import { AGENT_SCOPE_BADGES } from '../agent-scope-badge';
 
 /** What the agent is refused even when asked, in the order the catalog lists it. */
-const CANNOT_KEYS = ['publish', 'edit', 'visible', 'grade', 'files', 'settings', 'accounts'];
+const CANNOT_KEYS = [
+  'publish',
+  'edit',
+  'visible',
+  'market',
+  'grade',
+  'files',
+  'settings',
+  'accounts',
+];
 
 /**
  * The tools an agent can call through the MCP server, searchable and filtered by scope, and the
