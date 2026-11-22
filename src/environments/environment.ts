@@ -5,8 +5,7 @@ export const environment = {
   // Professor MCP server address shown by the agent access tutorial; the app never calls it.
   agentMcpServerUrl: 'https://aulaquest-mcp.marketplace-utn.tech/mcp',
   // Help Center reads the manual of the person's audience from llm-service (`/api/llm/v1/help/features`).
-  // Off until the endpoints are deployed; `npm run dev:help-mock` turns it on against `npm run mock:auth`.
-  helpFromManual: false,
+  helpFromManual: true,
   // Organization logo (SYS-07). Supported by the backend since V44; the settings form exposes it.
   organizationLogoEnabled: true,
   // Public OAuth client id of the Google sign-in (not a secret). The backend checks it against the token's
