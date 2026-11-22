@@ -39358,7 +39358,8 @@
             "score": "Average score",
             "noData": "No data",
             "untitled": "Practical {{ number }}",
-            "ai": "AI grading"
+            "ai": "AI grading",
+            "noun": "practical challenges"
           },
           "noData": {
             "title": "No submissions yet",

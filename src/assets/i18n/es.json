@@ -39358,7 +39358,8 @@
             "score": "Nota promedio",
             "noData": "Sin datos",
             "untitled": "Práctico {{ number }}",
-            "ai": "Corrección con IA"
+            "ai": "Corrección con IA",
+            "noun": "prácticos"
           },
           "noData": {
             "title": "Todavía no hay entregas",
