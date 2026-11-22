@@ -634,19 +634,20 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       };
     },
 
-    /** GET /api/llm/admin/consumption/users [3.7.0, not merged yet] */
+    /** GET /api/llm/admin/consumption/users [3.7.0; `user_id` and `sort` since 4.119.0] */
     users(query) {
       if (!ROLES.includes(query.role)) throw invalidParameter('role');
-      const page = query.page === undefined ? 0 : Number(query.page);
-      const size = query.size === undefined ? 20 : Number(query.size);
-      if (!Number.isInteger(page) || page < 0) throw invalidParameter('page');
-      if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE)
-        throw invalidParameter('size');
+      const { page, size } = readPage(query);
+      const sort = readSort(query.sort);
       const { includeNonAi } = readFilters({ include_non_ai: query.include_non_ai });
-      const rows = state.users
-        .filter(row => row.role === query.role)
-        .filter(row => !query.course_cohort_id || row.course_cohort_id === query.course_cohort_id)
-        .sort((a, b) => (toUnits(b.consumed_usd) > toUnits(a.consumed_usd) ? 1 : -1));
+      const rows = sortRows(
+        state.users
+          .filter(row => row.role === query.role)
+          .filter(row => !query.course_cohort_id || row.course_cohort_id === query.course_cohort_id)
+          .filter(row => !query.user_id || row.user_id === query.user_id)
+          .sort((a, b) => (toUnits(b.consumed_usd) > toUnits(a.consumed_usd) ? 1 : -1)),
+        sort,
+      );
       const items = rows
         .slice(page * size, page * size + size)
         .map(({ role: _role, ...row }) => row);
@@ -658,6 +659,73 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
         items,
         course_pools: courseIds.map(courseId => {
           const { consumed_usd: _consumed, version: _version, ...pool } = coursePool(courseId);
+          return pool;
+        }),
+        page: {
+          number: page,
+          size,
+          total_items: rows.length,
+          total_pages: Math.ceil(rows.length / size),
+        },
+      };
+    },
+
+    /**
+     * GET /api/llm/admin/consumption/courses [4.119.0]: the student rows summed per course, never
+     * a student on their own; highest consumption first without a sort, a tie by course.
+     */
+    courses(query) {
+      const { page, size } = readPage(query);
+      const sort = readSort(query.sort);
+      const { includeNonAi } = readFilters({ include_non_ai: query.include_non_ai });
+      const byCourse = new Map();
+      for (const row of state.users) {
+        if (row.role !== 'STUDENT') continue;
+        if (query.course_cohort_id && row.course_cohort_id !== query.course_cohort_id) continue;
+        const total = byCourse.get(row.course_cohort_id) ?? {
+          course_cohort_id: row.course_cohort_id,
+          allocated: 0n,
+          consumed: 0n,
+          remaining: 0n,
+          calls: 0,
+          tokens: 0,
+        };
+        total.allocated += toUnits(row.allocated_usd);
+        total.consumed += toUnits(row.consumed_usd);
+        total.remaining += unitsOf(row, 'remaining_usd');
+        total.calls += row.calls;
+        total.tokens += row.tokens;
+        byCourse.set(row.course_cohort_id, total);
+      }
+      const courses = [...byCourse.values()]
+        .map(total => ({
+          course_cohort_id: total.course_cohort_id,
+          allocated_usd: fromUnits(total.allocated),
+          consumed_usd: fromUnits(total.consumed),
+          remaining_usd: fromUnits(total.remaining),
+          calls: total.calls,
+          tokens: total.tokens,
+        }))
+        .sort((a, b) => {
+          const byConsumed = toUnits(b.consumed_usd) - toUnits(a.consumed_usd);
+          return byConsumed === 0n
+            ? a.course_cohort_id.localeCompare(b.course_cohort_id)
+            : byConsumed > 0n
+              ? 1
+              : -1;
+        });
+      const rows = sortRows(courses, sort);
+      const items = rows.slice(page * size, page * size + size);
+      return {
+        include_non_ai: includeNonAi,
+        estimated: true,
+        items,
+        course_pools: items.map(row => {
+          const {
+            consumed_usd: _consumed,
+            version: _version,
+            ...pool
+          } = coursePool(row.course_cohort_id);
           return pool;
         }),
         page: {
@@ -692,6 +760,49 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       return budget;
     },
   };
+}
+
+/** Columns llm-service sorts the users and the courses by (4.119.0). */
+const SORT_COLUMNS = ['allocated_usd', 'consumed_usd', 'remaining_usd', 'calls', 'tokens'];
+
+/** Reads `page` and `size` as llm-service validates them. */
+function readPage(query) {
+  const page = query.page === undefined ? 0 : Number(query.page);
+  const size = query.size === undefined ? 20 : Number(query.size);
+  if (!Number.isInteger(page) || page < 0) throw invalidParameter('page');
+  if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE) throw invalidParameter('size');
+  return { page, size };
+}
+
+/** Reads `sort` (`column` or `column,asc|desc`); null keeps the order of the service. */
+function readSort(text) {
+  if (text === undefined || String(text).trim() === '') return null;
+  const [column, direction = 'asc'] = String(text).trim().toLowerCase().split(',');
+  if (!SORT_COLUMNS.includes(column) || !['asc', 'desc'].includes(direction)) {
+    throw invalidParameter('sort');
+  }
+  return { column, descending: direction === 'desc' };
+}
+
+/** Units of an amount of a row; a row without its remaining is allocated minus consumed. */
+function unitsOf(row, column) {
+  if (column === 'remaining_usd' && row.remaining_usd === undefined) {
+    return toUnits(row.allocated_usd) - toUnits(row.consumed_usd);
+  }
+  return toUnits(row[column]);
+}
+
+/** Sorts every row by the column before paging; a tie keeps the order it had. */
+function sortRows(rows, sort) {
+  if (!sort) return rows;
+  const valueOf = row =>
+    sort.column.endsWith('_usd') ? unitsOf(row, sort.column) : BigInt(row[sort.column]);
+  return [...rows].sort((a, b) => {
+    const left = valueOf(a);
+    const right = valueOf(b);
+    const order = left === right ? 0 : left > right ? 1 : -1;
+    return sort.descending ? -order : order;
+  });
 }
 
 /** Reads the dataset from disk. */
@@ -826,6 +937,10 @@ export function registerAiConsumptionMock(app, { requireSession }) {
   app.get(
     `${base}/users`,
     handle(req => api.users(req.query)),
+  );
+  app.get(
+    `${base}/courses`,
+    handle(req => api.courses(req.query)),
   );
   app.put(
     '/api/llm/admin/courses/:courseCohortId/ai-budget',

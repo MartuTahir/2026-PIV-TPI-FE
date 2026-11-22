@@ -81,7 +81,7 @@ describe('ProfessorsTableComponent', () => {
     expect(host().querySelector('[title]')).toBeNull();
   });
 
-  it('columns_everyDataColumn_hasASortArrowButNotTheAction', async () => {
+  it('columns_everyFigureColumn_hasASortArrowButNotTheNamesNorTheAction', async () => {
     // GIVEN: the order the page hands, highest cost first
     await setUp([[PROFESSOR_UUID, 'Luis Gómez']]);
 
@@ -93,8 +93,9 @@ describe('ProfessorsTableComponent', () => {
     expect(firstColumn()[1]).toContain('Profesor sin nombre');
     const sortable = component.columns().map(column => [column.key, !!column.sortable]);
     expect(sortable).toEqual([
-      ['professor', true],
-      ['course', true],
+      // llm-service sorts the figures; the names live in other services.
+      ['professor', false],
+      ['course', false],
       ['cost', true],
       ['calls', true],
       ['tokens', true],

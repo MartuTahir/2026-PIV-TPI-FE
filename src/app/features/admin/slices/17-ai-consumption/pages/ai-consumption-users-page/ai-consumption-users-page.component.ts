@@ -20,19 +20,14 @@ import { CourseLookupService } from '../../../../data-access/course-lookup.servi
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
-  AllUsersQuery,
   ConsumptionRole,
+  CoursesConsumption,
+  StudentCourseConsumption,
   UserConsumption,
   UsersConsumption,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
-import { courseLabelOf } from '../../data-access/ai-consumption-format';
-import {
-  CourseConsumption,
-  coursesConsumptionOf,
-  sortCourses,
-} from '../../data-access/courses-consumption';
-import { UsersSort, sortUsers } from '../../data-access/users-sort';
+import { UsersSort, toConsumptionSort } from '../../data-access/users-sort';
 import { userNamesOf } from '../../data-access/ai-consumption-users-format';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import { ProfessorDetail, professorDetailOf } from '../../data-access/professor-detail';
@@ -50,10 +45,10 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
 /**
  * Container of the "Consumo por curso" screen (Prompt 5, `[3.7.0]`). It switches between
  * the courses and professors tabs and filters by an optional course picked by its name. The courses
- * tab asks for the student rows and shows one row per course with what its students consumed
- * together: no student is listed on its own. llm-service has no sort, so the page asks for every
- * row of the tab, sorts them by the column the admin picks on a header (the service order, highest
- * consumption first, until then) and pages them ten at a time itself. Every request failure shows
+ * tab shows one row per course with what its students consumed together, summed by llm-service: no
+ * student is listed on its own. Each tab asks llm-service for one page at a time, sorted there by
+ * the figure the admin picks on a header (highest consumption first until then, 4.119.0); the names
+ * live in other services, so they do not sort. Every request failure shows
  * in place with a retry when the failure is retryable (503 or no answer); an audited-away answer
  * is treated as an error, never as an empty page. All amounts stay exact decimal strings.
  */
@@ -226,77 +221,69 @@ export class AiConsumptionUsersPageComponent {
   /** Column and direction the admin picked on a header; null keeps the service order. */
   readonly sort = signal<UsersSort | null>(null);
 
-  /** Every row of the role, always asked with a valid role.
-   * `includeNonAi` stays false on purpose: the users of a course without AI consume nothing, so
-   * listing them would only add rows that cannot spend budget. */
-  readonly query = computed<AllUsersQuery>(() => ({
-    role: this.role(),
-    courseCohortId: this.courseCohortId() ?? undefined,
-    includeNonAi: false,
-  }));
+  /** Rows per page; the same on both tabs. */
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /**
-   * Every row of the role in one answer. llm-service cannot sort, so the screen asks for all the
-   * pages and sorts and pages the rows itself: an arrow then orders every row, not only the ten
-   * on screen.
+   * The page of the professors tab, sorted and paged by llm-service (4.119.0), so an arrow orders
+   * every professor and only the rows on screen travel. `includeNonAi` stays false on purpose: the
+   * users of a course without AI consume nothing, so listing them would only add empty rows.
    */
-  private readonly usersResource = this.service.allUsersResource(() => this.query());
+  private readonly professorsResource = this.service.usersPageResource(() =>
+    this.role() === 'PROFESSOR'
+      ? {
+          role: 'PROFESSOR',
+          courseCohortId: this.courseCohortId() ?? undefined,
+          includeNonAi: false,
+          page: this.page(),
+          size: this.pageSize(),
+          sort: toConsumptionSort(this.sort()),
+        }
+      : undefined,
+  );
 
-  /** Every row of the role; undefined while nothing answered or while switching tabs. */
-  readonly result = computed<UsersConsumption | undefined>(() => {
-    if (!this.usersResource.hasValue()) {
-      return undefined;
-    }
-    const data = this.usersResource.value();
-    return data?.role === this.role() ? data : undefined;
+  /** The page of the courses tab: what the students of each course consumed together (4.119.0). */
+  private readonly coursesResource = this.service.coursesPageResource(() =>
+    this.role() === 'STUDENT'
+      ? {
+          courseCohortId: this.courseCohortId() ?? undefined,
+          includeNonAi: false,
+          page: this.page(),
+          size: this.pageSize(),
+          sort: toConsumptionSort(this.sort()),
+        }
+      : undefined,
+  );
+
+  /** The page of the tab on display; undefined while nothing answered or while switching tabs. */
+  readonly result = computed<UsersConsumption | CoursesConsumption | undefined>(() => {
+    const resource = this.role() === 'PROFESSOR' ? this.professorsResource : this.coursesResource;
+    return resource.hasValue() ? resource.value() : undefined;
   });
 
-  /** Every professor row in the order the admin picked (the service order by default). */
-  readonly sortedItems = computed<UserConsumption[]>(() => {
-    this.i18n.lang();
-    const names = this.userNames();
-    const courseNames = this.courses.names();
-    const unnamedUser = this.i18n.t('admin.aiConsumption.users.professors.unnamed');
-    const unnamedCourse = this.i18n.t('admin.aiConsumption.users.courseUnnamed');
-    // The same texts the tables show, so a text column sorts as the admin reads it.
-    return sortUsers(this.result()?.items ?? [], this.sort(), {
-      user: row => names.get(row.userId) ?? unnamedUser,
-      course: row => courseLabelOf(row.courseCohortId, courseNames, unnamedCourse),
-    });
-  });
+  /** The professor rows of the page on screen, in the order llm-service sent them. */
+  readonly pageItems = computed<UserConsumption[]>(() =>
+    this.professorsResource.hasValue() ? (this.professorsResource.value()?.items ?? []) : [],
+  );
 
-  /** One row per course of the student rows, in the order the admin picked. */
-  readonly sortedCourses = computed<CourseConsumption[]>(() => {
-    this.i18n.lang();
-    const courseNames = this.courses.names();
-    const unnamedCourse = this.i18n.t('admin.aiConsumption.users.courseUnnamed');
-    return sortCourses(coursesConsumptionOf(this.result()?.items ?? []), this.sort(), row =>
-      courseLabelOf(row.courseCohortId, courseNames, unnamedCourse),
-    );
-  });
-
-  /** The professor rows of the page on screen. */
-  readonly pageItems = computed<UserConsumption[]>(() => {
-    const start = this.page() * this.pageSize();
-    return this.sortedItems().slice(start, start + this.pageSize());
-  });
-
-  /** The course rows of the page on screen. */
-  readonly coursePageItems = computed<CourseConsumption[]>(() => {
-    const start = this.page() * this.pageSize();
-    return this.sortedCourses().slice(start, start + this.pageSize());
-  });
+  /** The course rows of the page on screen, in the order llm-service sent them. */
+  readonly coursePageItems = computed<StudentCourseConsumption[]>(() =>
+    this.coursesResource.hasValue() ? (this.coursesResource.value()?.items ?? []) : [],
+  );
 
   /** Rows of the tab on display across every page, for the pager summary. */
-  readonly pageTotal = computed(() =>
-    this.role() === 'PROFESSOR' ? this.sortedItems().length : this.sortedCourses().length,
-  );
+  readonly pageTotal = computed(() => this.result()?.page.totalItems ?? 0);
 
   /** Pages of the current tab; the pager shows only past one. */
   readonly totalPages = computed(() => Math.max(1, Math.ceil(this.pageTotal() / this.pageSize())));
 
-  /** Whether the rows are still loading. */
-  readonly loading = computed(() => this.usersResource.isLoading());
+  /** Whether the rows of the tab on display are still loading. */
+  readonly loading = computed(() =>
+    this.role() === 'PROFESSOR'
+      ? this.professorsResource.isLoading()
+      : this.coursesResource.isLoading(),
+  );
 
   constructor() {
     effect(() => {
@@ -311,21 +298,21 @@ export class AiConsumptionUsersPageComponent {
         untracked(() => this.courses.request(ids));
       }
       // llm-service only sends the id of each user; the name comes from users-service. Only the
-      // professors tab names its users: the courses tab never shows a student. Every row is asked,
-      // not only the page: sorting by name needs all of them.
-      if (!data || untracked(() => this.role()) !== 'PROFESSOR') {
-        return;
-      }
-      const userIds = data.items.map(item => item.userId).filter(id => !!id);
+      // professors tab names its users, and only the ones of the page on screen: the courses tab
+      // never shows a student.
+      const userIds = this.pageItems()
+        .map(item => item.userId)
+        .filter(id => !!id);
       if (userIds.length > 0) {
         untracked(() => this.userLookup.request(userIds));
       }
     });
   }
 
-  /** The failure of the last request, read for the shared state component. */
+  /** The failure of the last request of the tab on display, read for the shared state component. */
   readonly problem = computed<ConsumptionProblem | null>(() => {
-    const error = this.usersResource.error();
+    const error =
+      this.role() === 'PROFESSOR' ? this.professorsResource.error() : this.coursesResource.error();
     return error ? toConsumptionProblem(error) : null;
   });
 
@@ -337,11 +324,11 @@ export class AiConsumptionUsersPageComponent {
 
   /** Whether the answer has no rows at all: the shared component shows its empty state. */
   readonly isEmpty = computed(() => {
-    if (this.usersResource.error()) {
+    if (this.problem()) {
       return false;
     }
     const value = this.result();
-    return value === undefined || value.items.length === 0;
+    return value === undefined || value.page.totalItems === 0;
   });
 
   protected readonly roleTabs = computed<GenericTabItem[]>(() => {
@@ -351,10 +338,6 @@ export class AiConsumptionUsersPageComponent {
       { id: 'PROFESSOR', label: this.i18n.t('admin.aiConsumption.users.professorsTab') },
     ];
   });
-
-  /** Rows per page; the same on both tabs. */
-  readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
   /** Translation key of the noun the pager counts on the tab on display. */
   protected readonly pagerNounKey = computed(() =>
@@ -370,18 +353,36 @@ export class AiConsumptionUsersPageComponent {
   readonly detailUserId = signal<string | null>(null);
 
   /**
-   * Totals and breakdown of the professor on display, from every professor row the tab already
-   * holds (the screen asks for all of them), so the detail needs no request of its own and never
-   * misses a course.
+   * Every row of the professor on display (`user_id`, 4.119.0), all their courses within the course
+   * filter, so the detail never misses a course that sits on another page of the table.
    */
-  readonly detail = computed<ProfessorDetail | null>(() => {
-    const id = this.detailUserId();
-    return id === null ? null : professorDetailOf(this.result()?.items, id);
+  private readonly detailResource = this.service.allUsersResource(() => {
+    const userId = this.detailUserId();
+    return userId === null
+      ? undefined
+      : {
+          role: 'PROFESSOR',
+          courseCohortId: this.courseCohortId() ?? undefined,
+          includeNonAi: false,
+          userId,
+        };
   });
 
-  /** The detail reads the rows of the tab, so it waits and fails with them. */
-  readonly detailLoading = computed(() => this.loading());
-  readonly detailProblem = computed<ConsumptionProblem | null>(() => this.problem());
+  /** Totals and breakdown of the professor on display. */
+  readonly detail = computed<ProfessorDetail | null>(() => {
+    const id = this.detailUserId();
+    if (id === null || !this.detailResource.hasValue()) {
+      return null;
+    }
+    return professorDetailOf(this.detailResource.value()?.items, id);
+  });
+
+  /** The detail reads its own rows, so it waits and fails with them. */
+  readonly detailLoading = computed(() => this.detailResource.isLoading());
+  readonly detailProblem = computed<ConsumptionProblem | null>(() => {
+    const error = this.detailResource.error();
+    return error ? toConsumptionProblem(error) : null;
+  });
 
   /** Name of the professor on display, with the same fallback the table uses. */
   readonly detailName = computed(() => {
@@ -404,8 +405,8 @@ export class AiConsumptionUsersPageComponent {
   }
 
   /**
-   * Sorts every row of the tab by the column the admin picked on its header, and goes back to the
-   * first page, where the smallest or largest now are.
+   * Asks llm-service for the rows sorted by the column the admin picked on its header, and goes
+   * back to the first page, where the smallest or largest now are.
    *
    * @param sort column and direction the table reported.
    */
@@ -439,16 +440,21 @@ export class AiConsumptionUsersPageComponent {
   }
 
   /**
-   * Shows another page and moves the focus to the start of the list, so a keyboard or screen
-   * reader user does not stay on a pager that now sits under different rows.
+   * Changes the rows per page and goes back to the first page.
    *
-   * @param page zero-based page to show.
+   * @param size rows per page.
    */
   setPageSize(size: number): void {
     this.pageSize.set(size);
     this.page.set(0);
   }
 
+  /**
+   * Shows another page and moves the focus to the start of the list, so a keyboard or screen
+   * reader user does not stay on a pager that now sits under different rows.
+   *
+   * @param page zero-based page to show.
+   */
   setPage(page: number): void {
     this.page.set(page);
     this.listTop()?.nativeElement.focus();
@@ -457,7 +463,14 @@ export class AiConsumptionUsersPageComponent {
   /** Reads the rows again; the shared state component offers this after a failure. It
    * also asks again for the user names whose lookup failed (a 404 is final and is not repeated). */
   reload(): void {
-    this.usersResource.reload();
+    if (this.role() === 'PROFESSOR') {
+      this.professorsResource.reload();
+    } else {
+      this.coursesResource.reload();
+    }
+    if (this.detailUserId() !== null) {
+      this.detailResource.reload();
+    }
     this.userLookup.retryFailed();
   }
 }

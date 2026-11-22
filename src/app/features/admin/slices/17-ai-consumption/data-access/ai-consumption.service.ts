@@ -23,10 +23,13 @@ import {
   AiDomain,
   AllUsersQuery,
   ConsumptionFilters,
+  ConsumptionSort,
   ConsumptionSummary,
   ConsumptionTimeseries,
   CourseBudget,
   CourseBudgetRequest,
+  CoursesConsumption,
+  CoursesPageQuery,
   CredentialFunds,
   CredentialsConsumption,
   CredentialsQuery,
@@ -39,6 +42,7 @@ import {
   TimeseriesQuery,
   USERS_MAX_PAGE_SIZE,
   UsersConsumption,
+  UsersPageQuery,
 } from './ai-consumption.models';
 import { DomainDetailOutcome } from './systems-aggregate';
 import { mergeUsersPages } from './users-sort';
@@ -227,11 +231,11 @@ export class AiConsumptionService {
   }
 
   /**
-   * Every row of a role [3.7.0]: the first page of the largest size the service accepts and, when
-   * there are more, the rest at most `USERS_PAGE_CONCURRENCY` at a time, joined in the order of the
-   * service. The contract has no sort, so the screen asks for all the rows to sort them by any
-   * column (and pages them itself). Each page is a query the service audits, so the remaining pages
-   * are not fired in one burst: a role with many rows would otherwise risk a 429.
+   * Every row of a role [3.7.0], or of one user of it (`userId`, 4.119.0): the first page of the
+   * largest size the service accepts and, when there are more, the rest at most
+   * `USERS_PAGE_CONCURRENCY` at a time, joined in the order of the service. The professor detail
+   * reads every course of one professor this way; the tables ask for one page at a time instead.
+   * Each page is a query the service audits, so the remaining pages are not fired in one burst.
    *
    * @param query role, course and courses without AI; undefined holds the request.
    * @returns the reactive query, with every row in a single answer.
@@ -276,9 +280,63 @@ export class AiConsumptionService {
     if (query.courseCohortId) {
       params['course_cohort_id'] = query.courseCohortId;
     }
+    if (query.userId) {
+      params['user_id'] = query.userId;
+    }
     return this.httpService.get<UsersConsumption>(`${AI_CONSUMPTION_API_BASE}/users`, {
       params,
       context: quietContext(),
+    });
+  }
+
+  /**
+   * One page of the users of a role [4.119.0], sorted by llm-service over every row before it
+   * pages, so an arrow orders the whole role and the screen only receives the rows it shows.
+   *
+   * @param query role, course, courses without AI, page, size and sort; undefined holds it.
+   * @returns the reactive query of the page.
+   */
+  usersPageResource(
+    query: () => UsersPageQuery | undefined,
+  ): HttpResourceRef<UsersConsumption | undefined> {
+    return this.query<UsersConsumption>(() => {
+      const current = query();
+      if (!current) {
+        return undefined;
+      }
+      const params: QueryParams = {
+        role: current.role,
+        include_non_ai: current.includeNonAi,
+        page: current.page,
+        size: current.size,
+        ...pageFilters(current.courseCohortId, current.sort),
+      };
+      return { url: `${AI_CONSUMPTION_API_BASE}/users`, params };
+    });
+  }
+
+  /**
+   * One page of the courses [4.119.0]: what the students of each course consumed together, summed,
+   * sorted and paged by llm-service. No student is listed on their own.
+   *
+   * @param query course, courses without AI, page, size and sort; undefined holds it.
+   * @returns the reactive query of the page.
+   */
+  coursesPageResource(
+    query: () => CoursesPageQuery | undefined,
+  ): HttpResourceRef<CoursesConsumption | undefined> {
+    return this.query<CoursesConsumption>(() => {
+      const current = query();
+      if (!current) {
+        return undefined;
+      }
+      const params: QueryParams = {
+        include_non_ai: current.includeNonAi,
+        page: current.page,
+        size: current.size,
+        ...pageFilters(current.courseCohortId, current.sort),
+      };
+      return { url: `${AI_CONSUMPTION_API_BASE}/courses`, params };
     });
   }
 
@@ -401,6 +459,24 @@ function keyFundsPath(scope: LlmScope, credentialId: string): string {
     default:
       return `/llm/courses/${encodeURIComponent(scope.courseId)}/provider-credentials/${id}/funds`;
   }
+}
+
+/**
+ * Optional filters of a users or courses page: the course, when one is picked, and the sort, as
+ * `column,direction`.
+ *
+ * @param courseCohortId course picked, or undefined for every course.
+ * @param sort column and direction, or null for the order of the service.
+ * @returns the query params to add.
+ */
+function pageFilters(
+  courseCohortId: string | undefined,
+  sort: ConsumptionSort | null,
+): QueryParams {
+  return {
+    ...(courseCohortId ? { course_cohort_id: courseCohortId } : {}),
+    ...(sort ? { sort: `${sort.column},${sort.direction}` } : {}),
+  };
 }
 
 /**

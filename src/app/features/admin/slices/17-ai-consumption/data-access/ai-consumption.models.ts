@@ -361,8 +361,58 @@ export interface UsersQuery {
   size: number;
 }
 
-/** Query of every row of a role: the screen asks for all the pages and sorts and pages them. */
-export type AllUsersQuery = Omit<UsersQuery, 'page' | 'size'>;
+/** Query of every row of a role: the professor detail asks for all the pages of one professor. */
+export type AllUsersQuery = Omit<UsersQuery, 'page' | 'size'> & {
+  /** Only this user's rows (`user_id`, 4.119.0); every user when absent. */
+  userId?: string;
+};
+
+/**
+ * Columns llm-service sorts the users and the courses by (`sort`, 4.119.0). The names of users and
+ * courses live in other services, so those columns are not sorted there.
+ */
+export type ConsumptionSortColumn =
+  'allocated_usd' | 'consumed_usd' | 'remaining_usd' | 'calls' | 'tokens';
+
+/** Sort sent to llm-service; null keeps its order (highest consumption first). */
+export interface ConsumptionSort {
+  column: ConsumptionSortColumn;
+  direction: 'asc' | 'desc';
+}
+
+/** One page of the users of a role, sorted by llm-service before it pages (4.119.0). */
+export interface UsersPageQuery extends UsersQuery {
+  sort: ConsumptionSort | null;
+}
+
+/** One page of the courses, with what their students consumed together (4.119.0). */
+export interface CoursesPageQuery {
+  courseCohortId?: string;
+  includeNonAi: boolean;
+  page: number;
+  /** At most `USERS_MAX_PAGE_SIZE`. */
+  size: number;
+  sort: ConsumptionSort | null;
+}
+
+/** What the students of one course consumed together; amounts as exact decimal strings. */
+export interface StudentCourseConsumption {
+  courseCohortId: string;
+  allocatedUsd: DecimalUsd;
+  consumedUsd: DecimalUsd;
+  remainingUsd: DecimalUsd;
+  calls: number;
+  tokens: number;
+}
+
+/** `GET /api/llm/admin/consumption/courses` [4.119.0]: never a student on their own. */
+export interface CoursesConsumption {
+  includeNonAi: boolean;
+  estimated: boolean;
+  items: StudentCourseConsumption[];
+  coursePools: CoursePool[];
+  page: UsersPage;
+}
 
 /** Highest page size the users endpoint accepts. */
 export const USERS_MAX_PAGE_SIZE = 100;

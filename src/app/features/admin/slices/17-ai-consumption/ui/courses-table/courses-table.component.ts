@@ -133,7 +133,8 @@ export class CoursesTableComponent {
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
-      { key: 'course', header: this.t('course'), sortable: true },
+      // llm-service cannot sort by a name it does not have: the course is not sortable.
+      { key: 'course', header: this.t('course') },
       { key: 'allocated', header: this.t('allocated'), align: 'right', sortable: true },
       { key: 'consumed', header: this.t('consumed'), align: 'right', sortable: true },
       { key: 'remaining', header: this.t('remaining'), align: 'right', sortable: true },

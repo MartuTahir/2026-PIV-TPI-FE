@@ -103,7 +103,13 @@ describe('CoursesTableComponent', () => {
       'calls',
       'tokens',
     ]);
-    expect(component.columns().every(column => column.sortable)).toBe(true);
+    // llm-service sorts the figures; the name of the course lives in Courses.
+    expect(
+      component
+        .columns()
+        .filter(column => column.sortable)
+        .map(column => column.key),
+    ).toEqual(['allocated', 'consumed', 'remaining', 'calls', 'tokens']);
     expect(text()).not.toContain('Usuario');
   });
 

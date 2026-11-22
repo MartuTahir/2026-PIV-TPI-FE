@@ -231,6 +231,54 @@ describe('AiConsumptionService', () => {
     });
   });
 
+  describe('pages sorted by llm-service (4.119.0)', () => {
+    it('usersPageResource_query_asksOnePageWithTheSortAndTheCourse', () => {
+      // GIVEN / WHEN
+      start(() =>
+        service.usersPageResource(() => ({
+          role: 'PROFESSOR',
+          courseCohortId: 'c-1',
+          includeNonAi: false,
+          page: 2,
+          size: 20,
+          sort: { column: 'consumed_usd', direction: 'desc' },
+        })),
+      );
+
+      // THEN
+      const request = expectGet('/users');
+      expect(request.request.params.get('role')).toBe('PROFESSOR');
+      expect(request.request.params.get('page')).toBe('2');
+      expect(request.request.params.get('size')).toBe('20');
+      expect(request.request.params.get('sort')).toBe('consumed_usd,desc');
+      expect(request.request.params.get('course_cohort_id')).toBe('c-1');
+      request.flush({});
+    });
+
+    it('coursesPageResource_noCourseNorSort_sendsNeitherAndAsksTheCoursesEndpoint', () => {
+      // GIVEN / WHEN
+      start(() =>
+        service.coursesPageResource(() => ({ includeNonAi: false, page: 0, size: 20, sort: null })),
+      );
+
+      // THEN
+      const request = expectGet('/courses');
+      expect(request.request.params.has('sort')).toBe(false);
+      expect(request.request.params.has('course_cohort_id')).toBe(false);
+      expect(request.request.params.has('role')).toBe(false);
+      request.flush({});
+    });
+
+    it('pageResources_withoutQuery_askNothing', () => {
+      // GIVEN / WHEN
+      start(() => service.usersPageResource(() => undefined));
+      start(() => service.coursesPageResource(() => undefined));
+
+      // THEN: afterEach verifies no request went out
+      expect(true).toBe(true);
+    });
+  });
+
   describe('allUsersResource', () => {
     /** One page of the wire answer, with one row per user id. */
     function wirePage(page: number, totalPages: number, userIds: string[]): object {

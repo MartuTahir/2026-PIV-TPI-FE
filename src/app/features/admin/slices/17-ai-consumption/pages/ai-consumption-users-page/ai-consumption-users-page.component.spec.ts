@@ -9,11 +9,16 @@ import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 
 import {
-  AllUsersQuery,
+  CoursesPageQuery,
   UserConsumption,
   UsersConsumption,
+  UsersPageQuery,
 } from '../../data-access/ai-consumption.models';
 import { AiConsumptionService } from '../../data-access/ai-consumption.service';
+import {
+  ConsumptionQueries,
+  fakeConsumptionPages,
+} from '../../testing/fake-consumption-pages.testing';
 import {
   MOCK_COURSE_POOL,
   MOCK_PROFESSOR,
@@ -27,15 +32,6 @@ import { AdminCourseCatalogService } from '../../../../data-access/admin-course-
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { UserLookup, UserLookupService } from '../../../../data-access/user-lookup.service';
 import { AiConsumptionUsersPageComponent } from './ai-consumption-users-page.component';
-
-/** The resource the page reads. */
-interface FakeResource {
-  value: () => UsersConsumption | undefined;
-  error: () => unknown;
-  isLoading: () => boolean;
-  hasValue: () => boolean;
-  reload: () => void;
-}
 
 function answer(overrides: Partial<UsersConsumption> = {}): UsersConsumption {
   return {
@@ -76,7 +72,7 @@ describe('AiConsumptionUsersPageComponent', () => {
   let errorSignal: ReturnType<typeof signal<unknown>>;
   let loadingSignal: ReturnType<typeof signal<boolean>>;
   let reloaded: number;
-  let usersResourceSpy: ReturnType<typeof vi.fn>;
+  let queries: ConsumptionQueries;
   let userRequest: ReturnType<typeof vi.fn>;
   let userRetryFailed: ReturnType<typeof vi.fn>;
 
@@ -91,14 +87,17 @@ describe('AiConsumptionUsersPageComponent', () => {
     valueSignal = signal<UsersConsumption | undefined>(data);
     errorSignal = signal<unknown>(undefined);
     loadingSignal = signal(false);
-    // The single query of the page: every row of the tab in one answer.
-    usersResourceSpy = vi.fn((): FakeResource => ({
-      value: () => valueSignal(),
-      error: () => errorSignal(),
-      isLoading: () => loadingSignal(),
-      hasValue: () => true,
-      reload: () => reloaded++,
-    }));
+    // llm-service over the rows of the role on display: it sorts and pages them (4.119.0).
+    queries = { users: [], courses: [], detail: [] };
+    const pages = fakeConsumptionPages(
+      {
+        answer: valueSignal,
+        error: errorSignal,
+        loading: loadingSignal,
+        reload: () => reloaded++,
+      },
+      queries,
+    );
     const moduleDef = TestBed.configureTestingModule({
       imports: [AiConsumptionUsersPageComponent],
       providers: [
@@ -106,7 +105,7 @@ describe('AiConsumptionUsersPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: AiConsumptionService, useValue: { allUsersResource: usersResourceSpy } },
+        { provide: AiConsumptionService, useValue: pages },
         {
           provide: AdminCourseCatalogService,
           useValue: {
@@ -170,9 +169,9 @@ describe('AiConsumptionUsersPageComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => (host().textContent ?? '').replace(/\s+/g, ' ').trim();
-  /** Query the page sends: the function it handed the service. */
-  const sentQuery = (): AllUsersQuery | undefined =>
-    (usersResourceSpy.mock.calls[0][0] as () => AllUsersQuery | undefined)();
+  /** Last page of courses and of professors the screen asked llm-service for. */
+  const lastCoursesQuery = (): CoursesPageQuery | undefined => queries.courses.at(-1);
+  const lastUsersQuery = (): UsersPageQuery | undefined => queries.users.at(-1);
 
   /** Picks the professors tab and hands the page the answer the service gives for it. */
   function showProfessors(
@@ -261,15 +260,17 @@ describe('AiConsumptionUsersPageComponent', () => {
     // WHEN
     await render(data);
 
-    // THEN: the courses tab asks for the student rows, every one in one query
+    // THEN: the courses tab asks llm-service for its first page, in the order of the service
     expect(component.role()).toBe('STUDENT');
     expect(component.pageSize()).toBe(20);
-    expect(usersResourceSpy).toHaveBeenCalledTimes(1);
-    expect(sentQuery()).toEqual({
-      role: 'STUDENT',
+    expect(lastCoursesQuery()).toEqual({
       courseCohortId: undefined,
       includeNonAi: false,
+      page: 0,
+      size: 20,
+      sort: null,
     });
+    expect(queries.users).toEqual([]);
     const tabs = Array.from(host().querySelectorAll('[role="tab"]')).map(tab =>
       tab.textContent?.trim(),
     );
@@ -277,16 +278,22 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(text()).not.toContain('Alumnos');
   });
 
-  it('query_anyTab_carriesNoDateRangeNorPage', async () => {
+  it('query_coursesTab_carriesThePageAndTheSortButNoDateRange', async () => {
     // GIVEN
     const data = answer();
 
     // WHEN
     await render(data);
 
-    // THEN: the service is asked for every row; paging happens on screen
-    const query = component.query();
-    expect(Object.keys(query).sort()).toEqual(['courseCohortId', 'includeNonAi', 'role']);
+    // THEN: llm-service sorts and pages; the screen asks for one page at a time
+    const query = lastCoursesQuery()!;
+    expect(Object.keys(query).sort()).toEqual([
+      'courseCohortId',
+      'includeNonAi',
+      'page',
+      'size',
+      'sort',
+    ]);
   });
 
   describe('courses tab', () => {
@@ -480,7 +487,7 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // THEN
       expect(component.courseCohortId()).toBe(COURSE_UUID);
-      expect(component.query().courseCohortId).toBe(COURSE_UUID);
+      expect(lastCoursesQuery()?.courseCohortId).toBe(COURSE_UUID);
       expect(component.page()).toBe(0);
     });
 
@@ -491,10 +498,11 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // WHEN
       component.onCourseChange('');
+      fixture.detectChanges();
 
       // THEN
       expect(component.courseCohortId()).toBeNull();
-      expect(component.query().courseCohortId).toBeUndefined();
+      expect(lastCoursesQuery()?.courseCohortId).toBeUndefined();
     });
   });
 
@@ -523,7 +531,8 @@ describe('AiConsumptionUsersPageComponent', () => {
 
       // THEN
       expect(component.pageSize()).toBe(20);
-      expect(component.query().role).toBe('PROFESSOR');
+      expect(lastUsersQuery()?.role).toBe('PROFESSOR');
+      expect(lastUsersQuery()?.size).toBe(20);
     });
 
     it('selectRole_professors_showsProfessorsTableWithoutAllocationColumns', async () => {
@@ -551,7 +560,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       expect(userRequest).toHaveBeenCalledWith([PROFESSOR_UUID]);
     });
 
-    it('openDetail_professorWithTwoCourses_addsEveryCourseOfTheRowsWithoutAnotherRequest', async () => {
+    it('openDetail_professorWithTwoCourses_asksEveryRowOfThatProfessorAndAddsThem', async () => {
       // GIVEN: the professor has a row per course in the answer of the tab
       const secondCourse = {
         ...MOCK_PROFESSOR,
@@ -565,8 +574,13 @@ describe('AiConsumptionUsersPageComponent', () => {
       component.openDetail(PROFESSOR_UUID);
       fixture.detectChanges();
 
-      // THEN: the detail comes from the rows the page already holds
-      expect(usersResourceSpy).toHaveBeenCalledTimes(1);
+      // THEN: the detail asks for every row of that professor, wherever the table pages them
+      expect(queries.detail.at(-1)).toEqual({
+        role: 'PROFESSOR',
+        courseCohortId: undefined,
+        includeNonAi: false,
+        userId: PROFESSOR_UUID,
+      });
       expect(component.detail()?.consumedUsd).toBe('10.0000');
       expect(component.detail()?.courses.length).toBe(2);
       expect(document.body.textContent).toContain('Totales');
