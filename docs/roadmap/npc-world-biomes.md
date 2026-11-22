@@ -297,7 +297,7 @@ shore.
 and readings, and `edificio_barco_jefe.glb` for the final castle. Their combined
 download is approximately **4.25 MB**, once per world cache. Static batching
 reduces their 682–900 source meshes to 5–7 per building, preserving geometry and
-materials. `pirate-buildings.ts` fits them to 1.92 / 2.28 / 3.84 world-unit
+materials. `pirate-buildings.ts` fits them to 1.92 / 2.28 / 5.76 world-unit
 footprints (annex / tower / castle), faces their doors toward the approach paths
 and seats their bases on each hex level. The existing measured colliders keep
 them solid, and content icons sit above their roofs. Node placement and ocean

@@ -4,7 +4,7 @@ import { PIRATE_KIT } from '../domain/world-gen/pirate-kit';
 const FOOTPRINTS = new Map<string, number>([
   [PIRATE_KIT.annex, 1.92],
   [PIRATE_KIT.tower, 2.28],
-  [PIRATE_KIT.castle, 3.84],
+  [PIRATE_KIT.castle, 5.76],
 ]);
 
 export const isPirateBuilding = (model: string): boolean => FOOTPRINTS.has(model);

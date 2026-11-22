@@ -26,7 +26,7 @@ describe('shipped pirate land buildings', () => {
   it.each([
     [PIRATE_KIT.annex, 1.92],
     [PIRATE_KIT.tower, 2.28],
-    [PIRATE_KIT.castle, 3.84],
+    [PIRATE_KIT.castle, 5.76],
   ])('loads, batches and fits %s while retaining the cached source', async (url, width) => {
     const bytes = readFileSync(`src${url}`);
     const gltf = await new GLTFLoader().parseAsync(
