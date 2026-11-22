@@ -1827,17 +1827,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const courseSectionId =
       choice.kind === 'subsection' && this.isOwnRoadmap() ? undefined : unit.courseSectionId;
     const kind =
-      choice.kind === 'theory'
+      choice.kind === 'resource'
         ? 'content'
         : choice.kind === 'subsection'
           ? 'subsection'
           : 'challenge';
-    const type =
-      choice.kind === 'practical-challenge'
-        ? 'PRACTICAL'
-        : choice.kind === 'theoretical-challenge'
-          ? 'THEORETICAL'
-          : undefined;
     void this.router.navigate(
       [
         '/courses',
@@ -1854,7 +1848,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           group: this.selectedGroupId() || undefined,
           prerequisiteId: context.prerequisiteId,
           prerequisiteKind: context.prerequisiteKind,
-          type,
           returnUrl: this.router.url,
         },
       },

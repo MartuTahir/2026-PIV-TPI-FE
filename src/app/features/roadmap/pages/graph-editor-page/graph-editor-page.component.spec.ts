@@ -954,6 +954,36 @@ describe('GraphEditorPageComponent creation entry points', () => {
     },
   );
 
+  it('navigates to challenge creation without a preselected type', () => {
+    const { page, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1' ? { ...section, courseSectionId: 'sec-1' } : section,
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    page.openCreation({ sectionId: 'u1', prerequisiteId: 'A', prerequisiteKind: 'node' });
+    page.onCreateChosen({ kind: 'challenge', sectionId: 'u1' });
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'challenge', 'new'],
+      {
+        queryParams: {
+          nodeUnitId: 'u1',
+          roadmapId: 'primary',
+          group: undefined,
+          prerequisiteId: 'A',
+          prerequisiteKind: 'node',
+          returnUrl: router.url,
+        },
+      },
+    );
+    const [, extras] = navigate.mock.calls[0];
+    expect(extras?.queryParams).not.toHaveProperty('type');
+  });
+
   it('routes a course-managed section through the form, Courses and roadmap sync', () => {
     const { page, view } = mount({});
     const sections = TestBed.inject(SectionsService);
