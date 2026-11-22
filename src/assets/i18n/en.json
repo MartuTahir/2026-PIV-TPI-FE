@@ -21130,7 +21130,10 @@
       },
       "balanceAfter": "Total balance {{ balance }}",
       "unchanged": "No change",
-      "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
+      "truncated": "We only show the {{ count }} most recent movements, so the list may be incomplete. Choose a shorter period to see the rest.",
+      "xpTruncated": "Roadmap only gives us your {{ count }} most recent XP movements, so the XP of the period may be incomplete. Choose a shorter period.",
+      "xpPlacementFailed": "Some XP may be missing from this page: we could not place it",
+      "totalsFailed": "We could not load the totals of the period",
       "loading": "Loading movements...",
       "loadErrorTitle": "We could not load your movements",
       "loadErrorDescription": "Try again in a few seconds.",
@@ -21153,6 +21156,8 @@
         "coinOther": "coins",
         "lifeOne": "life",
         "lifeOther": "lives",
+        "lifeLostOne": "life lost",
+        "lifeLostOther": "lives lost",
         "xp": "XP"
       },
       "withChallenge": {
@@ -21204,9 +21209,7 @@
         "otherXp": "Other XP movement"
       },
       "withItem": "{{ kind }} - {{ item }}",
-      "itemUnits": "{{ item }} ×{{ units }}",
-      "itemsErrorTitle": "We could not load your item movements",
-      "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
+      "itemUnits": "{{ item }} ×{{ units }}"
     },
     "help": {
       "coins": {
@@ -21321,7 +21324,6 @@
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
         "count": "Movements: {{ count }}",
-        "truncated": "Only their {{ count }} most recent movements are shown: the totals come from those, and the balance is the current one.",
         "emptyTitle": "No movements yet",
         "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },

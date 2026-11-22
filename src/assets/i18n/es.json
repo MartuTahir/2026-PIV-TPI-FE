@@ -21130,7 +21130,10 @@
       },
       "balanceAfter": "Saldo total {{ balance }}",
       "unchanged": "Sin cambios",
-      "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
+      "truncated": "Mostramos solo los {{ count }} movimientos más recientes, así que la lista puede estar incompleta. Elegí un período más corto para ver el resto.",
+      "xpTruncated": "Roadmap nos da solo tus {{ count }} movimientos de XP más recientes, así que el XP del período puede estar incompleto. Elegí un período más corto.",
+      "xpPlacementFailed": "Puede faltar XP en esta página: no pudimos ubicarlo",
+      "totalsFailed": "No pudimos cargar los totales del período",
       "loading": "Cargando movimientos...",
       "loadErrorTitle": "No pudimos cargar tus movimientos",
       "loadErrorDescription": "Volvé a intentarlo en unos segundos.",
@@ -21153,6 +21156,8 @@
         "coinOther": "monedas",
         "lifeOne": "vida",
         "lifeOther": "vidas",
+        "lifeLostOne": "vida perdida",
+        "lifeLostOther": "vidas perdidas",
         "xp": "XP"
       },
       "withChallenge": {
@@ -21204,9 +21209,7 @@
         "otherXp": "Otro movimiento de XP"
       },
       "withItem": "{{ kind }} - {{ item }}",
-      "itemUnits": "{{ item }} ×{{ units }}",
-      "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
-      "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
+      "itemUnits": "{{ item }} ×{{ units }}"
     },
     "help": {
       "coins": {
@@ -21321,7 +21324,6 @@
         "subtitle": "Todos sus movimientos en la cursada",
         "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
         "count": "Movimientos: {{ count }}",
-        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes: los totales salen de esos y el saldo es el actual.",
         "emptyTitle": "Todavía no tiene movimientos",
         "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },

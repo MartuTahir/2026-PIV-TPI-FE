@@ -99,6 +99,12 @@ export interface StaffStudent {
   studentNumber: string | null;
 }
 
+/** Query params one option of the "Tipo" filter sends. */
+export interface MovementFilterParams {
+  resource?: readonly string[];
+  movement_type?: readonly string[];
+}
+
 /**
  * Query params of each option of the "Tipo" filter. The movements are read by transaction
  * (`group=transaction`), and a transaction comes whole when any of its parts matches: a filter of
