@@ -259,6 +259,14 @@ describe('TestCardComponent', () => {
     expect(host.querySelector('.test-card-header')?.textContent).toContain('Peso 33,33 %');
   });
 
+  it('keeps validity.stepMismatch false when points has 5 decimals', () => {
+    render({ card: { points: 33.33333 } });
+    const input = inputByLabel('Peso (%)');
+    expect(input).not.toBeNull();
+    expect(input?.checkValidity()).toBe(true);
+    expect(input?.validity.stepMismatch).toBe(false);
+  });
+
   it('reveals the weight errors for a weight above 100 and for more than 5 decimals', () => {
     render({ card: { points: 150 }, errors: { points: 'max' }, allTouched: true });
     expect(host.textContent).toContain('El peso máximo es 100 %.');
