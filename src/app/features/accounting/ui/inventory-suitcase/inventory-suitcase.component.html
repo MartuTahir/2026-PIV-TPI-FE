@@ -23,18 +23,26 @@
           <h2 class="pack-title">{{ 'accounting.inventory.equippedTitle' | t }}</h2>
           <app-help-hint [topic]="help.itemUse" />
         </div>
+        <div class="title-row">
+          <span class="slot-meter" aria-hidden="true">
+            @for (n of marks(); track n) {
+              <i [class.on]="n < used()"></i>
+            }
+          </span>
+          <app-help-hint [topic]="help.equip" />
+        </div>
+        <p class="meta">{{ usedLabel() }}</p>
       } @else {
-        <p class="pack-title">{{ 'accounting.backpack.label' | t }}</p>
+        <div class="title-row meta slot-status-row">
+          <span class="slot-meter" aria-hidden="true">
+            @for (n of marks(); track n) {
+              <i [class.on]="n < used()"></i>
+            }
+          </span>
+          <span class="meta-label">{{ usedLabel() }}</span>
+          <app-help-hint [topic]="help.equip" />
+        </div>
       }
-      <div class="title-row">
-        <span class="slot-meter" aria-hidden="true">
-          @for (n of marks(); track n) {
-            <i [class.on]="n < used()"></i>
-          }
-        </span>
-        <app-help-hint [topic]="help.equip" />
-      </div>
-      <p class="meta">{{ usedLabel() }}</p>
     </div>
   </header>
 

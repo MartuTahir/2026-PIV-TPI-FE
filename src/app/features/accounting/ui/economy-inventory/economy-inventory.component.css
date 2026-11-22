@@ -214,7 +214,7 @@
    to keep the search, filters and sort controls on a single line. */
 @media (width >= 900px) and (width < 1400px) {
   .inventory {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 28.5rem);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
   }
 }
 

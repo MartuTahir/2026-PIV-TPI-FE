@@ -63,6 +63,27 @@ generic-page-loading {
   align-items: center;
 }
 
+.title-heading-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.title-heading-row ::ng-deep .tpi-title,
+.title-heading-row ::ng-deep h1 {
+  margin: 0;
+}
+
+.course-name {
+  color: var(--tpi-text-secondary);
+  font-family: var(--font-display);
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .title-slot > * {
   grid-area: 1 / 1;
 }

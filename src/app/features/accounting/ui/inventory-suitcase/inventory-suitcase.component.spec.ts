@@ -88,9 +88,7 @@ describe('InventorySuitcaseComponent', () => {
 
   it('draws the design of the full screen: the panel title, the name of each row and the 72px slots', () => {
     expect(host.querySelector('.panel-title h2')?.textContent?.trim()).toBe('Ítems equipados');
-    expect(host.querySelector('.pack-meta .pack-title')?.textContent?.trim()).toBe(
-      'Mochila del curso',
-    );
+    expect(host.querySelector('.pack-title')).toBeNull();
     expect(host.querySelector('.comp-name')).not.toBeNull();
     expect(host.querySelector('.compartment generic-badge')).toBeNull();
     // The kit tile, drawn larger by a class of the draggable so the copy that floats while it is

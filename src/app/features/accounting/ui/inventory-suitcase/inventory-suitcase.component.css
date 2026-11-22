@@ -224,8 +224,8 @@
   /* The backpack gives way down to its readable floor: the 3D viewer has no content width of its
      own to stop it. The gaps and paddings are the ones of the full screen rules below. */
   .suitcase-body:not(.horizontal) .pack-art {
-    min-width: 12.5rem;
-    width: clamp(12.5rem, calc(100dvh - 28rem), 15rem);
+    min-width: 13rem;
+    width: clamp(13rem, calc(100dvh - 28rem), 16rem);
   }
 }
 
@@ -296,19 +296,29 @@
   border-radius: 0;
 }
 
-/* The backpack in 3D on the left, its name, the meter and the slots in use on its right. */
+/* The backpack in 3D centered on top, and the meter and slots in use centered under it. */
 .suitcase-body:not(.horizontal) .pack-head {
-  flex-flow: row wrap;
-  justify-content: flex-start;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
+  justify-content: center;
+  gap: 0;
 }
 
 .suitcase-body:not(.horizontal) .pack-meta {
-  flex: 1 1 10rem;
-  flex-shrink: 1;
-  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   min-width: 0;
+}
+
+.suitcase-body:not(.horizontal) .pack-status-line,
+.suitcase-body:not(.horizontal) .slot-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
 }
 
 .suitcase-body:not(.horizontal) .pack-title {
@@ -317,11 +327,12 @@
   font-weight: 700;
 }
 
-/* The 3D backpack keeps the size the rules above give it (as in develop) but never goes over 16rem,
-   so its name, the meter and the slots in use fit on its right, as in the design, instead of
-   wrapping under it. */
+/* The 3D backpack is centered and prominent above the slots, pulled up to trim the empty air. */
 .suitcase-body:not(.horizontal) .pack-art {
-  max-width: 16rem;
+  width: clamp(14rem, calc(100dvh - 28rem), 16.5rem);
+  max-width: 17rem;
+  margin-top: calc(-1 * var(--space-5));
+  margin-bottom: calc(-1 * var(--space-2));
 }
 
 .suitcase-body:not(.horizontal) .slot-meter {
@@ -342,7 +353,8 @@
   gap: var(--space-2);
 }
 
-.suitcase-body:not(.horizontal) .meta {
+.suitcase-body:not(.horizontal) .meta,
+.suitcase-body:not(.horizontal) .meta-label {
   margin: 0;
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
@@ -367,9 +379,11 @@
 }
 
 .suitcase-body:not(.horizontal) .comp-label {
-  flex-flow: row wrap;
+  display: flex;
+  flex-flow: row nowrap;
   align-items: baseline;
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-1) var(--space-2);
+  white-space: nowrap;
 }
 
 .comp-name {
@@ -492,28 +506,35 @@
   cursor: pointer;
 }
 
-/* Short desktop windows (e.g. 1360x760): the slots scale down to ~58px and gaps tighten so all 3
+/* Short desktop windows (e.g. 1360x768): the slots scale down to ~56px and gaps tighten so all 3
    compartment rows fit on screen without vertical scroll, while keeping the backpack prominent. */
 @media (width >= 900px) and (height < 920px) {
   .suitcase-body:not(.horizontal) {
-    gap: var(--space-3);
+    gap: var(--space-2);
   }
 
   .suitcase-body:not(.horizontal) .pack-head {
-    gap: var(--space-2) var(--space-4);
+    gap: 0;
   }
 
   .suitcase-body:not(.horizontal) .pack-art {
-    min-width: 12.5rem;
-    width: clamp(12.5rem, calc(100dvh - 28rem), 15rem);
+    min-width: 13rem;
+    width: clamp(13rem, calc(100dvh - 30rem), 16rem);
+    margin-top: calc(-1 * var(--space-5));
+    margin-bottom: calc(-1 * var(--space-2));
   }
 
   .suitcase-body:not(.horizontal) .compartments {
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
 
   .suitcase-body:not(.horizontal) .compartment {
     gap: var(--space-1);
+  }
+
+  .suitcase-body:not(.horizontal) .comp-label {
+    flex-wrap: nowrap;
+    white-space: nowrap;
   }
 
   .suitcase-body:not(.horizontal) .comp-name {
@@ -529,6 +550,6 @@
   }
 
   .suitcase-body:not(.horizontal) .drop {
-    zoom: 0.8;
+    zoom: 0.78;
   }
 }
