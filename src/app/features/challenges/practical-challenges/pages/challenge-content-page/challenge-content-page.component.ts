@@ -2873,8 +2873,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           this.service.select(id);
           // The challenge was read on entry, when practical did not have it yet: read it again.
           this.service.reload();
-          // Inline and SQL challenges keep their answer key editor on this page.
-          if (!isKeyAuthoredType(type)) {
+          // Inline and SQL challenges keep their answer key editor on this page, and a VPCR
+          // authors its review content here too: the template editor has no repository to show.
+          if (!isKeyAuthoredType(type) && type !== ChallengeType.VirtualPeerCodeReview) {
             const context = this.authoringContext();
             void this.leave.runUnguarded(() =>
               Object.keys(context).length

@@ -289,6 +289,22 @@ describe('ChallengeContentPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
   });
 
+  it('keeps a VPCR challenge on the setup page after the hand-off', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    setChallenge('challenge-1', 'course-1', undefined, ChallengeType.VirtualPeerCodeReview);
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.VirtualPeerCodeReview,
+      undefined,
+      ...javaArguments,
+    );
+    // The review workbench lives here: the template editor has no repository to show for it.
+    expect(navigate).not.toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
   const selection = (): FakeTechnologySelectionStore =>
     fixture.debugElement.injector.get(
       TechnologySelectionStore,
