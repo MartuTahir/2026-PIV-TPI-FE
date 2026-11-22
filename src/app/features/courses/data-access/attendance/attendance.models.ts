@@ -39,6 +39,9 @@ export const ATTENDANCE_STATUS_COLORS: readonly AttendanceStatusColor[] = [
 /** Longest optional label of a class. */
 export const MAX_ATTENDANCE_LABEL_LENGTH = 20;
 
+/** Label a QR class gets when the professor types none, to tell it from a manual one that day. */
+export const DEFAULT_QR_CLASS_LABEL = 'QR';
+
 /** Fewest and most seconds a QR code can live before it rotates. */
 export const MIN_QR_STEP_SECONDS = 3;
 export const MAX_QR_STEP_SECONDS = 5;

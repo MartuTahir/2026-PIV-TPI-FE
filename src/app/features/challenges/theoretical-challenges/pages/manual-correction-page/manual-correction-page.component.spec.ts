@@ -34,6 +34,9 @@ import { reasonError } from '../../data-access/correction-grading';
 import { MiniProfileService } from '../../../../../core/services/mini-profile.service';
 import { gradeError } from '../../data-access/grade-input';
 
+import { CorrectorInputsService } from '../../data-access/corrector-inputs.service';
+import { KeyTermsEditorComponent } from '../../ui/key-terms-editor/key-terms-editor.component';
+
 import { ManualCorrectionPageComponent } from './manual-correction-page.component';
 
 const answer = (overrides: Partial<PendingCorrection> = {}): PendingCorrection => ({
@@ -87,6 +90,49 @@ describe('ManualCorrectionPageComponent', () => {
     reanalyze: vi.fn(),
     history: vi.fn(),
     reload: vi.fn(),
+  };
+
+  interface KeyTermsRead {
+    contentItemId: number;
+    keyTerms: { term: string; synonyms: string[] }[];
+    revision: number;
+    requested: number;
+  }
+
+  const keyTermsValue = signal<KeyTermsRead | undefined>(undefined);
+  const keyTermsFor: (string | undefined)[] = [];
+
+  /**
+   * A read resource that remembers what it was asked for.
+   * @param key what the page asks to read
+   * @param asked where to note each read
+   * @param read what it reads
+   * @returns the stub of the resource
+   */
+  const readStub = <T>(
+    key: () => string | undefined,
+    asked: (string | undefined)[],
+    read: () => T | undefined,
+  ): {
+    value: () => T | undefined;
+    isLoading: () => boolean;
+    hasValue: () => boolean;
+    error: () => undefined;
+  } => ({
+    value: (): T | undefined => {
+      asked.push(key());
+      return key() ? read() : undefined;
+    },
+    isLoading: (): boolean => false,
+    hasValue: (): boolean => true,
+    error: (): undefined => undefined,
+  });
+
+  const correctorInputs = {
+    keyTermsResource: vi.fn((id: () => string | undefined) =>
+      readStub(id, keyTermsFor, () => keyTermsValue()),
+    ),
+    saveKeyTerms: vi.fn(),
   };
 
   let navigate: MockInstance<Router['navigate']>;
@@ -199,12 +245,16 @@ describe('ManualCorrectionPageComponent', () => {
     service.history.mockReset();
     service.reload.mockReset();
     namesOf.mockClear();
+    keyTermsValue.set(undefined);
+    keyTermsFor.length = 0;
+    correctorInputs.saveKeyTerms.mockReset();
 
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: ManualCorrectionService, useValue: service },
+        { provide: CorrectorInputsService, useValue: correctorInputs },
         { provide: MiniProfileService, useValue: { names: namesOf } },
         { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
         providePermissionsFromAuthRole(),
@@ -2162,6 +2212,237 @@ describe('ManualCorrectionPageComponent', () => {
     click(fixture, 'Cerrar');
 
     expect(fixture.debugElement.query(By.directive(GenericDrawer))).toBeNull();
+  });
+
+  describe('the professor adjusts what the no-AI corrector uses (llm 4.109.0)', () => {
+    const byTerms = (): PendingCorrection =>
+      answer({
+        suggestion: suggestion({
+          correctionPath: 'NO_AI',
+          aiOutcome: 'NOT_APPLIED',
+          reviewReason: 'PARTIAL_COVERAGE',
+          justification: null,
+          matchedTerms: ['herencia'],
+          missingTerms: ['polimorfismo', 'herencia'],
+        }),
+      });
+
+    const editor = (
+      fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    ): KeyTermsEditorComponent | undefined =>
+      fixture.debugElement.query(By.directive(KeyTermsEditorComponent))?.componentInstance as
+        KeyTermsEditorComponent | undefined;
+
+    it('opens the key terms from a suggestion by terms, starting from its terms once each', () => {
+      pendingValue.set([byTerms()]);
+      const fixture = render('content-1');
+
+      expect(editor(fixture)).toBeUndefined();
+      click(fixture, 'Ajustar términos clave');
+
+      expect(keyTermsFor).toContain('corr-1');
+      expect(editor(fixture)?.initial()).toEqual([
+        { term: 'herencia', synonyms: [] },
+        { term: 'polimorfismo', synonyms: [] },
+      ]);
+      expect(editor(fixture)?.own()).toBe(false);
+    });
+
+    it('starts from the terms the professor kept for the question', () => {
+      keyTermsValue.set({
+        contentItemId: 7,
+        keyTerms: [{ term: 'encapsulamiento', synonyms: ['ocultamiento'] }],
+        revision: 2,
+        requested: 0,
+      });
+      pendingValue.set([byTerms()]);
+      const fixture = render('content-1');
+
+      click(fixture, 'Ajustar términos clave');
+
+      expect(editor(fixture)?.initial()).toEqual([
+        { term: 'encapsulamiento', synonyms: ['ocultamiento'] },
+      ]);
+      expect(editor(fixture)?.own()).toBe(true);
+    });
+
+    it('keeps the same starting terms when the queue is read again, so edits are not undone', () => {
+      pendingValue.set([byTerms()]);
+      const fixture = render('content-1');
+      click(fixture, 'Ajustar términos clave');
+      const before = editor(fixture)?.initial();
+
+      pendingValue.set([byTerms()]);
+      fixture.detectChanges();
+
+      expect(editor(fixture)?.initial()).toBe(before);
+    });
+
+    it('saves the terms for every answer, says how many ask again and reads the queue', () => {
+      correctorInputs.saveKeyTerms.mockReturnValue(
+        of({ contentItemId: 7, keyTerms: [], revision: 1, requested: 3 }),
+      );
+      pendingValue.set([byTerms()]);
+      const fixture = render('content-1');
+      click(fixture, 'Ajustar términos clave');
+
+      editor(fixture)?.saved.emit([{ term: 'polimorfismo', synonyms: ['polimórfico'] }]);
+      fixture.detectChanges();
+
+      expect(correctorInputs.saveKeyTerms).toHaveBeenCalledWith('corr-1', [
+        { term: 'polimorfismo', synonyms: ['polimórfico'] },
+      ]);
+      expect(editor(fixture)).toBeUndefined();
+      expect(text(fixture)).toContain('3 entregas pendientes se vuelven a corregir');
+      expect(service.reload).toHaveBeenCalled();
+    });
+
+    it('keeps the editor open with the reason when the save fails', () => {
+      correctorInputs.saveKeyTerms.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      pendingValue.set([byTerms()]);
+      const fixture = render('content-1');
+      click(fixture, 'Ajustar términos clave');
+
+      editor(fixture)?.saved.emit([]);
+      fixture.detectChanges();
+
+      expect(editor(fixture)?.error()).toBe('Revisá la conexión y volvé a intentarlo.');
+      expect(editor(fixture)?.saving()).toBe(false);
+    });
+
+    it('closes the editor on cancel without saving', () => {
+      pendingValue.set([byTerms()]);
+      const fixture = render('content-1');
+      click(fixture, 'Ajustar términos clave');
+
+      editor(fixture)?.cancelled.emit();
+      fixture.detectChanges();
+
+      expect(editor(fixture)).toBeUndefined();
+      expect(correctorInputs.saveKeyTerms).not.toHaveBeenCalled();
+    });
+
+    it('offers the key terms whatever the suggestion, also one of the AI', () => {
+      pendingValue.set([answer({ suggestion: suggestion() })]);
+      expect(text(render('content-1'))).toContain('Ajustar términos clave');
+    });
+
+    it('offers no key terms to whom cannot correct', () => {
+      TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+      pendingValue.set([byTerms()]);
+      expect(text(render('content-1'))).not.toContain('Ajustar términos clave');
+    });
+
+    it('offers the key terms under the "no material" note, where they matter most', () => {
+      pendingValue.set([
+        answer({
+          suggestion: suggestion({
+            correctionPath: 'NO_AI',
+            aiOutcome: 'NOT_APPLIED',
+            reviewReason: 'NO_SUPPORT',
+            justification: null,
+            matchedTerms: [],
+            missingTerms: [],
+          }),
+        }),
+      ]);
+      const fixture = render('content-1');
+
+      expect(text(fixture)).toContain('Sin material para sugerir');
+      click(fixture, 'Ajustar términos clave');
+
+      expect(keyTermsFor).toContain('corr-1');
+      expect(editor(fixture)?.initial()).toEqual([]);
+    });
+
+    describe('while a suggestion is on its way', () => {
+      const onItsWay = (): PendingCorrection =>
+        answer({ suggestion: suggestion({ status: 'REQUESTED' }) });
+      const keyTermsButton = (
+        fixture: ComponentFixture<ManualCorrectionPageComponent>,
+      ): HTMLButtonElement | null =>
+        host(fixture).querySelector<HTMLButtonElement>('[data-key-terms-open] button');
+
+      it('shows the button waiting, reads the queue every 5 s and stops once it arrives', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+          pendingValue.set([onItsWay()]);
+          const fixture = render('content-1');
+          expect(keyTermsButton(fixture)?.disabled).toBe(true);
+          expect(
+            host(fixture).querySelector('[data-key-terms-open] ~ generic-spinner'),
+          ).not.toBeNull();
+
+          vi.advanceTimersByTime(5_000);
+          expect(service.reload).toHaveBeenCalledTimes(1);
+          vi.advanceTimersByTime(5_000);
+          expect(service.reload).toHaveBeenCalledTimes(2);
+
+          pendingValue.set([byTerms()]);
+          fixture.detectChanges();
+          vi.advanceTimersByTime(20_000);
+
+          expect(service.reload).toHaveBeenCalledTimes(2);
+          expect(keyTermsButton(fixture)?.disabled).toBe(false);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('waits again, from zero, when new terms are saved after the limit', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+          correctorInputs.saveKeyTerms.mockReturnValue(
+            of({ contentItemId: 7, keyTerms: [], revision: 2, requested: 1 }),
+          );
+          pendingValue.set([onItsWay()]);
+          const fixture = render('content-1');
+          vi.advanceTimersByTime(180_000);
+          fixture.detectChanges();
+          expect(keyTermsButton(fixture)?.disabled).toBe(false);
+
+          click(fixture, 'Ajustar términos clave');
+          editor(fixture)?.saved.emit([{ term: 'herencia', synonyms: [] }]);
+          fixture.detectChanges();
+          service.reload.mockClear();
+
+          // Still "on its way" as before, but a new save waits for its own result.
+          expect(keyTermsButton(fixture)?.disabled).toBe(true);
+          vi.advanceTimersByTime(5_000);
+          expect(service.reload).toHaveBeenCalledTimes(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('stops reading after 3 minutes and lets the professor adjust the terms again', () => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        try {
+          pendingValue.set([onItsWay()]);
+          const fixture = render('content-1');
+
+          vi.advanceTimersByTime(175_000);
+          fixture.detectChanges();
+          expect(keyTermsButton(fixture)?.disabled).toBe(true);
+
+          vi.advanceTimersByTime(5_000);
+          fixture.detectChanges();
+          const calls = service.reload.mock.calls.length;
+          vi.advanceTimersByTime(60_000);
+
+          // The minute clock may read it once, never every 5 s.
+          expect(service.reload.mock.calls.length - calls).toBeLessThanOrEqual(1);
+          expect(keyTermsButton(fixture)?.disabled).toBe(false);
+          expect(host(fixture).querySelector('[data-key-terms-open] ~ generic-spinner')).toBeNull();
+          // The wait of a suggestion is not the wait of a new analysis: its card says nothing.
+          expect(text(fixture)).not.toContain('Está tardando más de lo esperado');
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
   });
 });
 

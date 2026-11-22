@@ -34,6 +34,24 @@ describe('badge text', () => {
       expect(badgeDescription(i18n, SYSTEM)).toBe('T(badges.system.badge_first_steps.description)');
     });
 
+    it('translates the welcome badge of the IDE tutorial by its icon code, as the backend seeds it', () => {
+      const tutorial: BadgeTextSource = {
+        code: 'badge_ide_tutorial',
+        name: 'Bienvenido al IDE',
+        description: 'Completaste el tutorial del IDE.',
+        type: 'CROSS_CUTTING',
+        criterion: 'IDE_TUTORIAL_COMPLETED',
+      };
+
+      expect(badgeName(i18n, tutorial)).toBe('T(badges.system.badge_ide_tutorial.name)');
+      expect(badgeDescription(i18n, tutorial)).toBe(
+        'T(badges.system.badge_ide_tutorial.description)',
+      );
+      expect(ruleKey('IDE_TUTORIAL_COMPLETED', undefined)).toBe(
+        'badges.rule.IDE_TUTORIAL_COMPLETED',
+      );
+    });
+
     it('is not taken for a badge of the teacher who picked the same icon with another name', () => {
       const teacher = { ...SYSTEM, name: 'Mi hito', description: 'Lo que escribí yo.' };
 

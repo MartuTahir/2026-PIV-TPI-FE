@@ -66,6 +66,21 @@
   grid-column: 2 / -1;
 }
 
+/* A row with a list: the title (and its action) on top, the list under it across the whole width. */
+.srow.stacked {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.srow.stacked > .srow-body {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+.srow.stacked > .srow-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+
 @media (width <= 640px) {
   .srow {
     grid-template-columns: minmax(0, 1fr);
@@ -78,5 +93,17 @@
 
   .srow-actions {
     justify-content: flex-start;
+  }
+
+  /* Phones: one column in source order (title, its action if any, the list), so a row without an
+     action leaves no empty track and no extra gap. */
+  .srow.stacked {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .srow.stacked > .srow-actions,
+  .srow.stacked > .srow-body {
+    grid-column: 1;
+    grid-row: auto;
   }
 }

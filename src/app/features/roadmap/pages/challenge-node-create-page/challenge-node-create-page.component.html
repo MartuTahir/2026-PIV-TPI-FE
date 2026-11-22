@@ -1,12 +1,16 @@
 <!-- No back link: «Cancelar» leads out to where the teacher came from, and the breadcrumb stays
      the way up, so the step keeps that height for its work. -->
 <app-page [title]="pageTitle()" backHidden>
-  <generic-page-loading
-    [level]="2"
-    [title]="'challengeNodeCreate.loading' | t"
-    [loading]="loading()"
-  />
-  @if (!loading()) {
+  <!-- While it loads, the placeholder draws the step strip and the two cards of the first step. -->
+  @if (loading()) {
+    <app-form-skeleton
+      layout="split"
+      showSteps
+      [steps]="5"
+      showActions
+      [label]="'challengeNodeCreate.loading' | t"
+    />
+  } @else {
     @if (!canWrite()) {
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
@@ -1674,6 +1678,15 @@
                   stack
                 >
                   <div class="cn-rv">
+                    @if (validatingBaseline()) {
+                      <generic-callout
+                        tone="info"
+                        data-testid="review-baseline-wait"
+                        [title]="'challengeNodeCreate.reviewStep.baselineWaitTitle' | t"
+                      >
+                        <p>{{ 'challengeNodeCreate.reviewStep.baselineWaitBody' | t }}</p>
+                      </generic-callout>
+                    }
                     @if (errorMessage(); as message) {
                       <generic-callout
                         tone="danger"

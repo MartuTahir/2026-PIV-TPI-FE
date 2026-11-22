@@ -55,7 +55,7 @@
   color: var(--on-accent-gold);
 }
 
-.penalty-row {
+.partial-toggle {
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -132,11 +132,8 @@
 /*
  * «Agregar preguntas» panel (Figma 2.11a): the way of grading takes its own line across the panel,
  * the rule is plain text, the options sit without a box, «Agregar opción» goes to the right and the
- * penalty check, with its description, closes the section. Only the order and the look change.
+ * partial-scoring check closes the section. Only the order and the look change.
  */
-.penalty-note {
-  display: none;
-}
 
 :host-context(.add-write) .answers-head {
   flex-direction: column;
@@ -150,7 +147,7 @@
 }
 
 :host-context(.add-write) .scoring-row app-help-hint,
-:host-context(.add-write) .penalty-row app-help-hint {
+:host-context(.add-write) .partial-toggle app-help-hint {
   display: none;
 }
 
@@ -159,6 +156,7 @@
   width: 100%;
 }
 
+/* ui-review: UI-004; the options share the width and the chosen one is primary, pending ui-kit#571. */
 :host-context(.add-write) .mode-group ::ng-deep .tpi-seg {
   display: grid;
   grid-auto-columns: 1fr;
@@ -184,22 +182,8 @@
   font-size: var(--fs-small);
 }
 
-:host-context(.add-write) .partial-toggle,
-:host-context(.add-write) .penalty-row {
+:host-context(.add-write) .partial-toggle {
   order: 1;
-}
-
-:host-context(.add-write) .penalty-row {
-  flex-wrap: wrap;
-}
-
-:host-context(.add-write) .penalty-note {
-  display: block;
-  flex-basis: 100%;
-  margin: 0;
-  padding-inline-start: var(--space-6);
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
 }
 
 :host-context(.add-write) .option-row.is-correct {

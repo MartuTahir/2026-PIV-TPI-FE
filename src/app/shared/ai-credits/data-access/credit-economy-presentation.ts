@@ -2,6 +2,7 @@ import { errorCode, errorStatus } from '../../../core/http/user-error-message';
 import type {
   CreditActivationDiagnosis,
   CreditEconomyMode,
+  CreditFundingSource,
   StudentCreditPosition,
   StudentCreditPurchase,
   StudentCreditSourceBalance,
@@ -13,6 +14,17 @@ const CREDIT_DECIMAL = /^-?\d+(\.\d+)?$/;
 /** The mode, only when the service names a known one; an unknown or missing value enables nothing. */
 export function creditEconomyMode(value: string | null | undefined): CreditEconomyMode | null {
   return value === 'TRACKING' || value === 'MANAGED' ? value : null;
+}
+
+/** A MANAGED course with an approved teacher contribution must use the V2 total. */
+export function isTeacherFunded(
+  mode: string | null | undefined,
+  sources: readonly CreditFundingSource[] | undefined,
+): boolean {
+  return (
+    mode === 'MANAGED' &&
+    (sources?.some(source => source.kind === 'TEACHER' && source.approval === 'APPROVED') ?? false)
+  );
 }
 
 /**

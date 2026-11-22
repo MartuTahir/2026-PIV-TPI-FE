@@ -279,6 +279,11 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
   readonly publishing = signal(false);
   readonly publishError = signal<string | null>(null);
+  /** The publication waits for the bug-fixing or refactoring baseline of this challenge (#2951). */
+  readonly validatingBaseline = computed(() => {
+    const id = this.challengeId();
+    return this.publishing() && !!id && this.service.baselinesWaiting().has(id);
+  });
 
   readonly showPublishSection = computed(() => this.resolvedChallenge()?.status === 'DRAFT');
 

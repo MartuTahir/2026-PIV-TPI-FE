@@ -367,6 +367,20 @@ const GIT_MISSING_CODES: ReadonlyMap<string, string> = new Map([
   ['PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED', 'COURSE_IMPORT_PROFESSOR_GIT_MISSING'],
 ]);
 
+/** Code of a step left out because the roadmap now generates life recovery nodes itself. */
+export const RECOVERY_SYSTEM_MANAGED_CODE = 'COURSE_IMPORT_RECOVERY_SYSTEM_MANAGED';
+
+/** Same, when archiving the recovery challenge an earlier run created in the Motor failed. */
+export const RECOVERY_ARCHIVE_FAILED_CODE = 'COURSE_IMPORT_RECOVERY_ARCHIVE_FAILED';
+
+/**
+ * Whether a challenge of the document is a life recovery one. New documents are refused with it by
+ * the validator; a document stored by an import started before (resumed from Courses) still has it.
+ */
+function isSystemManagedRecovery(challenge: { readonly livesPolicy?: string }): boolean {
+  return challenge.livesPolicy === 'RECOVERY';
+}
+
 /**
  * Element codes of a publication the Motor refused for a reason waiting will not fix. Any other
  * refusal is reported with the generic code, and its backend code as the detail.
@@ -729,7 +743,9 @@ export class CourseImportOrchestrator {
    * rest of the import. A practical without a Motor challenge was already blocked by its chain.
    */
   private practicalPublishChanges(ctx: RunContext): Observable<CourseImportChange> {
-    const entries = ctx.challenges.filter(entry => entry.challenge.type === 'PRACTICAL');
+    const entries = ctx.challenges.filter(
+      entry => entry.challenge.type === 'PRACTICAL' && !isSystemManagedRecovery(entry.challenge),
+    );
     return from(entries).pipe(
       mergeMap(entry => {
         const challengeId = ctx.challengeIds.get(entry.challenge.ref);
@@ -747,6 +763,7 @@ export class CourseImportOrchestrator {
   /** A challenge, then what depends on it: in order, so a failure is known before its dependents. */
   private challengeChain(ctx: RunContext, entry: PlannedChallenge): Observable<CourseImportChange> {
     const { challenge } = entry;
+    if (isSystemManagedRecovery(challenge)) return this.recoveryChain(ctx, challenge);
     const motorKey = stepKeys.challenge(challenge.ref);
     const motor = ctx.done.has(motorKey)
       ? EMPTY
@@ -863,7 +880,15 @@ export class CourseImportOrchestrator {
   ): Observable<CourseImportChange> {
     return concat(
       challenge.type === 'PRACTICAL' ? this.practical(ctx, challengeId, challenge) : EMPTY,
-      defer(() => this.roadmapNode(ctx, entry, challengeId, true)),
+      defer(() =>
+        this.roadmapNode(
+          ctx,
+          entry,
+          challengeId,
+          // `ctx.done` comes from all resolved Courses records, including earlier import runs.
+          challenge.type !== 'PRACTICAL' || ctx.done.has(stepKeys.practical(challenge.ref)),
+        ),
+      ),
     );
   }
 
@@ -1005,6 +1030,51 @@ export class CourseImportOrchestrator {
         }),
       ),
     );
+  }
+
+  /**
+   * A life recovery challenge of a document written before the roadmap took over recovery nodes
+   * (tpi-roadmap#479): the roadmap refuses its node (`node.recovery-system-managed`) and generates
+   * the recovery itself. Nothing more is created for it. When an earlier run already created it in
+   * the Motor it is archived, so no orphan draft stays behind; an archive that fails is logged in the
+   * step and never holds the import. Every open step of the challenge is then SKIPPED, which Courses
+   * counts as resolved, so an import stuck on these nodes completes on its next run.
+   */
+  private recoveryChain(
+    ctx: RunContext,
+    challenge: PlannedChallenge['challenge'],
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      const open = ctx.plan.filter(
+        step => step.challengeRef === challenge.ref && !ctx.done.has(step.stepKey),
+      );
+      // Settled by an earlier run: nothing to record, and the Motor is not asked again.
+      if (open.length === 0) return EMPTY;
+      const challengeId = ctx.challengeIds.get(challenge.ref);
+      // Best effort: any failure, a 5xx or a network one included, is recorded and never stops the
+      // run (`attempt` would interrupt it on those).
+      const archive: Observable<string | undefined> =
+        challengeId === undefined
+          ? of(undefined)
+          : withRetries(() => this.client.archiveChallenge(challengeId, challenge.type)).pipe(
+              map((): string | undefined => undefined),
+              catchError(() => of(RECOVERY_ARCHIVE_FAILED_CODE)),
+            );
+      return archive.pipe(
+        concatMap(archiveFailure => {
+          return from(open).pipe(
+            concatMap(step =>
+              this.record(
+                ctx,
+                step,
+                { status: 'SKIPPED', errorCode: archiveFailure ?? RECOVERY_SYSTEM_MANAGED_CODE },
+                elementChange(step.stepKey, 'done'),
+              ),
+            ),
+          );
+        }),
+      );
+    });
   }
 
   /** The challenge did not reach Courses or the Motor: everything that depends on it is blocked. */

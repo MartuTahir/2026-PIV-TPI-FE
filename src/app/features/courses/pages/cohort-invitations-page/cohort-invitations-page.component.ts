@@ -43,6 +43,7 @@ import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { cohortExportFileName } from '../../data-access/cohort-export-file-name';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   canResendInvitation,
   InvitationRosterEntry,
@@ -445,6 +446,9 @@ export class CohortInvitationsPageComponent {
     const cohortId = this.effectiveCohortId();
     if (!cohortId || this.isExporting()) return;
 
+    const cohort = this.facade.cohort();
+    const courseName = cohort ? cohortDisplayName(cohort) : undefined;
+
     this.isExporting.set(true);
     this.service
       .exportInvitationReportCsv(cohortId)
@@ -453,10 +457,7 @@ export class CohortInvitationsPageComponent {
         next: blob =>
           this.exportService.saveBlob(
             blob,
-            cohortExportFileName(
-              this.i18n.t('cohort.invitations.exportFileName'),
-              this.facade.cohort()?.courseBaseName,
-            ),
+            cohortExportFileName(this.i18n.t('cohort.invitations.exportFileName'), courseName),
           ),
         error: (error: unknown) => {
           this.toast.error(

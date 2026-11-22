@@ -2149,14 +2149,20 @@ describe('PlayComponent', () => {
           confirms.push(onOk ?? ((): void => undefined));
         });
       const chest = chestOf('u1-a1', 'u1');
+      const element = await walkUpTo(fixture, chest);
+      const nodeStatus = (): string =>
+        element.querySelector('.node-status-badge')?.textContent?.trim() ?? '';
       expect(component.visitedIds()).not.toContain('u1-a1');
+      expect(nodeStatus()).toBe('Pendiente de lectura');
 
       component.startReading(chest);
       component.finishReading();
+      fixture.detectChanges();
 
       // The POST has not answered: nothing says it was read yet.
       expect(markContentRead).toHaveBeenCalledTimes(1);
       expect(component.visitedIds()).not.toContain('u1-a1');
+      expect(nodeStatus()).toBe('Pendiente de lectura');
 
       // It failed (the store says why): finishing the reading again registers it again.
       component.startReading(chest);
@@ -2164,7 +2170,9 @@ describe('PlayComponent', () => {
       expect(markContentRead).toHaveBeenCalledTimes(2);
 
       confirms[1]();
+      fixture.detectChanges();
       expect(component.visitedIds()).toContain('u1-a1');
+      expect(nodeStatus()).toBe('Leído');
     });
 
     it('says a tower without a challenge is not available instead of playing a local quiz', async () => {
@@ -2717,7 +2725,9 @@ describe('PlayComponent', () => {
 
     function panelOf(fixture: ComponentFixture<HexWorldPageComponent>): HTMLElement | null {
       return fixture.componentInstance.contentsOpen()
-        ? document.querySelector('aside[aria-label="Contenidos"]')
+        ? document.querySelector(
+            'aside[aria-label="Contenidos"], aside[aria-label="Nodos de la zona"]',
+          )
         : null;
     }
 
@@ -2787,6 +2797,176 @@ describe('PlayComponent', () => {
       expect(html.textContent).not.toContain('Introducción de la unidad');
     });
 
+    it('uses zone wording for an empty zone contents panel', async () => {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        {
+          id: 'zone-empty',
+          name: 'Rincón',
+          xpThreshold: 0,
+          order: 1,
+          parentSectionId: 'u1',
+          activities: [],
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+
+      const fixture = await openSection('zone-empty');
+
+      const panel = panelOf(fixture);
+      expect(panel).toBeTruthy();
+      expect(panel!.textContent).toContain('Esta zona todavía no tiene nodos.');
+      expect(panel!.textContent).not.toContain('Esta unidad');
+    });
+
+    it('explains a locked zone without unit or teacher editing instructions', async () => {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        {
+          id: 'zone-a',
+          name: 'Bosque',
+          xpThreshold: 0,
+          order: 1,
+          parentSectionId: 'u1',
+          activities: [
+            {
+              id: 'zone-a-node',
+              name: 'Lectura pendiente',
+              type: 'theoretical-challenge',
+              isMandatory: true,
+              allowedRetries: 1,
+              positionX: 0,
+              positionY: 0,
+            },
+          ],
+        },
+        {
+          id: 'zone-b',
+          name: 'Cueva',
+          xpThreshold: 0,
+          order: 2,
+          parentSectionId: 'u1',
+          activities: [
+            {
+              id: 'zone-b-node',
+              name: 'Desafío',
+              type: 'theoretical-challenge',
+              isMandatory: true,
+              allowedRetries: 1,
+              positionX: 0,
+              positionY: 0,
+            },
+          ],
+          prerequisiteSectionIds: ['zone-a'],
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+
+      const fixture = await openSection('zone-b');
+      const text = html(fixture).textContent ?? '';
+
+      expect(text).toContain('Esta zona todavía está bloqueada');
+      expect(text).toContain('Para entrar, completá: Bosque');
+      expect(text).not.toContain('Esta unidad todavía está bloqueada');
+      expect(text).not.toContain('se edita en la lista de unidades');
+    });
+
+    it.each([
+      {
+        mode: 'AND' as const,
+        expected: 'Completá todos estos requisitos: Bosque, Estructuras de control',
+      },
+      {
+        mode: 'OR' as const,
+        expected: 'Completá cualquiera de estos requisitos: Bosque, Estructuras de control',
+      },
+    ])(
+      'uses neutral prerequisite wording for mixed unit and zone rules ($mode)',
+      async ({ mode, expected }) => {
+        const seed = roadmapSeed();
+        seed.sections[0].subsections = [
+          {
+            id: 'zone-a',
+            name: 'Bosque',
+            xpThreshold: 0,
+            order: 1,
+            parentSectionId: 'u1',
+            activities: [
+              {
+                id: 'zone-a-node',
+                name: 'Lectura pendiente',
+                type: 'theoretical-challenge',
+                isMandatory: true,
+                allowedRetries: 1,
+                positionX: 0,
+                positionY: 0,
+              },
+            ],
+          },
+          {
+            id: 'zone-b',
+            name: 'Cueva',
+            xpThreshold: 0,
+            order: 2,
+            parentSectionId: 'u1',
+            activities: [
+              {
+                id: 'zone-b-node',
+                name: 'Desafío',
+                type: 'theoretical-challenge',
+                isMandatory: true,
+                allowedRetries: 1,
+                positionX: 0,
+                positionY: 0,
+              },
+            ],
+            prerequisiteSectionIds: ['u2', 'zone-a'],
+            prerequisiteMode: mode,
+          },
+        ];
+        localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+
+        const fixture = await openSection('zone-b');
+        const text = html(fixture).textContent ?? '';
+
+        expect(text).toContain(expected);
+        expect(text).not.toContain('completá la zona:');
+        expect(text).not.toContain('completá la unidad:');
+      },
+    );
+
+    it('names a unit prerequisite neutrally when the locked destination is a zone', async () => {
+      const seed = roadmapSeed();
+      seed.sections[0].subsections = [
+        {
+          id: 'zone-b',
+          name: 'Cueva',
+          xpThreshold: 0,
+          order: 2,
+          parentSectionId: 'u1',
+          activities: [
+            {
+              id: 'zone-b-node',
+              name: 'Desafío',
+              type: 'theoretical-challenge',
+              isMandatory: true,
+              allowedRetries: 1,
+              positionX: 0,
+              positionY: 0,
+            },
+          ],
+          prerequisiteSectionIds: ['u2'],
+        },
+      ];
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+
+      const fixture = await openSection('zone-b');
+      const text = html(fixture).textContent ?? '';
+
+      expect(text).toContain('Para entrar, completá: Estructuras de control');
+      expect(text).not.toContain('completá la zona: Estructuras de control');
+    });
+
     it('lists every node of the unit, not only the content ones (HU-14)', async () => {
       const fixture = await openSection('u1');
 
@@ -2811,6 +2991,30 @@ describe('PlayComponent', () => {
       expect(html(fixture).querySelector('app-node-menu-detail')?.textContent).toMatch(
         /Completá primero: |Completá el nodo bloqueante/,
       );
+    });
+
+    it('names the required unit in the node details dialog (#2733)', async () => {
+      const seed = roadmapSeed();
+      seed.sections[1].name = 'Required architecture unit';
+      const exam = seed.sections[0].activities.find(activity => activity.type === 'boss')!;
+      exam.rule = {
+        op: 'AND',
+        operands: [{ elementId: seed.sections[1].id, elementType: 'SECTION' }],
+      };
+      localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+      const fixture = await openSection('u1');
+      const details = panelOf(fixture)?.querySelector<HTMLButtonElement>(
+        `[data-node-id="${exam.id}"] .node-details`,
+      );
+      expect(details).not.toBeNull();
+      details!.click();
+      fixture.detectChanges();
+      const text =
+        html(fixture).querySelector('app-node-menu-detail app-missing-rule')?.textContent ?? '';
+      expect(text).toContain('Requiere:');
+      expect(text).toContain('Te falta: Required architecture unit');
+      expect(text).not.toContain('otro nodo');
+      expect(text).not.toContain(seed.sections[1].id);
     });
 
     it('blocks a unit whose own rules are not met, reaching it by URL too', async () => {

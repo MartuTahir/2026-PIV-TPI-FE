@@ -46,6 +46,8 @@ export class CohortColorPickerComponent {
   readonly color = model<string>('');
   readonly disabled = input<boolean>(false);
   readonly courseName = input<string>('Programación IV');
+  /** Whether to show the live card preview (true for courses, false for sections). */
+  readonly showPreview = input<boolean>(true);
 
   protected readonly presets = ACCENT_PRESETS;
   protected readonly hsv = signal<Hsv>(hexToHsv(DEFAULT_ACCENT));

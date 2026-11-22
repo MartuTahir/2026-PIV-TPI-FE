@@ -120,6 +120,27 @@ const COURSE_GIT_MISSING_CODE = 'COURSE_IMPORT_COURSE_GIT_MISSING';
  */
 const COURSE_SETTINGS_INTEGRATIONS_FRAGMENT = 'integrations';
 
+/**
+ * Query param the link to the course carries after an import: the course page then reviews the life
+ * recovery jobs the roadmap queued for the new course, wherever the import was started.
+ */
+export const COURSE_IMPORT_RECOVERY_REVIEW_PARAM = 'recoveryReview';
+
+/**
+ * Pending codes of a practical the teacher finishes in its editor: complete or save the template,
+ * link material, see why the repository failed, or publish it once it is ready.
+ */
+const PRACTICAL_EDITOR_CODES: ReadonlySet<string> = new Set([
+  'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+  'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+  'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+  'COURSE_IMPORT_PUBLISH_REFUSED',
+  'COURSE_IMPORT_PRACTICAL_NOT_READY',
+  'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+  'COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED',
+  'COURSE_IMPORT_PRACTICAL_PROVISIONING',
+]);
+
 /** Code of a practical whose professor's GitHub account is not linked: the professor links it. */
 const PROFESSOR_GIT_MISSING_CODE = 'COURSE_IMPORT_PROFESSOR_GIT_MISSING';
 
@@ -239,6 +260,10 @@ export class CourseImportRunComponent implements OnInit {
     () => this.elements().filter(element => element.status === 'done').length,
   );
   readonly cohortId = computed(() => this.state().cohortId ?? '');
+  /** The course opens its life recovery review: the roadmap may have queued jobs for it. */
+  readonly courseLinkParams: Readonly<Record<string, string>> = {
+    [COURSE_IMPORT_RECOVERY_REVIEW_PARAM]: '1',
+  };
 
   /** Which GitHub link the run stopped for, when it did: the course's organization or the teacher's account. */
   readonly gitPause = computed<'course' | 'professor' | null>(() => {
@@ -640,8 +665,23 @@ export class CourseImportRunComponent implements OnInit {
     };
   }
 
-  /** The screen that links GitHub for a practical waiting for it; none for any other element. */
+  /**
+   * The screen that fixes a pending element: the GitHub link for a practical waiting for it, or the
+   * editor of a practical the teacher has to complete or publish; none for any other element.
+   */
   private linkOf(element: CourseImportElementState): ElementView['link'] {
+    if (
+      (element.status === 'pending' || element.status === 'failed') &&
+      PRACTICAL_EDITOR_CODES.has(element.errorCode ?? '')
+    ) {
+      const challengeId = this.challengeIdOf(element.ref);
+      if (challengeId) {
+        return {
+          commands: ['/challenges', 'practical', 'edit', challengeId],
+          label: this.i18n.t(`${RUN_KEYS}.links.practicalEditor`),
+        };
+      }
+    }
     if (element.errorCode === COURSE_GIT_MISSING_CODE) {
       return {
         commands: ['/courses', this.cohortId(), 'settings'],
@@ -657,6 +697,16 @@ export class CourseImportRunComponent implements OnInit {
       };
     }
     return undefined;
+  }
+
+  /**
+   * The Motor id of a challenge, from its `challenge` element: a pending publication or practical
+   * step has no resource of its own yet.
+   */
+  private challengeIdOf(ref: string): string | undefined {
+    return this.state().elements.find(
+      element => element.kind === 'challenge' && element.ref === ref,
+    )?.resourceId;
   }
 
   /** The text of a `COURSE_IMPORT_*` code; a code without a text gets the generic one. */

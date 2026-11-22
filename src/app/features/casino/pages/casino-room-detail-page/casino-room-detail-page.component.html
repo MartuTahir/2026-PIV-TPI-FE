@@ -9,13 +9,26 @@
       <generic-badge titleAside size="md" [tone]="statusTone()">
         {{ 'casino.status.' + statusKey() | t }}
       </generic-badge>
-    } @else if (room.openNow !== undefined) {
-      <generic-badge titleAside size="md" [tone]="room.openNow ? 'success' : 'neutral'">
-        {{ (room.openNow ? 'casino.rooms.openNow' : 'casino.rooms.closedNow') | t }}
+    } @else if (studentStatus(); as openStatus) {
+      <generic-badge titleAside size="md" [tone]="openStatus.open ? 'success' : 'neutral'">
+        {{ openStatus.label }}
       </generic-badge>
     }
 
     <div actions class="head-actions">
+      @if (!staff()) {
+        @if (canPlay()) {
+          <a genericButton variant="primary" size="sm" [routerLink]="playLink()">
+            <generic-icon name="play" [size]="16" />
+            {{ 'casino.play.actions.play' | t }}
+          </a>
+        } @else {
+          <generic-button variant="primary" size="sm" [disabled]="true">
+            <generic-icon name="clock" [size]="16" />
+            {{ closedPlayLabel() }}
+          </generic-button>
+        }
+      }
       @if (staff() && status(); as status) {
         <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
           <generic-icon name="edit" [size]="16" />

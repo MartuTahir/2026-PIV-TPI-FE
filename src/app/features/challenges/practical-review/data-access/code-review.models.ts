@@ -12,6 +12,12 @@ export interface CodeComment {
   readonly suggestion: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** Edit counter of a published comment: 0 when never edited. Sent back to detect a stale edit. */
+  readonly revision?: number;
+  /** When a published comment was last edited; null or absent when it never was. */
+  readonly editedAt?: string | null;
+  /** When the author retracted it: the student no longer sees it, the teacher still does. */
+  readonly retractedAt?: string | null;
 }
 
 /** One review round of an attempt with its comments in reading order. */
@@ -135,7 +141,15 @@ export interface GradingFeedbackCommentInput {
 /** A published comment as the student reads it: no timestamps, the round is what dates it. */
 export type PublishedCodeComment = Pick<
   CodeComment,
-  'commentId' | 'path' | 'startLine' | 'endLine' | 'body' | 'suggestion'
+  | 'commentId'
+  | 'path'
+  | 'startLine'
+  | 'endLine'
+  | 'body'
+  | 'suggestion'
+  | 'revision'
+  | 'editedAt'
+  | 'retractedAt'
 >;
 
 /** One published round as the student reads it: no reviewer, round id, SHA or state. */
@@ -157,11 +171,16 @@ export interface StudentCodeReviews {
 export interface CodeReviewView {
   readonly published: readonly {
     readonly publishedAt: string | null;
+    /** Absent in the student's projection, which never names the reviewer. */
+    readonly reviewerId?: string;
     /** What the teacher wrote for the whole round; a round may carry only this, with no comment. */
     readonly summary?: string | null;
     readonly comments: readonly PublishedCodeComment[];
   }[];
-  readonly draft?: { readonly comments: readonly PublishedCodeComment[] } | null;
+  readonly draft?: {
+    readonly reviewerId?: string;
+    readonly comments: readonly PublishedCodeComment[];
+  } | null;
 }
 
 /** A grade the teacher confirms for the attempt, with the reason that is audited. */
@@ -337,11 +356,27 @@ export interface CodeCommentDraft extends CodeCommentInput {
   readonly commentId: string | null;
 }
 
+/** What the viewer asks the page to save when a published comment is edited. */
+export interface PublishedCommentSave {
+  readonly commentId: string;
+  /** Revision the author saw; the back answers 409 when it changed. */
+  readonly expectedRevision: number;
+  readonly values: CodeCommentEdit;
+}
+
+/** What the viewer asks the page to retract: a published comment of the caller. */
+export interface PublishedCommentRetract {
+  readonly commentId: string;
+  readonly expectedRevision: number;
+}
+
 /** The action a failed review request belonged to. */
 export type ReviewAction =
   | 'save'
   | 'publish'
   | 'delete'
+  | 'editPublished'
+  | 'retractPublished'
   | 'adjust'
   | 'feedbackSave'
   | 'feedbackPublish'

@@ -136,6 +136,8 @@ describe('ComposeQuizPageComponent', () => {
   let update: ReturnType<typeof vi.fn>;
   let getItem: ReturnType<typeof vi.fn>;
   let createItem: ReturnType<typeof vi.fn>;
+  let getCohortById: ReturnType<typeof vi.fn>;
+  let findOrCreateByName: ReturnType<typeof vi.fn>;
   let updateItem: ReturnType<typeof vi.fn>;
   let previewImpact: ReturnType<typeof vi.fn>;
   let previewEditsImpact: ReturnType<typeof vi.fn>;
@@ -185,6 +187,11 @@ describe('ComposeQuizPageComponent', () => {
       .mockReturnValue(of({ contentId: 'content-2', totalPoints: 100, correction: 'IMMEDIATE' }));
     getItem = vi.fn().mockReturnValue(of(firstDetail));
     createItem = vi.fn().mockReturnValue(of(savedDetail));
+    getCohortById = vi.fn((id: string) =>
+      of({ id, name: 'Programación IV', courseBaseName: 'Programación IV', code: '101' }),
+    );
+    // The category named after the course: the stub answers with one that already exists.
+    findOrCreateByName = vi.fn().mockReturnValue(of(77));
     updateItem = vi.fn().mockReturnValue(of({ ...firstDetail, itemVersionId: 11 }));
     previewImpact = vi.fn().mockReturnValue(of(erratum));
     previewEditsImpact = vi.fn().mockReturnValue(of(noStudents));
@@ -202,16 +209,7 @@ describe('ComposeQuizPageComponent', () => {
         provideSpanishI18n(),
         {
           provide: CoursesService,
-          useValue: {
-            getCohortById: vi.fn((id: string) =>
-              of({
-                id,
-                name: 'Programación IV',
-                courseBaseName: 'Programación IV',
-                code: '101',
-              }),
-            ),
-          },
+          useValue: { getCohortById },
         },
         ...provideOpenAnswerRubricStub(),
         {
@@ -281,6 +279,7 @@ describe('ComposeQuizPageComponent', () => {
               error: (): undefined => undefined,
             },
             useCourse: vi.fn(),
+            findOrCreateByName,
           },
         },
       ],
@@ -788,7 +787,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -1338,7 +1336,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(empty?.textContent).toContain('Agregá al menos una pregunta para poder seguir.');
     });
 
-    /** Writes an open answer in the «Escribir» tab of the panel and keeps it in «Elegidas». */
+    /** Writes an open answer in the «Escribir» tab of the panel and adds it to the quiz. */
     async function writeInPanel(statement: string): Promise<void> {
       page.chooseNewType('OPEN_ANSWER');
       await answerCourse();
@@ -1361,17 +1359,40 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.pickedLines()).toEqual([]);
     });
 
-    it('collects written and bank questions in «Elegidas» and adds them together (2.11e)', async () => {
+    it('swaps the questions for the panel in place, and gives them back on closing', async () => {
+      await start();
+      const workspace = element.querySelector<HTMLElement>('.workspace')!;
+
+      page.openAddPanel();
+      fixture.detectChanges();
+
+      expect(workspace.hidden).toBe(true);
+      expect(element.querySelector('generic-drawer app-quiz-add-panel')).toBeNull();
+      expect(element.querySelector('app-quiz-add-panel .add-back')).not.toBeNull();
+
+      element.querySelector<HTMLButtonElement>('app-quiz-add-panel .add-back')!.click();
+      fixture.detectChanges();
+
+      expect(page.addOpen()).toBe(false);
+      expect(workspace.hidden).toBe(false);
+      expect(element.querySelector('app-quiz-add-panel')).toBeNull();
+    });
+
+    it('adds a written question to the quiz at once, and leaves «Elegidas» to the bank and AI picks', async () => {
       await start();
       page.openAddPanel();
 
       await writeInPanel('Escrita en el panel.');
-      page.onBankCheck(firstQuestion, true);
 
-      expect(page.selected()).toEqual([]);
+      expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
+      expect(page.pickedLines()).toEqual([]);
+      // The panel stays open on a blank form, and says the last one went in.
+      expect(page.addOpen()).toBe(true);
       expect(page.editor()?.staged).toBe(true);
+      expect(page.addedAndNextCount()).toBe(1);
+
+      page.onBankCheck(firstQuestion, true);
       expect(page.pickedLines().map(line => [line.statement, line.origin])).toEqual([
-        ['Escrita en el panel.', 'write'],
         [firstQuestion.statement, 'bank'],
       ]);
 
@@ -1382,6 +1403,296 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.editor()).toBeNull();
       // A written question is still a unique one: it reaches the backend when the challenge is saved.
       expect(createItem).not.toHaveBeenCalled();
+    });
+
+    it('shows the written question in the list when the panel is left', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Visible en la lista.');
+
+      element.querySelector<HTMLButtonElement>('app-quiz-add-panel .add-back')!.click();
+      fixture.detectChanges();
+
+      expect(page.addDiscardPending()).toBe(false);
+      expect(page.addOpen()).toBe(false);
+      expect(page.selected()).toHaveLength(1);
+      const rows = element.querySelectorAll('[data-question-position]');
+      expect(rows).toHaveLength(1);
+      expect(rows[0].textContent).toContain('Visible en la lista.');
+    });
+
+    it('adds two written questions in a row, in the order they were written', async () => {
+      await start();
+      page.openAddPanel();
+
+      await writeInPanel('Primera.');
+      await writeInPanel('Segunda.');
+
+      const statements = page
+        .selected()
+        .map(selection => (selection as { request: { statement: string } }).request.statement);
+      expect(statements).toEqual(['Primera.', 'Segunda.']);
+      expect(page.pickedLines()).toEqual([]);
+    });
+
+    it('counts a written question already added, and enables «Añadir al desafío» with it', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Escrita en el panel.');
+      fixture.detectChanges();
+
+      const confirm = element.querySelector<HTMLButtonElement>(
+        'app-quiz-add-panel .add-foot generic-button:last-child button',
+      );
+      expect(confirm?.textContent).toContain('Añadir al desafío (1)');
+      expect(confirm?.disabled).toBe(false);
+    });
+
+    it('counts a written question added first and a bank pick after: 2', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Primero escrita.');
+      page.onBankCheck(firstQuestion, true);
+      fixture.detectChanges();
+
+      const confirm = element.querySelector<HTMLButtonElement>(
+        'app-quiz-add-panel .add-foot generic-button:last-child button',
+      );
+      expect(confirm?.textContent).toContain('Añadir al desafío (2)');
+    });
+
+    it('counts a bank pick first and a written question added after: 2', async () => {
+      await start();
+      page.openAddPanel();
+      page.onBankCheck(firstQuestion, true);
+      await writeInPanel('Después escrita.');
+      fixture.detectChanges();
+
+      const confirm = element.querySelector<HTMLButtonElement>(
+        'app-quiz-add-panel .add-foot generic-button:last-child button',
+      );
+      expect(confirm?.textContent).toContain('Añadir al desafío (2)');
+    });
+
+    it('counts two written questions added: 2, enabled', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Primera.');
+      await writeInPanel('Segunda.');
+      fixture.detectChanges();
+
+      const confirm = element.querySelector<HTMLButtonElement>(
+        'app-quiz-add-panel .add-foot generic-button:last-child button',
+      );
+      expect(confirm?.textContent).toContain('Añadir al desafío (2)');
+      expect(confirm?.disabled).toBe(false);
+    });
+
+    it('closes the panel with only added written questions: nothing new, no discard question', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Ya agregada.');
+      fixture.detectChanges();
+
+      element
+        .querySelector<HTMLButtonElement>(
+          'app-quiz-add-panel .add-foot generic-button:last-child button',
+        )!
+        .click();
+      fixture.detectChanges();
+
+      expect(page.addDiscardPending()).toBe(false);
+      expect(page.addOpen()).toBe(false);
+      expect(page.selected()).toHaveLength(1);
+    });
+
+    it('starts from 0 and disabled when the panel is opened again', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Ya agregada.');
+      page.closeAdd();
+      page.openAddPanel();
+      await answerCourse();
+      fixture.detectChanges();
+
+      const confirm = element.querySelector<HTMLButtonElement>(
+        'app-quiz-add-panel .add-foot generic-button:last-child button',
+      );
+      expect(confirm?.textContent).toContain('Añadir al desafío (0)');
+      expect(confirm?.disabled).toBe(true);
+    });
+
+    /** Fills the open answer of the «Escribir» tab without adding it: «Añadir al desafío» takes it. */
+    async function fillInPanel(statement: string, instructions = 'Justificá.'): Promise<void> {
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set(statement);
+      editorForm().openInstructions.set(instructions);
+      fixture.detectChanges();
+    }
+
+    const footerConfirm = (): HTMLButtonElement | null =>
+      element.querySelector<HTMLButtonElement>(
+        'app-quiz-add-panel .add-foot generic-button:last-child button',
+      );
+
+    it('keeps «Añadir al desafío» off with a blank form and nothing picked', async () => {
+      await start();
+      page.openAddPanel();
+      await answerCourse();
+      fixture.detectChanges();
+
+      expect(footerConfirm()?.textContent).toContain('Añadir al desafío (0)');
+      expect(footerConfirm()?.disabled).toBe(true);
+    });
+
+    it('turns «Añadir al desafío» on, counting 1, when the form holds a complete question', async () => {
+      await start();
+      page.openAddPanel();
+      await fillInPanel('Completa.');
+
+      expect(footerConfirm()?.textContent).toContain('Añadir al desafío (1)');
+      expect(footerConfirm()?.disabled).toBe(false);
+    });
+
+    /** Types into a real control of the open form, the way a person does. */
+    function typeInto(control: HTMLInputElement | HTMLTextAreaElement, value: string): void {
+      control.value = value;
+      control.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    it('turns «Añadir al desafío» on when a person fills the default (multiple choice) form', async () => {
+      await start();
+      page.openAddPanel();
+      await answerCourse();
+      fixture.detectChanges();
+      const slot = element.querySelector<HTMLElement>(
+        'app-quiz-add-panel .editor-slot:not([hidden])',
+      )!;
+      typeInto(slot.querySelector('textarea')!, '¿Qué es un signal?');
+      const options = slot.querySelectorAll<HTMLInputElement>('input[type="text"]');
+      typeInto(options[0], 'Un valor reactivo');
+      typeInto(options[1], 'Un decorador');
+      // Zoneless: no manual detectChanges, only what the scheduler flushes by itself.
+      await fixture.whenStable();
+      // The footer first: editorForm() runs detectChanges and would hide a missed refresh.
+      expect(footerConfirm()?.textContent).toContain('Añadir al desafío (1)');
+      expect(footerConfirm()?.disabled).toBe(false);
+      expect(page.pendingWritten()).toBe(1);
+    });
+
+    it('turns «Añadir al desafío» on when a person fills a true/false form picked from the select', async () => {
+      await start();
+      page.openAddPanel();
+      await answerCourse();
+      fixture.detectChanges();
+      page.chooseNewType('TRUE_FALSE');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const slot = element.querySelector<HTMLElement>(
+        'app-quiz-add-panel .editor-slot:not([hidden])',
+      )!;
+      typeInto(slot.querySelector('textarea')!, 'Un signal es reactivo.');
+      await fixture.whenStable();
+      expect(footerConfirm()?.textContent).toContain('Añadir al desafío (1)');
+      expect(footerConfirm()?.disabled).toBe(false);
+    });
+
+    it('adds the written question with «Añadir al desafío» and closes the panel', async () => {
+      await start();
+      page.openAddPanel();
+      await fillInPanel('Sin pasar por «Agregar esta pregunta».');
+
+      footerConfirm()!.click();
+      fixture.detectChanges();
+
+      expect(page.selected().map(selection => selection.kind)).toEqual(['draft']);
+      expect(page.addOpen()).toBe(false);
+      expect(page.editor()).toBeNull();
+    });
+
+    it('does not close or add anything while the form is half written, and says what is missing', async () => {
+      await start();
+      page.openAddPanel();
+      await fillInPanel('');
+      page.addTab.set('bank');
+      page.onBankCheck(firstQuestion, true);
+
+      page.confirmPicked();
+
+      expect(page.selected()).toEqual([]);
+      expect(page.addOpen()).toBe(true);
+      expect(page.editorProblems().length).toBeGreaterThan(0);
+      // The problems are told in «Escribir», so that is where the panel goes back to.
+      expect(page.addTab()).toBe('write');
+    });
+
+    it('adds the written question and the ticked bank one together, counting both', async () => {
+      await start();
+      page.openAddPanel();
+      await fillInPanel('Escrita.');
+      page.onBankCheck(firstQuestion, true);
+      fixture.detectChanges();
+      expect(footerConfirm()?.textContent).toContain('Añadir al desafío (2)');
+
+      page.confirmPicked();
+
+      expect(page.selected().map(selection => selection.kind)).toEqual(['draft', 'bank']);
+      expect(page.addOpen()).toBe(false);
+    });
+
+    it('counts the added written question and the pending form: 2, and adds only the pending one', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Ya agregada.');
+      await fillInPanel('Pendiente.');
+      expect(footerConfirm()?.textContent).toContain('Añadir al desafío (2)');
+
+      page.confirmPicked();
+
+      const statements = page
+        .selected()
+        .map(selection => (selection as { request: { statement: string } }).request.statement);
+      expect(statements).toEqual(['Ya agregada.', 'Pendiente.']);
+    });
+
+    it('adds only the second question with «Añadir al desafío» after the first was added', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Primera.');
+      await fillInPanel('Segunda.');
+
+      page.confirmPicked();
+
+      const statements = page
+        .selected()
+        .map(selection => (selection as { request: { statement: string } }).request.statement);
+      expect(statements).toEqual(['Primera.', 'Segunda.']);
+    });
+
+    it('closes without asking about the written questions already added, and keeps them', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Ya agregada.');
+
+      page.requestCloseAdd();
+
+      expect(page.addDiscardPending()).toBe(false);
+      expect(page.addOpen()).toBe(false);
+      expect(page.selected()).toHaveLength(1);
+    });
+
+    it('still asks before closing with a question half written in the blank form', async () => {
+      await start();
+      page.openAddPanel();
+      await writeInPanel('Ya agregada.');
+      editorForm().statement.set('A medio escribir.');
+
+      page.requestCloseAdd();
+
+      expect(page.addDiscardPending()).toBe(true);
+      expect(page.addOpen()).toBe(true);
+      expect(page.selected()).toHaveLength(1);
     });
 
     it('gives the question written in the panel the category picked there, and clears it for the next', async () => {
@@ -1396,12 +1707,53 @@ describe('ComposeQuizPageComponent', () => {
 
       page.confirmEditor();
       fixture.detectChanges();
-      page.confirmPicked();
 
       const draft = page.selected()[0] as { kind: string; request: { categoryIds?: number[] } };
       expect(draft.kind).toBe('draft');
       expect(draft.request.categoryIds).toEqual([7]);
       expect(page.stagedCategory()).toBe('');
+    });
+
+    it('keeps the category picked in the panel and gives the course one to the rest on saving', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set('Con categoría.');
+      editorForm().openInstructions.set('Justificá.');
+      page.setStagedCategory('7');
+      page.confirmEditor();
+      fixture.detectChanges();
+      await writeInPanel('Sin categoría.');
+      page.closeAdd();
+      createItem
+        .mockReturnValueOnce(of(savedDetail))
+        .mockReturnValueOnce(of({ ...savedDetail, itemId: 8, itemVersionId: 80 }));
+
+      page.save();
+
+      expect(findOrCreateByName).toHaveBeenCalledTimes(1);
+      expect(
+        createItem.mock.calls.map(call => (call[0] as { categoryIds?: number[] }).categoryIds),
+      ).toEqual([[7], [77]]);
+    });
+
+    it('does not look for the course category when every written question has its own', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse();
+      editorForm().statement.set('Con categoría.');
+      editorForm().openInstructions.set('Justificá.');
+      page.setStagedCategory('7');
+      page.confirmEditor();
+      fixture.detectChanges();
+      page.closeAdd();
+
+      page.save();
+
+      expect(findOrCreateByName).not.toHaveBeenCalled();
+      expect((createItem.mock.calls[0][0] as { categoryIds?: number[] }).categoryIds).toEqual([7]);
     });
 
     it('takes a question out of «Elegidas» with its ✕', async () => {
@@ -2020,31 +2372,16 @@ describe('ComposeQuizPageComponent', () => {
       ).not.toBeNull();
     });
 
-    it('grades a question as one, several or weighted, at 0 unless the penalty is on', async () => {
+    it('grades a new question as one correct or several, at 0 unless the penalty is on', async () => {
       await start();
       page.openNewQuestion();
       page.chooseNewType('MULTIPLE_CHOICE');
       const form = editorForm();
 
-      expect(form.mcModeOptions().map(option => option.value)).toEqual([
-        'SINGLE',
-        'MULTIPLE',
-        'WEIGHTED',
-      ]);
+      expect(form.mcModeOptions().map(option => option.value)).toEqual(['SINGLE', 'WEIGHTED']);
       expect(form.penalty()).toBe(false);
-      // The checkbox keeps a short label; its example lives in the help beside it.
-      expect(element.textContent).toContain('Descontar puntos si responde mal');
-
-      form.setMcKind('MULTIPLE');
-      fixture.detectChanges();
-      expect(form.mcMode()).toBe('PARTIAL_WRONG_CANCELS');
-      expect(element.textContent).toContain('Dar puntaje parcial por cada acierto');
-
-      form.setMcPartial(false);
-      expect(form.mcMode()).toBe('ALL_OR_NOTHING');
-      expect(form.mcKind()).toBe('MULTIPLE');
-      form.setMcKind('MULTIPLE');
-      expect(form.mcMode()).toBe('ALL_OR_NOTHING');
+      // The professor no longer turns the penalty on from the editor.
+      expect(element.textContent).not.toContain('Descontar puntos si responde mal');
 
       form.setMcKind('WEIGHTED');
       expect(form.mcMode()).toBe('WEIGHTED');
@@ -2053,7 +2390,7 @@ describe('ComposeQuizPageComponent', () => {
       ).toBe(0);
     });
 
-    it('subtracts what the question is worth when the professor turns the penalty on', async () => {
+    it('still sends the floor of a penalty that is on, though the editor has no checkbox for it', async () => {
       await start();
       page.openNewQuestion();
       page.chooseNewType('MULTIPLE_CHOICE');
@@ -2061,7 +2398,7 @@ describe('ComposeQuizPageComponent', () => {
       form.setMcKind('MULTIPLE');
       fixture.detectChanges();
 
-      expect(element.textContent).toContain('Descontar puntos si responde mal');
+      expect(element.textContent).not.toContain('Descontar puntos si responde mal');
       form.penalty.set(true);
 
       expect((form.buildRequest().criterion as { scoring?: unknown }).scoring).toEqual({
@@ -2070,7 +2407,7 @@ describe('ComposeQuizPageComponent', () => {
       });
     });
 
-    it('lets a bank question saved with a penalty take it off', async () => {
+    it('keeps the penalty of a bank question saved with one, with no checkbox to change it', async () => {
       getItem.mockReturnValue(
         of({
           ...firstDetail,
@@ -2084,9 +2421,11 @@ describe('ComposeQuizPageComponent', () => {
       const form = editorForm();
 
       expect(form.penalty()).toBe(true);
-      expect(element.textContent).toContain('Descontar puntos si responde mal');
-      form.penalty.set(false);
-      expect(form.buildRequest().criterion).toEqual({ correctIndex: 0 });
+      expect(element.textContent).not.toContain('Descontar puntos si responde mal');
+      expect(form.buildRequest().criterion).toEqual({
+        correctIndex: 0,
+        scoring: { mode: 'SINGLE', floor: -100 },
+      });
     });
 
     it('starts a new multiple choice question blank, with one correct answer', async () => {
@@ -2125,7 +2464,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -2150,7 +2488,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -2851,7 +3188,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
       expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
@@ -2868,10 +3204,12 @@ describe('ComposeQuizPageComponent', () => {
         expect.objectContaining({
           type: 'OPEN_ANSWER',
           statement: 'HTTP no guarda estado.',
-          inBank: false,
+          categoryIds: [77],
         }),
         courseCohortId,
       );
+      // A written question is a question of the bank too: nothing asks for a unique one.
+      expect((createItem.mock.calls[0][0] as { inBank?: boolean }).inBank).toBeUndefined();
       expect(compose).toHaveBeenCalledWith(
         challengeId,
         [
@@ -2885,8 +3223,79 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
+    });
+
+    describe('the category named after the course', () => {
+      const writtenRequests = (): { categoryIds?: number[]; inBank?: boolean }[] =>
+        createItem.mock.calls.map(call => call[0] as { categoryIds?: number[]; inBank?: boolean });
+
+      it('goes once per save, before any question is created, to every question without a category', async () => {
+        await start();
+        await createOpenAnswer('HTTP no guarda estado.');
+        await createOpenAnswer('TCP no tiene conexión.');
+        createItem
+          .mockReturnValueOnce(of(savedDetail))
+          .mockReturnValueOnce(of({ ...savedDetail, itemId: 8, itemVersionId: 80 }));
+
+        page.save();
+
+        expect(findOrCreateByName).toHaveBeenCalledTimes(1);
+        expect(findOrCreateByName).toHaveBeenCalledWith(courseCohortId, 'Programación IV');
+        expect(writtenRequests().map(request => request.categoryIds)).toEqual([[77], [77]]);
+        expect(writtenRequests().map(request => request.inBank)).toEqual([undefined, undefined]);
+        expect(findOrCreateByName.mock.invocationCallOrder[0]).toBeLessThan(
+          createItem.mock.invocationCallOrder[0],
+        );
+        expect(compose).toHaveBeenCalledTimes(1);
+      });
+
+      it('is named with the display name of the course when it has one', async () => {
+        getCohortById.mockImplementation((id: string) =>
+          of({ id, courseBaseName: 'Programación IV', settings: { displayName: 'PIV 2026' } }),
+        );
+        await start();
+        await createOpenAnswer('HTTP no guarda estado.');
+
+        page.save();
+
+        expect(findOrCreateByName).toHaveBeenCalledWith(courseCohortId, 'PIV 2026');
+      });
+
+      it('saves the question with no category, and no error, when the category cannot be had (403)', async () => {
+        findOrCreateByName.mockReturnValue(throwError(() => ({ status: 403 })));
+        await start();
+        await createOpenAnswer('HTTP no guarda estado.');
+
+        page.save();
+
+        expect(writtenRequests()[0].categoryIds).toBeUndefined();
+        expect(compose).toHaveBeenCalledTimes(1);
+        expect(page.submitError()).toBeNull();
+      });
+
+      it('saves the question with no category, and no error, when the course cannot be read', async () => {
+        await start();
+        await createOpenAnswer('HTTP no guarda estado.');
+        getCohortById.mockReturnValue(throwError(() => new Error('network')));
+
+        page.save();
+
+        expect(findOrCreateByName).not.toHaveBeenCalled();
+        expect(writtenRequests()[0].categoryIds).toBeUndefined();
+        expect(compose).toHaveBeenCalledTimes(1);
+        expect(page.submitError()).toBeNull();
+      });
+
+      it('is not looked for when only bank questions are composed', async () => {
+        await start();
+        page.addItem(firstQuestion);
+
+        page.save();
+
+        expect(findOrCreateByName).not.toHaveBeenCalled();
+        expect(createItem).not.toHaveBeenCalled();
+      });
     });
 
     it('HU111 - opened without a course, it creates no question and says why', async () => {
@@ -2950,7 +3359,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3241,7 +3649,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
   });
@@ -3264,7 +3671,6 @@ describe('ComposeQuizPageComponent', () => {
         true,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3288,31 +3694,12 @@ describe('ComposeQuizPageComponent', () => {
       expect(field?.querySelector('generic-badge')).toBeNull();
     });
 
-    it('shows the correction by default and composes with it off when the switch is turned off', async () => {
+    it('has no correction switch: the challenge settings decide when the correction shows', async () => {
       await start();
       page.addItem(firstQuestion);
       fixture.detectChanges();
-      expect(page.showCorrection()).toBe(true);
 
-      const toggle = element.querySelector<HTMLInputElement>(
-        'app-quiz-score-footer .show-correction-field input[role="switch"]',
-      );
-      expect(toggle?.checked).toBe(true);
-      toggle?.click();
-      fixture.detectChanges();
-      page.save();
-
-      expect(compose).toHaveBeenCalledWith(
-        challengeId,
-        [{ itemVersionId: 10, order: 1, points: 100 }],
-        'CLASSIC',
-        'FREE',
-        'WALKWAY',
-        false,
-        courseCohortId,
-        undefined,
-        false,
-      );
+      expect(element.querySelector('app-quiz-score-footer .show-correction-field')).toBeNull();
     });
   });
 
@@ -3360,7 +3747,6 @@ describe('ComposeQuizPageComponent', () => {
         true,
         courseCohortId,
         [{ rule: 1, drawCount: 2 }],
-        true,
       );
     });
 
@@ -3482,7 +3868,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
         undefined,
-        true,
       );
     });
 
@@ -3667,8 +4052,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(points()).toEqual(['6,00', '4,00']);
       expect(page.navigation()).toBe('FORWARD_ONLY');
       expect(page.randomOrder()).toBe(true);
-      // A saved quiz without the field (a backend older than the switch) keeps the correction on.
-      expect(page.showCorrection()).toBe(true);
       expect(element.textContent).toContain('Editar cuestionario');
       expect(element.textContent).toContain('¿Qué es un puerto?');
     });
@@ -3701,21 +4084,6 @@ describe('ComposeQuizPageComponent', () => {
       expect(options).toEqual(expect.arrayContaining(['0,50', '3,33', '6,00']));
       expect(options).not.toContain('6,50');
       expect(options.at(-1)).toBe('6,00');
-    });
-
-    it('restores the correction switch of the saved quiz, on when it does not say', async () => {
-      loadForEdit.mockReturnValue(
-        of({
-          challengeId,
-          openAttempts: 0,
-          submittedAttempts: 0,
-          content: { ...savedQuiz, showCorrection: false },
-        }),
-      );
-
-      await startEditing();
-
-      expect(page.showCorrection()).toBe(false);
     });
 
     it('opens a quiz that already has attempts and says they keep their version', async () => {
@@ -3790,7 +4158,6 @@ describe('ComposeQuizPageComponent', () => {
           navigation: 'FORWARD_ONLY',
           levelKind: 'TOWER',
           shuffleQuestions: true,
-          showCorrection: true,
           gradeScale: 10,
           quizMode: 'WIZARD',
           courseCohortId,

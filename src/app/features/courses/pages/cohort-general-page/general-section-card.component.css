@@ -34,23 +34,28 @@
   border: 0;
 }
 
-/* One flat sheet, as in Moodle: a divider below each unit instead of a card. */
-.section-card {
-  /* Without a chosen color the designs tint with a neutral. The inline binding overrides it. */
+/* The designs of a unit, the same for the professor and the student. The order number and the
+   featured banner are drawn by the kit disclosure (`accent`, `accentHeader`); the painted one is
+   drawn here, around the flush disclosure. */
+.section-card,
+.student-section {
+  /* Without a chosen color the painted design tints with a neutral. The inline binding overrides it. */
   --section-accent: var(--tpi-text);
 
-  /* How much of the color each design mixes in. A light background washes a tint out, so light
-     uses about twice what dark needs; the dark theme puts back the values it was designed with. */
-  --tint-banner: 34%;
-  --tint-summary: 45%;
+  /* How much of the color the painted design mixes in. A light background washes a tint out, so
+     light uses about twice what dark needs; the dark theme puts back the values it was made with. */
+  --tint-header: 45%;
   --tint-body: 26%;
   --tint-node: 38%;
+}
 
+/* One flat sheet, as in Moodle: a divider below each unit instead of a card. */
+.section-card {
   min-width: 0;
   max-width: 100%;
 
-  /* The sheet of the open content. The student view has no card, so it keeps no sheet. */
-  --body-tint: color-mix(in srgb, var(--tpi-text) 5%, var(--tpi-bg));
+  /* Without a chosen color the open content stays on the background of the theme, light or dark. */
+  --body-tint: transparent;
 
   position: relative;
   padding: 0;
@@ -62,23 +67,14 @@
   z-index: 10;
 }
 
-/* The card keeps the plain sheet: its accent only colors the number. The featured banner is the
-   one that carries the color, on the header only, which reads these two variables. */
-.section-card.banner {
-  --summary-tint: var(--tpi-bg);
-  --summary-image: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--section-accent) var(--tint-banner), var(--tpi-bg)),
-    var(--tpi-bg)
-  );
-}
-
-/* The painted section carries the color everywhere: the header, the sheet of the content and the
-   rows of its nodes. Each one reads its own variable. */
-.section-card.painted {
-  --summary-tint: color-mix(in srgb, var(--section-accent) var(--tint-summary), var(--tpi-bg));
+/* The painted unit carries the color everywhere: the header (the background shows through the
+   flush disclosure), the sheet of the content and the rows of its nodes. */
+.section-card.has-accent.painted,
+.student-section.has-accent.painted {
   --body-tint: color-mix(in srgb, var(--section-accent) var(--tint-body), var(--tpi-bg));
   --node-surface: color-mix(in srgb, var(--section-accent) var(--tint-node), var(--tpi-bg));
+
+  background: color-mix(in srgb, var(--section-accent) var(--tint-header), var(--tpi-bg));
 }
 
 .section-disclosure {
@@ -174,7 +170,8 @@
   background: var(--body-tint, transparent);
 }
 
-.section-card.compact .section-body {
+.section-card.compact .section-body,
+.student-section.compact .section-body {
   padding-block: 0.3rem 0.4rem;
 }
 
@@ -218,9 +215,10 @@
   line-height: 1.45;
 }
 
+/* First thing in the open unit, with room before the content or the resources below it. */
 .section-description {
   display: block;
-  margin-top: 0.3rem;
+  margin-block-end: var(--space-3);
   font-size: var(--fs-small);
 }
 
@@ -301,14 +299,15 @@ app-section-resources-container {
 }
 
 /* The node rows paint themselves with the surface token: the painted section tints it. */
-.section-card.painted app-section-resources-container {
+.section-card.has-accent.painted app-section-resources-container,
+.student-section.has-accent.painted app-section-resources-container {
   --tpi-surface: var(--node-surface);
 }
 
 /* The dark theme keeps the tints the designs were made with (see .section-card). */
-:host-context([data-theme='dark']) .section-card {
-  --tint-banner: 10%;
-  --tint-summary: 16%;
+:host-context([data-theme='dark']) .section-card,
+:host-context([data-theme='dark']) .student-section {
+  --tint-header: 16%;
   --tint-body: 8%;
   --tint-node: 14%;
 }

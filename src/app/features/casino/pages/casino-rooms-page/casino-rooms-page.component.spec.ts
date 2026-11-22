@@ -71,7 +71,17 @@ describe('CasinoRoomsPageComponent', () => {
 
   afterEach(() => http.verify());
 
-  it('shows a student the published rooms and never asks for the bank', async () => {
+  it('announces the back link in Spanish without English prefix', async () => {
+    const host = mount(false);
+    http.expectOne(ROOMS).flush(page([]));
+    await settle();
+
+    const backLink = host.querySelector('generic-page-header a.back');
+    expect(backLink?.getAttribute('aria-label')).toBe('Volver a Todos los cursos');
+    expect(backLink?.getAttribute('aria-label')).not.toContain('Back to');
+  });
+
+  it('shows a student open and closed visual cards with Play and Rules, and never asks for the bank', async () => {
     const host = mount(false);
     expect(host.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
       'Cargando las salas',
@@ -87,6 +97,15 @@ describe('CasinoRoomsPageComponent', () => {
           sessions_per_day: 3,
           config: ROULETTE_CONFIG,
         },
+        {
+          room_id: 8,
+          game: 'ROULETTE',
+          name: 'Ruleta nocturna',
+          open_now: false,
+          opens_at: '23:30:00',
+          closes_at: '23:55:00',
+          config: ROULETTE_CONFIG,
+        },
       ]),
     );
     await settle();
@@ -94,14 +113,20 @@ describe('CasinoRoomsPageComponent', () => {
     const text = host.textContent ?? '';
     expect(text).toContain('Programación IV');
     expect(text).toContain('Ruleta de los viernes');
-    expect(text).toContain('Abierta ahora');
+    expect(text).toContain('Abierta');
     expect(text).toContain('De 10 a 100 monedas');
+    expect(text).toContain('Cerrada · abre a las 23:30');
+    expect(text).toContain('Abre a las 23:30');
     expect(text).not.toContain('Banca del curso');
-    const detail = host.querySelector('a[aria-label="Ver el detalle de Ruleta de los viernes"]');
-    expect(detail?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/7');
+
+    const play = host.querySelector('a[aria-label="Jugar en Ruleta de los viernes"]');
+    expect(play?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/7/play');
+    const rules = host.querySelector('a[aria-label="Ver reglas de Ruleta de los viernes"]');
+    expect(rules?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/7');
+    expect(host.querySelector('a[href="/game-rooms/COURSE_1/rooms/8/play"]')).toBeNull();
   });
 
-  it('shows the staff every room with its status, the bank and the summary', async () => {
+  it('shows the staff every room with its status, detail/edit actions, the bank and the summary', async () => {
     const host = mount(true);
 
     http.expectOne(MANAGE_ROOMS).flush(
@@ -142,6 +167,12 @@ describe('CasinoRoomsPageComponent', () => {
     expect(text).toContain('Resumen del casino');
     expect(text).toContain('25 monedas');
     expect(text).toContain('90');
+    expect(host.querySelector('a[href="/game-rooms/COURSE_1/rooms/7"]')?.textContent).toContain(
+      'Ver detalle',
+    );
+    expect(
+      host.querySelector('a[href="/game-rooms/COURSE_1/rooms/7/edit"]')?.textContent,
+    ).toContain('Editar');
   });
 
   it('tells the staff the course has no rooms and no bank yet', async () => {
@@ -215,7 +246,7 @@ describe('CasinoRoomsPageComponent', () => {
     expect(text).toContain('Reintentar');
   });
 
-  it('shows a student no action at all', async () => {
+  it('shows a student no staff action at all', async () => {
     const host = mount(false);
 
     http.expectOne(ROOMS).flush(page([]));

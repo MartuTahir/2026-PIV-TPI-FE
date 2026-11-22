@@ -92,7 +92,7 @@ describe('CasinoRoomDetailPageComponent', () => {
   }
   const pressInModal = (text: string): void => press(text, 'generic-confirm-modal');
 
-  it('shows a student the published room with its configuration in plain language', async () => {
+  it('shows a student the published room in second person (voseo) with units and disabled Play when closed', async () => {
     const host = mount(false);
     expect(host.querySelector('[role="status"]')?.getAttribute('aria-label')).toBe(
       'Cargando la sala',
@@ -103,6 +103,9 @@ describe('CasinoRoomDetailPageComponent', () => {
       game: 'TRUCO',
       name: 'Truco de a cuatro',
       open_now: false,
+      opens_at: '23:30:00',
+      closes_at: '23:55:00',
+      sessions_per_day: 3,
       turn_timeout_seconds: 30,
       config: {
         mode: 'TWO_VS_TWO',
@@ -119,17 +122,43 @@ describe('CasinoRoomDetailPageComponent', () => {
     const text = host.textContent ?? '';
     expect(host.querySelector('h1, [role="heading"]')?.textContent).toContain('Truco de a cuatro');
     expect(text).toContain('Programación IV');
-    expect(text).toContain('Cerrada ahora');
+    expect(text).toContain('Cerrada · abre a las 23:30');
     expect(text).toContain('Entre alumnos');
-    expect(text).toContain('Cada jugador pone 25 monedas');
+    expect(text).toContain('Ponés 25 monedas');
+    expect(text).toContain('sumás 23 monedas');
+    expect(text).toContain('25 monedas');
+    expect(text).toContain('Hasta 3 sesiones');
+    expect(text).not.toContain('por alumno');
     expect(text).toContain('2 contra 2');
     expect(text).toContain('A 30 puntos, sin flor');
     expect(text).toContain('5 %');
     expect(text).toContain('5 minutos');
+    // Play is disabled with the opening time when the room is closed.
+    expect(host.querySelector('a[href="/game-rooms/COURSE_1/rooms/9/play"]')).toBeNull();
+    const disabledPlay = host.querySelector<HTMLButtonElement>('.head-actions button');
+    expect(disabledPlay?.disabled).toBe(true);
+    expect(disabledPlay?.textContent).toContain('Jugar · abre a las 23:30');
     // The bank is a figure for the staff only.
     expect(text).not.toContain('Banca');
     // No raw contract key reaches the screen.
     expect(text).not.toMatch(/with_flor|withFlor|TWO_VS_TWO|commission_percent/);
+  });
+
+  it('shows a student roulette detail in voseo with coin units on entry and max cash-out', async () => {
+    const host = mount(false);
+
+    http.expectOne(`${BASE}/rooms/9`).flush({ ...ROULETTE, status: undefined, open_now: true });
+    await settle();
+
+    const text = host.textContent ?? '';
+    expect(text).toContain('Abierta');
+    expect(text).toContain('Entrás con 20 a 300 monedas y apostás 5 a 30 fichas por giro.');
+    expect(text).not.toContain('Un alumno entra');
+    expect(text).toContain('20 a 300 monedas');
+    expect(text).toContain('900 monedas');
+    expect(
+      host.querySelector('a[href="/game-rooms/COURSE_1/rooms/9/play"]')?.textContent,
+    ).toContain('Jugar');
   });
 
   it('shows the staff what a round costs the bank and the rules of the game', async () => {
@@ -165,7 +194,7 @@ describe('CasinoRoomDetailPageComponent', () => {
     expect(text).toContain('La sala está pausada');
     expect(text).toContain('Pago máximo por ronda');
     // 30 × 4 (split and double) × 5 seats.
-    expect(text).toContain('600');
+    expect(text).toContain('600 monedas');
     expect(text).toContain('14 % del presupuesto de la banca');
     expect(text).not.toContain('Supera la banca');
     expect(text).toContain('Reglas de la mesa');
@@ -238,7 +267,7 @@ describe('CasinoRoomDetailPageComponent', () => {
     };
   }
 
-  it('shows a student no action', async () => {
+  it('shows a student the Play action and no staff actions when open', async () => {
     const host = mount(false);
 
     http.expectOne(`${BASE}/rooms/9`).flush({ ...truco('PUBLISHED'), status: undefined });
@@ -248,6 +277,10 @@ describe('CasinoRoomDetailPageComponent', () => {
     expect(text).not.toContain('Editar');
     expect(text).not.toContain('Publicar');
     expect(text).not.toContain('Eliminar');
+    const playLink = Array.from(host.querySelectorAll('a')).find(link =>
+      link.textContent.includes('Jugar'),
+    );
+    expect(playLink?.getAttribute('href')).toBe('/game-rooms/COURSE_1/rooms/9/play');
   });
 
   it('publishes a draft only after the confirmation, and tells why the publish failed', async () => {

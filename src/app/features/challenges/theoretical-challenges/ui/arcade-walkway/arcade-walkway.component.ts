@@ -482,6 +482,12 @@ export class ArcadeWalkwayComponent {
   readonly correctionVisible = input(true);
 
   /**
+   * Whether the submitted answers can be read with the correction withheld (an attempt that did
+   * not pass): the review then shows each answer without saying how it went.
+   */
+  readonly submittedAnswersVisible = input(false);
+
+  /**
    * The key of each question by its version, once the attempt is graded in full: the review marks
    * the right options with it. Empty while a professor still owes a grade.
    */
@@ -711,10 +717,15 @@ export class ArcadeWalkwayComponent {
     if (!question) return null;
     this.i18n.lang();
     const outcome = this.outcomes()?.[question.itemVersionId] ?? 'pending';
+    const answered = this.isAnswered(question.itemVersionId);
     return {
       index,
       status: this.i18n.t(
-        this.emptySubmission() ? 'theoretical.attempt.review.noAnswer' : OUTCOME_NAMES[outcome],
+        this.emptySubmission() || (!this.correctionVisible() && !answered)
+          ? 'theoretical.attempt.review.noAnswer'
+          : this.correctionVisible()
+            ? OUTCOME_NAMES[outcome]
+            : 'theoretical.attempt.review.yourAnswer',
       ),
     };
   });
@@ -3544,7 +3555,7 @@ export class ArcadeWalkwayComponent {
 
   /** Abre las respuestas enviadas encima de la escena, desde el cartel final. */
   seeDetail(): void {
-    if (!this.correctionVisible()) return;
+    if (!this.correctionVisible() && !this.submittedAnswersVisible()) return;
     if (!this.rescueActive() && this.tourDone() && this.questions().length > 0)
       this.reviewIndex.set(0);
   }

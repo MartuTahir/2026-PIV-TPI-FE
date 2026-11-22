@@ -640,14 +640,8 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.attendance.description',
         },
         children: [
-          {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () =>
-              import('./pages/attendance/attendance-start-page/attendance-start-page.component').then(
-                m => m.AttendanceStartPageComponent,
-              ),
-          },
+          // Taking attendance starts from the card of today's class, above the history.
+          { path: '', pathMatch: 'full', redirectTo: 'history' },
           {
             path: 'manual',
             title: () => inject(I18nPort).t('courses.attendance.start.manual.title'),
@@ -915,6 +909,14 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'auctions/:auctionId',
+            // Teacher-only segments ("new", "edit") fall through to the professor market route
+            // where cohortProfessorGuard redirects students, just like `/market/publish`.
+            canMatch: [
+              (_route, segments): boolean => {
+                const id = segments[1]?.path;
+                return id !== 'new' && id !== 'edit';
+              },
+            ],
             title: titleOf('breadcrumb.auction'),
             loadComponent: () =>
               import('../marketplace/pages/auction-detail-student-page/auction-detail-student-page.component').then(
@@ -931,6 +933,13 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'goals/:goalId',
+            // Teacher-only creation segments fall through to cohortProfessorGuard like `/market/publish`.
+            canMatch: [
+              (_route, segments): boolean => {
+                const id = segments[1]?.path;
+                return id !== 'publish' && id !== 'new';
+              },
+            ],
             title: titleOf('breadcrumb.goal'),
             loadComponent: () =>
               import('../marketplace/pages/goal-detail-student-page/goal-detail-student-page.component').then(
@@ -958,9 +967,8 @@ export const COURSES_ROUTES: Routes = [
       {
         // The professor's course market (catalog, auctions, goals, sales), inside the course shell.
         // The market pages read `courseId`, so it is handed over from this route's `:cohortId`.
-        // The layout adds the switcher of the courses the person teaches (`staffCourseSwitcher`).
         path: 'market',
-        data: { preload: true, staffCourseSwitcher: true },
+        data: { preload: true },
         title: titleOf('courses.nav.economy'),
         canActivate: [cohortProfessorGuard],
         resolve: {
@@ -1011,6 +1019,21 @@ export const COURSES_ROUTES: Routes = [
           title: 'courses.routes.aiSettings.title',
           description: 'courses.routes.aiSettings.description',
           section: 'models',
+        },
+      },
+      {
+        path: 'ai-consumption/notebook',
+        title: titleOf('courses.routes.notebookSettings.title'),
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [courseAiUnsavedChangesGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-notebook-page/cohort-ai-notebook-page.component').then(
+            m => m.CohortAiNotebookPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.notebookSettings.title',
+          description: 'courses.routes.notebookSettings.description',
+          section: 'notebook',
         },
       },
       {
@@ -1248,6 +1271,22 @@ export const COURSES_ROUTES: Routes = [
             ],
           },
         ],
+      },
+      // What the course offers to the students' own keys: the same panel as the Backoffice, for
+      // the providers and models the organization enabled.
+      {
+        path: 'ai-consumption/student-keys',
+        title: titleOf('courses.routes.studentKeys.title'),
+        canActivate: [cohortProfessorGuard],
+        loadComponent: () =>
+          import('./pages/cohort-ai-student-keys-page/cohort-ai-student-keys-page.component').then(
+            m => m.CohortAiStudentKeysPageComponent,
+          ),
+        data: {
+          title: 'courses.routes.studentKeys.title',
+          description: 'courses.routes.studentKeys.description',
+          section: 'student-keys',
+        },
       },
       {
         path: 'ai-consumption/credits/students/:studentId',

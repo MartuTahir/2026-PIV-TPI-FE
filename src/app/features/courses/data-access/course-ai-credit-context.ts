@@ -14,7 +14,7 @@ import { combineLatest, map } from 'rxjs';
 
 import { todayDateValue } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
-import { httpStatusOf } from '../../../core/interceptors/auth.interceptor';
+import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   creditRangeIsValid,
@@ -205,6 +205,12 @@ export function createCourseCreditContext(): CourseCreditContext {
 }
 export function canRetryCourseCredits(error: unknown): boolean {
   return ![401, 403].includes(httpStatusOf(error) ?? 0);
+}
+
+/** A failed HTTP read that can be retried automatically on the next poll. */
+export function isTransientCourseCreditsFailure(error: unknown): boolean {
+  const status = httpStatusOf(error);
+  return status !== null && (status === 0 || status === 408 || status >= 500);
 }
 
 /**

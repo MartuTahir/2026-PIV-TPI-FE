@@ -169,7 +169,8 @@
   order: -1;
 }
 
-/* In the panel, the page you are on takes the primary color (the kit draws it in another one). */
+/* In the panel, the page you are on takes the primary color (the kit draws it in another one).
+   ui-review: UI-004; pending ui-kit#572. */
 .panel-foot.is-picker generic-pagination ::ng-deep .tpi-num[aria-current='page'] {
   border-color: var(--accent-primary-fill);
   background: var(--accent-primary-fill);

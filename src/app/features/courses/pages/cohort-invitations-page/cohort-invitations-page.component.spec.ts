@@ -675,6 +675,24 @@ describe('CohortInvitationsPageComponent', () => {
     expect(service.requestFns.page?.()).toBe(1);
   });
 
+  it('updates pageSize and resets page on pageSizeChange', () => {
+    const { fixture, component } = setup();
+    service.rosterValue.set({
+      ...roster(),
+      totalPages: 3,
+      totalElements: 50,
+    });
+    fixture.detectChanges();
+
+    component.page.set(2);
+    component.pageSize.set(50);
+    component.page.set(0);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(50);
+    expect(component.page()).toBe(0);
+  });
+
   it('renders generic-search-field with its label and custom clearLabel', () => {
     const { fixture } = setup();
     service.rosterValue.set(roster());

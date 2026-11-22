@@ -37,7 +37,6 @@ import {
   type GenericIconPickerOption,
   GenericIconPickerPreview,
   GenericModal,
-  GenericPageLoading,
   GenericSectionCard,
   GenericSegmented,
   GenericTooltip,
@@ -59,6 +58,7 @@ import {
   type ItemKind,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
@@ -80,6 +80,8 @@ import {
   challengeMutationErrorKey,
   challengePublicationErrorKey,
 } from '../../../challenges/data-access/challenge-page-errors';
+import { PublicationBaselineUnusableError } from '../../../challenges/data-access/publication-baseline-wait';
+import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
 import {
   challengeRefusal,
   refusalMessageKeys,
@@ -480,6 +482,7 @@ const NOTHING_SAVED: Progress = {
   selector: 'app-challenge-node-create-page',
   standalone: true,
   imports: [
+    FormSkeletonComponent,
     StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
@@ -502,7 +505,6 @@ const NOTHING_SAVED: Progress = {
     GenericIconPicker,
     GenericIconPickerPreview,
     GenericModal,
-    GenericPageLoading,
     OverlayFocusDirective,
     GenericSectionCard,
     GenericSegmented,
@@ -537,12 +539,16 @@ const NOTHING_SAVED: Progress = {
   templateUrl: './challenge-node-create-page.component.html',
   // The challenge cards are styled by the challenge editor's sheets (unencapsulated, under
   // `.create-page`): the same look on both screens without a copy. This page's own sheet goes last.
+  // Order matters: the node wizard sheets are consecutive source slices and must stay in sequence.
   styleUrls: [
     '../../../challenges/pages/challenge-create-page/challenge-create-page.component.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.layout.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.cards.css',
     '../../../challenges/pages/challenge-create-page/challenge-create-page.overrides.css',
     './challenge-node-create-page.component.css',
+    './challenge-node-create-page.component.practical.css',
+    './challenge-node-create-page.component.review.css',
+    './challenge-node-create-page.component.review-detail.css',
   ],
   encapsulation: ViewEncapsulation.None,
   // One task in the whole window: the course header and tabs step aside and the page fits the
@@ -1483,12 +1489,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly isMandatory = signal(true);
   readonly publishVisible = signal(true);
   readonly livesMode = signal<LivesMode>('STANDARD');
+  /**
+   * The roadmap creates life recovery nodes itself and refuses to create one or turn a node into
+   * one (ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED, tpi-roadmap#479). The option stays only for the
+   * guided recovery flow and for a node that already is a recovery one, so it is shown as it is.
+   */
+  readonly recoveryAllowed = computed(
+    () => this.recoveryOnly() === '1' || this.node()?.livesPolicy === 'RECOVERY',
+  );
   readonly livesModeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
       { value: 'NONE', label: this.i18n.t('challengeNodeCreate.course.livesNone') },
       { value: 'STANDARD', label: this.i18n.t('challengeNodeCreate.course.livesConsume') },
-      { value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') },
+      ...(this.recoveryAllowed()
+        ? [{ value: 'RECOVERY', label: this.i18n.t('challengeNodeCreate.course.livesRecover') }]
+        : []),
     ];
   });
   /**
@@ -1509,7 +1525,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
   readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    return (['NONE', 'STANDARD', 'RECOVERY'] as const).map(value => ({
+    const values: readonly LivesMode[] = this.recoveryAllowed()
+      ? ['NONE', 'STANDARD', 'RECOVERY']
+      : ['NONE', 'STANDARD'];
+    return values.map(value => ({
       value,
       label: this.i18n.t(`challengeNodeCreate.rulesStep.lives.${value}`),
     }));
@@ -1783,17 +1802,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       tone: questionTypeTone(type),
     }));
   });
-  /** How the student moves through the quiz and whether the correction is shown at the end. */
+  /** How the student moves through the quiz and when the correction is shown. */
   readonly reviewQuizMode = computed(() => {
     this.i18n.lang();
     const composer = this.composer();
     if (!composer) return [];
     const key = 'challengeNodeCreate.review.quiz.';
+    const release = this.form.settings().correctionRelease ?? 'ON_PASS';
     return [
       this.i18n.t(
         key + (composer.navigation() === 'FREE' ? 'navigationFree' : 'navigationForward'),
       ),
-      this.i18n.t(key + (composer.showCorrection() ? 'correctionShown' : 'correctionHidden')),
+      this.i18n.t(`challengeCreate.rules.correctionRelease.${release}`),
     ];
   });
 
@@ -2612,9 +2632,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             ),
           },
           {
-            label: answer('correction.label'),
-            value: answer(
-              composer?.showCorrection() === false ? 'correction.never' : 'correction.end',
+            label: t('challengeCreate.rules.correctionReleaseLabel'),
+            value: t(
+              `challengeCreate.rules.correctionRelease.${settings.correctionRelease ?? 'ON_PASS'}`,
             ),
           },
         ];
@@ -2647,6 +2667,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly finishOnReturn = signal(false);
   readonly errorMessage = signal('');
   private readonly progress = signal<Progress>(NOTHING_SAVED);
+  /**
+   * The publication of this challenge is waiting for its bug-fixing or refactoring baseline (#2951): the
+   * review says it is being validated, so the pause does not read as a hang or as a failure.
+   */
+  readonly validatingBaseline = computed(() => {
+    const id = this.progress().challenge?.id;
+    return !!id && this.challenges.baselinesWaiting().has(id);
+  });
   /** Which step an attempt to continue marked, so its errors show only after the teacher tried. */
   readonly triedStep = signal<ChallengeNodeStep | null>(null);
   readonly submitLabelKey = computed(() => {
@@ -3216,7 +3244,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.availableUntil.set(draft.availableUntil);
     this.isMandatory.set(draft.isMandatory);
     this.publishVisible.set(draft.publishVisible);
-    this.livesMode.set(draft.livesMode);
+    // A draft of a new node saved before recovery nodes became system-managed may still ask for
+    // one. A draft of an existing node keeps its policy: the node may not be loaded yet here.
+    const createsNode = !this.nodeId() && this.recoveryOnly() !== '1';
+    this.livesMode.set(
+      draft.livesMode === 'RECOVERY' && createsNode ? 'STANDARD' : draft.livesMode,
+    );
     this.prerequisiteIds.set(draft.prerequisiteIds);
     this.prerequisiteMode.set(draft.prerequisiteMode);
     this.examMode.set(draft.examMode ?? false);
@@ -3456,6 +3489,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setLivesMode(value: string): void {
+    if (value === 'RECOVERY' && !this.recoveryAllowed()) return;
     this.livesMode.set(value === 'NONE' || value === 'RECOVERY' ? value : 'STANDARD');
   }
 
@@ -4606,7 +4640,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => this.publishRecoveryJob(challengeId),
-        error: () => this.fail(this.i18n.t('recovery.publishFailed')),
+        // A refused freeze or a baseline that cannot be published names its own reason; anything else keeps the
+        // recovery text.
+        error: (error: unknown) =>
+          this.fail(
+            this.i18n.t(
+              error instanceof PublicationFreezeRejectedError ||
+                error instanceof PublicationBaselineUnusableError
+                ? challengePublicationErrorKey(error)
+                : 'recovery.publishFailed',
+            ),
+          ),
       });
   }
 

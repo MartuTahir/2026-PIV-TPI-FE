@@ -295,4 +295,33 @@ describe('AuctionBidPanelComponent', () => {
     expect(quickChips.length).toBeGreaterThan(0);
     expect(quickChips.every(chip => chip.disabled)).toBe(true);
   });
+
+  it('shows "noBidsYet" instead of 0 when a visible auction has no bids yet (R19)', () => {
+    show({ ...visible, bestBid: null, baseAmount: 100 });
+    const leaderTile = host().querySelector('.tiles .tile');
+    expect(leaderTile?.textContent).toContain('marketplace.studentAuctions.noBidsYet');
+    expect(leaderTile?.querySelector('generic-item-icon')).toBeNull();
+  });
+
+  it('uses a generic submit label when the entered amount is invalid or empty (R19)', () => {
+    show(visible, { balance: 2000 });
+    const amountSig = (fixture.componentInstance as unknown as { amount: WritableSignal<string> })
+      .amount;
+
+    for (const invalid of ['', '-1', '1.5', '1,5', '99999']) {
+      amountSig.set(invalid);
+      fixture.detectChanges();
+      expect(submit().disabled).toBe(true);
+      expect(submit().textContent?.trim()).toBe(
+        'marketplace.studentAuctions.bidPanel.submitGeneric',
+      );
+    }
+
+    // With an existing bid, invalid amounts use the generic raise label.
+    show(visible, { myBid: 1000, balance: 2000 });
+    amountSig.set('-5');
+    fixture.detectChanges();
+    expect(submit().disabled).toBe(true);
+    expect(submit().textContent?.trim()).toBe('marketplace.studentAuctions.bidPanel.raiseGeneric');
+  });
 });

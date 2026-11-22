@@ -161,7 +161,7 @@ describe('TestCardsSectionComponent list tools', () => {
     expect(shownNames().length).toBe(3);
   });
 
-  it('opening a test closes the others: one is open at a time', () => {
+  it('opens and closes each test on its own: several can be open at once', () => {
     seed(3);
     const [a, b, c] = store.cards();
     store.toggleCollapsed(a.uid);
@@ -170,23 +170,11 @@ describe('TestCardsSectionComponent list tools', () => {
     expect(store.cards().every(card => card.collapsed)).toBe(true);
 
     component.onToggleCollapsed(a.uid);
-    expect(
-      store
-        .cards()
-        .filter(card => !card.collapsed)
-        .map(card => card.uid),
-    ).toEqual([a.uid]);
-
     component.onToggleCollapsed(b.uid);
-    expect(
-      store
-        .cards()
-        .filter(card => !card.collapsed)
-        .map(card => card.uid),
-    ).toEqual([b.uid]);
+    expect(store.cards().map(card => card.collapsed)).toEqual([false, false, true]);
 
-    component.onToggleCollapsed(b.uid);
-    expect(store.cards().every(card => card.collapsed)).toBe(true);
+    component.onToggleCollapsed(a.uid);
+    expect(store.cards().map(card => card.collapsed)).toEqual([true, false, true]);
   });
 
   describe('asking before a test is removed', () => {
@@ -598,6 +586,33 @@ describe('TestCardsSectionComponent list tools', () => {
       component.undo();
 
       expect(JSON.stringify(store.cards())).toBe(before);
+    });
+  });
+
+  describe('adjust to 100', () => {
+    const adjustButton = (): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>('[data-testid="adjust-weights"] button');
+
+    function seedRelativeWeights(): void {
+      seed(3);
+      [3, 2, 1].forEach((points, index) => store.updateCard(store.cards()[index].uid, { points }));
+      fixture.detectChanges();
+    }
+
+    it('rescales the weights keeping the proportions and is undone as one step', () => {
+      seedRelativeWeights();
+
+      adjustButton()?.click();
+      fixture.detectChanges();
+
+      expect(store.cards().map(card => card.points)).toEqual([50, 33.33, 16.67]);
+      expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
+      expect(text()).toContain('Pesos ajustados a 100.');
+
+      component.undo();
+      fixture.detectChanges();
+
+      expect(store.cards().map(card => card.points)).toEqual([3, 2, 1]);
     });
   });
 });

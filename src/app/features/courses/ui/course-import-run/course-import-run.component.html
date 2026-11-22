@@ -242,7 +242,13 @@
 
     @if (cohortId()) {
       <p class="course-link">
-        <a genericButton variant="secondary" size="sm" [routerLink]="['/courses', cohortId()]">
+        <a
+          genericButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="['/courses', cohortId()]"
+          [queryParams]="courseLinkParams"
+        >
           {{ 'courses.import.run.goToCourse' | t }}
         </a>
       </p>

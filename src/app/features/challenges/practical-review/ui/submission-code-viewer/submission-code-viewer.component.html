@@ -18,14 +18,15 @@
       </span>
     </p>
   }
+  <p class="status">
+    {{
+      (reviewable()
+        ? 'practicalReview.code.review.readOnlyTeacher'
+        : 'practicalReview.code.readOnly'
+      ) | t
+    }}
+  </p>
 </div>
-
-<p class="status">
-  {{
-    (reviewable() ? 'practicalReview.code.review.readOnlyTeacher' : 'practicalReview.code.readOnly')
-      | t
-  }}
-</p>
 
 @if (roundSummaries().length > 0) {
   <section class="round-summaries">
@@ -33,8 +34,12 @@
     @for (round of roundSummaries(); track $index) {
       <article class="round-summary">
         <header class="thread-head">
-          <generic-avatar [name]="reviewerName()" size="sm" />
-          <span class="thread-author">{{ reviewerName() }}</span>
+          <generic-avatar
+            [name]="reviewerName(round.reviewerId)"
+            [src]="reviewerAvatar(round.reviewerId)"
+            size="sm"
+          />
+          <span class="thread-author">{{ reviewerName(round.reviewerId) }}</span>
           <span class="thread-meta">{{ publishedLabel(round.publishedAt) }}</span>
         </header>
         <p class="thread-body">{{ round.summary }}</p>
@@ -70,7 +75,7 @@
           [value]="filter()"
           (valueChange)="filter.set($event)"
         />
-        @if (treeRows().length === 0) {
+        @if (treePaths().length === 0) {
           <p class="status">
             {{
               (hasFiles() ? 'practicalReview.code.filter.none' : 'practicalReview.code.noChanges')
@@ -78,39 +83,16 @@
             }}
           </p>
         }
-        <nav class="tree" [attr.aria-label]="'practicalReview.code.tree.label' | t">
-          <ul class="tree-list">
-            @for (row of treeRows(); track $index) {
-              @if (row.kind === 'folder') {
-                <li class="tree-folder" [style.--depth]="row.depth">
-                  <span class="tree-name">{{ row.name }}</span>
-                </li>
-              } @else {
-                <li
-                  class="tree-file"
-                  [class.is-active]="row.path === activeFile()"
-                  [attr.aria-current]="row.path === activeFile() ? 'true' : null"
-                  [style.--depth]="row.depth"
-                >
-                  <generic-button variant="quiet" size="sm" block (click)="jump(row.path)">
-                    <span class="tree-item">
-                      @if (row.status; as status) {
-                        <span
-                          class="status-icon status-{{ status.toLowerCase() }}"
-                          aria-hidden="true"
-                        >
-                          <generic-icon [name]="iconOf(status)" [size]="12" />
-                        </span>
-                        <span class="visually-hidden">{{ statusKeyOf(status) | t }}</span>
-                      }
-                      <span class="tree-name">{{ row.name }}</span>
-                    </span>
-                  </generic-button>
-                </li>
-              }
-            }
-          </ul>
-        </nav>
+        @if (treePaths().length > 0) {
+          <app-authoring-worktree
+            class="tree"
+            [tree]="worktree()"
+            [selectedPath]="activeFile()"
+            [statuses]="worktreeStatuses()"
+            [theme]="treeTheme"
+            (selected)="jump($event)"
+          />
+        }
       </aside>
 
       <div class="pane">
@@ -198,7 +180,7 @@
                         @if (reviewable() && item.row.newLine; as line) {
                           <generic-button
                             class="comment-trigger"
-                            variant="ghost"
+                            variant="primary"
                             size="sm"
                             iconOnly
                             data-comment-trigger
@@ -207,7 +189,7 @@
                             [ariaLabel]="commentLineLabel(line)"
                             (click)="onCommentTrigger(entry.box.path, line, $event.shiftKey)"
                           >
-                            <generic-icon name="plus" [size]="12" />
+                            <generic-icon name="plus" [size]="15" />
                           </generic-button>
                         }
                         @if (view() === 'changes') {
@@ -262,13 +244,20 @@
                         <article
                           class="thread"
                           [class.thread-draft]="item.comment.draft"
+                          [class.thread-retracted]="item.comment.retractedAt !== null"
                           [class.is-revealed]="revealedId() === item.comment.commentId"
                           tabindex="-1"
                           [attr.data-comment-id]="item.comment.commentId"
                         >
                           <header class="thread-head">
-                            <generic-avatar [name]="reviewerName()" size="sm" />
-                            <span class="thread-author">{{ reviewerName() }}</span>
+                            <generic-avatar
+                              [name]="reviewerName(item.comment.reviewerId)"
+                              [src]="reviewerAvatar(item.comment.reviewerId)"
+                              size="sm"
+                            />
+                            <span class="thread-author">
+                              {{ reviewerName(item.comment.reviewerId) }}
+                            </span>
                             @if (item.comment.draft) {
                               <generic-badge size="sm" tone="gold" appearance="outline">
                                 {{ 'practicalReview.code.review.pending' | t }}
@@ -277,6 +266,16 @@
                               <span class="thread-meta">
                                 {{ publishedLabel(item.comment.publishedAt) }}
                               </span>
+                              @if (item.comment.editedAt !== null) {
+                                <span class="thread-meta">
+                                  {{ 'practicalReview.code.review.edited' | t }}
+                                </span>
+                              }
+                              @if (item.comment.retractedAt !== null) {
+                                <generic-badge size="sm" tone="neutral" appearance="outline">
+                                  {{ 'practicalReview.code.review.retracted' | t }}
+                                </generic-badge>
+                              }
                             }
                             <span class="thread-meta">{{ lineLabel(item.comment) }}</span>
                           </header>
@@ -320,6 +319,45 @@
                                 {{ 'practicalReview.code.review.delete' | t }}
                               </generic-button>
                             </div>
+                          } @else if (canManage(item.comment)) {
+                            <div class="thread-actions">
+                              <generic-button
+                                variant="quiet"
+                                size="sm"
+                                [disabled]="reviewBusy()"
+                                [ariaLabel]="
+                                  'practicalReview.code.review.editPublishedLabel'
+                                    | t: { line: item.comment.endLine }
+                                "
+                                (click)="startEdit(item.comment)"
+                              >
+                                {{ 'practicalReview.code.review.edit' | t }}
+                              </generic-button>
+                              <generic-button
+                                variant="ghost"
+                                size="sm"
+                                destructive
+                                [disabled]="reviewBusy()"
+                                [ariaLabel]="
+                                  'practicalReview.code.review.retractLabel'
+                                    | t: { line: item.comment.endLine }
+                                "
+                                (click)="askRetract(item.comment)"
+                              >
+                                {{ 'practicalReview.code.review.retract' | t }}
+                              </generic-button>
+                            </div>
+                            @if (retractFailedId() === item.comment.commentId) {
+                              @if (retractNotice(); as key) {
+                                <generic-callout
+                                  tone="danger"
+                                  density="compact"
+                                  class="retract-notice"
+                                >
+                                  {{ key | t }}
+                                </generic-callout>
+                              }
+                            }
                           }
                         </article>
                       }
@@ -420,5 +458,15 @@
     [open]="pendingDelete() !== null"
     (confirmed)="confirmDelete()"
     (cancelled)="cancelDelete()"
+  />
+  <generic-confirm-modal
+    destructive
+    [title]="'practicalReview.code.review.retractTitle' | t"
+    [message]="'practicalReview.code.review.retractConfirm' | t"
+    [confirmLabel]="'practicalReview.code.review.delete' | t"
+    [cancelLabel]="'practicalReview.code.review.cancel' | t"
+    [open]="pendingRetract() !== null"
+    (confirmed)="confirmRetract()"
+    (cancelled)="cancelRetract()"
   />
 }

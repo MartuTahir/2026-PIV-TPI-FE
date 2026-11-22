@@ -18,6 +18,8 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { VisionService } from '../../../../core/a11y/vision.service';
+import { colorBlindSafe } from '../../../../core/a11y/vision-color';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -81,7 +83,11 @@ const STATUS_CONFIGS: Record<CohortStatus, StatusConfig> = {
   templateUrl: './cohort-professor-header.component.html',
   styleUrl: './cohort-professor-header.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.compact]': 'compact()' },
+  host: {
+    '[class.compact]': 'compact()',
+    '[style.background]': 'headerBackground()',
+    '[style.border-bottom-color]': 'headerBorder()',
+  },
 })
 export class CohortProfessorHeaderComponent {
   readonly cohort = input.required<CourseCohortDetail>();
@@ -121,8 +127,24 @@ export class CohortProfessorHeaderComponent {
 
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly vision = inject(VisionService);
 
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
+  readonly courseColor = computed(() => {
+    const color = this.settings().color?.trim();
+    if (!color) return null;
+    return this.vision.mode() === 'colorblind' ? colorBlindSafe(color) : color;
+  });
+  readonly headerBackground = computed(() => {
+    const color = this.courseColor();
+    if (!color) return null;
+    return `color-mix(in srgb, ${color} 16%, var(--tpi-surface))`;
+  });
+  readonly headerBorder = computed(() => {
+    const color = this.courseColor();
+    if (!color) return null;
+    return `color-mix(in srgb, ${color} 30%, var(--tpi-border))`;
+  });
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
   readonly longDescription = computed<string>(() => {
     const fromSettings = this.settings().longDescription.trim();

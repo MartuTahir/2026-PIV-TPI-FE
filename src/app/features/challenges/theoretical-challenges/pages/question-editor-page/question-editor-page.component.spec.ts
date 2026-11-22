@@ -2200,7 +2200,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(page.generalError()).toBe('Marcá al menos una opción correcta.');
     });
 
-    it('opens an older question with weights and no scoring as "Pesos por opción"', () => {
+    it('opens an older question with weights and no scoring as weighted ("Varias correctas")', () => {
       getItem.mockReturnValue(of({ ...EXISTING_ITEM, criterion: { weights: [60, 40] } }));
 
       render('7');

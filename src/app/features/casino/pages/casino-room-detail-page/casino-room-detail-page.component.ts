@@ -26,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { casinoNow } from '../../data-access/casino-clock';
 import { casinoErrorText } from '../../data-access/casino-errors';
 import {
   bankCoverage,
@@ -36,7 +37,13 @@ import {
   roomStats,
   rouletteBetRows,
 } from '../../data-access/casino-room-detail';
-import { enumKey, plainNumber } from '../../data-access/casino-room-display';
+import {
+  enumKey,
+  formatClockTime,
+  isRoomOpenNow,
+  plainNumber,
+  roomOpenStatus,
+} from '../../data-access/casino-room-display';
 import { roomFormFrom } from '../../data-access/casino-room-form';
 import { roomReading } from '../../data-access/casino-room-reading';
 import { CasinoService, isBankNotConfigured } from '../../data-access/casino.service';
@@ -129,12 +136,32 @@ export class CasinoRoomDetailPageComponent {
   protected readonly editLink = computed(
     () => `${this.backLink()}/rooms/${encodeURIComponent(this.roomId())}/edit`,
   );
+  protected readonly playLink = computed(
+    () => `${this.backLink()}/rooms/${encodeURIComponent(this.roomId())}/play`,
+  );
 
   protected readonly status = computed(() => this.room()?.status);
   protected readonly statusTone = computed(() => STATUS_TONE[this.status() ?? 'DRAFT']);
   protected readonly statusKey = computed(() => enumKey(this.status() ?? 'DRAFT'));
   protected readonly gameKey = computed(() => enumKey(this.room()?.game ?? 'ROULETTE'));
   protected readonly banked = computed(() => this.room()?.game !== 'TRUCO');
+  private readonly now = casinoNow();
+  protected readonly studentStatus = computed(() => {
+    this.i18n.lang();
+    const room = this.room();
+    return room ? roomOpenStatus(room, this.i18n, this.now()) : null;
+  });
+  protected readonly canPlay = computed(() => {
+    const room = this.room();
+    return room ? isRoomOpenNow(room, this.now()) : false;
+  });
+  protected readonly closedPlayLabel = computed(() => {
+    this.i18n.lang();
+    const time = formatClockTime(this.room()?.opensAt);
+    return time
+      ? this.i18n.t('casino.detail.playOpensAt', { time })
+      : this.i18n.t('casino.detail.playClosed');
+  });
 
   /** What one round costs the bank against its budget; staff only, never for the truco. */
   private readonly coverage = computed(() => {
@@ -165,7 +192,9 @@ export class CasinoRoomDetailPageComponent {
   protected readonly reading = computed(() => {
     this.i18n.lang();
     const room = this.room();
-    return room && hasConfig(room) ? roomReading(roomFormFrom(room), this.i18n).join(' ') : '';
+    return room && hasConfig(room)
+      ? roomReading(roomFormFrom(room), this.i18n, this.staff() ? 'staff' : 'student').join(' ')
+      : '';
   });
   protected readonly stats = computed(() => {
     this.i18n.lang();

@@ -2862,6 +2862,29 @@ describe('ArcadeWalkwayComponent', () => {
       expect(walkway.reviewIndex()).toBe(0);
     });
 
+    it('lets a failed attempt read its answers with the grade, but no mark, score or key', () => {
+      setReducedMotion(true);
+      const host = renderGraded(graded);
+      fixture.componentRef.setInput('gradeLabel', '33,33 / 100');
+      fixture.componentRef.setInput('correctionVisible', false);
+      fixture.componentRef.setInput('submittedAnswersVisible', true);
+      walkway.tourDone.set(true);
+      fixture.detectChanges();
+
+      expect(walkway.outcomeOf(0)).toBeNull();
+      expect(bubbles(host).join(' ')).not.toMatch(/[✗½−]/);
+      expect(host.querySelector('.finish-sign .finish-score')).toBeNull();
+      expect(host.querySelector('.finish-sign .finish-grade')?.textContent).toContain(
+        'Nota 33,33 / 100',
+      );
+      expect(host.querySelector('.finish-sign .finish-detail')).not.toBeNull();
+
+      walkway.seeDetail();
+      expect(walkway.reviewIndex()).toBe(0);
+      expect(walkway.reviewView()?.status).not.toMatch(/Correcta|Incorrecta|Parcial|Pendiente/);
+      expect(walkway.keyOf(walkway.questions()[0])).toBeUndefined();
+    });
+
     it('moves the camera back to the start, revealing each answer as its character reaches the middle of the screen', () => {
       const frames = queueFrames();
       const host = render('FREE', {}, 'PIRATE_ISLAND');

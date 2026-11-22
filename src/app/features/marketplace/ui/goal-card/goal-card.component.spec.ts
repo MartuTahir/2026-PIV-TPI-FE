@@ -79,6 +79,9 @@ describe('GoalCardComponent', () => {
     expect(root.querySelector('.goal-benefit-box .description')?.textContent).toBe(
       'Protege contra fallas',
     );
+    expect(root.querySelectorAll('app-item-art')).toHaveLength(1);
+    expect(root.querySelector('.goal-title-link app-item-art.goal-icon')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-box app-item-art')).toBeNull();
   });
 
   it('renders external benefit with badge and description', () => {
@@ -99,6 +102,7 @@ describe('GoalCardComponent', () => {
     expect(root.querySelector('.goal-benefit-box .description')?.textContent).toBe(
       'Válido para el recuperatorio',
     );
+    expect(root.querySelector('.goal-benefit-box generic-item-icon[kind="trophy"]')).toBeNull();
   });
 
   it('renders goal title and progress, with the thousands grouped', () => {
@@ -165,14 +169,18 @@ describe('GoalCardComponent', () => {
       ?.click();
   }
 
-  it('keeps only cancelling in view on an OPEN goal; seeing and editing go in the menu', () => {
+  it('moves cancelling an OPEN goal to the menu in red; no destructive button stays in view (P8)', () => {
     let cancelledId: number | null = null;
     component.cancelGoal.subscribe(id => (cancelledId = id));
 
-    expect(actionLabels()).toEqual(['Cancelar meta']);
-    expect(menu().map(item => item.label)).toEqual(['Ver detalle', 'Editar']);
+    expect(actionLabels()).toEqual([]);
+    expect(menu()).toEqual([
+      { id: 'viewDetail', label: 'Ver detalle' },
+      { id: 'edit', label: 'Editar' },
+      { id: 'cancel', label: 'Cancelar meta', danger: true },
+    ]);
 
-    clickAction('Cancelar meta');
+    component.pick(menu()[2]);
     expect(cancelledId).toBe(42);
   });
 

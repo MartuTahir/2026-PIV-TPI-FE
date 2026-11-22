@@ -15,6 +15,7 @@ import { ChestManageService, ChestPageQuery } from '../../data-access/chest-mana
 import { ChestPageResponse } from '../../data-access/chest.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 import { ChestsManagePageComponent } from './chests-manage-page.component';
 
 const MOCK_PAGE: ChestPageResponse = {
@@ -324,7 +325,11 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
   });
 
   it('asks before discarding a draft and calls DELETE', () => {
-    button('Cofre Maestro', 'Descartar borrador')?.click();
+    const cards = fixture.debugElement.queryAll(By.directive(ChestManageCardComponent));
+    const draftCard = cards
+      .map(d => d.componentInstance as ChestManageCardComponent)
+      .find(c => c.chest().name === 'Cofre Maestro')!;
+    draftCard.pick({ id: 'discardDraft', label: 'Descartar borrador', danger: true });
     fixture.detectChanges();
     expect(page().discardModalOpen()).toBe(true);
 
@@ -335,9 +340,18 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     expect(toast.success).toHaveBeenCalledWith('Descartaste el borrador «Cofre Maestro».');
   });
 
-  it('deactivates and reactivates without a dialog (CA2), reactivating through publish', () => {
-    button('Cofre Novato', 'Desactivar')?.click();
-    expect(page().publishModalOpen() || page().discardModalOpen()).toBe(false);
+  it('asks for destructive confirmation before deactivating, and reactivates through publish (P7)', () => {
+    const cards = fixture.debugElement.queryAll(By.directive(ChestManageCardComponent));
+    const publishedCard = cards
+      .map(d => d.componentInstance as ChestManageCardComponent)
+      .find(c => c.chest().name === 'Cofre Novato')!;
+    publishedCard.pick({ id: 'deactivate', label: 'Desactivar', danger: true });
+    fixture.detectChanges();
+    expect(page().deactivateModalOpen()).toBe(true);
+    expect(calls).toEqual([]);
+
+    page().confirmDeactivate();
+    expect(page().deactivateModalOpen()).toBe(false);
     expect(calls).toEqual(['deactivate C1 1']);
     reply.next({});
     reply.complete();
@@ -356,21 +370,20 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
   });
 
   it('disables every command of the list while one runs and shows its busy text', () => {
-    button('Cofre Novato', 'Desactivar')?.click();
+    button('Cofre Dormido', 'Reactivar')?.click();
     fixture.detectChanges();
 
-    expect(button('Cofre Novato', 'Desactivando…')).toBeTruthy();
+    expect(button('Cofre Dormido', 'Reactivando…')).toBeTruthy();
     expect(commandButtons().every(b => b.disabled)).toBe(true);
     expect(button('Cofre Maestro', 'Publicar')).toBeTruthy();
 
-    button('Cofre Dormido', 'Reactivar')?.click();
     page().reactivate(DEACTIVATED_CHEST);
-    expect(calls).toEqual(['deactivate C1 1']);
+    expect(calls).toEqual(['publish C1 3']);
 
     reply.error(new HttpErrorResponse({ status: 500 }));
     fixture.detectChanges();
     expect(commandButtons().every(b => !b.disabled)).toBe(true);
-    expect(button('Cofre Novato', 'Desactivar')).toBeTruthy();
+    expect(button('Cofre Dormido', 'Reactivar')).toBeTruthy();
   });
 
   it('sends one request when Publicar is confirmed twice', () => {
@@ -405,7 +418,8 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
   });
 
   it('keeps the list as it is on a server failure', () => {
-    button('Cofre Novato', 'Desactivar')?.click();
+    page().openDeactivateModal(MOCK_PAGE.content[0]);
+    page().confirmDeactivate();
     reply.error(new HttpErrorResponse({ status: 503 }));
     expect(toast.error).toHaveBeenCalledWith(
       'No se pudo desactivar el cofre. Probá de nuevo en unos segundos.',
@@ -445,6 +459,17 @@ describe('ChestsManagePageComponent status actions (Taiga #14150)', () => {
     const createBtn = host().querySelector('a[genericButton][variant="primary"]');
     expect(createBtn).not.toBeNull();
     expect(createBtn?.textContent).toContain('Nuevo cofre');
+  });
+
+  it('renders the editor drawer with a return link to chests list and reloads on close', () => {
+    const drawer = fixture.debugElement.query(By.directive(ManageEditorDrawerComponent));
+    expect(drawer).not.toBeNull();
+    const drawerComponent = drawer.componentInstance as ManageEditorDrawerComponent;
+    expect(drawerComponent.closeLink()).toEqual(['/courses', 'C1', 'market', 'chests']);
+    expect(drawerComponent.showKindChips()).toBe(false);
+
+    page().onDrawerClosed();
+    expect(resource.reload).toHaveBeenCalled();
   });
 });
 

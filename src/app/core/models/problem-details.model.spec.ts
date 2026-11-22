@@ -372,6 +372,7 @@ const COMMUNITY_CODES = [
   'COMMUNITY_CHALLENGE_NOT_FOUND',
   'COMMUNITY_CHALLENGE_NOT_PUBLISHED',
   'COMMUNITY_RESOLUTION_NOT_ALLOWED_YET',
+  'COMMUNITY_FORUM_ARCHIVED',
 ];
 
 /** Accounting codes that reach a student; the ones only services call get the text of the status. */
@@ -434,8 +435,23 @@ describe('error code dictionary', () => {
   const params = (text: string): string[] => [...text.matchAll(/{{\s*(\w+)\s*}}/g)].map(m => m[1]);
 
   it('uses upper snake case keys, as the backend sends the code', () => {
-    // The LLM gateway of the AI credit administration answers with lower snake case codes.
-    const gatewayCodes = ['invalid_amount', 'budget_exceeded', 'idempotency_conflict'];
+    // The LLM gateway of the AI credit administration and the Market pool catalog of llm-service
+    // (credit-economy 0.9.0) answer with lower snake case codes.
+    const gatewayCodes = [
+      'invalid_amount',
+      'budget_exceeded',
+      'idempotency_conflict',
+      'capacity_pool_not_found',
+      'capacity_pool_closed',
+      'capacity_pool_version_conflict',
+      'offer_mismatch',
+      'package_not_configured',
+      'package_mismatch',
+      'insufficient_cohort_capacity',
+      'cohort_capacity_restricted',
+      'credit_checkpoint_conflict',
+      'credit_checkpoint_organization_unverified',
+    ];
     for (const code of Object.keys(codes(es))) {
       if (gatewayCodes.includes(code)) continue;
       expect(code).toMatch(/^[A-Z][A-Z0-9_]+$/);

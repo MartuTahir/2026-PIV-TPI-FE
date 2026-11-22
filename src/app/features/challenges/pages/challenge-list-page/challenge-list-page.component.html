@@ -124,6 +124,11 @@
         {{ feedback.key | t: { title: feedback.title } }}
       </generic-callout>
     }
+    @if (validatingBaseline()) {
+      <generic-callout tone="info" [live]="false" data-testid="catalog-baseline-wait">
+        {{ 'teacherCatalog.publication.validating' | t }}
+      </generic-callout>
+    }
     @if (publishFeedback(); as feedback) {
       <generic-callout [tone]="feedback.tone" [live]="false">
         {{ feedback.message }}

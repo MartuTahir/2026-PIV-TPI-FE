@@ -260,6 +260,8 @@ const navigate = vi.fn<Router['navigate']>();
 const navigateByUrl = vi.fn<Router['navigateByUrl']>();
 const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
 const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
+/** Challenge whose publication waits for its baseline, as ChallengesService.baselinesWaiting tells it (#2951). */
+const waitingBaseline = signal<string | null>(null);
 const publishChallenge =
   vi.fn<
     (
@@ -298,6 +300,7 @@ async function createPage(
     recovery?: { type?: 'THEORETICAL' | 'PRACTICAL'; jobId?: string; jobsSettled?: boolean };
   } = {},
 ): Promise<void> {
+  waitingBaseline.set(null);
   const realTemplate = options.realTemplate ?? options.mountStep1 ?? false;
   const mountStep1 = options.mountStep1 ?? false;
   store = new RoadmapStoreStub();
@@ -415,6 +418,10 @@ async function createPage(
         useValue: {
           createChallenge,
           updateChallengeStatus: publishChallenge,
+          baselinesWaiting: computed(() => {
+            const id = waitingBaseline();
+            return new Set<string>(id ? [id] : []);
+          }),
           getChallenge,
           getChallengeVersions,
           getChallengeResource: (id?: () => string | undefined): unknown => ({
@@ -545,6 +552,17 @@ function reachPracticalContent(): void {
   expect(page.step()).toBe('content');
 }
 
+/**
+ * «Contenido» as the row layout draws it: the technologies by row, with their stack chips and
+ * tooltips. A new challenge draws the wizard cards until its practical is generated, so a spec of
+ * the rows puts the page in that generated state first.
+ */
+function showGeneratedRows(): void {
+  page.practicalGeneration.set('ready');
+  fixture.detectChanges();
+  expect(page.practicalInWizard()).toBe(false);
+}
+
 /** The page as it waits in the session for the practical editor: «Contenido», generated. */
 function handedBackDraft(): string {
   return JSON.stringify({
@@ -623,6 +641,18 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.detectChanges();
     await settle();
     fixture.detectChanges();
+  });
+
+  it('shows the five-step form skeleton while the roadmap loads', () => {
+    store.roadmapStatus.set('loading');
+    fixture.detectChanges();
+
+    // The shipped child is an unknown element here, so its bound inputs are plain properties.
+    const skeleton = (fixture.nativeElement as HTMLElement).querySelector<
+      HTMLElement & { steps?: number }
+    >('app-form-skeleton');
+    expect(skeleton).not.toBeNull();
+    expect(skeleton?.steps).toBe(5);
   });
 
   it('names the node in the review banner, since the page title only says it is an edit', () => {
@@ -2544,17 +2574,16 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(dto).toMatchObject({ type: 'boss', livesPolicy: 'STANDARD' });
   });
 
-  it('keeps the standard lives when recovery is chosen with the exam already on', () => {
+  it('keeps the standard lives when the exam is turned on and off again', () => {
     readyExam();
+    page.setLivesMode('NONE');
     page.setExamMode(true);
-
-    page.setLivesMode('RECOVERY');
     expect(page.livesPolicy()).toBe('STANDARD');
 
-    // Off again, the choice made meanwhile comes back.
+    // Off again, the choice made before comes back.
     page.setExamMode(false);
-    expect(page.livesShown()).toBe('RECOVERY');
-    expect(page.livesPolicy()).toBe('RECOVERY');
+    expect(page.livesShown()).toBe('NONE');
+    expect(page.livesPolicy()).toBe('LLM');
   });
 
   it('lets an exam without prerequisites go after the previous node', async () => {
@@ -2814,17 +2843,39 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.courseStepValid()).toBe(false);
   });
 
-  it('saves «no life» as the LLM policy, and the other two as they are', () => {
+  it('saves «no life» as the LLM policy, and the standard one as it is', () => {
     expect(page.livesPolicy()).toBe('STANDARD');
 
     page.setLivesMode('NONE');
     expect(page.livesPolicy()).toBe('LLM');
 
-    page.setLivesMode('RECOVERY');
-    expect(page.livesPolicy()).toBe('RECOVERY');
-
     page.setLivesMode('STANDARD');
     expect(page.livesPolicy()).toBe('STANDARD');
+  });
+
+  it('does not offer recovery on a new node: the roadmap creates recovery nodes itself', () => {
+    expect(page.livesModeOptions().map(option => option.value)).toEqual(['NONE', 'STANDARD']);
+    expect(page.rulesLivesOptions().map(option => option.value)).toEqual(['NONE', 'STANDARD']);
+
+    // Roadmap would refuse it (ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED), so the choice is ignored.
+    page.setLivesMode('RECOVERY');
+    expect(page.livesPolicy()).toBe('STANDARD');
+  });
+
+  it('offers recovery only in the guided recovery flow', () => {
+    fixture.componentRef.setInput('recoveryOnly', '1');
+
+    expect(page.livesModeOptions().map(option => option.value)).toEqual([
+      'NONE',
+      'STANDARD',
+      'RECOVERY',
+    ]);
+    expect(page.livesPolicy()).toBe('RECOVERY');
+    expect(page.rulesLivesOptions().map(option => option.value)).toEqual([
+      'NONE',
+      'STANDARD',
+      'RECOVERY',
+    ]);
   });
 
   it('reviews the lives with the option chosen, with no amount', () => {
@@ -3980,24 +4031,22 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     persistence: null,
   };
 
+  /** The chips groups of the row layout (a generated challenge). */
   const stackSelectors = (): DebugElement[] =>
     fixture.debugElement.queryAll(By.directive(WebStackChipsComponent));
+  /** The stack field of the wizard card, where a new challenge picks its stack. */
+  const wizardSelectors = (): DebugElement[] =>
+    fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent));
+  const offeredByWizard = (field: DebugElement): string[] =>
+    (field.componentInstance as WebStackSelectorComponent).stacks().map(stack => stack.id);
 
   /** Ids of the stacks a chips group received, i.e. the ones the page decided to offer. */
   const offeredIds = (chips: DebugElement): string[] =>
     (chips.componentInstance as WebStackChipsComponent).stacks().map(stack => stack.id);
 
-  /** Clicks the chip of a stack; the first chip of the group clears the choice instead. */
+  /** Picks a stack in the wizard's field, as its select does. */
   function pickStack(id: string): void {
-    const group = stackSelectors()[0]?.nativeElement as HTMLElement | undefined;
-    const ids = [
-      null,
-      ...selection()
-        .stackOptions()
-        .map(stack => stack.id),
-    ];
-    const index = ids.indexOf(id);
-    group?.querySelectorAll<HTMLInputElement>('input[type="radio"]')[index]?.click();
+    (wizardSelectors()[0].componentInstance as WebStackSelectorComponent).chosen.emit(id);
     fixture.detectChanges();
   }
 
@@ -4015,6 +4064,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
   it('draws the stacks as chips inside the row of the technology that is picked', () => {
     reachPracticalContent();
+    showGeneratedRows();
     fakeLanguageCatalog().options.set([JAVA_ENTRY, CSHARP_ENTRY]);
     selection().stackOptions.set([SPRING, ASPNET]);
     fixture.detectChanges();
@@ -4029,6 +4079,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
   it('draws no stack of a technology that is not picked', () => {
     reachPracticalContent();
+    showGeneratedRows();
     fakeLanguageCatalog().options.set([JAVA_ENTRY, CSHARP_ENTRY]);
     selection().selection.set(['csharp']);
     selection().stackOptions.set([SPRING, ASPNET]);
@@ -4040,6 +4091,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
   it('does not draw a stack the pick rules block or the platform does not offer', () => {
     reachPracticalContent();
+    showGeneratedRows();
     selection().stackOptions.set([
       SPRING,
       SPRING_PLAIN,
@@ -4053,6 +4105,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
   it('keeps drawing the chosen stack after the platform stops offering it, so it can be changed', () => {
     reachPracticalContent();
+    showGeneratedRows();
     const down = { ...SPRING_PLAIN, available: false, reasonCode: 'STACK_NOT_ENABLED' };
     selection().stackOptions.set([SPRING, down]);
     selection().chosenStackId.set(down.id);
@@ -4070,6 +4123,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
   it('says why the chosen stack no longer fits the pick when the rules block it', () => {
     reachPracticalContent();
+    showGeneratedRows();
     selection().stackOptions.set([SPRING, SPRING_PLAIN]);
     selection().chosenStackId.set(SPRING_PLAIN.id);
     selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
@@ -4095,10 +4149,11 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
 
   it('keeps the old card selector out of the page', () => {
     reachPracticalContent();
+    showGeneratedRows();
     selection().stackOptions.set([SPRING]);
     fixture.detectChanges();
 
-    expect(fixture.debugElement.query(By.css('app-web-stack-selector'))).toBeNull();
+    expect(wizardSelectors()).toHaveLength(0);
   });
 
   it('offers the stacks the platform publishes in «Contenido», reading them only there', () => {
@@ -4108,22 +4163,16 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     fixture.detectChanges();
 
     // The catalog is not read for a step that does not offer a stack.
-    expect(stackSelectors()).toHaveLength(0);
+    expect(wizardSelectors()).toHaveLength(0);
     expect(selection().stackReads).toBe(0);
 
     for (let step = 0; step < 3; step++) page.next();
     fixture.detectChanges();
 
     expect(page.step()).toBe('content');
-    expect(stackSelectors()).toHaveLength(1);
+    expect(wizardSelectors()).toHaveLength(1);
+    expect(offeredByWizard(wizardSelectors()[0])).toEqual([SPRING.id]);
     expect(selection().stackReads).toBeGreaterThan(0);
-    // Icon-only chips: the name is their accessible name, the tooltip only repeats it.
-    const names = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-        'app-web-stack-chips input',
-      ),
-    ].map(input => input.getAttribute('aria-label'));
-    expect(names.some(name => name?.includes('Spring Boot'))).toBe(true);
   });
 
   it('offers no stacks, and says so, when the platform publishes none', () => {
@@ -4131,7 +4180,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     selection().stacksState.set('ready');
     fixture.detectChanges();
 
-    expect(stackSelectors()).toHaveLength(0);
+    expect(wizardSelectors()).toHaveLength(0);
     // The notice is what tells an empty catalog from a read that failed.
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'La plataforma no ofrece stacks del backend',
@@ -4142,13 +4191,13 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     reachPracticalContent();
     selection().stackOptions.set([SPRING]);
     fixture.detectChanges();
-    expect(stackSelectors()).toHaveLength(1);
+    expect(wizardSelectors()).toHaveLength(1);
 
     page.form.practicalType.set(PracticalChallengeType.BugHunting);
     TestBed.tick();
     fixture.detectChanges();
 
-    expect(stackSelectors()).toHaveLength(0);
+    expect(wizardSelectors()).toHaveLength(0);
   });
 
   it('creates the challenge with the stack the professor picked in «Contenido»', async () => {
@@ -4186,13 +4235,13 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     selection().replace([]);
     fixture.detectChanges();
 
-    expect(stackSelectors()).toHaveLength(0);
+    expect(wizardSelectors()).toHaveLength(0);
 
     selection().replace(['java']);
     fixture.detectChanges();
 
-    expect(stackSelectors()).toHaveLength(1);
-    const selector = stackSelectors()[0].componentInstance as WebStackSelectorComponent;
+    expect(wizardSelectors()).toHaveLength(1);
+    const selector = wizardSelectors()[0].componentInstance as WebStackSelectorComponent;
     expect(selector.layout()).toBe('select');
   });
 
@@ -4421,13 +4470,14 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     });
   });
 
-  it('draws no description column: the stack chips take that place', () => {
+  it('draws no description column: the picked technology says it in a hint line below the cards', () => {
     selection().selection.set(['java']);
     const root = draw();
 
     expect(root.querySelector('.cn-tech-description')).toBeNull();
     expect(root.querySelector('.cn-tech-copy')).toBeNull();
-    expect(page.technologyRows()[0]).not.toHaveProperty('description');
+    const hints = [...root.querySelectorAll('.cn-field-hint')].map(hint => hint.textContent);
+    expect(hints.some(hint => hint?.includes(page.technologyRows()[0].description))).toBe(true);
   });
 
   describe('why a row cannot be picked', () => {
@@ -4442,31 +4492,42 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
       selection().selection.set(['sql-query']);
     });
 
-    it('moves the reason into the tooltip of the pick area, not into a visible text line', () => {
-      draw();
-      const tips = fixture.debugElement
-        .queryAll(By.directive(GenericTooltip))
-        .map(tip => tip.componentInstance as GenericTooltip);
+    it('says the reason of a blocked card in a visible line under it, in the wizard', () => {
+      const cards = [...draw().querySelectorAll('.cn-tech-card')];
+      const blocked = cards.find(card => card.querySelector('.cn-tech-reason'));
 
-      expect(draw().querySelector('.cn-tech-reason')).toBeNull();
-      expect(tips.some(tip => tip.text().includes(REASON))).toBe(true);
+      expect(blocked?.querySelector('.cn-tech-reason')?.textContent).toContain(REASON);
     });
 
-    it('makes the blocked row reachable by keyboard with its reason in the accessible name', () => {
-      const pick = blockedPick();
+    describe('in the row layout of a generated challenge', () => {
+      beforeEach(showGeneratedRows);
 
-      expect(pick?.getAttribute('tabindex')).toBe('0');
-      expect(pick?.getAttribute('aria-label')).toContain(REASON);
-    });
+      it('moves the reason into the tooltip of the pick area, not into a visible text line', () => {
+        draw();
+        const tips = fixture.debugElement
+          .queryAll(By.directive(GenericTooltip))
+          .map(tip => tip.componentInstance as GenericTooltip);
 
-    it('says the reason of the last row the user reached in a polite live line', () => {
-      expect(feedback()).toBe('');
-      const live = draw().querySelector('.cn-tech-feedback');
-      expect(live?.getAttribute('aria-live')).toBe('polite');
+        expect(draw().querySelector('.cn-tech-reason')).toBeNull();
+        expect(tips.some(tip => tip.text().includes(REASON))).toBe(true);
+      });
 
-      blockedPick()?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      it('makes the blocked row reachable by keyboard with its reason in the accessible name', () => {
+        const pick = blockedPick();
 
-      expect(feedback()).toContain(REASON);
+        expect(pick?.getAttribute('tabindex')).toBe('0');
+        expect(pick?.getAttribute('aria-label')).toContain(REASON);
+      });
+
+      it('says the reason of the last row the user reached in a polite live line', () => {
+        expect(feedback()).toBe('');
+        const live = draw().querySelector('.cn-tech-feedback');
+        expect(live?.getAttribute('aria-live')).toBe('polite');
+
+        blockedPick()?.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(feedback()).toContain(REASON);
+      });
     });
   });
 
@@ -4572,6 +4633,8 @@ describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»
     beforeEach(() => {
       publishCatalog([JAVA, SQL_ONLY, H2]);
       selection().selection.set([]);
+      // The confirmation lives in the row layout; the wizard cards tick the row straight away.
+      showGeneratedRows();
     });
 
     it('asks to confirm with the «Cambiar a solo SQL» copy instead of ticking right away', () => {
@@ -4928,6 +4991,36 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
 
     error?.querySelector('generic-button')?.dispatchEvent(new MouseEvent('click'));
     expect(submit).toHaveBeenCalled();
+  });
+
+  // #2951: the publication waits for the bug-fixing or refactoring baseline; the review says it validates.
+  it('says the challenge is being validated while its publication waits for the baseline', () => {
+    reachQuizContent();
+    page.step.set('review');
+    // The challenge the review is publishing, as a saved «Contenido» step leaves it.
+    (
+      page as unknown as {
+        progress: { update(change: (progress: object) => object): void };
+      }
+    ).progress.update(progress => ({ ...progress, challenge: CREATED }));
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+
+    waitingBaseline.set('another-challenge');
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+
+    waitingBaseline.set(CREATED.id);
+    fixture.detectChanges();
+    const notice = host().querySelector('[data-testid="review-baseline-wait"]');
+    expect(notice?.getAttribute('tone')).toBe('info');
+    expect(notice?.getAttribute('title')).toBe('Validando el desafío');
+    expect(notice?.textContent).toContain('Estamos corriendo los tests contra el código original.');
+    expect(host().querySelector('generic-callout[tone="danger"]')).toBeNull();
+
+    waitingBaseline.set(null);
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
   });
 });
 

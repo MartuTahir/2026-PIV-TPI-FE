@@ -1,4 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,6 +12,7 @@ import {
   inject,
   input,
   linkedSignal,
+  model,
   output,
   signal,
   untracked,
@@ -27,10 +29,11 @@ import type {
 
 import {
   GenericButton,
+  GenericButtonStyle,
+  GenericDrawer,
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
-  GenericSectionCard,
   GenericText,
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption, ItemSlotState } from '@2026-p4-fe/ui';
@@ -89,13 +92,15 @@ import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import type { MascotMood } from '../../../../core/mascot/mascot.models';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PickTileDirective } from './pick-tile.directive';
+import { SlotItemMenuComponent } from '../slot-item-menu/slot-item-menu.component';
+import type { SlotChoice } from '../slot-item-menu/slot-item-menu.component';
 
 /**
  * Available items shown at once when the list cannot measure the room it has (a test, a phone with
@@ -109,7 +114,10 @@ const STACKED_LAYOUT = '(width < 900px)';
 /** Rows of tiles a page keeps at least, however short the card is. */
 const MIN_POOL_ROWS = 2;
 
-/** Height of a tile of the list when none is drawn to measure: the kit 52px tile, a quarter larger. */
+/** The kit tile is a 52px square; the list draws it `--tile-zoom` times larger (styles.css). */
+const KIT_TILE_SIZE = 52;
+
+/** Height of a tile of the list when none is drawn to measure and the zoom is not known. */
 const TILE_HEIGHT = 65;
 
 /** Types with a text of what they do, for items Accounting sends without a description. */
@@ -149,17 +157,20 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     CdkDropList,
     CdkDropListGroup,
     GenericButton,
+    GenericButtonStyle,
     GenericEmptyState,
     GenericIcon,
+    GenericDrawer,
     GenericPagination,
-    GenericSectionCard,
+    RouterLink,
     AccountingItemSlotComponent,
     InventoryFiltersComponent,
     InventoryItemPopupComponent,
     InventorySuitcaseComponent,
     ItemLedgerComponent,
+    OverlayFocusDirective,
+    SlotItemMenuComponent,
     HelpHintComponent,
-    HelpHintBesideTitleDirective,
   ],
   templateUrl: './economy-inventory.component.html',
   styleUrl: './economy-inventory.component.css',
@@ -185,6 +196,8 @@ export class EconomyInventoryComponent {
   readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
   readonly ledgerLoading = input(false);
   readonly ledgerError = input(false);
+  /** The drawer with the item movements is open; the page header opens it. */
+  readonly ledgerOpen = model(false);
   /** Internal path of the challenge the student came from, kept by "Ver más" of the ledger. */
   readonly returnTo = input<string | null>(null);
 
@@ -207,6 +220,15 @@ export class EconomyInventoryComponent {
     // Checked after rendering, once the tiles of the new page are there.
     afterRenderEffect(() => {
       if (this.picked() && !this.popupAnchor()) untracked(() => this.picked.set(null));
+    });
+    // The menu of items hangs from the chosen slot, which the suitcase draws: found after rendering.
+    afterRenderEffect(() => {
+      const chosen = this.targetInfo();
+      this.layout();
+      const element = chosen
+        ? this.host.nativeElement.querySelector<HTMLElement>('.suitcase .drop.chosen')
+        : null;
+      untracked(() => this.slotAnchor.set(element));
     });
   }
 
@@ -357,6 +379,16 @@ export class EconomyInventoryComponent {
     return theme => buildBackpackModel(backpack, theme);
   });
 
+  /** The full list of item movements of this course, which the footer of the panel opens. */
+  protected readonly ledgerParams = computed(() => {
+    const returnTo = this.returnTo();
+    return {
+      course: this.course().courseId,
+      resource: 'items',
+      ...(returnTo ? { returnTo } : {}),
+    };
+  });
+
   protected readonly backpackLabel = computed(() => {
     this.i18n.lang();
     return this.i18n.t('accounting.inventory.backpackOf', { course: this.course().courseName });
@@ -440,14 +472,27 @@ export class EconomyInventoryComponent {
   protected readonly suitcaseStatus = computed(() => {
     const notice = this.notice();
     if (notice) return notice;
+    if (this.nothingToEquip()) return this.i18n.t('accounting.inventory.nothingToEquip');
     const target = this.targetInfo();
-    if (target) return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
-    return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
+    // On the full screen the chosen slot opens a menu of items, so the text stays the usual one.
+    if (target && this.menuLayout()) {
+      return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
+    }
+    return isOverflowing(this.layout())
+      ? this.i18n.t('accounting.inventory.overflow')
+      : this.menuLayout()
+        ? null
+        : this.i18n.t('accounting.inventory.slotHint');
   });
 
   /** Items with units outside the backpack, the ones the list can show. */
   private readonly available = computed(() =>
     [...this.stock().values()].filter(entry => entry.free.length > 0),
+  );
+
+  /** No item to equip nor equipped: the slots are only a glance and the list leads to the store. */
+  protected readonly nothingToEquip = computed(
+    () => this.available().length === 0 && this.placedCount() === 0,
   );
 
   /** Available items left by the filters, in the order the student picked. */
@@ -468,6 +513,112 @@ export class EconomyInventoryComponent {
     return target !== null && !canEquipIn(item, target.row);
   }
 
+  /** The chosen slot as drawn, which the menu of items hangs from; `null` with no slot chosen. */
+  protected readonly slotAnchor = signal<HTMLElement | null>(null);
+
+  /** The menu of the slot: on the full screen, while a slot is chosen and no item is picked. */
+  protected readonly slotMenuOpen = computed(
+    () =>
+      !this.menuLayout() &&
+      this.targetInfo() !== null &&
+      this.picked() === null &&
+      this.slotAnchor() !== null,
+  );
+
+  /** The items that fit the chosen slot, by name: the ones with a unit outside the backpack. */
+  protected readonly slotChoices = computed((): SlotChoice[] => {
+    const target = this.targetInfo();
+    if (!target) return [];
+    const fitting = this.available().filter(entry => canEquipIn(entry.item, target.row));
+    return sortInventory(fitting, 'name', this.i18n.locale()).map(entry => ({
+      item: entry.item,
+      free: entry.free.length,
+    }));
+  });
+
+  /** Under the slot, lined up with it; near an edge it goes above or lines up with its end. */
+  protected readonly slotMenuPositions: ConnectedPosition[] = (
+    [
+      ['bottom', 'start'],
+      ['bottom', 'end'],
+      ['top', 'start'],
+      ['top', 'end'],
+    ] as const
+  ).map(([side, edge]): ConnectedPosition => ({
+    originX: edge,
+    originY: side,
+    overlayX: edge,
+    overlayY: side === 'bottom' ? 'top' : 'bottom',
+    offsetY: side === 'bottom' ? 8 : -8,
+  }));
+
+  /** The menu of the slot, to move the focus into it. */
+  private readonly slotMenu = viewChild(SlotItemMenuComponent);
+
+  /**
+   * Moves the focus into the menu, unless the person is on the list (an item popup that just
+   * closed leaves it on its tile): it only takes the focus from the backpack, where the slot was
+   * pressed, or from nowhere.
+   */
+  protected focusSlotMenu(): void {
+    afterNextRender(
+      () => {
+        const active = document.activeElement;
+        if (active && active !== document.body && !active.closest('.suitcase')) return;
+        this.slotMenu()?.focus();
+      },
+      { injector: this.injector },
+    );
+  }
+
+  /**
+   * Escape or Tab with the focus on the chosen slot, or on no element (an empty menu has nothing
+   * to focus, and Safari does not focus a button when it is clicked) lets the slot go. With the
+   * focus inside the menu it answers itself, and anywhere else (the list, the search) the key is
+   * left alone.
+   */
+  protected onSlotMenuKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' && event.key !== 'Tab') return;
+    const from = event.target;
+    if (!(from instanceof Element)) return;
+    if (from !== document.body && !this.slotAnchor()?.contains(from)) return;
+    this.releaseSlot();
+  }
+
+  /**
+   * An item of the menu goes into the chosen slot, and the slot is let go. The menu item that had
+   * the focus goes away, so the focus moves to the slot once it draws the item it was given.
+   */
+  protected pickForSlot(itemId: string): void {
+    const target = this.targetInfo();
+    if (!target || this.saving()) return;
+    const anchor = this.slotAnchor();
+    // A unit that was taken in the meantime (a challenge spent it) leaves nothing to place: say so.
+    if (!this.equipInto(itemId, target))
+      this.notice.set(this.i18n.t('accounting.inventory.noFreeSlot'));
+    this.target.set(null);
+    afterNextRender(() => anchor?.querySelector<HTMLElement>('button')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** Escape or Tab: the slot is let go and the focus goes back to it, so Tab goes on from there. */
+  protected releaseSlot(): void {
+    const anchor = this.slotAnchor();
+    this.target.set(null);
+    anchor?.querySelector<HTMLElement>('button')?.focus();
+  }
+
+  /**
+   * A click elsewhere lets the slot go: the search, the filters, the order, the pager or the rest
+   * of the page. The slots and the tiles of the list handle their own click.
+   */
+  protected closeSlotMenuOutside(event: MouseEvent): void {
+    const target = event.target;
+    if (target instanceof Element && target.closest('.suitcase .drop, .pool')) return;
+    this.target.set(null);
+  }
+
   /** The popup shows while the picked item is still there and its tile is drawn. */
   protected readonly popupOpen = computed(
     () => this.popupAnchor() !== null && this.selected() !== null,
@@ -475,6 +626,9 @@ export class EconomyInventoryComponent {
 
   /** Closes the popup and lets go of the picked item. */
   protected closePopup(): void {
+    // The popup of a catalog item hid the slot menu while it was open; letting the slot go keeps
+    // the menu from coming back, and taking the focus, when the popup closes.
+    if (this.picked()?.from === 'pool') this.target.set(null);
     this.picked.set(null);
   }
 
@@ -640,6 +794,8 @@ export class EconomyInventoryComponent {
     if (this.picked()?.from === 'pool' || this.layout()[row][index] !== null) return;
     this.notice.set(null);
     this.target.set(this.isTarget(row, index) ? null : { row, index });
+    // Another slot while the menu is open moves it there without opening it again: it gets the focus.
+    if (this.target() !== null) this.focusSlotMenu();
   }
 
   /**
@@ -683,7 +839,8 @@ export class EconomyInventoryComponent {
   protected pickFromPool(item: AccountingItem): void {
     this.notice.set(null);
     const again = this.isPicked({ from: 'pool', itemId: item.id });
-    this.picked.set(again ? null : { from: 'pool', itemId: item.id });
+    if (again) this.closePopup();
+    else this.picked.set({ from: 'pool', itemId: item.id });
   }
 
   protected pickFromSlot(instanceId: string): void {
@@ -876,7 +1033,8 @@ export class EconomyInventoryComponent {
       const room =
         list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
       const drawn = list.querySelector('.drag')?.getBoundingClientRect().height ?? 0;
-      const tile = drawn > 0 ? drawn : TILE_HEIGHT;
+      const zoom = parseFloat(style.getPropertyValue('--tile-zoom'));
+      const tile = drawn > 0 ? drawn : zoom > 0 ? KIT_TILE_SIZE * zoom : TILE_HEIGHT;
       const rows = Math.max(MIN_POOL_ROWS, Math.floor((room + gap) / (tile + gap)));
       this.pageSize.set(columns * rows);
     };
@@ -894,12 +1052,13 @@ export class EconomyInventoryComponent {
     return canEquipIn(item, target.row) ? freeSlotFrom(this.layout(), target) : null;
   }
 
-  private equipInto(itemId: string, slot: BagSlot): void {
+  /** Puts a free unit of the item in the slot; `false` when there is none to place. */
+  private equipInto(itemId: string, slot: BagSlot): boolean {
     const entry = this.stock().get(itemId);
     const unit = entry?.free[0];
-    if (!entry || !unit) return;
+    if (!entry || !unit) return false;
     const next = placeUnit(this.layout(), unit, entry.item, slot);
-    if (!next) return;
+    if (!next) return false;
     if (entry.free.length === 1 && this.isPicked({ from: 'pool', itemId })) {
       this.picked.set({ from: 'slot', instanceId: unit });
     }
@@ -910,6 +1069,7 @@ export class EconomyInventoryComponent {
     }
     this.stashMove.set({ direction: 'in' });
     this.commit(next);
+    return true;
   }
 
   /** Every change of the backpack goes through here, so an old notice never stays behind. */

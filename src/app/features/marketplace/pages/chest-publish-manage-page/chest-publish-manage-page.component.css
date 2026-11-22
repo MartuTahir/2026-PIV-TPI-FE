@@ -22,3 +22,8 @@
   color: var(--text-muted);
   font-size: var(--fs-small);
 }
+
+/* In the side panel: the panel pads its body already, so give part of it back. */
+:host(.is-embedded) {
+  margin-block: calc(-1 * var(--space-4));
+}

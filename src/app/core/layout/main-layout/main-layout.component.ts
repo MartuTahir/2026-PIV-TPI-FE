@@ -258,20 +258,25 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       }
 
       /* The breadcrumb climbs into that band, on the line of the header actions, and leaves their
-         corner free (chat, bell and avatar take about 12rem). It stays in normal flow, unpositioned,
-         so the floating kit header keeps painting over it and its buttons stay clickable.
+         corner free (chat, bell and avatar take about 12rem). The band sticks to the top with the
+         page head's background and runs the whole width, so the page never shows through the
+         transparent kit header while it scrolls; the kit header (z-index 50) still paints over it
+         and its buttons stay clickable.
          TODO(ui-kit#499): read the header height and a header-line slot from the kit. */
       .shell:not(
           :has([data-shell-mode='fullbleed'], [data-shell-fullbleed], [data-editor-viewport])
         )
         .shell-body
         > app-shell-crumbs {
+        position: sticky;
+        top: 0;
+        z-index: 21;
         margin-top: calc(-1 * var(--shell-header-height));
-        margin-right: 12rem;
+        padding-right: 12rem;
         display: flex;
         align-items: center;
         min-height: var(--shell-header-height);
-        background: none;
+        background: var(--bg-surface);
       }
 
       /* Routed inspectors opt in to a reserved column without blocking the shell. */
@@ -374,6 +379,14 @@ const HELP_ITEM: NavItem = { path: '/help', labelKey: 'helpCenter.title', icon: 
       .content:has(app-challenge-create-page) > app-challenge-create-page {
         flex: 1;
         min-height: 0;
+      }
+
+      /* The review of an attempt and its evidence (process, panels side by side, the chart of the code)
+         read better wider than the reading width: most of the screen, never narrower than the usual
+         width. The whole review takes it, so the width does not jump when the telemetry opens. */
+      .content:has(app-practical-review-page),
+      .content:has(app-evidence-panel-page) {
+        max-width: max(1600px, 92%);
       }
 
       /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its

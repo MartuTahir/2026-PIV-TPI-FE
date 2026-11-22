@@ -401,4 +401,75 @@ describe('ResourceWizardHostComponent', () => {
       message: 'El nombre tiene que tener entre 2 y 80 caracteres.',
     });
   });
+
+  it('lets the teacher pick prerequisites from earlier units when adding a resource to a subsection', () => {
+    const sub3: Section = {
+      id: 'sub-3',
+      name: 'sub seccion 3',
+      xpThreshold: 0,
+      order: 2,
+      parentSectionId: UNIT_ID,
+      activities: [],
+    };
+    const sub1: Section = {
+      id: 'sub-1',
+      name: 'sub seccion 1',
+      xpThreshold: 0,
+      order: 1,
+      parentSectionId: UNIT_ID,
+      activities: [node('c')],
+    };
+    const rootWithSubs: Section = {
+      ...unit,
+      subsections: [sub1, sub3],
+    };
+    const sections = [rootWithSubs];
+    const store = TestBed.inject(RoadmapStore) as unknown as {
+      sections: ReturnType<typeof signal<Section[]>>;
+      sectionById: (id: string) => Section | undefined;
+    };
+    store.sections.set(sections);
+    store.sectionById = (id: string): Section | undefined =>
+      [rootWithSubs, sub1, sub3].find(s => s.id === id);
+
+    const fixture = TestBed.createComponent(ResourceWizardHostComponent);
+    fixture.componentRef.setInput('unitId', 'sub-3');
+    fixture.detectChanges();
+
+    const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
+      .componentInstance as ResourceWizardComponent;
+    wizard.state.pickKind('link');
+    wizard.state.patch({ title: 'Nuevo link', linkUrl: 'https://example.com/new' });
+    wizard.batch.goTo(2);
+    wizard.batch.goTo(3);
+    fixture.detectChanges();
+
+    const pickButton = fixture.debugElement
+      .queryAll(By.css('.resource-settings-row .inline-options generic-button button'))
+      .find(
+        btn =>
+          (btn.nativeElement as HTMLElement).textContent?.trim() ===
+          'resourceWizard.requirements.pick',
+      );
+    expect(pickButton).toBeDefined();
+    (pickButton!.nativeElement as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const picker = fixture.debugElement.query(By.css('.picker'));
+    expect(picker).not.toBeNull();
+    const row = fixture.debugElement.query(By.css('.resource-settings-row'));
+    expect((row.nativeElement as HTMLElement).nextElementSibling).toBe(
+      picker.nativeElement as HTMLElement,
+    );
+    const checkboxes = picker.queryAll(By.css('.picklist generic-checkbox input[type="checkbox"]'));
+    expect(checkboxes.length).toBeGreaterThan(0);
+    const enabled = checkboxes.filter(cb => !(cb.nativeElement as HTMLInputElement).disabled);
+    expect(enabled.length).toBeGreaterThan(0);
+
+    (enabled[0].nativeElement as HTMLInputElement).click();
+    fixture.detectChanges();
+
+    expect(wizard.state.requirement().kind).toBe('pick');
+    expect(wizard.state.requirement().picked.length).toBe(1);
+  });
 });

@@ -64,14 +64,18 @@ const ALERTS_COLUMN_REM = 12;
 /** Key of the table column that holds the checkbox of the present mark. */
 const PRESENT_COLUMN = 'present';
 
+/** Key of the table column that holds the checkbox of the absent mark. */
+const ABSENT_COLUMN = 'absent';
+
 /** Prefix of the table column that holds the checkbox of one complementary tag. */
 const TAG_COLUMN_PREFIX = 'tag-';
 
 /**
  * Roster of one class where the professor marks each student as present or absent, with the
- * keyboard (`KEYS`) or with checkboxes (`CHECKS`). A student whose "Presente" box is not checked is
- * absent: there is no box for it. The complementary tags (late, left early...) are extra boxes that
- * add to the mark, and each student has a note column. The table keeps only the selected row; the
+ * keyboard (`KEYS`) or with checkboxes (`CHECKS`). The "Presente" and "Ausente" boxes go together:
+ * exactly one of them is checked, absent until the professor marks the student, and checking one
+ * unchecks the other. The complementary tags (late, left early...) are extra boxes that add to
+ * either of the two, and each student has a note column. The table keeps only the selected row; the
  * marks themselves are a draft that the page owns.
  *
  * In keyboard mode the professor clicks the state of a student, which is framed to show it was
@@ -156,6 +160,16 @@ const TAG_COLUMN_PREFIX = 'tag-';
               [disabled]="readOnly() || !present()"
               [checked]="markOf(row['id']).present"
               (checkedChange)="onPresent(row['id'], $event)"
+            />
+          </span>
+        </ng-template>
+        <ng-template genericTableCell="absent" let-row>
+          <span class="cell" role="group" [attr.aria-label]="row['name']">
+            <generic-checkbox
+              [label]="absentName()"
+              [disabled]="readOnly() || !absent()"
+              [checked]="!markOf(row['id']).present"
+              (checkedChange)="onPresent(row['id'], !$event)"
             />
           </span>
         </ng-template>
@@ -410,6 +424,9 @@ export class AttendanceManualTableComponent {
   protected readonly presentName = computed(
     () => this.present()?.name ?? this.i18n.t('courses.attendance.manual.present'),
   );
+  protected readonly absentName = computed(
+    () => this.absent()?.name ?? this.i18n.t('courses.attendance.manual.absent'),
+  );
 
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     const student: GenericTableColumn = {
@@ -435,6 +452,12 @@ export class AttendanceManualTableComponent {
           {
             key: PRESENT_COLUMN,
             header: this.presentName(),
+            align: 'center' as const,
+            width: `${MARK_COLUMN_REM}rem`,
+          },
+          {
+            key: ABSENT_COLUMN,
+            header: this.absentName(),
             align: 'center' as const,
             width: `${MARK_COLUMN_REM}rem`,
           },
@@ -468,7 +491,8 @@ export class AttendanceManualTableComponent {
    */
   private readonly tagColumnWidth = computed(() => {
     const alerts = this.alertsByStudent() ? ALERTS_COLUMN_REM : 0;
-    const fixed = STUDENT_COLUMN_REM + STUDENT_NUMBER_COLUMN_REM + MARK_COLUMN_REM + alerts;
+    // Present and absent: two mark columns.
+    const fixed = STUDENT_COLUMN_REM + STUDENT_NUMBER_COLUMN_REM + 2 * MARK_COLUMN_REM + alerts;
     const share = `calc((${OTHER_COLUMNS_SHARE}cqw - ${fixed}rem) / ${Math.max(this.tags().length, 1)})`;
     return `max(${TAG_COLUMN_MIN_REM}rem, min(${TAG_COLUMN_REM}rem, ${share}))`;
   });
@@ -569,6 +593,7 @@ export class AttendanceManualTableComponent {
     }
   }
 
+  /** Present and absent are one choice: checking either box, or unchecking it, sets the other. */
   protected onPresent(studentId: string | number | boolean | null, checked: boolean): void {
     if (this.readOnly()) return;
     const id = String(studentId);

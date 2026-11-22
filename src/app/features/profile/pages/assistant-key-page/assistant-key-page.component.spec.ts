@@ -342,7 +342,7 @@ describe('AssistantKeyPageComponent', () => {
 
       save();
 
-      expect(service.save).toHaveBeenCalledWith('openai', SECRET, 'byok-v1');
+      expect(service.save).toHaveBeenCalledWith('openai', SECRET, 'byok-v1', ['c1']);
       expect(keyInput().value).toBe('');
       expect(host.textContent).toContain('sk-...7890');
     });
@@ -397,7 +397,7 @@ describe('AssistantKeyPageComponent', () => {
       button('Probar conexión').click();
       fixture.detectChanges();
 
-      expect(service.test).toHaveBeenCalledWith('openai', SECRET);
+      expect(service.test).toHaveBeenCalledWith('openai', SECRET, ['c1']);
       expect(keyInput().value).toBe('');
     });
 
@@ -408,7 +408,7 @@ describe('AssistantKeyPageComponent', () => {
       button('Probar conexión').click();
       fixture.detectChanges();
 
-      expect(service.test).toHaveBeenCalledWith('openai', undefined);
+      expect(service.test).toHaveBeenCalledWith('openai', undefined, ['c1']);
       expect(host.textContent).toContain('Conexión correcta (120 ms)');
     });
   });
@@ -447,7 +447,7 @@ describe('AssistantKeyPageComponent', () => {
       button('Probar conexión').click();
       fixture.detectChanges();
 
-      expect(service.test).toHaveBeenCalledWith('openai', undefined);
+      expect(service.test).toHaveBeenCalledWith('openai', undefined, ['c1']);
       expect(host.textContent).toContain('Tu proveedor rechazó la key. No se guardó nada.');
       expect(host.textContent).toContain('No pudimos actualizar el estado de tus keys');
       expect(host.textContent).toContain('sk-...7890');
@@ -855,7 +855,8 @@ describe('AssistantKeyPageComponent', () => {
 
       service.load.mockReturnValue(of(overview([])));
       facade.ensureLoaded();
-      expect(service.load).toHaveBeenCalledTimes(2);
+      // First read, the re-read once the courses are known, and the one of the next person.
+      expect(service.load).toHaveBeenCalledTimes(3);
       expect(facade.keys()).toEqual([]);
     });
   });
@@ -1008,7 +1009,7 @@ describe('AssistantKeyPageComponent', () => {
       button('Guardar key').click();
       fixture.detectChanges();
 
-      expect(service.save).toHaveBeenCalledWith('openai', SECRET, 'byok-v1');
+      expect(service.save).toHaveBeenCalledWith('openai', SECRET, 'byok-v1', ['c1']);
       expect(host.textContent).toContain('sk-...7890');
     });
   });
@@ -1133,7 +1134,9 @@ describe('AssistantKeyPageComponent', () => {
       button('Guardar key').click();
       fixture.detectChanges();
 
-      expect(service.save).toHaveBeenCalledWith('api-groq-com', 'gsk_1234567890abcdef', 'byok-v1');
+      expect(service.save).toHaveBeenCalledWith('api-groq-com', 'gsk_1234567890abcdef', 'byok-v1', [
+        'c1',
+      ]);
       expect(host.textContent).toContain('La key de Groq empieza con gsk_.');
     });
 
@@ -1202,6 +1205,28 @@ describe('AssistantKeyPageComponent', () => {
       expect(host.textContent).toContain(
         'Groq: el modelo del curso solo está habilitado con key de alumno en el tutor socrático',
       );
+    });
+  });
+
+  describe('the organization student keys state', () => {
+    it('tells the student when the organization turned student keys off', () => {
+      render(of({ ...overview([storedKey()]), studentKeysEnabled: false }));
+
+      expect(host.textContent).toContain('Tu organización tiene apagadas las keys de alumnos');
+      expect(host.textContent).toContain(
+        'Por ahora el asistente responde con los modelos de tu profesor o de la organización.',
+      );
+      // The rest of the page stays as it was: the stored keys and the providers are still shown.
+      expect(cardNames()).toEqual(['OpenAI', 'Google Gemini']);
+    });
+
+    it('shows no callout when the field is absent or true', () => {
+      render(of(overview([storedKey()])));
+      expect(host.textContent).not.toContain('Tu organización tiene apagadas las keys de alumnos');
+
+      fixture.destroy();
+      render(of({ ...overview([storedKey()]), studentKeysEnabled: true }));
+      expect(host.textContent).not.toContain('Tu organización tiene apagadas las keys de alumnos');
     });
   });
 });

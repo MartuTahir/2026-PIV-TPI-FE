@@ -1,11 +1,13 @@
-<div class="panel-actions">
-  <generic-button variant="primary" size="sm" (click)="create.emit()">
-    {{ 'myQuiz.bank.createQuestion' | t }}
-  </generic-button>
-  <generic-button variant="secondary" size="sm" (click)="manageCategories.emit()">
-    {{ 'myQuiz.bank.createCategory' | t }}
-  </generic-button>
-</div>
+@if (!picker()) {
+  <div class="panel-actions">
+    <generic-button variant="primary" size="sm" (click)="create.emit()">
+      {{ 'myQuiz.bank.createQuestion' | t }}
+    </generic-button>
+    <generic-button variant="secondary" size="sm" (click)="manageCategories.emit()">
+      {{ 'myQuiz.bank.createCategory' | t }}
+    </generic-button>
+  </div>
+}
 
 @if (creating() > 0) {
   <p class="creating" role="status">
