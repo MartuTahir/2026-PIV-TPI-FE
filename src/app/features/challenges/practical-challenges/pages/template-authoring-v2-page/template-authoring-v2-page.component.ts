@@ -3257,6 +3257,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return underComponents ? BACKEND_COMPONENT_ROOT : '';
   });
 
+  /**
+   * Folder a new private test goes to. A stack challenge grades its hidden tests per component, so they live under
+   * the backend component (`tests/components/api/...`): at the classic path no component receives them and the
+   * publication refuses the template (`HIDDEN_TEST_OUTSIDE_COMPONENT`).
+   */
+  readonly privateTestsDirectory = computed<string>(() => {
+    const classic = this.language().privateTests;
+    const root = this.backendRoot();
+    return root && classic.startsWith('tests/')
+      ? `tests/${root}/${classic.slice('tests/'.length)}`
+      : classic;
+  });
+
   readonly frontendKindLabel = computed<string | null>(() => {
     this.i18n.lang();
     const kind = this.frontendKind();
@@ -7608,7 +7621,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         ? this.templateKind() === 'public-test'
           ? this.language().publicTests
           : this.templateKind() === 'private-test'
-            ? this.language().privateTests
+            ? this.privateTestsDirectory()
             : this.templateKind() === 'refactoringPolicy'
               ? 'tests'
               : this.creationDirectory()

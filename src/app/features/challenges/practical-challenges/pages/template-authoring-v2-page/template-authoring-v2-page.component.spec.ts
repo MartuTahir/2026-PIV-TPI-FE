@@ -3438,6 +3438,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.backendRoot()).toBe('components/api');
     });
 
+    // A private test created at the classic path of a stack challenge reached no component and the publication
+    // refused the template with HIDDEN_TEST_OUTSIDE_COMPONENT (2026-11-22).
+    it('creates the private tests of a stack challenge under its backend component', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        stackId: 'spring-boot',
+        componentsLayout: true,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+
+      expect(page.privateTestsDirectory()).toBe(
+        'tests/components/api/src/test/java/ar/edu/utn/hidden',
+      );
+      page.beginCreation('template');
+      page.chooseTemplate('private-test');
+      page.newName.set('ExtraHiddenTest.java');
+      page.createEntry();
+
+      const paths = page.draftFiles().map(file => file.path);
+      expect(paths).toContain(
+        'tests/components/api/src/test/java/ar/edu/utn/hidden/ExtraHiddenTest.java',
+      );
+      expect(paths.some(path => path.startsWith('tests/src/'))).toBe(false);
+    });
+
+    it('keeps the classic private tests folder of a challenge without a stack', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, stackId: null });
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.privateTestsDirectory()).toBe(
+        'tests/src/test/java/ar/edu/utn/hidden',
+      );
+    });
+
     it('detects a legacy stack tree under the backend component root', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       api.challenge.hasValue = (): boolean => true;
