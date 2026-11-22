@@ -66,9 +66,9 @@ describe('ShopCardComponent', () => {
       expect(art().animated()).toBe(true);
     });
 
-    it('shows the staff catalog the still, face-on item, never a dark mid-turn frame', () => {
+    it('turns the item on the staff catalog card too, like the student shop', () => {
       render({ manage: true });
-      expect(art().animated()).toBe(false);
+      expect(art().animated()).toBe(true);
     });
   });
 

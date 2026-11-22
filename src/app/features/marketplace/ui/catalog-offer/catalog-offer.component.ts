@@ -26,6 +26,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OfferPublicationState } from '../../data-access/offer-publication';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
+import { ShopCardComponent } from '../shop-card/shop-card.component';
 import { CatalogOfferView, lackWords } from './catalog-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { ItemArtComponent } from '../item-art/item-art.component';
@@ -59,6 +60,7 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
     GenericOfferCard,
     ItemIcon3dComponent,
     MarketItemCardComponent,
+    ShopCardComponent,
     TPipe,
     ItemArtComponent,
   ],
@@ -164,9 +166,15 @@ const STATUS_MARKERS: Readonly<Record<OfferPublicationState, { readonly tone: To
       }
     </ng-template>
 
-    @if (!shop()) {
-      <!-- The professor's catalog: the kit's offer card, in cards or list, with the offer's facts and
-           the manage actions (edit, and a menu for pause/activate). -->
+    @if (!shop() && view() === 'cards') {
+      <!-- The professor's cards: the student's shop card in manage mode, so both stores share one
+           design; it adds the status chip and sales, and projects the manage actions. -->
+      <app-shop-card [manage]="true" [shop]="manageShop()">
+        <div actions class="manage-actions"><ng-container [ngTemplateOutlet]="actions" /></div>
+      </app-shop-card>
+    } @else if (!shop()) {
+      <!-- The professor's list: the kit's offer row, with the offer's facts and the manage actions
+           (edit, and a menu for pause/activate). -->
       <generic-offer-card
         [view]="view()"
         [name]="offer().name"
@@ -384,6 +392,14 @@ export class CatalogOfferComponent {
     this.i18n.lang();
     return lackWords(this.i18n, this.lack());
   });
+
+  /** The offer as the shop card takes it: the professor buys nothing, so nothing blocks it. */
+  protected readonly manageShop = computed(() => ({
+    view: this.offer(),
+    lack: 0,
+    soldOut: false,
+    unavailable: false,
+  }));
 
   protected readonly canToggle = computed(() => this.offer().state !== 'EXPIRED');
 
