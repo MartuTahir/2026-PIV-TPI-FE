@@ -16,6 +16,7 @@ import {
 
 import { BehaviorSubject, NEVER, Observable, Subject, of, tap, throwError } from 'rxjs';
 import { expect, it as vitestIt, vi, type MockInstance } from 'vitest';
+import { type RiskyPathMatch } from '../../data-access/risky-paths';
 
 import { I18nPort } from '../../../../../core/i18n';
 import {
@@ -860,7 +861,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const group = host.querySelector<HTMLElement>('[data-testid="action-group-save"]')!;
       const exit = group.querySelector<HTMLElement>('[data-testid="exit-without-saving"]')!;
       const clone = group.querySelector<HTMLElement>('[data-testid="open-git-local-clone"]')!;
-      const save = group.querySelector<HTMLElement>('generic-popover, button.save-button')!;
+      const save = group.querySelector<HTMLElement>('button.save-button')!;
 
       expect(clone.textContent?.trim()).toBe('Clonar');
       expect(exit.compareDocumentPosition(clone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1435,6 +1436,122 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.useRepositoryConfirmOpen()).toBe(false);
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'updated remotely' }]);
     expect(page.conflictPaths()).toEqual([]);
+  });
+
+  describe('risky files', () => {
+    const COMPOSITION_FILE = '.tpi/composition.json';
+    const CRITICAL_RULE = 'Critical rule text.';
+    const CAUTION_FILE = 'Dockerfile';
+    const open = (): TemplateAuthoringV2PageComponent => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: COMPOSITION_FILE, content: '{}' },
+        { path: CAUTION_FILE, content: 'FROM node' },
+      ]);
+      const page = fixture.componentInstance;
+      page.openPaths.set(['Main.java']);
+      page.selectedPath.set('Main.java');
+      // The rules live in risky-paths; the page only reacts to the matches it gets.
+      vi.spyOn(page, 'pathRisks').mockReturnValue(
+        new Map<string, RiskyPathMatch>([
+          [
+            COMPOSITION_FILE,
+            { ruleId: 'compositionJson', level: 'critical', messageKey: 'x.critical' },
+          ],
+          [CAUTION_FILE, { ruleId: 'docker', level: 'caution', messageKey: 'x.caution' }],
+        ]),
+      );
+      const i18n = TestBed.inject(I18nPort);
+      const translate = i18n.t.bind(i18n);
+      vi.spyOn(i18n, 't').mockImplementation((key, params) =>
+        key === 'x.critical' ? CRITICAL_RULE : translate(key, params),
+      );
+      fixture.detectChanges();
+      return page;
+    };
+    const modalButton = (text: string): HTMLButtonElement | undefined =>
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          'generic-confirm-modal button',
+        ),
+      ).find(candidate => candidate.textContent?.includes(text));
+
+    it('asks for confirmation before opening a critical file and keeps the selection on cancel', () => {
+      const page = open();
+
+      page.onTreeSelection(COMPOSITION_FILE);
+      fixture.detectChanges();
+
+      expect(page.riskOpenPending()?.path).toBe(COMPOSITION_FILE);
+      // A general warning: what the file configures, never the field names of its rule.
+      const modal = (fixture.nativeElement as HTMLElement).querySelector('generic-confirm-modal');
+      expect(modal?.textContent).toContain('Configuración del stack');
+      expect(modal?.textContent).toContain('dejar el ejercicio inutilizable');
+      expect(modal?.textContent).not.toContain(CRITICAL_RULE);
+      expect(page.openPaths()).toEqual(['Main.java']);
+
+      modalButton('Cancelar')!.click();
+      fixture.detectChanges();
+
+      expect(page.riskOpenPending()).toBeNull();
+      expect(page.selectedPath()).toBe('Main.java');
+    });
+
+    it('opens the critical file after the user confirms', () => {
+      const page = open();
+
+      page.onTreeSelection(COMPOSITION_FILE);
+      fixture.detectChanges();
+      modalButton('Abrir igual')!.click();
+      fixture.detectChanges();
+
+      expect(page.riskOpenPending()).toBeNull();
+      expect(page.selectedPath()).toBe(COMPOSITION_FILE);
+    });
+
+    it('opens a caution file without a modal or a banner', () => {
+      const page = open();
+
+      page.onTreeSelection(CAUTION_FILE);
+      fixture.detectChanges();
+
+      expect(page.riskOpenPending()).toBeNull();
+      expect(page.selectedPath()).toBe(CAUTION_FILE);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="risk-banner"]'),
+      ).toBeNull();
+    });
+
+    it('does not ask for or flag other files', () => {
+      const page = open();
+
+      page.onTreeSelection('Main.java');
+      fixture.detectChanges();
+
+      expect(page.riskOpenPending()).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="risk-banner"]'),
+      ).toBeNull();
+    });
+
+    it('asks before renaming a protected file and aborts on cancel', () => {
+      const page = open();
+      page.beginRename({ path: COMPOSITION_FILE, isFolder: false });
+      page.newName.set('other.json');
+
+      page.renameEntry();
+      fixture.detectChanges();
+
+      expect(page.riskMovePending()).toBe(CRITICAL_RULE);
+      expect(page.draftFiles().some(file => file.path === COMPOSITION_FILE)).toBe(true);
+
+      modalButton('Cancelar')!.click();
+      fixture.detectChanges();
+
+      expect(page.riskMovePending()).toBeNull();
+      expect(page.draftFiles().some(file => file.path === COMPOSITION_FILE)).toBe(true);
+    });
   });
 
   it('keeps the workspace panes visible in the empty integration-invalid state', () => {
@@ -2231,7 +2348,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
   describe('commit message before a file save', () => {
     const popoverPanel = (): HTMLElement | null =>
-      document.body.querySelector<HTMLElement>('.tpi-popover-panel[role="dialog"]');
+      document.body
+        .querySelector<HTMLElement>('.save-prompt')
+        ?.closest<HTMLElement>('generic-modal') ?? null;
     const commitField = (): HTMLTextAreaElement | null =>
       popoverPanel()?.querySelector<HTMLTextAreaElement>('generic-textarea textarea') ?? null;
     const popoverButton = (label: string): HTMLButtonElement | undefined =>
@@ -2239,9 +2358,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
         button => button.textContent?.trim() === label,
       );
     const saveTrigger = (): HTMLButtonElement | null =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-        '.action-group-save generic-popover > button',
-      ) ??
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '.action-group-save button.save-button',
       );
@@ -6052,7 +6168,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       save.click();
       fixture.detectChanges();
       expect(api.syncTemplate).not.toHaveBeenCalled();
-      expect(document.body.querySelector('.tpi-popover-panel')).toBeNull();
+      expect(document.body.querySelector('generic-modal .save-prompt')).toBeNull();
     } finally {
       autoGradingCanSaveSignal.set(true);
       autoGradingSaveReasonSignal.set(null);
@@ -6159,9 +6275,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.canSave()).toBe(true);
       expect(host.querySelector('[data-testid="save-disabled-reason"]')).toBeNull();
-      const save = host.querySelector<HTMLButtonElement>(
-        '.action-group-save generic-popover > button',
-      )!;
+      const save = host.querySelector<HTMLButtonElement>('.action-group-save button.save-button')!;
       save.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
       fixture.detectChanges();
       expect(tooltipOf(save)).toBeNull();
@@ -7994,58 +8108,32 @@ describe('TemplateAuthoringV2PageComponent', () => {
       }
     });
 
-    describe('reason note when the sample cannot be loaded', () => {
-      const reasonNote = (): string | null =>
-        (fixture.nativeElement as HTMLElement)
-          .querySelector('[data-testid="sample-unavailable-reason"]')
-          ?.textContent?.replace(/\s+/g, ' ')
-          .trim() ?? null;
-
-      it('is absent while the sample can be loaded', () => {
+    it('keeps the sample unavailable and disabled without a reason note', () => {
+      challenge.language = 'JAVASCRIPT';
+      try {
         fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-
-        expect(fixture.componentInstance.sampleUnavailableReasonKey()).toBeNull();
-        expect(reasonNote()).toBeNull();
-      });
-
-      it('says the sample only exists for Java when the language is another one', () => {
-        challenge.language = 'JAVASCRIPT';
-        try {
-          fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-          render([{ path: 'src/index.js', content: 'export const answer = 42;' }]);
-
-          expect(sampleButton()).toBeNull();
-          expect(reasonNote()).toBe(
-            'El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#; en corrección de errores, también para JavaScript: este desafío usa otro lenguaje o tipo.',
-          );
-        } finally {
-          challenge.language = 'JAVA';
-        }
-      });
-
-      it('says why over a composed project', () => {
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'components/api/pom.xml', content: '<project/>' }]);
+        render([{ path: 'src/index.js', content: 'export const answer = 42;' }]);
 
         expect(sampleButton()).toBeNull();
-        expect(fixture.componentInstance.sampleUnavailableReasonKey()).toBe(
-          'practicalAuthoringV2.loadSample.unavailableComposed',
-        );
-        expect(reasonNote()).toContain('proyecto compuesto');
-      });
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelector(
+            '[data-testid="sample-unavailable-reason"]',
+          ),
+        ).toBeNull();
+      } finally {
+        challenge.language = 'JAVA';
+      }
+    });
 
-      it('asks to wait while the repository template is being prepared', () => {
-        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
-        render([{ path: 'Main.java', content: 'class Main {}' }]);
-        const component = fixture.componentInstance;
-        component.provisioning.markProvisioning('challenge-1');
-        fixture.detectChanges();
+    it('disables the sample button while the repository template is being prepared', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+      const component = fixture.componentInstance;
+      component.provisioning.markProvisioning('challenge-1');
+      fixture.detectChanges();
 
-        expect(sampleButton()?.disabled).toBe(true);
-        expect(reasonNote()).toContain('Esperá a que termine de prepararse la plantilla');
-        component.provisioning.stop();
-      });
+      expect(sampleButton()?.disabled).toBe(true);
+      component.provisioning.stop();
     });
 
     it('is rendered whenever the editor has files and still asks before overwriting them', () => {
@@ -8355,9 +8443,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
           const component = fixture.componentInstance;
 
           expect(component.sampleAvailable()).toBe(false);
-          expect(component.sampleUnavailableReasonKey()).toBe(
-            'practicalAuthoringV2.loadSample.unavailableNotJava',
-          );
           await component.loadSample();
           expect(paths(component.draftFiles())).toEqual(['src/index.ts']);
         });
@@ -8613,11 +8698,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
       const before = paths(component.draftFiles());
 
       expect(component.sampleAvailable()).toBe(false);
-      expect(
-        (fixture.nativeElement as HTMLElement)
-          .querySelector('[data-testid="sample-unavailable-reason"]')
-          ?.textContent?.trim(),
-      ).toContain('la evaluación no selecciona al backend');
       component.requestSampleLoad();
       await component.loadSample();
 
@@ -9207,7 +9287,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
           const readme = TestBed.inject(I18nPort).t(JAVASCRIPT_README);
 
           expect(component.sampleAvailable()).toBe(true);
-          expect(component.sampleUnavailableReasonKey()).toBeNull();
           await component.loadSample();
 
           const loaded = paths(component.draftFiles());
