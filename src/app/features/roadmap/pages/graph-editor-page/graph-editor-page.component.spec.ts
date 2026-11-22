@@ -121,7 +121,10 @@ interface Mounted {
   sectionsSignal: ReturnType<typeof signal<Section[]>>;
 }
 
-function mount(query: Record<string, string> = { node: 'E' }): Mounted {
+function mount(
+  query: Record<string, string> = { node: 'E' },
+  initialContents: CourseContent[] = [],
+): Mounted {
   const { sections, connections, relations } = fixture();
   const roadmap: Roadmap = {
     courseCohortId: 'course-1',
@@ -140,6 +143,7 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
   const updateRelation = vi.fn();
   const removeRelation = vi.fn();
   const sectionsSignal = signal(sections);
+  const contentsSignal = signal(initialContents);
   const roadmapStatus = signal<'ready' | 'missing' | 'error'>('ready');
   const listReload = vi.fn();
   const createRoadmap = vi.fn(() => of({}));
@@ -150,6 +154,19 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
       provideRouter([]),
       provideHttpClient(),
       provideSpanishI18n(),
+      {
+        provide: CourseContentService,
+        useValue: {
+          listContents: () => ({
+            hasValue: () => true,
+            value: contentsSignal,
+            error: signal(null),
+            isLoading: signal(false),
+            reload: vi.fn(),
+          }),
+          getContent: vi.fn((id: string) => of(contentsSignal().find(item => item.id === id))),
+        },
+      },
       {
         provide: CourseRoadmapsService,
         useValue: {
@@ -184,12 +201,24 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
       {
         provide: CohortContextFacade,
         useValue: {
-          cohort: signal({ id: 'course-1' }),
+          cohort: signal({ id: 'course-1', courseBaseName: 'Programación IV' }),
           canWrite: signal(true),
           loadCohort: vi.fn(),
         },
       },
-      { provide: SectionsService, useValue: { createSection } },
+      {
+        provide: SectionsService,
+        useValue: {
+          createSection,
+          getSectionById: () => ({
+            hasValue: () => false,
+            value: signal(undefined),
+            isLoading: signal(false),
+            error: signal(null),
+            reload: vi.fn(),
+          }),
+        },
+      },
       { provide: PermissionsService, useValue: { can: (): boolean => false } },
       {
         provide: ActivatedRoute,
@@ -213,6 +242,8 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           availableGroups: signal([]),
           addZone: vi.fn(),
           addSection: vi.fn(),
+          editSection: vi.fn(),
+          updateSectionVisibility: vi.fn(),
           syncSections: vi.fn(),
           ensureOpen: vi.fn(),
           filterByGroup: vi.fn(),
@@ -385,8 +416,8 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
       {
         queryParams: {
           nodeUnitId: 'u1',
-          roadmapId: 'primary',
-          group: undefined,
+          roadmapId: null,
+          group: 'group-1',
           prerequisiteId: undefined,
           prerequisiteKind: undefined,
           returnUrl: router.url,
@@ -407,7 +438,7 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
         queryParams: {
           nodeUnitId: 'u1',
           roadmapId: 'secondary',
-          group: undefined,
+          group: 'group-1',
           prerequisiteId: undefined,
           prerequisiteKind: undefined,
           returnUrl: ownRouter.url,
@@ -847,18 +878,18 @@ describe('GraphEditorPageComponent roadmap context', () => {
     expect(options?.queryParams?.['nodeUnitId']).toBe('u1');
   });
 
-  it('sends creation and prerequisite context to the challenge page', () => {
+  it('sends creation and prerequisite context to the challenge page without type', () => {
     const { page } = mount({});
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     page.openCreation({ sectionId: 'u2', prerequisiteId: 'A', prerequisiteKind: 'node' });
-    page.onCreateChosen({ kind: 'practical-challenge', sectionId: 'u2' });
+    page.onCreateChosen({ kind: 'challenge', sectionId: 'u2' });
     const [commands, options] = navigate.mock.calls[0];
     expect(commands.slice(-2)).toEqual(['challenge', 'new']);
     expect(options?.queryParams?.['nodeUnitId']).toBe('u2');
     expect(options?.queryParams?.['prerequisiteId']).toBe('A');
     expect(options?.queryParams?.['prerequisiteKind']).toBe('node');
-    expect(options?.queryParams?.['type']).toBe('PRACTICAL');
+    expect(options?.queryParams).not.toHaveProperty('type');
     expect(options?.queryParams?.['returnUrl']).toBe(router.url);
   });
 
@@ -993,7 +1024,6 @@ describe('GraphEditorPageComponent creation entry points', () => {
       {
         queryParams: {
           returnUrl: router.url,
-          roadmapId: 'primary',
         },
       },
     );
@@ -1037,7 +1067,6 @@ describe('GraphEditorPageComponent creation entry points', () => {
         queryParams: {
           returnUrl: router.url,
           nodeUnitId: 'u1',
-          roadmapId: 'primary',
         },
       },
     );
@@ -1062,7 +1091,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
   });
 
   it('opens ResourceWizard in edit mode for file/link/video/text nodes and keeps navigateNodeEdit for repos and challenges', () => {
-    const contents = signal<CourseContent[]>([
+    const initialContents: CourseContent[] = [
       {
         id: 'content-pdf',
         courseCohortId: 'course-1',
@@ -1089,19 +1118,8 @@ describe('GraphEditorPageComponent creation entry points', () => {
         status: 'READY',
         createdDatetime: '2026-01-01T00:00:00Z',
       },
-    ]);
-    TestBed.overrideProvider(CourseContentService, {
-      useValue: {
-        listContents: () => ({
-          value: contents,
-          error: signal(null),
-          isLoading: signal(false),
-          reload: vi.fn(),
-        }),
-        getContent: vi.fn((id: string) => of(contents().find(c => c.id === id))),
-      },
-    });
-    const { page, sectionsSignal } = mount({});
+    ];
+    const { page, sectionsSignal } = mount({}, initialContents);
     sectionsSignal.update(sections =>
       sections.map(section =>
         section.id === 'u1'
@@ -1202,8 +1220,8 @@ describe('GraphEditorPageComponent creation entry points', () => {
       {
         queryParams: {
           nodeUnitId: 'u1',
-          roadmapId: 'primary',
-          group: undefined,
+          roadmapId: null,
+          group: 'group-1',
           prerequisiteId: 'A',
           prerequisiteKind: 'node',
           returnUrl: router.url,
@@ -1225,7 +1243,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
 
     expect((view.nativeElement as HTMLElement).querySelector('app-section-form-modal')).toBeNull();
     expect(navigate).toHaveBeenCalledWith(['/courses', 'course-1', 'general', 'section', 'new'], {
-      queryParams: { returnUrl: router.url },
+      queryParams: { returnUrl: router.url, group: 'group-1' },
     });
   });
 
@@ -1239,7 +1257,36 @@ describe('GraphEditorPageComponent creation entry points', () => {
     view.detectChanges();
 
     expect(navigate).toHaveBeenCalledWith(['/courses', 'course-1', 'general', 'section', 'new'], {
-      queryParams: { returnUrl: router.url, roadmapId: 'secondary' },
+      queryParams: { returnUrl: router.url, roadmapId: 'secondary', group: 'group-1' },
     });
+  });
+
+  it('passes returnUrl with active group and roadmap to every screen opened from the graph', () => {
+    const { page, sectionsSignal } = mount({ group: 'group-1' });
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1' ? { ...section, courseSectionId: 'sec-1' } : section,
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const graphUrl = '/roadmap/teacher/course/course-1/map?group=group-1&roadmap=primary';
+    vi.spyOn(router, 'url', 'get').mockReturnValue(graphUrl);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    page.openNewSection();
+    page.sectionAction({ id: 'u1', action: 'add' });
+    page.sectionAction({ id: 'u1', action: 'rename' });
+    page.sectionAction({ id: 'u1', action: 'rule' });
+    page.openCreation({ sectionId: 'u1' });
+    page.onCreateChosen({ kind: 'repository', sectionId: 'u1' });
+    page.openCreation({ sectionId: 'u1' });
+    page.onCreateChosen({ kind: 'challenge', sectionId: 'u1' });
+    page.nodeAction({ id: 'B', action: 'edit' });
+    page.nodeAction({ id: 'B', action: 'rule' });
+
+    expect(navigate).toHaveBeenCalledTimes(8);
+    for (const [, extras] of navigate.mock.calls) {
+      expect(extras?.queryParams?.['returnUrl']).toBe(graphUrl);
+    }
   });
 });
