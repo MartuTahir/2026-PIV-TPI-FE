@@ -190,13 +190,14 @@ describe('BackofficeShellComponent', () => {
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });
 
-    it('keeps one Calibración tab in the AI group, like the teacher, without AI usage', async () => {
+    it('keeps one Calibración tab in the AI group, plus the evaluator base guide, without AI usage', async () => {
       const { host } = await renderAt('/admin/llm/providers', [allowing('all')]);
 
       expect(tabButtons(host).map(tabName)).toEqual([
-        'Proveedores LLM',
-        'Modelos LLM',
+        'Proveedores',
+        'Funciones',
         'Calibración',
+        'Guía base del evaluador',
         'Keys de alumnos',
       ]);
     });
@@ -503,11 +504,6 @@ describe('BackofficeShellComponent', () => {
       expect(matchScreen('/admin/parameters/%E0%A4%A/history', segments)).toBe('%E0%A4%A');
       expect(matchScreen('/admin/parameters/PAR%2D01/history', segments)).toBe('PAR-01');
       expect(matchScreen('/admin/alerts', segments)).toBeNull();
-    });
-
-    it('keeps the calibration section as the parent of its new test cases', async () => {
-      const { shell } = await openAt('/admin/llm/golden-set/new-cases');
-      expect(trail(shell)).toBe('IA / Calibración / Casos de prueba nuevos');
     });
 
     it('names an old test cases link by its calibration section, the screen was removed', async () => {

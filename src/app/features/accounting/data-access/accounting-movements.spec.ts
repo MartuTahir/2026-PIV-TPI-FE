@@ -1023,6 +1023,42 @@ describe('one row per transaction', () => {
     expect(chest[0].title).toBe('Cofre de la tienda - Escudo');
   });
 
+  it("names a purchase of AI credits after its pack: only the coins, the credits are LLM's", () => {
+    const coins = toWalletMovements(
+      [
+        purchaseDebit('c1', 'O-1', '2026-10-10T10:00:00Z'),
+        purchaseDebit('c2', 'o-2', '2026-10-10T09:00:00Z'),
+        purchaseDebit('c3', 'o-3', '2026-10-10T08:00:00Z'),
+      ],
+      [],
+      translateEs,
+    );
+    const rows = joinWalletTransactions(
+      coins,
+      translateEs,
+      new Set(),
+      new Map([
+        ['o-1', 'Paquete 5.000 créditos'],
+        ['o-2', null],
+      ]),
+    );
+    expect(rows.map(row => [row.title, row.resource, row.amount])).toEqual([
+      ['Compra de créditos de IA - Paquete 5.000 créditos', 'coins', expect.any(Number)],
+      ['Compra de créditos de IA', 'coins', expect.any(Number)],
+      ['Compra en la tienda', 'coins', expect.any(Number)],
+    ]);
+  });
+
+  it('keeps a chest a chest even when Mercado lists its order as AI credits', () => {
+    const [row] = joinWalletTransactions(
+      toWalletMovements([purchaseDebit('c1', 'o-1', '2026-10-10T10:00:00Z')], [], translateEs),
+      translateEs,
+      new Set(['o-1']),
+      new Map([['o-1', 'Paquete']]),
+    );
+    expect(row.title).toBe('Cofre de la tienda');
+  });
+
   it('leaves the prize of the map chest on its own: it is no Mercado order', () => {
     const prize: BackendCoinsMovement = {
       ...coin('c2', 30, '2026-10-10T10:00:05Z', null, 'CHEST_REWARD_CREDIT'),

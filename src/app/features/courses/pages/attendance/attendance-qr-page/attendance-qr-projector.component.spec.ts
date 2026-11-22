@@ -76,19 +76,38 @@ describe('AttendanceQrProjectorComponent', () => {
     expect(url.pathname).not.toContain('tok');
     expect(url.hash).toContain('t=tok%201');
   });
-  it('hides the expired QR while renewal fails and recovers after the connection returns', async () => {
+  it('keeps the previous code on screen until the next one arrives, so it never goes blank', async () => {
+    const next = new Subject<{ token: string; expiresInSeconds: number }>();
+    qrToken.mockReturnValueOnce(of({ token: 'first', expiresInSeconds: 1 })).mockReturnValue(next);
+    create('/o/utn/x', 'utn');
+    await vi.advanceTimersByTimeAsync(1100);
+    fixture.detectChanges();
+    expect(qrValue()).toContain('t=first');
+
+    next.next({ token: 'second', expiresInSeconds: 5 });
+    fixture.detectChanges();
+    expect(qrValue()).toContain('t=second');
+  });
+
+  it('hides the code once the backend would refuse it and recovers after the connection returns', async () => {
     qrToken
       .mockReturnValueOnce(of({ token: 'first', expiresInSeconds: 1 }))
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
       .mockReturnValue(of({ token: 'renewed', expiresInSeconds: 30 }));
     create('/o/utn/x', 'utn');
-    await vi.advanceTimersByTimeAsync(1100);
+    // The previous window is still accepted: the code stays while the first retry waits.
+    await vi.advanceTimersByTimeAsync(2000);
+    fixture.detectChanges();
+    expect(qrValue()).toContain('t=first');
+    // Past it, the backend would refuse the code, so the screen says so instead.
+    await vi.advanceTimersByTimeAsync(2100);
     fixture.detectChanges();
     expect(fixture.debugElement.query(By.directive(GenericQrCode))).toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'El QR no está disponible',
     );
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(1000);
     fixture.detectChanges();
     expect(qrValue()).toContain('t=renewed');
   });
@@ -99,9 +118,9 @@ describe('AttendanceQrProjectorComponent', () => {
     await vi.advanceTimersByTimeAsync(10000);
     fixture.detectChanges();
     expect(qrToken).toHaveBeenCalledTimes(4);
-    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      'button',
-    )!;
+    const button = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ].find(candidate => candidate.textContent?.trim() === 'Reintentar')!;
     expect(button.disabled).toBe(false);
     qrToken.mockReturnValue(of({ token: 'recovered', expiresInSeconds: 30 }));
     button.click();

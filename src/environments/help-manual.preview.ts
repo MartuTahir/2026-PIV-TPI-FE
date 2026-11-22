@@ -2,6 +2,8 @@ export const environment = {
   production: false,
   godMode: true,
   apiUrl: '/api',
+  // Professor MCP server address shown by the agent access tutorial; the app never calls it.
+  agentMcpServerUrl: 'https://aulaquest-mcp.marketplace-utn.tech/mcp',
   // Local preview ONLY (`npm run dev:help-mock`): environment.ts with the manual-driven Help Center on,
   // served by `npm run mock:auth`.
   helpFromManual: true,

@@ -127,3 +127,18 @@
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
+
+.limits-row {
+  justify-content: space-between;
+}
+
+.limits-state {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--fs-small);
+}
+
+.state-missing {
+  font-weight: 600;
+}

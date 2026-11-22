@@ -126,6 +126,17 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LlmModelsPageComponent,
           ),
       },
+      // Base guide of the evaluator (ADMIN-only; llm-service /api/llm/evaluator-base-guide/**): the
+      // text every evaluator of the organization starts from, with its history and restores.
+      {
+        path: 'llm/base-guide',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
+        loadComponent: () =>
+          import('./slices/10-llm-models/pages/evaluator-base-guide-page/evaluator-base-guide-page.component').then(
+            m => m.EvaluatorBaseGuidePageComponent,
+          ),
+      },
       // 10-llm-models: the organization's switch, providers and catalog of student keys.
       {
         path: 'llm/student-keys',
@@ -159,6 +170,41 @@ export const ADMIN_ROUTES: Routes = [
             m => m.LaunchCalibrationPageComponent,
           ),
       },
+      // The teacher's review, follow-up and history over the platform: `scope: 'platform'` reaches
+      // the pages as an input and the scope above gives them the institutional data. The bundle
+      // leaves the template and the golden set as drafts, so the review is of that pair.
+      {
+        path: 'llm/golden-set/review/:rubricId',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformCalibrationScope()],
+        data: { scope: 'platform' },
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-review-page/calibration-review-page.component').then(
+            m => m.CalibrationReviewPageComponent,
+          ),
+      },
+      {
+        path: 'llm/golden-set/history',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        providers: [platformCalibrationScope()],
+        data: { scope: 'platform' },
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-history-page/calibration-history-page.component').then(
+            m => m.CalibrationHistoryPageComponent,
+          ),
+      },
+      {
+        path: 'llm/golden-set/runs/:runId',
+        canMatch: [permissionGuard('viewAiCalibration')],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformCalibrationScope()],
+        data: { scope: 'platform' },
+        loadComponent: () =>
+          import('../course-calibration/pages/calibration-run-page/calibration-run-page.component').then(
+            m => m.CalibrationRunPageComponent,
+          ),
+      },
       // The teacher's creation flow and new test cases, over the platform authoring (llm-service
       // P8): the rubric is the institutional template that every course is offered.
       {
@@ -173,18 +219,6 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
             m => m.AuthoringFlowPageComponent,
-          ),
-      },
-      {
-        path: 'llm/golden-set/new-cases',
-        canMatch: [
-          permissionGuard('authorInstitutionalRubric'),
-          permissionGuard('startInstitutionalCalibration'),
-        ],
-        providers: [platformAuthoringScope()],
-        loadComponent: () =>
-          import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
-            m => m.NewCasesPageComponent,
           ),
       },
       { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },

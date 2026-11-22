@@ -7,7 +7,7 @@ import {
   inject,
   input,
   output,
-  linkedSignal,
+  signal,
 } from '@angular/core';
 
 import {
@@ -99,7 +99,9 @@ export interface PrerequisiteRow {
             [class.subsection-row]="row.depth > 0"
             [class.nested]="row.depth > 0"
             [class.picked]="isPicked(row.id)"
+            [class.blocked]="row.blocked || row.self"
             [style.--row-depth]="row.depth"
+            [attr.data-depth]="row.depth"
             [attr.data-prerequisite-id]="row.id"
             [attr.id]="rowId(row.id)"
           >
@@ -153,7 +155,12 @@ export interface PrerequisiteRow {
             @if (!cards() && !isOpen(row.id) && row.childIds.length > 0) {
               <!-- How much a fold hides, so a closed section never looks empty. -->
               <generic-badge size="sm" class="row-count">
-                {{ 'requirementsPicker.tree.collapsedCount' | t: { n: row.childIds.length } }}
+                {{
+                  (row.childIds.length === 1
+                    ? 'requirementsPicker.tree.collapsedCountOne'
+                    : 'requirementsPicker.tree.collapsedCount'
+                  ) | t: { n: row.childIds.length }
+                }}
               </generic-badge>
             }
           </div>
@@ -167,7 +174,9 @@ export interface PrerequisiteRow {
               class="row node-row"
               [class.nested]="row.depth > 0"
               [class.picked]="isPicked(row.id)"
+              [class.blocked]="row.blocked || row.self"
               [style.--row-depth]="row.depth"
+              [attr.data-depth]="row.depth"
               data-prerequisite-row
               [attr.data-prerequisite-id]="row.id"
               [attr.id]="rowId(row.id)"
@@ -184,7 +193,9 @@ export interface PrerequisiteRow {
               class="row static"
               [class.nested]="row.depth > 0"
               [class.picked]="isPicked(row.id)"
+              [class.blocked]="row.blocked || row.self"
               [style.--row-depth]="row.depth"
+              [attr.data-depth]="row.depth"
               [attr.id]="rowId(row.id)"
             >
               <ng-container *ngTemplateOutlet="rowBody; context: { $implicit: row }" />
@@ -230,33 +241,43 @@ export interface PrerequisiteRow {
           }
         </span>
       } @else {
-        @if (isPicked(row.id)) {
-          <!-- The place in the rule and a tick: the pick is never colour only. -->
-          <span class="order" aria-hidden="true">{{ orderOf(row.id) }}</span>
-          <generic-icon name="check" [size]="14" />
-        }
-        <span class="row-name">{{ row.name }}</span>
-        @if (row.kind === 'section') {
-          <span class="row-tag">
-            {{
-              (row.depth === 0
-                ? 'requirementsPicker.tree.unitTag'
-                : 'requirementsPicker.tree.subsectionTag'
-              ) | t
-            }}
+        <span class="row-text">
+          <span class="row-head">
+            @if (isPicked(row.id)) {
+              <!-- The place in the rule and a tick: the pick is never colour only. -->
+              <span class="order" aria-hidden="true">{{ orderOf(row.id) }}</span>
+              <generic-icon name="check" [size]="14" />
+            }
+            <span class="row-name">{{ row.name }}</span>
+            @if (row.kind === 'section') {
+              <generic-badge size="sm" tone="neutral" class="row-tag">
+                {{
+                  (row.depth === 0
+                    ? 'requirementsPicker.tree.unitTag'
+                    : 'requirementsPicker.tree.subsectionTag'
+                  ) | t
+                }}
+              </generic-badge>
+              @if (row.inside > 0) {
+                <generic-badge size="sm" tone="gold">
+                  {{ 'requirementsPicker.tree.unitPicked' | t: { n: row.inside } }}
+                </generic-badge>
+              }
+            }
           </span>
-          @if (row.path) {
-            <span class="row-note">{{ row.path }}</span>
+          @if (row.kind === 'section' && row.path) {
+            <span class="row-note row-path">
+              <generic-icon name="folder" [size]="12" />
+              <span>{{ row.path }}</span>
+            </span>
           }
-          @if (row.inside > 0) {
-            <generic-badge size="sm" tone="gold">
-              {{ 'requirementsPicker.tree.unitPicked' | t: { n: row.inside } }}
-            </generic-badge>
+          @if (row.blocked) {
+            <span class="row-note row-reason">
+              <generic-icon name="lock" [size]="12" />
+              <span>{{ row.reason || ('requirementsPicker.tree.blocked' | t) }}</span>
+            </span>
           }
-        }
-        @if (row.blocked) {
-          <span class="row-note">{{ row.reason || ('requirementsPicker.tree.blocked' | t) }}</span>
-        }
+        </span>
       }
     </ng-template>
   `,
@@ -266,10 +287,15 @@ export interface PrerequisiteRow {
       /* Height of one line, so a header and the nodes under it line up and every row is a
          comfortable target. */
       --picker-row-height: calc(var(--space-6) + var(--space-1));
+      --tree-row-gap: var(--space-1);
+      --guide-level-1: color-mix(in srgb, var(--tpi-primary) 75%, var(--tpi-text-secondary));
+      --guide-level-2: color-mix(in srgb, var(--tpi-secondary) 75%, var(--tpi-text-secondary));
+      --guide-level-3: color-mix(in srgb, var(--tpi-primary) 60%, var(--tpi-text-secondary));
+      --guide-level-4: color-mix(in srgb, var(--tpi-secondary) 60%, var(--tpi-text-secondary));
     }
     .tree {
       display: grid;
-      gap: var(--space-1);
+      gap: var(--tree-row-gap);
       min-width: 0;
       padding: var(--space-2);
       border: 1px solid var(--tpi-border);
@@ -284,70 +310,127 @@ export interface PrerequisiteRow {
     /* One line of the tree, indented by its nesting: a node or a subsection hangs from its unit. */
     .row {
       --row-indent: calc(var(--space-2) + var(--space-4) * var(--row-depth, 0));
+      --mark-start: 0px;
+      --mark-underline: transparent;
+      --mark-bar: transparent;
+      --mark-tint: transparent;
+      --depth-hue: var(--tpi-primary);
+      --depth-strength: 4%;
+      --row-bg: color-mix(
+        in srgb,
+        var(--depth-hue) calc(var(--depth-strength) + var(--row-depth, 0) * 2%),
+        var(--tpi-surface)
+      );
       position: relative;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: flex-start;
       gap: var(--space-1);
       width: 100%;
       min-width: 0;
       padding-inline-start: var(--row-indent);
+      border: 0;
+      border-radius: 0;
+      background:
+        linear-gradient(var(--mark-underline), var(--mark-underline)) no-repeat left
+          var(--mark-start) bottom / calc(100% - var(--mark-start)) 2px,
+        linear-gradient(var(--mark-bar), var(--mark-bar)) no-repeat left var(--mark-start) top / 3px
+          100%,
+        linear-gradient(var(--mark-tint), var(--mark-tint)) no-repeat left var(--mark-start) top /
+          calc(100% - var(--mark-start)) 100%,
+        var(--row-bg);
       text-align: start;
       white-space: normal;
     }
-    /* The guide of the level a nested row hangs from: the hierarchy is read, not guessed. It runs
-       across the gap between rows, so it reads as one line per level. */
+    .row.nested {
+      --mark-start: calc(
+        var(--space-2) + var(--space-1) + var(--space-4) * (var(--row-depth, 1) - 1)
+      );
+    }
+    .row[data-depth='1'],
+    .row[data-depth='3'] {
+      --depth-hue: var(--tpi-secondary);
+    }
+    /* Continuous guides for every ancestor level (1..depth): each level has its own column and
+       colour matching the parent depth, spanning across the row gap without dangling below the
+       last descendant. */
     .row.nested::before {
       content: '';
       position: absolute;
-      inset-block: calc(-1 * var(--space-1));
-      inset-inline-start: calc(
-        var(--space-2) + var(--space-4) * (var(--row-depth, 1) - 1) + var(--space-1)
-      );
-      border-inline-start: 1px solid var(--tpi-border);
+      z-index: 1;
+      inset-block-start: calc(-1 * var(--tree-row-gap));
+      inset-block-end: 0;
+      inset-inline-start: calc(var(--space-2) + var(--space-1));
+      width: calc(var(--space-4) * var(--row-depth, 1));
+      background-image:
+        linear-gradient(var(--mark-bar), var(--mark-bar)),
+        linear-gradient(var(--guide-level-1), var(--guide-level-1)),
+        linear-gradient(var(--guide-level-2), var(--guide-level-2)),
+        linear-gradient(var(--guide-level-3), var(--guide-level-3)),
+        linear-gradient(var(--guide-level-4), var(--guide-level-4));
+      background-repeat: no-repeat;
+      background-position:
+        calc(var(--space-4) * (var(--row-depth, 1) - 1)) var(--tree-row-gap),
+        0 0,
+        var(--space-4) 0,
+        calc(var(--space-4) * 2) 0,
+        calc(var(--space-4) * 3) 0;
+      background-size:
+        3px calc(100% - var(--tree-row-gap)),
+        2px 100%,
+        2px 100%,
+        2px 100%,
+        2px 100%;
       pointer-events: none;
     }
-    /* A unit or a subsection reads as a header: heavier text, its own surface and the line that
-       closes it, so it never looks like one more node. */
+    /* A unit or a subsection reads as a header: heavier text, a slightly stronger depth tint and
+       the line that closes it, so it never looks like one more node. */
     .section-row {
-      /* A little air above a header, so the group it opens reads as its own block. */
-      margin-block-start: var(--space-2);
-      border-block-end: 1px solid var(--tpi-border);
-      border-radius: var(--radius-control);
-      background: color-mix(in srgb, var(--tpi-primary) 8%, var(--tpi-surface));
+      --depth-strength: 9%;
+      --mark-underline: var(--tpi-border);
       font-weight: 700;
     }
+    .section-row:not(.nested):not(:first-child) {
+      margin-block-start: var(--space-1);
+    }
     .subsection-row {
-      background: color-mix(in srgb, var(--tpi-primary) 5%, var(--tpi-surface));
       font-size: var(--fs-small);
     }
     /* The fold control of a header while selecting: a square target of its own, next to the row
        that picks. */
     .fold {
       flex: 0 0 auto;
+      margin-block-start: var(--space-1);
       border-color: transparent;
+      background: transparent;
       color: var(--tpi-text-secondary);
     }
     .fold:hover {
-      border-color: var(--tpi-border);
-      color: var(--tpi-text);
+      border-color: transparent;
+      background: transparent;
+      color: var(--border-highlight);
     }
     /* The text of a row: all of it is one control, either the pick or the fold, and its ring is
        drawn with the border so the kit keeps the outline it uses for focus. */
     .row-body {
       flex: 1 1 auto;
+      align-items: flex-start;
       justify-content: flex-start;
       gap: var(--space-2);
       min-width: 0;
       height: auto;
       min-height: var(--picker-row-height);
-      padding: var(--space-1) var(--space-2);
-      border: 2px solid transparent;
-      border-radius: var(--radius-control);
+      padding: var(--space-2);
+      border: 0;
+      border-radius: 0;
+      background: transparent;
       font-weight: inherit;
       font-size: inherit;
       text-align: start;
       white-space: normal;
+    }
+    .tree:not(.cards) .row-body:hover {
+      background: transparent;
     }
     /* Reading, the whole header folds, so its arrow is part of the same control. The slot keeps it
        where the arrow of the same section sits while selecting, when it is a control of its own. */
@@ -359,6 +442,7 @@ export interface PrerequisiteRow {
       place-items: center;
       flex: 0 0 auto;
       width: var(--picker-row-height);
+      height: var(--space-5);
       color: var(--tpi-text-secondary);
     }
     /* A node picks on the whole row, and reading it is plain text. */
@@ -367,29 +451,61 @@ export interface PrerequisiteRow {
       min-height: var(--picker-row-height);
       padding-inline-start: calc(var(--row-indent) + var(--space-2));
       padding-inline-end: var(--space-2);
-      padding-block: var(--space-1);
+      padding-block: var(--space-2);
       font-weight: 500;
     }
     .node-row {
-      margin-block-start: var(--space-1);
-      border: 2px solid transparent;
-      border-radius: var(--radius-control);
       height: auto;
     }
-    .row-body:hover,
-    .node-row:hover {
-      background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
+    /* Hover and picked marks start at --mark-start (the row's own deepest indent guide, or 0 at
+       depth 0), so they never cross or cover outer ancestor guide lines. */
+    .tree:not(.cards) .row:not(.blocked):not(.static):hover,
+    .tree:not(.cards) .row:not(.blocked):has(.row-body:not(:disabled):hover) {
+      --mark-underline: var(--border-highlight);
+      --mark-bar: var(--border-highlight);
+      --mark-tint: color-mix(in srgb, var(--border-highlight) 8%, transparent);
     }
-    /* The pick reads like the graph's: the accent ring, the number and the tick, never colour
-       only. */
+    .tree:not(.cards) .row-body:focus-visible,
+    .tree:not(.cards) .node-row:focus-visible,
+    .tree:not(.cards) .fold:focus-visible {
+      outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--tpi-primary));
+      outline-offset: -2px;
+    }
+    /* Blocked and self rows look visibly muted without losing AA contrast from button opacity,
+       keep their depth tint, and never show a hover state. */
+    .tree:not(.cards) .row-body:disabled,
+    .tree:not(.cards) .node-row:disabled {
+      opacity: 1;
+    }
+    .tree:not(.cards) .row.blocked,
+    .tree:not(.cards) .row.blocked:hover {
+      --row-bg: color-mix(
+        in srgb,
+        var(--depth-hue) calc(var(--depth-strength) + var(--row-depth, 0) * 2%),
+        var(--tpi-surface-subtle)
+      );
+      color: var(--tpi-text-secondary);
+    }
+    .tree:not(.cards) .row.blocked .row-name {
+      color: var(--tpi-text-secondary);
+      font-weight: 500;
+    }
+    /* The pick reads like the graph's: the accent bar/underline, the number and the tick, never
+       colour only. */
     .row.picked {
-      background: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
+      --mark-underline: var(--tpi-warning);
+      --mark-bar: var(--tpi-warning);
+      --mark-tint: color-mix(in srgb, var(--tpi-warning) 14%, transparent);
     }
-    .node-row.picked {
-      border-color: var(--tpi-warning);
-    }
-    .section-row.picked {
-      box-shadow: inset 0 0 0 2px var(--tpi-warning);
+    .tree:not(.cards) .row.picked:not(.blocked):not(.static):hover,
+    .tree:not(.cards) .row.picked:not(.blocked):has(.row-body:not(:disabled):hover) {
+      --mark-underline: var(--border-highlight);
+      --mark-bar: var(--border-highlight);
+      --mark-tint: color-mix(
+        in srgb,
+        var(--border-highlight) 8%,
+        color-mix(in srgb, var(--tpi-warning) 14%, transparent)
+      );
     }
     .order {
       display: inline-grid;
@@ -404,27 +520,46 @@ export interface PrerequisiteRow {
       font-size: var(--fs-micro);
       font-weight: 700;
     }
+    .tree:not(.cards) .row-text {
+      flex: 1 1 auto;
+      gap: var(--space-1);
+    }
+    .row-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-1) var(--space-2);
+      min-height: var(--space-5);
+      min-width: 0;
+    }
     .row-name {
       min-width: 0;
       overflow-wrap: anywhere;
     }
-    /* The tag and the note say what a row is and why it cannot be picked: smaller, still at the
-       contrast of the secondary text. */
+    /* The tag and the notes say what a row is, where it lives and why it cannot be picked. */
     .row-tag {
       flex: 0 0 auto;
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-micro);
-      font-weight: 500;
-      white-space: nowrap;
     }
     .row-note {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: var(--space-1);
+      min-width: 0;
       color: var(--tpi-text-secondary);
       font-size: var(--fs-micro);
       font-weight: 400;
       overflow-wrap: anywhere;
     }
+    .row-note generic-icon {
+      flex: 0 0 auto;
+      margin-block-start: calc(var(--space-1) / 2);
+    }
+    .row-reason {
+      color: var(--tpi-danger);
+    }
     .row-count {
       flex: 0 0 auto;
+      margin-block-start: var(--space-2);
       margin-inline-end: var(--space-2);
     }
     /* Figma 2.7b–d: every element is a card of its own, nested ones indented under their section,
@@ -440,6 +575,7 @@ export interface PrerequisiteRow {
       font-size: var(--fs-small);
     }
     .tree.cards .row {
+      align-items: center;
       width: auto;
       margin: 0 0 0 calc(var(--space-6) * var(--row-depth, 0));
       padding: 0;
@@ -458,11 +594,16 @@ export interface PrerequisiteRow {
     }
     .tree.cards .row-body,
     .tree.cards .node-row {
+      align-items: center;
       gap: var(--space-3);
       padding: var(--space-2) var(--space-3);
     }
     .tree.cards .fold {
+      margin-block-start: 0;
       margin-inline-end: var(--space-2);
+    }
+    .tree.cards .fold-icon {
+      height: auto;
     }
     .check {
       display: inline-grid;
@@ -517,10 +658,12 @@ export class PrerequisitePickerComponent {
   /** Esc while selecting: the caller drops the pick it owns. */
   readonly cleared = output<void>();
 
-  /** Sections the teacher closed; it starts folded only when the host asks for it. */
-  private readonly closed = linkedSignal<ReadonlySet<string>>(() =>
-    this.startCollapsed() ? new Set(this.sectionIds(this.sections())) : new Set<string>(),
-  );
+  /**
+   * Sections the teacher folded or unfolded by hand, away from the start state (`startCollapsed`).
+   * It does not read `sections`: the host rebuilds the tree on every search keystroke and on every
+   * store update, and the folds the teacher opened must survive those new arrays.
+   */
+  private readonly flipped = signal<ReadonlySet<string>>(new Set<string>());
 
   private readonly orders = computed(
     () => new Map(this.selected().map((id, index) => [id, index + 1])),
@@ -550,13 +693,10 @@ export class PrerequisitePickerComponent {
     return rows;
   });
 
-  /** Every section of the tree, so a collapsed start can close the nested ones too. */
-  private sectionIds(sections: readonly PrerequisiteSection[]): string[] {
-    return sections.flatMap(section => [section.element.id, ...this.sectionIds(section.sections)]);
-  }
-
+  /** A section starts folded when the host asks for it (nested ones too) and flips on each toggle. */
   isOpen(sectionId: string): boolean {
-    return !this.closed().has(sectionId);
+    const startsOpen = !this.startCollapsed();
+    return this.flipped().has(sectionId) ? !startsOpen : startsOpen;
   }
 
   isPicked(id: string): boolean {
@@ -734,9 +874,9 @@ export class PrerequisitePickerComponent {
   toggleOpen(sectionId: string): void {
     const section = this.rows().find(row => row.id === sectionId && row.kind === 'section');
     if (section?.self) return;
-    const closed = new Set(this.closed());
-    if (closed.has(sectionId)) closed.delete(sectionId);
-    else closed.add(sectionId);
-    this.closed.set(closed);
+    const flipped = new Set(this.flipped());
+    if (flipped.has(sectionId)) flipped.delete(sectionId);
+    else flipped.add(sectionId);
+    this.flipped.set(flipped);
   }
 }

@@ -524,7 +524,7 @@ export class CohortAttemptsPageComponent {
   });
 
   constructor() {
-    afterNextRender(() => this.heading().nativeElement.focus());
+    afterNextRender(() => this.heading().nativeElement.focus({ preventScroll: true }));
 
     // Debounce search typing ~300ms before it updates debouncedSearch; reset page synchronously with debounced update
     effect(onCleanup => {

@@ -96,27 +96,13 @@ describe('QuizScoreFooterComponent', () => {
       'split-tool',
       'save-button',
     ]);
-    // The order and the correction switches wrap together; the order one keeps its own field.
+    // The challenge settings decide the correction: the bar only has the order switch.
     const switches = element.querySelector('.switch-group')!;
     expect(switches.querySelector('.random-order-field')).not.toBeNull();
-    expect(switches.querySelector('.show-correction-field')).not.toBeNull();
+    expect(switches.querySelector('.show-correction-field')).toBeNull();
     expect(element.querySelector('generic-badge')).toBeNull();
     // The hint is read by the switch and by the (i), so no native title repeats it on hover.
     expect(element.querySelector('.random-order-field')?.hasAttribute('title')).toBe(false);
-  });
-
-  it('shows the correction on by default and emits its change from the switch', () => {
-    const emitted: boolean[] = [];
-    fixture.componentInstance.showCorrectionChange.subscribe(value => emitted.push(value));
-    const toggle = element.querySelector<HTMLInputElement>(
-      '.show-correction-field input[role="switch"]',
-    );
-    expect(toggle?.checked).toBe(true);
-
-    toggle?.click();
-    fixture.detectChanges();
-
-    expect(emitted).toEqual([false]);
   });
 
   it('shows the message line only while there is a message', () => {
@@ -177,12 +163,7 @@ describe('QuizScoreFooterComponent', () => {
       const labels = [...element.querySelectorAll('.answer-grid label')].map(label =>
         label.textContent?.trim(),
       );
-      expect(labels).toEqual([
-        'Navegación',
-        'Orden de las preguntas',
-        'Preguntas por alumno',
-        'Corrección',
-      ]);
+      expect(labels).toEqual(['Navegación', 'Orden de las preguntas', 'Preguntas por alumno']);
       expect(element.textContent).toContain('Todos ven el orden en que las cargaste.');
       expect(element.querySelector('.exit-button')).toBeNull();
     });
@@ -193,14 +174,12 @@ describe('QuizScoreFooterComponent', () => {
       footer.navigationChange.subscribe(value => emitted.push(value));
       footer.randomOrderChange.subscribe(value => emitted.push(value));
       footer.drawModeChange.subscribe(value => emitted.push(value));
-      footer.showCorrectionChange.subscribe(value => emitted.push(value));
 
       footer.onAnswerChange('navigation', 'forward');
       footer.onAnswerChange('order', 'random');
       footer.onAnswerChange('perStudent', 'draw');
-      footer.onAnswerChange('correction', 'never');
 
-      expect(emitted).toEqual(['FORWARD_ONLY', true, true, false]);
+      expect(emitted).toEqual(['FORWARD_ONLY', true, true]);
     });
 
     it('locks the order on «Aleatorio» while the draw is on', () => {

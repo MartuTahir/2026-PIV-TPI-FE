@@ -29,7 +29,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
-import { AppDateTimePipe } from '../../../../core/format';
+import { AppDatePipe, AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import type {
@@ -64,6 +64,7 @@ import { getParticipantDisplayName } from '../../data-access/cohort-participant.
 @Component({
   selector: 'app-course-student-ai-credits-page',
   imports: [
+    AppDatePipe,
     AppDateTimePipe,
     RouterLink,
     TPipe,

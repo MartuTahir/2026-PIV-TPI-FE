@@ -130,6 +130,18 @@
               [checked]="isSoundEnabled()"
               (checkedChange)="setSoundEnabled($event)"
             />
+            <generic-slider
+              class="sound-volume"
+              [label]="'notifications.preferences.sound.volumeLabel' | t"
+              [min]="0"
+              [max]="100"
+              [step]="5"
+              [value]="volume()"
+              [valueText]="volumeText()"
+              [showValue]="true"
+              (valueChange)="setVolume($event)"
+            />
+            <p class="sound-volume-hint">{{ 'notifications.preferences.sound.volumeHint' | t }}</p>
           </div>
         </div>
         @if (webPreferencesFailed()) {

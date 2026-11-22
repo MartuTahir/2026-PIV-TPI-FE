@@ -176,6 +176,23 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(host().querySelector('app-student-credit-economy')).toBeNull();
   });
 
+  it('shows a formatted range and a period-specific empty history', async () => {
+    await load();
+    expect(text()).toContain('Sin filtro de fechas');
+    const page = fixture.componentInstance;
+    page.context.from.set('2026-09-01');
+    page.context.to.set('2026-09-03');
+    page.applyRange();
+    tick();
+    http.expectOne(r => r.url === DETAIL).flush(student);
+    const request = await historyRead(historyPage([]));
+    expect(request.request.params.get('from')).toBe('2026-09-01');
+    expect(request.request.params.get('to')).toBe('2026-09-03');
+    expect(text()).toContain('01/09/2026 – 03/09/2026');
+    expect(text()).not.toContain('Sin filtro de fechas');
+    expect(text()).toContain('No hay movimientos en este período');
+  });
+
   it('says 0 available without any warning', async () => {
     // A teacher who writes: no read-only notice either.
     canWrite.set(true);

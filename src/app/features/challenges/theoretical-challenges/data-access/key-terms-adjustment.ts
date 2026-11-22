@@ -7,14 +7,6 @@ import { SuggestionView } from './correction-suggestion.rules';
 import { KeyTerm, startingTerms } from './corrector-inputs.models';
 import { CorrectorInputsService } from './corrector-inputs.service';
 
-/**
- * Whether a suggestion comes from the search by key terms, so its terms can change.
- * @param view the suggestion of an answer
- * @returns true for a suggestion by terms, one without material or one on its way
- */
-export const usesKeyTerms = (view: SuggestionView): boolean =>
-  view.kind === 'terms' || view.kind === 'noMaterial' || view.kind === 'requested';
-
 /** What a save of the terms said, and the answer it was made from. */
 interface SaveNote {
   readonly correctionId: string;

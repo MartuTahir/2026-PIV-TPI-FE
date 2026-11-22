@@ -151,7 +151,10 @@ describe('draft problems', () => {
       ['cases', 2, 'calibrationFlow.problems.emptyMessage'],
       ['cases', 2, 'calibrationFlow.problems.missingScore'],
     ]);
-    expect(problems[0].where.params).toEqual({ criterion: 'Corrección técnica', level: 'medium' });
+    expect(problems[0].where).toEqual({
+      key: 'calibrationFlow.problems.whereLevel.medium',
+      params: { criterion: 'Corrección técnica' },
+    });
     expect(caseProblemCount(value.cases[2])).toBe(3);
   });
 

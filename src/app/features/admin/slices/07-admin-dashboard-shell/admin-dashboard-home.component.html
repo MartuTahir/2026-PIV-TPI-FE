@@ -407,11 +407,12 @@
                                 type="donut"
                                 [data]="dashboardAccountingPoints()"
                                 [height]="112"
+                                [valueFormat]="formatCompactNumber"
                                 aria-describedby="dashboard-accounting-summary"
                               />
                               <p id="dashboard-accounting-summary" class="tpi-sr-only">
                                 @for (point of dashboardAccountingPoints(); track point.label) {
-                                  {{ point.label }}: {{ point.value }};
+                                  {{ point.label }}: {{ point.value | appCompactNumber }};
                                 }
                               </p>
                             } @else {

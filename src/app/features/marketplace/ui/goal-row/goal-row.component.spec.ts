@@ -81,6 +81,9 @@ describe('GoalRowComponent', () => {
     expect(root.querySelector('.goal-benefit-row .description')?.textContent).toBe(
       'Protege contra fallas',
     );
+    expect(root.querySelectorAll('app-item-art')).toHaveLength(1);
+    expect(root.querySelector('.art app-item-art')).toBeTruthy();
+    expect(root.querySelector('.goal-benefit-row app-item-art')).toBeNull();
   });
 
   it('renders external benefit with badge and description in row', async () => {
@@ -98,6 +101,7 @@ describe('GoalRowComponent', () => {
     expect(root.querySelector('.goal-benefit-row .badge-row')?.textContent).toContain(
       'Beneficio externo',
     );
+    expect(root.querySelector('.goal-benefit-row generic-item-icon[kind="trophy"]')).toBeNull();
   });
 
   it('makes the status stand out as the only solid chip, all of them compact', async () => {

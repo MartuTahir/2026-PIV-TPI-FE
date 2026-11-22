@@ -35,29 +35,44 @@
            course is picked in the pill of the topbar. -->
       @if (!cohorts.isLoading() && !coursesError() && selected()) {
         <div class="title-tools">
-          <generic-nav-tabs
-            [items]="sectionItems()"
-            [activeId]="economySection()"
-            [navLabel]="'accounting.nav.label' | t"
-          >
-            <!-- Real links, so each section opens in a new tab and reads as navigation; the
+          @if (isInventory()) {
+            <!-- The movements of the items open in a drawer beside the page, which the inventory draws
+                 once the course is loaded. -->
+            @if (course() && !courseError()) {
+              <generic-button variant="secondary" size="sm" (click)="ledgerOpen.set(true)">
+                {{ 'accounting.itemLedger.title' | t }}
+              </generic-button>
+            }
+          } @else {
+            <generic-nav-tabs
+              [items]="sectionItems()"
+              [activeId]="economySection()"
+              [navLabel]="'accounting.nav.label' | t"
+            >
+              <!-- Real links, so each section opens in a new tab and reads as navigation; the
                  current one is the filled button. -->
-            <ng-template genericNavTabLink let-item let-active="active">
-              <a
-                genericButton
-                size="sm"
-                [variant]="active ? 'primary' : 'ghost'"
-                [routerLink]="item.link"
-                [queryParams]="item.queryParams"
-                [attr.aria-current]="active ? 'page' : null"
-              >
-                {{ item.label }}
-              </a>
-            </ng-template>
-          </generic-nav-tabs>
+              <ng-template genericNavTabLink let-item let-active="active">
+                <a
+                  genericButton
+                  size="sm"
+                  [variant]="active ? 'primary' : 'ghost'"
+                  [routerLink]="item.link"
+                  [queryParams]="item.queryParams"
+                  [attr.aria-current]="active ? 'page' : null"
+                >
+                  {{ item.label }}
+                </a>
+              </ng-template>
+            </generic-nav-tabs>
+          }
         </div>
       }
     </div>
+    @if (isInventory() && course(); as loaded) {
+      <p class="subtitle">
+        {{ 'accounting.inventory.backpackOf' | t: { course: loaded.courseName } }}
+      </p>
+    }
   </header>
 
   @if (cohorts.isLoading() || choosingCourse()) {
@@ -77,6 +92,7 @@
           [ledgerEntries]="itemLedger()"
           [ledgerLoading]="itemMovements.isLoading()"
           [ledgerError]="!!itemMovements.error()"
+          [(ledgerOpen)]="ledgerOpen"
           [returnTo]="returnUrl()"
           (selectionChange)="saveEquipment($event)"
           (ledgerRetry)="itemMovements.reload()"
@@ -113,7 +129,12 @@
           [movementsParams]="coinsMovementsParams()"
           [auctionsLink]="['/courses', loaded.courseId, 'market', 'auctions']"
         />
-        <app-economy-stats [course]="loaded" (filter)="filterBy($event)" />
+        <app-economy-stats
+          [course]="loaded"
+          [aiCredits]="aiCredits()"
+          [aiCreditsLink]="aiCreditsLink()"
+          (filter)="filterBy($event)"
+        />
         <!-- Latest auctions beside the equipment, and the latest movements under them. -->
         <div class="wallet" (focusin)="endMoreBelow()">
           <ng-template

@@ -50,7 +50,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { errorBody, errorStatus } from '../../../../../../core/http/user-error-message';
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TOrPipe, TPipe } from '../../../../../../core/i18n';
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import type { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { BreadcrumbService } from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -117,6 +117,7 @@ export const COURSE_EXCEPTIONS_ID = 'course-exceptions';
     FunctionPolicyImpactComponent,
     LlmFunctionPolicyComponent,
     LlmFunctionsPanelComponent,
+    TOrPipe,
     NotebookSettingsPanelComponent,
     TPipe,
   ],
@@ -827,7 +828,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       ? raw.map(String)
       : (this.removeIds() ?? this.applyIds() ?? this.selected());
     return ids
-      .map(id => this.catalog.entries().find(course => course.id === id)?.name ?? id)
+      .map(
+        id =>
+          this.catalog.entries().find(course => course.id === id)?.name ??
+          this.i18n.t('admin.llm.functionPage.unnamedCourse'),
+      )
       .join(', ');
   }
   /** A cohort as a single line: its name and, when the catalog knows it, when it runs. */

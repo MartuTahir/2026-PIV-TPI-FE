@@ -140,7 +140,7 @@ export class PlatformAiRequest {
         preview: text
           ? of(null)
           : this.api.previewPrompt(input.courseId, dimensions, input.caseCount),
-        lock: this.api.lock(input.courseId).pipe(catchError(() => of(null))),
+        lock: this.api.lock().pipe(catchError(() => of(null))),
       }).pipe(
         tap(({ preview, lock }) => {
           this.prompt.set(text ?? preview?.user_prompt ?? '');
@@ -311,7 +311,7 @@ export class PlatformAiRequest {
     body: RubricAssistInput,
     key: string,
   ): Observable<never> {
-    return this.api.requestPreflight(input.courseId, body, key).pipe(
+    return this.api.requestPreflight(body, key).pipe(
       tap(job => this.remember(input, 'preflight', job.id, undefined, key)),
       switchMap(job => this.followPreflight(input, body, job.id)),
       catchError((failure: unknown) => this.failFollowing(failure)),
@@ -323,7 +323,7 @@ export class PlatformAiRequest {
     body: RubricAssistInput,
     id: string,
   ): Observable<never> {
-    return pollJob(() => this.api.preflight(input.courseId, id)).pipe(
+    return pollJob(() => this.api.preflight(id)).pipe(
       switchMap(job => {
         if (!isFinishedJob(job.status)) return EMPTY;
         if (job.status === 'FAILED') return this.jobFailed(input.courseId, job);
@@ -351,17 +351,15 @@ export class PlatformAiRequest {
     preflightId: string,
     key: string,
   ): Observable<never> {
-    return this.api
-      .requestProposal(input.courseId, { ...body, preflight_id: preflightId }, key)
-      .pipe(
-        tap(job => this.remember(input, 'proposal', job.id, preflightId, key)),
-        switchMap(job => this.followProposal(input.courseId, job.id)),
-        catchError((failure: unknown) => this.failFollowing(failure)),
-      );
+    return this.api.requestProposal({ ...body, preflight_id: preflightId }, key).pipe(
+      tap(job => this.remember(input, 'proposal', job.id, preflightId, key)),
+      switchMap(job => this.followProposal(input.courseId, job.id)),
+      catchError((failure: unknown) => this.failFollowing(failure)),
+    );
   }
 
   private followProposal(courseId: string, id: string): Observable<never> {
-    return pollJob(() => this.api.proposal(courseId, id)).pipe(
+    return pollJob(() => this.api.proposal(id)).pipe(
       switchMap(job => {
         if (!isFinishedJob(job.status)) return EMPTY;
         if (job.status === 'FAILED' || !job.result) return this.jobFailed(courseId, job);
@@ -380,7 +378,7 @@ export class PlatformAiRequest {
     this.missing.set(
       (job.result?.missing ?? []).map(item => ({ key: item.dimension_key, reason: item.reason })),
     );
-    return this.api.lock(courseId).pipe(
+    return this.api.lock().pipe(
       catchError(() => of(null)),
       tap(lock => {
         this.attemptsUsed.set(lock?.attempts_used ?? this.attemptsUsed() + 1);

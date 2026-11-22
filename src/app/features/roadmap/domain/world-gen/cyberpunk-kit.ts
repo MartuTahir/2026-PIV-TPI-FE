@@ -15,6 +15,7 @@ const cityGlb = (name: string): string => `${CITY_BASE}/${name}.glb`;
 type Tower = 'blue' | 'green' | 'red' | 'yellow';
 
 export const CYBER = {
+  streetlight: glb('streetlight'),
   /** Section flag at the spawn. */
   flag: glb('light-square'),
   /** Market next to the spawn: the Cyberpunk Bar (Nick Slough, Poly Pizza). */
@@ -82,6 +83,8 @@ interface Fit {
   s: number;
   /** Additional vertical scale, leaving the walkable footprint unchanged. */
   height?: number;
+  /** Absolute height limit for playable buildings; their footprint stays unchanged. */
+  maxHeight?: number;
   /** Extra height (the GLB origins differ: some sink below y=0, some must hover). */
   lift: number;
 }
@@ -104,17 +107,17 @@ const FIT: Record<string, Fit> = {
   [glb('platform-a')]: { s: 0.3, lift: 1.4 },
   [glb('platform-b')]: { s: 0.3, lift: 1.84 },
   // Kenney bases sit at y=0. Stretch upward only: roads, door approaches and colliders stay put.
-  [cityGlb('building-skyscraper-a')]: { s: 0.8, height: 2.6, lift: 0 },
-  [cityGlb('building-skyscraper-c')]: { s: 0.8, height: 2.6, lift: 0 },
+  [cityGlb('building-skyscraper-a')]: { s: 0.8, height: 2.6, maxHeight: 4.4, lift: 0 },
+  [cityGlb('building-skyscraper-c')]: { s: 0.8, height: 2.6, maxHeight: 5.2, lift: 0 },
   // The end landmark still clears the tallest challenge tower at the castle's 1.5 layout scale.
-  [cityGlb('building-skyscraper-e')]: { s: 1, height: 2.4, lift: 0 },
+  [cityGlb('building-skyscraper-e')]: { s: 1, height: 2.4, maxHeight: 6.6, lift: 0 },
   // Low-detail buildings are 0.5 units wide; give the annexes a slender city silhouette.
-  [cityGlb('low-detail-building-a')]: { s: 2, height: 1.45, lift: 0 },
-  [cityGlb('low-detail-building-b')]: { s: 2, height: 1.45, lift: 0 },
-  [cityGlb('low-detail-building-c')]: { s: 2, height: 1.45, lift: 0 },
-  [cityGlb('low-detail-building-d')]: { s: 2, height: 1.45, lift: 0 },
-  [cityGlb('low-detail-building-g')]: { s: 2, height: 1.45, lift: 0 },
-  [cityGlb('low-detail-building-h')]: { s: 2, height: 1.45, lift: 0 },
+  [cityGlb('low-detail-building-a')]: { s: 2, height: 1.45, maxHeight: 3.2, lift: 0 },
+  [cityGlb('low-detail-building-b')]: { s: 2, height: 1.45, maxHeight: 3.6, lift: 0 },
+  [cityGlb('low-detail-building-c')]: { s: 2, height: 1.45, maxHeight: 3.4, lift: 0 },
+  [cityGlb('low-detail-building-d')]: { s: 2, height: 1.45, maxHeight: 3.6, lift: 0 },
+  [cityGlb('low-detail-building-g')]: { s: 2, height: 1.45, maxHeight: 3.2, lift: 0 },
+  [cityGlb('low-detail-building-h')]: { s: 2, height: 1.45, maxHeight: 3.4, lift: 0 },
 };
 
 export function cyberFitOf(model: string): Fit {

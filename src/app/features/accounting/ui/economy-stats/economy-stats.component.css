@@ -47,6 +47,12 @@
   --cf: var(--accent-primary-fill);
 }
 
+/* LLM's credits: a colour of their own, so they never read as coins (gold) or XP. */
+.ai {
+  --c: var(--accent-secondary);
+  --cf: var(--accent-secondary-fill);
+}
+
 /* The name of the resource and its value, one under the other, measure as much as the icon. */
 .res-ico {
   display: flex;
@@ -75,7 +81,7 @@
  * The filter link sits on the right, centered in the cell and out of the flow, so the name and
  * the value stay as tall as the icon beside them.
  */
-.res-top generic-button {
+.res-top :is(generic-button, a[genericButton]) {
   position: absolute;
   top: 50%;
   right: var(--space-4);
@@ -175,7 +181,7 @@
     grid-column: 2;
   }
 
-  .res-top generic-button {
+  .res-top :is(generic-button, a[genericButton]) {
     position: static;
     grid-row: 3;
     grid-column: 2;
@@ -190,7 +196,7 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
-  .res-top generic-button {
+  .res-top :is(generic-button, a[genericButton]) {
     grid-row: 2;
     grid-column: 3;
   }
@@ -227,7 +233,7 @@
     text-align: end;
   }
 
-  .xp .res-top generic-button {
+  .xp .res-top :is(generic-button, a[genericButton]) {
     grid-column: 4;
     justify-self: end;
   }
@@ -274,7 +280,7 @@
     flex: 0.5 1 0;
   }
 
-  .xp .res-top generic-button {
+  .xp .res-top :is(generic-button, a[genericButton]) {
     position: static;
     grid-row: 1 / span 2;
     grid-column: 3;

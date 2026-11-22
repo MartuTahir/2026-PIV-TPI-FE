@@ -2,13 +2,17 @@ import { inject } from '@angular/core';
 import { CanMatchFn, Router } from '@angular/router';
 import { defaultIfEmpty, map } from 'rxjs';
 
-import { attemptedNavigationUrl } from '../auth/auth-navigation.util';
+import { attemptedNavigationUrl, isPreSessionPage } from '../auth/auth-navigation.util';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AccessDeniedNotifierService } from '../services/access-denied-notifier.service';
 
-/** Where a denial goes unless the route says otherwise (and where a hidden route goes if the snapshot failed). */
+/**
+ * Where a denial goes when the person has no screen to stay on (a typed address, a reload, the
+ * login they just left) and the route names no destination, and where a hidden route goes if the
+ * snapshot failed.
+ */
 const DEFAULT_REDIRECT = '/dashboard';
 
 /**
@@ -16,12 +20,14 @@ const DEFAULT_REDIRECT = '/dashboard';
  * CanMatchFn on purpose: the router then rejects the route before resolving
  * its loadComponent, so a lazy chunk the person may not open is never
  * downloaded. Returning a UrlTree still redirects — CanMatchFn and
- * CanActivateFn share GuardResult — so by default this does not fall through
- * to the wildcard 404.
+ * CanActivateFn share GuardResult — so a route that names a destination redirects there and
+ * never falls through to the wildcard 404.
  *
- * Use `hiddenPermissionGuard` to hide the route instead of redirecting.
+ * Without a destination the person stays on the screen they are on, and the denied notice says
+ * why. With no screen to stay on (a typed address, a reload, the login they just left) they go
+ * to the dashboard. Use `hiddenPermissionGuard` to hide the route instead.
  */
-export function permissionGuard(capability: Capability, redirectTo = DEFAULT_REDIRECT): CanMatchFn {
+export function permissionGuard(capability: Capability, redirectTo?: string): CanMatchFn {
   return guardWith(capability, redirectTo);
 }
 
@@ -37,7 +43,7 @@ export function hiddenPermissionGuard(capability: Capability): CanMatchFn {
   return guardWith(capability, null);
 }
 
-function guardWith(capability: Capability, redirectTo: string | null): CanMatchFn {
+function guardWith(capability: Capability, redirectTo: string | null | undefined): CanMatchFn {
   return () => {
     const permissions = inject(PermissionsService);
     const tokenStore = inject(TokenStoreService);
@@ -67,10 +73,20 @@ function guardWith(capability: Capability, redirectTo: string | null): CanMatchF
       // Hide the route, unless the snapshot failed: "unknown" must not read as "does not exist".
       if (redirectTo === null && capabilities.state() !== 'error') return false;
       const destination = redirectTo ?? DEFAULT_REDIRECT;
-      // A real denial sends the person to their start page: say why, instead of a silent redirect.
+      // A real denial that lands on the start page: say why, instead of a silent redirect.
       // A snapshot that failed is not a denial, and the access-denied page explains itself.
       if (capabilities.state() !== 'error' && destination === DEFAULT_REDIRECT) {
         deniedNotifier.notify();
+      }
+      // No destination named: stay on the screen the person is on. Navigating to the address they
+      // already hold is skipped by the router, so nothing moves and the notice is all they see.
+      if (
+        redirectTo === undefined &&
+        capabilities.state() !== 'error' &&
+        router.navigated &&
+        !isPreSessionPage(router.url)
+      ) {
+        return router.parseUrl(router.url);
       }
       const attempted = attemptedNavigationUrl(router);
       const attemptedUrl = attempted ? router.serializeUrl(attempted) : '';

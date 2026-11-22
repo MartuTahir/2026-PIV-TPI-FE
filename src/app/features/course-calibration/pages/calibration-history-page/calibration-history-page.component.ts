@@ -4,6 +4,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -26,10 +27,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe, translateOr } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import {
   failureAnswer,
   formatScore,
@@ -68,7 +70,9 @@ interface NamedVersion {
 }
 
 /**
- * Calibration history of a course (`/courses/:cohortId/ai-consumption/calibration/history`).
+ * Calibration history of a course (`/courses/:cohortId/ai-consumption/calibration/history`) or,
+ * with `scope="platform"`, of the platform (`/admin/llm/golden-set/history`): the same table over
+ * the platform's runs, which are read all at once and have nothing to reactivate.
  *
  * Every run of the course, newest first and one page at a time, with its state, its PAR-14
  * numbers and a link to its detail. The backend pages the whole history and does not filter it, so
@@ -106,19 +110,50 @@ export class CalibrationHistoryPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly calibration = inject(CALIBRATION_SCOPE, { optional: true });
+
+  /** Whose history it is; the admin's routes say `platform`. */
+  readonly scope = input<'course' | 'platform'>('course');
+  readonly platform = computed(() => this.scope() === 'platform' && !!this.calibration?.flow);
 
   readonly pageSize = persistedPageSize(HISTORY_PAGE_SIZE);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
-  readonly courseId = computed(() => this.facade.cohort()?.id);
+  readonly courseId = computed(() => (this.platform() ? undefined : this.facade.cohort()?.id));
   readonly canWrite = computed(() => this.facade.canWrite());
   /**
    * The active calibration: its run is the only approved one that cannot be reactivated. A 404
    * (none yet) is expected, so its failure is not toasted.
    */
   readonly active = this.runs.activeResource(() => this.courseId(), QUIET_WIRE);
-  /** Versions of the course, to name the rubric and the Golden Set of each run. */
-  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId(), QUIET_WIRE);
-  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
+  private readonly courseRubrics = this.rubricsApi.rubricsResource(
+    () => this.courseId(),
+    QUIET_WIRE,
+  );
+  private readonly courseGoldenSets = this.goldenSetsApi.goldenSetsResource(
+    () => this.courseId(),
+    QUIET_WIRE,
+  );
+  /** Versions of the scope, to name the rubric and the Golden Set of each run. */
+  readonly rubrics = {
+    value: computed<{ items: NamedVersion[] } | undefined>(() =>
+      this.platform() ? this.calibration?.rubrics.value() : this.courseRubrics.value(),
+    ),
+    error: computed(() =>
+      this.platform() ? this.calibration?.rubrics.error() : this.courseRubrics.error(),
+    ),
+    reload: (): void =>
+      void (this.platform() ? this.calibration?.rubrics.reload() : this.courseRubrics.reload()),
+  };
+  readonly goldenSets = {
+    value: computed<{ items: NamedVersion[] } | undefined>(() =>
+      this.platform() ? this.calibration?.cases.value() : this.courseGoldenSets.value(),
+    ),
+    error: computed(() =>
+      this.platform() ? this.calibration?.cases.error() : this.courseGoldenSets.error(),
+    ),
+    reload: (): void =>
+      void (this.platform() ? this.calibration?.cases.reload() : this.courseGoldenSets.reload()),
+  };
   /** A list of versions that failed: its runs would read "not available" as if it did not exist. */
   readonly versionsFailed = computed(() => !!this.rubrics.error() || !!this.goldenSets.error());
   /** The run being reactivated, while its reason panel is open. */
@@ -129,11 +164,32 @@ export class CalibrationHistoryPageComponent {
   readonly page = signal(0);
   readonly filter = signal<HistoryFilter>('ALL');
 
-  /** The page shows a failed read itself (an error state, or a callout over the last page). */
-  readonly history = this.runs.historyResource(() => {
+  private readonly courseHistory = this.runs.historyResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, page: this.page(), size: this.pageSize() } : undefined;
   }, QUIET_WIRE);
+  /** The platform lists every run at once: the page is cut here, as the course's backend does. */
+  private readonly platformRuns = computed(() =>
+    (this.calibration?.runs.groups() ?? []).flatMap(group => group.runs),
+  );
+  /** The page shows a failed read itself (an error state, or a callout over the last page). */
+  readonly history = {
+    value: computed<{ items: HistoryRun[]; total_elements: number } | undefined>(() => {
+      if (!this.platform()) return this.courseHistory.value();
+      if (this.calibration?.runs.groups() === undefined) return undefined;
+      const all = this.platformRuns();
+      const start = this.page() * this.pageSize();
+      return { items: all.slice(start, start + this.pageSize()), total_elements: all.length };
+    }),
+    error: computed(() =>
+      this.platform() ? this.calibration?.runs.error() : this.courseHistory.error(),
+    ),
+    isLoading: computed(() =>
+      this.platform() ? !!this.calibration?.runs.isLoading() : this.courseHistory.isLoading(),
+    ),
+    reload: (): void =>
+      void (this.platform() ? this.calibration?.runs.reload() : this.courseHistory.reload()),
+  };
 
   readonly items = computed(() => this.history.value()?.items ?? []);
   readonly total = computed(() => this.history.value()?.total_elements ?? 0);
@@ -235,6 +291,8 @@ export class CalibrationHistoryPageComponent {
 
   /** @param row a table row @returns the detail route of its run */
   runLink(row: GenericTableRow): string {
+    const flow = this.calibration?.flow;
+    if (this.platform() && flow) return flow.runLink(String(row['id'])).join('/');
     return `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/runs/${String(row['id'])}`;
   }
 
@@ -242,7 +300,11 @@ export class CalibrationHistoryPageComponent {
   stateText(row: GenericTableRow): string {
     const state = row['state'] as RunState;
     const verdict = row['verdict'];
-    const text = this.i18n.t(`courses.calibration.run.state.${state}`);
+    const text = translateOr(
+      this.i18n,
+      `courses.calibration.run.state.${state}`,
+      'common.unknownValue',
+    );
     return verdict ? `${text} · ${this.i18n.t(String(verdict))}` : text;
   }
 
@@ -258,6 +320,7 @@ export class CalibrationHistoryPageComponent {
    */
   canReactivate(row: GenericTableRow): boolean {
     return (
+      !this.platform() &&
       this.canWrite() &&
       row['state'] === 'PASSED' &&
       row['id'] !== this.active.value()?.calibration_run_id

@@ -121,14 +121,6 @@
       />
       <div class="actions">
         <generic-button
-          variant="secondary"
-          [disabled]="!rubricId() || !scope.canWriteCases()"
-          (click)="newCasesOpen.set(true)"
-        >
-          <generic-icon name="plus" [size]="16" />
-          {{ 'calibrationFlow.launch.newCases' | t }}
-        </generic-button>
-        <generic-button
           variant="primary"
           [disabled]="
             !canLaunch() ||
@@ -174,6 +166,19 @@
       }
       @if (launchError()) {
         <generic-callout tone="danger" density="compact">{{ launchError() }}</generic-callout>
+      }
+      @if (launchedRunLink(); as runLink) {
+        <generic-callout tone="success" density="compact" [live]="true">
+          <p>{{ 'calibrationFlow.launch.launched' | t }}</p>
+          <a genericButton variant="secondary" size="sm" [routerLink]="runLink">
+            {{ 'calibrationFlow.launch.followRun' | t }}
+          </a>
+        </generic-callout>
+      }
+      @if (historyLink(); as history) {
+        <a genericButton variant="ghost" size="sm" [routerLink]="history">
+          {{ 'calibrationFlow.launch.platformHistory' | t }}
+        </a>
       }
     </generic-card>
 
@@ -253,7 +258,6 @@
       [detail]="detail()"
       [canRelaunch]="canLaunch()"
       [relaunching]="launching()"
-      [canActivate]="canActivate()"
       [activateNote]="activateNote()"
       [metricsError]="metricsError()"
       [canEditScores]="canEditScores()"
@@ -269,7 +273,6 @@
       (dirtyChange)="editorDirty.set($event)"
       (retryMetrics)="retryMetrics()"
       (relaunch)="relaunchSelected()"
-      (activate)="startActivation()"
     />
 
     <generic-confirm-modal
@@ -282,19 +285,6 @@
       (confirmed)="answerDiscard(true)"
       (cancelled)="answerDiscard(false)"
     />
-
-    @if (scope.capabilities.canActivate) {
-      <app-activation-modal
-        [(open)]="activationOpen"
-        [phase]="activationPhase()"
-        [preview]="activationPreview()"
-        [selected]="activationChoice()"
-        [message]="activationMessage()"
-        (challengeToggle)="toggleChallenge($event)"
-        (confirm)="confirmActivation()"
-        (retry)="startActivation()"
-      />
-    }
 
     @if (scope.capabilities.confirmRelaunch) {
       <generic-confirm-modal
@@ -322,14 +312,6 @@
       [cancelLabel]="'calibrationFlow.common.cancel' | t"
       (openChange)="retirement.open.set($event)"
       (confirmed)="retirement.confirm()"
-    />
-
-    <app-new-cases-modal
-      [(open)]="newCasesOpen"
-      [rubricName]="rubricName()"
-      [available]="newCasesAvailable"
-      [withAi]="true"
-      (begin)="writeCases($event.count, $event.who)"
     />
   } @else {
     <div class="loading" aria-busy="true">

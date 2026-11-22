@@ -15,26 +15,23 @@
 }
 
 .title-row,
-.actions,
-.corrections li {
+.actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
 }
 
-.corrections li {
-  justify-content: space-between;
-}
-
 .title-row h2,
 .block h3,
+.block p,
 .hint {
   margin: 0;
 }
 
 .intro,
-.hint {
+.hint,
+.muted {
   color: var(--tpi-text-secondary);
 }
 
@@ -54,17 +51,7 @@
   font-weight: 600;
 }
 
-.corrections {
-  display: grid;
-  gap: var(--space-2);
+.differences {
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.recalibrate {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
+  padding-inline-start: var(--space-4);
 }
