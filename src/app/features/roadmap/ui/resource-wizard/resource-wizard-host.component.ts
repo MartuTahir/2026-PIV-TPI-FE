@@ -24,6 +24,7 @@ import {
   tap,
   throwError,
   toArray,
+  type Subscriber,
 } from 'rxjs';
 
 import { errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
@@ -41,7 +42,9 @@ import { CourseHtmlPageService } from '../../../courses/data-access/course-html-
 import { htmlPageDocument, sanitizeHtmlPage } from '../../../courses/data-access/html-page';
 import { interactiveHtmlDocument } from '../../../courses/data-access/interactive-html';
 import {
+  type EditableActivity,
   type NewActivity,
+  type RuleGroup,
   type Section,
   isEditableActivity,
 } from '../../data-access/roadmap/roadmap.models';
@@ -246,6 +249,16 @@ export class ResourceWizardHostComponent implements OnInit {
     const sectionId = this.courseSectionId() || undefined;
     const total = items.length;
     let created = 0;
+    // A name another resource of the unit already uses is refused before anything is published.
+    const duplicate = items.find(item => this.duplicateNameOf(unit, item));
+    if (duplicate) {
+      this.busy.set(false);
+      this.wizard()?.showServerError(duplicate.id, {
+        field: 'title',
+        message: this.i18n.t('resourceWizard.errors.duplicateName'),
+      });
+      return;
+    }
     // A resource taken out of the batch after a failed try no longer needs what it published.
     const submitted = new Set(items.map(item => item.id));
     const removed = [...this.published.keys()].filter(id => !submitted.has(id));
@@ -257,7 +270,15 @@ export class ResourceWizardHostComponent implements OnInit {
           this.addItem(unit.id, cohortId, sectionId, item).pipe(
             tap(() => {
               created++;
+              const contentId = item.file?.contentId ?? this.published.get(item.id)?.contentId;
               this.published.delete(item.id);
+              if (contentId) {
+                this.heldRowKeys.update(keys => {
+                  const next = new Set(keys);
+                  next.delete(resourceRowKey(contentId));
+                  return next;
+                });
+              }
               this.wizard()?.forget([item.id]);
             }),
             map((): ItemResult => ({ item, failed: false, error: undefined })),
@@ -351,6 +372,9 @@ export class ResourceWizardHostComponent implements OnInit {
    * Null when the refusal names no field of the resource.
    */
   private serverFieldOf(cause: unknown, draft: ResourceDraft): ServerFieldError | null {
+    if (errorCodeOf(cause) === 'ROADMAP_NODE_DUPLICATE_NAME') {
+      return { field: 'title', message: this.i18n.t('resourceWizard.errors.duplicateName') };
+    }
     for (const name of fieldNamesOf(cause)) {
       if (name === 'name') {
         const fallback = this.i18n.t('resourceWizard.errors.titleLength', {
@@ -756,32 +780,125 @@ export class ResourceWizardHostComponent implements OnInit {
         subscriber.error(new Error('unit missing'));
         return;
       }
+      // A retry whose create reached the roadmap finds its node: it is updated, never created twice.
+      const reused = this.reusableNodeOf(unit, submission, published);
       // «Seguir el orden» requires the last resource of the unit at this moment: the one just added.
-      const rule = requirementRuleOf(submission.requirement, previousPrerequisiteOf(unit));
-      const node = readingNodeFor({
+      const previous = previousPrerequisiteOf(unit);
+      const rule = requirementRuleOf(
+        submission.requirement,
+        previous && previous.id !== reused?.id ? previous : undefined,
+      );
+      const desired = readingNodeFor({
         title: submission.draft.title.trim(),
         description: submission.draft.description,
         contentId: published.contentId,
         resourceUrl: published.resourceUrl,
         window: availabilityWindow(submission.availability),
       });
-      this.store.addActivityAt(
-        unitId,
-        node,
-        '__end',
-        created => {
-          if (!created) {
-            subscriber.error(new Error('node not created'));
-            return;
-          }
-          subscriber.next();
-          subscriber.complete();
-        },
-        error => subscriber.error(error),
-        rule,
-        { silent: true, awaitReload: true },
-      );
+      if (reused) {
+        this.patchNode(unitId, reused, desired, rule, subscriber);
+        return;
+      }
+      this.createNode(unitId, desired, rule, subscriber);
     });
+  }
+
+  /** Creates the node of a resource (the normal path) when the unit does not have it yet. */
+  private createNode(
+    unitId: string,
+    node: NewActivity,
+    rule: ReturnType<typeof requirementRuleOf>,
+    subscriber: Subscriber<void>,
+  ): void {
+    this.store.addActivityAt(
+      unitId,
+      node,
+      '__end',
+      created => {
+        if (!created) {
+          subscriber.error(new Error('node not created'));
+          return;
+        }
+        subscriber.next();
+        subscriber.complete();
+      },
+      error => subscriber.error(error),
+      rule,
+      { silent: true, awaitReload: true },
+    );
+  }
+
+  /** The node of a resource that a previous try already created: its own window and rule are updated. */
+  private patchNode(
+    unitId: string,
+    node: EditableActivity,
+    desired: NewActivity,
+    rule: ReturnType<typeof requirementRuleOf>,
+    subscriber: Subscriber<void>,
+  ): void {
+    const ids = requirementIds(rule);
+    const dto: NewActivity = {
+      ...editedNodeWith(node, { name: desired.name, isMandatory: true }),
+      contentId: desired.contentId,
+      ...(desired.resourceUrl ? { resourceUrl: desired.resourceUrl } : {}),
+      ...(desired.availableFrom ? { availableFrom: desired.availableFrom } : {}),
+      ...(desired.availableUntil ? { availableUntil: desired.availableUntil } : {}),
+      replaceBoundaries: true,
+    };
+    this.store.saveNodeEdit(
+      unitId,
+      node,
+      dto,
+      { ruleIds: ids, ruleMode: 'AND' },
+      () => {
+        subscriber.next();
+        subscriber.complete();
+      },
+      error => subscriber.error(error),
+      { inlineError: true },
+    );
+  }
+
+  /** The node this resource already created: same name and same content or address of the unit. */
+  private reusableNodeOf(
+    unit: Section,
+    submission: BatchItemSubmission,
+    published: PublishedResource,
+  ): EditableActivity | undefined {
+    const name = submission.draft.title.trim().toLowerCase();
+    return unit.activities
+      .filter(isEditableActivity)
+      .find(
+        node =>
+          node.name.trim().toLowerCase() === name &&
+          (node.contentId === published.contentId ||
+            (!!published.resourceUrl && node.resourceUrl === published.resourceUrl)),
+      );
+  }
+
+  /**
+   * Whether another resource of the unit already uses the title the submission would create. The
+   * resource the wizard published for a failed try is not a duplicate: its node is the one the
+   * retry reuses.
+   */
+  private duplicateNameOf(unit: Section, submission: BatchItemSubmission): boolean {
+    const title = submission.draft.title.trim().toLowerCase();
+    const ownContentIds = this.ownContentIdsOf(submission);
+    const ownUrl = resourceUrlOf(submission.draft);
+    return unit.activities.filter(isEditableActivity).some(node => {
+      if (node.name.trim().toLowerCase() !== title) return false;
+      if (node.contentId && ownContentIds.has(node.contentId)) return false;
+      return !ownUrl || node.resourceUrl !== ownUrl;
+    });
+  }
+
+  /** Contents this wizard published (or uploaded) for the submission, kept across a retry. */
+  private ownContentIdsOf(submission: BatchItemSubmission): ReadonlySet<string> {
+    const ids = new Set<string>();
+    if (submission.file) ids.add(submission.file.contentId);
+    const cached = this.published.get(submission.id);
+    if (cached) ids.add(cached.contentId);
+    return ids;
   }
 
   /** Deletes the content these tries published and will not use, and ends when all of it is done. */
@@ -829,4 +946,29 @@ function fieldNamesOf(cause: unknown): string[] {
     const field = (item as { field?: unknown }).field;
     return typeof field === 'string' ? [field] : [];
   });
+}
+
+/** The ids of a flat rule, for the changes of a node this wizard updates instead of creating. */
+function requirementIds(rule: RuleGroup | undefined): string[] {
+  return rule
+    ? rule.operands.flatMap(operand => ('elementId' in operand ? [operand.elementId] : []))
+    : [];
+}
+
+/** The address a draft carries, for the node that reads it: the link or the external video. */
+function resourceUrlOf(draft: ResourceDraft): string | undefined {
+  if (draft.kind === 'link') return draft.linkUrl.trim() || undefined;
+  if (draft.kind === 'video') return draft.videoUrl.trim() || undefined;
+  return undefined;
+}
+
+/** Problem `code` of a refusal, as `ApiError` or an `HttpErrorResponse` carries it (snake converted). */
+function errorCodeOf(cause: unknown): string | null {
+  if (typeof cause !== 'object' || cause === null) return null;
+  const direct = (cause as { code?: unknown }).code;
+  if (typeof direct === 'string') return direct;
+  const body = (cause as { error?: unknown }).error;
+  if (typeof body !== 'object' || body === null) return null;
+  const nested = (body as { code?: unknown }).code;
+  return typeof nested === 'string' ? nested : null;
 }
