@@ -21,6 +21,9 @@ const MESSAGE_TYPE = 'message';
 
 type StreamListener = (data: string) => void;
 
+/** Receives the total open count and whether this open is a reconnection of the same source. */
+export type StreamOpenListener = (openCount: number, reconnect: boolean) => void;
+
 /**
  * Owns the single per-tab SSE connection to the notification stream.
  * Consumers share it through {@link connect} / {@link disconnect} (ref-counted) and subscribe to
@@ -31,9 +34,10 @@ export class NotificationStreamService {
   private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
   private readonly opensState = signal(0);
   private readonly listeners = new Map<string, Set<StreamListener>>();
-  private readonly openListeners = new Set<(openCount: number) => void>();
+  private readonly openListeners = new Set<StreamOpenListener>();
   private readonly attachedTypes = new Set<string>();
   private source: EventSource | null = null;
+  private sourceOpens = 0;
   private subscribers = 0;
 
   /** Counts the times the stream connected, the first one and every reconnection. */
@@ -78,8 +82,12 @@ export class NotificationStreamService {
     };
   }
 
-  /** Calls the listener on every (re)connection with the new open count. */
-  onOpen(listener: (openCount: number) => void): () => void {
+  /**
+   * Calls the listener on every (re)connection with the new total open count and whether
+   * it is a reconnection of the same source (true from its second open on). The first open
+   * of a freshly created source is never a reconnection, even after an earlier one closed.
+   */
+  onOpen(listener: StreamOpenListener): () => void {
     this.openListeners.add(listener);
     return () => {
       this.openListeners.delete(listener);
@@ -89,12 +97,15 @@ export class NotificationStreamService {
   private open(): void {
     const source = this.createEventSource(NOTIFICATION_STREAM_URL, true);
     this.source = source;
+    this.sourceOpens = 0;
     this.attachedTypes.clear();
     source.onopen = (): void => {
       this.opensState.update(count => count + 1);
+      this.sourceOpens += 1;
       const count = this.opensState();
+      const reconnect = this.sourceOpens > 1;
       for (const listener of [...this.openListeners]) {
-        listener(count);
+        listener(count, reconnect);
       }
     };
     for (const type of this.listeners.keys()) {

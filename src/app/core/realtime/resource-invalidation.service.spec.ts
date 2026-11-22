@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import {
   NOTIFICATION_EVENT_SOURCE_FACTORY,
+  NotificationStreamService,
   type NotificationEventSourceFactory,
 } from './notification-stream.service';
 import {
@@ -159,6 +160,49 @@ describe('ResourceInvalidationService', () => {
     vi.advanceTimersByTime(INVALIDATION_DEBOUNCE_MS);
 
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('doesNotReplayOnTheFirstOpenOfANewConnectionAfterRewatching', () => {
+    const stop = watch();
+    source().onopen?.();
+    source().onopen?.();
+    vi.advanceTimersByTime(INVALIDATION_DEBOUNCE_MS);
+    stop();
+    onChange.mockClear();
+
+    watch();
+    expect(sources).toHaveLength(2);
+    source().onopen?.();
+    vi.advanceTimersByTime(INVALIDATION_DEBOUNCE_MS);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('matchesNumericIdsAsStrings', () => {
+    watch({ courseId: '42' });
+
+    source().emit(
+      'RESOURCE_CHANGED',
+      JSON.stringify({ resource: 'course-attempts', scope: { course_id: 42 } }),
+    );
+    vi.advanceTimersByTime(INVALIDATION_DEBOUNCE_MS);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('sharesTheConnectionWithOtherConsumersAndKeepsItOpenForThem', () => {
+    const stream = TestBed.inject(NotificationStreamService);
+    const bell = vi.fn<(data: string) => void>();
+    stream.on('NOTIFICATION_RECEIVED', bell);
+    stream.connect();
+
+    const stop = watch();
+    expect(sources).toHaveLength(1);
+
+    stop();
+    expect(source().closed).toBe(false);
+    source().emit('NOTIFICATION_RECEIVED', '{}');
+    expect(bell).toHaveBeenCalledTimes(1);
   });
 
   it('ignoresMalformedPayloads', () => {

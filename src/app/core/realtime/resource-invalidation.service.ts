@@ -82,8 +82,8 @@ export class ResourceInvalidationService {
       this.stream.connect();
       this.stopListening = [
         this.stream.on(RESOURCE_CHANGED_EVENT, data => this.handleChanged(data)),
-        this.stream.onOpen(count => {
-          if (count > 1) {
+        this.stream.onOpen((_count, reconnect) => {
+          if (reconnect) {
             for (const each of this.watchers) this.schedule(each);
           }
         }),
@@ -122,7 +122,14 @@ export class ResourceInvalidationService {
 function matches(watcher: Watcher, eventScope: Record<string, unknown>): boolean {
   const scope = typeof watcher.scope === 'function' ? watcher.scope() : watcher.scope;
   if (scope === null) return false;
-  return Object.entries(scope).every(([key, value]) => eventScope[key] === value);
+  return Object.entries(scope).every(([key, value]) => scopeValue(eventScope[key]) === value);
+}
+
+/** Ids may arrive as strings or numbers; anything else never matches. */
+function scopeValue(raw: unknown): string | null {
+  if (typeof raw === 'string') return raw;
+  if (typeof raw === 'number') return String(raw);
+  return null;
 }
 
 function parsePayload(data: string): ChangedPayload | null {

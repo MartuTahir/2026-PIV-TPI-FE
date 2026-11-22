@@ -132,6 +132,32 @@ describe('NotificationStreamService', () => {
     expect(counts).toEqual([1, 2]);
   });
 
+  it('flagsOnlyReopensOfTheSameSourceAsReconnections', () => {
+    const flags: boolean[] = [];
+    service.onOpen((_count, reconnect) => flags.push(reconnect));
+    service.connect();
+    sources[0].onopen?.();
+    sources[0].onopen?.();
+    service.disconnect();
+
+    service.connect();
+    sources[1].onopen?.();
+
+    expect(flags).toEqual([false, true, false]);
+    expect(service.opens()).toBe(3);
+  });
+
+  it('attachesALateListenerOnceToTheOpenSource', () => {
+    const received: string[] = [];
+    service.connect();
+    service.on('RESOURCE_CHANGED', data => received.push(data));
+    service.on('RESOURCE_CHANGED', data => received.push(`second:${data}`));
+
+    sources[0].emit('RESOURCE_CHANGED', 'a');
+
+    expect(received).toEqual(['a', 'second:a']);
+  });
+
   it('keepsListenersAcrossFullDisconnectAndReconnect', () => {
     const received: string[] = [];
     service.connect();
