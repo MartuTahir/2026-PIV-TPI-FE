@@ -80,6 +80,7 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     lostLives: row.stats.lostLives,
     completedExercises: row.stats.completedExercises ?? 0,
     xpReachedAt: row.stats.xpReachedAt ?? null,
+    ...(row.stats.rankingState && { rankingState: row.stats.rankingState }),
     mandatoryPassedPct: row.stats.mandatoryPassedPct ?? 0,
     mandatoryPassed: row.stats.mandatoryPassed ?? null,
     mandatoryTotal: row.stats.mandatoryTotal ?? null,
@@ -132,10 +133,16 @@ function toCutoff(cutoff: BackendRankingCutoff, order: RankingOrder): RankingCut
  * Legacy student responses keep peers anonymous. Configured responses may identify peers when
  * Roadmap disclosed their names; a redacted row has no student id and stays anonymous.
  */
-function toRow(row: BackendRankingRow, self: SelfProfile): RankingRow | RankingAnonRow {
-  return row.studentId && row.studentId === self.id
-    ? toIdentified(row, row.studentId, self)
-    : toAnonymous(row);
+function toRow(
+  row: BackendRankingRow,
+  self: SelfProfile,
+  showPeerIdentity: boolean,
+): RankingRow | RankingAnonRow {
+  if (row.studentId && row.studentId === self.id) return toIdentified(row, row.studentId, self);
+  if (row.studentId && showPeerIdentity) {
+    return { ...toIdentified(row, row.studentId, self), fileNumber: '' };
+  }
+  return toAnonymous(row);
 }
 
 /**
@@ -156,16 +163,16 @@ export function toRankingView(
       totalEnrolled: view.totalEnrolled,
       dataStatus: view.dataStatus,
       generatedAt: view.generatedAt,
+      rules: view.rules,
       availableGroups,
       rankingOrder: view.rankingOrder ?? 'XP',
       roadmapId: view.roadmapId,
     };
   }
-  // In the student view the only identified row is the caller's own one: `toRow` enforces it
-  // even when the backend sends the whole list identified and the visibility is COMPACT or FULL.
   const own: SelfProfile = { ...self, id: view.me?.studentId ?? self.id };
   const order = view.rankingOrder ?? 'XP';
-  const mapRow = (row: BackendRankingRow): RankingRow | RankingAnonRow => toRow(row, own);
+  const mapRow = (row: BackendRankingRow): RankingRow | RankingAnonRow =>
+    toRow(row, own, view.visibility === 'FULL');
   return {
     role: 'STUDENT',
     visibility: view.visibility,
@@ -176,13 +183,14 @@ export function toRankingView(
     cutoffs: view.cutoffs
       ? {
           p90: view.cutoffs.p90 ? toCutoff(view.cutoffs.p90, order) : null,
-          p10: toCutoff(view.cutoffs.p10, order),
+          p10: view.cutoffs.p10 ? toCutoff(view.cutoffs.p10, order) : null,
         }
       : null,
     list: view.list.map(mapRow),
     totalEnrolled: view.totalEnrolled,
     dataStatus: view.dataStatus,
     generatedAt: view.generatedAt,
+    rules: view.rules,
     availableGroups,
     rankingOrder: order,
     roadmapId: view.roadmapId,

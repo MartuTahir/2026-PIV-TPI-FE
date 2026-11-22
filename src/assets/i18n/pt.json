@@ -19767,7 +19767,16 @@
       "options": "Opções da prévia",
       "visibility": "O que os alunos veem",
       "fieldsTitle": "Dados dos colegas",
-      "fieldsDescription": "Escolha quais informações aparecem nas linhas dos outros alunos. O nome e o avatar dos colegas nunca são exibidos: cada aluno só se identifica a si mesmo. Cada vista tem suas opções, e a prévia mostra o resultado.",
+      "conditions": "Critérios de promoção e risco",
+      "recalculate": "Ao salvar, as posições e os estados deste curso são recalculados.",
+      "promotionGroup": "Promoção (P90)",
+      "riskGroup": "Risco de regularidade (P10)",
+      "maxLostLives": "Máximo de vidas perdidas",
+      "promotionPct": "Percentual mínimo de desafios obrigatórios aprovados",
+      "riskPct": "Em risco se o percentual de obrigatórios aprovados for inferior a",
+      "unconfirmed": "O Roadmap retornou configurações diferentes. Recarregue a página para ver quais valores foram salvos.",
+      "invalidThreshold": "Insira um número inteiro dentro do intervalo permitido.",
+      "fieldsDescription": "Na vista compacta, o nome e o avatar dos colegas ficam ocultos. Na vista completa, eles aparecem. Escolha quais outros dados aparecem em cada vista.",
       "fieldVisible": "Visível",
       "fieldHidden": "Desfocado",
       "ownDataVisible": "Cada aluno sempre vê seus próprios dados.",
@@ -19788,7 +19797,7 @@
       "scenePreview": "Participantes na vista 3D",
       "reservedPreview": "O aluno vê sua posição e até dois colegas próximos. Os dados seguem esta configuração.",
       "podiumHidden": "Pódio 3D oculto.",
-      "publishedPreview": "A classificação completa mostra os dados dos colegas escolhidos abaixo.",
+      "publishedPreview": "A classificação completa mostra os nomes, os avatares e os demais dados que você habilitar.",
       "podiumVisible": "Pódio 3D disponível.",
       "order": "Critério de classificação"
     },
@@ -19858,7 +19867,7 @@
       "nextEmotes": "Mais emotes",
       "useDance": "Usar esta dança",
       "useDanceHint": "Todos verão no pódio",
-      "needsCharacter": "Monte seu personagem no porto para equipar uma dança.",
+      "needsCharacter": "Primeiro, salve seu personagem no porto. Depois, volte ao pódio para equipar esta dança.",
       "sceneView": "Ver em 3D",
       "back": "Voltar"
     },
@@ -19903,7 +19912,7 @@
         "data": "Dados desta posição ocultos"
       },
       "subtitle": {
-        "student": "Sua posição no curso em comparação com seus colegas, que aparecem com nome anônimo.",
+        "student": "Sua posição no curso e as posições próximas, com a identidade dos colegas ocultada.",
         "staff": "As posições do curso, com as zonas de promoção e de risco de cada aluno."
       },
       "export": {
@@ -19986,7 +19995,7 @@
         "p90Score": "P90 · corte por nota",
         "p10": "Corte P10 · zona de risco",
         "p90Position": "P90 · candidatos à promoção até a posição {{ position }} de {{ total }}",
-        "p10Position": "P10 · início dos 10 % inferiores · posição {{ position }} de {{ total }}"
+        "p10Position": "P10 · primeiro aluno em risco · posição {{ position }} de {{ total }}"
       },
       "requirements": {
         "open": "Ver detalhes e condições de promoção"
@@ -20133,9 +20142,9 @@
       },
       "checklist": {
         "title": "Condições para ocupar uma vaga P90",
-        "lostLives": "Não perder vidas",
+        "lostLives": "Vidas perdidas (máximo {{ max }})",
         "lostLivesValue": "{{ n }} perdidas",
-        "mandatory": "Desafios obrigatórios concluídos",
+        "mandatory": "Desafios obrigatórios concluídos (mínimo {{ min }} %)",
         "mandatoryEmpty": "Ainda não há desafios obrigatórios no curso.",
         "mandatoryEmptyBadge": "Sem desafios",
         "mandatoryValue": "{{ pct }} % dos desafios obrigatórios concluídos",
@@ -20155,9 +20164,9 @@
       "promo": {
         "title": "Requisitos de promoção",
         "step1": "O ranking coloca primeiro quem cumpre os requisitos de promoção; dentro de cada grupo, aplica o critério configurado e seus desempates. Só as primeiras posições aptas entram em P90.",
-        "step2": "Concluir e aprovar todos os desafios obrigatórios do curso.",
-        "step3": "Não ter perdido nenhuma vida durante o curso.",
-        "staff": "O ranking coloca primeiro quem concluiu e aprovou todos os desafios obrigatórios e nunca perdeu uma vida. Dentro de cada grupo, aplica o critério configurado e seus desempates; só os primeiros alunos aptos entram em P90."
+        "step2": "Atingir o percentual mínimo de desafios obrigatórios aprovados definido para o curso.",
+        "step3": "Manter o número de vidas perdidas dentro do limite do curso.",
+        "staff": "O ranking coloca primeiro quem cumpre os limites do curso para vidas perdidas e desafios obrigatórios. Dentro de cada grupo, aplica o critério de classificação e seus desempates. Só os primeiros alunos aptos entram em P90."
       }
     },
     "cinematic": {

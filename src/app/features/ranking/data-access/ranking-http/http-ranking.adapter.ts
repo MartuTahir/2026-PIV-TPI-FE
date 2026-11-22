@@ -130,38 +130,18 @@ export class HttpRankingAdapter extends RankingDataPort {
         quiet(),
       )
       .pipe(
-        switchMap((response: ApiResponse<BackendRankingView>) => {
-          const view = response.data;
-          if (view.role !== 'STAFF') return of(toRankingView(view, this.self()));
-          const ids = view.rows.map(row => row.studentId).filter((id): id is string => !!id);
-          return forkJoin([
-            this.students(courseCohortId),
-            this.profiles(ids, courseCohortId),
-            this.fileNumbers(courseCohortId),
-          ]).pipe(
-            map(([students, profiles, fileNumbers]): StaffRankingView => {
-              const identities = merge(students.people, profiles, fileNumbers.byId);
-              return {
-                ...(toRankingView(view, this.self(), identities) as StaffRankingView),
-                groupMembers: students.groups,
-                // A failed read only matters when some row ended up without its name or file number.
-                identityIncomplete:
-                  (students.failed || fileNumbers.failed) &&
-                  ids.some(id => {
-                    const identity = identities.get(id);
-                    return !identity?.name || !identity.fileNumber;
-                  }),
-              };
-            }),
-          );
-        }),
+        switchMap(response => this.mapWithRoster(response, courseCohortId)),
         catchError((error: unknown) =>
           throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
         ),
       );
   }
 
-  override getRoadmapRanking(roadmapId: string, groupId?: string | null): Observable<RankingView> {
+  override getRoadmapRanking(
+    roadmapId: string,
+    groupId?: string | null,
+    courseCohortId?: string,
+  ): Observable<RankingView> {
     const trimmed = groupId?.trim();
     const query = trimmed ? `?${new URLSearchParams({ group_id: trimmed }).toString()}` : '';
     return this.http
@@ -170,11 +150,40 @@ export class HttpRankingAdapter extends RankingDataPort {
         quiet(),
       )
       .pipe(
-        map(response => toRankingView(response.data, this.self())),
+        switchMap(response => this.mapWithRoster(response, courseCohortId)),
         catchError((error: unknown) =>
           throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
         ),
       );
+  }
+
+  private mapWithRoster(
+    response: ApiResponse<BackendRankingView>,
+    courseCohortId?: string,
+  ): Observable<RankingView> {
+    const view = response.data;
+    if (view.role !== 'STAFF' || !courseCohortId) return of(toRankingView(view, this.self()));
+    const ids = view.rows.map(row => row.studentId).filter((id): id is string => !!id);
+    return forkJoin([
+      this.students(courseCohortId),
+      this.profiles(ids, courseCohortId),
+      this.fileNumbers(courseCohortId),
+    ]).pipe(
+      map(([students, profiles, fileNumbers]): StaffRankingView => {
+        const identities = merge(students.people, profiles, fileNumbers.byId);
+        return {
+          ...(toRankingView(view, this.self(), identities) as StaffRankingView),
+          groupMembers: students.groups,
+          // A failed read only matters when some row ended up without its name or file number.
+          identityIncomplete:
+            (students.failed || fileNumbers.failed) &&
+            ids.some(id => {
+              const identity = identities.get(id);
+              return !identity?.name || !identity.fileNumber;
+            }),
+        };
+      }),
+    );
   }
 
   /**
