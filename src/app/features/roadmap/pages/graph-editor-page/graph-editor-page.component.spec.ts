@@ -1007,6 +1007,84 @@ describe('GraphEditorPageComponent creation entry points', () => {
     },
   );
 
+  it('exposes the simplified section menu in the exact order for Courses and OWN-roadmap sections', () => {
+    const { page, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u1'
+          ? {
+              ...section,
+              courseSectionId: 'sec-1',
+              subsections: [
+                {
+                  id: 'd2',
+                  name: 'D2',
+                  xpThreshold: 0,
+                  order: 1,
+                  courseSectionId: 'sec-d2',
+                  activities: [],
+                  subsections: [
+                    {
+                      id: 'd3',
+                      name: 'D3',
+                      xpThreshold: 0,
+                      order: 1,
+                      courseSectionId: 'sec-d3',
+                      activities: [],
+                      subsections: [
+                        {
+                          id: 'd4',
+                          name: 'D4',
+                          xpThreshold: 0,
+                          order: 1,
+                          courseSectionId: 'sec-d4',
+                          activities: [],
+                          subsections: [
+                            {
+                              id: 'd5',
+                              name: 'D5',
+                              xpThreshold: 0,
+                              order: 1,
+                              courseSectionId: 'sec-d5',
+                              visible: false,
+                              activities: [],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            }
+          : section,
+      ),
+    );
+
+    expect(page.sectionMenus().get('u1')).toEqual([
+      { id: 'biome', label: 'Tema / bioma' },
+      { id: 'edit', label: 'Editar sección' },
+      { id: 'add', label: 'Agregar subsección' },
+      { id: 'hide', label: 'Ocultar' },
+      { id: 'delete', label: 'Eliminar' },
+    ]);
+    expect(
+      page
+        .sectionMenus()
+        .get('d5')
+        ?.map(item => item.id),
+    ).toEqual(['biome', 'edit', 'show', 'delete']);
+
+    TestBed.resetTestingModule();
+    const own = mount({ roadmap: 'secondary' });
+    expect(
+      own.page
+        .sectionMenus()
+        .get('u1')
+        ?.map(item => item.id),
+    ).toEqual(['biome', 'edit', 'add', 'hide', 'delete']);
+  });
+
   it('navigates to SectionEditPage when editing a Courses-managed section and opens SectionFormModal for an OWN-roadmap section', () => {
     const { page, sectionsSignal } = mount({});
     sectionsSignal.update(sections =>
@@ -1017,7 +1095,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
     const router = TestBed.inject(Router);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    page.sectionAction({ id: 'u1', action: 'rename' });
+    page.sectionAction({ id: 'u1', action: 'edit' });
 
     expect(navigate).toHaveBeenCalledWith(
       ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'edit'],
@@ -1037,7 +1115,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
     );
     const ownStore = TestBed.inject(RoadmapStore);
 
-    own.page.sectionAction({ id: 'u1', action: 'rename' });
+    own.page.sectionAction({ id: 'u1', action: 'edit' });
     own.view.detectChanges();
 
     expect(own.page.ownSectionEditing()?.id).toBe('u1');
@@ -1051,6 +1129,43 @@ describe('GraphEditorPageComponent creation entry points', () => {
       expect.objectContaining({ name: 'Renamed', description: 'Desc' }),
       expect.any(Function),
       expect.any(Function),
+    );
+  });
+
+  it('opens SectionEditPage on the rules step when editing a Courses section requires relation', () => {
+    const { page, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section =>
+        section.id === 'u2'
+          ? {
+              ...section,
+              courseSectionId: 'sec-2',
+              prerequisiteMode: 'AND',
+              prerequisiteSectionIds: ['u1'],
+            }
+          : section,
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const sectionRelation = page
+      .relations()
+      .find(
+        rel => rel.kind === 'requires' && rel.targetKind === 'section' && rel.targetId === 'u2',
+      );
+    expect(sectionRelation).toBeDefined();
+
+    page.selectRelation(sectionRelation!.key);
+    page.editRequiresRule();
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'sections', 'sec-2', 'edit'],
+      {
+        queryParams: {
+          returnUrl: router.url,
+          step: 'rules',
+        },
+      },
     );
   });
 
@@ -1281,8 +1396,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
 
     page.openNewSection();
     page.sectionAction({ id: 'u1', action: 'add' });
-    page.sectionAction({ id: 'u1', action: 'rename' });
-    page.sectionAction({ id: 'u1', action: 'rule' });
+    page.sectionAction({ id: 'u1', action: 'edit' });
     page.openCreation({ sectionId: 'u1' });
     page.onCreateChosen({ kind: 'repository', sectionId: 'u1' });
     page.openCreation({ sectionId: 'u1' });
@@ -1290,7 +1404,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
     page.nodeAction({ id: 'B', action: 'edit' });
     page.nodeAction({ id: 'B', action: 'rule' });
 
-    expect(navigate).toHaveBeenCalledTimes(8);
+    expect(navigate).toHaveBeenCalledTimes(7);
     for (const [, extras] of navigate.mock.calls) {
       expect(extras?.queryParams?.['returnUrl']).toBe(graphUrl);
     }

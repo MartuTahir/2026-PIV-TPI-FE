@@ -1386,22 +1386,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const menus = new Map<string, GenericMenuItem[]>();
     const visit = (sections: readonly Section[], depth: number): void => {
       const siblings = [...sections].sort((a, b) => a.order - b.order);
-      siblings.forEach((section, index) => {
+      siblings.forEach(section => {
         const items: GenericMenuItem[] = [];
         const add = (id: string): void => {
           items.push({ id, label: this.i18n.t(`graphEditor.sectionActions.${id}`) });
         };
         add('biome');
-        add('rule');
-        if (!this.isOwnRoadmap()) {
-          items.push({ id: 'openGeneral', label: this.i18n.t('graphEditor.wizard.openGeneral') });
-        }
         if (isSectionManagedInCourses(section) || this.isOwnRoadmap()) {
+          add('edit');
           if (depth < 5) add('add');
-          add('rename');
           add(section.visible === false ? 'show' : 'hide');
-          if (index > 0) add('up');
-          if (index < siblings.length - 1) add('down');
           add('delete');
         }
         menus.set(section.id, items);
@@ -1425,21 +1419,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(null);
     this.selectedUnitId.set(request.id);
     this.openContextualPanel();
-    if (request.action === 'openGeneral') {
-      void this.router.navigate(['/courses', this.courseCohortId(), 'general']);
-      return;
-    }
     if (request.action === 'biome') {
       this.captureDialogOrigin();
       this.biomeDraft.set(section.biome ?? 'Forest');
       this.biomeDialogOpen.set(true);
       return;
     }
-    if (request.action === 'rule') {
-      this.openSectionRules(section.id);
-      return;
-    }
-    if (request.action === 'rename') {
+    if (request.action === 'edit') {
       this.editSectionFromGraph(section);
       return;
     }
@@ -1465,23 +1451,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           () => this.sectionActionFailed(),
         );
         break;
-      case 'up':
-      case 'down': {
-        const siblings = section.parentSectionId
-          ? (this.store.sectionById(section.parentSectionId)?.subsections ?? [])
-          : this.store.sections();
-        const ordered = [...siblings].sort((a, b) => a.order - b.order);
-        const index = ordered.findIndex(item => item.id === section.id);
-        const other = index + (request.action === 'up' ? -1 : 1);
-        if (index < 0 || other < 0 || other >= ordered.length) return;
-        [ordered[index], ordered[other]] = [ordered[other], ordered[index]];
-        this.sectionActionBusy.set(true);
-        this.store.reorderSections(
-          ordered.map(item => item.id),
-          () => this.sectionActionComplete(section.id),
-          () => this.sectionActionFailed(),
-        );
-      }
     }
   }
 
@@ -1511,10 +1480,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  openSectionRules(id: string): void {
-    this.openRules('section', id);
-  }
-
   private openRules(owner: 'section' | 'node', id: string): void {
     void this.router.navigate([this.unitRulesLink()], {
       queryParams: {
@@ -1530,7 +1495,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * Mirrors the simple view (`CohortGeneralPageComponent`): Courses-managed sections navigate to
    * `SectionEditPage`, while OWN-roadmap units edit in `SectionFormModalComponent`.
    */
-  private editSectionFromGraph(section: Section): void {
+  private editSectionFromGraph(section: Section, step?: 'general' | 'rules' | 'content'): void {
     const cohortId = this.courseCohortId();
     if (!cohortId) return;
     if (section.courseSectionId) {
@@ -1540,6 +1505,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           queryParams: {
             returnUrl: this.router.url,
             ...(this.store.roadmapId() ? { roadmapId: this.store.roadmapId() } : {}),
+            ...(step ? { step } : {}),
           },
         },
       );
@@ -1685,43 +1651,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
               error: () => this.sectionActionFailed(),
             });
           return;
-        }
-        if (action === 'up' || action === 'down') {
-          const siblings = sections
-            .filter(item => (item.parentSectionId ?? null) === (target.parentSectionId ?? null))
-            .sort((a, b) => a.orderIndex - b.orderIndex);
-          const index = siblings.findIndex(item => item.id === target.id);
-          const other = index + (action === 'up' ? -1 : 1);
-          if (index < 0 || other < 0 || other >= siblings.length) {
-            this.sectionActionFailed();
-            return;
-          }
-          [siblings[index], siblings[other]] = [siblings[other], siblings[index]];
-          const ordered: string[] = [];
-          const visited = new Set<string>();
-          const visit = (item: SectionResponse): void => {
-            if (visited.has(item.id)) return;
-            visited.add(item.id);
-            ordered.push(item.id);
-            const children =
-              item.id === target.parentSectionId
-                ? siblings
-                : sections
-                    .filter(child => child.parentSectionId === item.id)
-                    .sort((a, b) => a.orderIndex - b.orderIndex);
-            children.forEach(visit);
-          };
-          const roots = target.parentSectionId
-            ? sections
-                .filter(item => !item.parentSectionId)
-                .sort((a, b) => a.orderIndex - b.orderIndex)
-            : siblings;
-          roots.forEach(visit);
-          sections.forEach(visit);
-          this.coursesSections.reorderSections(this.courseCohortId(), ordered).subscribe({
-            next: () => this.managedActionComplete(section.id),
-            error: () => this.sectionActionFailed(),
-          });
         }
       },
       error: () => this.sectionActionFailed(),
@@ -3576,7 +3505,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const relation = this.selectedRelation();
     if (relation?.kind !== 'requires') return;
     if (relation.targetKind === 'section') {
-      this.openSectionRules(relation.targetId);
+      const section = this.store.sectionById(relation.targetId);
+      if (section?.courseSectionId) {
+        this.editSectionFromGraph(section, 'rules');
+      } else {
+        this.openRules('section', relation.targetId);
+      }
+      this.selectedRelationKey.set(null);
       return;
     }
     this.openRules('node', relation.targetId);
