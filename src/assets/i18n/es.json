@@ -21645,6 +21645,10 @@
       "errorTitle": "No pudimos cargar esta sección",
       "errorHint": "Probá de nuevo en unos segundos.",
       "retry": "Reintentar",
+      "forbidden": {
+        "title": "No tenés acceso a esta sección",
+        "description": "Está disponible para el equipo docente del curso."
+      },
       "roadmap": {
         "title": "Progreso en el mapa",
         "xp": "XP total",

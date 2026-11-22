@@ -30,6 +30,9 @@
           @case ('error') {
             <ng-container [ngTemplateOutlet]="failed" />
           }
+          @case ('forbidden') {
+            <ng-container [ngTemplateOutlet]="forbidden" />
+          }
           @case ('empty') {
             <p class="hint">{{ 'dashboard.studentProgress.level.empty' | t }}</p>
           }
@@ -38,7 +41,6 @@
               @if (level.levelXp > 0) {
                 <div class="level-xp">
                   <generic-xp-bar
-                    tone="primary"
                     [currentXp]="level.currentXp"
                     [levelXp]="level.levelXp"
                     [level]="level.level"
@@ -88,6 +90,9 @@
             @case ('error') {
               <ng-container [ngTemplateOutlet]="failed" />
             }
+            @case ('forbidden') {
+              <ng-container [ngTemplateOutlet]="forbidden" />
+            }
             @case ('empty') {
               <p class="hint">{{ 'dashboard.studentProgress.account.empty' | t }}</p>
             }
@@ -125,6 +130,9 @@
           }
           @case ('error') {
             <ng-container [ngTemplateOutlet]="failed" />
+          }
+          @case ('forbidden') {
+            <ng-container [ngTemplateOutlet]="forbidden" />
           }
           @case ('empty') {
             <p class="hint">
@@ -218,6 +226,9 @@
             @case ('error') {
               <ng-container [ngTemplateOutlet]="failed" />
             }
+            @case ('forbidden') {
+              <ng-container [ngTemplateOutlet]="forbidden" />
+            }
             @case ('empty') {
               <p class="hint">{{ 'dashboard.studentProgress.grade.empty' | t }}</p>
             }
@@ -267,6 +278,9 @@
             }
             @case ('error') {
               <ng-container [ngTemplateOutlet]="failed" />
+            }
+            @case ('forbidden') {
+              <ng-container [ngTemplateOutlet]="forbidden" />
             }
             @case ('empty') {
               <p class="hint">{{ 'dashboard.studentProgress.attendance.empty' | t }}</p>
@@ -329,6 +343,9 @@
             @case ('error') {
               <ng-container [ngTemplateOutlet]="failed" />
             }
+            @case ('forbidden') {
+              <ng-container [ngTemplateOutlet]="forbidden" />
+            }
             @case ('empty') {
               <p class="hint">{{ 'dashboard.studentProgress.ranking.empty' | t }}</p>
             }
@@ -371,6 +388,15 @@
       {{ 'dashboard.studentProgress.retry' | t }}
     </generic-button>
   </generic-callout>
+</ng-template>
+
+<!-- A 403 is not a failure: the reader may not read this section, so it says so and offers no
+     retry (the same request would be refused again). -->
+<ng-template #forbidden>
+  <app-error-state
+    [title]="'dashboard.studentProgress.forbidden.title' | t"
+    [description]="'dashboard.studentProgress.forbidden.description' | t"
+  />
 </ng-template>
 
 <!-- Numbers in one line, each with its name above it: the summary grammar of the whole screen. -->
