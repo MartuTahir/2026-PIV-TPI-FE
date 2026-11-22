@@ -4833,57 +4833,12 @@
     }
   },
   "teacherCatalog": {
-    "title": "Catálogo de desafíos",
-    "subtitle": "Gestioná tus desafíos, consultá sus reglas y revisá su estado.",
-    "preview": "Vista previa",
-    "view": {
-      "label": "Vista del catálogo",
-      "cards": "Grilla",
-      "list": "Tabla"
-    },
     "noDueDate": "Sin vencimiento",
     "unavailableDate": "Fecha no disponible",
-    "coins": "Monedas",
-    "multiplier": "{{ value }}×",
-    "engineDefault": "Predeterminado",
-    "defaultRewards": "Recompensas predeterminadas",
-    "retriesValue": "{{ count }} intentos que no consumen vidas",
-    "coinsValue": "{{ count }} monedas",
-    "xpValue": "hasta {{ value }} XP",
-    "createdAt": "Creado",
-    "closeDetails": "Cerrar detalles",
-    "detailsTab": "Detalles",
-    "sidePanelSection": "Sección del panel",
-    "sidePanelAria": "Detalles del desafío",
-    "shared": "En el catálogo compartido",
-    "share": "Compartir con otros profesores",
-    "unshare": "Dejar de compartir",
-    "unshareNamed": "Dejar de compartir {{ title }}",
-    "sharing": {
-      "shared": "«{{ title }}» quedó publicado en el catálogo compartido.",
-      "withdrawn": "«{{ title }}» se retiró del catálogo compartido.",
-      "rejected": "No se pudo compartir «{{ title }}»: debe ser teórico, tener material y contenido confirmado por Teóricos.",
-      "refusals": {
-        "practical": "No se pudo compartir «{{ title }}»: solo se comparten los desafíos teóricos.",
-        "archived": "No se pudo compartir «{{ title }}» porque está archivado.",
-        "incomplete": "No se pudo compartir «{{ title }}» porque todavía no tiene material. Cargá el contenido y volvé a intentar.",
-        "no_content": "No se pudo compartir «{{ title }}» porque Teóricos no tiene contenido para este desafío. Cargá las preguntas y volvé a intentar.",
-        "unconfirmed": "No se pudo compartir «{{ title }}» porque Teóricos todavía no confirmó el contenido. Probá de nuevo en unos minutos."
-      },
-      "forbidden": "Solo el autor o un administrador puede compartir «{{ title }}».",
-      "error": "Ocurrió un error con el catálogo compartido al procesar «{{ title }}». Intentá de nuevo.",
-      "confirmWithdraw": {
-        "title": "¿Dejar de compartir «{{ title }}»?",
-        "message": "Sale del catálogo compartido y otros profesores ya no lo van a encontrar ahí. Podés volver a compartirlo cuando quieras.",
-        "confirm": "Dejar de compartir"
-      }
-    },
-    "removeNamed": "Archivar {{ title }}",
     "columns": {
       "title": "Título",
       "difficulty": "Dificultad",
       "dueDate": "Vencimiento",
-      "rules": "Evaluación",
       "rewards": "Recompensas",
       "type": "Tipo",
       "material": "Material",
@@ -4905,19 +4860,6 @@
       "MEDIUM": "Medio",
       "ADVANCED": "Difícil"
     },
-    "withMaterial": "Con material",
-    "withoutMaterial": "Sin material",
-    "description": "Descripción del desafío",
-    "noDescription": "Sin descripción",
-    "difficulty": "Dificultad",
-    "character": "Carácter",
-    "mandatory": "Obligatorio",
-    "optional": "Optativo",
-    "approval": "Umbral de aprobación",
-    "retries": "Intentos que no consumen vidas",
-    "materialReference": "Material asociado",
-    "publish": "Publicar",
-    "publishNamed": "Publicar {{ title }}",
     "publication": {
       "invalidState": "El estado actual del desafío no permite publicarlo. Actualiza la página para consultar su estado.",
       "freezeRejected": "La configuración del desafío todavía no se puede publicar: el servicio práctico rechazó congelar su contenido. Revisá la configuración del práctico y volvé a guardar.",
@@ -4930,84 +4872,25 @@
       "baselineFailed": "No se publicó: la validación contra el código original no pudo completarse (por ejemplo, el código o los tests no compilan). Abrí el contenido, revisá los errores y volvé a guardar.",
       "compositionNotPublishable": "La composición del desafío no se puede publicar tal como está. Revisá los componentes y la composición; si es un desafío de Java con frontend evaluado creado antes de la última actualización, hay que volver a crearlo.",
       "forbidden": "No tienes permisos para publicar este desafío.",
-      "success": "«{{ title }}» se publicó correctamente.",
       "incomplete": "Para publicar el desafío, completa la consigna y el contenido requerido.",
       "unavailable": "No pudimos publicar el desafío. Vuelve a intentarlo en unos momentos."
     },
-    "edit": "Editar",
-    "history": "Historial",
-    "viewAttempts": "Ver intentos",
-    "tracking": {
-      "title": "Seguimiento de intentos",
-      "summary": "Elegí un curso para ver los intentos de tus alumnos.",
-      "cohort": "Curso",
-      "chooseCohort": "Elegí un curso",
-      "preview": "Se verán los intentos de: {{ cohort }}",
-      "open": "Ver intentos",
-      "loading": "Cargando tus cursos…",
-      "failed": "No se pudieron cargar tus cursos",
-      "failedHint": "Volvé a intentar antes de abrir el seguimiento.",
-      "retry": "Reintentar",
-      "empty": "No tenés cursos disponibles",
-      "emptyHint": "Necesitás ser profesor o gestor de un curso para ver sus intentos."
-    },
-    "remove": "Archivar",
-    "loadContent": "Cargar contenido",
-    "editQuestions": "Editar cuestionario",
     "quizEdit": {
-      "title": "Cuestionario",
       "action": "Editar cuestionario",
       "archived": "Este desafío está archivado: sus preguntas ya no se pueden editar."
     },
-    "create": "Crear desafío",
-    "marketplace": "Catálogo compartido",
     "theoreticalBank": "Desafíos teóricos",
     "theoretical": "Teóricos",
-    "loading": "Cargando desafíos…",
     "errorTitle": "No pudimos cargar los desafíos",
     "errorDescription": "No pudimos consultar el catálogo. Reintentá en unos momentos.",
     "retry": "Reintentar",
-    "emptyTitle": "No tenés desafíos creados",
-    "emptyDescription": "Creá tu primer desafío para comenzar.",
-    "noResults": "No se encontraron desafíos",
-    "noResultsDescription": "Probá otros filtros o revisá las demás páginas.",
-    "all": "Todos",
-    "published": "Publicados",
-    "drafts": "Borradores",
-    "archived": "Archivados",
-    "search": "Buscar por título del desafío",
-    "searchPlaceholder": "Escribí el título del desafío",
-    "clear": "Limpiar búsqueda",
     "type": "Tipo",
-    "allTypes": "Todos los tipos",
-    "material": "Material",
-    "filters": "Filtros",
-    "allMaterials": "Todos los materiales",
-    "advanced": "Más filtros",
-    "allDifficulties": "Todas las dificultades",
-    "mandatoryOnly": "Solo obligatorios",
     "noun": "desafíos",
-    "rangeSummary": "Mostrando {{ from }}–{{ to }} de {{ total }} desafíos",
     "pagination": "Paginación de",
     "previous": "Página anterior",
     "next": "Página siguiente",
     "page": "Página",
-    "reset": "Limpiar filtros",
-    "showing": "Mostrando",
-    "of": "de",
-    "minutesValue": "{{ count }} min",
-    "saveError": "No pudimos guardar los cambios del desafío. Revisa los datos ingresados y vuelve a intentarlo.",
-    "restoreWarning": "No pudimos actualizar la ubicación del desafío en el catálogo. Actualiza la página para encontrarlo.",
-    "errors": {
-      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para acceder al catálogo de desafíos.",
-      "forbidden": "No tienes permisos para acceder a este catálogo de desafíos.",
-      "invalidFilters": "No pudimos aplicar los filtros seleccionados. Revísalos y vuelve a intentarlo.",
-      "unavailable": "No pudimos cargar el catálogo de desafíos en este momento. Vuelve a intentarlo más tarde.",
-      "network": "No pudimos cargar el catálogo de desafíos. Revisa tu conexión a internet y vuelve a intentarlo.",
-      "generic": "No pudimos cargar el catálogo de desafíos. Vuelve a intentarlo en unos momentos."
-    },
-    "xpFlatValue": "{{ value }} XP",
-    "actionsOf": "Acciones de {{ title }}"
+    "saveError": "No pudimos guardar los cambios del desafío. Revisa los datos ingresados y vuelve a intentarlo."
   },
   "submissionTracking": {
     "title": "Seguimiento de entregas",
@@ -5103,76 +4986,6 @@
       "loading": "Calculando las señales y la similitud de cada intento. Pueden tardar unos segundos.",
       "ready": "Las señales y la similitud son motivos para mirar un intento, no un veredicto: no cambian la nota. Abrí «Ver entrega» para ver la evidencia.",
       "failed": "No se pudieron leer las señales de este desafío. Las entregas se pueden abrir igual."
-    }
-  },
-  "challengeLibrary": {
-    "title": "Biblioteca de desafíos",
-    "catalog": "Catálogo de desafíos",
-    "breadcrumb": "Biblioteca",
-    "navigation": "Migas de navegación",
-    "description": "Explorá desafíos publicados por docentes y consultá su información disponible.",
-    "search": "Buscar por título",
-    "searchPlaceholder": "Escribí un título",
-    "clearSearch": "Limpiar búsqueda",
-    "metadataNote": "Los nombres de autores, temas y cantidades de clonaciones todavía no están disponibles.",
-    "loading": "Cargando biblioteca…",
-    "pageResults": "{{ count }} desafíos visibles en esta página.",
-    "errorTitle": "No se pudo cargar la biblioteca",
-    "loadError": "No pudimos obtener los desafíos publicados. Volvé a intentar.",
-    "forbidden": "No tenés permiso para consultar esta biblioteca.",
-    "retry": "Reintentar",
-    "tableLabel": "Desafíos publicados",
-    "unavailable": "No disponible",
-    "clone": "Clonar",
-    "cloneUnavailable": "Clonar — clonación próximamente",
-    "preview": "Vista previa",
-    "previewFor": "Vista previa de {{ title }}",
-    "empty": "No hay desafíos publicados en esta página",
-    "emptyDetail": "Volvé a consultar más adelante o regresá a la primera página.",
-    "noMatches": "No hay coincidencias",
-    "noMatchesDetail": "Probá con otro título o limpiá la búsqueda.",
-    "firstPage": "Volver a la primera página",
-    "noun": "desafíos",
-    "showing": "Mostrando",
-    "of": "de",
-    "pagination": "Paginación de",
-    "previousPage": "Página anterior",
-    "nextPage": "Página siguiente",
-    "page": "Página",
-    "view": {
-      "label": "Vista",
-      "cards": "Tarjetas",
-      "list": "Lista"
-    },
-    "close": "Cerrar vista previa",
-    "type": "Tipo",
-    "difficulty": "Dificultad",
-    "version": "Versión",
-    "statement": "Descripción",
-    "previewScope": "Vista previa de los datos del listado. No incluye el material completo ni las preguntas del desafío.",
-    "columns": {
-      "challenge": "Desafío",
-      "author": "Autor",
-      "topics": "Temas",
-      "clones": "Clonaciones",
-      "actions": "Acciones"
-    },
-    "types": {
-      "THEORETICAL": "Teórico",
-      "PRACTICAL": "Práctico"
-    },
-    "difficulties": {
-      "BASIC": "Fácil",
-      "MEDIUM": "Medio",
-      "ADVANCED": "Difícil"
-    },
-    "errors": {
-      "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para acceder a la biblioteca de desafíos.",
-      "forbidden": "No tienes permisos para acceder a esta biblioteca de desafíos.",
-      "invalidFilters": "No pudimos aplicar los filtros seleccionados. Revísalos y vuelve a intentarlo.",
-      "unavailable": "No pudimos cargar la biblioteca de desafíos en este momento. Vuelve a intentarlo más tarde.",
-      "network": "No pudimos conectar con la biblioteca de desafíos. Revisa tu conexión a internet y vuelve a intentarlo.",
-      "generic": "No pudimos cargar la biblioteca de desafíos. Vuelve a intentarlo en unos momentos."
     }
   },
   "challengeHistory": {
@@ -13370,137 +13183,6 @@
     "conflict": "Este desafío ya estaba preparado en otra comisión. No se cambió su destino. Revisá el desafío existente.",
     "change": "Cambiar destino",
     "retry": "Reintentar"
-  },
-  "challengeMarketplace": {
-    "title": "Catálogo compartido",
-    "catalog": "Catálogo de desafíos",
-    "breadcrumb": "Catálogo compartido",
-    "navigation": "Navegación del catálogo compartido",
-    "description": "Desafíos teóricos que otros profesores compartieron. Los más recientes aparecen primero.",
-    "filters": "Filtros del catálogo compartido",
-    "search": "Buscar por título",
-    "searchPlaceholder": "Ej.: recursión",
-    "clearSearch": "Limpiar búsqueda",
-    "difficulty": "Dificultad",
-    "allDifficulties": "Todas las dificultades",
-    "authorNote": "El autor se muestra por su identificador hasta que esté disponible el nombre del profesor.",
-    "loading": "Cargando desafíos compartidos…",
-    "results": "{{ count }} desafíos compartidos",
-    "errorTitle": "No pudimos cargar el catálogo compartido",
-    "loadError": "Ocurrió un error al consultar los desafíos compartidos. Probá de nuevo.",
-    "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
-    "retry": "Reintentar",
-    "listLabel": "Desafíos compartidos",
-    "unavailable": "No disponible",
-    "theoretical": "Teórico",
-    "practical": "Práctico",
-    "author": "Autor",
-    "sharedAt": "Publicado",
-    "version": "Versión",
-    "empty": "Todavía no hay desafíos compartidos",
-    "emptyDetail": "Cuando un profesor comparta un desafío teórico, aparecerá acá.",
-    "noMatches": "Ningún desafío coincide con los filtros",
-    "noMatchesDetail": "Probá con otro título u otra dificultad.",
-    "clearFilters": "Limpiar filtros",
-    "firstPage": "Volver a la primera página",
-    "noun": "desafíos",
-    "showing": "Mostrando",
-    "of": "de",
-    "pagination": "Paginación del catálogo compartido",
-    "previousPage": "Página anterior",
-    "nextPage": "Página siguiente",
-    "page": "Página",
-    "view": {
-      "label": "Vista",
-      "cards": "Tarjetas",
-      "list": "Lista"
-    },
-    "copy": {
-      "button": "Copiar",
-      "ariaLabel": "Copiar desafío",
-      "requesting": "Solicitando la copia…",
-      "requestingDetail": "Estamos reservando tu copia independiente.",
-      "pending": "Copia en curso…",
-      "pendingDetail": "El contenido se está duplicando. Esta página avisa cuando termine.",
-      "completed": "Copia creada",
-      "completedDetail": "Ya tenés una copia independiente como borrador.",
-      "openDraft": "Abrir el borrador",
-      "failed": "No se pudo copiar",
-      "forbidden": "No tienes permisos para copiar este desafío.",
-      "notFound": "Este desafío ya no está disponible para copiar.",
-      "conflict": "No pudimos completar la copia del desafío. Actualiza la página y vuelve a intentarlo.",
-      "unavailable": "No pudimos completar la copia del desafío. Vuelve a intentarlo en unos momentos.",
-      "generic": "No pudimos crear tu copia del desafío. Vuelve a intentarlo en unos momentos. Si el problema continúa, actualiza la página e inténtalo de nuevo."
-    },
-    "columns": {
-      "challenge": "Desafío",
-      "author": "Autor",
-      "sharedAt": "Publicado",
-      "version": "Versión",
-      "actions": "Acciones"
-    },
-    "difficulties": {
-      "BASIC": "Fácil",
-      "MEDIUM": "Medio",
-      "ADVANCED": "Difícil"
-    },
-    "preview": {
-      "open": "Vista previa",
-      "openNamed": "Vista previa de {{ title }}",
-      "title": "Vista previa del desafío",
-      "close": "Cerrar vista previa",
-      "loading": "Cargando la vista previa…",
-      "errorTitle": "No pudimos cargar la vista previa",
-      "retry": "Reintentar",
-      "contentLabel": "Contenido visible del desafío",
-      "totalPoints": "Puntaje total",
-      "staleTitle": "El contenido cambió desde la publicación",
-      "staleRevision": "No mostramos las preguntas actuales porque todavía no están compartidas. El autor debe volver a publicar el desafío para actualizar la vista previa y permitir copias.",
-      "settingsTitle": "Configuración del cuestionario",
-      "settingsSummary": "Cómo se presenta y se corrige el contenido.",
-      "correctionLabel": "Corrección",
-      "gradeScale": "Escala de nota",
-      "quizModeLabel": "Modo de cuestionario",
-      "presentationModeLabel": "Presentación",
-      "navigationLabel": "Navegación",
-      "levelKindLabel": "Tipo de nivel",
-      "questionsTitle": "Preguntas",
-      "points": "{{ points }} puntos",
-      "optionsLabel": "Opciones de respuesta visibles",
-      "unknownQuestionType": "Tipo de pregunta no disponible",
-      "noQuestions": "Este desafío no tiene preguntas para mostrar",
-      "noQuestionsDetail": "El autor podrá agregar preguntas y volver a publicar el desafío.",
-      "correction": {
-        "IMMEDIATE": "Corrección inmediata",
-        "DEFERRED": "Corrección diferida"
-      },
-      "quizMode": {
-        "STANDARD": "Estándar",
-        "WIZARD": "Cuestionario del mago"
-      },
-      "presentationMode": {
-        "CLASSIC": "Clásica",
-        "ARCADE": "Arcade"
-      },
-      "navigation": {
-        "FREE": "Libre",
-        "FORWARD_ONLY": "Solo hacia adelante"
-      },
-      "levelKind": {
-        "WALKWAY": "Pasarela",
-        "TOWER": "Torre"
-      },
-      "errors": {
-        "gone": "Este desafío ya no está compartido.",
-        "noContent": "Teóricos ya no tiene el contenido de este desafío. Quien lo compartió tiene que volver a publicarlo.",
-        "unavailable": "No pudimos mostrar la vista previa del desafío. Vuelve a intentarlo en unos momentos.",
-        "forbidden": "Solo los profesores pueden ver el catálogo compartido.",
-        "generic": "No pudimos mostrar la vista previa del desafío. Vuelve a intentarlo en unos momentos."
-      }
-    },
-    "authorLoading": "Cargando autor…",
-    "authorUnknown": "Profesor no identificado",
-    "authorUnavailable": "Autor no disponible por ahora"
   },
   "admin": {
     "teamNames": {
@@ -36546,13 +36228,6 @@
         "step3": "Si venís desde un nodo, el título llega con el nombre del nodo. Al crear el desafío, el nodo toma este título; si editás uno ya enlazado, el nodo conserva su nombre.",
         "staff": "Nombre del desafío en el catálogo; cada nodo tiene el suyo. Al crearlo, el nodo toma este título; al editar uno enlazado, el nodo conserva su nombre."
       },
-      "catalog": {
-        "title": "Catálogo de desafíos",
-        "step1": "El catálogo de desafíos reúne los desafíos teóricos y prácticos que gestionás, junto con sus reglas, recompensas y estado.",
-        "step2": "Un desafío empieza como borrador, necesita tener su contenido confirmado para publicarse y, si se elimina tras publicarse, pasa a archivado.",
-        "step3": "Desde las acciones de cada fila podés editarlo, consultar su historial de versiones, ver los intentos por curso o compartirlo en el catálogo compartido según su tipo y estado.",
-        "staff": "Los desafíos teóricos y prácticos que gestionás. Empiezan como borrador, necesitan contenido confirmado para publicarse y, si se eliminan, pasan a archivado."
-      },
       "challengeForm": {
         "title": "Formulario de creación del desafío",
         "step1": "Este formulario define las reglas generales, las fechas y los parámetros de evaluación de un desafío teórico o práctico.",
@@ -36572,20 +36247,6 @@
         "step1": "Mis intentos es el historial de las resoluciones que iniciaste en los desafíos teóricos y prácticos de tus cursos.",
         "step2": "Cada intento muestra su estado y tanto la nota original como la nota efectiva, que es el puntaje que cuenta después de aplicar penalizaciones.",
         "step3": "Podés continuar cualquier desafío teórico o práctico que siga abierto y, en los teóricos finalizados, revisar tus respuestas."
-      },
-      "marketplace": {
-        "title": "Catálogo compartido",
-        "step1": "El catálogo compartido reúne los desafíos que otros profesores publicaron para reutilizar en la plataforma, identificando su tipo y dificultad.",
-        "step2": "Cada publicación muestra la versión congelada al momento de compartirse y permite abrir su vista previa de configuración y contenido según corresponda.",
-        "step3": "Al copiar un desafío se crea un borrador independiente en tu propio catálogo para que lo edites sin afectar el original.",
-        "staff": "Desafíos que otros profesores publicaron para reutilizar, en la versión congelada al compartirse. Al copiar uno se crea un borrador independiente en tu catálogo."
-      },
-      "marketplacePreviewQuestions": {
-        "title": "Preguntas",
-        "step1": "Son las preguntas visibles para el alumno en la versión compartida del desafío, con su tipo, puntaje y opciones.",
-        "step2": "La vista previa muestra solo el enunciado y las opciones de respuesta, sin exponer las respuestas correctas.",
-        "step3": "Si el autor modificó el contenido después de compartirlo, las preguntas se ocultan hasta que vuelva a publicar el desafío.",
-        "staff": "Preguntas que ve el alumno en la versión compartida, sin las respuestas correctas. Si el autor cambia el contenido, se ocultan hasta republicar."
       }
     },
     "descriptionShownAsText": "El enunciado se muestra sin formato porque no pasó la verificación de seguridad. Avisale a tu docente."
