@@ -31,8 +31,9 @@
   min-width: 0;
 }
 
+/* Wide enough to pick comfortably; the code field and the spectrum fill it. */
 .free-col {
-  flex: 0 0 15rem;
+  flex: 0 0 20rem;
   max-width: 100%;
 }
 
@@ -90,9 +91,9 @@
   border-radius: 999px;
 }
 
-/* The swatch and the code field together stay as narrow as drawn in the design. */
+/* The swatch and the code field take the width of the picker column. */
 .color-field {
-  max-width: 13rem;
+  width: 100%;
 }
 
 /*
@@ -123,14 +124,13 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  width: 240px;
-  max-width: 100%;
+  width: 100%;
 }
 
 /* Saturation left to right (white to the hue) and value top to bottom (to black). */
 .spectrum {
   position: relative;
-  height: 120px;
+  height: 140px;
   border-radius: var(--radius-control);
   background-image:
     linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
