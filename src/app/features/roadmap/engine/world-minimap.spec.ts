@@ -59,6 +59,7 @@ describe('world minimap snapshot', () => {
             description: '',
             order: i,
             iconKey: 'generic_sword',
+            challenge: i === 2 ? undefined : ('theoretical' as const),
             attachments: [
               { id: `a${i}`, title: 'Document', description: '', type: 'document' as const },
             ],
@@ -99,6 +100,9 @@ describe('world minimap snapshot', () => {
       expect(snapshot.player.heading).toBeCloseTo(Math.PI / 2);
       expect(snapshot.player.x).toBeCloseTo(controller.char.position.x);
       expect(snapshot.points.some(p => p.kind === 'market')).toBe(true);
+      expect(snapshot.points.find(p => p.id === 'tower:n0')).toMatchObject({ kind: 'challenge' });
+      expect(snapshot.points.find(p => p.id === 'tower:n2')).toMatchObject({ kind: 'content' });
+      expect(snapshot.points.find(p => p.id === 'content:a0')).toMatchObject({ kind: 'content' });
       expect(snapshot.points.some(p => p.id === 'npc:__hidden')).toBe(false);
       expect(snapshot.points.find(p => p.id === 'npc:__guide')).toMatchObject({ x: 4, z: 5 });
       expect(snapshot.points.find(p => p.id === 'tower:n1')).toMatchObject({

@@ -4046,7 +4046,7 @@ export class World3dService {
       else if (!m.moduleId.startsWith('__'))
         add(
           `tower:${m.moduleId}`,
-          'challenge',
+          m.challenge ? 'challenge' : 'content',
           m,
           m.title,
           !this.callbacks?.isOpenNode(m.moduleId),

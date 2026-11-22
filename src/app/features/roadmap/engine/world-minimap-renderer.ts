@@ -328,22 +328,25 @@ export class WorldMinimapRenderer {
         continue;
       visible.push(point);
     }
-    const nearbyChallenges = new Set(
-      frame.points
-        .filter(p => p.kind === 'challenge' && !p.locked && !p.completed && p.id !== frame.targetId)
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - frame.player.x, a.z - frame.player.z) -
-            Math.hypot(b.x - frame.player.x, b.z - frame.player.z),
-        )
-        .slice(0, 2)
-        .map(p => p.id),
-    );
+    const nearby = (kind: 'challenge' | 'content'): Set<string> =>
+      new Set(
+        frame.points
+          .filter(p => p.kind === kind && !p.locked && !p.completed && p.id !== frame.targetId)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - frame.player.x, a.z - frame.player.z) -
+              Math.hypot(b.x - frame.player.x, b.z - frame.player.z),
+          )
+          .slice(0, 2)
+          .map(p => p.id),
+      );
+    const nearbyChallenges = nearby('challenge'),
+      nearbyContent = nearby('content');
     for (const point of visible.reverse()) {
       const compact =
         this.zoom < 2 &&
         point.id !== frame.targetId &&
-        (point.kind === 'content' ||
+        ((point.kind === 'content' && !nearbyContent.has(point.id)) ||
           (point.kind === 'challenge' && !nearbyChallenges.has(point.id)));
       this.drawPoint(point, frame.targetId, compact);
     }
@@ -386,12 +389,21 @@ export class WorldMinimapRenderer {
     const color = point.locked ? '#bac2c5' : point.completed ? '#95e6af' : POI_COLORS[point.kind];
     if (compact) {
       ctx.beginPath();
-      ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
+      if (point.kind === 'content') ctx.rect(-3, -3.5, 6, 7);
+      else ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.fillStyle = color;
       ctx.fill();
+      if (point.kind === 'content') {
+        ctx.beginPath();
+        ctx.moveTo(0, -2.5);
+        ctx.lineTo(0, 2.5);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+      }
       ctx.restore();
       return;
     }
@@ -468,6 +480,14 @@ export class WorldMinimapRenderer {
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    if (point.kind === 'content' && !point.locked) {
+      ctx.beginPath();
+      ctx.moveTo(0, -5);
+      ctx.lineTo(0, 5);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+    }
     if (point.kind === 'portal' && !point.locked) {
       ctx.beginPath();
       ctx.moveTo(4, 0);

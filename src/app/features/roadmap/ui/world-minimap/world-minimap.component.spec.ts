@@ -161,4 +161,11 @@ describe('collapsible world minimap', () => {
       input.remove();
     }
   });
+
+  it('includes annexes separately from challenges in the legend', () => {
+    const { fixture } = mount();
+    const legend = (fixture.nativeElement as HTMLElement).querySelector('.radar-legend');
+    expect(legend?.textContent).toContain('Anexos');
+    expect(legend?.textContent).toContain('Desafíos');
+  });
 });

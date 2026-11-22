@@ -50,6 +50,7 @@ export class WorldMinimapComponent implements AfterViewInit {
     npc: '#66dced',
     market: '#92df6d',
     challenge: '#ffd365',
+    content: '#9dc9ff',
     portal: '#d4a0ff',
   };
 
