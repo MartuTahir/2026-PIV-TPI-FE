@@ -73,15 +73,17 @@ historic name of the profile that takes no life. How many lives a node takes or 
 field in the roadmap, and the bank caps lives at 3 (PAR-12), so the page does not offer the amount
 until both exist (`LivesMode` in the page says the same).
 
-The node drawer no longer offers «Crear desafío nuevo» (`offersNewChallenge`); it
-still picks an existing challenge and edits the linked one. The challenge editor
-and this page share `createChallengeDraftForm` (values, validation, request) and
-`challengeAuthoringDestination` (which content editor, with what context).
+The node drawer neither creates nor edits challenges (no «Crear desafío nuevo» and no
+«Editar original»; the `createChallenge` and `editChallenge` outputs are gone): it only picks
+an existing one, and «Ver detalle» opens the read-only `/challenges/:id/view`. Creating and
+editing happen in the course node wizard, which shares `createChallengeDraftForm` (values,
+validation, request) and `challengeAuthoringDestination` (which content editor, with what
+context) with the content editors.
 
 The Identity panel and the node assistant distinguish existing challenges from new
 ones. Both use the institutional GenericSegmented control. Selecting a mode never
 navigates, creates a challenge or saves a node. Only the explicit authoring action
-opens the existing Challenges authoring route (`/challenges/new`). Roadmap does not
+opens the course node wizard (`/courses/:cohortId/general[/sections/:sectionId]/challenge/(new|:nodeId/edit)`), which creates and edits the challenge and opens the content editors (`/challenges/practical/edit|setup/:id`, `/challenges/theoretical/authoring/:id`) from there; the old `/challenges/new` route only redirects to the course. Roadmap does not
 implement a second challenge editor or change Challenges/Motor contracts.
 
 ## Behavior

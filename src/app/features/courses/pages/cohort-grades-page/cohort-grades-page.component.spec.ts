@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -610,6 +610,19 @@ describe('CohortGradesPageComponent', () => {
     expect(fixture.componentInstance.page()).toBe(0);
     expect(fixture.componentInstance.selectedStudentId()).toBeNull();
     expect(fixture.componentInstance.shownColumns().map(c => c.challengeId)).toEqual(['c1']);
+  });
+
+  it('sends the recalculation back to this grades page, filters included', async () => {
+    await render();
+    fixture.componentInstance.setChallengeFilter('c1');
+    fixture.detectChanges();
+
+    const link = fixture.componentInstance.recalculationLink();
+    expect(link).not.toBeNull();
+    const url = TestBed.inject(Router).serializeUrl(link!);
+    expect(url).toContain('/challenges/practical/recalculation/c1');
+    expect(url).toContain('returnTo=grades');
+    expect(decodeURIComponent(url)).toContain('returnUrl=' + TestBed.inject(Router).url);
   });
 
   it('calculates drawer counter with global position across page boundaries', async () => {

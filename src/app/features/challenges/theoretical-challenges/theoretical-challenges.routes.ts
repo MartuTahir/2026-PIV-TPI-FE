@@ -72,18 +72,10 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: '',
     title: () => inject(I18nPort).t('myQuizzes.title'),
-    data: { breadcrumbPath: '/challenges/theoretical/quizzes' },
+    data: { breadcrumbHidden: true },
     children: [
-      {
-        path: 'quizzes',
-        canMatch: [permissionGuard('readTheoreticalChallenges')],
-        pathMatch: 'full',
-        title: () => inject(I18nPort).t('myQuizzes.title'),
-        loadComponent: () =>
-          import('./pages/my-quizzes-page/my-quizzes-page.component').then(
-            m => m.MyQuizzesPageComponent,
-          ),
-      },
+      // The list of quizzes is gone: quizzes are reached from their course node.
+      { path: 'quizzes', pathMatch: 'full', redirectTo: '/courses' },
       {
         path: 'quizzes/:contentId/preview',
         canMatch: [permissionGuard('readTheoreticalChallenges')],
@@ -105,10 +97,10 @@ export const THEORETICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
-    // Angular rejects a guard next to redirectTo; the authoring route guards it.
+    // A quiz is created from its course node (the roadmap wizard), not from a shortcut.
     path: 'quizzes/new',
     pathMatch: 'full',
-    redirectTo: 'authoring/00000000-0000-0000-0000-000000000001',
+    redirectTo: '/courses',
   },
   {
     // HU64: el motor redirige al profesor aca con el desafio que esta armando.

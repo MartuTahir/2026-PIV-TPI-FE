@@ -2609,25 +2609,15 @@
     }
   },
   "challengeForm": {
-    "titleCheck": {
-      "loading": "Verificando se o título não se repete…",
-      "failed": "Não foi possível verificar se o título já existe."
-    },
     "practical": {
       "title": "Configuração do desafio prático",
-      "preparing": "Preparando conteúdo…",
-      "retry": "Continuar para o conteúdo",
       "destinationRequired": "Não encontramos nenhuma comissão disponível para associar o desafio prático. Se você já possui uma comissão atribuída, tente novamente a consulta.",
-      "modalityUnavailable": "A linguagem resolvida não oferece a modalidade selecionada. Escolha outra modalidade ou altere as tecnologias.",
       "bugFixingHint": "O código inicial deve conter o bug: ao salvar o conteúdo, a plataforma executa os testes ocultos naquele código e aqueles que falham são os que o aluno deve corrigir.",
       "refactoringHint": "O código inicial tem que funcionar: ao salvar o conteúdo, a plataforma executa os testes ocultos naquele código, congela suas métricas e o aluno deve melhorar a manutenibilidade sem alterar o comportamento.",
       "sqlHint": "É resolvido no navegador: o servidor roda e corrige o script do aluno com os dados que você carregar. Você os carrega na tela seguinte.",
-      "contextUnavailable": "Não foi possível verificar o contexto do curso. Tente consultar novamente ou volte ao curso; outro curso não será atribuído automaticamente.",
       "prepareFailed": "O desafio já foi criado, mas não conseguimos preparar o seu conteúdo. Use Continuar para o conteúdo para tentar novamente sem criar outro desafio.",
-      "openFailed": "O desafio já foi criado, mas não conseguimos abrir seu conteúdo. Use Continuar para o conteúdo para tentar novamente.",
-      "chooseCohort": "Escolha a comissão à qual associar o desafio prático."
+      "openFailed": "O desafio já foi criado, mas não conseguimos abrir seu conteúdo. Use Continuar para o conteúdo para tentar novamente."
     },
-    "createTitle": "Criar desafio",
     "createSubtitle": "Defina os parâmetros acadêmicos e de configuração do enunciado.",
     "inheritedTitleHint": "Vem do nome do nó. Se você alterá-lo, o nó adotará este título ao voltar.",
     "editTitle": "Edição de desafio",
@@ -2639,47 +2629,20 @@
     "archivedTitle": "Este desafio foi desativado",
     "archivedDescription": "Ele não está mais disponível, por isso seus dados não são exibidos. As entregas recebidas são preservadas.",
     "archivedBack": "Voltar",
-    "editError": "Não foi possível salvar as alterações do desafio",
     "definition": "Informações do desafio",
     "settings": "Configurações",
     "basicInformation": "Dados básicos",
     "optionalDetails": "Descrição e prazo",
     "backToCourse": "Voltar ao curso",
     "backToNode": "Voltar ao nó",
-    "cancelToNode": "Cancelar e voltar ao nó",
     "courseCrumb": "Curso",
-    "backToList": "Voltar à lista",
     "close": "Fechar",
-    "cancel": "Cancelar",
-    "creating": "Criando...",
-    "saving": "Salvando...",
-    "save": "Salvar alterações",
-    "saveAndContinue": "Salvar e continuar para o conteúdo",
-    "saveAndReturn": "Salvar e voltar ao nó",
-    "createError": "Não foi possível criar o desafio",
     "saveError": "Não foi possível salvar as alterações",
     "saved": "Alterações salvas",
     "loading": "Carregando desafio...",
     "loadError": "Não foi possível carregar o desafio",
     "loadErrorDescription": "Verifique o identificador ou tente novamente.",
-    "publishTitle": "Publicar desafio",
-    "publishTab": "Publicar",
-    "publishError": "Não foi possível publicar o desafio",
     "published": "Desafio publicado",
-    "publishing": "Publicando...",
-    "publishDescription": "Publique a definição salva sem avisar os alunos. Salve as alterações antes de publicar para não publicar uma versão anterior.",
-    "publishNow": "Publicar e abrir agora",
-    "publishKeepOpening": "Publicar e manter abertura em {{ date }}",
-    "publishScheduledHint": "Este desafio tem abertura agendada. Escolha se abre agora ou apenas nessa data.",
-    "publishConfirm": {
-      "title": "Publicar «{{ title }}»?",
-      "message": "Os alunos poderão ver e resolver. Um desafio publicado não volta a ser rascunho: só poderá ser arquivado posteriormente.",
-      "messageScheduled": "Os alunos poderão ver e resolver a partir de {{ date }}. Um desafio publicado não volta a ser rascunho: só poderá ser arquivado posteriormente.",
-      "confirm": "Publicar desafio"
-    },
-    "saveBlockedOpening": "Não conseguimos ler a data de abertura: recarregue a página para salvar sem perdê-la.",
-    "openingLoading": "Estamos consultando a data de abertura para que você possa salvar sem perdê-la.",
-    "publishBlockedUnsaved": "Você tem alterações não salvas: salve-as para poder publicar.",
     "fields": {
       "retriesHint": "Sugerido: 2. É a quantidade de tentativas que não consomem vidas.",
       "retriesSingleHint": "0 tentativas que não consomem vidas.",
@@ -2717,7 +2680,6 @@
       "opensAfterDeadline": "A abertura deve ser anterior ao prazo.",
       "titleRequired": "O título é obrigatório e não pode ficar vazio.",
       "titleTooLong": "O título não pode exceder 100 caracteres.",
-      "titleDuplicate": "Já existe um desafio com este título. Escolha outro.",
       "descriptionTooLong": "A descrição não pode exceder 500 caracteres.",
       "typeRequired": "Selecione um tipo de desafio válido.",
       "difficultyRequired": "Selecione uma dificuldade válida.",
@@ -2737,10 +2699,6 @@
       "retries": "Revise a quantidade de tentativas que não consomem vidas e insira outro valor.",
       "approvalThreshold": "A pontuação de aprovação deve estar dentro da escala de pontuação.",
       "dueDate": "O prazo já expirou. Selecione uma data e hora posteriores."
-    },
-    "archived": {
-      "title": "Desafio arquivado",
-      "description": "Você pode consultar a definição, mas um desafio arquivado não pode mais ser editado."
     },
     "errors": {
       "courseGitNotConfigured": "Este curso não tem uma organização Git vinculada. Peça a quem administra o curso para vinculá-la e tente novamente.",
@@ -2763,11 +2721,9 @@
     "unsavedLeave": {
       "title": "Sair sem salvar as alterações?",
       "description": "As alterações que você enviou serão perdidas.",
-      "warning": "Ainda não foram salvos.",
       "stay": "Continuar editando",
       "confirm": "Sair sem salvar"
     },
-    "publishSuccess": "Desafio publicado com sucesso.",
     "delete": {
       "title": "Arquivar «{{ title }}»?",
       "message": "O desafio passa para Arquivados: você poderá consultar sua definição e seu histórico, mas não será mais possível editá-lo, publicá-lo nem compartilhá-lo. A plataforma não permite desarquivá-lo.",
@@ -5014,10 +4970,6 @@
       "forbidden": "Você não tem permissão para publicar este desafio.",
       "incomplete": "Para publicar o desafio, preencha o enunciado e o conteúdo obrigatório.",
       "unavailable": "Não foi possível publicar o desafio. Por favor, tente novamente em alguns instantes."
-    },
-    "quizEdit": {
-      "action": "Editar questionário",
-      "archived": "Este desafio está arquivado: suas perguntas não poderão mais ser editadas."
     },
     "theoreticalBank": "Desafios teóricos",
     "theoretical": "Teóricos",
@@ -8390,7 +8342,6 @@
       "failedTitle": "Não foi possível carregar o questionário",
       "failed": "Tente novamente em alguns instantes. Se o problema persistir, volte para a lista.",
       "retry": "Tentar novamente",
-      "backToCatalog": "Voltar ao catálogo",
       "backToChallenge": "Voltar à edição do desafio",
       "submittedCount": "Este questionário tem {{ count }} entregas.",
       "submittedCountOne": "Este questionário tem 1 entrega.",
@@ -30282,7 +30233,6 @@
     "challengePicker": {
       "confirmed": "Desafio confirmado neste nó",
       "keptUntilConfirm": "Mantém-se até confirmar",
-      "createNew": "Criar novo desafio",
       "fullList": "Lista completa",
       "fullListCountOne": "{{ count }} desafio",
       "fullListCountMany": "{{ count }} desafios",
@@ -30294,7 +30244,6 @@
       "selectionNotice": "A seleção não muda até você confirmá-la.",
       "change": "Trocar desafio",
       "openDetail": "Ver e publicar",
-      "editOriginal": "Editar desafio original",
       "confirmedShort": "Confirmado",
       "typeLabel": "Prático",
       "noChallengeYet": "Este nó ainda não tem desafio.",
@@ -30554,7 +30503,6 @@
     },
     "newChallengeTitle": "O novo desafio é criado a partir do catálogo",
     "newChallengeBody": "Levamos você para criá-lo com a configuração que você já escolheu nos painéis. Ao salvar, ele volta atribuído a este nó.",
-    "challengeOpening": "Abrindo o editor de desafios…",
     "challengeAuthoringUnavailable": "Você não pode criar desafios com seu papel atual. Pode escolher um existente.",
     "materialSourceRichContent": "Conteúdo formatado",
     "materialSourceRichContentHint": "Escreva, cole ou carregue um arquivo HTML para esta leitura.",
@@ -32879,8 +32827,6 @@
   },
   "myQuizzes": {
     "title": "Meus desafios teóricos",
-    "searching": "Procurando seus desafios teóricos...",
-    "loadFailedTitle": "Não conseguimos trazer seus desafios teóricos",
     "errors": {
       "sessionExpired": "Sua sessão expirou. Faça login novamente para ver seus desafios teóricos.",
       "forbidden": "Você não tem permissão para ver esses desafios teóricos. Se você acha que é um erro, verifique com um administrador.",
@@ -32888,14 +32834,7 @@
       "unavailable": "O serviço de desafios teóricos não está respondendo. Tente novamente em alguns minutos.",
       "network": "Não conseguimos nos conectar para trazer seus desafios teóricos. Verifique sua conexão e tente novamente.",
       "generic": "Não conseguimos trazer seus desafios teóricos. Tente de novo em instantes."
-    },
-    "retry": "Tentar novamente",
-    "emptyTitle": "Você ainda não tem desafios teóricos",
-    "emptyDescription": "Crie um desafio teórico do catálogo para vê-lo aqui.",
-    "open": "Abrir",
-    "openNamed": "Abrir {{ title }}",
-    "editQuiz": "Editar questionário",
-    "editQuizNamed": "Editar o questionário de {{ title }}"
+    }
   },
   "presentationMode": {
     "legend": "Modo de jogo",
@@ -33935,6 +33874,7 @@
       "title": "Recalcular notas",
       "subtitle": "Desafio {{ title }}",
       "back": "Voltar ao desafio",
+      "backToGrades": "Voltar às notas",
       "loading": "Carregando o recálculo…",
       "notAvailable": {
         "title": "Recálculo indisponível",
@@ -34781,8 +34721,6 @@
     "exitBlockedOpenBase": "Abrir o desafio base",
     "exitCourseHint": "Fecha a edição e volta ao curso. Se houver alterações não salvas, pergunta antes.",
     "exitNodeHint": "Fecha a edição e volta ao nó do roadmap. Se houver alterações não salvas, pergunta antes.",
-    "exitChallenges": "Voltar à edição",
-    "exitChallengesHint": "Fecha o editor e volta aos dados básicos do desafio. Se houver alterações não salvas, pergunta antes.",
     "saveConflict": "O template mudou no repositório desde que você o abriu. Combinamos suas alterações com a versão atual: revise-as e salve novamente.",
     "saveRefsUnavailable": "Não foi possível ler a versão atual do template. Não salvamos para não sobrescrever alterações. Recarregue a página e tente novamente.",
     "exitContent": "Voltar a «Conteúdo»",
@@ -38850,16 +38788,6 @@
     },
     "scope": "Vale para as tentativas abertas depois de salvar: as abertas mantêm o seu. Consulta e Agente somam ao mesmo orçamento; o tutor socrático e os passos não contam."
   },
-  "challengeRubricPage": {
-    "title": "Rúbrica do corretor",
-    "subtitle": "Critérios com que a IA corrige as entregas deste desafio.",
-    "leave": {
-      "title": "Alterações não salvas",
-      "message": "Sair agora descarta as alterações da rúbrica. Sair mesmo assim?",
-      "confirm": "Sair sem salvar",
-      "stay": "Continuar editando"
-    }
-  },
   "llmGradingRubric": {
     "title": "Rubrica do Avaliador LLM",
     "intro": "Defina os critérios públicos com seu peso e as instruções particulares que orientam o avaliador. Os pesos somam exatamente 100 e os critérios são definidos para cada tentativa quando ela começa.",
@@ -40462,119 +40390,6 @@
     }
   },
   "challengeCreate": {
-    "io": {
-      "title": "Importar ou exportar",
-      "tabsLabel": "O que você quer fazer",
-      "load": "Carregar",
-      "ai": "Com IA",
-      "save": "Salvar",
-      "loadHeading": "Carregar um desafio",
-      "loadDescription": "Preencha todo o formulário com um arquivo JSON exportado ou gerado por IA.",
-      "chooseFile": "Escolher arquivo JSON",
-      "pasteLabel": "Cole o JSON aqui",
-      "review": "Revisar",
-      "tryExample": "Testar com um exemplo",
-      "exampleLoaded": "O template de exemplo já está pronto para revisar.",
-      "exampleError": "Não conseguimos carregar o template. Você pode colar um JSON ou escolher um arquivo.",
-      "apply": "Aplicar ao formulário",
-      "chooseAnother": "Escolher outro",
-      "changesHeading": "Mudanças a serem aplicadas",
-      "copyPrompt": "Copiar instruções",
-      "promptCopied": "Copiamos as instruções para a área de transferência.",
-      "assetError": "Não foi possível obter o arquivo. Tente novamente.",
-      "promptCopyError": "Não foi possível copiar as instruções. Baixe o arquivo para abri-las.",
-      "fields": {
-        "title": "Título",
-        "description": "Descrição",
-        "type": "Tipo",
-        "difficulty": "Dificuldade",
-        "retries": "Tentativas que não consomem vidas",
-        "approvalThreshold": "Nota para aprovar",
-        "practicalType": "Modalidade",
-        "language": "Linguagem",
-        "timeLimitMinutes": "Tempo por tentativa",
-        "onTimeLimit": "Ação ao esgotar o tempo",
-        "gradingMode": "Forma de correção",
-        "itemsAllowed": "Itens da loja",
-        "scoreRounding": "Arredondamento da nota",
-        "coins": "Moedas",
-        "xp": "XP máximo a conceder",
-        "tutorEnabled": "Tutor",
-        "evaluatorEnabled": "Avaliador"
-      },
-      "aiHeading": "Crie com IA",
-      "aiDescription": "Descreva o desafio ao seu assistente de IA e ele retornará o JSON pronto para carregar.",
-      "downloadPrompt": "Baixar instruções para a IA",
-      "aiStep": "Cole-as no seu assistente e conte a ele o desafio.",
-      "downloadTemplate": "Baixar modelo JSON",
-      "exportHeading": "Salvar configurações",
-      "exportDescription": "Baixe o que está na tela para reaproveitar ou repassar para outro professor.",
-      "downloadJson": "Baixar JSON",
-      "errors": {
-        "invalidJson": "O conteúdo não é JSON válido.",
-        "unreadableFile": "Não foi possível ler o arquivo. Tente de novo ou cole o conteúdo dele.",
-        "invalidObject": "O arquivo deve conter um objeto JSON.",
-        "format": "O formato deve ser tpi.challenge-create/v1.",
-        "text": "Um campo de texto tem um formato inválido.",
-        "required": "Falta completar um campo obrigatório.",
-        "tooLong": "Um texto excede o máximo permitido.",
-        "type": "O tipo de desafio é inválido.",
-        "difficulty": "A dificuldade não é válida.",
-        "settings": "Faltam as configurações do desafio.",
-        "practicalFields": "Faltam modalidade e linguagem.",
-        "languageCatalog": "A linguagem não está no catálogo atual.",
-        "modalityCatalog": "A modalidade não está no catálogo atual.",
-        "numberRange": "Um valor numérico está fora dos limites permitidos.",
-        "timeAction": "A ação ao final do tempo não corresponde ao limite configurado.",
-        "grading": "A forma de correção não é válida.",
-        "rounding": "O arredondamento da nota não é válido.",
-        "items": "A opção de itens da loja não é válida.",
-        "xpConversion": "Não é possível converter os pontos de XP para esta dificuldade.",
-        "xpPoints": "O XP precisa ser um número inteiro dentro do intervalo da dificuldade."
-      },
-      "warnings": {
-        "retiredLanguage": "A linguagem importada foi descontinuada; escolha uma vigente antes de salvar.",
-        "retiredModality": "A modalidade importada foi retirada; escolha uma vigente antes de salvar.",
-        "unknownLanguage": "A linguagem importada não está no catálogo; escolha uma vigente antes de salvar.",
-        "unknownModality": "A modalidade importada não está no catálogo; escolha uma vigente antes de salvar.",
-        "xpAdjusted": "O XP do arquivo ficava fora do intervalo da dificuldade e foi ajustado para o limite mais próximo.",
-        "xpZeroAdjusted": "O arquivo não concedia XP, mas esta dificuldade exige um mínimo: foi definido o mínimo da dificuldade. Revise antes de salvar.",
-        "unknownFrontend": "O frontend importado não está disponível para esta linguagem; foi selecionado «Nenhum»."
-      },
-      "dropTitle": "Arraste o .json aqui",
-      "dropOrChoose": "ou escolha",
-      "pastePlaceholder": "Cole o JSON aqui",
-      "pastedJson": "JSON colado",
-      "sampleName": "exemplo.json",
-      "tryAnother": "Testar com outro",
-      "changedFieldsNote": "Os campos que mudam são destacados.",
-      "stepOneTitle": "Copie as instruções",
-      "stepOneDescription": "Explicam cada campo para a IA.",
-      "stepTwoTitle": "Cole-as no seu assistente",
-      "stepTwoDescription": "ChatGPT, Claude ou Gemini, e conte a ele o desafio.",
-      "stepThreeTitle": "Importe o JSON que ele devolver",
-      "stepThreeDescription": "Na aba",
-      "stepThreeDetail": "preenche o formulário sozinho.",
-      "manualPrompt": "À mão?",
-      "downloaded": "✓ Baixado",
-      "report": {
-        "label": "Resultado da revisão",
-        "ready": "Tudo bem",
-        "warnings": "Para revisar",
-        "invalid": "Não é possível carregar",
-        "valid": "Configuração válida"
-      },
-      "importTab": "Importar",
-      "exportTab": "Exportar",
-      "importDescription": "Preencha todo o formulário com um .json exportado ou gerado por IA. Os campos que mudam são destacados.",
-      "openLabel": "Importar/exportar",
-      "dropOrChoosePrefix": "ou",
-      "dropOrChooseAction": "escolha",
-      "pasteAriaLabel": "JSON colado",
-      "downloadPromptAction": "Baixar .md",
-      "downloadTemplateAction": "Baixe o template JSON",
-      "downloadJsonFile": "Baixar .json"
-    },
     "rules": {
       "title": "Regras",
       "gradingLabel": "Como deverá ser corrigido",
@@ -40714,14 +40529,6 @@
       },
       "page": {
         "heading": {
-          "new": {
-            "practical": "Novo desafio prático",
-            "theoretical": "Novo desafio teórico"
-          },
-          "edit": {
-            "practical": "Editar desafio prático",
-            "theoretical": "Editar desafio teórico"
-          },
           "view": {
             "practical": "Ver desafio prático",
             "theoretical": "Ver desafio teórico"
@@ -40729,13 +40536,10 @@
         },
         "stepConfiguration": "Configurações",
         "stepStatement": "Enunciado e arquivos",
-        "stepTemplate": "Modelo de código",
-        "continue": "Continuar para o enunciado →"
+        "stepTemplate": "Modelo de código"
       },
       "validation": {
         "titleRequired": "Escreva um título.",
-        "reviewTitle": "Falta o título do desafio",
-        "reviewTitleDetail": "Escreva um título em «O desafio» para continuar.",
         "descriptionHtmlTooLong": "A descrição HTML não pode exceder 20.000 caracteres."
       }
     },

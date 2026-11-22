@@ -1794,22 +1794,21 @@ export class ComposeQuizPageComponent {
   }
 
   /**
-   * Goes back to the previous step of the flow: the basic data of the challenge, keeping the course
-   * context. Without a challenge it returns to the course that opened the composer.
+   * Leaves the composer for the page that opened it: the safe return URL, else the course, else the
+   * course list. The challenge is edited from its course node, so there is no basic-data page to go to.
    */
   leaveEdit(): void {
-    const context = this.savingContext();
-    const challengeId = this.challengeId()?.trim();
-    if (challengeId) {
-      void this.router.navigate(['/challenges', challengeId, 'edit'], { queryParams: context });
-      return;
-    }
-    void this.router.navigateByUrl(
-      context.returnUrl ??
-        (context.courseCohortId
-          ? `/courses/${encodeURIComponent(context.courseCohortId)}/general`
-          : '/courses'),
-    );
+    void this.router.navigateByUrl(this.exitUrl(this.savingContext()));
+  }
+
+  /**
+   * Where the composer goes when nothing hands the quiz back to a node: the safe return URL, else
+   * the course of the challenge (the authoring context or the quiz's own cohort), else the courses.
+   */
+  private exitUrl(context: ChallengeAuthoringContext): string {
+    if (context.returnUrl) return context.returnUrl;
+    const cohortId = context.courseCohortId ?? this.editCohortId;
+    return cohortId ? `/courses/${encodeURIComponent(cohortId)}/general` : '/courses';
   }
 
   /** Opens the read-only page of the challenge whose quiz the composer was refused. */
@@ -2849,9 +2848,7 @@ export class ComposeQuizPageComponent {
       next: () => {
         this.submitting.set(false);
         if (this.challengeId()?.trim() !== challengeId) return;
-        this.leaveWith(
-          this.router.navigateByUrl(context.returnUrl ?? '/challenges/theoretical/quizzes'),
-        );
+        this.leaveWith(this.router.navigateByUrl(this.exitUrl(context)));
       },
       error: (error: unknown) => this.showSaveError(error),
     });
@@ -3123,7 +3120,7 @@ export class ComposeQuizPageComponent {
           this.leaveWith(
             handBack && context.returnUrl
               ? this.router.navigateByUrl(context.returnUrl, { state: handBack })
-              : this.router.navigate(['/challenges/theoretical/quizzes']),
+              : this.router.navigateByUrl(this.exitUrl(context)),
           );
         },
         error: (error: unknown) => this.showSaveError(error),
@@ -3449,7 +3446,7 @@ export class ComposeQuizPageComponent {
     this.leaveWith(
       handBack && context.returnUrl
         ? this.router.navigateByUrl(context.returnUrl, { state: handBack })
-        : this.router.navigate(['/challenges/theoretical/quizzes']),
+        : this.router.navigateByUrl(this.exitUrl(context)),
     );
   }
 

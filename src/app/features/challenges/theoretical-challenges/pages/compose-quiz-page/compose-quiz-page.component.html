@@ -88,7 +88,7 @@
             {{ 'myQuiz.edit.forbiddenView' | t }}
           </generic-button>
           <generic-button variant="ghost" size="sm" (click)="leaveEdit()">
-            {{ 'myQuiz.edit.backToCatalog' | t }}
+            {{ 'challengeForm.backToCourse' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -99,7 +99,7 @@
             {{ 'myQuiz.edit.retry' | t }}
           </generic-button>
           <generic-button variant="ghost" size="sm" (click)="leaveEdit()">
-            {{ 'myQuiz.edit.backToChallenge' | t }}
+            {{ 'challengeForm.backToCourse' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -140,7 +140,7 @@
         }
       } @else {
         <generic-button variant="secondary" (click)="leaveEdit()">
-          {{ 'myQuiz.edit.backToChallenge' | t }}
+          {{ 'challengeForm.backToCourse' | t }}
         </generic-button>
       }
     </generic-callout>
