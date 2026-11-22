@@ -71,6 +71,14 @@ describe('AttendanceLayoutPageComponent', () => {
     expect(tabs).toEqual(['Historial y alertas', 'Ranking']);
   });
 
+  it('marks the history as the current view when no other one is open', () => {
+    const current = Array.from(host().querySelectorAll('generic-nav-tabs a')).map(link =>
+      link.getAttribute('aria-current'),
+    );
+
+    expect(current).toEqual(['page', null]);
+  });
+
   it('explains the attendance percentage next to the title, not inside it', () => {
     const labels = [...host().querySelectorAll('.tab-header-title-row app-help-hint button')].map(
       button => button.getAttribute('aria-label'),

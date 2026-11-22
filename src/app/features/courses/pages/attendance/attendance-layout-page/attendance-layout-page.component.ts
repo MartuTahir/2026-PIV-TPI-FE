@@ -1,7 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 
 import { filter, map } from 'rxjs';
 
@@ -58,7 +58,6 @@ export function attendanceLayoutMode(url: string): AttendanceLayoutMode {
   standalone: true,
   imports: [
     RouterLink,
-    RouterLinkActive,
     RouterOutlet,
     NgTemplateOutlet,
     AttendanceTodayCardComponent,
@@ -110,14 +109,18 @@ export function attendanceLayoutMode(url: string): AttendanceLayoutMode {
       } @else {
         @if (mode() === 'browse') {
           <app-attendance-today-card [cohortId]="activeCohortId()" />
-          <generic-nav-tabs [items]="navItems()" [navLabel]="'courses.attendance.nav.aria' | t">
-            <ng-template genericNavTabLink let-item>
+          <generic-nav-tabs
+            [items]="navItems()"
+            [activeId]="activeView()"
+            [navLabel]="'courses.attendance.nav.aria' | t"
+          >
+            <!-- The current view comes from the URL: an organization prefix (/o/:slug) keeps the
+                 link's own active check from matching. -->
+            <ng-template genericNavTabLink let-item let-active="active">
               <a
                 class="tpi-tab"
-                [routerLink]="item.href"
-                routerLinkActive
-                #active="routerLinkActive"
-                [attr.aria-current]="active.isActive ? 'page' : null"
+                [routerLink]="link(item.id)"
+                [attr.aria-current]="active ? 'page' : null"
               >
                 {{ item.label }}
               </a>
@@ -197,12 +200,17 @@ export class AttendanceLayoutPageComponent {
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
 
   private readonly router = inject(Router);
-  protected readonly mode = toSignal(
+  private readonly url = toSignal(
     this.router.events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map(event => attendanceLayoutMode(event.urlAfterRedirects)),
+      map(event => event.urlAfterRedirects),
     ),
-    { initialValue: attendanceLayoutMode(this.router.url) },
+    { initialValue: this.router.url },
+  );
+  protected readonly mode = computed(() => attendanceLayoutMode(this.url()));
+  /** View under today's class that the URL shows; the history is the default one. */
+  protected readonly activeView = computed(() =>
+    this.url().split(/[?#]/)[0].includes('/attendance/ranking') ? 'ranking' : 'history',
   );
 
   /** Views of the module, shown as tabs under today's class. */
