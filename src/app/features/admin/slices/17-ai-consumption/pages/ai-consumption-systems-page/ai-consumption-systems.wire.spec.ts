@@ -186,7 +186,7 @@ describe('AiConsumptionSystemsPageComponent systems metrics from the wire (S3-21
     expect(latencyRows[0]).toContain('800');
     expect(latencyRows[0]).toContain('2.100');
 
-    expect(latencyRows[1]).toContain('Agente');
+    expect(latencyRows[1]).toContain('Asistente del cuaderno');
     expect(latencyRows[1]).toContain('500');
     expect(latencyRows[1]).toContain('1.400');
 
@@ -233,7 +233,7 @@ describe('AiConsumptionSystemsPageComponent systems metrics from the wire (S3-21
       row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
     );
     expect(latencyRows.length).toBe(1);
-    expect(latencyRows[0]).toContain('Agente');
+    expect(latencyRows[0]).toContain('Asistente del cuaderno');
   });
 
   it('render_allDomainsReturnZeroCalls_showsEmptyState', async () => {

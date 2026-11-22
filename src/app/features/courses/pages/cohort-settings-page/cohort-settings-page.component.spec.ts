@@ -304,26 +304,6 @@ describe('CohortSettingsPageComponent', () => {
     ).toBeTruthy();
   });
 
-  it('sends casinoEnabled and applies the saved cohort', () => {
-    service.updateCohortConfiguration.mockReturnValueOnce(of({ ...cohort, casinoEnabled: true }));
-
-    component.save({ casinoEnabled: true });
-
-    expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
-      casinoEnabled: true,
-    });
-    expect(facade.cohort()?.casinoEnabled).toBe(true);
-  });
-
-  it('passes the saved casino flag to the form', () => {
-    facade.setCohort({ ...cohort, casinoEnabled: true });
-    fixture.detectChanges();
-
-    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
-      .componentInstance as CohortSettingsFormComponent;
-    expect(form.initialCasinoEnabled()).toBe(true);
-  });
-
   describe('subject', () => {
     function form(): CohortSettingsFormComponent {
       return fixture.debugElement.query(By.directive(CohortSettingsFormComponent))

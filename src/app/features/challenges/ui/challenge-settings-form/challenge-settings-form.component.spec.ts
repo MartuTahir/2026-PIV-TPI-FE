@@ -47,6 +47,23 @@ describe('ChallengeSettingsFormComponent', () => {
     });
   });
 
+  it('lets an existing theoretical challenge change when its correction shows, not a practical', () => {
+    const field = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-settings-field="correctionRelease"]',
+      );
+    fixture.componentRef.setInput('type', 'PRACTICAL');
+    fixture.detectChanges();
+    expect(field()).toBeNull();
+
+    fixture.componentRef.setInput('type', 'THEORETICAL');
+    fixture.detectChanges();
+    expect(field()?.textContent).toContain('Cuándo ve las respuestas correctas');
+
+    component.setCorrectionRelease('AFTER_NODE_CLOSE');
+    expect(component.settings().correctionRelease).toBe('AFTER_NODE_CLOSE');
+  });
+
   it('drops item options when items are disabled', () => {
     fixture.componentRef.setInput(
       'settings',

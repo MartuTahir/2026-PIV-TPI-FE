@@ -120,6 +120,81 @@
   </section>
 }
 
+@if (catalog(); as cat) {
+  @if (view().main === 'on' || view().main === 'off') {
+    <section class="catalog" aria-labelledby="student-keys-catalog-title">
+      <div class="section-head">
+        <div>
+          <generic-title id="student-keys-catalog-title" [level]="2">
+            {{ 'studentKeys.catalog.title' | t }}
+          </generic-title>
+          <generic-text>{{ 'studentKeys.catalog.hint.' + view().role | t }}</generic-text>
+        </div>
+        @if (cat.canAdd) {
+          <div class="head-controls">
+            <generic-button
+              variant="secondary"
+              [disabled]="view().busy"
+              (click)="openProviderDrawer()"
+            >
+              {{ 'studentKeys.catalog.addProvider' | t }}
+            </generic-button>
+            @if (canAddModel()) {
+              <generic-button
+                variant="primary"
+                [disabled]="view().busy"
+                (click)="openModelDrawer()"
+              >
+                {{ 'studentKeys.catalog.addModel' | t }}
+              </generic-button>
+            }
+          </div>
+        }
+      </div>
+
+      @if (isAdmin() && view().teachersCanAdd !== undefined) {
+        <generic-switch
+          [label]="'studentKeys.catalog.teachersCanAdd' | t"
+          [checked]="view().teachersCanAdd === true"
+          [disabled]="view().busy"
+          (checkedChange)="teachersCanAddChanged.emit($event)"
+        />
+      }
+      @if (isTeacher() && !cat.canAdd) {
+        <generic-callout tone="info" density="compact">
+          <p>{{ 'studentKeys.catalog.teachersOff' | t }}</p>
+        </generic-callout>
+      }
+
+      @if (cat.providers.length > 0) {
+        <ul class="stale-list" role="list">
+          @for (provider of cat.providers; track provider.id) {
+            <li class="stale-item">
+              <span class="stale-name">
+                <strong>{{ provider.label }}</strong>
+                <generic-text size="sm">{{ provider.baseUrl }}</generic-text>
+                <generic-text size="sm">
+                  {{ 'studentKeys.catalog.modelCount' | t: { count: provider.models } }}
+                </generic-text>
+              </span>
+              @if (provider.removable) {
+                <generic-button
+                  variant="danger"
+                  size="sm"
+                  [disabled]="view().busy"
+                  (click)="confirmProviderRemove.set(provider)"
+                >
+                  {{ 'studentKeys.catalog.remove' | t }}
+                </generic-button>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+}
+
 @if (view().main === 'on') {
   <section class="providers" aria-labelledby="student-keys-providers-title">
     <div class="section-head">
@@ -287,7 +362,7 @@
         [disabled]="view().busy"
         (valueChange)="setSearch($event)"
       />
-      @if (isAdmin() && !isCodex()) {
+      @if (isAdmin() && !isCodex() && !selectedIsCatalog()) {
         <a
           genericButton
           variant="secondary"
@@ -299,6 +374,15 @@
       }
       @if (isAdmin() && isCodex()) {
         <generic-button variant="primary" [disabled]="view().busy" (click)="openAdd()">
+          {{ 'studentKeys.models.add' | t }}
+        </generic-button>
+      }
+      @if (isAdmin() && selectedIsCatalog() && canAddModel()) {
+        <generic-button
+          variant="primary"
+          [disabled]="view().busy"
+          (click)="openModelDrawer(view().selectedProvider ?? undefined)"
+        >
           {{ 'studentKeys.models.add' | t }}
         </generic-button>
       }
@@ -590,7 +674,7 @@
       }
     </div>
 
-    @if (isAdmin() && isCodex()) {
+    @if ((isAdmin() && (isCodex() || selectedIsCatalog())) || (isTeacher() && model.removable)) {
       <div footer class="detail-foot">
         <generic-button
           variant="danger"
@@ -620,7 +704,7 @@
         name="student-keys-catalog-id"
         [label]="'studentKeys.catalog.idLabel' | t"
         placeholder="gpt-5.6-luna"
-        [hint]="'studentKeys.catalog.idHint' | t"
+        [hint]="'studentKeys.catalog.idHintCodex' | t"
         [error]="addError() ?? ''"
         [value]="addText()"
         [disabled]="view().busy"
@@ -638,6 +722,133 @@
     </div>
   </generic-drawer>
 }
+
+@if (drawer()?.kind === 'catalogProvider') {
+  <generic-drawer
+    side="right"
+    [open]="true"
+    [title]="'studentKeys.catalog.addProvider' | t"
+    [subtitle]="'studentKeys.catalog.openAiOnly' | t"
+    [closeLabel]="'studentKeys.drawer.close' | t"
+    (closed)="closeDrawer()"
+  >
+    <form class="add-form" (submit)="$event.preventDefault(); submitProvider()">
+      <generic-radio-group
+        name="student-keys-provider-choice"
+        [label]="'studentKeys.catalog.providerPick' | t"
+        [options]="providerOptions()"
+        [value]="providerChoice()"
+        [error]="providerError()"
+        [disabled]="view().busy"
+        (valueChange)="providerChoice.set($event ?? ''); dismissAddError()"
+      />
+      @if (otherChosen()) {
+        <generic-input
+          type="text"
+          name="student-keys-provider-label"
+          [label]="'studentKeys.catalog.label' | t"
+          [error]="labelError()"
+          [value]="providerLabel()"
+          [disabled]="view().busy"
+          (valueChange)="providerLabel.set($event); dismissAddError()"
+        />
+        <generic-input
+          type="text"
+          name="student-keys-provider-url"
+          [label]="'studentKeys.catalog.baseUrl' | t"
+          placeholder="https://api.example.com/v1"
+          [hint]="'studentKeys.catalog.openAiOnly' | t"
+          [error]="urlError()"
+          [value]="providerUrl()"
+          [disabled]="view().busy"
+          (valueChange)="providerUrl.set($event); dismissAddError()"
+        />
+      }
+      @if (shownAddError(); as err) {
+        <generic-callout tone="danger" density="compact">
+          <p>{{ err }}</p>
+        </generic-callout>
+      }
+    </form>
+
+    <div footer class="add-foot">
+      <generic-button variant="ghost" [disabled]="view().busy" (click)="closeDrawer()">
+        {{ 'studentKeys.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="view().busy" (click)="submitProvider()">
+        {{ 'studentKeys.catalog.addProvider' | t }}
+      </generic-button>
+    </div>
+  </generic-drawer>
+}
+
+@if (drawer()?.kind === 'catalogModel') {
+  <generic-drawer
+    side="right"
+    [open]="true"
+    [title]="'studentKeys.catalog.addModel' | t"
+    [subtitle]="
+      (isTeacher() ? 'studentKeys.catalog.addSubtitleCourse' : 'studentKeys.catalog.addSubtitle')
+        | t
+    "
+    [closeLabel]="'studentKeys.drawer.close' | t"
+    (closed)="closeDrawer()"
+  >
+    <form class="add-form" (submit)="$event.preventDefault(); submitModel()">
+      <generic-select
+        name="student-keys-model-provider"
+        [label]="'studentKeys.drawer.provider' | t"
+        [options]="modelProviderOptions()"
+        [value]="modelProvider()"
+        [disabled]="view().busy"
+        (valueChange)="modelProvider.set($event); dismissAddError()"
+      />
+      <generic-input
+        type="text"
+        name="student-keys-model-id"
+        [label]="'studentKeys.catalog.modelId' | t"
+        [hint]="modelIdHintKey() | t"
+        [error]="modelIdError() || (shownAddError() ?? '')"
+        [value]="modelId()"
+        [disabled]="view().busy"
+        (valueChange)="modelId.set($event); dismissAddError()"
+      />
+      @if (showRetention()) {
+        <generic-checkbox
+          [label]="'studentKeys.catalog.acceptRetention' | t"
+          [checked]="acceptRetention()"
+          [disabled]="view().busy"
+          (checkedChange)="acceptRetention.set($event)"
+        />
+      }
+    </form>
+
+    <div footer class="add-foot">
+      <generic-button variant="ghost" [disabled]="view().busy" (click)="closeDrawer()">
+        {{ 'studentKeys.cancel' | t }}
+      </generic-button>
+      <generic-button variant="primary" [disabled]="view().busy" (click)="submitModel()">
+        {{ 'studentKeys.catalog.addModel' | t }}
+      </generic-button>
+    </div>
+  </generic-drawer>
+}
+
+<generic-confirm-modal
+  destructive
+  [open]="confirmProviderRemove() !== null"
+  [title]="
+    'studentKeys.catalog.removeProviderConfirm.title'
+      | t: { provider: confirmProviderRemove()?.label ?? '' }
+  "
+  [message]="'studentKeys.catalog.removeProviderConfirm.message' | t"
+  [confirmLabel]="'studentKeys.catalog.remove' | t"
+  [cancelLabel]="'studentKeys.cancel' | t"
+  [confirmDisabled]="view().busy"
+  [cancelDisabled]="view().busy"
+  (confirmed)="confirmProviderRemoval()"
+  (cancelled)="confirmProviderRemove.set(null)"
+/>
 
 <generic-confirm-modal
   destructive

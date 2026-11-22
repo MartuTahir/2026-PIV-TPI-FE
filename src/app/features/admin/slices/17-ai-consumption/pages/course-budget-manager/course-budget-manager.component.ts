@@ -32,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { errorCodeMessage, errorStatus } from '../../../../../../core/http/user-error-message';
+import { reloadAfterWrite } from '../../../../../../core/http/reload-after-write';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -363,11 +364,17 @@ export class CourseBudgetManagerComponent {
       !deniedRead(this.budget.error()) &&
       !deniedRead(this.pool.error())
     ) {
-      this.budget.reload();
-      this.pool.reload();
-      this.allPools.reload();
-      this.fundingEconomy.reload();
-      this.fundingSources.reload();
+      // Also called right after a write of the page: a read that left before it is followed by
+      // another one, or it would land the old figures until the next poll.
+      for (const read of [
+        this.budget,
+        this.pool,
+        this.allPools,
+        this.fundingEconomy,
+        this.fundingSources,
+      ]) {
+        reloadAfterWrite(read, this.injector);
+      }
     }
   }
 
@@ -505,8 +512,8 @@ export class CourseBudgetManagerComponent {
           if (this.budgetChange() !== change || this.cohortId() !== change.courseCohortId) return;
           this.resetBudgetEditor(true);
           this.toast.success(this.i18n.t('admin.aiConsumption.credits.budget.saved'));
-          this.budget.reload();
-          this.pool.reload();
+          reloadAfterWrite(this.budget, this.injector);
+          reloadAfterWrite(this.pool, this.injector);
           this.saved.emit();
         },
         error: (error: unknown) => {

@@ -4,14 +4,6 @@
   </div>
 
   <div class="toolbar" role="search">
-    <generic-search-field
-      class="toolbar-search"
-      [label]="'admin.usersList.search.label' | t"
-      [placeholder]="'admin.usersList.search.placeholder' | t"
-      [clearLabel]="'admin.usersList.search.clear' | t"
-      [value]="searchText()"
-      (valueChange)="setQuery($event)"
-    />
     <generic-filter-chips
       class="toolbar-filter"
       [label]="'admin.usersList.columns.role' | t"
@@ -20,33 +12,24 @@
       [value]="roleFilter()"
       (valueChange)="setRole($event)"
     />
-    <generic-filter-chips
-      class="toolbar-filter"
-      [label]="'admin.usersList.columns.status' | t"
-      [multiple]="true"
-      [options]="statusOptions()"
-      [value]="statusFilter()"
-      (valueChange)="setStatus($event)"
-    />
-    <!-- Second row: the order, the clear button and "Nuevo usuario", whatever the screen. -->
-    <div class="toolbar-actions">
-      <!-- The order lives here, not on the headers: the table gets one page at a time, and a
-         header can neither show the order that comes from the URL nor sort the whole list
-         (TODO(ui-kit#K2): controlled sort in GenericTable). -->
-      <generic-select
-        class="toolbar-sort"
-        [label]="'admin.usersList.sort.label' | t"
-        [options]="sortOptions()"
-        [value]="sortValue()"
-        (valueChange)="setSort($event)"
+    <div class="toolbar-right">
+      <generic-search-field
+        class="toolbar-search"
+        [label]="'admin.usersList.search.label' | t"
+        [placeholder]="'admin.usersList.search.placeholder' | t"
+        [clearLabel]="'admin.usersList.search.clear' | t"
+        [value]="searchText()"
+        (valueChange)="setQuery($event)"
       />
-      <div class="toolbar-clear">
-        @if (hasFilters()) {
-          <generic-button variant="ghost" size="md" (click)="clearFilters()">
-            {{ 'common.actions.clearFilters' | t }}
-          </generic-button>
-        }
-      </div>
+      <generic-filter
+        class="toolbar-status-filter"
+        [showLabel]="true"
+        [label]="'common.actions.filters' | t"
+        [clearLabel]="'common.actions.clearFilters' | t"
+        [groups]="statusFilterGroups()"
+        [value]="statusFilterSelection()"
+        (valueChange)="onStatusFilterChange($event)"
+      />
       @if (perms.can('manageWhitelist')) {
         <generic-button
           class="toolbar-new"
@@ -63,8 +46,8 @@
   <p class="visually-hidden" role="status" aria-live="polite">
     @if (users.hasValue()) {
       {{
-        (filtered().length === 1 ? 'admin.usersList.countOne' : 'admin.usersList.countMany')
-          | t: { count: filtered().length }
+        (totalElements() === 1 ? 'admin.usersList.countOne' : 'admin.usersList.countMany')
+          | t: { count: totalElements() }
       }}
     } @else if (!users.error()) {
       {{ 'admin.usersList.loading' | t }}
@@ -84,11 +67,11 @@
         <generic-skeleton variant="text" [lines]="1" />
       }
     </div>
-  } @else if (users.value().length === 0) {
+  } @else if (totalElements() === 0 && !hasActiveFilters()) {
     <div class="users-layout">
       <generic-empty-state class="layout-main" [title]="'admin.usersList.empty' | t" />
     </div>
-  } @else if (filtered().length === 0) {
+  } @else if (totalElements() === 0) {
     <div class="users-layout">
       <generic-empty-state
         class="layout-main"
@@ -105,6 +88,10 @@
             [columns]="columns()"
             [rows]="tableRows()"
             [searchable]="false"
+            [manualSort]="true"
+            [sortKey]="sortKey()"
+            [sortDir]="sortDir()"
+            (sortChange)="onTableSort($event)"
             [pageSize]="tableRows().length"
             [caption]="'admin.usersList.title' | t"
             [emptyMessage]="'admin.usersList.noMatch.title' | t"
@@ -143,9 +130,7 @@
             </ng-template>
             <ng-template genericTableCell="status" let-row>
               @let meta = statusMeta(userOf(row).accountStatus);
-              <generic-badge size="md" [tone]="meta.tone" [appearance]="meta.appearance">
-                {{ meta.label }}
-              </generic-badge>
+              <generic-status-label [label]="meta.label" [tone]="meta.tone" />
             </ng-template>
             <ng-template genericTableCell="createdAt" let-row>
               @let user = userOf(row);
@@ -181,7 +166,7 @@
             [pageSizeLabel]="'common.pagination.pageSize' | t"
             [pageSize]="pageSize()"
             [pageSizeOptions]="pageSizeOptions"
-            [total]="filtered().length"
+            [total]="totalElements()"
             (pageChange)="setPage($event)"
             (pageSizeChange)="setPageSize($event)"
           />

@@ -35,7 +35,7 @@ export class CalibrationModelSelectComponent {
   readonly defaultId = input('');
   /** The server names a default model that is not listed: nothing is preselected. */
   readonly defaultMissing = input(false);
-  /** Where the models are assigned ("Modelos LLM"), to send the person there when none is set. */
+  /** Where the models are assigned ("Funciones"), to send the person there when none is set. */
   readonly manageLink = input<string[] | null>(null);
   /** The platform's picker (the admin) instead of a course's (the teacher). */
   readonly platform = input(false);
@@ -46,9 +46,17 @@ export class CalibrationModelSelectComponent {
   readonly valueChange = output<string>();
   readonly retry = output<void>();
 
-  protected readonly selectOptions = computed<GenericSelectOption[]>(() =>
-    this.options().map(item => ({ value: item.id, label: item.label })),
-  );
+  /** The default model is marked "recomendado", so the person sees which one to leave alone. */
+  protected readonly selectOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.options().map(item => ({
+      value: item.id,
+      label:
+        item.id === this.defaultId()
+          ? this.i18n.t('calibrationFlow.model.recommended', { name: item.label })
+          : item.label,
+    }));
+  });
 
   protected readonly hint = computed(() => {
     this.i18n.lang();

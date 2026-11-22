@@ -1,6 +1,7 @@
 .auto-grading-page {
   /* Contains the absolute .tpi-sr-only spans, which otherwise stretch the window's own scroll. */
   position: relative;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 
@@ -24,41 +25,6 @@
   width: 100%;
 }
 
-.auto-grading-skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  width: 100%;
-  max-width: 40rem;
-}
-
-.auto-grading-skeleton-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.auto-grading-skeleton-label {
-  display: block;
-  width: 8rem;
-}
-
-.auto-grading-skeleton-control {
-  display: block;
-  width: 100%;
-}
-
-.auto-grading-skeleton-code {
-  display: block;
-  width: 100%;
-}
-
-.auto-grading-skeleton-segmented {
-  display: block;
-  width: 16rem;
-  max-width: 100%;
-}
-
 .auto-grading-page-error-text {
   margin: 0;
 }
@@ -68,57 +34,87 @@
   width: 100%;
 }
 
-/* Pulls the card up to 12px below the heading (Figma 7.1) instead of the 24px between sections. */
-.auto-grading-page-heading {
-  margin-block-end: calc(var(--space-3) * -1);
-}
-
-/* Execution card: padding 16/20, radius 12, gap 16, content centred against the actions. */
-.auto-grading-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
+/* The settings of the challenge side by side, in two cards of the same size. */
+.auto-grading-config {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
-  padding: var(--space-4) calc(var(--space-4) + var(--space-1));
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--tpi-surface);
+  align-items: stretch;
 }
 
-/* The "Perfil y límites" form opens glued to the summary, like in the mock: no gap between them. */
-.auto-grading-summary + generic-edit-view {
+.auto-grading-config > generic-card:only-child {
+  grid-column: 1 / -1;
+}
+
+/* One card under the other only when the screen area itself is too narrow for two. */
+@container (max-width: 52rem) {
+  .auto-grading-config {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.auto-grading-card {
   display: block;
-  margin-block-start: calc(var(--space-5) * -1);
+  height: 100%;
 }
 
-.auto-grading-summary-main {
+/* Title, a short line about the card and its actions on the right, over a divider. */
+.auto-grading-card-head {
   display: flex;
-  flex: 1 1 18rem;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+
+  /* As tall as a small button, so a card with an action and one without align their titles. */
+  min-block-size: calc(var(--space-6, 2rem) + var(--space-3, 0.75rem));
+  gap: var(--space-2) var(--space-3);
+  padding-block-end: var(--space-3);
+  margin-block-end: var(--space-4);
+  border-block-end: 1px solid var(--tpi-border);
 }
 
-.auto-grading-summary-primary,
-.auto-grading-summary-secondary {
+.auto-grading-card-title {
   margin: 0;
 }
 
-.auto-grading-summary-primary {
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  color: var(--tpi-text);
+/* The title and its help "i", right after the text with a small gap. */
+.auto-grading-card-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
-.auto-grading-summary-secondary {
+.auto-grading-card-sub {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
 }
 
-/* Angular drops the whitespace between tags, so each dot gets its own space on both sides. */
-.auto-grading-summary-separator {
-  margin-inline: var(--space-1);
+.auto-grading-card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.auto-grading-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* The loading placeholder of the execution card, in the shape of its fields. */
+.auto-grading-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.auto-grading-card-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 .auto-grading-summary-errors {
@@ -127,12 +123,35 @@
   gap: var(--space-1);
 }
 
-.auto-grading-summary-actions {
+/* The change of the budget waits at the bottom of the screen until it is saved or dropped. */
+.auto-grading-budget-bar {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
   display: flex;
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  margin-inline-start: auto;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.auto-grading-budget-bar-dot {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--tpi-radius-sm);
+  background: var(--accent-gold);
+}
+
+.auto-grading-budget-bar-text {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.auto-grading-budget-bar-actions {
+  display: flex;
   gap: var(--space-2);
+  margin-inline-start: auto;
 }

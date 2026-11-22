@@ -110,6 +110,30 @@ describe('OfferDetailComponent', () => {
     show(offer({ totalStock: 5, availableStock: 1 }));
 
     expect(definitionOf('Disponibilidad')).toBe('Queda 1 de 5');
+
+    show(
+      offer({
+        itemType: 'AI_CREDITS',
+        limitedStock: false,
+        totalStock: null,
+        availableStock: null,
+        configuration: { creditsQuantity: 50, packagesAvailable: 1500 },
+      }),
+    );
+
+    expect(definitionOf('Disponibilidad')).toBe('Quedan 1.500 paquetes');
+
+    show(
+      offer({
+        itemType: 'AI_CREDITS',
+        limitedStock: false,
+        totalStock: null,
+        availableStock: null,
+        configuration: { creditsQuantity: 50 },
+      }),
+    );
+
+    expect(definitionOf('Disponibilidad')).toBe('Cupo de paquetes sin informar');
   });
 
   it('shows every effect line as a term and its definition', () => {

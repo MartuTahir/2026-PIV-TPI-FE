@@ -2,7 +2,9 @@ export const environment = {
   production: false,
   godMode: true,
   apiUrl: '/api',
-  helpFromManual: false,
+  // Professor MCP server address shown by the agent access tutorial; the app never calls it.
+  agentMcpServerUrl: 'https://aulaquest-mcp.marketplace-utn.tech/mcp',
+  helpFromManual: true,
   // Organization logo (SYS-07). Off until the backend knows the key: the shell keeps the text brand
   // and the settings form hides the logo field.
   organizationLogoEnabled: false,
@@ -22,4 +24,9 @@ export const environment = {
   variantsEnabled: true,
   courseJsonImportEnabled: true,
   surveyCommentsEnabled: true,
+  // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
+  // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
+  notebookKeyChoiceEnabled: false,
+  // Virtual peer code review (VPCR). On in previews, as in environment.ts.
+  vpcrEnabled: true,
 };

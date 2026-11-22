@@ -18,7 +18,7 @@ export interface PodiumAvatar {
   tick(clock: number, dt: number, animate?: boolean): void;
   /** Lets the avatar go. The parts belong to the avatar service caches: released, not disposed. */
   setDancing(active: boolean): void;
-  playDance(clip: THREE.AnimationClip): void;
+  playDance(clip: THREE.AnimationClip, repeat?: boolean): void;
   isDancing(): boolean;
   canDance(): boolean;
   dispose(): void;
@@ -94,9 +94,9 @@ export function fitPodiumAvatar(
     group: wrapper,
     pet: build.groundPet,
     setDancing,
-    playDance: clip => {
+    playDance: (clip, repeat = false) => {
       selectedDance = clip;
-      playback?.play(clip);
+      playback?.play(clip, repeat);
     },
     isDancing: () => playback?.playing ?? false,
     canDance: () => !!playback && !!selectedDance,

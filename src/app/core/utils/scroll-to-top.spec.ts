@@ -13,10 +13,14 @@ describe('scrollPageToTop', () => {
     // jsdom has no layout: it keeps the value we assign, which is what the helper resets.
     Object.defineProperty(shell, 'scrollTop', { value: 120, writable: true, configurable: true });
 
-    scrollPageToTop(page);
+    try {
+      scrollPageToTop(page);
 
-    expect(shell.scrollTop).toBe(0);
-    shell.remove();
+      expect(shell.scrollTop).toBe(0);
+    } finally {
+      // Also when it fails: the shell must not stay in the document the next spec inherits.
+      shell.remove();
+    }
   });
 
   it('leaves a page that is already at its top alone', () => {

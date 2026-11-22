@@ -9,6 +9,7 @@
 /* The HUD bar has a known place and height, so every floating panel starts below it instead of
    guessing a `top` that the bar outgrows. */
 .hex {
+  --world-hud-button-size: 3.5rem;
   --hex-hud-top: 0.5rem;
   --hex-hud-height: 2.75rem;
   --hex-panel-top: calc(var(--hex-hud-top) + var(--hex-hud-height) + var(--space-2));
@@ -375,13 +376,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--tpi-bg) 7000%, transparent);
+  background: color-mix(in srgb, var(--tpi-bg) 70%, transparent);
   color: var(--tpi-text);
 }
 
 .hex-overlay-error {
   gap: var(--space-3);
-  background: color-mix(in srgb, var(--tpi-bg) 8000%, transparent);
+  background: color-mix(in srgb, var(--tpi-bg) 80%, transparent);
 }
 
 .hud-btn {

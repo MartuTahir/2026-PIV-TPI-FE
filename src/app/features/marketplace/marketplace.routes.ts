@@ -40,7 +40,11 @@ export const MANAGE_COURSE_ROUTES: Routes = [
         path: 'publish',
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('marketplace.manage.publishTitle'),
-        data: { editorTitleKey: 'marketplace.manage.publishStoreTitle', editorKind: 'item' },
+        data: {
+          editorTitleKey: 'marketplace.manage.publishStoreTitle',
+          editorKind: 'item',
+          returnTo: '',
+        },
         loadComponent: () =>
           import('./pages/publish-offer-page/publish-offer-page.component').then(
             m => m.PublishOfferPageComponent,
@@ -56,6 +60,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
           editorTitleKey: 'marketplace.manage.publishStoreTitle',
           editorKind: 'chest',
           embedded: true,
+          returnTo: '',
         },
         loadComponent: () =>
           import('./pages/chest-publish-manage-page/chest-publish-manage-page.component').then(
@@ -70,6 +75,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
           editorTitleKey: 'marketplace.manage.publishStoreTitle',
           editorKind: 'auction',
           embedded: true,
+          returnTo: '',
         },
         loadComponent: () =>
           import('./pages/auction-form-page/auction-form-page.component').then(
@@ -84,6 +90,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
           editorTitleKey: 'marketplace.manage.publishStoreTitle',
           editorKind: 'goal',
           embedded: true,
+          returnTo: '',
         },
         loadComponent: () =>
           import('./pages/publish-goal-page/publish-goal-page.component').then(
@@ -94,7 +101,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
         path: 'edit/:offerId',
         canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
-        data: { editorTitleKey: 'marketplace.manage.editTitle' },
+        data: { editorTitleKey: 'marketplace.manage.editTitle', returnTo: '' },
         loadComponent: () =>
           import('./pages/edit-offer-page/edit-offer-page.component').then(
             m => m.EditOfferPageComponent,
@@ -131,40 +138,56 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     children: [
       {
         path: '',
-        pathMatch: 'full',
         loadComponent: () =>
           import('./pages/auctions-manage-page/auctions-manage-page.component').then(
             m => m.AuctionsManagePageComponent,
           ),
-      },
-      {
-        path: 'new',
-        title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
-        canDeactivate: [unsavedChangesGuard],
-        loadComponent: () =>
-          import('./pages/auction-form-page/auction-form-page.component').then(
-            m => m.AuctionFormPageComponent,
-          ),
-      },
-      {
-        path: ':auctionId',
-        title: () => inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
         children: [
           {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () =>
-              import('./pages/auction-detail-manage-page/auction-detail-manage-page.component').then(
-                m => m.AuctionDetailManagePageComponent,
-              ),
-          },
-          {
-            path: 'edit',
-            title: () => inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
+            path: 'new',
+            title: () => inject(I18nPort).t('marketplace.professor.auctions.form.createTitle'),
             canDeactivate: [unsavedChangesGuard],
+            data: {
+              editorTitleKey: 'marketplace.professor.auctions.form.createTitle',
+              editorKind: 'auction',
+              embedded: true,
+              returnTo: 'auctions',
+            },
             loadComponent: () =>
               import('./pages/auction-form-page/auction-form-page.component').then(
                 m => m.AuctionFormPageComponent,
+              ),
+          },
+          // Editing opens in the same panel as creating, over the list; the URL is the one the
+          // detail page and the list's menu link to.
+          {
+            path: ':auctionId/edit',
+            title: () => inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
+            canDeactivate: [unsavedChangesGuard],
+            data: {
+              editorTitleKey: 'marketplace.professor.auctions.form.editTitle',
+              embedded: true,
+              returnTo: 'auctions',
+            },
+            loadComponent: () =>
+              import('./pages/auction-form-page/auction-form-page.component').then(
+                m => m.AuctionFormPageComponent,
+              ),
+          },
+          // A card or row that cannot be edited opens its detail in the same panel. Last, so
+          // `new` and `:auctionId/edit` match first.
+          {
+            path: ':auctionId',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
+            data: {
+              editorTitleKey: 'marketplace.professor.auctions.detail.titleFallback',
+              embedded: true,
+              returnTo: 'auctions',
+            },
+            loadComponent: () =>
+              import('./pages/auction-detail-manage-page/auction-detail-manage-page.component').then(
+                m => m.AuctionDetailManagePageComponent,
               ),
           },
         ],
@@ -177,40 +200,56 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     children: [
       {
         path: '',
-        pathMatch: 'full',
         loadComponent: () =>
           import('./pages/course-goals-manage-page/course-goals-manage-page.component').then(
             m => m.CourseGoalsManagePageComponent,
           ),
-      },
-      {
-        path: 'publish',
-        canDeactivate: [unsavedChangesGuard],
-        title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
-        loadComponent: () =>
-          import('./pages/publish-goal-page/publish-goal-page.component').then(
-            m => m.PublishGoalPageComponent,
-          ),
-      },
-      {
-        path: ':goalId',
-        title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
         children: [
           {
-            path: '',
-            pathMatch: 'full',
+            path: 'publish',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.goals.manage.createTitle'),
+            data: {
+              editorTitleKey: 'marketplace.goals.manage.createTitle',
+              editorKind: 'goal',
+              embedded: true,
+              returnTo: 'goals',
+            },
             loadComponent: () =>
-              import('./pages/goal-detail-manage-page/goal-detail-manage-page.component').then(
-                m => m.GoalDetailManagePageComponent,
+              import('./pages/publish-goal-page/publish-goal-page.component').then(
+                m => m.PublishGoalPageComponent,
               ),
           },
+          // Editing opens in the same panel as creating, over the list; the URL is the one the
+          // detail page and the list's menu link to.
           {
-            path: 'edit',
+            path: ':goalId/edit',
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
+            data: {
+              editorTitleKey: 'marketplace.goals.manage.editTitle',
+              embedded: true,
+              returnTo: 'goals',
+            },
             loadComponent: () =>
               import('./pages/edit-goal-page/edit-goal-page.component').then(
                 m => m.EditGoalPageComponent,
+              ),
+          },
+          // A card or row that cannot be edited opens its detail in the same panel. Last, so
+          // `publish` and `:goalId/edit` match first.
+          {
+            path: ':goalId',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
+            data: {
+              editorTitleKey: 'marketplace.goals.manage.detail.titleFallback',
+              embedded: true,
+              returnTo: 'goals',
+            },
+            loadComponent: () =>
+              import('./pages/goal-detail-manage-page/goal-detail-manage-page.component').then(
+                m => m.GoalDetailManagePageComponent,
               ),
           },
         ],
@@ -223,45 +262,61 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     children: [
       {
         path: '',
-        pathMatch: 'full',
         loadComponent: () =>
           import('./pages/chests-manage-page/chests-manage-page.component').then(
             m => m.ChestsManagePageComponent,
           ),
-      },
-      {
-        path: 'new',
-        canDeactivate: [unsavedChangesGuard],
-        title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
-        loadComponent: () =>
-          import('./pages/chest-publish-manage-page/chest-publish-manage-page.component').then(
-            m => m.ChestPublishManagePageComponent,
-          ),
-      },
-      {
-        path: 'publish',
-        redirectTo: 'new',
-        pathMatch: 'full',
-      },
-      {
-        path: ':chestId',
-        title: () => inject(I18nPort).t('marketplace.chests.manage.detail.titleFallback'),
         children: [
           {
-            path: '',
-            pathMatch: 'full',
+            path: 'new',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
+            data: {
+              editorTitleKey: 'marketplace.chests.manage.createTitle',
+              editorKind: 'chest',
+              embedded: true,
+              returnTo: 'chests',
+            },
             loadComponent: () =>
-              import('./pages/chest-detail-manage-page/chest-detail-manage-page.component').then(
-                m => m.ChestDetailManagePageComponent,
+              import('./pages/chest-publish-manage-page/chest-publish-manage-page.component').then(
+                m => m.ChestPublishManagePageComponent,
               ),
           },
           {
-            path: 'edit',
+            path: 'publish',
+            redirectTo: 'new',
+            pathMatch: 'full',
+          },
+          // Editing opens in the same panel as creating, over the list; the URL is the one the
+          // detail page and the list's menu link to.
+          {
+            path: ':chestId/edit',
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('marketplace.chests.manage.editTitle'),
+            data: {
+              editorTitleKey: 'marketplace.chests.manage.editTitle',
+              embedded: true,
+              returnTo: 'chests',
+            },
             loadComponent: () =>
               import('./pages/chest-edit-manage-page/chest-edit-manage-page.component').then(
                 m => m.ChestEditManagePageComponent,
+              ),
+          },
+          // A card or row that cannot be edited opens its detail in the same panel. Last, so
+          // `new` and `:chestId/edit` match first.
+          {
+            path: ':chestId',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('marketplace.chests.manage.detail.titleFallback'),
+            data: {
+              editorTitleKey: 'marketplace.chests.manage.detail.titleFallback',
+              embedded: true,
+              returnTo: 'chests',
+            },
+            loadComponent: () =>
+              import('./pages/chest-detail-manage-page/chest-detail-manage-page.component').then(
+                m => m.ChestDetailManagePageComponent,
               ),
           },
         ],

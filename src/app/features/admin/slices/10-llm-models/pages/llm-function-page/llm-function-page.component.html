@@ -61,6 +61,7 @@
             [deferConfirm]="true"
             [confirmChange]="confirmFromReview"
             (policyChanged)="policy.reload()"
+            (policyStale)="policy.reload()"
             (saveDone)="onPolicySaveDone($event)"
           />
           @if (credentialLimits(); as limits) {
@@ -287,7 +288,9 @@
         <ol class="history-list">
           @for (entry of history.value(); track entry.changedAt + entry.action) {
             <li>
-              <strong>{{ 'admin.llm.policy.history.action.' + entry.action | t }}</strong>
+              <strong>
+                {{ 'admin.llm.policy.history.action.' + entry.action | tOr: 'common.unknownValue' }}
+              </strong>
               · {{ formatHistoryDate(entry.changedAt) }} · {{ entry.reason }}
             </li>
           }
@@ -306,7 +309,11 @@
           <ol class="history-list">
             @for (entry of courseHistory.value(); track entry.changedAt + entry.action) {
               <li>
-                <strong>{{ 'admin.llm.policy.history.action.' + entry.action | t }}</strong>
+                <strong>
+                  {{
+                    'admin.llm.policy.history.action.' + entry.action | tOr: 'common.unknownValue'
+                  }}
+                </strong>
                 · {{ formatHistoryDate(entry.changedAt) }} · {{ entry.reason }}
               </li>
             }

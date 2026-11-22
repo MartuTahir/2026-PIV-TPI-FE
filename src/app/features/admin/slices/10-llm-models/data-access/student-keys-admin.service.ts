@@ -5,6 +5,10 @@ import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import {
   StudentKeysAdminModel,
   StudentKeysAdminModelsResponse,
+  StudentKeysByokProviderRequest,
+  StudentKeysByokProvidersResponse,
+  StudentKeysCatalogProviderEntry,
+  StudentKeysProviderModelRequest,
   StudentKeysCatalogRequest,
   StudentKeysModelMark,
   StudentKeysModelsRequest,
@@ -18,6 +22,7 @@ import {
 const SETTINGS_URL = '/llm/admin/student-keys/settings';
 const PROVIDERS_URL = '/llm/admin/student-keys/providers';
 const MODELS_URL = '/llm/admin/byok-models';
+const BYOK_PROVIDERS_URL = '/llm/admin/byok-providers';
 const CATALOG_URL = '/llm/admin/byok-models/catalog';
 
 /**
@@ -32,10 +37,10 @@ export class StudentKeysAdminService {
     return this.http.get<StudentKeysSettings>(SETTINGS_URL, { context: skipErrorToast() });
   }
 
-  saveSettings(enabled: boolean): Observable<StudentKeysSettings> {
+  saveSettings(enabled: boolean, teachersCanAdd?: boolean): Observable<StudentKeysSettings> {
     return this.http.put<StudentKeysSettings, StudentKeysSettingsRequest>(
       SETTINGS_URL,
-      { enabled },
+      teachersCanAdd === undefined ? { enabled } : { enabled, teachersCanAdd },
       { context: skipErrorToast() },
     );
   }
@@ -83,5 +88,35 @@ export class StudentKeysAdminService {
     return this.http.delete<void>(`${CATALOG_URL}/${encodeURIComponent(deploymentId)}`, {
       context: skipErrorToast(),
     });
+  }
+
+  byokProviders(): Observable<StudentKeysByokProvidersResponse> {
+    return this.http.get<StudentKeysByokProvidersResponse>(BYOK_PROVIDERS_URL, {
+      context: skipErrorToast(),
+    });
+  }
+
+  addByokProvider(
+    draft: StudentKeysByokProviderRequest,
+  ): Observable<StudentKeysCatalogProviderEntry> {
+    return this.http.post<StudentKeysCatalogProviderEntry, StudentKeysByokProviderRequest>(
+      BYOK_PROVIDERS_URL,
+      draft,
+      { context: skipErrorToast() },
+    );
+  }
+
+  removeByokProvider(id: string): Observable<void> {
+    return this.http.delete<void>(`${BYOK_PROVIDERS_URL}/${encodeURIComponent(id)}`, {
+      context: skipErrorToast(),
+    });
+  }
+
+  addProviderModel(draft: StudentKeysProviderModelRequest): Observable<StudentKeysAdminModel> {
+    return this.http.post<StudentKeysAdminModel, StudentKeysProviderModelRequest>(
+      CATALOG_URL,
+      draft,
+      { context: skipErrorToast() },
+    );
   }
 }

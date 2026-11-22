@@ -17,9 +17,11 @@ async function start() {
   });
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
-  const base = `http://127.0.0.1:${server.address().port}/api/llm/courses/c1`;
+  const root = `http://127.0.0.1:${server.address().port}/api/llm`;
+  const base = `${root}/courses/c1`;
+  // The AI jobs (preflights, proposals, lock) only exist under /admin: the course routes were retired.
   const call = async (path, body, key, actor = 'teacher-1') => {
-    const response = await fetch(`${base}${path}`, {
+    const response = await fetch(path.startsWith('/admin/') ? `${root}${path}` : `${base}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
         'content-type': 'application/json',
@@ -130,20 +132,20 @@ async function platformProposal(call) {
   const prompt = (await call('/rubric-authoring/prompt-previews', { dimensions, case_count: 3 }))
     .body.user_prompt;
   const body = { user_prompt: prompt, dimensions, case_count: 3 };
-  const preflight = await call('/rubric-authoring/preflights', body, crypto.randomUUID());
+  const preflight = await call('/admin/rubric-authoring/preflights', body, crypto.randomUUID());
   assert.equal(preflight.status, 202);
   await wait(90);
-  const checked = await call(`/rubric-authoring/preflights/${preflight.body.id}`);
+  const checked = await call(`/admin/rubric-authoring/preflights/${preflight.body.id}`);
   assert.equal(checked.body.status, 'COMPLETED');
   assert.equal(checked.body.result.sufficient, true);
   const proposal = await call(
-    '/rubric-authoring/proposals',
+    '/admin/rubric-authoring/proposals',
     { ...body, preflight_id: preflight.body.id },
     crypto.randomUUID(),
   );
   assert.equal(proposal.status, 202);
   await wait(90);
-  const done = await call(`/rubric-authoring/proposals/${proposal.body.id}`);
+  const done = await call(`/admin/rubric-authoring/proposals/${proposal.body.id}`);
   assert.equal(done.body.status, 'COMPLETED');
   return done.body.result;
 }
@@ -154,23 +156,23 @@ test('platform AI: insufficient three times blocks the person, with the lock to 
     const thin = dimensions.map(item => ({ ...item, description: 'Explica bien.' }));
     const body = { user_prompt: 'Claridad y Corrección', dimensions: thin, case_count: 3 };
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const job = await call('/rubric-authoring/preflights', body, crypto.randomUUID());
+      const job = await call('/admin/rubric-authoring/preflights', body, crypto.randomUUID());
       assert.equal(job.status, 202);
       await wait(90);
-      const result = await call(`/rubric-authoring/preflights/${job.body.id}`);
+      const result = await call(`/admin/rubric-authoring/preflights/${job.body.id}`);
       assert.equal(result.body.result.sufficient, false);
       assert.equal(result.body.result.missing[0].dimension_key, 'claridad');
-      assert.equal((await call('/rubric-authoring/lock')).body.attempts_used, attempt);
+      assert.equal((await call('/admin/rubric-authoring/lock')).body.attempts_used, attempt);
     }
-    const lock = await call('/rubric-authoring/lock');
+    const lock = await call('/admin/rubric-authoring/lock');
     assert.equal(lock.body.blocked, true);
     assert.ok(Date.parse(lock.body.blocked_until) > Date.now());
-    const blocked = await call('/rubric-authoring/preflights', body, crypto.randomUUID());
+    const blocked = await call('/admin/rubric-authoring/preflights', body, crypto.randomUUID());
     assert.equal(blocked.status, 429);
     assert.equal(blocked.body.code, 'EVALUATION_AUTHORING_BLOCKED');
     assert.ok(blocked.body.retry_after > 0);
     const proposal = await call(
-      '/rubric-authoring/proposals',
+      '/admin/rubric-authoring/proposals',
       { ...body, preflight_id: 'missing' },
       crypto.randomUUID(),
     );
@@ -184,8 +186,8 @@ test('platform AI: one request at a time per person', async () => {
   const { server, call } = await start();
   try {
     const body = { user_prompt: 'Claridad y Corrección', dimensions, case_count: 3 };
-    assert.equal((await call('/rubric-authoring/preflights', body, 'a')).status, 202);
-    const second = await call('/rubric-authoring/preflights', body, 'b');
+    assert.equal((await call('/admin/rubric-authoring/preflights', body, 'a')).status, 202);
+    const second = await call('/admin/rubric-authoring/preflights', body, 'b');
     assert.equal(second.status, 409);
     assert.equal(second.body.code, 'AUTHORING_JOB_ACTIVE');
   } finally {
@@ -197,15 +199,15 @@ test('authoring jobs and blocks are isolated by teacher', async () => {
   const { server, call } = await start();
   try {
     const body = { user_prompt: 'short', dimensions, case_count: 3 };
-    const first = await call('/rubric-authoring/preflights', body, 'same-key', 'teacher-1');
-    const second = await call('/rubric-authoring/preflights', body, 'same-key', 'teacher-2');
+    const first = await call('/admin/rubric-authoring/preflights', body, 'same-key', 'teacher-1');
+    const second = await call('/admin/rubric-authoring/preflights', body, 'same-key', 'teacher-2');
     assert.equal(first.status, 202);
     assert.equal(second.status, 202);
     assert.notEqual(first.body.id, second.body.id);
     assert.equal(
       (
         await call(
-          `/rubric-authoring/preflights/${first.body.id}`,
+          `/admin/rubric-authoring/preflights/${first.body.id}`,
           undefined,
           undefined,
           'teacher-2',
@@ -214,19 +216,19 @@ test('authoring jobs and blocks are isolated by teacher', async () => {
       404,
     );
     await wait(90);
-    await call(`/rubric-authoring/preflights/${first.body.id}`);
+    await call(`/admin/rubric-authoring/preflights/${first.body.id}`);
     for (let i = 0; i < 2; i++) {
-      const next = await call('/rubric-authoring/preflights', body, `a-${i}`);
+      const next = await call('/admin/rubric-authoring/preflights', body, `a-${i}`);
       await wait(90);
-      await call(`/rubric-authoring/preflights/${next.body.id}`);
+      await call(`/admin/rubric-authoring/preflights/${next.body.id}`);
     }
-    assert.equal((await call('/rubric-authoring/lock')).body.blocked, true);
+    assert.equal((await call('/admin/rubric-authoring/lock')).body.blocked, true);
     assert.equal(
-      (await call('/rubric-authoring/lock', undefined, undefined, 'teacher-2')).body.blocked,
+      (await call('/admin/rubric-authoring/lock', undefined, undefined, 'teacher-2')).body.blocked,
       false,
     );
     assert.equal(
-      (await call('/rubric-authoring/preflights', body, 'next', 'teacher-2')).status,
+      (await call('/admin/rubric-authoring/preflights', body, 'next', 'teacher-2')).status,
       202,
     );
   } finally {

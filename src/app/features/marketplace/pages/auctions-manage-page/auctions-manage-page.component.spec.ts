@@ -28,10 +28,11 @@ import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { searchable } from '../../data-access/catalog-search';
 import { toMarketDateTime } from '../../data-access/goal-closes-at';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 import { AuctionsManagePageComponent } from './auctions-manage-page.component';
 
 const BASE = '/api/market/courses/C1/auctions';
-const VIEW_KEY = 'tpi.view.marketplace.auctions';
+const VIEW_KEY = 'tpi.view.marketplace';
 
 /** One auction as tpi-market sends it, in snake_case. */
 interface WireAuction {
@@ -938,5 +939,28 @@ describe('AuctionsManagePageComponent', () => {
       expect(element().querySelector('.tpi-skeleton-card')).toBeNull();
       await answer();
     });
+  });
+
+  it('renders the editor drawer with a return link to the auctions list and reloads on close', async () => {
+    await render();
+    await answer();
+
+    const drawer = fixture.debugElement.query(By.directive(ManageEditorDrawerComponent));
+    expect(drawer).not.toBeNull();
+    const drawerComponent = drawer.componentInstance as ManageEditorDrawerComponent;
+    expect(drawerComponent.closeLink()).toEqual(['/courses', 'C1', 'market', 'auctions']);
+    expect(drawerComponent.showKindChips()).toBe(false);
+
+    fixture.componentInstance.onDrawerClosed();
+    fixture.detectChanges();
+    TestBed.tick();
+
+    let reloaded = 0;
+    serve(ALL, () => {
+      reloaded++;
+      return false;
+    });
+    await settle();
+    expect(reloaded).toBeGreaterThan(0);
   });
 });

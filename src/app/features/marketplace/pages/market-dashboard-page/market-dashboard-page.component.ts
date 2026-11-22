@@ -30,6 +30,7 @@ import { chestIconOf } from '../../data-access/chest-icon';
 import { ChestStudentService } from '../../data-access/chest-student.service';
 import { auctionItemKind, auctionLotName } from '../../data-access/auction-manage-view';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
+import { goalBenefitArt } from '../../data-access/goal-benefit-art';
 import { CourseAuctionsStudentService } from '../../data-access/course-auctions-student.service';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -48,9 +49,19 @@ import { ItemArtComponent } from '../../ui/item-art/item-art.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 
 /** How often the clock moves, so a deadline that passes is noticed within seconds. */
 const CLOCK_TICK_MS = 5000;
+
+/**
+ * A read with nothing to show yet. A background read keeps its last value, so it never counts:
+ * the teasers stay in place and nothing is announced while the poll runs.
+ */
+function loadingFirstTime(read: { isLoading(): boolean; hasValue(): boolean }): boolean {
+  return read.isLoading() && !read.hasValue();
+}
 
 /** Course showcase using the catalog's purchase flow and the student's Accounting resources. */
 @Component({
@@ -82,7 +93,7 @@ const CLOCK_TICK_MS = 5000;
       >
         <ng-container [ngTemplateOutlet]="catalog()?.purchaseTracking() ?? null" />
       </app-market-header>
-      @if (auctions.isLoading() || goals.isLoading() || chests.isLoading()) {
+      @if (teasersLoading()) {
         <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
       }
       <generic-page-header
@@ -172,9 +183,7 @@ const CLOCK_TICK_MS = 5000;
               </generic-button>
             </div>
           </article>
-        } @else if (
-          storefront.isLoading() || auctions.isLoading() || goals.isLoading() || chests.isLoading()
-        ) {
+        } @else if (featuredLoading()) {
           <generic-skeleton variant="card" aria-hidden="true" />
           <p class="tpi-sr-only" role="status">{{ 'marketplace.dashboard.loading' | t }}</p>
         } @else {
@@ -295,6 +304,18 @@ export class MarketDashboardPageComponent {
     size: () => 1,
   });
 
+  /** The teasers are still on their first read: announced once, never on a background read. */
+  protected readonly teasersLoading = computed(
+    () =>
+      loadingFirstTime(this.auctions) ||
+      loadingFirstTime(this.goals) ||
+      loadingFirstTime(this.chests),
+  );
+  /** Some featured slide is still on its first read: the hero holds a skeleton meanwhile. */
+  protected readonly featuredLoading = computed(
+    () => this.teasersLoading() || loadingFirstTime(this.storefront),
+  );
+
   readonly selectedFeatured = signal('auction');
   readonly pauseFeaturedRotation = signal(false);
   readonly featuredSlides = computed(() => {
@@ -343,10 +364,10 @@ export class MarketDashboardPageComponent {
     return slides.filter(
       slide =>
         slide.item != null ||
-        (slide.id === 'item' && this.storefront.isLoading()) ||
-        (slide.id === 'goal' && this.goals.isLoading()) ||
-        (slide.id === 'auction' && this.auctions.isLoading()) ||
-        (slide.id === 'chest' && this.chests.isLoading()),
+        (slide.id === 'item' && loadingFirstTime(this.storefront)) ||
+        (slide.id === 'goal' && loadingFirstTime(this.goals)) ||
+        (slide.id === 'auction' && loadingFirstTime(this.auctions)) ||
+        (slide.id === 'chest' && loadingFirstTime(this.chests)),
     );
   });
   readonly selectedSlide = computed(
@@ -469,7 +490,10 @@ export class MarketDashboardPageComponent {
     return {
       name: goal.title,
       icon: {
-        kind: goal.benefitType === 'EXTERNAL' ? 'trophy' : auctionItemKind(reward?.itemType),
+        kind:
+          goal.benefitType === 'EXTERNAL'
+            ? goalBenefitArt(goal).kind
+            : auctionItemKind(reward?.itemType),
         tier: icon.shape,
         variant: icon.variant,
       },
@@ -516,6 +540,25 @@ export class MarketDashboardPageComponent {
       clearInterval(timer);
       if (rotation !== undefined) clearInterval(rotation);
     });
+
+    // Featured teasers reload silently in the background so upcoming auctions,
+    // goals, chests and storefront offers stay up to date without reloading.
+    pollEvery(
+      () => {
+        this.auctions.reload();
+        this.goals.reload();
+        this.chests.reload();
+        this.storefront.reload();
+      },
+      {
+        intervalMs: MARKET_LIST_POLL_MS,
+        isBusy: () =>
+          this.auctions.isLoading() ||
+          this.goals.isLoading() ||
+          this.chests.isLoading() ||
+          this.storefront.isLoading(),
+      },
+    );
   }
 
   protected resumeFeaturedRotation(event: FocusEvent): void {

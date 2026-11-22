@@ -48,6 +48,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { tooltipOf } from '../../../../testing/tooltip.testing';
+import { WORLD_BIOMES } from '../../domain/world-gen/world-gen';
 
 /**
  * Engine double shared by the inventory specs. It has to answer `toggleView`, because the page
@@ -171,6 +172,18 @@ async function mountWorldForFeedback(): Promise<ComponentFixture<HexWorldPageCom
 }
 
 describe('PlayComponent', () => {
+  it('mounts the world radar with accessible zoom and recenter controls', async () => {
+    const fixture = await mountWorldForFeedback();
+    await settle();
+    fixture.detectChanges();
+    const radar = html(fixture).querySelector('app-world-minimap');
+    expect(radar).not.toBeNull();
+    expect(radar!.querySelector('canvas[role="img"]')).not.toBeNull();
+    expect(radar!.querySelector('[aria-label="Acercar minimapa"]')).not.toBeNull();
+    expect(radar!.querySelector('[aria-label="Alejar minimapa"]')).not.toBeNull();
+    expect(radar!.querySelector('[aria-label="Centrar en mi personaje"]')).not.toBeNull();
+  });
+
   // The world only needs the avatar lookup to resolve; the global avatar itself is covered by
   // `avatar-modular-save.spec.ts` and the harbor specs.
   const avatarStub = {
@@ -313,6 +326,7 @@ describe('PlayComponent', () => {
     init: () => Promise<void>,
     role = 'student',
     options: {
+      biome?: string;
       canPreviewChallenges?: boolean;
       reservedLife?: { count: number; title: string };
       /** Lives the student owns, for the tests that depend on the gate's lives rule. */
@@ -407,6 +421,7 @@ describe('PlayComponent', () => {
     }
 
     const fixture = TestBed.createComponent(HexWorldPageComponent);
+    if (options.biome) fixture.componentRef.setInput('biome', options.biome);
     fixture.detectChanges();
     await settle();
     fixture.detectChanges();
@@ -421,6 +436,27 @@ describe('PlayComponent', () => {
     expect(comp.title()).toContain('Fundamentos');
     expect(init).toHaveBeenCalled();
   });
+
+  it.each(WORLD_BIOMES)(
+    'loads the organic hex terrain in the actual %s course world',
+    async biome => {
+      const { fixture, init } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+        biome,
+      });
+      const layout = fixture.componentInstance.currentLayout()!;
+
+      expect(layout.terrain?.style).toBe(biome);
+      expect(layout.terrain!.cells.length).toBeGreaterThan(0);
+      expect(layout.terrain!.stairs.length).toBeGreaterThan(0);
+      expect(init).toHaveBeenCalledWith(
+        expect.any(HTMLCanvasElement),
+        layout,
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+      );
+    },
+  );
 
   it('announces a failed reading-progress query and retries the read without restarting the world', async () => {
     const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
@@ -713,6 +749,8 @@ describe('PlayComponent', () => {
     expect(el.hasAttribute('data-worlds-header')).toBe(true);
     const loader = el.querySelector('.hex-overlay app-avatar-run-loader');
     expect(loader?.getAttribute('aria-busy')).toBe('true');
+    // The world is the backdrop: the loader floats over it without its own card.
+    expect(loader?.classList.contains('is-bare')).toBe(true);
     expect(loader?.querySelector('.message')?.textContent?.trim()).toBe('Cargando…');
     // jsdom has no WebGL context: the screen must still say something is happening.
     expect(loader?.querySelector('generic-spinner')).not.toBeNull();
@@ -1394,6 +1432,7 @@ describe('PlayComponent', () => {
 
   it('interacts with a wandering professor NPC and displays a random dialogue line', async () => {
     const mockWorld3d = {
+      setInteractionTarget: vi.fn(),
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
       setRewardChestAvailable: vi.fn(),
@@ -1486,15 +1525,33 @@ describe('PlayComponent', () => {
     profSpot.dialogues = profCharacter.dialogues;
 
     mockWorld3d.startDialogue.mockReturnValue(profSpot);
+    const layout = mockWorld3d.init.mock.calls[0][1] as WorldLayout;
+    const tower = layout.modules.find(m => !m.moduleId.startsWith('__'))!;
+    fixture.componentInstance.nearTower.set(tower);
+    fixture.componentInstance.nearMarket.set(
+      layout.modules.find(m => m.moduleId.startsWith('__market'))!,
+    );
     callbacks.onNearNpc(profSpot);
     fixture.detectChanges();
 
     expect(el.querySelector('.npc-prompt')?.textContent).toContain('Carlos Gómez');
 
+    expect(mockWorld3d.setInteractionTarget).toHaveBeenLastCalledWith({
+      kind: 'npc',
+      id: profSpot.moduleId,
+    });
+
+    callbacks.onNearNpc(null);
+    fixture.detectChanges();
+    expect(el.querySelector('.npc-prompt')).toBeNull();
+    callbacks.onNearNpc(profSpot);
+    fixture.detectChanges();
+
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
     fixture.detectChanges();
 
     expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Carlos Gómez');
+    expect(mockWorld3d.setInteractionTarget).toHaveBeenLastCalledWith(null);
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain(
@@ -1874,6 +1931,74 @@ describe('PlayComponent', () => {
     expect(pageHeadings[0].textContent?.trim()).not.toBe('');
     expect(panelHeadings.length).toBeGreaterThan(0);
     expect(panelHeadings.every(h => h.getAttribute('aria-level') === '2')).toBe(true);
+  });
+
+  it('keeps the character and the camera free while the unit node list is open', async () => {
+    const mockWorld3d = {
+      refreshAvatar: vi.fn().mockResolvedValue(undefined),
+      setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
+      focusNode: vi.fn(),
+      setSelectedNode: vi.fn(),
+      init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.contentsOpen.set(true);
+    fixture.detectChanges();
+    expect(mockWorld3d.setControlsBlocked).toHaveBeenLastCalledWith(false);
+
+    // A click on the map (outside the panel) leaves the list open: it drags the camera instead.
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component.contentsOpen()).toBe(true);
+    expect(document.querySelector('#unit-contents-panel')).not.toBeNull();
   });
 
   it('toggles the visual effects when clicking the FX button', async () => {

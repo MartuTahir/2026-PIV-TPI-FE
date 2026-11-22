@@ -1,13 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, Injector, runInInjectionContext } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { expect } from 'vitest';
 
-import {
-  CourseEvaluationStatusService,
-  CourseGoldenSetImportsService,
-} from './course-calibration-api';
+import { CourseGoldenSetImportsService } from './course-calibration-api';
 import {
   checkRow,
   csvTemplate,
@@ -116,18 +112,6 @@ describe('evaluation status and imports (wire contract)', () => {
   });
 
   afterEach(() => http.verify());
-
-  it('reads the assignments and the pending evaluations of the course', () => {
-    runInInjectionContext(TestBed.inject(Injector), () => {
-      const service = TestBed.inject(CourseEvaluationStatusService);
-      service.assignmentsResource(() => 'c1');
-      service.pendingResource(() => 'c1');
-    });
-    TestBed.inject(ApplicationRef).tick();
-
-    http.expectOne('/api/llm/courses/c1/challenge-calibration-assignments').flush({ items: [] });
-    http.expectOne('/api/llm/courses/c1/pending-evaluations').flush({ items: [] });
-  });
 
   it('creates, validates, fixes a row and commits a batch', () => {
     const service = TestBed.inject(CourseGoldenSetImportsService);

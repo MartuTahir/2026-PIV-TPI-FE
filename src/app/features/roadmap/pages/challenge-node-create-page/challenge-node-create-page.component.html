@@ -75,6 +75,17 @@
         @if (errorMessage() && !(rulesInWizard() && step() === 'review')) {
           <generic-callout tone="danger" [title]="'challengeNodeCreate.errors.saveTitle' | t">
             <p>{{ errorMessage() }}</p>
+            @if (gradingPlanModeConflict()) {
+              <generic-button
+                action
+                variant="primary"
+                size="sm"
+                [disabled]="saving()"
+                (click)="automaticGradingAndPublish()"
+              >
+                {{ 'challengeNodeCreate.reviewStep.automaticGrading' | t }}
+              </generic-button>
+            }
           </generic-callout>
         }
 
@@ -380,6 +391,17 @@
                   </generic-section-card>
                 }
               }
+              @if (!recoveryIsGuided() && examAvailable()) {
+                <div class="cn-exam-row">
+                  <generic-switch
+                    class="cn-exam-switch"
+                    [label]="'challengeNodeCreate.course.examMode' | t"
+                    [checked]="examOn()"
+                    [disabled]="saving()"
+                    (checkedChange)="setExamMode($event)"
+                  />
+                </div>
+              }
             }
 
             @case ('rules') {
@@ -418,7 +440,12 @@
                   {{ 'challengeNodeCreate.errors.contentFailed' | t }}
                 </generic-callout>
               }
-              @if (rulesInWizard()) {
+              @if (rulesInWizard() && form.ideTutorial()) {
+                <!-- The IDE tutorial uses none of these rules: no AI, attempts, pass mark or items. -->
+                <generic-callout tone="info" [live]="false" data-testid="tutorial-rules-notice">
+                  <p>{{ 'challengeCreate.ui.definition.ideTutorialRulesNotice' | t }}</p>
+                </generic-callout>
+              } @else if (rulesInWizard()) {
                 <!-- Figma 2.4a–c: one card, the items, attempts and AI in disclosures. -->
                 <app-challenge-rules-step
                   [type]="form.type() === 'PRACTICAL' ? 'PRACTICAL' : 'THEORETICAL'"
@@ -432,6 +459,8 @@
                   [retriesError]="form.retriesError()"
                   [timeLimitMax]="timeLimitMax"
                   [livesLabel]="livesLabel()"
+                  [retriesShown]="livesShown() !== 'NONE'"
+                  [itemsLocked]="examOn()"
                   [aiShown]="!aiHidden()"
                   [disabled]="saving() || challengeLocked()"
                   (itemsAllowedChange)="setItemsAllowed($event ? 'on' : 'off')"
@@ -777,17 +806,6 @@
                           </div>
                         </generic-disclosure>
                       </div>
-                      <!-- Outside the box: an exam needs no prerequisite, so «Sin prerrequisitos»
-                           must not lock it. -->
-                      <div class="cn-exam-row">
-                        <generic-switch
-                          class="cn-exam-switch"
-                          [label]="'challengeNodeCreate.course.examMode' | t"
-                          [checked]="examOn()"
-                          [disabled]="saving() || !examAvailable()"
-                          (checkedChange)="setExamMode($event)"
-                        />
-                      </div>
                     }
                   </div>
                 </generic-section-card>
@@ -949,13 +967,6 @@
                             [options]="modeOptions()"
                             [value]="prerequisiteMode()"
                             (valueChange)="setPrerequisiteMode($event)"
-                          />
-                          <generic-switch
-                            class="cn-exam-switch"
-                            [label]="'challengeNodeCreate.course.examMode' | t"
-                            [checked]="examOn()"
-                            [disabled]="!examAvailable()"
-                            (checkedChange)="setExamMode($event)"
                           />
                         </div>
                       </div>
@@ -1200,6 +1211,19 @@
 
                     <ng-container [ngTemplateOutlet]="technologyCallouts" />
 
+                    <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
+                    @if (offersIdeTutorial()) {
+                      <div class="field cn-ide-tutorial">
+                        <generic-switch
+                          [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+                          [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+                          [checked]="form.ideTutorialChosen()"
+                          (checkedChange)="form.chooseIdeTutorial($event)"
+                          [disabled]="saving()"
+                        />
+                      </div>
+                    }
+
                     <generic-callout tone="info" density="compact" [live]="false">
                       <p>{{ 'challengeNodeCreate.content.practicalWizard.draftNotice' | t }}</p>
                     </generic-callout>
@@ -1290,6 +1314,19 @@
                           }
                         </div>
                       </div>
+
+                      <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
+                      @if (offersIdeTutorial()) {
+                        <div class="field cn-ide-tutorial">
+                          <generic-switch
+                            [label]="'challengeCreate.ui.definition.ideTutorial' | t"
+                            [hint]="'challengeCreate.ui.definition.ideTutorialHint' | t"
+                            [checked]="form.ideTutorialChosen()"
+                            (checkedChange)="form.chooseIdeTutorial($event)"
+                            [disabled]="saving()"
+                          />
+                        </div>
+                      }
 
                       <div class="field cn-tech-field" role="group" aria-labelledby="cnTechLabel">
                         <div class="lbl cn-tech-head">
@@ -1694,6 +1731,17 @@
                         [title]="'challengeNodeCreate.reviewStep.errorTitle' | t"
                       >
                         <p>{{ message }}</p>
+                        @if (gradingPlanModeConflict()) {
+                          <generic-button
+                            action
+                            variant="primary"
+                            size="sm"
+                            [disabled]="saving()"
+                            (click)="automaticGradingAndPublish()"
+                          >
+                            {{ 'challengeNodeCreate.reviewStep.automaticGrading' | t }}
+                          </generic-button>
+                        }
                         <generic-button
                           action
                           variant="secondary"

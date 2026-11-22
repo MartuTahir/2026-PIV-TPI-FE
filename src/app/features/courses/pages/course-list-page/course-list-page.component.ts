@@ -49,6 +49,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { COURSES_POLL_SLOW_MS } from '../../data-access/courses-poll';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
@@ -179,7 +181,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
           </div>
         }
 
-        @if (isLoading()) {
+        @if (isFirstLoad()) {
           <div
             class="state-container"
             [attr.aria-label]="'courses.list.loadingAria' | t"
@@ -244,17 +246,23 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
-        <header class="page-header">
+        @if (showBackToHome()) {
+          <div class="back-to-home">
+            <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
+              {{ 'admin.backoffice.nav.backToHome' | t }}
+            </a>
+          </div>
+        }
+        <header class="page-header" [class.page-header-admin]="showBackToHome()">
           <div class="page-titles">
-            <h1>{{ 'courses.list.title' | t }}</h1>
-            <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
+            <h1>
+              {{ (showBackToHome() ? 'admin.backoffice.nav.courses' : 'courses.list.title') | t }}
+            </h1>
+            @if (!showBackToHome()) {
+              <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
+            }
           </div>
           <div class="header-actions">
-            @if (showBackToHome()) {
-              <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
-                {{ 'admin.backoffice.nav.backToHome' | t }}
-              </a>
-            }
             @if (canManageSubjects()) {
               <a genericButton variant="secondary" routerLink="subjects">
                 {{ 'courses.list.manageSubjects' | t }}
@@ -314,7 +322,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
         <!-- Cohorts Grid & UI States -->
         <main class="cohorts-section" aria-live="polite">
-          @if (isLoading()) {
+          @if (isFirstLoad()) {
             <div
               class="state-container"
               [attr.aria-label]="'courses.list.loadingAria' | t"
@@ -470,6 +478,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .course-page {
       display: grid;
       gap: var(--page-gap);
+    }
+
+    .page-header-admin {
+      align-items: flex-start;
     }
 
     .pending-survey-banner {
@@ -891,8 +903,24 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly totalElements = this.facade.totalElements;
   readonly totalPages = this.facade.totalPages;
   readonly isLoading = this.facade.isLoading;
+  readonly isFirstLoad = this.facade.isFirstLoad;
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
+
+  /**
+   * Cohorts created, archived or assigned by other people show up without F5: the list is read
+   * again in the background, keeping the cards on screen, except while a form or an import is open.
+   */
+  private readonly keepFresh = pollEvery(() => this.facade.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () =>
+      this.isLoading() ||
+      this.isCreateModalOpen() ||
+      this.isCreateCohortModalOpen() ||
+      this.isSurveyModalOpen() ||
+      this.importSubmission() !== null ||
+      this.leaveImportConfirmOpen(),
+  });
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
   /**

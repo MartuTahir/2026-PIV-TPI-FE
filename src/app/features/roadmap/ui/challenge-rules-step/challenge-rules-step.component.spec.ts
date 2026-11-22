@@ -26,6 +26,7 @@ import { ChallengeRulesStepComponent } from './challenge-rules-step.component';
       [retryChoices]="[0, 1, 2, 3]"
       [timeLimitMax]="timeLimitMax()"
       livesLabel="Consume una vida si desaprueba"
+      [retriesShown]="retriesShown()"
       [aiShown]="aiShown()"
       (itemsAllowedChange)="itemsAllowed.push($event)"
       (resetDefaults)="resets = resets + 1"
@@ -44,6 +45,7 @@ class TestHostComponent {
   readonly retries = signal('0');
   readonly timeLimitMax = signal<number | null>(120);
   readonly aiShown = signal(true);
+  readonly retriesShown = signal(true);
   readonly itemsAllowed: boolean[] = [];
   resets = 0;
 }
@@ -100,6 +102,20 @@ describe('ChallengeRulesStepComponent', () => {
     expect(labels()).toContain('Cómo se corrige');
     step.setGrading('MANUAL');
     expect(host.settings().gradingMode).toBe('MANUAL');
+  });
+
+  it('asks when a theoretical shows its correction, and never a practical', () => {
+    const labels = (): string[] =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericSelect))
+        .map(select => select.injector.get(GenericSelect).label());
+    expect(labels()).toContain('Cuándo ve las respuestas correctas');
+    step.setCorrectionRelease('AFTER_NODE_CLOSE');
+    expect(host.settings().correctionRelease).toBe('AFTER_NODE_CLOSE');
+
+    host.type.set('PRACTICAL');
+    fixture.detectChanges();
+    expect(labels()).not.toContain('Cuándo ve las respuestas correctas');
   });
 
   it('offers no limit and the fixed times up to the course maximum, plus a time already held', () => {
@@ -160,6 +176,19 @@ describe('ChallengeRulesStepComponent', () => {
     expect(step.attemptsSummary()).toBe(
       'Consume una vida si desaprueba · 2 intentos sin perder vida · 30 minutos por intento',
     );
+  });
+
+  it('asks for no attempts without losing a life when the challenge uses no lives', () => {
+    const labels = (): string[] =>
+      fixture.debugElement
+        .queryAll(By.directive(GenericSelect))
+        .map(select => select.injector.get(GenericSelect).label());
+    expect(labels()).toContain('Intentos sin perder vida');
+
+    host.retriesShown.set(false);
+    fixture.detectChanges();
+    expect(labels()).not.toContain('Intentos sin perder vida');
+    expect(step.attemptsSummary()).toBe('Consume una vida si desaprueba · sin límite de tiempo');
   });
 
   it('shows the allowed items only while store items are allowed', () => {

@@ -268,15 +268,14 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}`,
   marketStudentChestPurchase: (courseId: string, chestId: string | number) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}/orders`,
-  // Casino of one course (tpi-market): student routes under it, staff routes under `/manage`.
-  marketCasino: (courseId: string) =>
-    `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/casino`,
   // Platform Admin Global Dashboards (Module G: U1 Users, C1 Courses, A2 Economy, M1 Market)
   adminUserStats: `${API_BASE}/api/users/admin/stats`,
   courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
   accountingCourseEconomySummary: (courseId: string) =>
     `${API_BASE}/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`,
+  // Robot skins the student bought (tpi-market): `{ owned: ['ROBOT_SKIN_RED'] }`.
+  marketMyRobotSkins: `${API_BASE}/api/market/students/me/robot-skins`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,

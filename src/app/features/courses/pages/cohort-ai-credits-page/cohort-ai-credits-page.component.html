@@ -61,6 +61,7 @@
         [rosterComplete]="!roster.error() && roster.value()?.complete === true"
         [distributable]="distributable()"
         (saved)="refreshAfterWrite()"
+        (failed)="refreshPool()"
       />
     }
 
@@ -174,6 +175,9 @@
           >
             <ng-template genericTableCell="name" let-row>
               <a class="student-link" [routerLink]="studentLink(row.id)">{{ row.name }}</a>
+              @if (inactiveStudents().has(row.id)) {
+                <span class="student-status">{{ 'courseAiCredits.students.inactive' | t }}</span>
+              }
             </ng-template>
             <ng-template genericTableCell="allocatedRank" let-row>{{ row.allocated }}</ng-template>
             <ng-template genericTableCell="consumedRank" let-row>{{ row.consumed }}</ng-template>

@@ -1,3 +1,6 @@
+import { genOrganicSectionWorld } from '../../domain/world-gen/organic-world';
+import { WorldMinimapComponent } from '../../ui/world-minimap/world-minimap.component';
+import type { WorldInteractionTarget } from '../../domain/world-interaction';
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
 import type { AnimationClip } from 'three';
@@ -86,6 +89,7 @@ import { DIFFICULTY_LABEL, NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   drawableConnections,
   isContentStretch,
+  isSectionHidden,
   worldSectionOf,
   worldZoneOf,
   zonePortalsOf,
@@ -107,7 +111,6 @@ import {
 } from '../../domain/unlock-celebration';
 import {
   ATTACHMENT_EMOJI,
-  genSectionWorld,
   isWorldBiome,
   type AttachmentMarker,
   type Avatar,
@@ -322,6 +325,7 @@ function isLookupFailure(err: unknown): boolean {
     OutOfLivesModalComponent,
     AvatarEmotesComponent,
     AvatarRunLoaderComponent,
+    WorldMinimapComponent,
   ],
   providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
@@ -658,6 +662,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly inShop = signal(false);
   protected readonly nearRewardChest = signal(false);
   protected readonly chestCourseId = signal<string | null>(null);
+  /** A nearby person must remain approachable even when standing beside a building. */
+  protected readonly interactionTarget = computed<WorldInteractionTarget | null>(() => {
+    const handed = this.handedAnnex();
+    if (handed) return { kind: 'attachment', id: handed.annex.attachmentId };
+    const npc = this.nearNpc();
+    if (npc) return { kind: 'npc', id: npc.moduleId };
+    if (this.atCastle()) return { kind: 'castle', id: 'castle' };
+    const annex = this.near();
+    if (annex) return { kind: 'attachment', id: annex.attachmentId };
+    const tower = this.nearTower();
+    if (tower) return { kind: 'tower', id: tower.moduleId };
+    if (this.nearRewardChest() && this.isStudentSession()) return { kind: 'chest', id: 'chest' };
+    const market = this.nearMarket();
+    if (market) return { kind: 'market', id: market.moduleId };
+    const portal = this.nearPortal();
+    return portal ? { kind: 'portal', id: portal.zoneId } : null;
+  });
   private chestOpener: HTMLElement | null = null;
 
   private readonly chestGame = inject(CHEST_GAME);
@@ -1486,12 +1507,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.world3d.refreshAvatar();
   }
 
-  /** Overlays and the emote wheel hold the character still. */
+  /**
+   * Overlays and the emote wheel hold the character still. The unit's node list does not: it is a
+   * side panel, and the student keeps walking and turning the camera while it stays open.
+   */
   private readonly emoteWheelOpen = signal(false);
   private readonly controlsLocked = computed(
     () =>
       this.settingsOpen() ||
-      this.contentsOpen() ||
       this.nodeMenuDetail() !== null ||
       this.emoteWheelOpen() ||
       this.chestCourseId() !== null,
@@ -1537,6 +1560,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   // island loads, and a computed over the field would stay at 0 for good.
   readonly total = computed(() => this.layoutIds().chests.size);
   readonly currentLayout = signal<WorldLayout | null>(null);
+  protected readonly readMinimap = ():
+    import('../../domain/world-minimap').WorldMinimapSnapshot | null =>
+    this.world3d.minimapSnapshot?.() ?? null;
   emoji = (t: AttachmentMarker['type']): string => ATTACHMENT_EMOJI[t];
   /** The reading text is the node's own description; a node with none shows only its material. */
   textReading = (m: AttachmentMarker): string => m.description?.trim() ?? '';
@@ -1584,6 +1610,19 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
+    effect(() => {
+      const target = this.interactionTarget();
+      const hidden =
+        this.loading() ||
+        this.controlsLocked() ||
+        this.talk() !== null ||
+        this.reading() !== null ||
+        this.challenge() !== null ||
+        this.feedback() !== null ||
+        this.inShop() ||
+        this.celebrationBanner() !== null;
+      this.world3d.setInteractionTarget?.(hidden ? null : target);
+    });
     effect(() => this.syncRewardChestAvailability());
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
@@ -1861,7 +1900,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.activeUnitId.set(u.id);
     // A zone says which unit it belongs to: «Unidad 2 › Bosque de práctica» (HU-58)
     this.title.set(u.parentTitle ? `${u.parentTitle} › ${u.title}` : u.title);
-    this.layout = genSectionWorld(u, id);
+    this.layout = genOrganicSectionWorld(u, id);
     this.currentLayout.set(this.layout);
     this.currentBiome.set(this.layout.biome ?? 'meadow');
     this.layoutIds.set({
@@ -2003,7 +2042,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       return;
     }
-    if (this.contentsOpen() && e.key === 'Escape') {
+    // The node list stays open beside a talk: Escape ends the talk first (focus is in its box), and
+    // inside the list the popover takes Escape itself.
+    if (this.contentsOpen() && e.key === 'Escape' && !this.dialogue()) {
       e.preventDefault();
       this.closeContents();
       return;
@@ -2029,6 +2070,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       !e.ctrlKey &&
       !e.metaKey &&
       (e.key.toLowerCase() === 'e' || e.key === 'Enter') &&
+      this.interactionTarget()?.kind === 'chest' &&
       this.chestOpenable() &&
       !this.inShop() &&
       !this.reading() &&
@@ -2086,6 +2128,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       e.key === 'Enter' &&
       !onControl &&
       portal &&
+      this.interactionTarget()?.kind === 'portal' &&
       !this.inShop() &&
       !this.reading() &&
       !this.challenge()
@@ -2100,7 +2143,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       e.key === 'Enter' &&
       !onControl &&
       !this.inShop() &&
-      this.nearMarket() &&
+      this.interactionTarget()?.kind === 'market' &&
       !this.reading() &&
       !this.challenge()
     ) {
@@ -2117,7 +2160,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     if (
       (e.key === 'e' || e.key === 'E') &&
-      this.nearNpc() &&
+      !onControl &&
+      !e.repeat &&
+      !(e.ctrlKey || e.metaKey || e.altKey) &&
+      this.interactionTarget()?.kind === 'npc' &&
       !this.inShop() &&
       !this.reading() &&
       !this.challenge()
@@ -2140,7 +2186,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       } else if (
         (e.key === 'e' || e.key === 'E') &&
         !this.inShop() &&
-        this.nearMarket() &&
+        this.interactionTarget()?.kind === 'market' &&
         !this.reading() &&
         !this.challenge()
       ) {
@@ -3458,6 +3504,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // From the unit down to the section asked: a zone may be inside another zone
       const path = sectionPath(exact.sections, sectionId);
       const section = path[path.length - 1];
+      // A hidden zone (or one inside a hidden section) is not there for the student, even through
+      // a link straight to it: opening it would show what the list of the course does not.
+      if (this.isStudentSession() && path.some(isSectionHidden)) return null;
       return {
         courseCohortId: exact.courseCohortId,
         roadmap: exact,
@@ -3480,7 +3529,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * with a portal to each of its zones (HU-58).
    */
   private worldUnitOf(section: Section, connections: readonly Connection[]): WorldSection {
-    const portals = zonePortalsOf(section);
+    const portals = zonePortalsOf(section, this.isStudentSession());
     const world = worldSectionOf(section, {
       connections,
       hideUnavailable: this.isStudentSession(),

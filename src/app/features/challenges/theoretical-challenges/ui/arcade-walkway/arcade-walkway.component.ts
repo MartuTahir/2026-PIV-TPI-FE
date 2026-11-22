@@ -482,6 +482,12 @@ export class ArcadeWalkwayComponent {
   readonly correctionVisible = input(true);
 
   /**
+   * Whether the submitted answers can be read with the correction withheld (an attempt that did
+   * not pass): the review then shows each answer without saying how it went.
+   */
+  readonly submittedAnswersVisible = input(false);
+
+  /**
    * The key of each question by its version, once the attempt is graded in full: the review marks
    * the right options with it. Empty while a professor still owes a grade.
    */
@@ -711,10 +717,15 @@ export class ArcadeWalkwayComponent {
     if (!question) return null;
     this.i18n.lang();
     const outcome = this.outcomes()?.[question.itemVersionId] ?? 'pending';
+    const answered = this.isAnswered(question.itemVersionId);
     return {
       index,
       status: this.i18n.t(
-        this.emptySubmission() ? 'theoretical.attempt.review.noAnswer' : OUTCOME_NAMES[outcome],
+        this.emptySubmission() || (!this.correctionVisible() && !answered)
+          ? 'theoretical.attempt.review.noAnswer'
+          : this.correctionVisible()
+            ? OUTCOME_NAMES[outcome]
+            : 'theoretical.attempt.review.yourAnswer',
       ),
     };
   });
@@ -1609,11 +1620,23 @@ export class ArcadeWalkwayComponent {
     return dialogActionLabelOf(action);
   }
 
-  /** Runs a button of the board. */
+  /**
+   * Runs a button of the board. O-8: delivering a question with no answer is a skip, so it goes
+   * through «Omitir» and its warning instead of moving on in silence.
+   */
   runDialogAction(action: DialogAction): void {
     if (action === 'previous') this.moveReview(-1);
     else if (action === 'next') this.moveReview(1);
+    else if (action === 'deliver' && this.openUnanswered()) this.skipQuestion();
     else this.closeDialog();
+  }
+
+  /** Whether the question on the board (not the review) still has no answer. */
+  private openUnanswered(): boolean {
+    const index = this.openIndex();
+    if (index === null || this.reviewIndex() !== null) return false;
+    const question = this.questions()[index];
+    return question !== undefined && !this.isAnswered(question.itemVersionId);
   }
 
   /** The key of a question for the review, undefined when it is not revealed. */
@@ -1671,7 +1694,14 @@ export class ArcadeWalkwayComponent {
           afterNextRender(
             () => {
               const start = this.startIndex();
-              if (start >= 0 && start < this.questions().length && !this.isLocked(start)) {
+              // O-6: an answer saved before (a reload, or the other view) is not opened again:
+              // the walk goes on to the first question still unanswered.
+              const fresh =
+                start >= 0 &&
+                start < this.questions().length &&
+                !this.isLocked(start) &&
+                !this.isAnswered(this.questions()[start].itemVersionId);
+              if (fresh) {
                 this.goToQuestion(start);
               } else this.resumeAutopilot();
             },
@@ -3544,7 +3574,7 @@ export class ArcadeWalkwayComponent {
 
   /** Abre las respuestas enviadas encima de la escena, desde el cartel final. */
   seeDetail(): void {
-    if (!this.correctionVisible()) return;
+    if (!this.correctionVisible() && !this.submittedAnswersVisible()) return;
     if (!this.rescueActive() && this.tourDone() && this.questions().length > 0)
       this.reviewIndex.set(0);
   }
@@ -3683,10 +3713,18 @@ export class ArcadeWalkwayComponent {
     }
   }
 
-  /** The first character not talked to after the player, else the first one left, else the door. */
+  /**
+   * The first character not talked to after the player, else the first one left, else the door.
+   * O-6: a question already answered is not pending either, so a reload (which forgets who was
+   * talked to) walks to the first question still unanswered, not back to the first one.
+   */
   private nextTarget(): number | 'door' {
+    const done = new Set(this.fixedQuestions());
+    this.questions().forEach((question, index) => {
+      if (this.isAnswered(question.itemVersionId)) done.add(index);
+    });
     return nextWalkTarget(
-      pendingQuestions(this.questions().length, this.fixedQuestions()),
+      pendingQuestions(this.questions().length, done),
       this.layout(),
       this.playerX(),
       this.navigation(),

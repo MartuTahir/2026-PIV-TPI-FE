@@ -5,20 +5,12 @@ import {
   inject,
   input,
   linkedSignal,
-  output,
 } from '@angular/core';
 
-import {
-  GenericButton,
-  GenericCallout,
-  GenericInput,
-  GenericSegmented,
-  GenericSkeleton,
-} from '@2026-p4-fe/ui';
+import { GenericCallout, GenericFilterChips, GenericInput, GenericSegmented } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
-  ASSISTANT_USAGE_BUDGET_MAX,
   ASSISTANT_USAGE_BUDGET_MIN,
   AssistantUsageBudget,
   AssistantUsageBudgetField,
@@ -37,146 +29,83 @@ const ISSUE_KEYS: Record<AssistantUsageBudgetIssue, string> = {
   'too-large': 'assistantUsageBudget.errors.tooLarge',
 };
 
+/** Usual budgets, offered as one-click values next to the field. */
+const PRESETS = [10, 20, 50] as const;
+
 /**
- * Turn budget of the AI assistant per attempt, set by the teacher on the challenge. The turns
- * are unlimited or a custom whole number; steps are only a metric and are not limited. Presentational: the page reads and saves.
+ * The form of the turn budget of the AI assistant per attempt: unlimited turns or a custom whole
+ * number; steps are only a metric and are not limited. Presentational: it lives in the assistant
+ * card of the execution tab, which reads the budget, asks for its {@link request} and saves it.
  */
 @Component({
   selector: 'app-assistant-usage-budget-section',
-  imports: [GenericButton, GenericCallout, GenericInput, GenericSegmented, GenericSkeleton, TPipe],
+  imports: [GenericCallout, GenericFilterChips, GenericInput, GenericSegmented, TPipe],
   template: `
-    <section
-      class="budget"
-      data-testid="usage-budget-section"
-      [attr.aria-busy]="loading()"
-      aria-labelledby="assistant-usage-budget-title"
-    >
-      <header class="heading">
-        <h2 id="assistant-usage-budget-title">{{ 'assistantUsageBudget.title' | t }}</h2>
-        <p class="intro">{{ 'assistantUsageBudget.intro' | t }}</p>
-      </header>
-
-      @if (loading()) {
-        <generic-skeleton variant="card" [lines]="3" />
-      } @else if (loadFailed() && loadStatus() === 403) {
-        <generic-callout
-          class="load-forbidden"
-          tone="warning"
-          [title]="'assistantUsageBudget.errors.loadForbidden' | t"
-        >
-          <p>{{ 'assistantUsageBudget.errors.loadForbiddenBody' | t }}</p>
-        </generic-callout>
-      } @else if (loadFailed() && loadStatus() === 404) {
-        <generic-callout
-          class="load-not-found"
-          tone="warning"
-          [title]="'assistantUsageBudget.errors.loadNotFound' | t"
-        >
-          <p>{{ 'assistantUsageBudget.errors.loadNotFoundBody' | t }}</p>
-        </generic-callout>
-      } @else if (loadFailed()) {
-        <generic-callout
-          class="load-error"
-          tone="danger"
-          [title]="'assistantUsageBudget.errors.load' | t"
-        >
-          <p>{{ 'assistantUsageBudget.errors.loadBody' | t }}</p>
-          <generic-button action variant="secondary" size="sm" (click)="retry.emit()">
-            {{ 'assistantUsageBudget.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else {
-        <generic-callout
-          class="scope-note"
-          tone="info"
-          density="compact"
-          [title]="'assistantUsageBudget.scopeNote' | t"
+    <div class="fields" data-testid="usage-budget-maxTurns">
+      <div class="mode">
+        <p class="field-title">{{ 'assistantUsageBudget.turns.label' | t }}</p>
+        <generic-segmented
+          [label]="'assistantUsageBudget.turns.label' | t"
+          [options]="modeOptions()"
+          [value]="draft().mode"
+          (valueChange)="changeMode($event)"
         />
-        @if (readOnly()) {
-          <generic-callout
-            class="read-only-note"
-            tone="info"
-            density="compact"
-            [title]="'assistantUsageBudget.readOnly' | t"
-          />
-        }
-
-        <form class="fields" novalidate (submit)="submit($event)">
-          <div class="field" data-testid="usage-budget-maxTurns">
-            <p class="field-title">{{ 'assistantUsageBudget.turns.label' | t }}</p>
-            <generic-segmented
-              [label]="'assistantUsageBudget.turns.label' | t"
-              [options]="modeOptions()"
-              [value]="draft().mode"
-              [fullWidth]="true"
-              (valueChange)="changeMode($event)"
-            />
-            @if (draft().mode === 'custom') {
-              <generic-input
-                type="number"
-                inputmode="numeric"
-                [label]="'assistantUsageBudget.customLabel' | t"
-                [hint]="'assistantUsageBudget.turns.hint' | t"
-                [unit]="'assistantUsageBudget.turns.unit' | t"
-                [value]="draft().value"
-                [min]="min"
-                [max]="max"
-                [step]="1"
-                [disabled]="saving() || readOnly()"
-                [error]="message()"
-                (valueChange)="changeValue($event)"
-              />
-            } @else {
-              <p class="unlimited-hint">{{ 'assistantUsageBudget.unlimitedHint' | t }}</p>
-            }
-          </div>
-
-          @if (draft().mode === 'unlimited') {
-            <generic-callout
-              class="cost-note"
-              tone="warning"
-              density="compact"
-              [title]="'assistantUsageBudget.costNote' | t"
-            />
-          }
-
-          @if (!readOnly()) {
-            <div class="actions">
-              <generic-button type="submit" variant="primary" [disabled]="!canSave()">
-                {{ (saving() ? 'assistantUsageBudget.saving' : 'assistantUsageBudget.save') | t }}
-              </generic-button>
-            </div>
-          }
-        </form>
-      }
-    </section>
+      </div>
+      <div class="amount" [class.is-off]="draft().mode === 'unlimited'">
+        <generic-input
+          type="number"
+          inputmode="numeric"
+          [label]="'assistantUsageBudget.customLabel' | t"
+          [unit]="'assistantUsageBudget.turns.unit' | t"
+          [value]="draft().value"
+          [min]="min"
+          [step]="1"
+          [disabled]="locked() || draft().mode === 'unlimited'"
+          [error]="message()"
+          (valueChange)="changeValue($event)"
+        />
+        <generic-filter-chips
+          appearance="pill"
+          size="sm"
+          [label]="'assistantUsageBudget.presets' | t"
+          [options]="presetOptions"
+          [value]="presetValue()"
+          [disabled]="locked() || draft().mode === 'unlimited'"
+          (valueChange)="pickPreset($event)"
+        />
+      </div>
+    </div>
+    @if (draft().mode === 'unlimited') {
+      <!-- A sentence, not a heading: in the body it keeps the size of the rest of the card. -->
+      <generic-callout class="cost-note" tone="warning" density="compact">
+        {{ 'assistantUsageBudget.costNote' | t }}
+      </generic-callout>
+    }
   `,
   styleUrl: './assistant-usage-budget-section.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AssistantUsageBudgetSectionComponent {
-  /** Stored budget, once loaded. */
+  /** Stored budget, the value the form starts from. */
   readonly budget = input<AssistantUsageBudget | undefined>();
-  readonly loading = input(false);
-  readonly loadFailed = input(false);
-  /** HTTP status of the failed read (403 and 404 get their own message, no retry); null otherwise. */
-  readonly loadStatus = input<number | null>(null);
+  /** A save is in flight: the controls stay as they are. */
   readonly saving = input(false);
   /** The viewer may read the budget but not change it. */
   readonly readOnly = input(false);
 
-  /** The teacher asked to save this value. */
-  readonly saveBudget = output<AssistantUsageBudgetRequest>();
-  /** The teacher asked to read the budget again. */
-  readonly retry = output<void>();
-
   protected readonly min = ASSISTANT_USAGE_BUDGET_MIN;
-  protected readonly max = ASSISTANT_USAGE_BUDGET_MAX;
+  protected readonly presetOptions = PRESETS.map(value => ({
+    value: String(value),
+    label: String(value),
+  }));
   private readonly i18n = inject(I18nPort);
+
+  /** The controls do not change: a save is in flight or the viewer cannot write. */
+  protected readonly locked = computed(() => this.saving() || this.readOnly());
 
   protected readonly modeOptions = computed(() => {
     this.i18n.lang();
-    const disabled = this.saving() || this.readOnly();
+    const disabled = this.locked();
     return [
       { value: 'unlimited', label: this.i18n.t('assistantUsageBudget.mode.unlimited'), disabled },
       { value: 'custom', label: this.i18n.t('assistantUsageBudget.mode.custom'), disabled },
@@ -188,36 +117,61 @@ export class AssistantUsageBudgetSectionComponent {
     budgetFieldOf(this.budget()?.maxTurns),
   );
 
+  /** The preset that matches the field, if any. */
+  protected readonly presetValue = computed(() => {
+    const value = this.draft().value.trim();
+    return PRESETS.some(preset => String(preset) === value) ? [value] : [];
+  });
+
   private readonly issue = computed(() => budgetIssueOf(this.draft()));
 
-  private readonly changed = computed(
-    () => !budgetFieldsEqual(budgetFieldOf(this.budget()?.maxTurns), this.draft()),
-  );
-
   /** The teacher edited the budget and has not saved it yet. */
-  readonly dirty = computed(() => !this.readOnly() && this.changed());
+  readonly dirty = computed(
+    () =>
+      !this.readOnly() && !budgetFieldsEqual(budgetFieldOf(this.budget()?.maxTurns), this.draft()),
+  );
 
   /** Saving needs write access, a valid field, a change and no save in flight. */
-  readonly canSave = computed(
-    () => !this.readOnly() && !this.saving() && this.changed() && this.issue() === null,
+  readonly canSave = computed(() => !this.locked() && this.dirty() && this.issue() === null);
+
+  /**
+   * The turns the field asks for: a number, `null` for unlimited, or `undefined` while the value
+   * is not valid.
+   */
+  readonly pendingTurns = computed(() =>
+    this.issue() === null ? budgetRequestOf(this.draft()).maxTurns : undefined,
   );
 
+  /**
+   * The budget the teacher set, to be saved.
+   * @returns the full replacement of the budget; `null` turns means unlimited
+   */
+  request(): AssistantUsageBudgetRequest {
+    return budgetRequestOf(this.draft());
+  }
+
+  /** Puts the stored budget back in the field. */
+  reset(): void {
+    this.draft.set(budgetFieldOf(this.budget()?.maxTurns));
+  }
+
   protected changeMode(mode: string): void {
-    if (this.readOnly() || (mode !== 'unlimited' && mode !== 'custom')) return;
+    if (this.locked() || (mode !== 'unlimited' && mode !== 'custom')) return;
     this.draft.update(current => ({ ...current, mode }));
   }
 
   protected changeValue(value: string): void {
+    if (this.locked()) return;
     this.draft.update(current => ({ ...current, value }));
+  }
+
+  protected pickPreset(values: readonly string[]): void {
+    const value = values[0];
+    if (value !== undefined) this.changeValue(value);
   }
 
   protected message(): string {
     const issue = this.issue();
-    return issue ? this.i18n.t(ISSUE_KEYS[issue]) : '';
-  }
-
-  protected submit(event: Event): void {
-    event.preventDefault();
-    if (this.canSave()) this.saveBudget.emit(budgetRequestOf(this.draft()));
+    return issue && this.draft().mode === 'custom' ? this.i18n.t(ISSUE_KEYS[issue]) : '';
   }
 }

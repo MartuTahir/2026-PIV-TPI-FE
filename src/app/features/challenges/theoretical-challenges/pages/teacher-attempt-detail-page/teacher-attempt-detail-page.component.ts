@@ -5,6 +5,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -50,11 +51,14 @@ import {
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingCorrectionBarComponent } from '../../../../courses/ui/pending-correction-bar/pending-correction-bar.component';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { KeyTermsAdjustment } from '../../data-access/key-terms-adjustment';
+import { SUGGESTION_POLL_LIMIT_MS, SUGGESTION_POLL_MS } from '../../data-access/suggestion-poll';
 import { KeyTermsPanelComponent } from '../../ui/key-terms-panel/key-terms-panel.component';
 import {
   type SuggestionView,
@@ -383,6 +387,27 @@ interface QuestionSuggestion {
             </generic-card>
           }
 
+          <!-- O-2: an answer of this attempt waits for the professor in the appeals list. -->
+          @if (appealedQuestions() > 0) {
+            <generic-callout
+              tone="warning"
+              [live]="false"
+              [title]="'teacherAttempt.appeals.title' | t"
+            >
+              <p>
+                {{
+                  (appealedQuestions() === 1
+                    ? 'teacherAttempt.appeals.one'
+                    : 'teacherAttempt.appeals.many'
+                  ) | t: { count: appealedQuestions() }
+                }}
+              </p>
+              @if (appealsLink(); as link) {
+                <a [routerLink]="link">{{ 'teacherAttempt.appeals.link' | t }}</a>
+              }
+            </generic-callout>
+          }
+
           @if (data.annulled) {
             <generic-callout tone="danger" [title]="'teacherAttempt.annulled.attemptTitle' | t">
               <p>{{ 'teacherAttempt.annulled.attempt' | t }}</p>
@@ -534,6 +559,7 @@ interface QuestionSuggestion {
                           @if (correctionId && canEdit() && !suggestion.settled) {
                             <app-key-terms-panel
                               [view]="suggestion.view"
+                              [waitEnded]="suggestionWaitEnded()"
                               [open]="keyTerms.openFor() === correctionId"
                               [loading]="keyTerms.loading()"
                               [terms]="keyTerms.editorTerms()"
@@ -1186,6 +1212,7 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly studentNames = inject(MiniProfileService);
   private readonly cohortContext = inject(CohortContextFacade);
   private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly appealQueue = inject(AppealQueueService);
 
   /** The attempt of the route (`attempts/:attemptId/teacher-review`). */
   readonly attemptId = input.required<string>();
@@ -1201,11 +1228,53 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   private readonly courseQueue = this.manualCorrection.courseQueue(() => this.cohortId());
 
   /** The key terms of the question being adjusted (llm 4.109.0); a save reads that queue again. */
-  protected readonly keyTerms = new KeyTermsAdjustment(() => this.courseQueue.reload());
+  protected readonly keyTerms = new KeyTermsAdjustment(() => {
+    // A new save starts the wait again, also after the limit of a previous one.
+    this.suggestionPollRound.update(round => round + 1);
+    this.courseQueue.reload();
+  });
+
+  private readonly injector = inject(Injector);
+
+  /**
+   * Whether the suggestion of some question is on its way, e.g. after the key terms were adjusted
+   * and the pending answers are corrected again: the queue is read until it arrives.
+   */
+  private readonly suggestionRunning = computed(() =>
+    [...this.suggestions().values()].some(each => each.view.kind === 'requested'),
+  );
+
+  /** The wait for a suggestion on its way reached its limit: the key terms button opens again. */
+  protected readonly suggestionWaitEnded = signal(false);
+
+  /** Bumped when key terms are saved, to wait for the new suggestion from zero. */
+  private readonly suggestionPollRound = signal(0);
 
   /** The challenge and the student the tracking page came from, to offer the student's other attempts. */
   readonly challengeId = input<string>();
   readonly studentId = input<string>();
+
+  /**
+   * O-2: the pending appeals of the challenge, to tell which answers of this attempt wait in the
+   * appeals list. A failed read only leaves the notice out.
+   */
+  private readonly pendingAppeals = this.appealQueue.pending(() => this.challengeId());
+
+  /** O-2: how many answers of this attempt have an appeal the professor has not resolved. */
+  protected readonly appealedQuestions = computed(() => {
+    const appeals = this.pendingAppeals.hasValue() ? (this.pendingAppeals.value() ?? []) : [];
+    if (appeals.length === 0) return 0;
+    const appealed = new Set(appeals.map(appeal => appeal.correctionId));
+    return (this.current()?.questions ?? []).filter(
+      question => question.correctionId !== null && appealed.has(question.correctionId),
+    ).length;
+  });
+
+  /** O-2: the appeals list of the course, where the professor resolves them. */
+  protected readonly appealsLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? ['/courses', cohortId, 'grades', 'appeals'] : null;
+  });
 
   /** Where the professor came from (`tracking`); without it, from the course grades. */
   readonly from = input<string>();
@@ -1440,6 +1509,30 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
 
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    // A suggestion on its way arrives later: read the queue until it does, up to a limit. A failed
+    // read stops it, and the professor can still reload the page.
+    effect(onCleanup => {
+      this.suggestionPollRound();
+      this.suggestionWaitEnded.set(false);
+      if (!this.suggestionRunning() || this.courseQueue.error()) return;
+      const startedAt = Date.now();
+      const stop = pollEvery(
+        () => {
+          if (Date.now() - startedAt >= SUGGESTION_POLL_LIMIT_MS) {
+            stop();
+            this.suggestionWaitEnded.set(true);
+            return;
+          }
+          this.courseQueue.reload();
+        },
+        {
+          intervalMs: SUGGESTION_POLL_MS,
+          isBusy: () => this.courseQueue.isLoading(),
+          injector: this.injector,
+        },
+      );
+      onCleanup(stop);
+    });
     // The same page serves every attempt of the student: what was typed for one is not for the next.
     effect(() => {
       this.attemptId();

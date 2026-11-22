@@ -225,6 +225,21 @@ describe('LaunchWizardComponent', () => {
     expect(generate?.disabled).toBe(false);
   });
 
+  it('keeps the generate label while the attempt activates and tells the wait below it', () => {
+    const fixture = render('empty');
+    fixture.componentRef.setInput('waitingForActivation', true);
+    press(fixture, 'wizard-skip');
+
+    const generate = el(fixture).querySelector<HTMLButtonElement>(
+      '[data-testid="request-command"] button',
+    );
+    expect(generate?.disabled).toBe(true);
+    // The kit button never wraps: a sentence as the label would overflow the stage column.
+    expect(generate?.textContent).toContain('Generar código de vinculación');
+    expect(generate?.textContent).not.toContain('Esperá a que el intento');
+    expect(text(fixture)).toContain('Esperá a que el intento esté listo para generar el código.');
+  });
+
   it('shows the code with the command to paste on Windows', () => {
     const fixture = render('live', { code: CODE });
 

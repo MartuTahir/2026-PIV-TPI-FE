@@ -28,6 +28,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { TPipe } from '../../../../core/i18n';
 import { stripUnsupportedEmoji } from '../../data-access/chat-emoji.logic';
+import { chatFeedKey } from '../../data-access/chat-feed-scroll.logic';
 import { chatMessageDays, indexOfDayOnTop } from '../../data-access/chat-message-days.logic';
 import { CHAT_COMPACT_LAYOUT } from '../../data-access/chat-layout.token';
 import {
@@ -612,6 +613,8 @@ export class DirectConversationViewComponent {
   private readonly regional = inject(RegionalFormatService);
   /** The feed split by the day each message was sent. */
   protected readonly messageDays = computed(() => chatMessageDays(this.messages(), this.regional));
+  /** Changes only when a message is added, removed or replaced: see {@link chatFeedKey}. */
+  private readonly feedKey = computed(() => chatFeedKey(this.messages()));
 
   private readonly dayOnTopIndex = signal(0);
 
@@ -815,9 +818,10 @@ export class DirectConversationViewComponent {
     });
 
     // A chat opens on its newest message and follows new ones: the feed scrolls on its own
-    // inside the panel, so after every change of the messages it is moved to its end.
+    // inside the panel, so when a message is added or replaced it is moved to its end. A change
+    // inside a message (a voice note downloading, a vote) keeps the person where they are.
     effect(() => {
-      this.messages();
+      this.feedKey();
       const feed = this.feed();
       if (feed === undefined) {
         return;

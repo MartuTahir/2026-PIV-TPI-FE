@@ -54,7 +54,6 @@ import {
   isValidCreditReason,
 } from '../../data-access/course-credit-commands.service';
 
-/** Matches listed at once while searching a recipient; typing more narrows them. */
 /** Chosen students shown by name; the rest are counted. */
 const MAX_CHIPS = 12;
 
@@ -113,6 +112,11 @@ export class CourseCreditAdministrationComponent {
     () => !this.saving() && !this.pending() && (!!this.credits() || !!this.reason().trim()),
   );
   readonly saved = output<void>();
+  /**
+   * The top-up failed: over the budget (409), a timeout or the service down. The figures the
+   * header and the distributable limit show may be old, so whoever holds them reads them again.
+   */
+  readonly failed = output<void>();
   readonly i18n = inject(I18nPort);
   private readonly commands = inject(CourseCreditCommandsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -293,9 +297,19 @@ export class CourseCreditAdministrationComponent {
   readonly confirmation = computed(() => {
     const command = this.pending() ?? this.reviewed() ?? this.currentCommand();
     if (!command || !isValidCreditAllocation(command.credits)) return '';
+    const count = command.studentIds.length;
+    const names = command.studentIds
+      .map(id => this.names().get(id))
+      .filter(name => name !== undefined)
+      .slice(0, MAX_CHIPS);
+    const recipients =
+      count === this.studentIds().length && command.studentIds.every(id => this.names().has(id))
+        ? this.t('confirmAll', { count })
+        : this.confirmNames(names, count);
     return this.t('confirmIncrement', {
+      recipients,
       credits: formatCreditDecimal(command.credits, this.i18n.locale()),
-      count: command.studentIds.length,
+      count,
       total: formatCreditDecimal(
         (BigInt(command.credits) * BigInt(command.studentIds.length)).toString(),
         this.i18n.locale(),
@@ -303,6 +317,13 @@ export class CourseCreditAdministrationComponent {
       reason: command.reason,
     });
   });
+  private confirmNames(names: string[], total: number): string {
+    if (names.length === 0) return this.t('selectedCount', { count: total });
+    return names.length === total
+      ? new Intl.ListFormat(this.i18n.locale()).format(names)
+      : this.t('confirmMore', { names: names.join(', '), count: total - names.length });
+  }
+
   retry(): void {
     const command = this.pending();
     if (!command || !this.ready()) return;
@@ -498,6 +519,7 @@ export class CourseCreditAdministrationComponent {
             return;
           this.invalidFields.set(invalidFieldsOf(error));
           this.error.set(this.commandError(error));
+          this.failed.emit();
         },
       });
   }

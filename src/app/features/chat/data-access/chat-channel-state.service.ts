@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Subscription, catchError, forkJoin, map, of, switchMap } from 'rxjs';
 
+import { NotificationSoundEngineService } from '../../../core/services/notification-sound-engine.service';
 import { AGENT_ROLE } from '../../../shared/agent/agent.models';
 import {
   AudioMessageSent,
@@ -28,7 +29,7 @@ import { ChatMuteService } from './chat-mute.service';
 import { ChatRecencyService } from './chat-recency.service';
 import { ChatMessageModeratedEvent } from './chat-reports.models';
 import { ChatSoundService } from './chat-sound.service';
-import { playChatSoundboardLocal } from './chat-soundboard.catalog';
+import { chatSoundboardSoundById } from './chat-soundboard.catalog';
 import { ChatStompService } from './chat-stomp.service';
 import { ChatService, READ_STATE_PAGE_SIZE } from './chat.service';
 
@@ -89,6 +90,7 @@ export class ChatChannelStateService {
   private readonly chat = inject(ChatService, { optional: true });
   private readonly recency = inject(ChatRecencyService, { optional: true });
   private readonly mute = inject(ChatMuteService, { optional: true });
+  private readonly soundEngine = inject(NotificationSoundEngineService, { optional: true });
 
   /** Active channel/room identifier currently loaded in the session. */
   readonly currentChannelId = signal<string | null>(null);
@@ -899,10 +901,22 @@ export class ChatChannelStateService {
         return;
       case 'SOUND_EFFECT':
         if (event.userId !== this.viewerId && !(this.mute?.isMuted(channelId) ?? false)) {
-          playChatSoundboardLocal(event.soundId);
+          this.playSoundboardEffect(event.soundId);
         }
         return;
     }
+  }
+
+  /**
+   * Plays a soundboard effect on this device, at the volume of the app and only while the
+   * sounds are not muted, so it follows the same switch and slider as the rest of the sounds.
+   */
+  private playSoundboardEffect(soundId: string): void {
+    const sound = chatSoundboardSoundById(soundId);
+    if (!sound) {
+      return;
+    }
+    this.soundEngine?.playLocalSound(encodeURI(sound.path));
   }
 
   /**
@@ -916,7 +930,7 @@ export class ChatChannelStateService {
     }
     this.stomp.send(`/app/channels/${channelId}/sound-effect`, { soundId });
     if (!(this.mute?.isMuted(channelId) ?? false)) {
-      playChatSoundboardLocal(soundId);
+      this.playSoundboardEffect(soundId);
     }
     return true;
   }

@@ -1,67 +1,88 @@
 @if (forbidden()) {
   <app-manage-forbidden-state />
 } @else {
-  <app-page
-    [title]="pageTitle()"
-    [subtitle]="courseName() ?? ''"
-    [backLink]="link(courseId(), 'chests')"
-    [backLabel]="'marketplace.chests.manage.backToSection' | t"
-  >
-    @if (chest(); as c) {
-      <generic-badge titleAside size="md" [tone]="statusTone()">
-        {{ 'marketplace.chests.manage.status.' + c.status | t }}
-      </generic-badge>
-    }
-    <div actions class="head-actions">
-      @if (canManage() && chest(); as c) {
-        <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
-          <generic-icon name="edit" [size]="16" />
-          {{ 'marketplace.chests.manage.detail.editAction' | t }}
-        </a>
-
-        @if (c.status === 'DRAFT' || c.status === 'DEACTIVATED') {
-          <generic-button
-            variant="primary"
-            size="sm"
-            (click)="publishModalOpen.set(true)"
-            [disabled]="actionInFlight()"
-          >
-            {{ 'marketplace.chests.manage.detail.publishAction' | t }}
-          </generic-button>
-        }
-
-        @if (c.status === 'PUBLISHED') {
-          <generic-button
-            variant="secondary"
-            destructive
-            size="sm"
-            (click)="deactivateModalOpen.set(true)"
-            [disabled]="actionInFlight()"
-          >
-            {{ 'marketplace.chests.manage.detail.deactivateAction' | t }}
-          </generic-button>
-        }
-
-        @if (c.status === 'DRAFT') {
-          <generic-button
-            variant="ghost"
-            destructive
-            size="sm"
-            (click)="deleteModalOpen.set(true)"
-            [disabled]="actionInFlight()"
-          >
-            <generic-icon name="trash" [size]="16" />
-            {{
-              (isRunning('discard')
-                ? 'marketplace.chests.manage.detail.discardingAction'
-                : 'marketplace.chests.manage.detail.deleteAction'
-              ) | t
-            }}
-          </generic-button>
-        }
+  @if (embedded()) {
+    <!-- In the side panel the panel's own close button leads back to the list. -->
+    <div class="embedded-head">
+      <h2 class="embedded-title">{{ pageTitle() }}</h2>
+      @if (chest(); as c) {
+        <generic-badge size="md" [tone]="statusTone()">
+          {{ 'marketplace.chests.manage.status.' + c.status | t }}
+        </generic-badge>
       }
+      <div class="head-actions">
+        <ng-container [ngTemplateOutlet]="actions" />
+      </div>
     </div>
+    <ng-container [ngTemplateOutlet]="body" />
+  } @else {
+    <app-page
+      [title]="pageTitle()"
+      [subtitle]="courseName() ?? ''"
+      [backLink]="link(courseId(), 'chests')"
+      [backLabel]="'marketplace.chests.manage.backToSection' | t"
+    >
+      @if (chest(); as c) {
+        <generic-badge titleAside size="md" [tone]="statusTone()">
+          {{ 'marketplace.chests.manage.status.' + c.status | t }}
+        </generic-badge>
+      }
+      <div actions class="head-actions">
+        <ng-container [ngTemplateOutlet]="actions" />
+      </div>
+      <ng-container [ngTemplateOutlet]="body" />
+    </app-page>
+  }
+  <ng-template #actions>
+    @if (canManage() && chest(); as c) {
+      <a genericButton variant="secondary" size="sm" [routerLink]="editLink()">
+        <generic-icon name="edit" [size]="16" />
+        {{ 'marketplace.chests.manage.detail.editAction' | t }}
+      </a>
 
+      @if (c.status === 'DRAFT' || c.status === 'DEACTIVATED') {
+        <generic-button
+          variant="primary"
+          size="sm"
+          (click)="publishModalOpen.set(true)"
+          [disabled]="actionInFlight()"
+        >
+          {{ 'marketplace.chests.manage.detail.publishAction' | t }}
+        </generic-button>
+      }
+
+      @if (c.status === 'PUBLISHED') {
+        <generic-button
+          variant="secondary"
+          destructive
+          size="sm"
+          (click)="deactivateModalOpen.set(true)"
+          [disabled]="actionInFlight()"
+        >
+          {{ 'marketplace.chests.manage.detail.deactivateAction' | t }}
+        </generic-button>
+      }
+
+      @if (c.status === 'DRAFT') {
+        <generic-button
+          variant="ghost"
+          destructive
+          size="sm"
+          (click)="deleteModalOpen.set(true)"
+          [disabled]="actionInFlight()"
+        >
+          <generic-icon name="trash" [size]="16" />
+          {{
+            (isRunning('discard')
+              ? 'marketplace.chests.manage.detail.discardingAction'
+              : 'marketplace.chests.manage.detail.deleteAction'
+            ) | t
+          }}
+        </generic-button>
+      }
+    }
+  </ng-template>
+  <ng-template #body>
     @if (closed()) {
       <app-course-closed-notice audience="professor" />
     }
@@ -260,7 +281,7 @@
         </generic-table>
       </div>
     }
-  </app-page>
+  </ng-template>
 }
 
 @if (publishModalOpen()) {

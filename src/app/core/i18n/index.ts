@@ -9,4 +9,6 @@ export {
   storeLang,
 } from './lang-preference';
 export { provideI18n } from './provide-i18n';
+export { TOrPipe } from './t-or.pipe';
 export { TPipe } from './t.pipe';
+export { translateOr } from './translate-or';

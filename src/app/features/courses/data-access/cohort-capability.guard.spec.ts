@@ -20,6 +20,9 @@ import { ACCESS_DENIED_PATH } from './cohort-membership.guard';
 import { CohortMembershipService } from './cohort-membership.service';
 import { CoursesService } from './courses.service';
 
+/** A tab only for someone who can change the cohort. */
+const WRITE_ROLE: CohortCapabilityGuardOptions = { requireWriteRole: true };
+
 describe('cohortCapabilityGuard', () => {
   const can = vi.fn<(capability: string) => boolean>();
   let state: 'loading' | 'ready' | 'error';
@@ -107,6 +110,27 @@ describe('cohortCapabilityGuard', () => {
     expect(can).not.toHaveBeenCalled();
   });
 
+  it('lets a read-only professor open the parameters, which the page shows without editing', () => {
+    can.mockReturnValue(true);
+    cohortFacade.membership.set({
+      courseCohortId: 'c1',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    });
+
+    expect(run('c1', 'configureCohortParameters', 'participants')).toBe(true);
+    expect(getMembershipMock).not.toHaveBeenCalled();
+  });
+
+  it('asks for no write role unless the route requires it', () => {
+    can.mockReturnValue(true);
+    cohortFacade.membership.set(null);
+
+    expect(run('c1', 'configureCohortParameters', 'participants')).toBe(true);
+    expect(getMembershipMock).not.toHaveBeenCalled();
+  });
+
   it('redirects to fallback when user holds configureCohortParameters capability but is a student in the cohort', () => {
     can.mockReturnValue(true);
     currentUserMock.mockReturnValue({ id: 'student-1', role: 'STUDENT' });
@@ -116,7 +140,7 @@ describe('cohortCapabilityGuard', () => {
       canRead: true,
       canWrite: false,
     });
-    const result = run('c1', 'configureCohortParameters', 'participants');
+    const result = run('c1', 'configureCohortParameters', 'participants', WRITE_ROLE);
     expect(result).toEqual(router.createUrlTree(['/courses', 'c1', 'participants']));
   });
 
@@ -128,7 +152,7 @@ describe('cohortCapabilityGuard', () => {
       canRead: true,
       canWrite: false,
     });
-    const result = run('c1', 'configureCohortParameters', 'participants');
+    const result = run('c1', 'configureCohortParameters', 'participants', WRITE_ROLE);
     expect(result).toEqual(router.createUrlTree(['/courses', 'c1', 'participants']));
   });
 
@@ -141,7 +165,7 @@ describe('cohortCapabilityGuard', () => {
       canRead: true,
       canWrite: true,
     });
-    const result = run('c1', 'configureCohortParameters', 'participants');
+    const result = run('c1', 'configureCohortParameters', 'participants', WRITE_ROLE);
     expect(result).toBe(true);
   });
 
@@ -155,7 +179,7 @@ describe('cohortCapabilityGuard', () => {
       canWrite: true,
     };
     getMembershipMock.mockReturnValue(of(mockMem));
-    const result = run('c1', 'configureCohortParameters', 'participants');
+    const result = run('c1', 'configureCohortParameters', 'participants', WRITE_ROLE);
     expect(isObservable(result)).toBe(true);
     if (!isObservable(result)) return;
     const final = await firstValueFrom(result);
@@ -174,7 +198,7 @@ describe('cohortCapabilityGuard', () => {
       canWrite: false,
     };
     getMembershipMock.mockReturnValue(of(mockMem));
-    const result = run('c1', 'configureCohortParameters', 'participants');
+    const result = run('c1', 'configureCohortParameters', 'participants', WRITE_ROLE);
     expect(isObservable(result)).toBe(true);
     if (!isObservable(result)) return;
     const final = await firstValueFrom(result);

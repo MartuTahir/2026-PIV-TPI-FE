@@ -34,7 +34,8 @@ export const CHALLENGES_ROUTES: Routes = [
             m => m.ChallengeCreatePageComponent,
           ),
       },
-      // No longer reachable: the library and the marketplace send to the courses.
+      // The library and the marketplace no longer exist. Kept so links opened before the
+      // removal do not fall into `:challengeId`.
       { path: 'library', pathMatch: 'full', redirectTo: '/courses' },
       { path: 'marketplace', pathMatch: 'full', redirectTo: '/courses' },
       {

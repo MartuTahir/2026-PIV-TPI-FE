@@ -32,6 +32,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { overlayTrigger } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -58,8 +59,9 @@ import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
 import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manage-card.component';
 import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-row.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 
-const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
+const VIEW_STORAGE_KEY = 'tpi.view.marketplace';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
 
 /** tpi-market answers a longer term with 400 VALIDATION_TOO_LONG (`ChestLimits.MAX_SEARCH_LENGTH`). */
@@ -81,6 +83,7 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
   selector: 'app-chests-manage-page',
   standalone: true,
   imports: [
+    AnnouncePaginationDirective,
     RouterLink,
     ErrorStateComponent,
     GenericButton,
@@ -93,6 +96,7 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
     GenericSkeleton,
     GenericViewToggle,
     CourseClosedNoticeComponent,
+    ManageEditorDrawerComponent,
     ManageForbiddenStateComponent,
     ManageMarketFilterComponent,
     ManageMarketFrameComponent,
@@ -106,6 +110,12 @@ const SUCCESS_TOAST: Readonly<Record<ChestCommand, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestsManagePageComponent {
+  protected readonly chestsCloseLink = computed(() => this.link(this.courseId(), 'chests'));
+
+  onDrawerClosed(): void {
+    this.chestsResource.reload();
+  }
+
   readonly celebration = createMarketCelebration<number>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);

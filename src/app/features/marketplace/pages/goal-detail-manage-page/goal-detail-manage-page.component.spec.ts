@@ -194,6 +194,65 @@ describe('GoalDetailManagePageComponent', () => {
     expect(edit?.getAttribute('href')).toBe('/courses/C1/market/goals/10/edit');
   });
 
+  describe('in the side panel', () => {
+    async function renderEmbedded(returnTo?: string): Promise<void> {
+      await renderAs('PROFESSOR');
+      fixture.componentRef.setInput('embedded', true);
+      if (returnTo !== undefined) fixture.componentRef.setInput('returnTo', returnTo);
+      http.expectOne(GOAL_DETAIL_URL).flush({ ...sampleGoal, status: 'DRAFT' });
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+    }
+
+    it('drops the back link and the course subtitle but keeps the goal name and actions', async () => {
+      await renderEmbedded('goals');
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('app-back-link')).toBeNull();
+      expect(root.querySelector('.subtitle')).toBeNull();
+      expect(root.querySelector('.detail-page')?.classList.contains('is-embedded')).toBe(true);
+      expect(root.querySelector('generic-title')?.textContent).toContain('Meta grupal de escudos');
+      const edit = Array.from(root.querySelectorAll('.head-tools a')).find(
+        link => link.textContent?.trim() === 'Editar',
+      );
+      // Still inside the panel: the edit form is a sibling route of the detail.
+      expect(edit?.getAttribute('href')).toBe('/courses/C1/market/goals/10/edit');
+    });
+
+    it('leaves the page layout on its own outside the panel', async () => {
+      await renderAs('PROFESSOR');
+      http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+      http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+      await settle();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('app-back-link')).not.toBeNull();
+      expect(root.querySelector('.detail-page')?.classList.contains('is-embedded')).toBe(false);
+    });
+
+    it('returns to the section it was opened from after discarding the draft', async () => {
+      await renderEmbedded('goals');
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.confirmDiscard();
+      http.expectOne(GOAL_DETAIL_URL).flush(null);
+      fixture.detectChanges();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
+    });
+
+    it('returns to the catalog when the route says so', async () => {
+      await renderEmbedded('');
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.confirmDiscard();
+      http.expectOne(GOAL_DETAIL_URL).flush(null);
+      fixture.detectChanges();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market']);
+    });
+  });
+
   it('names the goal, not the catalog, when the goal cannot load', async () => {
     await renderAs('PROFESSOR');
     http.expectOne(GOAL_DETAIL_URL).flush('Internal error', {

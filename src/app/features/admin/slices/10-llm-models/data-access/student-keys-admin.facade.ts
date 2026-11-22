@@ -1,22 +1,26 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { Observable, forkJoin } from 'rxjs';
 
 import { errorCode } from '../../../../../core/http';
 import { I18nPort } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { catalogErrorMessage } from '../../../../../shared/student-keys/ui/student-keys-panel/student-keys-catalog-error';
 import type {
   StudentKeysAcceptance,
   StudentKeysModelMove,
+  StudentKeysModelDraft,
   StudentKeysModelToggle,
   StudentKeysPanelView,
+  StudentKeysProviderDraft,
   StudentKeysProbeChange,
   StudentKeysProviderToggle,
 } from '../../../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.types';
 import {
   StudentKeysAdminModel,
+  StudentKeysByokProvidersResponse,
   StudentKeysProviderEntry,
   StudentKeysSettings,
 } from './student-keys-admin.models';
@@ -30,6 +34,11 @@ const CODEX_PROVIDER = 'chatgpt-codex';
  * State of the organization's student keys. It joins the three reads of the Backoffice into the
  * view of the shared panel and sends every change back to llm-service, reloading what the change
  * touched. Failures are shown by the panel, so the requests skip the global toast.
+ *
+ * A switch or a checkbox of the panel flips itself on the click, before the facade hears of it.
+ * So every change shows the requested value at once and puts the saved one back if the save
+ * fails: the binding then changes, and the control goes back with it. Writing the same old value
+ * again would not move it, because Angular only passes a binding on when its value changes.
  */
 @Injectable()
 export class StudentKeysAdminFacade {
@@ -41,6 +50,7 @@ export class StudentKeysAdminFacade {
   private readonly settings = signal<StudentKeysSettings | null>(null);
   private readonly providers = signal<readonly StudentKeysProviderEntry[]>([]);
   private readonly models = signal<readonly StudentKeysAdminModel[]>([]);
+  private readonly byok = signal<StudentKeysByokProvidersResponse>({ known: [], providers: [] });
   private readonly selected = signal<string | null>(null);
 
   readonly busy = signal(false);
@@ -63,6 +73,21 @@ export class StudentKeysAdminFacade {
       busy: this.busy(),
       error: this.error(),
       addError: this.addError(),
+      catalog: {
+        canAdd: true,
+        known: this.byok().known,
+        providers: this.byok().providers.map(provider => ({
+          id: provider.id,
+          provider: provider.provider,
+          label: provider.label,
+          baseUrl: provider.baseUrl,
+          knownId: provider.knownId,
+          models: provider.models,
+          scope: 'ORGANIZATION' as const,
+          removable: true,
+        })),
+      },
+      teachersCanAdd: settings.teachersCanAdd,
     };
   });
 
@@ -73,14 +98,16 @@ export class StudentKeysAdminFacade {
       settings: this.service.settings(),
       providers: this.service.providers(),
       models: this.service.models(),
+      byok: this.service.byokProviders(),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ settings, providers, models }) => {
+        next: ({ settings, providers, models, byok }) => {
           this.loading.set(false);
           this.settings.set(settings);
           this.providers.set(providers);
           this.models.set(models);
+          this.byok.set(byok);
           this.selectInitialProvider(providers);
         },
         error: (error: unknown) => {
@@ -102,6 +129,8 @@ export class StudentKeysAdminFacade {
     if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
+    const saved = this.settings();
+    this.settings.set(saved && { ...saved, enabled });
     this.service
       .saveSettings(enabled)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -111,6 +140,7 @@ export class StudentKeysAdminFacade {
           this.refreshAfterSave(enabled ? 'studentKeys.toast.mainOn' : 'studentKeys.toast.mainOff');
         },
         error: (error: unknown) => {
+          this.settings.set(saved);
           this.busy.set(false);
           this.fail(error, true);
         },
@@ -121,6 +151,12 @@ export class StudentKeysAdminFacade {
     if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
+    const saved = this.providers();
+    this.providers.set(
+      saved.map(provider =>
+        provider.provider === toggle.provider ? { ...provider, enabled: toggle.enabled } : provider,
+      ),
+    );
     this.service
       .saveProvider(toggle.provider, toggle.enabled)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -132,6 +168,7 @@ export class StudentKeysAdminFacade {
           this.refreshAfterSave('studentKeys.toast.saved');
         },
         error: (error: unknown) => {
+          this.providers.set(saved);
           this.busy.set(false);
           this.fail(error, true);
         },
@@ -205,6 +242,62 @@ export class StudentKeysAdminFacade {
       });
   }
 
+  providerAdded(draft: StudentKeysProviderDraft): void {
+    this.addToCatalog(
+      () => this.service.addByokProvider(draft),
+      'studentKeys.toast.providerAdded',
+      'provider',
+    );
+  }
+
+  modelAdded(draft: StudentKeysModelDraft): void {
+    this.addToCatalog(
+      () => this.service.addProviderModel(draft),
+      'studentKeys.toast.modelAdded',
+      'model',
+    );
+  }
+
+  providerRemoved(id: string): void {
+    if (this.busy()) return;
+    this.error.set(null);
+    this.busy.set(true);
+    this.service
+      .removeByokProvider(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reloadAfterCatalog('studentKeys.toast.providerRemoved', undefined),
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.fail(error, true);
+        },
+      });
+  }
+
+  teachersCanAddChanged(value: boolean): void {
+    const enabled = this.settings()?.enabled;
+    if (this.busy() || enabled === undefined) return;
+    this.error.set(null);
+    this.busy.set(true);
+    const saved = this.settings();
+    this.settings.set(saved && { ...saved, teachersCanAdd: value });
+    this.service
+      .saveSettings(enabled, value)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: settings => {
+          this.settings.set(settings);
+          this.busy.set(false);
+          this.toast.success(this.i18n.t('studentKeys.toast.saved'));
+        },
+        error: (error: unknown) => {
+          this.settings.set(saved);
+          this.busy.set(false);
+          this.fail(error, true);
+        },
+      });
+  }
+
   catalogRemove(deploymentId: string): void {
     if (this.busy()) return;
     const modelId = this.models().find(model => model.deploymentId === deploymentId)?.modelId;
@@ -222,6 +315,27 @@ export class StudentKeysAdminFacade {
       });
   }
 
+  private addToCatalog(
+    request: () => Observable<unknown>,
+    toastKey: string,
+    kind: 'provider' | 'model',
+  ): void {
+    if (this.busy()) return;
+    this.error.set(null);
+    this.addError.set(null);
+    this.busy.set(true);
+    request()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reloadAfterCatalog(toastKey, undefined),
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.addError.set(catalogErrorMessage(error, this.i18n, kind) ?? this.messageOf(error));
+          this.reloadSettingsWhenLocked(error);
+        },
+      });
+  }
+
   private saveMarks(
     change: (model: StudentKeysAdminModel) => StudentKeysAdminModel,
     toastKey: string,
@@ -229,8 +343,10 @@ export class StudentKeysAdminFacade {
     if (this.busy()) return;
     this.error.set(null);
     this.busy.set(true);
-    const models = this.models()
-      .map(change)
+    const saved = this.models();
+    const changed = saved.map(change);
+    this.models.set(changed);
+    const models = changed
       // The PUT replaces every mark and the backend drops the ones with no function on.
       .filter(model => model.codeAgentEnabled)
       .map(model => ({
@@ -246,6 +362,7 @@ export class StudentKeysAdminFacade {
       .subscribe({
         next: () => this.refreshAfterSave(toastKey),
         error: (error: unknown) => {
+          this.models.set(saved);
           this.busy.set(false);
           this.fail(error, true);
         },
@@ -270,12 +387,18 @@ export class StudentKeysAdminFacade {
   }
 
   private reloadAfterCatalog(toastKey: string, model: string | undefined): void {
-    forkJoin({ models: this.service.models(), providers: this.service.providers() })
+    forkJoin({
+      models: this.service.models(),
+      providers: this.service.providers(),
+      byok: this.service.byokProviders(),
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ models, providers }) => {
+        next: ({ models, providers, byok }) => {
           this.models.set(models);
           this.providers.set(providers);
+          this.byok.set(byok);
+          this.selectInitialProvider(providers);
           this.busy.set(false);
           this.addError.set(null);
           this.toast.success(this.i18n.t(toastKey, { model: model ?? '' }));

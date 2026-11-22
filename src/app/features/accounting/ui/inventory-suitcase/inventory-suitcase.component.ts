@@ -16,8 +16,10 @@ import type {
   AccountingItem,
   BagRowSection,
   CourseBackpack,
+  ItemScope,
 } from '../../data-access/accounting.models';
 import type { BagRow, BagSlot, ItemFit } from '../../data-access/equip-layout';
+import { tileScope } from '../../data-access/item-art';
 import { AccountingBackpackComponent } from '../accounting-backpack/accounting-backpack.component';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { ItemViewer3dComponent } from '../item-viewer-3d/item-viewer-3d.component';
@@ -131,4 +133,9 @@ export class InventorySuitcaseComponent {
    * the 3D one, and the picture shown while it loads or where there is no WebGL.
    */
   protected readonly plateText = computed(() => String(this.used()));
+
+  /** Kit scope of an item, which names the colour of its glow. */
+  protected glowScope(scope: ItemScope): string {
+    return tileScope(scope);
+  }
 }

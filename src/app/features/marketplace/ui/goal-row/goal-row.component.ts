@@ -9,17 +9,13 @@ import {
   GenericItemIcon,
   GenericProgress,
   ItemKind,
-  Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
-import {
-  GoalBenefitType,
-  GoalStatus,
-  GoalSummary,
-} from '../../data-access/course-goals-manage.models';
+import { GoalStatus, GoalSummary } from '../../data-access/course-goals-manage.models';
+import { goalBenefitArt } from '../../data-access/goal-benefit-art';
 import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
 import {
   GOAL_STATUS_TONE,
@@ -34,12 +30,6 @@ import { TYPE_KINDS } from '../catalog-offer/catalog-offer-view';
 import { ItemArtComponent } from '../item-art/item-art.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
-
-/** Art of the benefit a goal grants: the summary carries no item image, only its kind. */
-export const GOAL_BENEFIT_ART: Record<GoalBenefitType, { kind: ItemKind; tone: Tone }> = {
-  ITEM: { kind: 'chest', tone: 'primary' },
-  EXTERNAL: { kind: 'trophy', tone: 'gold' },
-};
 
 /**
  * Goals that ended without granting their benefit: their art is dimmed like a paused offer.
@@ -128,7 +118,7 @@ const INACTIVE_STATUSES: ReadonlySet<GoalStatus> = new Set<GoalStatus>(['CANCELL
         <h2 class="name tpi-offer-name" [attr.title]="goal().title">{{ goal().title }}</h2>
         @if (benefit(); as b) {
           <div class="goal-benefit-row">
-            <app-market-benefit [benefit]="b" layout="row" />
+            <app-market-benefit [benefit]="b" layout="row" [showArt]="false" />
           </div>
         }
       </div>
@@ -258,7 +248,7 @@ export class GoalRowComponent {
   readonly discard = output<number>();
 
   protected readonly benefit = computed(() => resolveGoalBenefit(this.i18n, this.goal()));
-  protected readonly art = computed(() => GOAL_BENEFIT_ART[this.goal().benefitType]);
+  protected readonly art = computed(() => goalBenefitArt(this.goal()));
   /** The reward item's art, as the goal card draws it; the benefit's generic art without one. */
   private readonly rewardItem = computed(() => {
     const goal = this.goal();

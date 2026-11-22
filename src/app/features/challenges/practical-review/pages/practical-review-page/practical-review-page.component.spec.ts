@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, Observable, of } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CoursesService } from '../../../../courses/data-access/courses.service';
@@ -35,7 +35,8 @@ import {
   BreadcrumbService,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
-import { PracticalReviewPageComponent } from './practical-review-page.component';
+import { AiGradeReviewService } from '../../../../courses/data-access/ai-grade-review.service';
+import { PracticalReviewPageComponent, authorFullName } from './practical-review-page.component';
 
 const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
 const COUNTED = (node: string): string =>
@@ -306,6 +307,8 @@ describe('PracticalReviewPageComponent', () => {
               of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
           },
         },
+        // The card of a held AI grade reads llm, which these screens do not exercise.
+        { provide: AiGradeReviewService, useValue: { evaluation: (): Observable<never> => NEVER } },
         provideRouter([]),
         provideHttpClient(withInterceptors([caseConverterInterceptor, problemJsonInterceptor])),
         provideHttpClientTesting(),
@@ -4407,6 +4410,15 @@ describe('PracticalReviewPageComponent', () => {
       submittedAt: null,
     });
     const scope = { cohortId: 'cohort-1', challenges: [], students: new Map<string, string>() };
+    const pendingQuery = {
+      cohortId: 'cohort-1',
+      page: 0,
+      size: 20,
+      sort: 'submitted_at_asc' as const,
+      challengeIds: [],
+      studentIds: [],
+      matchAny: false,
+    };
     const bar = (): Element | null =>
       (fixture.nativeElement as HTMLElement).querySelector('app-pending-correction-bar nav');
 
@@ -4420,7 +4432,7 @@ describe('PracticalReviewPageComponent', () => {
     beforeEach(() => {
       TestBed.overrideProvider(PendingCorrectionsService, {
         useValue: {
-          load: () => of({ items: [pending('a1'), pending('a2')], failedChallenges: 0 }),
+          page: () => of({ items: [pending('a1'), pending('a2')], total: 2 }),
         },
       });
     });
@@ -4436,7 +4448,12 @@ describe('PracticalReviewPageComponent', () => {
       await openTeacher();
       await answerTeacherScreen();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a1'), pending('a2')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('a1'), pending('a2')],
+        2,
+      );
       await tick();
 
       expect(bar()).not.toBeNull();
@@ -4446,7 +4463,12 @@ describe('PracticalReviewPageComponent', () => {
       await openTeacher();
       await answerTeacherScreen();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a8'), pending('a9')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('a8'), pending('a9')],
+        2,
+      );
       await tick();
 
       expect(bar()).toBeNull();
@@ -4455,7 +4477,12 @@ describe('PracticalReviewPageComponent', () => {
     it('is never shown to a student, even with a queue in progress', async () => {
       await openReady();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('a1'), pending('a2')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('a1'), pending('a2')],
+        2,
+      );
       fixture.detectChanges();
 
       expect(bar()).toBeNull();
@@ -7108,5 +7135,25 @@ describe('PracticalReviewPageComponent', () => {
         http.match(() => true).forEach(req => req.cancelled || req.flush({}));
       });
     });
+  });
+});
+
+describe('authorFullName', () => {
+  it('joins first and last names', () => {
+    expect(authorFullName('Ana María', 'Pérez')).toBe('Ana María Pérez');
+  });
+
+  it('trims each part and collapses inner spaces', () => {
+    expect(authorFullName('  Ana   María ', ' Pérez  Gómez ')).toBe('Ana María Pérez Gómez');
+  });
+
+  it('drops a blank part instead of leaving a stray space', () => {
+    expect(authorFullName('Ana', '   ')).toBe('Ana');
+    expect(authorFullName('', 'Pérez')).toBe('Pérez');
+  });
+
+  it('is empty when both parts are blank, null or undefined', () => {
+    expect(authorFullName(null, undefined)).toBe('');
+    expect(authorFullName('  ', '')).toBe('');
   });
 });

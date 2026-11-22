@@ -44,6 +44,7 @@ import {
   Roadmap,
   Section,
   SectionMaterials,
+  SectionSyncOptions,
   SectionSyncState,
   sortOrderOf,
   withSubsections,
@@ -109,6 +110,17 @@ export function groupChoicesOf(err: unknown): GroupOption[] | null {
 /** A plain 400 from a roadmap read means the route id is malformed; group-selection 400s are handled separately. */
 function isMissingRoadmap(err: unknown): boolean {
   return isNotFound(err) || (statusOf(err) === 400 && !groupChoicesOf(err));
+}
+
+/** Why a roadmap read was refused (403): only an enrolment refusal is named as such. */
+export type RoadmapDenial = 'not-enrolled' | 'other';
+
+/** `RoadmapErrorCode.ROADMAP_STUDENT_NOT_ENROLLED` of the backend. */
+const STUDENT_NOT_ENROLLED = 'ROADMAP_STUDENT_NOT_ENROLLED';
+
+function denialOf(err: unknown): RoadmapDenial | null {
+  if (statusOf(err) !== 403) return null;
+  return codeOf(err) === STUDENT_NOT_ENROLLED ? 'not-enrolled' : 'other';
 }
 
 function statusOf(err: unknown): number | undefined {
@@ -376,6 +388,13 @@ export class RoadmapStore {
   // can build it from the template. Any other failure keeps it false.
   private readonly _roadmapMissing = signal(false);
   readonly roadmapMissing = this._roadmapMissing.asReadonly();
+  // Why the backend answered 403 for the open course, or null. 'not-enrolled' only for
+  // ROADMAP_STUDENT_NOT_ENROLLED; any other 403 (a commission that is not the student's,
+  // ROADMAP_GROUP_NOT_MEMBER, among them) is 'other', so no screen claims a cause it cannot know.
+  // The status stays 'error' so every other screen keeps its behavior; the student map reads it
+  // to say so instead of asking to check the connection, which a retry never fixes.
+  private readonly _roadmapDenied = signal<RoadmapDenial | null>(null);
+  readonly roadmapDenied = this._roadmapDenied.asReadonly();
   // How the read of the open course ended, so a screen tells "still loading" from "it failed":
   // without it, a failure other than 404 looked the same as a read still in flight.
   // 'group-required': the student is in several groups and has to pick one first (HU-44).
@@ -410,6 +429,9 @@ export class RoadmapStore {
   // Sync of the units with Courses (HU-37, T-37.2), asked by the teacher from the list editor.
   private readonly _sectionSync = signal<SectionSyncState>({ status: 'idle' });
   readonly sectionSync = this._sectionSync.asReadonly();
+  // Syncs asked while one was running. Courses may have changed after the running one read it (a
+  // subsection hidden right after the page opened), so they run once more when it answers.
+  private queuedSyncs: SectionSyncOptions[] = [];
   // Units with nodes a sync took out (HU-37, T-37.3), until the teacher dismisses the notice.
   private readonly _retiredUnits = signal<RetiredUnit[]>([]);
   readonly retiredUnits = this._retiredUnits.asReadonly();
@@ -642,9 +664,11 @@ export class RoadmapStore {
       this._groupSelection.set(null);
       this._roadmap.set(null);
       this._roadmapMissing.set(false);
+      this._roadmapDenied.set(null);
       this._materials.set({});
       this._materialsStatus.set('idle');
       this._sectionSync.set({ status: 'idle' });
+      this.dropQueuedSyncs();
       this._retiredUnits.set([]);
     }
     // Set the gate before publishing the new course id: progressQuery observes both signals and
@@ -670,6 +694,7 @@ export class RoadmapStore {
       this._materials.set({});
       this._materialsStatus.set('idle');
       this._sectionSync.set({ status: 'idle' });
+      this.dropQueuedSyncs();
       this._retiredUnits.set([]);
     }
     this._courseCohortId.set(courseCohortId);
@@ -677,6 +702,7 @@ export class RoadmapStore {
     this._groupSelection.set(roadmap.groupSelection ?? null);
     this._roadmap.set(roadmap);
     this._roadmapMissing.set(false);
+    this._roadmapDenied.set(null);
     this._roadmapStatus.set('ready');
     this.selection?.select(courseCohortId, roadmapId);
   }
@@ -699,19 +725,13 @@ export class RoadmapStore {
    *   (sync turned off or no units in Courses yet) is not an error, there was just nothing to do.
    * @param onDone runs once the sync answered and the roadmap is in memory, so the caller can look
    *   up a section it just created in Courses. It never runs when the sync is skipped or fails.
+   *
+   * A sync asked while another one runs is not dropped: the running one may have read Courses
+   * before the change that asked for this one (a subsection hidden right after the page opened
+   * would stay visible in the student's world). It runs once more when the running one answers,
+   * with every request asked meanwhile folded into that single follow-up.
    */
-  syncSections(
-    options: {
-      quiet?: boolean;
-      includeSecondary?: boolean;
-      onOk?: () => void;
-      onError?: () => void;
-    } = {},
-  ): void {
-    if (this._sectionSync().status === 'syncing') {
-      options.onError?.();
-      return;
-    }
+  syncSections(options: SectionSyncOptions = {}): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
       options.onError?.();
@@ -724,6 +744,10 @@ export class RoadmapStore {
       options.onError?.();
       return;
     }
+    if (this._sectionSync().status === 'syncing') {
+      this.queuedSyncs.push(options);
+      return;
+    }
     this._sectionSync.set({ status: 'syncing' });
     this.port.syncSections(courseCohortId).subscribe({
       next: roadmap => {
@@ -731,13 +755,22 @@ export class RoadmapStore {
         if (this._roadmapId() !== selectedRoadmapId) {
           this._sectionSync.set({ status: 'idle' });
           options.onError?.();
+          this.runQueuedSyncs();
           return;
         }
         if (selectedRoadmapId) {
-          this._sectionSync.set({ status: 'idle' });
+          // The sync is not over until the secondary roadmap is read again: a queued sync sent
+          // meanwhile would race that read. Still 'syncing', so requests asked now queue too.
+          // `reload` always answers one of the two callbacks (a newer read fails the older one).
+          const settle = (done?: () => void): void => {
+            if (this.courseCohortId() !== courseCohortId) return;
+            this._sectionSync.set({ status: 'idle' });
+            done?.();
+            this.runQueuedSyncs();
+          };
           this.reloadConfirmed(
-            () => options.onOk?.(),
-            () => options.onError?.(),
+            () => settle(options.onOk),
+            () => settle(options.onError),
           );
           return;
         }
@@ -746,11 +779,12 @@ export class RoadmapStore {
         );
         this._roadmap.set(roadmap);
         this._roadmapMissing.set(false);
+        this._roadmapDenied.set(null);
         this._roadmapStatus.set('ready');
-        this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
         if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
         options.onOk?.();
+        this.runQueuedSyncs();
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
@@ -766,8 +800,31 @@ export class RoadmapStore {
           options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
         );
         options.onError?.();
+        this.runQueuedSyncs();
       },
     });
+  }
+
+  /** Runs the syncs asked while one was running as one follow-up sync (see `syncSections`). */
+  private runQueuedSyncs(): void {
+    const queued = this.queuedSyncs;
+    if (queued.length === 0) return;
+    this.queuedSyncs = [];
+    this.syncSections({
+      // One follow-up answers them all: if any caller wanted the success toast, it is shown
+      // (once), since that caller would otherwise lose it; quiet callers just see it too.
+      quiet: queued.every(request => request.quiet),
+      includeSecondary: queued.some(request => request.includeSecondary),
+      onOk: () => queued.forEach(request => request.onOk?.()),
+      onError: () => queued.forEach(request => request.onError?.()),
+    });
+  }
+
+  /** Another course opened: the syncs queued for the previous one no longer apply. */
+  private dropQueuedSyncs(): void {
+    const queued = this.queuedSyncs;
+    this.queuedSyncs = [];
+    queued.forEach(request => request.onError?.());
   }
 
   /** Closes the notice of the units retired in Courses (HU-37, T-37.3). */
@@ -873,6 +930,7 @@ export class RoadmapStore {
           this._groupSelection.set(r.groupSelection ?? null);
           this._roadmap.set(r);
           this._roadmapMissing.set(false);
+          this._roadmapDenied.set(null);
           this._roadmapStatus.set('ready');
           this.pendingReloadFailure = undefined;
           onConfirmed?.();
@@ -889,10 +947,12 @@ export class RoadmapStore {
           if (choices) {
             this._groupSelection.set({ availableGroups: choices, selectedGroupId: null });
             this._roadmapMissing.set(false);
+            this._roadmapDenied.set(null);
             this._roadmapStatus.set('group-required');
             return;
           }
           this._roadmapMissing.set(isMissingRoadmap(err));
+          this._roadmapDenied.set(denialOf(err));
           this._roadmapStatus.set(isMissingRoadmap(err) ? 'missing' : 'error');
         },
       });

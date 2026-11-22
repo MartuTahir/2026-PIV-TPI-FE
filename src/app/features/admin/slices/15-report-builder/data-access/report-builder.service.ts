@@ -77,6 +77,25 @@ export class ReportBuilderService {
   }
 
   /**
+   * Runs one page of a report whenever the request changes: the Backoffice filters, sorts and pages
+   * every row first (`sort`, `include`, `exclude`, `ranges`), so only the rows on screen travel and
+   * `totalElements` counts the whole report. `undefined` means nothing to run yet.
+   *
+   * @param request reactive source of the request, with its page, size, order and filters
+   */
+  runPageResource(
+    request: () => ReportRunRequest | undefined,
+  ): ResourceRef<ReportRunResponse | undefined> {
+    return rxResource({
+      params: request,
+      stream: ({ params }) =>
+        this.httpService.post<ReportRunResponse, ReportRunRequest>(REPORT_RUN_ENDPOINT, params, {
+          context: quiet(),
+        }),
+    });
+  }
+
+  /**
    * Saves the current definition as a template of the caller.
    *
    * @param template template to save; its id is null until the backend assigns one

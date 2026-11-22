@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCallout, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -8,7 +8,6 @@ import { TestCard } from '../../data-access/cards/test-card.model';
 import {
   computeTotals,
   MAX_TESTS,
-  rescaleToTotal,
   splitEvenly,
   totalsLimitErrors,
   weightsSumError,
@@ -40,7 +39,14 @@ function formatPercent(value: number, lang: string): string {
 @Component({
   selector: 'app-test-totals',
   standalone: true,
-  imports: [GenericButton, GenericCallout, GenericTooltip, TPipe, ValidationErrorsComponent],
+  imports: [
+    GenericBadge,
+    GenericButton,
+    GenericCallout,
+    GenericTooltip,
+    TPipe,
+    ValidationErrorsComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './test-totals.component.html',
   styleUrl: './test-totals.component.css',
@@ -64,11 +70,11 @@ export class TestTotalsComponent {
 
   /** Weight of each card in order, computed by {@link splitEvenly}. */
   readonly split = output<number[]>();
-  /** Weight of each card in order, computed by {@link rescaleToTotal}. */
-  readonly adjust = output<number[]>();
 
   readonly displayedServerErrors = computed(() =>
-    this.serverErrors().filter(error => error.rule !== 'POINTS_SUM'),
+    this.serverErrors().filter(
+      error => error.rule !== 'POINTS_SUM' || this.weightsError() === null,
+    ),
   );
 
   /**
@@ -109,12 +115,39 @@ export class TestTotalsComponent {
   readonly weightsError = computed(() => weightsSumError(this.cards()));
   readonly limitErrors = computed(() => totalsLimitErrors(this.totals()));
   readonly splitPoints = computed(() => splitEvenly(this.cards().length));
-  /** The rescaled weights while the sum is wrong and every weight is above 0, otherwise `null`. */
-  readonly adjustedPoints = computed(() => {
-    if (!this.weightsError()) {
-      return null;
+
+  /** "2 pruebas": how many tests there are, flagged at the maximum. */
+  readonly testsText = computed(() => {
+    this.i18n.lang();
+    const { tests } = this.totals();
+    const prefix = 'autoGrading.totals.';
+    return (
+      (tests === 1
+        ? this.i18n.t(`${prefix}testsOne`)
+        : this.i18n.t(`${prefix}testsMany`, { n: tests })) +
+      (tests >= MAX_TESTS ? this.i18n.t(`${prefix}testsMax`) : '')
+    );
+  });
+
+  /** "3 métodos": how many test methods the tests select. */
+  readonly methodsText = computed(() => {
+    this.i18n.lang();
+    const { methods } = this.totals();
+    return methods === 1
+      ? this.i18n.t('autoGrading.totals.methodsOne')
+      : this.i18n.t('autoGrading.totals.methodsMany', { n: methods });
+  });
+
+  /** The colour of what the Sandbox said: waiting, fine, or errors to fix. */
+  readonly sandboxTone = computed<'neutral' | 'success' | 'danger'>(() => {
+    switch (this.validationStatus()) {
+      case 'validating':
+        return 'neutral';
+      case 'valid':
+        return this.localErrorCount() > 0 || this.weightsError() ? 'danger' : 'success';
+      default:
+        return 'danger';
     }
-    return rescaleToTotal(this.cards().map(card => card.points ?? 0));
   });
 
   /** "2 pruebas · 3 métodos": how many tests and methods there are, said once. */
@@ -165,14 +198,6 @@ export class TestTotalsComponent {
     }
     return count > MAX_TESTS ? this.i18n.t('autoGrading.totals.splitTooMany') : '';
   });
-
-  /** Emits the rescaled weights; does nothing while the adjustment is not offered. */
-  onAdjust(): void {
-    const points = this.adjustedPoints();
-    if (points !== null) {
-      this.adjust.emit(points);
-    }
-  }
 
   /** Emits the even split; does nothing while the split is not possible. */
   onSplit(): void {

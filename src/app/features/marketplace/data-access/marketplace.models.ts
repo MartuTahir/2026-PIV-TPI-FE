@@ -1,6 +1,7 @@
+import type { ItemType } from './catalog-manage.models';
 import type { StoredItemIcon } from './item-icon';
 
-export type MarketplaceItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
+export type MarketplaceItemType = ItemType;
 
 export type MarketplaceBoostMode = 'TTL' | 'PER_EXAM';
 
@@ -32,6 +33,8 @@ export interface MarketplaceOffer extends StoredItemIcon {
   readonly courseId: string;
   readonly templateId: string;
   readonly itemType: MarketplaceItemType;
+  /** ROBOT_SKIN only: which skin the offer sells (`ROBOT_SKIN_RED|SILVER|GOLD`). */
+  readonly robotSkinId?: string | null;
   readonly name: string;
   readonly description?: string | null;
   readonly coinPrice: number;
@@ -54,6 +57,7 @@ export const MARKETPLACE_ITEM_TYPES: readonly MarketplaceItemType[] = [
   'BOOST_COINS',
   'LIFE',
   'AI_CREDITS',
+  'ROBOT_SKIN',
 ];
 
 /** Sold-out publications remain visible so stock is explicit, but cannot be bought. */

@@ -12,30 +12,39 @@ describe('timeline subfilters', () => {
     'SESSION_STARTED',
   ];
 
-  it('splits the tutor into requests, answers, tools and agent edits, only the recorded ones', () => {
+  it('splits the tutor into requests and answers, without the tools nor the agent edits', () => {
     expect(timelineSubfilters('ai', recorded).map(subfilter => subfilter.key)).toEqual([
       'aiRequests',
       'aiResponses',
-      'aiTools',
-      'agentEdits',
     ]);
+    expect(
+      timelineSubfilters('ai', ['IDE_AI_SETTINGS_CHANGED', 'AGENT_EDIT_APPLIED']).map(
+        subfilter => subfilter.key,
+      ),
+    ).toEqual([]);
   });
 
-  it('offers one subfilter per recorded type of the other category, named after the type', () => {
-    const other = timelineSubfilters('other', [...recorded, 'APP_FOCUS_LOST']);
+  it('offers one subfilter per recorded type of the other category, but the session bookkeeping', () => {
+    const other = timelineSubfilters('other', [
+      ...recorded,
+      'APP_FOCUS_LOST',
+      'ENV_REPORTED',
+      'SESSION_STATE_CHANGED',
+      'SESSION_CONSENT_RECORDED',
+    ]);
 
-    expect(other.map(subfilter => subfilter.key)).toEqual(['APP_FOCUS_LOST', 'SESSION_STARTED']);
+    expect(other.map(subfilter => subfilter.key)).toEqual(['APP_FOCUS_LOST']);
     expect(other.every(subfilter => subfilter.byType)).toBe(true);
   });
 
   it('selects the union of the types of the chosen subfilters', () => {
-    const ai = timelineSubfilters('ai', [...recorded, 'AGENT_EDIT_PROPOSED']);
+    const ai = timelineSubfilters('ai', [...recorded, 'AI_TURN_FINISHED']);
 
     expect(subfilterTypes(ai, ['aiRequests', 'aiResponses'])).toEqual([
       'AI_REQUEST',
       'AI_RESPONSE',
     ]);
-    expect(subfilterTypes(ai, ['agentEdits'])).toContain('AGENT_EDIT_PROPOSED');
+    expect(subfilterTypes(ai, ['aiTurns'])).toEqual(['AI_TURN_FINISHED']);
     expect(subfilterTypes(ai, [])).toEqual([]);
   });
 

@@ -25,6 +25,7 @@ import {
   CHEST_COINS_CREDIT_RELOADS_MS,
   CourseChestsStudentPageComponent,
 } from './course-chests-student-page.component';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 
 describe('CourseChestsStudentPageComponent', () => {
   let fixture: ComponentFixture<CourseChestsStudentPageComponent>;
@@ -148,6 +149,7 @@ describe('CourseChestsStudentPageComponent', () => {
 
     const mockHeaderData = {
       accountErrorOf: vi.fn().mockReturnValue(false),
+      accountLoadingOf: vi.fn().mockReturnValue(false),
       walletOf: vi.fn().mockImplementation(() => mockWallet()),
       accountOf: vi.fn().mockImplementation(() => mockLives),
       reloadAccount: reloadAccountSpy,
@@ -485,7 +487,13 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(reloadAccountSpy).toHaveBeenCalled();
     expect(reloadChestsSpy).toHaveBeenCalled();
     expect(flySpy).toHaveBeenCalledTimes(1);
-    expect(flySpy).toHaveBeenCalledWith(expect.objectContaining({ tier: 1, variant: 'azure' }));
+    // The prize takes off from the art of the tile the roulette stopped on.
+    const winnerArt = root.querySelector('[data-roulette-winner] app-item-art');
+    expect(winnerArt).not.toBeNull();
+    expect(flySpy).toHaveBeenCalledWith(
+      expect.objectContaining({ tier: 1, variant: 'azure' }),
+      winnerArt,
+    );
   });
 
   it('says a drawn life was not credited when the student already had every life', () => {
@@ -910,6 +918,94 @@ describe('CourseChestsStudentPageComponent', () => {
 
       // Without calling fixture.detectChanges(), the button is already disabled on the DOM.
       expect(openButton.disabled).toBe(true);
+    });
+  });
+
+  describe('background refresh', () => {
+    function pollingPage(): ComponentFixture<CourseChestsStudentPageComponent> {
+      const page = TestBed.createComponent(CourseChestsStudentPageComponent);
+      page.componentRef.setInput('courseId', 'course-1');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the chests again on every tick, and skips a tick while a read is running', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      const reloadChests = vi.mocked(reloadChestsSpy);
+      reloadChests.mockClear();
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
+
+      isLoadingSignal.set(true);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
+
+      isLoadingSignal.set(false);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).toHaveBeenCalledTimes(2);
+    });
+
+    it('never polls while a purchase, order tracking or roulette spin is in progress', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      const comp = page.componentInstance;
+      const reloadChests = vi.mocked(reloadChestsSpy);
+      reloadChests.mockClear();
+
+      // 1. While purchasing
+      comp.selectChest(mockChests[0]);
+      comp.openChest(mockChests[0]);
+      page.detectChanges();
+      expect(comp.purchasing()).toBe(true);
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).not.toHaveBeenCalled();
+
+      // 2. While tracking order & spinning
+      purchaseSubject.next({
+        orderId: 'ord-123',
+        status: 'ACCEPTED',
+        courseId: 'course-1',
+        sseStreamUrl: '/stream',
+        createdAt: new Date().toISOString(),
+      });
+      page.detectChanges();
+      expect(comp.tracking()).toBe(true);
+      expect(comp.spinning()).toBe(true);
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).not.toHaveBeenCalled();
+
+      // 3. Delivered prize, roulette still spinning
+      trackOrderSubject.next({
+        orderId: 'ord-123',
+        courseId: 'course-1',
+        offerId: 0,
+        status: 'CONFIRMED',
+        createdAt: new Date().toISOString(),
+        drawnPrize: mockDrawnPrize,
+      });
+      page.detectChanges();
+      expect(comp.tracking()).toBe(false);
+      expect(comp.spinning()).toBe(true);
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).not.toHaveBeenCalled();
+
+      // 4. Roulette finishes
+      comp.onRouletteStopped(mockDrawnPrize);
+      page.detectChanges();
+      expect(comp.spinning()).toBe(false);
+
+      reloadChests.mockClear();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
     });
   });
 });

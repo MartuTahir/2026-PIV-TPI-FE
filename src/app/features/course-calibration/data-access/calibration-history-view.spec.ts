@@ -36,6 +36,12 @@ describe('calibration history in plain words', () => {
     expect(runStatus(run({ state: 'FAILED', failure_code: 'PROVIDER_UNAVAILABLE' }), null)).toBe(
       'serverFailed',
     );
+    expect(runStatus(run({ state: 'FAILED', failure_code: 'PROVIDER_TIMEOUT' }), null)).toBe(
+      'serverFailed',
+    );
+    expect(
+      runStatus(run({ state: 'FAILED', failure_code: 'CALIBRATION_TIME_BUDGET_EXCEEDED' }), null),
+    ).toBe('serverFailed');
     expect(runStatus(run({ state: 'FAILED', failure_code: 'SOMETHING_ELSE' }), null)).toBe(
       'notPassed',
     );

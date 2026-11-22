@@ -122,6 +122,12 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
   LOCK: 'LOCKED',
 };
 
+/** Class that highlights the answer or comment a link of the thread points at. */
+export const REVEALED_CLASS = 'is-revealed';
+
+/** How long that highlight lasts before it fades out, in milliseconds. */
+export const REVEALED_HIGHLIGHT_MS = 1000;
+
 /**
  * Container page displaying a complete community question thread,
  * its answers with accepted solution marking, and an answer submission form.
@@ -1126,6 +1132,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       this.moderation.reset();
       this.reactions.reset();
       this.attachments.reset();
+      this.clearHighlight();
     });
     // Warns before the tab is closed or reloaded with unsaved work. In-app navigation is covered
     // by the leave guard; the browser shows its own text for this event.
@@ -1156,9 +1163,23 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   private readonly pendingReveal = signal<string | null>(null);
 
   /**
-   * Scrolls to the element with that id and gives it the focus, so a screen reader reads it. It
-   * may sit in a page of answers that is not loaded yet: then the next page is read and the
-   * search starts again when it arrives. If it is nowhere, the thread stays at the top.
+   * Element id (`answer-<id>` or `comment-<id>`) currently highlighted with
+   * {@link REVEALED_CLASS}. The templates read it, so the mark follows the id even if the node is
+   * created again.
+   */
+  protected readonly revealedId = signal('');
+
+  /** Timer that takes the highlight away. */
+  private revealTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Whether the content the URL points at was not found once every page of answers was read. */
+  protected readonly revealMissing = signal(false);
+
+  /**
+   * Scrolls to the element with that id, gives it the focus, so a screen reader reads it, and
+   * highlights it for a moment, so the eye finds it among the rest of the thread. It may sit in a
+   * page of answers that is not loaded yet: then the next page is read and the search starts again
+   * when it arrives. If it is nowhere, the thread stays at the top and a notice says it is gone.
    */
   private revealFragment(id: string): void {
     afterNextRender(
@@ -1167,15 +1188,34 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
         if (element) {
           element.scrollIntoView?.({ block: 'center' });
           element.focus({ preventScroll: true });
+          this.highlight(id);
           this.pendingReveal.set(null);
         } else if (this.hasMoreAnswers()) {
           if (!this.isLoadingMore()) this.onLoadMoreAnswers();
         } else {
+          this.revealMissing.set(true);
           this.pendingReveal.set(null);
         }
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * Marks the revealed answer or comment (by its element id) for {@link REVEALED_HIGHLIGHT_MS}; the
+   * styles of the thread and of the comments fade it out when the mark goes away. A new reveal
+   * moves the mark, and leaving the thread drops it.
+   */
+  private highlight(id: string): void {
+    this.clearHighlight();
+    this.revealedId.set(id);
+    this.revealTimer = setTimeout(() => this.clearHighlight(), REVEALED_HIGHLIGHT_MS);
+  }
+
+  private clearHighlight(): void {
+    if (this.revealTimer !== null) clearTimeout(this.revealTimer);
+    this.revealTimer = null;
+    this.revealedId.set('');
   }
 
   /** Whether the user can post answers to this thread. */
@@ -1201,12 +1241,14 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   }
 
   ngOnInit(): void {
-    this.route.fragment
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(fragment => this.pendingReveal.set(fragment));
+    this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(fragment => {
+      this.revealMissing.set(false);
+      this.pendingReveal.set(fragment);
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
       if (id) {
+        this.revealMissing.set(false);
         this.moderation.reset();
         this.reactions.reset();
         this.attachments.reset();

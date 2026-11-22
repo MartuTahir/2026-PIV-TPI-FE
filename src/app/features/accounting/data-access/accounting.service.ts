@@ -101,17 +101,17 @@ export class AccountingService {
       offered: this.cohorts.getMyCohorts().pipe(map(offeredCourses)),
       pending: this.loadPendingCohortIds(),
     }).pipe(
-      tap(({ offered, pending }) =>
-        this.pendingRead.set({
-          userId,
-          ids: new Set(offered.map(course => course.courseId).filter(id => pending.has(id))),
-        }),
-      ),
-      switchMap(({ offered, pending }) => {
-        const courses = offered.filter(course => !pending.has(course.courseId));
-        const pendingCourseIds = offered
+      // Split once, so the early pending set and `UserAccounting.pendingCourseIds` cannot differ.
+      map(({ offered, pending }) => ({
+        courses: offered.filter(course => !pending.has(course.courseId)),
+        pendingCourseIds: offered
           .filter(course => pending.has(course.courseId))
-          .map(course => course.courseId);
+          .map(course => course.courseId),
+      })),
+      tap(({ pendingCourseIds }) =>
+        this.pendingRead.set({ userId, ids: new Set(pendingCourseIds) }),
+      ),
+      switchMap(({ courses, pendingCourseIds }) => {
         return courses.length === 0
           ? of<UserAccounting>({ userId, courses: [], failedCourseIds: [], pendingCourseIds })
           : forkJoin(courses.map(course => this.loadBalance(course))).pipe(

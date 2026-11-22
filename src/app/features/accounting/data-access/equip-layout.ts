@@ -23,6 +23,8 @@ export interface ItemFit {
   scope: ItemScope;
   /** `false` keeps the item out of exams; missing means it goes in. */
   usableInExams?: boolean;
+  /** What the item does (ABSORB_FAILURE, BOOST_XP, ...). */
+  effect?: string;
 }
 
 /** Scopes this screen knows; a scope from the wire outside them has no row. */

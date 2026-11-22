@@ -1,5 +1,8 @@
 import { I18nPort } from '../../../../core/i18n';
-import { responseField } from '../ui/theory-question-answer/theory-question-answer.models';
+import {
+  ANSWERABLE_TYPES,
+  responseField,
+} from '../ui/theory-question-answer/theory-question-answer.models';
 import {
   CalculatedStudentPayload,
   ClozePayloadView,
@@ -17,6 +20,7 @@ import {
   ReviewOutcome,
   ReviewQuestion,
 } from './attempt-review.models';
+import { CHALLENGE_CORRECTION_RELEASE_OPTIONS } from '../../types/challenge-settings';
 import { formatInScale, gradeScaleOf } from './grade-scale';
 import {
   AttemptResult,
@@ -31,8 +35,32 @@ export type ReviewTranslate = (key: string, params?: Record<string, string | num
 
 const line = (text: string, label: string | null = null): ReviewAnswerLine => ({ label, text });
 
-/** The types whose whole question (options and key) the review can show, as the arcade does. */
-const KEY_VIEW_TYPES: ReadonlySet<string> = new Set(['MULTIPLE_CHOICE', 'TRUE_FALSE']);
+/**
+ * The types the review draws with the answer component, read-only, with the student's answer. Every
+ * answerable type but an open answer, whose text is read as it is (a professor reads it, it is not drawn).
+ */
+const DRAWN_TYPES: ReadonlySet<string> = new Set(
+  ANSWERABLE_TYPES.filter(type => type !== 'OPEN_ANSWER'),
+);
+
+/**
+ * The key as the answer component marks it. A calculated choice marks the option of the student's draw,
+ * which the key does not carry: its options come from the payload the student got.
+ * @param type    the question type
+ * @param key     the key of the question, or undefined
+ * @param payload the payload the student got
+ * @returns the key to mark with
+ */
+const markedKey = (type: string, key: unknown, payload: unknown): unknown => {
+  if (key === undefined || key === null || typeof key !== 'object') {
+    return key;
+  }
+  if (type !== 'CALCULATED_MULTIPLE_CHOICE' || 'options' in key) {
+    return key;
+  }
+  const options = (payload as CalculatedStudentPayload | null)?.options;
+  return options === undefined ? key : { ...key, options };
+};
 
 /**
  * Classifies what the student got in a question.
@@ -370,6 +398,14 @@ export const buildAttemptReview = (
 ): AttemptReview => {
   const t: ReviewTranslate = (key, params) => i18n.t(key, params);
   const scale = gradeScaleOf(result.gradeScale ?? view.gradeScale);
+  // Without the review call the back's decision is unknown: a withheld correction still reaches
+  // the result as no items, so the questions then show neutral instead of as pending.
+  const correctionVisible = feedback
+    ? feedback.correctionVisible !== false
+    : result.items.length > 0 || view.questions.length === 0;
+  // Without the review the mode is unknown, and a NEVER challenge shows the grade alone: the
+  // answers then follow the correction, so a failed read never shows more than the back allows.
+  const submittedAnswersVisible = feedback?.submittedAnswersVisible ?? correctionVisible;
   const items = new Map(result.items.map(item => [item.itemVersionId, item]));
   const answers = new Map(
     (view.draft?.answers ?? []).map(answer => [answer.itemVersionId, answer.response]),
@@ -378,8 +414,8 @@ export const buildAttemptReview = (
     (feedback?.questions ?? []).map(question => [question.itemVersionId, question]),
   );
   const questions = view.questions.map((question, index): ReviewQuestion => {
-    const item = items.get(question.itemVersionId);
-    const written = feedbacks.get(question.itemVersionId);
+    const item = correctionVisible ? items.get(question.itemVersionId) : undefined;
+    const written = correctionVisible ? feedbacks.get(question.itemVersionId) : undefined;
     const teacherFeedback = written?.teacherFeedback?.trim() ?? '';
     const lines = describeResponse(
       question.type,
@@ -406,11 +442,14 @@ export const buildAttemptReview = (
       aiAssisted: written?.aiAssisted === true,
       annulled: written?.annulled === true,
       points: question.points,
-      // Only the types the page shows with their options; the rest never carries its payload here.
-      payload: KEY_VIEW_TYPES.has(question.type) ? question.payload : null,
+      // Only the types the page draws with their options; an open answer never carries its payload here.
+      payload: DRAWN_TYPES.has(question.type) ? (question.payload ?? null) : null,
       response: answers.get(question.itemVersionId),
       // The key only once the review reveals it; a null key counts as none.
-      answerKey: feedback?.answersRevealed ? (written?.correctAnswer ?? undefined) : undefined,
+      answerKey:
+        correctionVisible && feedback?.answersRevealed
+          ? markedKey(question.type, written?.correctAnswer ?? undefined, question.payload)
+          : undefined,
     };
   });
   return {
@@ -422,7 +461,14 @@ export const buildAttemptReview = (
     manuallyAdjusted: result.manuallyAdjusted,
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
-    correctionVisible: feedback?.correctionVisible !== false,
+    correctionVisible,
+    // Same condition as each question's key: the note hides only when the key is really shown.
+    answersRevealed: correctionVisible && feedback?.answersRevealed === true,
+    submittedAnswersVisible,
+    correctionRelease:
+      CHALLENGE_CORRECTION_RELEASE_OPTIONS.find(
+        release => release === feedback?.correctionRelease,
+      ) ?? null,
     annulled: feedback?.annulled === true,
     questions,
   };

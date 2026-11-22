@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { seededRand } from './zombie-props';
 import { WorldTextures } from './world-3d.textures';
 import { buildRailTimeCar, RAIL_TIME_CAR_LENGTH } from './rail-time-car';
+import type { WorldFootprint } from './world-footprint';
 
 /** Art palette belongs to the 3D biome, independently of the application UI theme. */
 export const DESERT_DAY = {
@@ -26,11 +27,12 @@ export function buildDesertScenery(
   cz: number,
   islandRadius: number,
   timeCarModel: THREE.Group | null,
+  footprint?: WorldFootprint,
 ): DesertScenery {
   const radius = Math.max(12, islandRadius);
   const halfTrack = Math.max(52, radius * 1.25);
   const tunnelDepth = 36;
-  const trackZ = cz - radius - 39;
+  const trackZ = footprint?.land.length ? footprint.minZ - 39 : cz - radius - 39;
   const trackY = 6;
   const random = seededRand(8417);
   const group = new THREE.Group();
@@ -220,13 +222,14 @@ export function buildDesertScenery(
       }
     };
     // Low foreground outcrops leave the board readable; tall formations live beyond the railway.
-    for (let i = 0; i < 18; i++) {
+    const foreground = footprint?.land.length ? footprint.anchors(18, 40, 18) : null;
+    for (let i = 0; i < (foreground?.length ?? 18); i++) {
       const angle = (i / 18) * Math.PI * 2;
       const rear = Math.sin(angle) < -0.2;
       const distance = radius + (rear ? 65 : 48) + random() * 13;
       mesa(
-        cx + Math.cos(angle) * distance,
-        cz + Math.sin(angle) * distance,
+        foreground?.[i].x ?? cx + Math.cos(angle) * distance,
+        foreground?.[i].z ?? cz + Math.sin(angle) * distance,
         5 + random() * 4,
         rear ? 17 + random() * 15 : 2 + random() * 3,
       );
@@ -246,7 +249,8 @@ export function buildDesertScenery(
     const scree = geometry(new THREE.IcosahedronGeometry(1, 0));
     const gravel = new THREE.Group();
     group.add(gravel);
-    for (let i = 0; i < 90; i++) {
+    const screeAnchors = footprint?.land.length ? footprint.anchors(6, 7, 1) : null;
+    for (let i = 0; i < (screeAnchors?.length ?? 90); i++) {
       const angle = random() * Math.PI * 2;
       const distance = radius + 9 + random() * 45;
       const size = 0.12 + random() * 0.55;
@@ -254,9 +258,9 @@ export function buildDesertScenery(
         gravel,
         scree,
         stoneMaterials[i % 5],
-        cx + Math.cos(angle) * distance,
+        screeAnchors?.[i].x ?? cx + Math.cos(angle) * distance,
         -0.12,
-        cz + Math.sin(angle) * distance,
+        screeAnchors?.[i].z ?? cz + Math.sin(angle) * distance,
         size,
         size * 0.6,
         size,

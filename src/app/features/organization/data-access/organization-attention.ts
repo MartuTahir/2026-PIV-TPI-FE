@@ -1,7 +1,7 @@
 import { PlatformOrganization, organizationLogoSrc } from './platform-organizations.models';
 
 /** Reasons an organization appears in the platform home review list, in display order. */
-export type AttentionKind = 'incompleteBranding' | 'suspended';
+export type AttentionKind = 'incompleteBranding';
 
 /** Organizations that share one review reason. */
 export interface AttentionGroup {
@@ -17,10 +17,10 @@ export interface Attention {
 
 /**
  * Review reasons that hold for one organization, from the list fields alone.
- * A suspended organization only counts as suspended: its setup gaps wait until it is reactivated.
+ * A suspended organization is left out: its setup gaps wait until it is reactivated.
  */
 function kindsOf(organization: PlatformOrganization): AttentionKind[] {
-  if (organization.status === 'SUSPENDED') return ['suspended'];
+  if (organization.status === 'SUSPENDED') return [];
   const kinds: AttentionKind[] = [];
   if (!organizationLogoSrc(organization) || !organization.displayName?.trim()) {
     kinds.push('incompleteBranding');
@@ -32,7 +32,6 @@ function kindsOf(organization: PlatformOrganization): AttentionKind[] {
 export function attentionGroups(organizations: readonly PlatformOrganization[]): Attention {
   const buckets: Record<AttentionKind, PlatformOrganization[]> = {
     incompleteBranding: [],
-    suspended: [],
   };
   let pending = 0;
   for (const organization of organizations) {

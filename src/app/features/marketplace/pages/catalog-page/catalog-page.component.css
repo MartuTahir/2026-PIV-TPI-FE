@@ -140,12 +140,6 @@
   padding-top: var(--space-2);
 }
 
-/* Same height as the pager with its top padding (PAGER_SPACE in the component). */
-.pager-slot {
-  flex: none;
-  height: 3.5rem;
-}
-
 /* Same heading as the preview's shop block. */
 .showcase-heading {
   display: flex;
@@ -318,10 +312,14 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Shop cards: as many 17rem columns as fit, every card the height of the tallest in its row. The
-   cards are taller than the fixed pager layout assumes, so the area scrolls instead of clipping. */
+/* Shop cards: as many 17rem columns as fit, up to 4 so every card page size (12, 24, 48) fills its
+   rows with no gaps; every card the height of the tallest in its row. The cards are taller than the
+   fixed pager layout assumes, so the area scrolls instead of clipping. */
 .shop:not(.is-showcase) .offers.shop-cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(max(17rem, (100% - 3 * var(--space-3)) / 4), 100%), 1fr)
+  );
   align-items: stretch;
 }
 

@@ -145,3 +145,69 @@ test('answers 404 for a cohort that is not one of the demo courses', async () =>
     assert.equal(response.status, 404);
   });
 });
+
+async function withPageMock(run) {
+  const app = express();
+  app.use(express.json());
+  registerCsatKpiMock(app, {
+    requireSession: (req, res) => {
+      if (req.headers.cookie === 'session=1') return { id: 'admin' };
+      res.sendStatus(401);
+      return null;
+    },
+  });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  const url = `http://127.0.0.1:${server.address().port}/api/backoffice/reports/platform/courses/query`;
+  const post = (body, cookie = 'session=1') =>
+    fetch(url, {
+      method: 'POST',
+      headers: { cookie, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  try {
+    await run(post);
+  } finally {
+    server.close();
+  }
+}
+
+test('the page by course needs a session', async () => {
+  await withPageMock(async post => {
+    assert.equal((await post({}, '')).status, 401);
+  });
+});
+
+test('pages the courses without the consolidated, in the envelope of the Backoffice', async () => {
+  await withPageMock(async post => {
+    const page = await (await post({ page: 0, size: 2 })).json();
+    assert.equal(page.content.length, 2);
+    assert.ok(page.total_elements > 2);
+    assert.ok(page.content.every(entry => entry.course_id !== 'ALL'));
+    const ids = page.content.map(entry => entry.course_id);
+    assert.deepEqual(ids, [...ids].sort());
+  });
+});
+
+test('keeps only the ids asked for, in their order, and sorts the hidden values last', async () => {
+  await withPageMock(async post => {
+    const all = (await (await post({ size: 100 })).json()).content;
+    const ids = all.map(entry => entry.course_id).reverse();
+    const asked = await (await post({ course_ids: ids.slice(0, 2), size: 100 })).json();
+    assert.deepEqual(
+      asked.content.map(entry => entry.course_id),
+      ids.slice(0, 2),
+    );
+    const sorted = (await (await post({ sort: 'satisfied_pct,desc', size: 100 })).json()).content;
+    const values = sorted.map(entry => entry.satisfied_pct);
+    const shown = values.filter(value => value !== null);
+    assert.deepEqual(
+      shown,
+      [...shown].sort((a, b) => b - a),
+    );
+    assert.deepEqual(
+      values.slice(shown.length),
+      values.slice(shown.length).map(() => null),
+    );
+  });
+});

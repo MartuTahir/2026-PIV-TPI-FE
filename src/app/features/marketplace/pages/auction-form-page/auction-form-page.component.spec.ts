@@ -403,7 +403,11 @@ describe('AuctionFormPageComponent', () => {
         .filter(({ component }) => component === AuctionFormPageComponent)
         .map(({ route }) => route);
 
-      expect(formRoutes.map(route => route.path)).toEqual(['publish/auction', 'new', 'edit']);
+      expect(formRoutes.map(route => route.path)).toEqual([
+        'publish/auction',
+        'new',
+        ':auctionId/edit',
+      ]);
       for (const route of formRoutes) {
         expect(route.canDeactivate ?? []).toContain(unsavedChangesGuard);
       }
@@ -486,6 +490,16 @@ describe('AuctionFormPageComponent', () => {
         .flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
 
       expect(navigateAfterSave).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'auctions']);
+    });
+
+    it('navigates to custom returnTo when provided', async () => {
+      await render();
+      fixture.componentRef.setInput('returnTo', '');
+      await settle();
+
+      const navigateBack = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      fixture.componentInstance.backToSection();
+      expect(navigateBack).toHaveBeenCalledWith(['/courses', 'C1', 'market']);
     });
   });
 });
