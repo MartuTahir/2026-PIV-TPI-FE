@@ -31,7 +31,10 @@ import { ToastService } from '../../../../../core/services/toast.service';
 
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
-import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
+import {
+  cohortContextAiPermission,
+  cohortContextAiUnreadable,
+} from '../../../utils/course-ai-permission';
 
 import {
   FieldErrors,
@@ -181,6 +184,19 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   readonly courseHasAi = computed(() => this.courseAi() === 'allowed');
   /** Whether the course is still being read; the question is not saved until it is. */
   readonly courseLoading = computed(() => this.courseAi() === 'checking');
+  /**
+   * Whether reading the course failed: it is not known if it has AI. The form says so where the AI
+   * switch goes, and a new open question is not saved meanwhile (it would be created without AI).
+   */
+  readonly courseAiUnconfirmed = computed(() =>
+    cohortContextAiUnreadable(this.cohortId(), this.course),
+  );
+
+  /** Reads the course again, to know whether it has AI; the save tries again with the new answer. */
+  retryCourseAi(): void {
+    this.generalError.set(null);
+    this.course.reload();
+  }
 
   /** The bank to go back to: the tab of the course. */
   readonly bankLink = computed(() => bankUrl(this.cohortId()));
@@ -457,6 +473,14 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     }
 
     const dto = form.buildRequest();
+    // A new open question without knowing whether the course has AI would be created without the AI
+    // correction for good: it waits until the course is read again. An edit keeps its saved value.
+    // Not a problem of the form (which is complete), so it is not cleared as one: it stays until the
+    // course is read again.
+    if (!this.itemId() && dto.type === 'OPEN_ANSWER' && this.courseAiUnconfirmed()) {
+      this.showError(this.i18n.t('theoryForm.problem.courseAiUnconfirmed'));
+      return;
+    }
     this.isSaving.set(true);
 
     const activeId = this.itemId();

@@ -825,7 +825,9 @@
           [fieldErrors]="type === state.type ? state.fieldErrors : {}"
           [key]="'editor-' + session + '-' + type"
           [courseHasAi]="courseHasAi()"
+          [courseAiUnconfirmed]="editorCourseAiUnconfirmed()"
           (stepsChange)="recordEditorSteps(type, $event)"
+          (courseAiRetry)="retryEditorCourseAi()"
         />
       </div>
     }

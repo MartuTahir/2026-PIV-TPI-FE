@@ -126,8 +126,10 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   let cohort: WritableSignal<{ id: string; aiEnabled?: boolean; courseBaseName?: string } | null>;
   let cohortLoading: WritableSignal<boolean>;
   let cohortError: WritableSignal<string | null>;
+  let cohortReload: Mock;
 
   beforeEach(() => {
+    cohortReload = vi.fn();
     const value = signal<DraftView | undefined>(undefined);
     resource = {
       value,
@@ -164,7 +166,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         { provide: ItemCategoryService, useValue: categoryService },
         {
           provide: CohortContextFacade,
-          useValue: { cohort, isLoading: cohortLoading, error: cohortError },
+          useValue: { cohort, isLoading: cohortLoading, error: cohortError, reload: cohortReload },
         },
       ],
     });
@@ -963,17 +965,26 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(requests[0]).toMatchObject({ aiCorrection: false });
     });
 
-    it('imports with the AI correction off when the course could not be read', () => {
+    it('waits, says why and offers to read the course again when it could not be read', () => {
       cohort.set(null);
       cohortError.set('No se pudo cargar el curso');
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
       const fixture = render(approvedDraft());
+      const host = fixture.nativeElement as HTMLElement;
 
-      importAll(fixture);
+      const importButton = fixture.debugElement
+        .queryAll(By.directive(GenericButton))
+        .find(candidate =>
+          (candidate.nativeElement as HTMLElement).textContent?.trim().startsWith('Añadir'),
+        )?.componentInstance as GenericButton;
+      expect(importButton.disabled()).toBe(true);
+      expect(importItem).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-course-ai-unconfirmed]')?.textContent).toContain(
+        'las preguntas abiertas se importarían sin corrección con IA',
+      );
 
-      const requests = importItem.mock.calls.map(call => call[0] as object);
-      expect(requests[0]).toMatchObject({ aiCorrection: false });
-      expect(requests[1]).toMatchObject({ aiCorrection: false });
+      click(fixture, 'Reintentar');
+      expect(cohortReload).toHaveBeenCalled();
     });
   });
 

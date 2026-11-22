@@ -52,7 +52,10 @@ import { ItemCategoryService } from '../../data-access/item-category.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
-import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
+import {
+  cohortContextAiPermission,
+  cohortContextAiUnreadable,
+} from '../../../utils/course-ai-permission';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -398,6 +401,20 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   </generic-button>
                 </li>
               </ul>
+              @if (importWaitsForCourse()) {
+                <!-- The course could not be read: its open questions would go without AI. -->
+                <generic-callout
+                  tone="warning"
+                  density="compact"
+                  data-course-ai-unconfirmed
+                  [title]="'theoryForm.courseAiUnconfirmedTitle' | t"
+                >
+                  <p>{{ 'theoretical.draftReview.courseAiUnconfirmed' | t }}</p>
+                  <generic-button variant="secondary" size="sm" (click)="retryCourseAi()">
+                    {{ 'theoryForm.courseAiRetry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
               <div class="add-actions">
                 <generic-button variant="ghost" [disabled]="locked()" (click)="openVersion()">
                   {{ 'theoretical.draftReview.openVersion' | t }}
@@ -405,7 +422,12 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                 <div class="button-with-help">
                   <generic-button
                     variant="primary"
-                    [disabled]="importing() || courseLoading() || importable().length === 0"
+                    [disabled]="
+                      importing() ||
+                      courseLoading() ||
+                      importWaitsForCourse() ||
+                      importable().length === 0
+                    "
                     (click)="confirming.set('import')"
                   >
                     {{
@@ -683,10 +705,26 @@ export class DraftReviewPageComponent {
 
   /**
    * Whether the course is still being read: the import waits for it, so an open question never goes
-   * to the bank before the page knows whether to ask its AI correction. A failed read does not hold
-   * it: the questions then go without the AI correction.
+   * to the bank before the page knows whether to ask its AI correction.
    */
   protected readonly courseLoading = computed(() => this.courseAi() === 'checking');
+
+  /**
+   * Whether the course was read but it is not known if it has AI (the read failed, or came back
+   * without saying it) while open questions wait to be imported: imported now, they would go without
+   * the AI correction for good, even in a course with AI. The import waits, and the page offers to
+   * read the course again. Without open questions nothing depends on it.
+   */
+  protected readonly importWaitsForCourse = computed(
+    () =>
+      cohortContextAiUnreadable(this.cohortId(), this.course) &&
+      this.importable().some(question => question.type === 'OPEN_ANSWER'),
+  );
+
+  /** Reads the course again, to know whether its open questions ask the AI correction. */
+  protected retryCourseAi(): void {
+    this.course.reload();
+  }
 
   /** The latest version of the draft (E4). */
   protected readonly draftResource = this.generator.draftResource(
@@ -1494,7 +1532,12 @@ export class DraftReviewPageComponent {
     // HU123: only a course known to have AI asks the AI correction. Otherwise the field says `false`
     // outright: left out, the backend would turn it on for generated questions, even without AI.
     const courseHasAi = this.courseHasAi();
-    if (questions.length === 0 || this.importing() || this.courseLoading()) {
+    if (
+      questions.length === 0 ||
+      this.importing() ||
+      this.courseLoading() ||
+      this.importWaitsForCourse()
+    ) {
       return;
     }
     this.importing.set(true);
