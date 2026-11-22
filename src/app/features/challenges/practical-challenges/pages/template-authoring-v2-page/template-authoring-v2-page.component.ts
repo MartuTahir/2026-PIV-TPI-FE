@@ -1118,11 +1118,24 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                               : 'practicalAuthoringV2.fileName'
                           ) | t
                         "
+                        [hint]="creationHint()"
                         [required]="true"
                         [value]="newName()"
                         [error]="creationError()"
                         (valueChange)="newName.set($event); creationError.set('')"
                       />
+                      @if (canUseRootDirectory()) {
+                        <div class="creation-directory-actions">
+                          <generic-button
+                            variant="quiet"
+                            size="sm"
+                            data-testid="creation-use-root"
+                            (click)="useRootCreationDirectory()"
+                          >
+                            {{ 'practicalAuthoringV2.creationUseRoot' | t }}
+                          </generic-button>
+                        </div>
+                      }
                       <div class="creation-actions">
                         <generic-button type="submit" variant="secondary" size="sm" [block]="true">
                           {{
@@ -2516,6 +2529,53 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly newName = signal('');
   readonly templateKind = signal<AuthoringTemplate>('java');
   readonly creationError = signal('');
+  private readonly cleanedCreationName = computed(() => {
+    const trimmed = this.newName().trim();
+    return this.creationMode() === 'folder' ? trimmed.replace(/\/+$/, '') : trimmed;
+  });
+  private readonly usesFixedTemplateDirectory = computed(() => {
+    if (this.creationMode() !== 'template') return false;
+    const kind = this.templateKind();
+    return kind === 'public-test' || kind === 'private-test' || kind === 'refactoringPolicy';
+  });
+  /** Destination directory resolved for the pending creation (root when a file/folder name contains `/`). */
+  readonly effectiveCreationDirectory = computed(() => {
+    const mode = this.creationMode();
+    if (!mode) return '';
+    if (mode === 'template') {
+      const kind = this.templateKind();
+      if (kind === 'public-test') return this.language().publicTests;
+      if (kind === 'private-test') return this.language().privateTests;
+      if (kind === 'refactoringPolicy') return 'tests';
+      return this.creationDirectory();
+    }
+    return this.cleanedCreationName().includes('/') ? '' : this.creationDirectory();
+  });
+  /** Full repository path that `createEntry` will create for the current form inputs. */
+  readonly resolvedCreationPath = computed(() => {
+    const name = this.cleanedCreationName();
+    if (!name) return '';
+    const directory = this.effectiveCreationDirectory();
+    return directory ? `${directory}/${name}` : name;
+  });
+  readonly canUseRootDirectory = computed(
+    () =>
+      !this.renameTarget() &&
+      !!this.creationMode() &&
+      this.creationDirectory() !== '' &&
+      !this.usesFixedTemplateDirectory() &&
+      (this.creationMode() === 'template' || !this.cleanedCreationName().includes('/')),
+  );
+  readonly creationHint = computed(() => {
+    this.i18n.lang();
+    if (this.renameTarget() || !this.creationMode()) return '';
+    const path = this.resolvedCreationPath();
+    if (path) return this.i18n.t('practicalAuthoringV2.creationPathPreview', { path });
+    const dir = this.effectiveCreationDirectory();
+    return dir
+      ? this.i18n.t('practicalAuthoringV2.creationInDirectory', { dir })
+      : this.i18n.t('practicalAuthoringV2.creationInRoot');
+  });
   readonly contextPoint = signal<{ x: number; y: number } | null>(null);
   private contextOrigin: HTMLElement | null = null;
   readonly contextTarget = signal<WorktreeContext['target']>(undefined);
@@ -7271,10 +7331,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.newName.set(
       mode === 'template' ? this.fileName(this.templatePaths()[this.templateKind()]) : '',
     );
-    afterNextRender(
-      () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
-      { injector: this.injector },
-    );
+    this.focusCreationInput();
+  }
+  useRootCreationDirectory(): void {
+    this.creationDirectory.set('');
+    this.creationError.set('');
+    this.focusCreationInput();
   }
   chooseTemplate(value: string): void {
     if (!(value in this.templatePaths())) return;
@@ -7295,6 +7357,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.renameTarget.set(target);
     this.creationError.set('');
     this.newName.set(this.fileName(target.path));
+    this.focusCreationInput();
+  }
+  private focusCreationInput(): void {
     afterNextRender(
       () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
       { injector: this.injector },
@@ -7535,19 +7600,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     event?.preventDefault();
     const mode = this.creationMode();
     if (!mode || this.saving()) return;
-    const name =
-      mode === 'folder' ? this.newName().trim().replace(/\/+$/, '') : this.newName().trim();
-    const directory =
-      mode === 'template'
-        ? this.templateKind() === 'public-test'
-          ? this.language().publicTests
-          : this.templateKind() === 'private-test'
-            ? this.language().privateTests
-            : this.templateKind() === 'refactoringPolicy'
-              ? 'tests'
-              : this.creationDirectory()
-        : this.creationDirectory();
-    const path = directory ? `${directory}/${name}` : name;
+    const name = this.cleanedCreationName();
+    const path = this.resolvedCreationPath();
     if (!isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
       this.creationError.set(
         this.i18n.t(
