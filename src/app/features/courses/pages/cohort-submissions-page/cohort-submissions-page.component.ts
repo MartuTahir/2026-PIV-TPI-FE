@@ -338,7 +338,14 @@ export class CohortSubmissionsPageComponent {
    */
   private readonly narrowSources = computed(() => {
     const view = this.view();
-    if (view !== 'appeals' && view !== 'integrity') return [];
+    return view === 'appeals' || view === 'integrity' ? this.sourcesOf(view) : [];
+  });
+
+  /** The summaries that tell which challenges have something of one narrowing view. */
+  private sourcesOf(view: NarrowView): {
+    ref: { error(): unknown; reload(): boolean };
+    ids: ReadonlySet<string> | null | undefined;
+  }[] {
     const sources: {
       ref: { error(): unknown; reload(): boolean };
       ids: ReadonlySet<string> | null | undefined;
@@ -355,7 +362,7 @@ export class CohortSubmissionsPageComponent {
       });
     }
     return sources;
-  });
+  }
 
   /**
    * The challenges the table narrows to while appeals or alerts are shown: those with some appealed
@@ -363,14 +370,32 @@ export class CohortSubmissionsPageComponent {
    * the views that show every challenge; null when a summary cannot tell the challenges. A summary
    * that failed does not hold the other back.
    */
-  readonly narrowIds = computed<ReadonlySet<string> | null | undefined>(() => {
-    const sources = this.narrowSources();
+  readonly narrowIds = computed(() => this.idsOf(this.narrowSources()));
+
+  /** Union of what the loaded sources tell; a source that failed does not hold the others back. */
+  private idsOf(
+    sources: ReturnType<CohortSubmissionsPageComponent['sourcesOf']>,
+  ): ReadonlySet<string> | null | undefined {
     const loaded = sources.filter(source => source.ids !== undefined);
     const reading = sources.some(source => source.ids === undefined && !source.ref.error());
     if (reading || !loaded.length) return undefined;
     if (loaded.some(source => source.ids === null)) return null;
     return new Set(loaded.flatMap(source => [...(source.ids ?? [])]));
-  });
+  }
+
+  /**
+   * How many challenges of the course a narrowing view lists, so the count on its button matches
+   * the table it opens. Null while its summaries are read ("…"); every challenge when a summary
+   * cannot tell them apart, as the table then shows every one.
+   */
+  private challengeCount(view: NarrowView): number | null {
+    const challenges = this.challenges();
+    const ids = this.idsOf(this.sourcesOf(view));
+    if (!challenges || ids === undefined) return null;
+    return ids === null
+      ? challenges.length
+      : challenges.filter(challenge => ids.has(challenge.challengeId)).length;
+  }
 
   /** While the summaries that narrow the table are read, or after all failed: what to show instead. */
   readonly narrowWait = computed(() => {
@@ -520,12 +545,16 @@ export class CohortSubmissionsPageComponent {
       filters.push({
         view: 'appeals',
         label: `${VIEW_KEYS.appeals}.show`,
-        count: valueOr(this.theorySummary, undefined)?.totals.openAppeals ?? null,
+        count: this.challengeCount('appeals'),
       });
     }
     const alerts = this.alertTotal();
     if (alerts !== undefined && (this.theoryCohort() || this.practicalCohort())) {
-      filters.push({ view: 'integrity', label: `${VIEW_KEYS.integrity}.show`, count: alerts });
+      filters.push({
+        view: 'integrity',
+        label: `${VIEW_KEYS.integrity}.show`,
+        count: this.challengeCount('integrity'),
+      });
     }
     return filters;
   });

@@ -27338,14 +27338,14 @@
         "description": "Tente novamente em alguns instantes."
       },
       "appealed": {
-        "show": "Ver entregas com recurso ({{ count }})",
+        "show": "Ver desafios com recursos ({{ count }})",
         "error": {
           "title": "Não foi possível carregar os recursos",
           "description": "Tente novamente em alguns instantes."
         }
       },
       "flagged": {
-        "show": "Ver entregas com alertas ({{ count }})",
+        "show": "Ver desafios com alertas ({{ count }})",
         "error": {
           "title": "Não foi possível carregar as entregas a revisar",
           "description": "Tente novamente em alguns instantes."

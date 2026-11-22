@@ -212,15 +212,15 @@ describe('CohortSubmissionsPageComponent', () => {
     await answer(bodies);
   };
 
-  it('counts appeals and alerts from one summary per backend, adding both alert counts', async () => {
+  it('counts the challenges each filter lists, joining both backends for alerts', async () => {
     value.set(snapshot());
     status.set('resolved');
     await answer({ theory: theory(), practical: practical() });
 
     const request = http().match(() => true);
     expect(request).toEqual([]);
-    expect(text()).toContain('Ver entregas apeladas (1)');
-    expect(text()).toContain('Ver entregas con alertas (3)');
+    expect(text()).toContain('Ver desafíos con apelaciones (1)');
+    expect(text()).toContain('Ver desafíos con alertas (2)');
     // The pending count stays the gradebook's, the same source as the pending list.
     expect(text()).toContain('Ver pendientes de corrección (1)');
   });
@@ -249,7 +249,7 @@ describe('CohortSubmissionsPageComponent', () => {
     await answer({ theory: theory(), practical: practical() });
 
     // Appeals are theoretical only: pressing it reads the theoretical summary again, nothing else.
-    await press('Ver entregas apeladas', { theory: theory() });
+    await press('Ver desafíos con apelaciones', { theory: theory() });
     expect(http().match(() => true)).toEqual([]);
     expect(fixture.componentInstance.view()).toBe('appeals');
     expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
@@ -276,7 +276,7 @@ describe('CohortSubmissionsPageComponent', () => {
     });
     await answer({ theory: unlinked, practical: practical() });
 
-    await press('Ver entregas apeladas', { theory: unlinked });
+    await press('Ver desafíos con apelaciones', { theory: unlinked });
 
     expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2', 'c1']);
   });
@@ -286,7 +286,7 @@ describe('CohortSubmissionsPageComponent', () => {
     status.set('resolved');
     await answer({ theory: theory(), practical: practical() });
 
-    await press('Ver entregas con alertas', { theory: theory(), practical: practical() });
+    await press('Ver desafíos con alertas', { theory: theory(), practical: practical() });
 
     expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
       'challenge',
@@ -312,8 +312,8 @@ describe('CohortSubmissionsPageComponent', () => {
     });
     await answer({ theory: noIntegrity, practical: practical() });
 
-    expect(text()).toContain('Ver entregas con alertas (1)');
-    await press('Ver entregas con alertas', { theory: noIntegrity, practical: practical() });
+    expect(text()).toContain('Ver desafíos con alertas (1)');
+    await press('Ver desafíos con alertas', { theory: noIntegrity, practical: practical() });
     expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c1']);
   });
 
@@ -324,8 +324,8 @@ describe('CohortSubmissionsPageComponent', () => {
     status.set('resolved');
     await answer({ theory: theory({ totals: { openAppeals: 1, openAlerts: null } }) });
 
-    expect(text()).toContain('Ver entregas apeladas (1)');
-    expect(text()).not.toContain('Ver entregas con alertas');
+    expect(text()).toContain('Ver desafíos con apelaciones (1)');
+    expect(text()).not.toContain('Ver desafíos con alertas');
     http().verify();
   });
 
@@ -334,8 +334,8 @@ describe('CohortSubmissionsPageComponent', () => {
     status.set('resolved');
     await answer({ theory: theory(), practical: 'error' });
 
-    expect(text()).toContain('Ver entregas con alertas (2)');
-    await press('Ver entregas con alertas', { theory: theory(), practical: 'error' });
+    expect(text()).toContain('Ver desafíos con alertas (1)');
+    await press('Ver desafíos con alertas', { theory: theory(), practical: 'error' });
     expect(fixture.componentInstance.narrowWait()).toBeNull();
     expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
   });
@@ -345,7 +345,7 @@ describe('CohortSubmissionsPageComponent', () => {
     status.set('resolved');
     await answer({ theory: theory(), practical: practical() });
 
-    await press('Ver entregas apeladas', { theory: 'error' });
+    await press('Ver desafíos con apelaciones', { theory: 'error' });
 
     expect(fixture.componentInstance.narrowWait()?.failed).toBe(true);
     expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')).not.toBeNull();
@@ -358,8 +358,8 @@ describe('CohortSubmissionsPageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
 
-    expect(text()).not.toContain('Ver entregas apeladas');
-    expect(text()).not.toContain('Ver entregas con alertas');
+    expect(text()).not.toContain('Ver desafíos con apelaciones');
+    expect(text()).not.toContain('Ver desafíos con alertas');
     http().verify();
   });
 

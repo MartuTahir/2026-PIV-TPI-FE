@@ -27338,14 +27338,14 @@
         "description": "Probá de nuevo en unos instantes."
       },
       "appealed": {
-        "show": "Ver entregas apeladas ({{ count }})",
+        "show": "Ver desafíos con apelaciones ({{ count }})",
         "error": {
           "title": "No se pudieron cargar las apelaciones",
           "description": "Probá de nuevo en unos instantes."
         }
       },
       "flagged": {
-        "show": "Ver entregas con alertas ({{ count }})",
+        "show": "Ver desafíos con alertas ({{ count }})",
         "error": {
           "title": "No se pudieron cargar las entregas a revisar",
           "description": "Probá de nuevo en unos instantes."

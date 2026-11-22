@@ -27248,14 +27248,14 @@
         "description": "Try again in a moment."
       },
       "appealed": {
-        "show": "View appealed submissions ({{ count }})",
+        "show": "View challenges with appeals ({{ count }})",
         "error": {
           "title": "The appeals could not be loaded",
           "description": "Try again in a moment."
         }
       },
       "flagged": {
-        "show": "View submissions with alerts ({{ count }})",
+        "show": "View challenges with alerts ({{ count }})",
         "error": {
           "title": "The submissions to review could not be loaded",
           "description": "Try again in a moment."
