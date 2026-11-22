@@ -924,7 +924,7 @@ export class RankingPageComponent {
     if (result && !('failure' in result)) return result;
     if (result) return null;
     const last = this.lastSuccessfulRanking();
-    return last && last.key === this.activeRequestKey() ? last.view : undefined;
+    return last?.key === this.activeRequestKey() ? last?.view : undefined;
   });
 
   /** Map the controls to Roadmap's allow-listed sort keys and server filters. */

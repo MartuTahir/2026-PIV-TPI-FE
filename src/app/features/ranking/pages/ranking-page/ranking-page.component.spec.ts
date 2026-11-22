@@ -577,7 +577,10 @@ describe('RankingPageComponent', () => {
         provideSpanishI18n(),
         IN_COURSE,
         { provide: RankingDataPort, useValue: { getRanking } },
-        { provide: RecoveryEventsService, useValue: { subscribe: () => () => undefined } },
+        {
+          provide: RecoveryEventsService,
+          useValue: { subscribe: (): (() => void) => (): void => undefined },
+        },
       ],
     });
     const fixture = TestBed.createComponent(RankingPageComponent);
