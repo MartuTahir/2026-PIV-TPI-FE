@@ -1,4 +1,4 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import {
   Injectable,
   Injector,
@@ -146,9 +146,12 @@ export class ChallengeAudienceService {
       // error-toast-exempt: the batch only adds the lock; a failed read blocks nothing, and the refusal at the attempt still says it.
       const subscription = this.getEligibilityBatch(list)
         .pipe(
-          // A service without the batch route (or a failed batch) must not show every challenge
-          // as open: ask each one by itself, as the intro does.
-          catchError(() => this.eligibilityOneByOne(list)),
+          // A service without the batch route (404/405) must not show every challenge as open:
+          // ask each one by itself, as the intro does. Any other failure (401, 5xx, no network)
+          // would fail the same way N times, so it keeps the batch's error.
+          catchError((error: unknown) =>
+            lacksBatchRoute(error) ? this.eligibilityOneByOne(list) : throwError(() => error),
+          ),
         )
         .subscribe({
           next: items =>
@@ -208,6 +211,16 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
  */
 function eligibilityPath(challengeId: string): string {
   return `${CONTENTS_PATH}/by-challenge/${encodeURIComponent(challengeId)}/eligibility`;
+}
+
+/**
+ * N-04: whether a failed batch read means the service has no batch route yet (a 404 or a 405 from
+ * an older backend), the only case where asking each challenge by itself can answer.
+ * @param error what the batch read failed with
+ * @returns true for a 404 or a 405
+ */
+function lacksBatchRoute(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && (error.status === 404 || error.status === 405);
 }
 
 /**
