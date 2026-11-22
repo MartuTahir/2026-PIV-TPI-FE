@@ -3811,6 +3811,38 @@ describe('AttemptPageComponent', () => {
           );
         });
 
+        it('reads the result again in the classic view once the withheld correction is released', () => {
+          const full = graded(100);
+          service.review.mockReturnValue(
+            of({
+              answersRevealed: true,
+              correctionVisible: true,
+              questions: [],
+            }),
+          );
+          service.result.mockReturnValue(of(full));
+
+          delivered({ ...full, items: [] });
+
+          expect(fixture.componentInstance.result()?.items).toEqual(full.items);
+        });
+
+        it('offers no "Ver mis respuestas" in the classic view of a challenge that shows the grade alone', () => {
+          service.review.mockReturnValue(
+            of({
+              answersRevealed: false,
+              correctionVisible: false,
+              submittedAnswersVisible: false,
+              correctionRelease: 'NEVER',
+              questions: [],
+            }),
+          );
+
+          delivered({ ...graded(100), items: [] });
+
+          expect(button('theoretical.attempt.result.viewAnswers')).toBeUndefined();
+        });
+
         it('keeps the summary of before, with no tabs, while the attempt waits for its correction', () => {
           const root = delivered({ ...graded(0), status: 'UNDER_REVIEW', grade: null });
 
@@ -3956,6 +3988,71 @@ describe('AttemptPageComponent', () => {
 
         // The ending still starts (#2519), with no mark that tells how a question went.
         expect(page.walkwayOutcomes()).toEqual({ 7: 'pending', 8: 'pending' });
+      });
+
+      it('lets the walkway show the answers of a failed attempt without its correction', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({ ...open, status: 'GRADED', submitted: true, grade: 20, items: [] }),
+        );
+        service.review.mockReturnValue(
+          of({
+            answersRevealed: false,
+            correctionVisible: false,
+            submittedAnswersVisible: true,
+            questions: [],
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.correctionVisible()).toBe(false);
+        expect(page.submittedAnswersVisible()).toBe(true);
+        expect(page.answerKeys()).toBeNull();
+        const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'))
+          .componentInstance as { submittedAnswersVisible: () => boolean };
+        expect(walkway.submittedAnswersVisible()).toBe(true);
+      });
+
+      it('reads the result again when the review sends the correction after a withheld first read', async () => {
+        service.view.mockReturnValue(
+          of({ ...freeView, presentationMode: 'ARCADE' as const, questions: three }),
+        );
+        service.submit.mockReturnValue(
+          of({ ...open, status: 'GRADED', submitted: true, grade: 100, items: [] }),
+        );
+        const full = {
+          ...open,
+          status: 'GRADED' as const,
+          submitted: true,
+          grade: 100,
+          items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+        };
+        service.review.mockReturnValue(
+          of({
+            answersRevealed: true,
+            correctionVisible: true,
+            questions: [{ itemVersionId: 7, correctAnswer: { correctValue: true } }],
+          }),
+        );
+        const page = render();
+        await settleArt();
+        fixture.detectChanges();
+        service.result.mockReturnValue(of(full));
+
+        fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+
+        expect(page.answerKeys()).toEqual({ 7: { correctValue: true } });
+        expect(page.result()?.items).toEqual(full.items);
       });
 
       it('reads whether the professor shows the correction while the attempt is under review', async () => {
@@ -5039,7 +5136,13 @@ describe('AttemptPageComponent economic-breakdown HttpTestingController integrat
   };
 
   afterEach(() => {
-    httpMock.match(req => req.url.startsWith('/api/course/') || req.url.includes('/attempts/me'));
+    // The review read only decides what the summary may show; it is not part of the economic flow.
+    httpMock.match(
+      req =>
+        req.url.startsWith('/api/course/') ||
+        req.url.includes('/attempts/me') ||
+        req.url.endsWith(`/attempts/${ATTEMPT_ID}/review`),
+    );
     httpMock.verify();
     vi.useRealTimers();
     sessionStorage.clear();

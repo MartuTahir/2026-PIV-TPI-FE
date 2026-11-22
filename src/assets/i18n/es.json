@@ -5244,7 +5244,8 @@
       "LLM_ALLOWED": "variante LLM",
       "LLM_COMPLEXITY": "complejidad LLM",
       "VISIBLE_BEFORE_OPEN": "visible antes de abrir",
-      "RESULTS_VISIBILITY": "visibilidad de resultados"
+      "RESULTS_VISIBILITY": "visibilidad de resultados",
+      "CORRECTION_RELEASE": "cuándo ve las respuestas correctas"
     }
   },
   "challengeHelp": {
@@ -5286,7 +5287,8 @@
     "allowedItemEffects": "Qué hace: limita qué efectos de ítems valen: Escudo (absorbe un fallo), Potenciador de XP (×1,5) y Potenciador de monedas (×2). Cuándo: permití solo los que no distorsionen la evaluación. Ojo: sin marcar ninguno se permiten TODOS.",
     "maxItemsPerAttempt": "Qué hace: cuántos ítems puede reservar el alumno por intento (0 a 3). Cuándo: para acotar el impacto de los ítems. Vacío = sin tope propio. Ojo: 0 equivale, en la práctica, a no permitir ítems.",
     "llmAllowed": "Tutor: la IA acompaña al alumno durante el intento. Apagado, no hay IA en ningún lado: ni en práctica ni en examen.\nTipo de tutor: el que usa el desafío y heredan sus nodos. Mientras ningún alumno haya empezado un intento en un nodo, podés cambiarle el tipo a ese nodo, apagarle la IA o volver a heredar el del desafío.\nTutor socrático: solo preguntas y pistas, nunca código resuelto.\nAsistido: responde consultas y muestra código, sin tocar archivos.\nAgéntico: además edita los archivos del alumno, solo si el nodo lo habilita.\nEvaluador: la IA arma el plan de corrección asistida del práctico.",
-    "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado."
+    "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado.",
+    "correctionRelease": "Decide cuándo el alumno ve, en cada pregunta del cuestionario, la respuesta correcta y si acertó.\nSolo en los intentos que aprueba: un intento desaprobado nunca la muestra, aunque después apruebe otro.\nEn todos, cuando cierra el nodo: pasada la fecha de cierre del nodo en el roadmap, la ve en todos sus intentos, aprobados o no. Si el nodo no tiene fecha de cierre, no la ve nunca.\nNunca: solo ve la nota.\nMientras no la ve, el alumno puede repasar las opciones que eligió, sin saber cuáles eran correctas."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -8034,13 +8036,6 @@
           "draw": "Sortear",
           "allHint": "Cada alumno recibe todas las preguntas.",
           "drawHint": "Cada alumno recibe una selección distinta, en orden aleatorio."
-        },
-        "correction": {
-          "label": "Corrección",
-          "end": "Al terminar",
-          "never": "No mostrar",
-          "endHint": "Si no, el alumno solo ve su nota.",
-          "neverHint": "El alumno solo ve su nota."
         }
       }
     },
@@ -8445,10 +8440,6 @@
       "randomOrderReview": "Orden de las preguntas",
       "randomOrderOn": "Aleatorio, uno por intento",
       "randomOrderOff": "Predeterminado",
-      "showCorrection": "Mostrar corrección al terminar",
-      "showCorrectionReview": "Corrección al terminar",
-      "showCorrectionOn": "Sí, al terminar",
-      "showCorrectionOff": "No, solo la nota",
       "level": "Forma del nivel",
       "walkway": "Pasarela",
       "towerSoon": "Torre (Próximamente)",
@@ -12278,7 +12269,11 @@
         "blank": "Espacio {{ number }}",
         "pendingNote": "Esta pregunta la corrige un profesor; vas a ver el puntaje cuando lo haga.",
         "noKeyNote": "Por ahora no se muestra la respuesta correcta.",
-        "correctionHidden": "El profesor no habilitó la corrección de este desafío.",
+        "correctionHidden": "Este desafío solo muestra la nota.",
+        "correctionWithheld": "Estas son tus respuestas. La corrección solo se muestra en los intentos aprobados.",
+        "correctionWithheldUntilClose": "Estas son tus respuestas. La corrección se muestra cuando cierre el desafío.",
+        "correctionNotShown": "Estas son tus respuestas. La corrección todavía no está disponible.",
+        "correctionUnavailable": "Por ahora no podemos mostrar tus respuestas. Volvé a abrir la revisión más tarde.",
         "aiAssisted": "Corregida con ayuda de IA y confirmada por tu docente",
         "feedback": "Justificación de tu nota",
         "outcome": {
@@ -28890,6 +28885,7 @@
     "finishReviewTitle": "¡Cuestionario entregado!",
     "finishReviewOne": "Falta corregir 1 respuesta abierta.",
     "finishReviewMany": "Faltan corregir {{ count }} respuestas abiertas.",
+    "finishReviewPending": "Falta que el profesor corrija tus respuestas abiertas.",
     "seeDetail": "Mostrar corrección",
     "finishHome": "Ir al inicio",
     "tourDone": "¡Cuestionario completado! {{ correct }} de {{ total }} correctas.",
@@ -40655,7 +40651,13 @@
       "timeLimitZero": "El tiempo no puede ser 0: elegí al menos 1 minuto.",
       "thresholdAtLeast": "Aprueba con {{ value }} o más.",
       "thresholdOver": "Aprueba con más de {{ value }}.",
-      "timeLimitActionHint": "Cargá el tiempo límite para elegir qué hacer al vencerlo."
+      "timeLimitActionHint": "Cargá el tiempo límite para elegir qué hacer al vencerlo.",
+      "correctionReleaseLabel": "Cuándo ve las respuestas correctas",
+      "correctionRelease": {
+        "ON_PASS": "Solo en los intentos que aprueba",
+        "AFTER_NODE_CLOSE": "En todos, cuando cierra el nodo",
+        "NEVER": "Nunca, solo ve la nota"
+      }
     },
     "ui": {
       "difficultyCarousel": {
@@ -44538,9 +44540,7 @@
         "label": "Cuestionario",
         "questionType": "{{ type }} · {{ count }}",
         "navigationFree": "Navegación libre",
-        "navigationForward": "Navegación secuencial",
-        "correctionShown": "Muestra la corrección al terminar",
-        "correctionHidden": "Solo muestra la nota"
+        "navigationForward": "Navegación secuencial"
       },
       "alreadyLinkedTitle": "Este desafío ya está en el roadmap",
       "alreadyLinked": "Este desafío ya está vinculado al nodo «{{ name }}» de este roadmap."

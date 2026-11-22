@@ -69,6 +69,7 @@
         <app-challenge-settings-form
           [(settings)]="settings"
           [context]="settingsContext()"
+          [type]="challenge().type"
           [disabled]="saving()"
         />
         @if (showSaveBlocked()) {
@@ -168,6 +169,7 @@
             <app-challenge-settings-form
               [settings]="previewSettings()"
               [context]="previewSettingsContext()"
+              [type]="challenge().type"
               [disabled]="true"
             />
           }

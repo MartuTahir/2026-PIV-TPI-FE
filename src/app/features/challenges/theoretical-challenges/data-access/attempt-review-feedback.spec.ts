@@ -154,4 +154,91 @@ describe('buildAttemptReview with the key view (answers and key per question)', 
       }).correctionVisible,
     ).toBe(false);
   });
+
+  it('keeps the submitted answers apart from a withheld correction', () => {
+    const review = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      answersRevealed: true,
+      correctionVisible: false,
+      submittedAnswersVisible: true,
+      questions: [
+        { itemVersionId: 10, correctAnswer: { correctIndex: 0 }, teacherFeedback: 'Mal' },
+      ],
+    });
+
+    expect(review.correctionVisible).toBe(false);
+    expect(review.submittedAnswersVisible).toBe(true);
+    expect(review.correctCount).toBe(0);
+    expect(review.questions[0].response).toEqual({ selectedIndex: 1 });
+    expect(review.questions[0].payload).toEqual({ options: ['A', 'B'] });
+    // Nothing of the correction leaks, even when a back sends it by mistake.
+    expect(review.questions.map(q => q.answerKey)).toEqual([undefined, undefined]);
+    expect(review.questions.map(q => q.pointsObtained)).toEqual([null, null]);
+    expect(review.questions[0].teacherFeedback).toBeNull();
+  });
+
+  it('hides the answers only when the professor chose the grade alone', () => {
+    const gradeOnly = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      questions: [],
+      correctionVisible: false,
+      submittedAnswersVisible: false,
+    });
+    const olderBack = buildAttemptReview(choiceView, choiceResult, new FakeI18nPort(), {
+      questions: [],
+      correctionVisible: false,
+    });
+
+    expect(gradeOnly.submittedAnswersVisible).toBe(false);
+    expect(olderBack.submittedAnswersVisible).toBe(false);
+  });
+
+  it('shows neither the correction nor the answers when the review could not be read and the result has no items', () => {
+    // The mode is unknown without the review, and a NEVER challenge shows the grade alone.
+    const review = buildAttemptReview(
+      choiceView,
+      { ...choiceResult, items: [] },
+      new FakeI18nPort(),
+      null,
+    );
+
+    expect(review.correctionVisible).toBe(false);
+    expect(review.submittedAnswersVisible).toBe(false);
+    expect(review.correctionRelease).toBeNull();
+    expect(review.questions.every(q => q.answerKey === undefined)).toBe(true);
+  });
+
+  it('hides the answers of a NEVER challenge and keeps its mode for the message', () => {
+    const review = buildAttemptReview(
+      choiceView,
+      { ...choiceResult, items: [] },
+      new FakeI18nPort(),
+      {
+        answersRevealed: false,
+        correctionVisible: false,
+        submittedAnswersVisible: false,
+        correctionRelease: 'NEVER',
+        questions: [],
+      },
+    );
+
+    expect(review.submittedAnswersVisible).toBe(false);
+    expect(review.correctionRelease).toBe('NEVER');
+  });
+
+  it('keeps an unknown mode as unknown instead of reading it as ON_PASS', () => {
+    const review = buildAttemptReview(
+      choiceView,
+      { ...choiceResult, items: [] },
+      new FakeI18nPort(),
+      {
+        answersRevealed: false,
+        correctionVisible: false,
+        submittedAnswersVisible: true,
+        correctionRelease: null,
+        questions: [],
+      },
+    );
+
+    expect(review.correctionRelease).toBeNull();
+    expect(review.submittedAnswersVisible).toBe(true);
+  });
 });

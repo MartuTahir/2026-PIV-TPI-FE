@@ -34,7 +34,11 @@ import { QuestionAppealComponent } from '../../ui/question-appeal/question-appea
 import { StudentAppeal } from '../../data-access/appeal.models';
 import { StudentAppealService } from '../../data-access/student-appeal.service';
 import { buildAttemptReview } from '../../data-access/attempt-review';
-import { ReviewOutcome, ReviewQuestion } from '../../data-access/attempt-review.models';
+import {
+  AttemptReview,
+  ReviewOutcome,
+  ReviewQuestion,
+} from '../../data-access/attempt-review.models';
 import {
   AttemptReviewService,
   AttemptReviewSource,
@@ -291,16 +295,25 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                 </generic-badge>
               </p>
             }
-            <p>
-              {{
-                'theoretical.attempt.review.summary'
-                  | t: { correct: current.correctCount, total: current.questions.length }
-              }}
-            </p>
             @if (current.correctionVisible) {
+              <p>
+                {{
+                  'theoretical.attempt.review.summary'
+                    | t: { correct: current.correctCount, total: current.questions.length }
+                }}
+              </p>
               <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+            } @else if (current.submittedAnswersVisible) {
+              <p class="muted">{{ withheldNoticeKey(current) | t }}</p>
             } @else {
-              <p class="muted">{{ 'theoretical.attempt.review.correctionHidden' | t }}</p>
+              <p class="muted">
+                {{
+                  (current.correctionRelease === 'NEVER'
+                    ? 'theoretical.attempt.review.correctionHidden'
+                    : 'theoretical.attempt.review.correctionUnavailable'
+                  ) | t
+                }}
+              </p>
             }
           </section>
 
@@ -319,10 +332,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             </generic-callout>
           }
 
-          @if (current.correctionVisible) {
+          @if (current.submittedAnswersVisible) {
             <ol class="questions" [attr.aria-label]="'theoretical.attempt.review.listLabel' | t">
               @for (question of current.questions; track question.itemVersionId) {
-                <li class="question" [attr.data-outcome]="question.outcome">
+                <li
+                  class="question"
+                  [attr.data-outcome]="current.correctionVisible ? question.outcome : null"
+                >
                   <generic-card padding="md">
                     <article
                       class="question-card"
@@ -334,40 +350,42 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                             'theoretical.attempt.review.question' | t: { number: question.position }
                           }}
                         </h2>
-                        @if (!showsKeyView(question)) {
+                        @if (!showsChoiceView(question, current.correctionVisible)) {
                           <app-statement-view class="statement" [statement]="question.statement" />
                         }
 
-                        <div class="status">
-                          @if (question.annulled) {
-                            <!-- Annulled is not a wrong answer: the badge says so and the reason follows below. -->
-                            <generic-badge tone="neutral" size="sm">
-                              {{ 'theoretical.attempt.review.outcome.annulled' | t }}
-                            </generic-badge>
-                          } @else {
-                            <generic-badge [tone]="tone(question.outcome)" size="sm">
-                              <span aria-hidden="true">{{ icon(question.outcome) }}</span>
-                              {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
-                            </generic-badge>
-                          }
-                          <span class="points">
-                            @if (question.pointsObtained !== null) {
-                              {{
-                                'theoretical.attempt.review.points'
-                                  | t
-                                    : {
-                                        obtained: question.pointsObtained,
-                                        possible: question.pointsPossible,
-                                      }
-                              }}
+                        @if (current.correctionVisible) {
+                          <div class="status">
+                            @if (question.annulled) {
+                              <!-- Annulled is not a wrong answer: the badge says so and the reason follows below. -->
+                              <generic-badge tone="neutral" size="sm">
+                                {{ 'theoretical.attempt.review.outcome.annulled' | t }}
+                              </generic-badge>
                             } @else {
-                              {{
-                                'theoretical.attempt.review.pointsPending'
-                                  | t: { possible: question.pointsPossible }
-                              }}
+                              <generic-badge [tone]="tone(question.outcome)" size="sm">
+                                <span aria-hidden="true">{{ icon(question.outcome) }}</span>
+                                {{ 'theoretical.attempt.review.outcome.' + question.outcome | t }}
+                              </generic-badge>
                             }
-                          </span>
-                        </div>
+                            <span class="points">
+                              @if (question.pointsObtained !== null) {
+                                {{
+                                  'theoretical.attempt.review.points'
+                                    | t
+                                      : {
+                                          obtained: question.pointsObtained,
+                                          possible: question.pointsPossible,
+                                        }
+                                }}
+                              } @else {
+                                {{
+                                  'theoretical.attempt.review.pointsPending'
+                                    | t: { possible: question.pointsPossible }
+                                }}
+                              }
+                            </span>
+                          </div>
+                        }
                       </header>
 
                       @if (question.variables.length > 0) {
@@ -381,8 +399,9 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         </ul>
                       }
 
-                      @if (showsKeyView(question)) {
-                        <!-- The whole question with its options, the key marked, as the arcade shows it. -->
+                      @if (showsChoiceView(question, current.correctionVisible)) {
+                        <!-- The whole question with its options as the arcade shows it: the key marked
+                             once it travels, or only the student's pick, neutral, while it is withheld. -->
                         <app-theory-question-answer
                           [itemVersionId]="question.itemVersionId"
                           [index]="question.position"
@@ -417,7 +436,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                           }
                         </div>
                       }
-                      @if (question.outcome === 'pending') {
+                      @if (current.correctionVisible && question.outcome === 'pending') {
                         <p class="muted">{{ 'theoretical.attempt.review.pendingNote' | t }}</p>
                       }
                       @if (question.aiAssisted) {
@@ -622,24 +641,77 @@ export class AttemptReviewPageComponent {
   /** The notice of a state without a final grade, or null. */
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
 
+  /**
+   * Why the student sees their answers without the correction. The mode is only named when the back
+   * said which one applies: without it the text stays neutral, so it never promises the correction
+   * for a pass that may not be the reason. An attempt still under review never gets here: it shows
+   * only its state until the professor grades it (#2433).
+   */
+  withheldNoticeKey(review: AttemptReview): string {
+    switch (review.correctionRelease) {
+      case 'ON_PASS':
+        return 'theoretical.attempt.review.correctionWithheld';
+      case 'AFTER_NODE_CLOSE':
+        return 'theoretical.attempt.review.correctionWithheldUntilClose';
+      default:
+        return 'theoretical.attempt.review.correctionNotShown';
+    }
+  }
+
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => (this.embedded() ? null : this.parentCrumb()));
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
     });
+    // The first read can arrive before Motor settles the verdict, and the back withholds the
+    // correction until it does. Once Motor confirms, the review is read again, once per load.
+    effect(() => {
+      if (!this.feedbackConfirmed() || isDevAttempt(this.attemptId())) return;
+      const review = this.review();
+      if (review?.status !== 'GRADED' || review.correctionVisible) return;
+      untracked(() => this.refreshWithheldCorrection());
+    });
+  }
+
+  /** Whether the withheld correction of the current load was already read again. */
+  private correctionRefreshed = false;
+
+  /** Reads the review again in place, keeping the current one if the read fails. */
+  private refreshWithheldCorrection(): void {
+    if (this.correctionRefreshed) return;
+    this.correctionRefreshed = true;
+    const attemptId = this.attemptId();
+    this.loadRequest?.unsubscribe();
+    this.loadRequest = this.reviews
+      .load(attemptId)
+      .pipe(
+        // The review on screen stays as it is: a failed refresh only means no correction yet.
+        catchError(() => EMPTY), // error-toast-exempt: background refresh of a review already shown
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(source => {
+        if (this.attemptId() !== attemptId) return;
+        this.source.set(source);
+        if (this.hasAppealableQuestion()) {
+          this.loadAppeals(attemptId);
+        }
+      });
   }
 
   /**
-   * Whether a question is shown as the whole question with its options and the key marked. Only
-   * for the types the answer component reveals, and only once the key is known.
+   * Whether a question is shown as the whole question with its options. Only for the types the
+   * answer component draws whole: with the key marked once it is known, or neutral, with only the
+   * student's pick, while the correction is withheld.
    * @param question the question of the review
-   * @returns true when the key view replaces the "Tu respuesta" block
+   * @param correctionVisible whether the correction of the attempt travels
+   * @returns true when the choice view replaces the "Tu respuesta" block
    */
-  showsKeyView(question: ReviewQuestion): boolean {
+  showsChoiceView(question: ReviewQuestion, correctionVisible: boolean): boolean {
     return (
-      question.answerKey !== undefined &&
-      (question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE')
+      (question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE') &&
+      question.payload !== null &&
+      (question.answerKey !== undefined || !correctionVisible)
     );
   }
 
@@ -820,6 +892,7 @@ export class AttemptReviewPageComponent {
   private load(attemptId: string): void {
     this.loadRequest?.unsubscribe();
     this.appealsRequest?.unsubscribe();
+    this.correctionRefreshed = false;
     this.loading.set(true);
     this.errorKey.set(null);
     this.source.set(null);

@@ -1802,17 +1802,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       tone: questionTypeTone(type),
     }));
   });
-  /** How the student moves through the quiz and whether the correction is shown at the end. */
+  /** How the student moves through the quiz and when the correction is shown. */
   readonly reviewQuizMode = computed(() => {
     this.i18n.lang();
     const composer = this.composer();
     if (!composer) return [];
     const key = 'challengeNodeCreate.review.quiz.';
+    const release = this.form.settings().correctionRelease ?? 'ON_PASS';
     return [
       this.i18n.t(
         key + (composer.navigation() === 'FREE' ? 'navigationFree' : 'navigationForward'),
       ),
-      this.i18n.t(key + (composer.showCorrection() ? 'correctionShown' : 'correctionHidden')),
+      this.i18n.t(`challengeCreate.rules.correctionRelease.${release}`),
     ];
   });
 
@@ -2631,9 +2632,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             ),
           },
           {
-            label: answer('correction.label'),
-            value: answer(
-              composer?.showCorrection() === false ? 'correction.never' : 'correction.end',
+            label: t('challengeCreate.rules.correctionReleaseLabel'),
+            value: t(
+              `challengeCreate.rules.correctionRelease.${settings.correctionRelease ?? 'ON_PASS'}`,
             ),
           },
         ];
