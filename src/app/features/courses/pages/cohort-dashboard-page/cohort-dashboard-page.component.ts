@@ -167,6 +167,8 @@ export class CohortDashboardPageComponent {
     this.blockOf(
       this.dashboard.xpTimelineResource(this.filters.cohortXpId, this.filters.period),
       timeline => timeline.courseId,
+      this.filters.cohortXpId,
+      true,
     ),
   );
 
@@ -174,9 +176,12 @@ export class CohortDashboardPageComponent {
   private readonly timelineEvents: EffectRef = effect(onCleanup => {
     const courseId = this.cohortId();
     if (!courseId) return;
-    const reload = debounceBurst(() => this.xpTimeline.reload());
+    const reload = debounceBurst(() => {
+      this.xpTimeline.reload();
+      this.progress.reload();
+    });
     const unsubscribe = this.recoveryEvents.subscribe(courseId, type => {
-      if (type === 'progress_changed') reload();
+      if (type === 'progress_changed' || type === 'resync') reload();
     });
     onCleanup(() => {
       unsubscribe();
@@ -319,8 +324,8 @@ export class CohortDashboardPageComponent {
    * @param cohortOf id of the cohort an answer names, to refuse the answer of another one
    * @param scope cohort the request runs for; the one of the tab unless the block needs a
    *   permission as well, in which case it has none while the permission does not hold
-   * @param polled whether the page reads the block again on a timer: a failed background reload
-   *   then keeps the last answer for the same cohort on screen
+   * @param polled whether the page reads the block again in the background: a failed refresh then
+   *   keeps the last answer for the same cohort on screen
    * @returns what the block needs to be drawn
    */
   private blockOf<T>(

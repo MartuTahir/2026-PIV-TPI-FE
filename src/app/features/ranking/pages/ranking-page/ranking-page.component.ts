@@ -17,6 +17,7 @@ import {
   catchError,
   combineLatest,
   distinctUntilChanged,
+  EMPTY,
   exhaustMap,
   filter,
   forkJoin,
@@ -27,6 +28,9 @@ import {
   of,
   startWith,
   switchMap,
+  tap,
+  Subject,
+  type Observable,
 } from 'rxjs';
 
 import {
@@ -78,6 +82,7 @@ import {
   type RankingFailure,
   type RankingQuery,
 } from '../../data-access/ranking-data.port';
+import type { RankingView } from '../../data-access/ranking.models';
 import type {
   RankingAnonRow,
   RankingGroup,
@@ -519,9 +524,10 @@ export class RankingPageComponent {
       const courseId = this.courseId();
       if (!courseId) return;
       // A student hears `ranking_changed`; staff hear `progress_changed` (Roadmap sends each to one stream).
-      const reload = debounceBurst(() => this.reloadCount.update(count => count + 1));
+      const reload = debounceBurst(() => this.eventRefreshes.next());
       const unsubscribe = this.recoveryEvents.subscribe(courseId, type => {
-        if (type === 'ranking_changed' || type === 'progress_changed') reload();
+        if (type === 'ranking_changed' || type === 'progress_changed' || type === 'resync')
+          reload();
       });
       onCleanup(() => {
         unsubscribe();
@@ -602,6 +608,9 @@ export class RankingPageComponent {
 
   /** Bumped by `retry()` to refetch the ranking. */
   private readonly reloadCount = signal(0);
+  private readonly eventRefreshes = new Subject<void>();
+  private readonly backgroundRefreshing = signal(false);
+  private readonly lastSuccessfulRanking = signal<{ key: string; view: RankingView } | null>(null);
 
   protected readonly searchQuery = signal('');
   /**
@@ -834,7 +843,39 @@ export class RankingPageComponent {
             : groups
               ? { ...this.rankingQuery(0, 100, '', 'all', 'pos', 'asc'), allPages: true }
               : this.rankingQuery(page, size, q, zone, sort, direction);
-          return merge(
+          const requestKey = JSON.stringify([
+            id,
+            group,
+            roadmapId,
+            page,
+            size,
+            q,
+            zone,
+            sort,
+            direction,
+            groups,
+          ]);
+          const read = (): Observable<RankingView> => {
+            const request = roadmapId
+              ? this.data.getRoadmapRanking(roadmapId, group, { courseCohortId: id, query })
+              : this.data.getRanking(id, group, query);
+            return request.pipe(
+              tap(value =>
+                untracked(() => this.lastSuccessfulRanking.set({ key: requestKey, view: value })),
+              ),
+            );
+          };
+          const readWithError = (): Observable<RankingView | { failure: RankingFailure }> =>
+            read().pipe(
+              catchError((error: unknown) => {
+                const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
+                if (failure === 'forbidden' && !group) {
+                  this.rejectedCourseIds.update(set => new Set(set).add(id));
+                }
+                return of({ failure });
+              }),
+            );
+          const visibleRefreshes = merge(
             of(true),
             ...(this.rankingDocument.defaultView
               ? [fromEvent(this.rankingDocument, 'visibilitychange')]
@@ -843,29 +884,35 @@ export class RankingPageComponent {
             filter(
               trigger => trigger === true || this.rankingDocument.visibilityState !== 'hidden',
             ),
-            exhaustMap(() =>
-              (roadmapId
-                ? this.data.getRoadmapRanking(roadmapId, group, { courseCohortId: id, query })
-                : this.data.getRanking(id, group, query)
-              ).pipe(
-                catchError((error: unknown) => {
-                  const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
-                  if (failure === 'forbidden' && !group) {
-                    this.rejectedCourseIds.update(set => new Set(set).add(id));
-                  }
-                  return of({ failure });
-                }),
-              ),
-            ),
-            startWith(undefined),
+            map(() => false),
           );
+          const foregroundReads = merge(
+            of(undefined),
+            visibleRefreshes.pipe(exhaustMap(() => readWithError())),
+          );
+          const backgroundReads = this.eventRefreshes.pipe(
+            exhaustMap(() => {
+              this.backgroundRefreshing.set(true);
+              return read().pipe(
+                tap({
+                  next: () => this.backgroundRefreshing.set(false),
+                  error: () => this.backgroundRefreshing.set(false),
+                }),
+                catchError(() => EMPTY),
+                finalize(() => this.backgroundRefreshing.set(false)),
+              );
+            }),
+          );
+          return merge(foregroundReads, backgroundReads);
         },
       ),
     ),
   );
-  /** `undefined` while loading, `null` when the fetch failed. */
+  /** Last valid ranking stays visible during background fetches and transient event refresh errors. */
   protected readonly view = computed(() => {
     const result = this.result();
+    if (result && !('failure' in result)) return result;
+    if (!result || this.backgroundRefreshing()) return this.lastSuccessfulRanking()?.view ?? null;
     return result && 'failure' in result ? null : result;
   });
 
@@ -904,7 +951,9 @@ export class RankingPageComponent {
     const result = this.result();
     return result && 'failure' in result ? FAILURE_TEXT[result.failure] : null;
   });
-  protected readonly loading = computed(() => this.result() === undefined);
+  protected readonly loading = computed(
+    () => this.result() === undefined && !this.backgroundRefreshing(),
+  );
 
   /**
    * Groups the filter offers. Staff get every group of the course, from the participants of

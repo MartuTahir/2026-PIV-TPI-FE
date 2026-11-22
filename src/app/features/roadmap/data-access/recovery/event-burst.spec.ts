@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { debounceBurst, EVENT_BURST_MS } from './event-burst';
+import { debounceBurst, EVENT_BURST_MAX_WAIT_MS, EVENT_BURST_MS } from './event-burst';
 
 describe('debounceBurst', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -30,6 +30,23 @@ describe('debounceBurst', () => {
     vi.advanceTimersByTime(100);
 
     expect(action).toHaveBeenCalledTimes(2);
+  });
+
+  it('flushes a continuous burst at maxWait instead of postponing forever', () => {
+    const action = vi.fn<() => void>();
+    const debounced = debounceBurst(action, 100, 250);
+
+    debounced();
+    vi.advanceTimersByTime(80);
+    debounced();
+    vi.advanceTimersByTime(80);
+    debounced();
+    vi.advanceTimersByTime(80);
+    debounced();
+    vi.advanceTimersByTime(10);
+
+    expect(action).toHaveBeenCalledOnce();
+    expect(EVENT_BURST_MAX_WAIT_MS).toBe(5000);
   });
 
   it('drops the pending run when cancelled', () => {

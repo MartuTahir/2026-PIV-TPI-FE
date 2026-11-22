@@ -6,7 +6,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, ReplaySubject, Subject, throwError } from 'rxjs';
 import { GenericPagination } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
@@ -206,6 +206,7 @@ function internals(c: RankingPageComponent): {
   onGroupChange(value: string): void;
   onSearchChange(q: string): void;
   loading(): boolean;
+  view(): StaffRankingView | null | undefined;
   groupOptions(): { id: string; name: string }[];
   podiumRows: RankingPageComponent['podiumRows'];
   studentRows: RankingPageComponent['studentRows'];
@@ -488,12 +489,15 @@ describe('RankingPageComponent', () => {
     expect(cells('first-child')).toHaveLength(0);
   });
 
-  it('reads the ranking again, once, after a burst of staff or student stream events', () => {
-    vi.useFakeTimers();
+  it('reads the ranking again, once, after a burst of staff or student stream events', async () => {
     try {
       let emit: (type: RecoveryStreamEvent) => void = () => undefined;
       const unsubscribe = vi.fn<() => void>();
-      const getRanking = vi.fn((): Observable<StaffRankingView> => of(staffOf(3)));
+      const initial = new ReplaySubject<StaffRankingView>(1);
+      const refreshed = new Subject<StaffRankingView>();
+      const getRanking = vi.fn((): Observable<StaffRankingView> =>
+        getRanking.mock.calls.length === 1 ? initial : refreshed,
+      );
       TestBed.configureTestingModule({
         imports: [RankingPageComponent],
         providers: [
@@ -517,7 +521,18 @@ describe('RankingPageComponent', () => {
         ],
       });
       const fixture = TestBed.createComponent(RankingPageComponent);
+      const element = fixture.nativeElement as HTMLElement;
       fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(getRanking).toHaveBeenCalledTimes(1);
+      initial.next(staffOf(3));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(internals(fixture.componentInstance).view()).toEqual(staffOf(3));
+      expect(internals(fixture.componentInstance).lines()).toHaveLength(3);
+      const previousContent = element.textContent;
+      vi.useFakeTimers();
       const initialReads = getRanking.mock.calls.length;
 
       // Staff hear `progress_changed`, students `ranking_changed`; any other event is not about the ranking.
@@ -525,13 +540,21 @@ describe('RankingPageComponent', () => {
       emit('ranking_changed');
       emit('badges_changed');
       emit('progress_changed');
-      vi.advanceTimersByTime(EVENT_BURST_MS - 1);
+      await vi.advanceTimersByTimeAsync(EVENT_BURST_MS - 1);
       fixture.detectChanges();
       expect(getRanking).toHaveBeenCalledTimes(initialReads);
 
-      vi.advanceTimersByTime(1);
+      await vi.advanceTimersByTimeAsync(1);
       fixture.detectChanges();
+      await fixture.whenStable();
       expect(getRanking).toHaveBeenCalledTimes(initialReads + 1);
+      expect(element.querySelector('.page-loading')).toBeNull();
+      expect(element.textContent).toBe(previousContent);
+      refreshed.error(new RankingLoadError('unavailable'));
+      fixture.detectChanges();
+      expect(element.querySelector('.page-loading')).toBeNull();
+      expect(element.textContent).toBe(previousContent);
+      expect(element.querySelector('generic-empty-state')).toBeNull();
 
       fixture.destroy();
       expect(unsubscribe).toHaveBeenCalled();

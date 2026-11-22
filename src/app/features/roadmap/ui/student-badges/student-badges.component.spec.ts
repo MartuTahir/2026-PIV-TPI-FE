@@ -1,6 +1,6 @@
+import { signal } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
-import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,10 +10,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import type { StudentBadges } from '../../data-access/badges/badges.models';
-import {
-  RecoveryEventsService,
-  type RecoveryStreamEvent,
-} from '../../data-access/recovery/recovery-events.service';
 import { StudentBadgesComponent } from './student-badges.component';
 
 const BADGES: StudentBadges = {
@@ -53,35 +49,14 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     fixture: ComponentFixture<StudentBadgesComponent>;
     el: HTMLElement;
     getStudentBadges: ReturnType<typeof vi.fn>;
-    emitEvent: (type: RecoveryStreamEvent, payload: unknown) => void;
-    unsubscribe: ReturnType<typeof vi.fn>;
   }> {
     const getStudentBadges = vi.fn(answer);
-    let emitEvent: (type: RecoveryStreamEvent, payload: unknown) => void = () => undefined;
-    const unsubscribe = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideSystemSettingsTesting(),
         provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: { getStudentBadges } },
-        {
-          provide: RecoveryEventsService,
-          useValue: {
-            subscribe: vi.fn(
-              (
-                _courseId: string,
-                listener: (type: RecoveryStreamEvent, payload: unknown) => void,
-              ) => {
-                emitEvent = listener;
-                return unsubscribe;
-              },
-            ),
-          },
-        },
-        {
-          provide: AuthService,
-          useValue: { currentUser: signal(userId ? { id: userId } : null) },
-        },
+        { provide: AuthService, useValue: { currentUser: signal(userId ? { id: userId } : null) } },
       ],
     });
     const fixture = TestBed.createComponent(StudentBadgesComponent);
@@ -96,8 +71,6 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
       fixture,
       el: fixture.nativeElement as HTMLElement,
       getStudentBadges,
-      emitEvent,
-      unsubscribe,
     };
   }
 
@@ -106,38 +79,13 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     expect(getStudentBadges).toHaveBeenCalledWith('course-1', 'student-1');
   });
 
-  it('ignores a badge award for another student', async () => {
-    const { fixture, getStudentBadges, emitEvent } = await render();
-    emitEvent('badges_changed', { change: 'awarded', student_id: 'student-2' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(getStudentBadges).toHaveBeenCalledTimes(1);
-  });
-
-  it('reloads when the badge event belongs to the signed-in student', async () => {
-    const { fixture, getStudentBadges, emitEvent } = await render();
-    emitEvent('badges_changed', { change: 'awarded', student_id: 'student-1' });
+  it('reloads when its page increments the refresh trigger', async () => {
+    const { fixture, getStudentBadges } = await render();
+    fixture.componentRef.setInput('refreshTrigger', 1);
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(getStudentBadges).toHaveBeenCalledTimes(2);
-  });
-
-  it('reloads an award from the personal student stream when it has no student id', async () => {
-    const { fixture, getStudentBadges, emitEvent } = await render();
-    emitEvent('badges_changed', { change: 'awarded' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-
-    expect(getStudentBadges).toHaveBeenCalledTimes(2);
-  });
-
-  it('unsubscribes from the course stream when destroyed', async () => {
-    const { fixture, unsubscribe } = await render();
-    fixture.destroy();
-
-    expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
   it('shows the earned ones with why and when, and the pending ones with what earns them', async () => {
@@ -262,7 +210,7 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
   });
 
   it('asks for nothing without a signed-in student', async () => {
-    const { getStudentBadges } = await render(undefined, null);
+    const { getStudentBadges } = await render(() => of(BADGES), null);
     expect(getStudentBadges).not.toHaveBeenCalled();
   });
 

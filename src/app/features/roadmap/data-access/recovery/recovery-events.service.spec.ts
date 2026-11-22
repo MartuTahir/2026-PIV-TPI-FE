@@ -13,6 +13,9 @@ class FakeEventSource {
   readonly listeners = new Map<string, (event: Event) => void>();
   readonly close = vi.fn<() => void>();
   onmessage: ((event: MessageEvent<string>) => void) | null = null;
+  onopen: ((event: Event) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  readyState = 1;
 
   constructor(
     readonly url: string,
@@ -124,5 +127,44 @@ describe('RecoveryEventsService', () => {
     expect(source.close).not.toHaveBeenCalled();
     unsubscribeSecond();
     expect(source.close).toHaveBeenCalledOnce();
+  });
+
+  it('notifies consumers to resync on reconnect and isolates listener failures', () => {
+    const first = vi.fn(() => {
+      throw new Error('broken consumer');
+    });
+    const second = vi.fn();
+    service.subscribe('c-1', first);
+    service.subscribe('c-1', second);
+    const source = FakeEventSource.instances[0];
+    source.onopen?.(new Event('open'));
+    source.onopen?.(new Event('open'));
+    source.emit('ranking_changed', {});
+
+    expect(second).toHaveBeenNthCalledWith(1, 'resync', null);
+    expect(second).toHaveBeenNthCalledWith(2, 'ranking_changed', {});
+  });
+
+  it('reopens a terminally closed source with backoff while consumers remain', () => {
+    vi.useFakeTimers();
+    try {
+      const received: RecoveryStreamEvent[] = [];
+      const unsubscribe = service.subscribe('c-1', type => received.push(type));
+      const source = FakeEventSource.instances[0];
+      source.readyState = 2;
+      source.onerror?.(new Event('error'));
+      expect(received).not.toContain('resync');
+
+      vi.advanceTimersByTime(1000);
+
+      expect(FakeEventSource.instances).toHaveLength(2);
+      FakeEventSource.instances[1].onopen?.(new Event('open'));
+      expect(received).toContain('resync');
+      unsubscribe();
+      vi.advanceTimersByTime(60_000);
+      expect(FakeEventSource.instances).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

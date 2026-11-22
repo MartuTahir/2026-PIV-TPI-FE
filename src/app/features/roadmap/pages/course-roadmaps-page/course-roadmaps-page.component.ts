@@ -297,7 +297,7 @@ export class CourseRoadmapsPageComponent {
       const courseId = this.courseId();
       if (!courseId) return;
       const unsubscribe = this.events.subscribe(courseId, type => {
-        if (type !== 'roadmaps_changed') return;
+        if (type !== 'roadmaps_changed' && type !== 'resync') return;
         this.list.reload();
         this.settings.reload();
       });

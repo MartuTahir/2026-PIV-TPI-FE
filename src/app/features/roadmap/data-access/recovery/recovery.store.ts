@@ -77,6 +77,12 @@ export class RecoveryStore {
 
   /** Aplica un evento SSE: refresca solo lo que cambió. */
   private onEvent(type: RecoveryStreamEvent, _payload: unknown): void {
+    if (type === 'resync') {
+      this.roadmap.reload();
+      this.roadmap.refreshProgress();
+      this.reload();
+      return;
+    }
     switch (type) {
       case 'progress_changed':
         this.roadmap.refreshProgress();

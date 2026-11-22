@@ -1,4 +1,4 @@
-import { InjectionToken, Injectable, inject } from '@angular/core';
+import { ErrorHandler, InjectionToken, Injectable, inject, untracked } from '@angular/core';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
 
@@ -26,7 +26,8 @@ export type RecoveryStreamEvent =
   | 'progress_changed'
   | 'roadmaps_changed'
   | 'badges_changed'
-  | 'ranking_changed';
+  | 'ranking_changed'
+  | 'resync';
 
 const EVENTS: readonly RecoveryStreamEvent[] = [
   'recovery_job_updated',
@@ -40,10 +41,12 @@ const EVENTS: readonly RecoveryStreamEvent[] = [
   'badges_changed',
   'ranking_changed',
 ];
+const EVENT_SOURCE_CLOSED = 2;
 
 /** Shared, credentialed Roadmap SSE connections, one per course and active consumer set. */
 @Injectable({ providedIn: 'root' })
 export class RecoveryEventsService {
+  private readonly errorHandler = inject(ErrorHandler);
   private readonly createEventSource = inject(RECOVERY_EVENT_SOURCE_FACTORY);
   private readonly permissions = inject(PermissionsService);
   private readonly subscribers = new Map<
@@ -51,6 +54,8 @@ export class RecoveryEventsService {
     Set<(type: RecoveryStreamEvent, payload: unknown) => void>
   >();
   private readonly sources = new Map<string, EventSource>();
+  private readonly reconnectTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly reconnectAttempts = new Map<string, number>();
 
   /** Adds a consumer and returns the teardown callback for its course stream subscription. */
   subscribe(
@@ -70,7 +75,7 @@ export class RecoveryEventsService {
   }
 
   private streamForSession(): 'events' | 'students/me/events' {
-    return this.permissions.can('editRoadmap') ? 'events' : 'students/me/events';
+    return untracked(() => (this.permissions.can('editRoadmap') ? 'events' : 'students/me/events'));
   }
 
   private connectionKey(courseCohortId: string, stream: 'events' | 'students/me/events'): string {
@@ -79,10 +84,33 @@ export class RecoveryEventsService {
 
   private open(courseCohortId: string, stream: 'events' | 'students/me/events', key: string): void {
     try {
+      const reconnectTimer = this.reconnectTimers.get(key);
+      if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
+      this.reconnectTimers.delete(key);
       const source = this.createEventSource(
         `/api/roadmap/courses/${encodeURIComponent(courseCohortId)}/${stream}`,
         true,
       );
+      let wasOpen = false;
+      source.onopen = (): void => {
+        if (wasOpen || (this.reconnectAttempts.get(key) ?? 0) > 0) {
+          this.dispatch(key, 'resync', null);
+        }
+        wasOpen = true;
+        this.reconnectAttempts.delete(key);
+      };
+      source.onerror = (): void => {
+        if (source.readyState !== EVENT_SOURCE_CLOSED) return;
+        this.sources.delete(key);
+        if (!this.subscribers.get(key)?.size) return;
+        const attempt = this.reconnectAttempts.get(key) ?? 0;
+        this.reconnectAttempts.set(key, attempt + 1);
+        const delay = Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+        this.reconnectTimers.set(
+          key,
+          setTimeout(() => this.open(courseCohortId, stream, key), delay),
+        );
+      };
       for (const type of EVENTS) {
         source.addEventListener(type, (event: Event) => this.dispatch(key, type, payloadOf(event)));
       }
@@ -91,11 +119,23 @@ export class RecoveryEventsService {
       this.sources.set(key, source);
     } catch {
       this.sources.delete(key);
+      if (this.subscribers.get(key)?.size) {
+        this.reconnectTimers.set(
+          key,
+          setTimeout(() => this.open(courseCohortId, stream, key), 5000),
+        );
+      }
     }
   }
 
   private dispatch(key: string, type: RecoveryStreamEvent, payload: unknown): void {
-    for (const listener of this.subscribers.get(key) ?? []) listener(type, payload);
+    for (const listener of this.subscribers.get(key) ?? []) {
+      try {
+        listener(type, payload);
+      } catch (error: unknown) {
+        this.errorHandler.handleError(error);
+      }
+    }
   }
 
   private unsubscribe(
@@ -106,6 +146,10 @@ export class RecoveryEventsService {
     listeners?.delete(onEvent);
     if (listeners?.size) return;
     this.subscribers.delete(key);
+    const reconnectTimer = this.reconnectTimers.get(key);
+    if (reconnectTimer !== undefined) clearTimeout(reconnectTimer);
+    this.reconnectTimers.delete(key);
+    this.reconnectAttempts.delete(key);
     this.sources.get(key)?.close();
     this.sources.delete(key);
   }

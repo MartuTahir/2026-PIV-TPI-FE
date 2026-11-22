@@ -437,8 +437,11 @@ describe('CohortDashboardPageComponent', () => {
       fixture.detectChanges();
 
       const reload = http.expectOne(req => req.url === timelineUrl('cohort-a'));
+      const progressReload = http.expectOne(req => req.url === progressUrl('cohort-a'));
       expect(http.match(req => req.url === timelineUrl('cohort-a')).length).toBe(0);
+      expect(http.match(req => req.url === progressUrl('cohort-a')).length).toBe(0);
       reload.flush(wireTimeline('cohort-a'));
+      progressReload.flush(wireProgress('cohort-a'));
       fixture.detectChanges();
       fixture.destroy();
 
