@@ -23688,7 +23688,8 @@
       "dragHint": "Arraste uma seção para mudar a ordem dela no curso.",
       "roadmap": "Roadmap",
       "prerequisitesPendingTitle": "A regra ficou pendente",
-      "prerequisitesPendingBody": "A seção foi criada, mas o roadmap ainda não a sincronizou: os pré-requisitos poderão ser aplicados quando ela aparecer no mapa."
+      "prerequisitesPendingBody": "A seção foi criada, mas o roadmap ainda não a sincronizou: os pré-requisitos poderão ser aplicados quando ela aparecer no mapa.",
+      "createdButNotReturned": "A seção foi criada, mas não foi possível voltar ao curso. Confira o conteúdo do curso."
     },
     "sectionCard": {
       "expandSubsection": "Expandir {{ title }}",
