@@ -163,7 +163,7 @@
             </ul>
           }
 
-          @if (totalElements() > pageSizeOptions()[0]) {
+          @if (totalElements() > 0) {
             <generic-pagination
               [page]="page()"
               [pageSize]="pageSize()"

@@ -363,7 +363,7 @@ function statusOf(value: string): ManageCatalogStatus | undefined {
               </div>
             }
 
-            @if (total() > pageSizeOptions()[0]) {
+            @if (total() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination

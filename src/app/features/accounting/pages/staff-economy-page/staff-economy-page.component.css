@@ -90,8 +90,9 @@ app-staff-economy-summary {
   grid-row: 1 / span 2;
 }
 
-/* Under this width the table needs the whole row, and the cards follow it. */
-@media (width <= 61.25rem) {
+/* Under this width the table needs the whole row, and the cards follow it: beside the cards the
+   table column drops under the 640px where the kit pager stacks its parts vertically. */
+@media (width <= 72rem) {
   .head-row,
   .grid {
     grid-template-columns: minmax(0, 1fr);

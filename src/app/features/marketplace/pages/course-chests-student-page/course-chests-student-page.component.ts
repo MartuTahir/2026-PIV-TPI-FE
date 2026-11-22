@@ -174,7 +174,7 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
             (prizeRetried)="retryLoadPrize()"
             (stopped)="onRouletteStopped($event)"
           >
-            @if (totalChests() > pageSizeOptions[0]) {
+            @if (totalChests() > 0) {
               <div class="pagination-wrapper">
                 <generic-pagination
                   [page]="page()"

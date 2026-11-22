@@ -250,7 +250,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
               }
             </ul>
 
-            @if (totalGoals() > pageSizeOptions()[0]) {
+            @if (totalGoals() > 0) {
               <div class="pagination-wrapper">
                 <generic-pagination
                   appAnnouncePagination
