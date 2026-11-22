@@ -1642,7 +1642,6 @@
     },
     "findings": {
       "title": "Findings",
-      "singleCasePassed": "The recorded test case passed",
       "passedScope": "This result covers the tests recorded by the grader; it is neither a teacher review nor an additional grade.",
       "noText": "Observation without a description.",
       "line": "line {{ line }}"
@@ -1656,11 +1655,18 @@
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Performance: score {{ score }} with an average time of {{ averageMs }} ms. Check for loops or repeated calculations that could be avoided.",
       "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the {{ required }} tests that failed with the original code pass now.",
       "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: of the {{ required }} tests that failed with the original code, {{ fixed }} pass.",
-      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) that passed with the original code fail now: check that the fix does not break what already worked.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} tests that passed with the original code fail now: check that the fix does not break what already worked.",
       "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Behavior preserved: {{ passed }} of {{ total }} hidden regression tests pass.",
       "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Behavior not preserved: only {{ passed }} of {{ total }} hidden regression tests pass.",
       "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "Maintainability met the policy (minimum complexity improvement {{ minImprovement }} %).",
       "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "Maintainability did not meet the policy (minimum complexity improvement {{ minImprovement }} %)."
+    },
+    "findingCodesSingular": {
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "The recorded test case passed.",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "One more case did not pass either.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "You fixed the bug: the test that failed with the original code passes now.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "The bug is not fixed yet: the test that failed with the original code still fails.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "One test that passed with the original code fails now: check that the fix does not break what already worked."
     },
     "refactoring": {
       "title": "Refactoring correction",

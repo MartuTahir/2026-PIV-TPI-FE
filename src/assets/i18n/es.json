@@ -1642,7 +1642,6 @@
     },
     "findings": {
       "title": "Hallazgos",
-      "singleCasePassed": "El caso de prueba registrado aprobó",
       "passedScope": "Este resultado corresponde a las pruebas registradas por el corrector; no es una revisión docente ni una nota adicional.",
       "noText": "Observación sin descripción.",
       "line": "línea {{ line }}"
@@ -1656,11 +1655,18 @@
       "PRACTICAL_FEEDBACK_PERFORMANCE": "Rendimiento: puntaje {{ score }} con un tiempo promedio de {{ averageMs }} ms. Revisá si hay bucles o cálculos repetidos que se puedan evitar.",
       "PRACTICAL_FEEDBACK_BUG_FIXED": "Arreglaste el bug: ahora pasan los {{ required }} tests que fallaban con el código original.",
       "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "Todavía no arreglaste el bug: de los {{ required }} tests que fallaban con el código original, pasan {{ fixed }}.",
-      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} test(s) que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "{{ count }} tests que pasaban con el código original ahora fallan: revisá que el arreglo no rompa lo que ya funcionaba.",
       "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_PRESERVED": "Comportamiento preservado: pasan {{ passed }} de {{ total }} tests de regresión ocultos.",
       "PRACTICAL_FEEDBACK_REFACTORING_BEHAVIOR_BROKEN": "Comportamiento no preservado: solo pasan {{ passed }} de {{ total }} tests de regresión ocultos.",
       "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_IMPROVED": "La mantenibilidad cumple la política (mejora mínima de complejidad {{ minImprovement }} %).",
       "PRACTICAL_FEEDBACK_REFACTORING_MAINTAINABILITY_NOT_IMPROVED": "La mantenibilidad no cumple la política (mejora mínima de complejidad {{ minImprovement }} %)."
+    },
+    "findingCodesSingular": {
+      "PRACTICAL_FEEDBACK_ALL_CASES_PASSED": "El caso de prueba registrado aprobó.",
+      "PRACTICAL_FEEDBACK_MORE_CASES_FAILED": "Otro caso tampoco pasó.",
+      "PRACTICAL_FEEDBACK_BUG_FIXED": "Arreglaste el bug: ahora pasa el test que fallaba con el código original.",
+      "PRACTICAL_FEEDBACK_BUG_NOT_FIXED": "Todavía no arreglaste el bug: el test que fallaba con el código original sigue fallando.",
+      "PRACTICAL_FEEDBACK_BUG_FIX_REGRESSIONS": "Un test que pasaba con el código original ahora falla: revisá que el arreglo no rompa lo que ya funcionaba."
     },
     "refactoring": {
       "title": "Corrección de refactoring",
