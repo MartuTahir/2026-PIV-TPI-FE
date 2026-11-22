@@ -40931,7 +40931,7 @@
     },
     "emptyTitle": "No answers to revise",
     "emptyDescription": "This challenge has no graded open or short answers yet.",
-    "noAttemptedVersions": "No version of the quiz has attempts in this course.",
+    "noAttemptedVersions": "This challenge has no attempts in this course yet.",
     "saved": "The revised grade was recorded.",
     "back": "Back to submissions",
     "loadError": "Could not load the answers. Try again.",

@@ -40931,7 +40931,7 @@
     },
     "emptyTitle": "Sin respuestas para rectificar",
     "emptyDescription": "Este desafío todavía no tiene respuestas abiertas o cortas con nota asentada.",
-    "noAttemptedVersions": "Ninguna versión del cuestionario tiene intentos en este curso.",
+    "noAttemptedVersions": "Este desafío todavía no tiene intentos realizados en este curso.",
     "saved": "La nota rectificada quedó asentada.",
     "back": "Volver a las entregas",
     "loadError": "No se pudieron cargar las respuestas. Volvé a intentar.",

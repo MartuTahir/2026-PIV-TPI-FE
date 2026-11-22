@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -16,7 +15,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, fromEvent, of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import {
   BreadcrumbService,
   PageCrumb,
@@ -122,7 +121,6 @@ export class RectifyAnswersPageComponent {
   });
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
@@ -249,16 +247,17 @@ export class RectifyAnswersPageComponent {
   /** Something the answers depend on is still being read: the filters wait, but stay in place. */
   readonly answersLoading = computed(() => this.versions.isLoading() || this.resource.isLoading());
   /**
-   * The answer filters belong to the settled answers of the current quiz. They are on screen while
-   * those load too (disabled, see `answersLoading`), so the row does not change shape when they land;
-   * they go away only when there is no quiz to filter or the read failed.
+   * The answer filters belong to the settled answers of the current quiz. They stay on screen next to
+   * the status one, so the row never changes shape, and are disabled while those answers load, when
+   * the appeals are shown, when there is no quiz to filter or when the read failed.
    */
-  readonly showsAnswerFilters = computed(
+  readonly answerFiltersDisabled = computed(
     () =>
-      this.status() !== 'appealed' &&
-      !this.resource.error() &&
-      !this.versions.error() &&
-      (!!this.contentId() || this.versions.isLoading()),
+      this.answersLoading() ||
+      this.status() === 'appealed' ||
+      !!this.resource.error() ||
+      !!this.versions.error() ||
+      !this.contentId(),
   );
   readonly statusOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },
@@ -418,18 +417,8 @@ export class RectifyAnswersPageComponent {
       this.bulkBatchError.set(null);
       this.bulkRemainingIds.set(null);
     });
-    // No timer: the answers reload when the professor comes back to the tab (the refresh button covers the rest).
-    fromEvent(this.document, 'visibilitychange')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refreshWhenIdle());
-  }
-
-  /** Quiet reload on returning to the tab: skipped while hidden, loading, or the professor is typing a rectification. */
-  private refreshWhenIdle(): void {
-    if (this.document.hidden || !this.contentId() || this.status() === 'appealed') return;
-    if (this.answersLoading() || this.selected() !== null) return;
-    if (this.bulkDrawerOpen() || this.bulkConfirmOpen()) return;
-    this.resource.reload();
+    // No timer and no refresh on returning to the tab: the answers are read when the page opens, so
+    // the professor sees new ones by reloading the page or coming back to it.
   }
 
   reloadContent(): void {
