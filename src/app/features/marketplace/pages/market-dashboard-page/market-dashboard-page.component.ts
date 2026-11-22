@@ -48,6 +48,8 @@ import { ItemArtComponent } from '../../ui/item-art/item-art.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 
 /** How often the clock moves, so a deadline that passes is noticed within seconds. */
 const CLOCK_TICK_MS = 5000;
@@ -516,6 +518,25 @@ export class MarketDashboardPageComponent {
       clearInterval(timer);
       if (rotation !== undefined) clearInterval(rotation);
     });
+
+    // Featured teasers reload silently in the background so upcoming auctions,
+    // goals, chests and storefront offers stay up to date without reloading.
+    pollEvery(
+      () => {
+        this.auctions.reload();
+        this.goals.reload();
+        this.chests.reload();
+        this.storefront.reload();
+      },
+      {
+        intervalMs: MARKET_LIST_POLL_MS,
+        isBusy: () =>
+          this.auctions.isLoading() ||
+          this.goals.isLoading() ||
+          this.chests.isLoading() ||
+          this.storefront.isLoading(),
+      },
+    );
   }
 
   protected resumeFeaturedRotation(event: FocusEvent): void {

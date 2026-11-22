@@ -21,6 +21,7 @@ import { GoalPageResponse } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 import { MarketDashboardPageComponent } from './market-dashboard-page.component';
 
@@ -555,6 +556,49 @@ describe('MarketDashboardPageComponent', () => {
       const [goalCard] = Array.from(element().querySelectorAll('.mini-grid generic-card'));
       expect(goalCard.querySelector('h3')?.textContent?.trim()).toBe('Meta por completarse');
       expect(goalCard.querySelector('generic-progress')).toBeNull();
+    });
+  });
+
+  describe('background refresh', () => {
+    function pollingPage(): ComponentFixture<MarketDashboardPageComponent> {
+      const page = TestBed.createComponent(MarketDashboardPageComponent);
+      page.componentRef.setInput('courseId', 'c-1');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads auctions, goals, chests and storefront on every tick, and skips while any read is running', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      reloadAuctions.mockClear();
+      reloadGoals.mockClear();
+      reloadChests.mockClear();
+      reloadStorefront.mockClear();
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadAuctions).toHaveBeenCalledTimes(1);
+      expect(reloadGoals).toHaveBeenCalledTimes(1);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
+      expect(reloadStorefront).toHaveBeenCalledTimes(1);
+
+      // Busy while any is loading (e.g. auctionsLoading)
+      auctionsLoading.set(true);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadAuctions).toHaveBeenCalledTimes(1);
+      expect(reloadGoals).toHaveBeenCalledTimes(1);
+      expect(reloadChests).toHaveBeenCalledTimes(1);
+      expect(reloadStorefront).toHaveBeenCalledTimes(1);
+
+      auctionsLoading.set(false);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadAuctions).toHaveBeenCalledTimes(2);
+      expect(reloadGoals).toHaveBeenCalledTimes(2);
+      expect(reloadChests).toHaveBeenCalledTimes(2);
+      expect(reloadStorefront).toHaveBeenCalledTimes(2);
     });
   });
 });

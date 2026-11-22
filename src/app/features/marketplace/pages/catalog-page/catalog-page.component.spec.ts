@@ -31,6 +31,7 @@ import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { MarketplaceService, StorefrontQuery } from '../../data-access/marketplace.service';
 import { fakeStorefront } from '../../data-access/catalog-page.testing';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
 import { normalizeCatalogSearch } from '../../data-access/catalog-search';
@@ -1407,6 +1408,39 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
       expect(component.isMaxLivesOffer(OFFER)).toBe(false);
       expect(component.livesRoomOf(OFFER)).toBeNull();
+    });
+  });
+
+  describe('background refresh', () => {
+    function pollingPage(): ComponentFixture<CatalogPageComponent> {
+      const page = TestBed.createComponent(CatalogPageComponent);
+      page.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the catalog and totals on every tick, and skips a tick while a read is running', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      reloadSpy.mockClear();
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadSpy).toHaveBeenCalled();
+      const callsAfterFirstTick = reloadSpy.mock.calls.length;
+
+      // While busy (loading), tick is skipped
+      mockIsLoading.set(true);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadSpy).toHaveBeenCalledTimes(callsAfterFirstTick);
+
+      // Once not loading, next tick reloads again
+      mockIsLoading.set(false);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadSpy.mock.calls.length).toBeGreaterThan(callsAfterFirstTick);
     });
   });
 });
