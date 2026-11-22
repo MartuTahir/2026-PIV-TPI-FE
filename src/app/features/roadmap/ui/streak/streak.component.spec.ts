@@ -67,6 +67,17 @@ describe('StreakComponent', () => {
     expect(flame?.getAttribute('aria-label')).toBe('3 días de racha. Racha máxima: 7 días');
   });
 
+  it('leaves the best streak out, drawn and announced, where the screen turns it off', () => {
+    const fixture = TestBed.createComponent(StreakComponent);
+    fixture.componentRef.setInput('current', 3);
+    fixture.componentRef.setInput('max', 7);
+    fixture.componentRef.setInput('showBest', false);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.streak-max')).toBeNull();
+    expect(flameOf(fixture)?.getAttribute('aria-label')).toBe('3 días de racha');
+  });
+
   it('announces a neutral lost-streak label instead of the kit default when the streak is gone', () => {
     const flame = flameOf(render(0, 5));
 
