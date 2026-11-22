@@ -65,6 +65,9 @@ import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 export const MISSING_VALUE = '—';
 
 /** The values a dimension of the report takes, by dimension: the value the engine groups by and its text. */
+/** Whether the values of the dimensions of a report are known, on their way or failed. */
+export type ReportOptionsState = 'ready' | 'loading' | 'error';
+
 export type ReportDimensionOptions = Partial<
   Record<ReportDimension, readonly GenericSelectOption[]>
 >;
@@ -150,8 +153,17 @@ export class ReportResultsComponent {
   /** Resolved challenge titles by id, when the caller has them. */
   readonly challengeNames = input<ReadonlyMap<string, string>>(new Map());
 
-  /** The values each dimension takes, for its select and for the search. */
+  /**
+   * The values each dimension takes, for its select and for the search. A dimension whose values
+   * are not known yet, or could not be read, is left out: the search never sends it.
+   */
   readonly dimensionOptions = input<ReportDimensionOptions>({});
+
+  /** Whether the values a dimension is missing are still on their way or could not be read. */
+  readonly optionsState = input<ReportOptionsState>('ready');
+
+  /** Asks again for the values that could not be read. */
+  readonly retryOptions = output<void>();
 
   /** The page and the filters to ask for; emitted whenever they change. */
   readonly queryChange = output<ReportResultsQuery>();
@@ -190,6 +202,21 @@ export class ReportResultsComponent {
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
+
+  /**
+   * Why the search leaves some dimension out: its values are on their way, or could not be read.
+   * Null when nothing is typed or every dimension can be searched, so a search that matches nothing
+   * is never mistaken for one that could not be made.
+   */
+  protected readonly searchNotice = computed<'loading' | 'error' | null>(() => {
+    if (this.filters().query.trim() === '' || this.optionsState() === 'ready') {
+      return null;
+    }
+    const options = this.dimensionOptions();
+    return this.response().groupBy.some(dimension => options[dimension] === undefined)
+      ? (this.optionsState() as 'loading' | 'error')
+      : null;
+  });
 
   constructor() {
     effect(() => {
@@ -378,7 +405,9 @@ function includeOf(
 /**
  * The search as the Backoffice reads it: for each dimension, the values whose text holds the
  * search, accents and case aside. A row stays when one dimension matches. A search that matches no
- * value of any dimension still sends the dimensions, empty, so no row stays.
+ * value of any dimension still sends the dimensions, empty, so no row stays. A dimension whose
+ * values are unknown is left out, and with none known nothing is sent: an empty list would keep no
+ * row and read as "no match".
  */
 function searchOf(
   query: string,
@@ -389,12 +418,14 @@ function searchOf(
   if (needle === '') {
     return [];
   }
-  return groupBy.map(dimension => ({
-    dimension,
-    values: (options[dimension] ?? [])
-      .filter(option => normalizeText(option.label).includes(needle))
-      .map(option => String(option.value)),
-  }));
+  return groupBy
+    .filter(dimension => options[dimension] !== undefined)
+    .map(dimension => ({
+      dimension,
+      values: (options[dimension] ?? [])
+        .filter(option => normalizeText(option.label).includes(needle))
+        .map(option => String(option.value)),
+    }));
 }
 
 /** The bounds typed for each metric column that are numbers. */

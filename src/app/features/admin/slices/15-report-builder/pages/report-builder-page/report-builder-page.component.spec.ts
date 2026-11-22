@@ -210,6 +210,8 @@ describe('ReportBuilderPageComponent', () => {
   let settings: WritableSignal<SystemSettings>;
   let requestCourses: ReturnType<typeof vi.fn<(ids: Iterable<string>) => void>>;
   let requestChallenges: ReturnType<typeof vi.fn<(ids: Iterable<string>) => void>>;
+  let catalogState: WritableSignal<string>;
+  let catalogReload: ReturnType<typeof vi.fn>;
 
   async function render(
     isAdmin = true,
@@ -218,6 +220,8 @@ describe('ReportBuilderPageComponent', () => {
   ): Promise<void> {
     service = new ReportBuilderServiceStub();
     requestCourses = vi.fn<(ids: Iterable<string>) => void>();
+    catalogState = signal('ready');
+    catalogReload = vi.fn();
     requestChallenges = vi.fn<(ids: Iterable<string>) => void>();
     settings = signal({ ...DEFAULT_SYSTEM_SETTINGS });
     await TestBed.configureTestingModule({
@@ -230,7 +234,13 @@ describe('ReportBuilderPageComponent', () => {
         { provide: SystemSettingsService, useValue: { settings } },
         {
           provide: AdminCourseCatalogService,
-          useValue: { entries: signal([]), names: signal(new Map()), ensureLoaded: vi.fn() },
+          useValue: {
+            entries: signal([{ id: 'c-1', name: 'Programación I' }]),
+            names: signal(new Map()),
+            ensureLoaded: vi.fn(),
+            state: catalogState,
+            reload: catalogReload,
+          },
         },
         {
           provide: PermissionsService,
@@ -678,6 +688,8 @@ describe('ReportBuilderPageComponent', () => {
   });
 
   describe('page and filters of the table, asked to the Backoffice', () => {
+    const state = (): string =>
+      (component as unknown as { dimensionOptionsState: () => string }).dimensionOptionsState();
     const options = (): Record<string, { value: unknown; label: string }[]> =>
       (
         component as unknown as {
@@ -752,6 +764,50 @@ describe('ReportBuilderPageComponent', () => {
         'RED',
       ]);
       expect(requestChallenges).toHaveBeenCalledWith(new Set(['ch-1']));
+    });
+
+    it('dimensionOptions_beforeTheValuesArrive_leavesTheirDimensionsOutAndSaysTheyLoad', async () => {
+      // GIVEN: the course catalog still loading and the week values not read yet
+      await render(true);
+      catalogState.set('loading');
+      component.onConfigSubmitted({ ...CONFIG, groupBy: ['WEEK', 'COURSE', 'RISK_LEVEL'] });
+      service.dimensionValues.value.set(undefined);
+      fixture.detectChanges();
+
+      // THEN: only the fixed risk levels are known
+      expect(Object.keys(options())).toEqual(['RISK_LEVEL']);
+      expect(state()).toBe('loading');
+
+      // WHEN: both arrive
+      catalogState.set('ready');
+      service.dimensionValues.value.set({ WEEK: ['2026-W01'] });
+      fixture.detectChanges();
+
+      // THEN
+      expect(Object.keys(options()).sort()).toEqual(['COURSE', 'RISK_LEVEL', 'WEEK']);
+      expect(options()['COURSE']?.map(option => option.value)).toEqual(['c-1']);
+      expect(state()).toBe('ready');
+    });
+
+    it('dimensionOptions_whenTheValuesFail_saysSoAndRetriesWhatFailed', async () => {
+      // GIVEN
+      await render(true);
+      component.onConfigSubmitted({ ...CONFIG, groupBy: ['CHALLENGE', 'COURSE'] });
+      service.dimensionValues.error.set(new Error('boom'));
+      catalogState.set('error');
+      fixture.detectChanges();
+
+      // THEN
+      expect(options()['CHALLENGE']).toBeUndefined();
+      expect(options()['COURSE']).toBeUndefined();
+      expect(state()).toBe('error');
+
+      // WHEN
+      (component as unknown as { retryDimensionOptions: () => void }).retryDimensionOptions();
+
+      // THEN
+      expect(service.dimensionValues.reloads).toBe(1);
+      expect(catalogReload).toHaveBeenCalledTimes(1);
     });
 
     it('dimensionOptions_withoutThePreviewPermission_asksNoChallengeTitle', async () => {

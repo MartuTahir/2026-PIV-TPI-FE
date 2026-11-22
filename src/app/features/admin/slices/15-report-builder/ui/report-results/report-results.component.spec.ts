@@ -519,6 +519,59 @@ describe('ReportResultsComponent', () => {
       ]);
     });
 
+    it('search_withADimensionWhoseValuesAreUnknown_leavesItOutAndSaysWhy', async () => {
+      // GIVEN: the weeks are known, the courses are still on their way
+      await render(response({ groupBy: ['WEEK', 'COURSE'] }));
+      fixture.componentRef.setInput('dimensionOptions', {
+        WEEK: [{ value: '2026-W01', label: '2026-W01' }],
+      });
+      fixture.componentRef.setInput('optionsState', 'loading');
+      fixture.detectChanges();
+
+      // WHEN
+      search('2026');
+
+      // THEN: only the weeks are searched, and the page says the rest is loading
+      expect(lastQuery().includeAny).toEqual([{ dimension: 'WEEK', values: ['2026-W01'] }]);
+      expect(text()).toContain('Cargando los valores para buscar');
+    });
+
+    it('search_withNoValueKnown_sendsNoFilterAndOffersARetryWhenTheyFailed', async () => {
+      // GIVEN: the values of the only dimension could not be read
+      await render(courses());
+      fixture.componentRef.setInput('dimensionOptions', {});
+      fixture.componentRef.setInput('optionsState', 'error');
+      fixture.detectChanges();
+      const retried = vi.fn();
+      fixture.componentInstance.retryOptions.subscribe(retried);
+
+      // WHEN
+      search('programacion');
+
+      // THEN: no empty filter that would read as "no match", and a way to try again
+      expect(lastQuery().includeAny).toBeUndefined();
+      expect(text()).toContain('No se pudieron cargar los valores de algunas columnas');
+      const retry = Array.from(host().querySelectorAll('generic-callout generic-button')).find(
+        button => button.textContent?.includes('Reintentar'),
+      );
+      retry?.querySelector('button')?.click();
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it('search_withEveryValueKnown_saysNothingAboutThem', async () => {
+      // GIVEN
+      await render(courses());
+      withCourseOptions();
+      fixture.componentRef.setInput('optionsState', 'error');
+      fixture.detectChanges();
+
+      // WHEN
+      search('programacion');
+
+      // THEN: the only dimension is searchable, so nothing is left out
+      expect(text()).not.toContain('No se pudieron cargar los valores');
+    });
+
     it('search_afterMovingToAnotherPage_startsAgainFromTheFirst', async () => {
       // GIVEN
       await render(page(weeks(20), 45));

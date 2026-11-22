@@ -54,6 +54,7 @@ import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 import { ReportConfigFormComponent } from '../../ui/report-config-form/report-config-form.component';
 import {
   ReportDimensionOptions,
+  ReportOptionsState,
   ReportResultsComponent,
   ReportResultsQuery,
   dimensionCell,
@@ -199,7 +200,8 @@ export class ReportBuilderPageComponent {
   protected readonly dimensionOptions = computed<ReportDimensionOptions>(() => {
     this.i18n.lang();
     const groupBy = this.runRequest()?.config?.groupBy ?? [];
-    const values = this.dimensionValues.hasValue() ? (this.dimensionValues.value() ?? {}) : {};
+    const values = this.dimensionValues.hasValue() ? this.dimensionValues.value() : undefined;
+    const catalogReady = this.catalog.state() === 'ready';
     const names = { courses: this.courses.names(), challenges: this.challenges.names() };
     const optionsOf = (
       dimension: ReportDimension,
@@ -211,15 +213,51 @@ export class ReportBuilderPageComponent {
       if (dimension === 'RISK_LEVEL') {
         options[dimension] = optionsOf(dimension, Object.keys(RISK_LEVEL_LABELS));
       } else if (dimension === 'COURSE') {
-        options[dimension] = this.catalog
-          .entries()
-          .map(entry => ({ value: entry.id, label: entry.name || entry.id }));
-      } else {
+        // Left out until the catalog is in: an empty list would search nothing.
+        if (catalogReady) {
+          options[dimension] = this.catalog
+            .entries()
+            .map(entry => ({ value: entry.id, label: entry.name || entry.id }));
+        }
+      } else if (values !== undefined) {
         options[dimension] = optionsOf(dimension, values[dimension] ?? []);
       }
     }
     return options;
   });
+
+  /** Whether the values the table searches with are known, on their way or failed. */
+  protected readonly dimensionOptionsState = computed<ReportOptionsState>(() => {
+    const groupBy = this.runRequest()?.config?.groupBy ?? [];
+    const needsCourses = groupBy.includes('COURSE');
+    const needsValues = groupBy.some(
+      dimension => dimension === 'WEEK' || dimension === 'CHALLENGE',
+    );
+    const catalogState = this.catalog.state();
+    if (
+      (needsValues && this.dimensionValues.error() !== undefined) ||
+      (needsCourses && catalogState === 'error')
+    ) {
+      return 'error';
+    }
+    if (
+      (needsValues && !this.dimensionValues.hasValue()) ||
+      (needsCourses && catalogState !== 'ready')
+    ) {
+      return 'loading';
+    }
+    return 'ready';
+  });
+
+  /** Asks again for the values of the table that could not be read. */
+  protected retryDimensionOptions(): void {
+    if (this.dimensionValues.error() !== undefined) {
+      this.dimensionValues.reload();
+    }
+    if (this.catalog.state() === 'error') {
+      this.catalog.reload();
+    }
+  }
 
   /**
    * Definition of the report on display: the one the last successful run was made with. Null while

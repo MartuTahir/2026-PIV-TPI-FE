@@ -117,7 +117,9 @@
           [challengeNames]="challenges.names()"
           [runId]="runId()"
           [dimensionOptions]="dimensionOptions()"
+          [optionsState]="dimensionOptionsState()"
           (queryChange)="onResultsQueryChange($event)"
+          (retryOptions)="retryDimensionOptions()"
         >
           <!-- The file is the report on screen, so it is offered right under its heading; an empty
                report has nothing to download. Only an ADMIN asks for files (same rule as the

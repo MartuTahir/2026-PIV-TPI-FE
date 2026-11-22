@@ -14036,7 +14036,11 @@
           "clearSearch": "Limpar busca",
           "moreLabel": "Filtrar por valores das métricas",
           "rangeMin": "{{ metric }}: mínimo",
-          "rangeMax": "{{ metric }}: máximo"
+          "rangeMax": "{{ metric }}: máximo",
+          "searchValues": {
+            "loading": "Carregando os valores para pesquisar: por enquanto a pesquisa não inclui todas as colunas.",
+            "error": "Não foi possível carregar os valores de algumas colunas, então a pesquisa não as inclui."
+          }
         }
       },
       "form": {

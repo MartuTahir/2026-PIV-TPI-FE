@@ -80,6 +80,19 @@
       }
     </app-list-filter-bar>
 
+    <!-- The search leaves out a dimension whose values are unknown: say so, so no one reads it as
+         "no match". -->
+    @if (searchNotice(); as notice) {
+      <generic-callout tone="warning" [live]="false">
+        <p>{{ 'admin.reportBuilder.results.filters.searchValues.' + notice | t }}</p>
+        @if (notice === 'error') {
+          <generic-button variant="ghost" size="sm" (click)="retryOptions.emit()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        }
+      </generic-callout>
+    }
+
     @if (total() === 0) {
       <generic-empty-state
         [title]="'common.states.filtered.title' | t"
