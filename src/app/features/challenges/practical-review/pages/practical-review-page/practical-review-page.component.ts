@@ -108,6 +108,7 @@ import {
   ResolutionMode,
 } from '../../../practical-challenges/data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../../practical-challenges/data-access/practical-challenges.service';
+import { VPCR_ENABLED } from '../../../practical-challenges/data-access/vpcr.flag';
 import { trackingState } from '../../../data-access/submission-tracking.models';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { EvidencePanelService } from '../../../practical-challenges/evidence/evidence-panel.service';
@@ -171,6 +172,7 @@ import {
   SubmissionCodeViewerComponent,
 } from '../../ui/submission-code-viewer/submission-code-viewer.component';
 import { ResultOutcomeComponent } from '../../ui/result-outcome/result-outcome.component';
+import { VpcrTeacherSubmissionComponent } from '../../../practical-challenges/ui/vpcr-teacher-submission/vpcr-teacher-submission.component';
 import { CodeCommentRef } from '../../ui/result-breakdown/result-breakdown.component';
 import { AttemptReviewPackageComponent } from '../../ui/attempt-review-package/attempt-review-package.component';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
@@ -363,6 +365,7 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
     InlineCompletionReviewComponent,
     ReviewBarComponent,
     AttemptReviewPackageComponent,
+    VpcrTeacherSubmissionComponent,
   ],
   templateUrl: './practical-review-page.component.html',
   styleUrl: './practical-review-page.component.css',
@@ -383,6 +386,7 @@ export class PracticalReviewPageComponent {
   private readonly reviewMarks = inject(ReviewMarksService);
   private readonly evidence = inject(EvidencePanelService);
   private readonly students = inject(EvidenceStudentService);
+  private readonly vpcrFlag = inject(VPCR_ENABLED);
   private readonly courses = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regional = inject(RegionalFormatService);
@@ -2452,6 +2456,14 @@ export class PracticalReviewPageComponent {
   // The teacher's Motor history has no challenge title, so the teacher route always reads the
   // challenge, which also names the page.
   readonly codeChallenge = this.service.challenge(() => this.challengeId() ?? undefined);
+  /** Teacher review of a VPCR attempt reads the submitted review instead of a correction. */
+  readonly teacherVpcr = computed(
+    () =>
+      this.vpcrFlag &&
+      this.isTeacher &&
+      this.codeChallenge.hasValue() &&
+      this.codeChallenge.value()?.type === ChallengeType.VirtualPeerCodeReview,
+  );
   /** Student-only: the inline read is owner-authorized, never a teacher fallback. */
   readonly isSqlReview = computed(() => {
     const challenge = this.codeChallenge.hasValue() ? this.codeChallenge.value() : undefined;
