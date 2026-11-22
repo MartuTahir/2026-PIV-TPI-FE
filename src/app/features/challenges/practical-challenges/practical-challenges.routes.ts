@@ -38,7 +38,8 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'attempts/:attemptId',
     // The screen where the attempt is solved. A VPCR attempt opens the review screen here
-    // (isReview branch on PracticalAttemptPageComponent); no separate review route is needed.
+    // (isVirtualPeerReview branch on PracticalAttemptPageComponent); no separate review route
+    // is needed.
     title: () => inject(I18nPort).t('practicalAttempt.routeTitle'),
     component: PracticalAttemptPageComponent,
   },

@@ -1037,12 +1037,7 @@ export class ReviewAuthoringWorkbenchComponent {
       // Only what the author changed is worth a local copy: writing the state as it arrived
       // would offer a "local draft" on the next visit for edits that never happened, and would
       // bring back the draft right after it was discarded.
-      if (
-        !key ||
-        this.checkedDraftKey() !== key ||
-        this.pendingLocalDraft() ||
-        !this.dirty()
-      )
+      if (!key || this.checkedDraftKey() !== key || this.pendingLocalDraft() || !this.dirty())
         return;
 
       const draft = this.currentLocalDraft();
@@ -1163,10 +1158,7 @@ export class ReviewAuthoringWorkbenchComponent {
       index += 1;
       path = `${directory}Example${index}${extension}`;
     }
-    this.files.update(files => [
-      ...files,
-      { path, originalContent: '', modifiedContent: '' },
-    ]);
+    this.files.update(files => [...files, { path, originalContent: '', modifiedContent: '' }]);
     this.touch();
     this.reportFileProblems();
   }
@@ -1228,9 +1220,9 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   protected removeFinding(index: number): void {
-    const removed = this.findings()[index];
+    const removedId = this.findings()[index]?.id;
     this.findings.update(findings => findings.filter((_, i) => i !== index));
-    if (removed && this.anchorFindingId() === removed.id) {
+    if (removedId !== undefined && this.anchorFindingId() === removedId) {
       // The anchor composer must not keep pointing at a finding that is gone.
       this.anchorFindingId.set('');
     }

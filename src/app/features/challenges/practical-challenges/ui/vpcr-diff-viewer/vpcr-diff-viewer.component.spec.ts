@@ -109,7 +109,9 @@ describe('VpcrDiffViewerComponent focus', () => {
   });
 
   const buttons = (): HTMLButtonElement[] =>
-    Array.from(fixture.nativeElement.querySelectorAll('button.line'));
+    Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button.line'),
+    );
 
   it('offers the whole diff as one Tab stop and walks it with the arrow keys', () => {
     expect(buttons()).toHaveLength(3);

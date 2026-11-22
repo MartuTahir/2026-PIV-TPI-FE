@@ -225,9 +225,10 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     call<void>('loadExample');
     fixture.detectChanges();
 
-    const button = (
-      Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[]
-    ).find(element => element.textContent?.includes('Vista previa del diff'));
+    const root = fixture.nativeElement as HTMLElement;
+    const button = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(element =>
+      element.textContent?.includes('Vista previa del diff'),
+    );
     expect(button).toBeDefined();
 
     button?.click();
@@ -235,7 +236,7 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
 
     expect(service.preview).toHaveBeenCalledWith('challenge-1', expect.anything());
     expect(component.hasCurrentPreview()).toBe(true);
-    expect(fixture.nativeElement.querySelector('app-vpcr-diff-viewer')).not.toBeNull();
+    expect(root.querySelector('app-vpcr-diff-viewer')).not.toBeNull();
   });
 
   it('blocks READY without a current preview and a valid finding', () => {
