@@ -42,7 +42,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
 import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
@@ -72,17 +72,12 @@ import { SubmissionTrackingPageComponent } from '../../../pages/submission-track
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
 import {
-  ChallengeAudienceSelection,
-  audienceToSelection,
-} from '../../data-access/challenge-audience.models';
-import {
   CorrectionProgress,
   correctionProgress,
   waitingAnswersByStudent,
 } from '../../data-access/correction-progress.rules';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
-import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 
 /**
  * Why the backend refused a student exception, from the HTTP status: a refused value (400), a role

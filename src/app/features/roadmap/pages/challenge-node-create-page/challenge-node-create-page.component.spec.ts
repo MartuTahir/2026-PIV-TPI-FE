@@ -5378,9 +5378,12 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     reachQuizContent();
     const http = TestBed.inject(HttpTestingController);
     page.audienceSelection.set({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
+    page.step.set('review');
     (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
 
     page.onContentSaved(CREATED.id);
+    // The write is running: the button stays off, so a second click cannot save the content again.
+    expect(page.saving()).toBe(true);
     http
       .expectOne(
         req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
@@ -5389,6 +5392,9 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
 
     expect(page.audienceFailedFor()).toBe(CREATED.id);
     expect(page.errorMessage()).toBe('');
+    expect(page.saving()).toBe(false);
+    // The notice lives in «Contenido»: a save launched from «Revisión» goes back there to show it.
+    expect(page.step()).toBe('content');
 
     page.retryAudience();
     http
@@ -5398,6 +5404,23 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
       .flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
 
     expect(page.audienceFailedFor()).toBeNull();
+  });
+
+  it('warns that the stored audience could not be read, instead of showing «Todos» as if it were true', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+
+    (page as unknown as { loadPersistedAudience(id: string): void }).loadPersistedAudience(
+      CREATED.id,
+    );
+    http
+      .expectOne(
+        req => req.method === 'GET' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(page.audienceReadFailed()).toBe(true);
+    expect(page.audienceReady()).toBe(true);
   });
 
   it('offers the grading mode a grading plan needs beside the retry, only for that refusal', () => {

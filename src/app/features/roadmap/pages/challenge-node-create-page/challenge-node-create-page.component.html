@@ -2052,6 +2052,11 @@
                   </generic-button>
                 </generic-callout>
               }
+              @if (audienceReadFailed()) {
+                <generic-callout tone="warning" [title]="'challengeAudience.readFailedTitle' | t">
+                  <p>{{ 'challengeAudience.readFailedBody' | t }}</p>
+                </generic-callout>
+              }
               @if (!nodeId() || audienceReady()) {
                 <app-challenge-audience-picker
                   [courseCohortId]="cohortId()"

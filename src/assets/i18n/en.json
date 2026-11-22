@@ -8094,7 +8094,9 @@
     "cancel": "Cancel",
     "wizardFailedTitle": "The content was saved, but we could not save who can do it",
     "wizardFailedBody": "Try again to save the audience. You do not need to write the questions again.",
-    "wizardRetry": "Retry audience"
+    "wizardRetry": "Retry audience",
+    "readFailedTitle": "We could not read who can do it",
+    "readFailedBody": "What you see may not be what is saved. If you do not touch the audience, it stays as it is."
   },
   "studentException": {
     "action": "Reopen for this student",
@@ -8721,12 +8723,6 @@
         "step2": "When enabled, each attempt generates and saves its own randomized sequence.",
         "step3": "When disabled, all students see the questions in the exact order you arranged.",
         "staff": "Sets whether question order changes for each student. When on, each attempt gets its own random order; when off, everyone sees the order you arranged."
-      },
-      "quizSplitPoints": {
-        "title": "Distribute points",
-        "step1": "Automatically splits the 100 total points equally among all questions in the quiz.",
-        "step2": "Releases locked scores and rounds each share. If needed, it distributes leftover cents so the scores add up to 100.",
-        "staff": "Splits the 100 points equally among the questions, releases manually set scores, and distributes leftover cents so the scores add up to 100."
       }
     }
   },

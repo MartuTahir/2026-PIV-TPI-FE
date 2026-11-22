@@ -8094,7 +8094,9 @@
     "cancel": "Cancelar",
     "wizardFailedTitle": "O conteúdo foi salvo, mas não conseguimos salvar quem pode fazê-lo",
     "wizardFailedBody": "Tente de novo para salvar a audiência. Não precisa escrever as perguntas outra vez.",
-    "wizardRetry": "Tentar a audiência de novo"
+    "wizardRetry": "Tentar a audiência de novo",
+    "readFailedTitle": "Não conseguimos ler quem pode fazê-lo",
+    "readFailedBody": "O que você vê pode não ser o que está salvo. Se você não mexer na audiência, ela não é alterada."
   },
   "studentException": {
     "action": "Reabrir para este aluno",
@@ -8721,12 +8723,6 @@
         "step2": "Quando ativado, cada tentativa gera e salva uma ordem própria e aleatória.",
         "step3": "Quando desativado, todos os alunos veem as perguntas na mesma ordem em que foram organizadas.",
         "staff": "Define se a ordem das perguntas muda para cada aluno. Ativado, cada tentativa tem sua ordem aleatória; desativado, todos veem a ordem em que você organizou."
-      },
-      "quizSplitPoints": {
-        "title": "Distribuir pontos",
-        "step1": "Divide automaticamente os 100 pontos totais em partes iguais entre as perguntas do questionário.",
-        "step2": "Libera as pontuações fixas e arredonda cada parte. Se necessário, distribui os centavos restantes para somar 100.",
-        "staff": "Distribui os 100 pontos igualmente entre as perguntas, libera as pontuações fixas e distribui os centavos restantes para somar 100."
       }
     }
   },

@@ -1762,6 +1762,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private audienceLoadedFor = '';
   /** The picker starts from the stored audience of a node being edited, so it waits for it. */
   readonly audienceReady = signal(false);
+  /** The stored audience could not be read: the picker shows «Todos» without it being true. */
+  readonly audienceReadFailed = signal(false);
   /** Editing a node: its challenge's stored audience is read once the challenge id is known. */
   private readonly audienceOnEdit = effect(() => {
     const challengeId = this.existingId();
@@ -4480,7 +4482,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   private writeAudience(challengeId: string): void {
     const selection = this.audienceSelection();
-    this.saving.set(false);
+    // Stays busy while the write runs, so a second click cannot save the content again; the
+    // success path is closed by afterContentSaved, only a failure frees the button.
+    this.saving.set(true);
     this.audienceService
       .saveAudience(challengeId, selection, true)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -4490,7 +4494,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           this.audienceFailedFor.set(null);
           this.afterContentSaved();
         },
-        error: () => this.audienceFailedFor.set(challengeId),
+        error: () => {
+          this.audienceFailedFor.set(challengeId);
+          this.saving.set(false);
+          // The notice lives in «Contenido»; a save launched from «Revisión» would show nothing.
+          this.show('content');
+        },
       });
   }
 
@@ -4515,6 +4524,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         },
         error: () => {
           this.audienceLoadedFor = '';
+          this.audienceReadFailed.set(true);
           this.audienceReady.set(true);
         },
       });
@@ -4534,13 +4544,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (!this.awaitingContent) return;
     this.awaitingContent = false;
     // The composer keeps the real reason (its 422, its conflict); the generic text is only the fallback.
-    const reason = this.composer()?.submitError() ?? this.i18n.t('myQuiz.save.genericError');
+    const composerError = this.composer()?.submitError() ?? null;
+    const reason = composerError ?? this.i18n.t('myQuiz.save.genericError');
     // Editing: the node was written already, so the message says what stayed saved and what did not.
     this.fail(
       this.nodeId()
         ? this.i18n.t('challengeNodeCreate.errors.editContentPartial', { reason })
-        : (this.composer()?.submitError() ??
-            this.i18n.t('challengeNodeCreate.errors.contentFailed')),
+        : (composerError ?? this.i18n.t('challengeNodeCreate.errors.contentFailed')),
     );
     this.show('content');
   }

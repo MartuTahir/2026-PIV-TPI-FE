@@ -1,14 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { GenericTooltip } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ResourceInvalidationService } from '../../../../../core/realtime/resource-invalidation.service';
@@ -35,7 +32,6 @@ import { ChallengeAudience } from '../../data-access/challenge-audience.models';
 import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
 import { PendingCorrection, SuggestionStatus } from '../../data-access/manual-correction.models';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
-import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
 
 const attempt = (overrides: Partial<TrackingAttempt> = {}): TrackingAttempt => ({
