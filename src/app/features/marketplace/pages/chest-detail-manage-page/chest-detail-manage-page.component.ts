@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -76,6 +77,7 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
   selector: 'app-chest-detail-manage-page',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     GenericBadge,
     GenericButton,
@@ -98,6 +100,7 @@ const STATUS_TONES: Readonly<Record<ChestStatus, Tone>> = {
   ],
   templateUrl: './chest-detail-manage-page.component.html',
   styleUrl: './chest-detail-manage-page.component.css',
+  host: { '[class.is-embedded]': 'embedded()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestDetailManagePageComponent {
@@ -111,6 +114,19 @@ export class ChestDetailManagePageComponent {
 
   readonly courseId = input.required<string>();
   readonly chestId = input.required<string>();
+  /** Rendered inside the section's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
+  /** Section to return to after the chest is deleted (`chests`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
+
+  /** Where leaving the detail lands: the panel's section, or the chests list. */
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.link(this.courseId(), 'chests');
+  }
 
   // Modals state
   readonly publishModalOpen = signal(false);
@@ -414,7 +430,7 @@ export class ChestDetailManagePageComponent {
         this.actionKind.set(null);
         this.deleteModalOpen.set(false);
         this.toast.show('success', this.i18n.t('marketplace.chests.manage.detail.deletedSuccess'));
-        void this.router.navigate(this.link(this.courseId(), 'chests'));
+        void this.router.navigate(this.returnTarget());
       },
       error: err => {
         this.actionInFlight.set(false);

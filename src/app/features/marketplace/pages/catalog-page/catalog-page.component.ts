@@ -55,7 +55,7 @@ import {
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 
-const VIEW_KEY = 'tpi.view.marketplace.catalog';
+const VIEW_KEY = 'tpi.view.marketplace';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { isLivesCapBlocked, livesCapOf } from '../../data-access/lives-cap';
