@@ -210,6 +210,37 @@ describe('ChestEditManagePageComponent', () => {
     });
   });
 
+  describe('embedded in the side panel', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('returnTo', 'chests');
+      fixture.detectChanges();
+    });
+
+    it('draws no page header and edits in the single layout', () => {
+      expect(host().querySelector('app-page')).toBeNull();
+      expect(host().querySelector('.chest-single')).not.toBeNull();
+      expect(host().classList).toContain('is-embedded');
+    });
+
+    it('goes back to the section list on cancel and after saving', () => {
+      const editor = fixture.debugElement.query(By.directive(ChestEditorComponent))
+        .componentInstance as ChestEditorComponent;
+
+      editor.cancelled.emit();
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'chests']);
+      vi.mocked(router.navigate).mockClear();
+
+      editor.submitted.emit({
+        action: 'saveChanges',
+        request: { name: 'Cofre Modificado', coinPrice: 220, prizes: [] },
+        dirty: true,
+        prizeNames: [],
+      });
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'chests']);
+    });
+  });
+
   describe('unsaved changes (R10)', () => {
     it('asks before leaving with edits and stays on cancel', () => {
       const page = fixture.componentInstance;

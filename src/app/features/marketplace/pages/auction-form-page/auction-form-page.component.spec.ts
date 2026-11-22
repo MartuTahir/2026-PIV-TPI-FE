@@ -403,7 +403,11 @@ describe('AuctionFormPageComponent', () => {
         .filter(({ component }) => component === AuctionFormPageComponent)
         .map(({ route }) => route);
 
-      expect(formRoutes.map(route => route.path)).toEqual(['publish/auction', 'new', 'edit']);
+      expect(formRoutes.map(route => route.path)).toEqual([
+        'publish/auction',
+        'new',
+        ':auctionId/edit',
+      ]);
       for (const route of formRoutes) {
         expect(route.canDeactivate ?? []).toContain(unsavedChangesGuard);
       }
