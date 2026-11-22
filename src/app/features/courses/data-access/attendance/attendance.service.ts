@@ -115,6 +115,34 @@ export class AttendanceService {
       );
   }
 
+  /**
+   * Classes of a cohort on a given day (`YYYY-MM-DD`), as a resource for the screens that show
+   * them. Quiet: the caller shows its own failure.
+   */
+  classesOfDayResource(
+    cohortId: () => string | undefined,
+    date: () => string,
+  ): HttpResourceRef<AttendanceClass[] | undefined> {
+    return this.http.resource<AttendanceClass[]>(
+      () => {
+        const id = cohortId();
+        return id
+          ? {
+              url: `${this.cohortUrl(id)}/classes?date=${encodeURIComponent(date())}&size=100`,
+              context: quiet(),
+            }
+          : undefined;
+      },
+      {
+        parse: (raw: unknown) => {
+          const response = raw as AttendanceClassPageResponse | AttendanceClass[] | null;
+          if (Array.isArray(response)) return response;
+          return response?.content ?? [];
+        },
+      },
+    );
+  }
+
   /** Paginated classes of a cohort, optionally filtered by date (`YYYY-MM-DD`). */
   classes(
     cohortId: string,

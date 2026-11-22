@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { provideRouter } from '@angular/router';
-import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
@@ -23,6 +23,21 @@ class StoreStub {
   readonly hasError = signal(false);
 }
 
+/** Today's classes as the card reads them: none, loaded. */
+function emptyTodayResource(): {
+  value: ReturnType<typeof signal<never[]>>;
+  error: ReturnType<typeof signal<undefined>>;
+  isLoading: ReturnType<typeof signal<boolean>>;
+  reload: () => boolean;
+} {
+  return {
+    value: signal<never[]>([]),
+    error: signal<undefined>(undefined),
+    isLoading: signal(false),
+    reload: () => true,
+  };
+}
+
 describe('AttendanceLayoutPageComponent', () => {
   let fixture: ComponentFixture<AttendanceLayoutPageComponent>;
   let store: StoreStub;
@@ -40,7 +55,7 @@ describe('AttendanceLayoutPageComponent', () => {
         provideRouter([{ path: 'courses/:cohortId/attendance', component: DummyRouteComponent }]),
         {
           provide: AttendanceService,
-          useValue: { classesOfDay: (): Observable<never[]> => of([]) },
+          useValue: { classesOfDayResource: emptyTodayResource },
         },
       ],
     })
@@ -93,20 +108,61 @@ describe('AttendanceLayoutPageComponent', () => {
   });
 });
 
+let classPageCreations = 0;
+
+@Component({ standalone: true, template: 'class page' })
+class CountingClassPageComponent {
+  constructor() {
+    classPageCreations++;
+  }
+}
+
+describe('AttendanceLayoutPageComponent routing', () => {
+  it('creates the page of a class once when it leaves the history for it', async () => {
+    classPageCreations = 0;
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([
+          {
+            path: 'courses/:cohortId/attendance',
+            component: AttendanceLayoutPageComponent,
+            children: [
+              { path: 'history', component: DummyRouteComponent },
+              { path: 'qr/:classId', component: CountingClassPageComponent },
+            ],
+          },
+        ]),
+        { provide: AttendanceService, useValue: { classesOfDayResource: emptyTodayResource } },
+      ],
+    }).overrideComponent(AttendanceLayoutPageComponent, {
+      set: { providers: [{ provide: AttendanceSettingsStore, useValue: new StoreStub() }] },
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/courses/cohort-1/attendance/history');
+    expect(harness.routeNativeElement?.querySelector('app-attendance-today-card')).not.toBeNull();
+
+    await harness.navigateByUrl('/courses/cohort-1/attendance/qr/class-1');
+
+    expect(classPageCreations).toBe(1);
+    expect(harness.routeNativeElement?.querySelector('app-attendance-today-card')).toBeNull();
+  });
+});
+
 describe('attendanceLayoutMode', () => {
   it("shows the views under today's class on the history, the ranking and the root", () => {
-    expect(attendanceLayoutMode('/courses/c1/attendance/history')).toBe('browse');
-    expect(attendanceLayoutMode('/courses/c1/attendance/ranking?page=2')).toBe('browse');
-    expect(attendanceLayoutMode('/courses/c1/attendance')).toBe('browse');
+    expect(attendanceLayoutMode('history')).toBe('browse');
+    expect(attendanceLayoutMode('ranking')).toBe('browse');
+    expect(attendanceLayoutMode(undefined)).toBe('browse');
   });
 
   it('gives a class being taken the whole width', () => {
-    expect(attendanceLayoutMode('/courses/c1/attendance/qr/class-1')).toBe('class');
-    expect(attendanceLayoutMode('/courses/c1/attendance/manual?classId=class-1')).toBe('class');
-    expect(attendanceLayoutMode('/o/tup/courses/c1/attendance/exit/class-1')).toBe('class');
+    expect(attendanceLayoutMode('qr/:classId')).toBe('class');
+    expect(attendanceLayoutMode('manual')).toBe('class');
+    expect(attendanceLayoutMode('exit/:classId')).toBe('class');
   });
 
   it('tells the settings apart', () => {
-    expect(attendanceLayoutMode('/courses/c1/attendance/settings')).toBe('settings');
+    expect(attendanceLayoutMode('settings')).toBe('settings');
   });
 });

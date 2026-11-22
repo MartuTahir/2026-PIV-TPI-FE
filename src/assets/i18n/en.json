@@ -24984,7 +24984,8 @@
         "none": "You have not taken attendance yet. Choose how.",
         "done": "You already took attendance today. If you need another one, choose how.",
         "running": "A class is in progress: {{ method }}.",
-        "resume": "Back to the class"
+        "resume": "Back to the class",
+        "loadError": "We could not check whether there are classes today. You can retry or choose how to take attendance anyway."
       },
       "settingsTitle": "Attendance settings",
       "settingsDescription": "Statuses, QR attendance and absence alerts of this course."

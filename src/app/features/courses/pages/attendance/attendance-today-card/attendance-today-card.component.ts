@@ -1,8 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-
-import { EMPTY, catchError, filter, switchMap } from 'rxjs';
 
 import {
   GenericButton,
@@ -15,6 +12,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceClassDay } from '../../../data-access/attendance/attendance-class-day';
@@ -28,14 +26,6 @@ import {
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
-
-/** Today as `YYYY-MM-DD` in the local calendar of the browser. */
-function todayIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${now.getFullYear()}-${month}-${day}`;
-}
 
 /** i18n key of the name of each way of taking attendance. */
 const METHOD_NAMES: Record<AttendanceMethod, string> = {
@@ -78,7 +68,9 @@ const METHOD_NAMES: Record<AttendanceMethod, string> = {
             <app-help-hint [topic]="help.qrAttendance" />
           </div>
           <p>
-            @if (runningClass(); as running) {
+            @if (today.error()) {
+              {{ 'courses.attendance.today.loadError' | t }}
+            } @else if (runningClass(); as running) {
               {{ 'courses.attendance.today.running' | t: { method: methodName(running) } }}
             } @else if (todayClasses().length > 0) {
               {{ 'courses.attendance.today.done' | t }}
@@ -89,6 +81,11 @@ const METHOD_NAMES: Record<AttendanceMethod, string> = {
         </div>
 
         <div class="actions">
+          @if (today.error()) {
+            <generic-button variant="secondary" size="sm" (click)="today.reload()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          }
           @if (runningClass(); as running) {
             <a
               genericButton
@@ -242,6 +239,7 @@ export class AttendanceTodayCardComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly cohortId = input<string>();
 
@@ -261,29 +259,21 @@ export class AttendanceTodayCardComponent {
 
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
 
+  /** Today in the platform's time zone, the same day the class page calls «hoy». */
+  private readonly todayKey = computed(() => this.regionalFormat.todayKey());
   /** Classes of today, to tell a class still running from a day already taken. */
-  protected readonly todayClasses = signal<AttendanceClass[]>([]);
+  protected readonly today = this.service.classesOfDayResource(
+    () => this.activeCohortId(),
+    () => this.todayKey(),
+  );
+  protected readonly todayClasses = computed(() => this.today.value() ?? []);
   /** The latest class of today that is still open: the card leads back to it. */
   protected readonly runningClass = computed(() =>
     [...this.todayClasses()].reverse().find(item => item.status === 'OPEN'),
   );
   protected readonly todayLabel = computed(
-    () => attendanceClassDay(todayIso(), this.i18n.locale()) ?? todayIso(),
+    () => attendanceClassDay(this.todayKey(), this.i18n.locale()) ?? this.todayKey(),
   );
-
-  constructor() {
-    toObservable(this.activeCohortId)
-      .pipe(
-        filter((id): id is string => !!id),
-        switchMap(id =>
-          // error-toast-exempt: without today's classes the card still offers every way of taking
-          // attendance, and opening one reads them again and tells its own failure.
-          this.service.classesOfDay(id, todayIso()).pipe(catchError(() => EMPTY)),
-        ),
-        takeUntilDestroyed(),
-      )
-      .subscribe(classes => this.todayClasses.set(classes));
-  }
 
   protected methodName(item: AttendanceClass): string {
     const name = this.i18n.t(METHOD_NAMES[item.method]);
@@ -317,7 +307,7 @@ export class AttendanceTodayCardComponent {
     this.isOpening.set(true);
     this.errorMessage.set('');
 
-    this.service.classesOfDay(cohortId, todayIso()).subscribe({
+    this.service.classesOfDay(cohortId, this.todayKey()).subscribe({
       next: allClasses => {
         const classes = allClasses.filter(item => item.method === method);
         if (classes.length > 0) {

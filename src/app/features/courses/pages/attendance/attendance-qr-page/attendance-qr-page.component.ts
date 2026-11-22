@@ -611,6 +611,8 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   protected readonly projecting = signal(false);
   /** Whether this page asked the browser for full screen, so only then it leaves it. */
   private ownsFullscreen = false;
+  /** The page is gone: a late full screen must not be kept. */
+  private destroyed = false;
   /**
    * The code stays fixed for the rest of the class. TODO(attendance-static-qr): start from what the
    * backend saved for the class once it exposes it; today every class starts rotating.
@@ -821,7 +823,20 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
       this.document.addEventListener('fullscreenchange', onChange);
       onCleanup(() => this.document.removeEventListener('fullscreenchange', onChange));
     });
-    inject(DestroyRef).onDestroy(() => this.stopProjecting());
+    inject(DestroyRef).onDestroy(() => {
+      this.destroyed = true;
+      this.stopProjecting();
+    });
+
+    // A fixed code lasts until the class closes, and belongs to one class: another class, or this
+    // one closed, starts with the rotating code again.
+    effect(() => {
+      if (!this.isOpen()) untracked(() => this.staticQr.set(false));
+    });
+    effect(() => {
+      this.classId();
+      untracked(() => this.staticQr.set(false));
+    });
 
     // The saves go one at a time: the server processes them in the order they were made and the
     // answers arrive in that order, so an old answer can never draw over a newer edit.
@@ -1037,7 +1052,15 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
     if (this.document.fullscreenElement || typeof root.requestFullscreen !== 'function') return;
     root
       .requestFullscreen()
-      .then(() => (this.ownsFullscreen = true))
+      .then(() => {
+        // The professor may have left the projector (or the class closed) while the browser was
+        // still entering full screen: then it leaves it at once instead of staying there empty.
+        if (this.projecting() && !this.destroyed) {
+          this.ownsFullscreen = true;
+        } else if (this.document.fullscreenElement) {
+          this.document.exitFullscreen().catch(() => undefined);
+        }
+      })
       .catch(() => undefined);
   }
 

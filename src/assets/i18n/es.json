@@ -24984,7 +24984,8 @@
         "none": "Todavía no tomaste asistencia. Elegí cómo.",
         "done": "Ya tomaste asistencia hoy. Si necesitás otra toma, elegí cómo.",
         "running": "Hay una clase en curso: {{ method }}.",
-        "resume": "Volver a la clase"
+        "resume": "Volver a la clase",
+        "loadError": "No pudimos ver si ya hay clases hoy. Podés reintentar o elegir cómo tomar asistencia igual."
       },
       "settingsTitle": "Configuración de asistencia",
       "settingsDescription": "Estados, toma por QR y alertas por faltas de este curso."

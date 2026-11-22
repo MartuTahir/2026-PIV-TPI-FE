@@ -31,6 +31,8 @@ describe('AttendanceTodayCardComponent', () => {
   let fixture: ComponentFixture<AttendanceTodayCardComponent>;
   let router: Router;
   let existing: AttendanceClass[];
+  let todayError: unknown;
+  const reload = vi.fn();
   const createClass = vi.fn<
     (cohortId: string, request: CreateAttendanceClassRequest) => Observable<AttendanceClass>
   >((_cohortId, request) => of(attendanceClass('new-class', request.method)));
@@ -43,6 +45,8 @@ describe('AttendanceTodayCardComponent', () => {
 
   beforeEach(async () => {
     existing = [];
+    todayError = undefined;
+    reload.mockClear();
     createClass.mockClear();
     await TestBed.configureTestingModule({
       imports: [AttendanceTodayCardComponent],
@@ -55,7 +59,16 @@ describe('AttendanceTodayCardComponent', () => {
         },
         {
           provide: AttendanceService,
-          useValue: { classesOfDay: () => of(existing), createClass },
+          useValue: {
+            classesOfDay: () => of(existing),
+            classesOfDayResource: (): unknown => ({
+              value: signal(existing),
+              error: signal(todayError),
+              isLoading: signal(false),
+              reload,
+            }),
+            createClass,
+          },
         },
       ],
     }).compileComponents();
@@ -247,5 +260,20 @@ describe('AttendanceTodayCardComponent', () => {
       expect(host.textContent).toContain('Ya tomaste asistencia hoy');
       expect(buttonWithText('Código QR')).toBeDefined();
     });
+  });
+
+  it("says when it could not read today's classes and lets the professor retry or go on", () => {
+    todayError = new Error('offline');
+    fixture.destroy();
+    fixture = TestBed.createComponent(AttendanceTodayCardComponent);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No pudimos ver si ya hay clases hoy',
+    );
+    buttonWithText('Reintentar').click();
+    expect(reload).toHaveBeenCalled();
+    expect(buttonWithText('Código QR')).toBeDefined();
   });
 });

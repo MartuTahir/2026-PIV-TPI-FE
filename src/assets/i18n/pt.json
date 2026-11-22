@@ -24988,7 +24988,8 @@
         "none": "Você ainda não registrou a presença. Escolha como.",
         "done": "Você já registrou a presença hoje. Se precisar de outro registro, escolha como.",
         "running": "Há uma aula em andamento: {{ method }}.",
-        "resume": "Voltar para a aula"
+        "resume": "Voltar para a aula",
+        "loadError": "Não conseguimos verificar se já há aulas hoje. Você pode tentar de novo ou escolher como registrar a presença mesmo assim."
       },
       "settingsTitle": "Configuração de presença",
       "settingsDescription": "Status, presença por QR e alertas de faltas deste curso."

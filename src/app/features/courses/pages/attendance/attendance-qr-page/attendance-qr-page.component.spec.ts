@@ -15,6 +15,7 @@ import {
   AttendanceLive,
   AttendanceNetworkZone,
   AttendanceStatus,
+  ATTENDANCE_LIVE_POLL_SECONDS,
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
@@ -709,6 +710,62 @@ describe('AttendanceQrPageComponent', () => {
     expect(buttonWith('Volver al QR que cambia')).toBeDefined();
     clickButton('Volver al QR que cambia');
     expect(buttonWith('Dejar QR fijo')).toBeDefined();
+  });
+
+  it('goes back to the rotating code once the class closes', async () => {
+    create();
+    await advance(0);
+    clickButton('Proyectar QR');
+    clickButton('Dejar QR fijo');
+    clickButton('Dejar fijo');
+    expect(text()).toContain('QR fijo');
+
+    liveCall.mockReturnValue(of(live({ classStatus: 'CLOSED' })));
+    await advance(ATTENDANCE_LIVE_POLL_SECONDS * 1000);
+    liveCall.mockReturnValue(of(live({ classStatus: 'OPEN' })));
+    await advance(ATTENDANCE_LIVE_POLL_SECONDS * 1000);
+
+    expect(text()).not.toContain('QR fijo');
+  });
+
+  it('leaves the browser full screen when the projector closed before it was granted', async () => {
+    let grant: () => void = () => undefined;
+    const root = document.documentElement;
+    const exitFullscreen = vi.fn(() => Promise.resolve());
+    let fullscreenElement: Element | null = null;
+    Object.defineProperty(root, 'requestFullscreen', {
+      configurable: true,
+      value: (): Promise<void> =>
+        new Promise<void>(resolve => {
+          grant = (): void => {
+            fullscreenElement = root;
+            resolve();
+          };
+        }),
+    });
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      get: () => fullscreenElement,
+    });
+    Object.defineProperty(document, 'exitFullscreen', {
+      configurable: true,
+      value: exitFullscreen,
+    });
+    try {
+      create();
+      await advance(0);
+      clickButton('Proyectar QR');
+      clickButton('Salir de pantalla completa');
+
+      grant();
+      await advance(0);
+
+      expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (root as unknown as Record<string, unknown>)['requestFullscreen'];
+      delete (document as unknown as Record<string, unknown>)['fullscreenElement'];
+      delete (document as unknown as Record<string, unknown>)['exitFullscreen'];
+    }
   });
 
   function projector(): Element | null {
