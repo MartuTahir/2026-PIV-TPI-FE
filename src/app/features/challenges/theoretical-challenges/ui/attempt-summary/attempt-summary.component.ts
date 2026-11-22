@@ -151,7 +151,7 @@ const BLANK = ' ';
                 {{ 'attemptResult.attempt.earned.label' | t }}
               </span>
               <span class="earned-item earned-xp" [class.is-empty]="!earnedXp()">
-                <generic-item-icon kind="xp" [size]="22" aria-hidden="true" />
+                <generic-item-icon kind="xp" [size]="28" aria-hidden="true" />
                 @if (earnedXp(); as xp) {
                   <strong class="earned-value">{{ xp }}</strong>
                 } @else if (step.xp === 0) {
@@ -161,7 +161,7 @@ const BLANK = ' ';
                 }
               </span>
               <span class="earned-item earned-coins" [class.is-empty]="!earnedCoins()">
-                <generic-item-icon kind="coin" [size]="22" aria-hidden="true" />
+                <generic-item-icon kind="coin" [size]="28" aria-hidden="true" />
                 @if (earnedCoins(); as amount) {
                   <strong class="earned-value">{{ amount }}</strong>
                   <span class="earned-unit">
@@ -175,7 +175,7 @@ const BLANK = ' ';
               </span>
               @if (lives(); as life) {
                 <span class="earned-item earned-lives">
-                  <generic-item-icon kind="heart" [size]="22" aria-hidden="true" />
+                  <generic-item-icon kind="heart" [size]="28" aria-hidden="true" />
                   <strong class="earned-value">{{ life.value }}</strong>
                   <span class="earned-unit">{{ life.hint | t }}</span>
                 </span>
@@ -200,7 +200,7 @@ const BLANK = ' ';
                           [kind]="item.art.kind"
                           [tier]="item.art.tier"
                           [variant]="item.art.variant ?? 'default'"
-                          [size]="22"
+                          [size]="26"
                           aria-hidden="true"
                         />
                         {{ item.name }}
@@ -210,7 +210,7 @@ const BLANK = ' ';
                 } @else {
                   <span class="earned-item is-empty">
                     @if (itemsNote() === 'attemptResult.attempt.earned.noItems') {
-                      <generic-icon name="inbox" [size]="18" aria-hidden="true" />
+                      <generic-icon name="inbox" [size]="24" aria-hidden="true" />
                     }
                     {{ itemsNote() | t }}
                   </span>
@@ -344,8 +344,8 @@ const BLANK = ' ';
         grid-template-columns: repeat(3, minmax(0, 1fr));
         align-items: center;
         justify-content: space-between;
-        gap: var(--space-3) var(--space-5);
-        padding: var(--space-3) var(--space-4);
+        gap: var(--space-4) var(--space-5);
+        padding: var(--space-4) var(--space-5);
         background: var(--tpi-bg);
         border: 1px solid var(--tpi-border);
         border-radius: var(--radius-card);
@@ -357,7 +357,7 @@ const BLANK = ' ';
 
       .summary-earned-label {
         color: var(--tpi-text-secondary);
-        font-size: var(--fs-small);
+        font-size: var(--fs-ui);
         font-weight: 600;
         letter-spacing: 0.04em;
         text-transform: uppercase;
@@ -366,11 +366,13 @@ const BLANK = ' ';
       .earned-item {
         display: inline-flex;
         align-items: center;
-        gap: var(--space-2);
-        font-size: var(--fs-lead);
+        gap: var(--space-3);
+        min-width: 0;
+        font-size: var(--fs-h2);
       }
 
       .earned-value {
+        white-space: nowrap;
         font-family: var(--font-mono);
         font-variant-numeric: tabular-nums;
       }
@@ -389,6 +391,8 @@ const BLANK = ' ';
 
       .earned-unit {
         color: var(--tpi-text-secondary);
+        font-size: var(--fs-lead);
+        overflow-wrap: break-word;
       }
 
       /* A zero or a value that does not apply stays in the row, dimmed, so the row keeps its shape. */
@@ -433,7 +437,8 @@ const BLANK = ' ';
         display: inline-flex;
         align-items: center;
         gap: var(--space-2);
-        padding: var(--space-1) var(--space-3);
+        padding: var(--space-2) var(--space-4);
+        font-size: var(--fs-lead);
         background: var(--tpi-surface);
         border: 1px solid var(--tpi-border);
         border-radius: var(--radius-card);
@@ -454,21 +459,52 @@ const BLANK = ' ';
         grid-column: 3;
       }
 
-      @media (width <= 48rem) {
+      /* Around 1024px the figures no longer fit one row: they wrap, the label on a line of its own. */
+      @media (width <= 64rem) {
         .summary-earned,
         .summary-earned.has-lives {
           display: flex;
           flex-wrap: wrap;
+          gap: var(--space-3) var(--space-5);
+        }
+
+        .summary-earned > .summary-earned-label {
+          flex: 1 1 100%;
         }
 
         .summary-earned.has-items .earned-items {
           display: flex;
           flex: 1 1 100%;
+          flex-wrap: wrap;
         }
 
         .earned-chips {
           display: flex;
           flex-wrap: wrap;
+          margin-block-start: 0;
+        }
+      }
+
+      /* Under 768px the rewards stack, one per line. */
+      @media (width <= 48rem) {
+        .summary-earned,
+        .summary-earned.has-lives {
+          flex-direction: column;
+          flex-wrap: nowrap;
+          align-items: stretch;
+        }
+
+        .summary-earned > .summary-earned-label {
+          flex: none;
+        }
+
+        .summary-earned.has-items .earned-items {
+          flex: none;
+        }
+
+        .earned-item {
+          flex-wrap: wrap;
+          font-size: var(--fs-lead);
         }
       }
 
@@ -521,6 +557,22 @@ const BLANK = ' ';
 
       .actions:empty {
         display: none;
+      }
+
+      /* Under 768px the buttons stack and take the whole width. */
+      @media (width <= 48rem) {
+        .actions {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .actions ::ng-deep generic-button {
+          display: block;
+        }
+
+        .actions ::ng-deep button.tpi-btn {
+          width: 100%;
+        }
       }
     `,
   ],

@@ -1165,6 +1165,28 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-2) var(--space-4);
+        margin-inline-start: auto;
+      }
+
+      /* Under 768px the title and the challenge stack, and the attempt navigation takes its own line. */
+      @media (width <= 48rem) {
+        .head-id {
+          flex-basis: 0;
+          flex-grow: 1;
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .head-meta {
+          flex: 1 1 100%;
+          justify-content: flex-end;
+          margin-inline-start: 0;
+        }
+      }
+
+      .head-subtitle generic-subtitle {
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
 
       .title-row {
