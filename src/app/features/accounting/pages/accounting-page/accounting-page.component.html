@@ -25,7 +25,7 @@
               {{ (isInventory() ? 'accounting.page.inventory' : 'accounting.page.wallet') | t }}
             }
           </generic-title>
-          @if (isInventory() && course(); as loaded) {
+          @if (course(); as loaded) {
             <span class="course-name" [class.unseen]="isMovements()">{{ loaded.courseName }}</span>
           }
         </div>
@@ -91,13 +91,13 @@
           [saving]="savingEquipment()"
           [saveError]="equipmentError()"
           [preferredRow]="preferredRow()"
-          [ledgerEntries]="itemLedger()"
-          [ledgerLoading]="itemMovements.isLoading()"
+          [ledgerEntries]="inventoryItemMovements()"
+          [ledgerLoading]="listLoading()"
           [ledgerError]="!!itemMovements.error()"
           [(ledgerOpen)]="ledgerOpen"
           [returnTo]="returnUrl()"
           (selectionChange)="saveEquipment($event)"
-          (ledgerRetry)="itemMovements.reload()"
+          (ledgerRetry)="reloadItemLedger()"
         />
       } @else if (isMovements()) {
         <app-wallet-movements

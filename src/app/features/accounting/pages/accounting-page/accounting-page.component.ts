@@ -792,6 +792,7 @@ export class AccountingPageComponent {
         ),
         (key, params) => this.label(key, params),
         this.chestOrders(),
+        this.aiCreditOrders(),
       ),
       'items',
       '',
@@ -989,6 +990,11 @@ export class AccountingPageComponent {
         ...(resource === 'all' ? {} : { resource }),
       },
     });
+  }
+
+  protected reloadItemLedger(): void {
+    this.itemMovements.reload();
+    this.reloadMovements();
   }
 
   protected reloadMovements(): void {

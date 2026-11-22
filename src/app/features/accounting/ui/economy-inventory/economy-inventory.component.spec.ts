@@ -15,7 +15,7 @@ import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { BackendEquipSelectionItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import type { AccountingItem, CourseAccounting } from '../../data-access/accounting.models';
 import { unitIds, type BagRow } from '../../data-access/equip-layout';
-import type { ItemLedgerEntry } from '../../data-access/item-ledger';
+import type { WalletMovement } from '../../data-access/accounting-movements';
 import { EconomyInventoryComponent } from './economy-inventory.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -23,17 +23,29 @@ import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibili
 import type { MascotKind } from '../../../../core/mascot/mascot.models';
 
 /** One movement of the items, so the panel has something to open the full list for. */
-const LEDGER_ENTRY: ItemLedgerEntry = {
+const LEDGER_ENTRY: WalletMovement = {
   id: 'm-1',
-  kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
-  purchase: true,
-  itemName: 'Escudo',
-  art: { kind: 'shield', tier: 2 },
+  resource: 'items',
   amount: 1,
-  unit: 'unit',
+  title: 'Escudo',
+  auction: false,
+  reversal: false,
+  correction: false,
+  reversed: false,
   orderId: 'o-1',
-  usesLeft: 2,
-  maxUses: 2,
+  item: {
+    id: 'm-1',
+    kindKey: 'accounting.itemLedger.kinds.ACQUIRED',
+    purchase: true,
+    itemName: 'Escudo',
+    art: { kind: 'shield', tier: 2 },
+    amount: 1,
+    unit: 'unit',
+    orderId: 'o-1',
+    usesLeft: 2,
+    maxUses: 2,
+    occurredAt: new Date('2026-10-27T10:15:00Z'),
+  },
   occurredAt: new Date('2026-10-27T10:15:00Z'),
 };
 

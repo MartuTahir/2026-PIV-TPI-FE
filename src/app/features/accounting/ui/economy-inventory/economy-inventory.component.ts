@@ -78,7 +78,7 @@ import {
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { tileScope } from '../../data-access/item-art';
-import type { ItemLedgerEntry } from '../../data-access/item-ledger';
+import type { WalletMovement } from '../../data-access/accounting-movements';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { InventoryFiltersComponent } from '../inventory-filters/inventory-filters.component';
 import type { FilterMenu } from '../inventory-filters/inventory-filters.component';
@@ -194,7 +194,7 @@ export class EconomyInventoryComponent {
   readonly preferredRow = input<BagRow | null>(null);
 
   /** Item movements of the ledger beside the list; the map menu does not show it. */
-  readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
+  readonly ledgerEntries = input<readonly WalletMovement[]>([]);
   readonly ledgerLoading = input(false);
   readonly ledgerError = input(false);
   /** The drawer with the item movements is open; the page header opens it. */

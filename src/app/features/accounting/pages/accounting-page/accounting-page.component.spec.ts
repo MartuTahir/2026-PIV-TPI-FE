@@ -937,6 +937,18 @@ describe('AccountingPageComponent', () => {
         expect(title(host)).toBe('Mochila');
       });
 
+      it('shows the course name beside the title in the wallet', async () => {
+        const [course] = COURSES_FIXTURE;
+        const { host } = await open('/accounting');
+        expect(host.querySelector('.course-name')?.textContent?.trim()).toBe(course.courseName);
+      });
+
+      it('shows the course name beside the title in the inventory', async () => {
+        const [course] = COURSES_FIXTURE;
+        const { host } = await open('/accounting/inventory');
+        expect(host.querySelector('.course-name')?.textContent?.trim()).toBe(course.courseName);
+      });
+
       it('gives the card the course, the coins and the reserved ones', async () => {
         const { host } = await open('/accounting');
         const hero = host.querySelector('app-student-wallet-hero')!;
