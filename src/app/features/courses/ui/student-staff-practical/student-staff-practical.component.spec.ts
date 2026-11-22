@@ -237,4 +237,16 @@ describe('StudentStaffPracticalComponent', () => {
     expect(clean(root)).toContain('No pudimos cargar esta sección');
     expect(retries).toBe(1);
   });
+
+  it('says the reader may not see it and offers no retry', () => {
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => (retries += 1));
+    const root = render('forbidden', null);
+
+    // A 403 is a permission answer, not a failure: it says so and asks for no retry.
+    expect(root.querySelector('app-error-state')).not.toBeNull();
+    expect(clean(root)).toContain('No tenés acceso a esta sección');
+    expect(root.querySelector('app-error-state button')).toBeNull();
+    expect(retries).toBe(0);
+  });
 });
