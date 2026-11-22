@@ -12164,7 +12164,6 @@
     },
     "attempt": {
       "resultTabs": {
-        "reward": "Recompensa",
         "review": "Revisão"
       },
       "monitoring": {
@@ -12301,7 +12300,6 @@
         "noAnswersText": "A tentativa foi encerrada sem qualquer resposta, portanto não há nada para corrigir.",
         "expiredTitle": "O prazo de correção venceu",
         "expiredText": "O prazo de correção terminou e a tentativa foi encerrada sem nota.",
-        "viewAnswers": "Ver minhas respostas",
         "viewSummary": "Ver resumo",
         "closedTitle": "A tentativa foi encerrada",
         "closedText": "O tempo acabou e esse desafio fecha sem entrega no vencimento, portanto não há nota.",
@@ -32918,18 +32916,9 @@
       }
     },
     "result": "Resultado",
-    "yourGrade": "Sua nota:",
-    "correctOne": "{{ correct }} de {{ total }} pergunta correta ({{ percent }}%)",
-    "correctMany": "{{ correct }} de {{ total }} perguntas corretas ({{ percent }}%)",
     "gradeOutOf": "/ {{ scale }}",
-    "verdict": {
-      "passed": "Aprovado",
-      "failed": "Reprovado"
-    },
     "attempt": {
       "title": "Sua tentativa",
-      "number": "Nº da tentativa: {{ number }}",
-      "deliveredAt": "Data de entrega: {{ date }}",
       "kpi": {
         "time": "Tempo",
         "attempt": "Tentativa",
@@ -32954,7 +32943,6 @@
         "noCoins": "Sem moedas",
         "noItems": "Nenhum item consumido"
       },
-      "duration": "Tempo:",
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
         "hm": "{{ hours }} h {{ minutes }} min",

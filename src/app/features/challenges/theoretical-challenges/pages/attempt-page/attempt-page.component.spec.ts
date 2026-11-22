@@ -50,7 +50,6 @@ import {
   BreadcrumbService,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
-import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
@@ -144,7 +143,8 @@ describe('AttemptPageComponent', () => {
     result: vi.fn(),
     saveDraft: vi.fn(),
     submit: vi.fn(),
-    challengeTitle: vi.fn(),
+    challengeAttempts: vi.fn(),
+    challengeProgress: vi.fn(),
     awaitEngineClosure: vi.fn(),
     review: vi.fn(),
   };
@@ -186,7 +186,8 @@ describe('AttemptPageComponent', () => {
     vi.stubGlobal('Image', DecodingImage);
     Object.values(service).forEach(mock => mock.mockReset());
     service.view.mockReturnValue(of(view));
-    service.challengeTitle.mockReturnValue(of(null));
+    service.challengeAttempts.mockReturnValue(of(null));
+    service.challengeProgress.mockReturnValue(of(null));
     service.result.mockReturnValue(of(open));
     // The keys of the arcade review: not revealed unless a spec says so.
     service.review.mockReturnValue(of({ answersRevealed: false, questions: [] }));
@@ -751,6 +752,12 @@ describe('AttemptPageComponent', () => {
       beforeAll(() => (arcadeEnabled = false));
       afterAll(() => (arcadeEnabled = true));
 
+      /** The arrow of the header, named by where it leads. */
+      const backArrow = (): HTMLElement =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+          '[data-testid="review-back"]',
+        )!;
+
       it('returns to the roadmap that opened it, keeping the selected roadmap', () => {
         const returnUrl = '/roadmap/play/c1/s1?roadmap=map-2';
         TestBed.overrideProvider(ActivatedRoute, {
@@ -762,11 +769,9 @@ describe('AttemptPageComponent', () => {
 
         render(false);
 
-        const page = fixture.debugElement.query(By.directive(PageComponent))
-          .componentInstance as PageComponent;
-        const router = TestBed.inject(Router);
-        expect(router.serializeUrl(page.backLink() as UrlTree)).toBe(returnUrl);
-        expect(page.backLabel()).toBe('theoretical.attempt.header.backToRoadmap');
+        const back = backArrow();
+        expect(back.getAttribute('href')).toBe(returnUrl);
+        expect(back.getAttribute('aria-label')).toBe('theoretical.attempt.header.backToRoadmap');
       });
 
       it('keeps the attempts list as the fallback when the origin is unknown', () => {
@@ -776,12 +781,129 @@ describe('AttemptPageComponent', () => {
 
         render(false);
 
-        const page = fixture.debugElement.query(By.directive(PageComponent))
-          .componentInstance as PageComponent;
-        expect(page.backLink()).toBe('/attempts');
-        expect(page.backQueryParams()).toBeNull();
-        expect(page.backLabel()).toBe('theoretical.attempt.review.backToAttempts');
+        const back = backArrow();
+        expect(back.getAttribute('href')).toBe('/attempts');
+        expect(back.getAttribute('aria-label')).toBe('theoretical.attempt.review.backToAttempts');
       });
+    });
+  });
+
+  describe('the header of a closed attempt', () => {
+    beforeAll(() => (arcadeEnabled = false));
+    afterAll(() => (arcadeEnabled = true));
+
+    const closed = (): void => {
+      service.result.mockReturnValue(of({ ...open, status: 'GRADED', submitted: true, grade: 80 }));
+    };
+
+    const challenge = (
+      attempts: { attemptId: string; attemptNumber: number | null }[],
+    ): object => ({
+      title: 'Herencia en Java',
+      challengeId: 'ch-1',
+      courseId: 'co-1',
+      attempts,
+    });
+
+    it('names the page like the practical review: the title with its help and the challenge beside it', () => {
+      closed();
+      service.challengeAttempts.mockReturnValue(of(challenge([])));
+
+      render(false);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.head .title-row generic-title')?.textContent).toContain(
+        'practicalReview.title',
+      );
+      expect(host.querySelector('.head .title-row app-help-hint')).not.toBeNull();
+      expect(host.querySelector('.head .head-subtitle')?.textContent).toContain('Herencia en Java');
+      expect(host.querySelector('.head-meta generic-badge')).toBeNull();
+    });
+
+    it('numbers the attempt and links to the one before and the one after', () => {
+      closed();
+      service.challengeAttempts.mockReturnValue(
+        of(
+          challenge([
+            { attemptId: 'prev', attemptNumber: 1 },
+            { attemptId: ATTEMPT, attemptNumber: 2 },
+            { attemptId: 'next', attemptNumber: 3 },
+          ]),
+        ),
+      );
+
+      render(false);
+
+      const host = fixture.nativeElement as HTMLElement;
+      const arrows = host.querySelectorAll('.attempt-navigation a');
+      expect(host.querySelector('.attempt-pill')?.textContent).toContain(
+        'practicalReview.header.attempt',
+      );
+      expect(arrows.length).toBe(2);
+      expect(arrows[0].getAttribute('aria-disabled')).toBeNull();
+      expect(arrows[1].getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('leaves the arrow of the first attempt inert on the way back', () => {
+      closed();
+      service.challengeAttempts.mockReturnValue(
+        of(
+          challenge([
+            { attemptId: ATTEMPT, attemptNumber: 1 },
+            { attemptId: 'next', attemptNumber: 2 },
+          ]),
+        ),
+      );
+
+      render(false);
+
+      const arrows = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.attempt-navigation a',
+      );
+      expect(arrows[0].getAttribute('aria-disabled')).toBe('true');
+      expect(arrows[1].getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('shows only the pill when Motor numbers the attempt and the engine lists no others', () => {
+      closed();
+      TestBed.inject(AttemptSettlementService).settle = vi.fn(() =>
+        of({
+          kind: 'nothing',
+          verdict: 'failed',
+          facts: { attemptNumber: 2, submittedAt: null, durationSeconds: 10, courseId: null },
+          lifeOutcome: 'unknown',
+          livesNow: 3,
+          maxLives: 3,
+          legacyFallback: true,
+        }),
+      ) as never;
+
+      render(false);
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('.attempt-pill')).not.toBeNull();
+      expect(host.querySelectorAll('.attempt-navigation a').length).toBe(0);
+    });
+
+    it('shows no pill at all when the attempt number is unknown', () => {
+      closed();
+
+      render(false);
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.attempt-navigation'),
+      ).toBeNull();
+    });
+
+    it('asks the progress of the course for the attempts that are left', () => {
+      closed();
+      service.challengeAttempts.mockReturnValue(of(challenge([])));
+      service.challengeProgress.mockReturnValue(of({ attemptsUsed: 1, attemptsLeft: 2 }));
+
+      const page = render(false);
+
+      expect(service.challengeProgress).toHaveBeenCalledWith('co-1', 'ch-1');
+      expect(page.challengeProgress()).toEqual({ attemptsUsed: 1, attemptsLeft: 2 });
     });
   });
 
@@ -922,7 +1044,7 @@ describe('AttemptPageComponent', () => {
     const root = fixture.nativeElement as HTMLElement;
     // The grade card is the summary's: the result only keeps the notice of the attempt's state.
     expect(root.querySelector('app-attempt-summary generic-card')).not.toBeNull();
-    expect(root.textContent).toContain('theoretical.attempt.result.viewAnswers');
+    expect(root.textContent).toContain('practicalReview.tabs.openTechnical');
   });
 
   describe('reopening a delivered attempt: the rewards are read again', () => {
@@ -1191,9 +1313,7 @@ describe('AttemptPageComponent', () => {
         expect(feedback().summary).not.toHaveBeenCalled();
         expect(feedback().settledSummary).not.toHaveBeenCalled();
         expect(pageHost().querySelector('app-attempt-item-recap')).toBeNull();
-        expect(
-          pageHost().querySelectorAll('app-attempt-summary app-attempt-reward li.item').length,
-        ).toBe(1);
+        expect(pageHost().querySelectorAll('app-attempt-summary li.earned-chip').length).toBe(1);
       });
 
       it('does not leave the items column loading when the student moves to another attempt', () => {
@@ -1267,10 +1387,12 @@ describe('AttemptPageComponent', () => {
         render();
         fixture.detectChanges();
 
-        // The page translates the attemptResult texts (spanishSubset), so the text is the Spanish one.
-        expect(pageHost().querySelector('app-attempt-reward li.item .hint')?.textContent).toContain(
-          'Se usó en este intento.',
-        );
+        // The item is listed, but the shield is not credited with a life that was never at stake:
+        // the lives line says only that none were lost.
+        expect(pageHost().querySelectorAll('app-attempt-summary li.earned-chip').length).toBe(1);
+        const lives = pageHost().querySelector('app-attempt-summary .earned-lives')?.textContent;
+        expect(lives).toContain('attemptRewards.lifeKept');
+        expect(lives).not.toContain('shielded');
       });
 
       it('derives the fresh-submission recap from the shared breakdown without calling NodeFeedback', () => {
@@ -1322,7 +1444,7 @@ describe('AttemptPageComponent', () => {
         expect(pageHost().querySelector('app-attempt-item-recap')).not.toBeNull();
         fixture.componentInstance.openSummary();
         fixture.detectChanges();
-        expect(pageHost().querySelectorAll('app-attempt-summary li.item').length).toBe(1);
+        expect(pageHost().querySelectorAll('app-attempt-summary li.earned-chip').length).toBe(1);
       });
 
       it('says the items are unknown, not "none", when their summary fails', () => {
@@ -1336,7 +1458,8 @@ describe('AttemptPageComponent', () => {
         render();
         fixture.detectChanges();
 
-        const column = pageHost().querySelector('app-attempt-reward .items-col')?.textContent ?? '';
+        const column =
+          pageHost().querySelector('app-attempt-summary .earned-items')?.textContent ?? '';
         expect(column).toContain('No pudimos leer los ítems usados.');
         expect(column).not.toContain('No se consumieron ítems en este intento.');
       });
@@ -1765,9 +1888,8 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
-    expect(pageText()).toContain('Nota del intento: 100,00 / 100');
-    // The summary tells how many questions were right; the question by question detail is in the review page.
-    expect(pageText()).toContain('1 de 1 pregunta correcta');
+    expect(pageText()).toContain('Nota del intento 100,00 / 100');
+    // The question by question detail is in the review page, not in the summary.
     expect((fixture.nativeElement as HTMLElement).querySelector('.result-row')).toBeNull();
 
     // Entregado: ya no se guarda nada.
@@ -2608,7 +2730,7 @@ describe('AttemptPageComponent', () => {
 
       const host = fixture.nativeElement as HTMLElement;
       expect(host.querySelector('generic-tabs')).toBeNull();
-      expect(host.textContent).not.toContain('theoretical.attempt.result.viewAnswers');
+      expect(host.textContent).not.toContain('practicalReview.tabs.openTechnical');
       expect(host.querySelector('.practice-result-note')?.textContent).toContain(
         'theoretical.attempt.practice.resultNote',
       );
@@ -2632,9 +2754,10 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(ANIMATION_MS);
       fixture.detectChanges();
 
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).toContain('theoretical.attempt.practice.backHome');
-      expect(host.textContent).not.toContain('theoretical.attempt.review.backToAttempts');
+      const back = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="review-back"]',
+      );
+      expect(back?.getAttribute('aria-label')).toBe('theoretical.attempt.practice.backHome');
     });
 
     describe('Enter', () => {
@@ -2758,8 +2881,8 @@ describe('AttemptPageComponent', () => {
       fixture.detectChanges();
 
       const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).toContain('theoretical.attempt.practice.backCourse');
-      expect(host.textContent).not.toContain('theoretical.attempt.practice.backHome');
+      const back = host.querySelector('[data-testid="review-back"]');
+      expect(back?.getAttribute('aria-label')).toBe('theoretical.attempt.practice.backCourse');
       // `?courseId=` would offer the roadmap's world on a real attempt; the practice has none.
       expect(host.textContent).not.toContain('theoretical.attempt.header.backToRoadmap');
     });
@@ -3124,7 +3247,7 @@ describe('AttemptPageComponent', () => {
     render();
     fixture.detectChanges();
 
-    expect(pageText()).toContain('Nota del intento: 8,76 / 10');
+    expect(pageText()).toContain('Nota del intento 8,76 / 10');
   });
 
   describe('the classic view: one question at a time (HU74)', () => {
@@ -3737,7 +3860,7 @@ describe('AttemptPageComponent', () => {
 
         // The summary comes with the grade, with no click in between.
         expect(page.delivery()).toBe('idle');
-        expect(host().querySelector('.attempt-detail generic-card .grade')).not.toBeNull();
+        expect(host().querySelector('.attempt-detail generic-card .summary-kpis')).not.toBeNull();
         expect(host().querySelector('.result-row')).toBeNull();
       });
 
@@ -3750,7 +3873,7 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('.attempt-detail generic-card')).not.toBeNull();
         expect(pageText()).not.toContain('theoretical.attempt.result.showDetail');
         expect(pageText()).toContain('Nota del intento');
-        expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
+        expect(button('practicalReview.tabs.openTechnical')).toBeDefined();
       });
 
       describe('the tabs of a graded result', () => {
@@ -3766,7 +3889,7 @@ describe('AttemptPageComponent', () => {
           const root = delivered(graded(100));
 
           const tabs = root.querySelector('generic-tabs');
-          expect(tabs?.textContent).toContain('theoretical.attempt.resultTabs.reward');
+          expect(tabs?.textContent).toContain('practicalReview.tabs.summary.title');
           expect(tabs?.textContent).toContain('theoretical.attempt.resultTabs.review');
           expect(
             root.querySelector('#theory-result-panel-reward app-attempt-summary'),
@@ -3781,7 +3904,7 @@ describe('AttemptPageComponent', () => {
           const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
           const root = delivered(graded(100));
 
-          button('theoretical.attempt.result.viewAnswers')?.querySelector('button')?.click();
+          button('practicalReview.tabs.openTechnical')?.querySelector('button')?.click();
           fixture.detectChanges();
 
           expect(navigate).not.toHaveBeenCalled();
@@ -3796,7 +3919,7 @@ describe('AttemptPageComponent', () => {
             set: { template: '<p class="review-stub">review</p>', imports: [] },
           });
           const root = delivered(graded(100));
-          button('theoretical.attempt.result.viewAnswers')?.querySelector('button')?.click();
+          button('practicalReview.tabs.openTechnical')?.querySelector('button')?.click();
           fixture.detectChanges();
           const review = root.querySelector('app-attempt-review-page');
 
@@ -3840,7 +3963,7 @@ describe('AttemptPageComponent', () => {
 
           delivered({ ...graded(100), items: [] });
 
-          expect(button('theoretical.attempt.result.viewAnswers')).toBeUndefined();
+          expect(button('practicalReview.tabs.openTechnical')).toBeUndefined();
         });
 
         it('keeps the summary of before, with no tabs, while the attempt waits for its correction', () => {
@@ -4446,13 +4569,15 @@ describe('AttemptPageComponent', () => {
     });
 
     it("titles the page with the challenge's real title, and keeps the generic one without it", () => {
-      service.challengeTitle.mockReturnValue(of('Herencia en Java'));
+      service.challengeAttempts.mockReturnValue(
+        of({ title: 'Herencia en Java', challengeId: 'ch-1', courseId: 'co-1', attempts: [] }),
+      );
       const page = render();
-      expect(service.challengeTitle).toHaveBeenCalledWith(ATTEMPT);
+      expect(service.challengeAttempts).toHaveBeenCalledWith(ATTEMPT);
       expect(page.title()).toBe('Herencia en Java');
       expect(host().querySelector('.titles')?.textContent).toContain('Herencia en Java');
 
-      service.challengeTitle.mockReturnValue(of(null));
+      service.challengeAttempts.mockReturnValue(of(null));
       expect(render().title()).not.toBe('Herencia en Java');
     });
 
