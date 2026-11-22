@@ -141,26 +141,53 @@ function gradedVitestFiles(
 }
 
 /**
- * Appends the suite that grades the frontend's private Vitest files to a grading file. It shows the student only its
- * score, like the sample's Java suites and the backend seed: with the default `tests` visibility the student would read
- * the name of each frontend test, which tells where the bug is.
+ * Appends the suites that grade the frontend's private Vitest files to a grading file: one suite per file, because the
+ * test cards edit a suite that selects a single file and give up on the whole grading file otherwise. A single file
+ * keeps the `frontend` suite the backend seed writes; several share its points, the remainder going to the first.
+ * They show the student the score and not the test names, which would hint at the bug.
  */
 function withFrontendSuite(grading: string, vitestFiles: readonly string[]): string {
   const rescaled = rescaleSuitePoints(grading, TOTAL_POINTS - FRONTEND_POINTS);
   const base = rescaled.endsWith('\n') ? rescaled : `${rescaled}\n`;
-  return [
-    base,
-    '  - id: frontend',
-    '    name: "Frontend tests"',
-    `    points: ${FRONTEND_POINTS}`,
+  const share = Math.floor(FRONTEND_POINTS / vitestFiles.length);
+  const ids = frontendSuiteIds(vitestFiles);
+  const suites = vitestFiles.flatMap((file, index) => [
+    `  - id: ${ids[index]}`,
+    vitestFiles.length === 1
+      ? '    name: "Frontend tests"'
+      : `    name: "Frontend tests: ${fileName(file)}"`,
+    `    points: ${index === 0 ? FRONTEND_POINTS - share * (vitestFiles.length - 1) : share}`,
     '    visibility: score',
     '    scoring: proportional',
     '    select:',
     '      classes:',
-    ...vitestFiles.map(file => `        - ${file}`),
-    '',
-  ].join('\n');
+    `        - ${file}`,
+  ]);
+  return [base, ...suites, ''].join('\n');
 }
+
+/**
+ * The ids of the frontend suites: `frontend` for a single file, `frontend-<file name without .test.*>` for several,
+ * made unique and kept to the characters a suite id accepts.
+ */
+function frontendSuiteIds(vitestFiles: readonly string[]): string[] {
+  if (vitestFiles.length === 1) return ['frontend'];
+  const used = new Set<string>();
+  return vitestFiles.map(file => {
+    const stem = fileName(file)
+      .replace(VITEST_FILE, '')
+      .replace(/[^A-Za-z0-9._-]+/g, '-')
+      .replace(/^[^A-Za-z0-9]+|-+$/g, '');
+    const base = stem === '' ? 'frontend' : `frontend-${stem}`;
+    let id = base;
+    for (let n = 2; used.has(id); n++) id = `${base}-${n}`;
+    used.add(id);
+    return id;
+  });
+}
+
+/** The last segment of a path. */
+const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 
 /**
  * Scales the points of the suites of a grading file so they add up to `target`, in integer points: each suite gets its
