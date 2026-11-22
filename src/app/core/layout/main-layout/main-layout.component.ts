@@ -14,7 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Params, Router, RouterLink, RouterOutlet } from '@angular/router';
 
-import { filter, fromEvent, skip } from 'rxjs';
+import { filter, fromEvent } from 'rxjs';
 
 import {
   GenericAppShell,
@@ -854,14 +854,23 @@ export class MainLayoutComponent {
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe(() => this.isScrolled.set(scroller.scrollTop > 8));
     });
-    // After each in-app navigation, start keyboard and screen reader users at the new content.
+    // After each in-app navigation to another page, start keyboard and screen reader users at the
+    // new content. A change of the query string alone (a filter or a search box that keeps its state
+    // in the URL) stays on the same page, so it must not pull the focus away from the field being
+    // typed in.
+    let focusedPath: string | null = null;
     this.router.events
       .pipe(
-        filter(event => event instanceof NavigationEnd),
-        skip(1),
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
         takeUntilDestroyed(),
       )
-      .subscribe(() => this.main().nativeElement.focus({ preventScroll: true }));
+      .subscribe(event => {
+        const path = event.urlAfterRedirects.split(/[?#]/, 1)[0];
+        const previous = focusedPath;
+        focusedPath = path;
+        if (previous === null || previous === path) return;
+        this.main().nativeElement.focus({ preventScroll: true });
+      });
   }
 
   /** Moves focus to the page content so the next Tab starts there, not in the rail. */

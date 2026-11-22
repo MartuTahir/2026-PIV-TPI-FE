@@ -173,6 +173,29 @@ describe('MainLayoutComponent', () => {
     expect(document.activeElement).toBe(main());
   });
 
+  it('keeps the focus where it is when only the query string changes', async () => {
+    create();
+    const field = document.createElement('input');
+    host.appendChild(field);
+
+    await router.navigateByUrl('/one');
+    await router.navigateByUrl('/two');
+    fixture.detectChanges();
+    field.focus();
+    expect(document.activeElement).toBe(field);
+
+    // A search box or a filter that keeps its state in the URL stays on the same page.
+    await router.navigateByUrl('/two?q=sub');
+    await router.navigateByUrl('/two?q=subast');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(field);
+
+    // Another page still starts at the main content.
+    await router.navigateByUrl('/dashboard?q=subast');
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(main());
+  });
+
   it('builds the navigation of the primary role of the user', () => {
     create('PROFESSOR');
 
