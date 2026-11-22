@@ -59,8 +59,8 @@ export class CopilotSkillsTaskComponent {
   readonly inlineMarkdown = signal('');
   /** A translation key with the reason the inline skill cannot be sent; null when it can. */
   readonly inlineError = signal<string | null>(null);
-  /** The name sent and not yet confirmed: the form empties when the draft has it. */
-  private readonly sentName = signal<string | null>(null);
+  /** The skill sent and not yet confirmed: the form empties when the draft has it, unless it changed. */
+  private readonly sent = signal<{ name: string; markdown: string } | null>(null);
 
   readonly nameMax = SKILL_NAME_MAX;
   readonly markdownMax = SKILL_MARKDOWN_MAX;
@@ -87,15 +87,21 @@ export class CopilotSkillsTaskComponent {
     });
     // The inline form empties when the server accepted the skill (it shows up in the list).
     effect(() => {
-      const name = this.sentName();
+      const sent = this.sent();
       if (
-        name !== null &&
-        this.view().selected.some(row => row.kind === 'inline' && row.id === name)
+        sent !== null &&
+        this.view().selected.some(row => row.kind === 'inline' && row.id === sent.name)
       ) {
         untracked(() => {
-          this.inlineName.set('');
-          this.inlineMarkdown.set('');
-          this.sentName.set(null);
+          // Text typed after sending belongs to another skill: keep it.
+          if (
+            this.inlineName().trim() === sent.name &&
+            this.inlineMarkdown().trim() === sent.markdown
+          ) {
+            this.inlineName.set('');
+            this.inlineMarkdown.set('');
+          }
+          this.sent.set(null);
         });
       }
     });
@@ -130,7 +136,7 @@ export class CopilotSkillsTaskComponent {
     }
     if (this.overTotal()) return this.inlineError.set('calibrationCopilot.edit.skillsTotalTooLong');
     this.inlineError.set(null);
-    this.sentName.set(name);
+    this.sent.set({ name, markdown });
     this.itemEvent.emit({ type: 'skillAttach', name, markdown });
   }
 

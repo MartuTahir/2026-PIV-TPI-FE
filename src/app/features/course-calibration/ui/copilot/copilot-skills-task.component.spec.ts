@@ -176,6 +176,25 @@ describe('CopilotSkillsTaskComponent', () => {
       expect(component.inlineMarkdown()).toBe('');
     });
 
+    it('keeps what was typed after sending when the draft confirms the skill', () => {
+      const fixture = setUp(BASE);
+      const component = fixture.componentInstance;
+      component.setName('Mía');
+      component.setMarkdown('# Pauta');
+      component.attach();
+      component.setName('Otra');
+      component.setMarkdown('# Otra pauta');
+
+      fixture.componentRef.setInput('view', {
+        ...BASE,
+        selected: [{ kind: 'inline', id: 'Mía', name: 'Mía', key: null, chars: 7, problem: null }],
+        inlineChars: 7,
+      });
+      fixture.detectChanges();
+      expect(component.inlineName()).toBe('Otra');
+      expect(component.inlineMarkdown()).toBe('# Otra pauta');
+    });
+
     it('does not send an empty name, an empty text or a text over 4000 characters', () => {
       const fixture = setUp(BASE);
       const component = fixture.componentInstance;
