@@ -1110,11 +1110,12 @@ export function registerProfessorMarketDemo(app, { requireSession, courses }) {
         confirmedAmount: 0,
         progressPercent: 0,
         contributorsCount: 0,
+        // An external benefit replaces whatever reward the copied goal had: no item rides along.
         ...(body.external_benefit
           ? {
               benefitType: 'EXTERNAL',
+              rewardItem: undefined,
               externalBenefit: {
-                ...market.goals[2].externalBenefit,
                 title: body.external_benefit.title ?? body.title ?? 'Nueva meta',
                 icon: body.external_benefit.icon ?? null,
               },
