@@ -45418,9 +45418,15 @@
         "draftNotice": "Al continuar se crea el borrador y se abre en su editor. Cuando guardes el contenido y termines la creación, el desafío se publica según la visibilidad elegida para este curso.",
         "buildInEditor": "Armar en el editor"
       },
-      "bugFixingTutor": {
-        "title": "El tutor agéntico resuelve el bug si se lo piden",
-        "body": "En un desafío de corrección de errores, el tutor agéntico arregla el bug apenas el alumno se lo pide. Recomendamos el tutor socrático o el asistido, que lo guían sin resolverlo. Podés cambiarlo acá, sin volver a «Reglas».",
+      "agenticTutor": {
+        "bugFixing": {
+          "title": "El tutor agéntico resuelve el bug si se lo piden",
+          "body": "En un desafío de corrección de errores, el tutor agéntico arregla el bug apenas el alumno se lo pide. Recomendamos el tutor socrático o el asistido, que lo guían sin resolverlo. Podés cambiarlo acá, sin volver a «Reglas»."
+        },
+        "refactoring": {
+          "title": "El tutor agéntico refactoriza el código si se lo piden",
+          "body": "En un desafío de refactorización, el tutor agéntico reescribe el código apenas el alumno se lo pide. Recomendamos el tutor socrático o el asistido, que lo guían sin resolverlo. Podés cambiarlo acá, sin volver a «Reglas»."
+        },
         "useSocratic": "Usar tutor socrático",
         "useAssisted": "Usar asistido",
         "keepAgent": "Mantener agéntico",

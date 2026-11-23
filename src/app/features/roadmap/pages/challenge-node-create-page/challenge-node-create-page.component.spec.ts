@@ -2171,7 +2171,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.step()).toBe('content');
   }
 
-  describe('the tutor of a bug-fixing challenge', () => {
+  describe('the agentic tutor of a bug-fixing or refactoring challenge', () => {
     const BUG_FIXING = 'BUG_FIXING';
 
     /** Reaches «Contenido» with the AI on and the given tutor chosen in «Reglas». */
@@ -2184,20 +2184,20 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('warns when bug fixing is picked with the agentic tutor, and only then', () => {
       reachContentWithTutor('AGENT');
-      expect(page.bugFixingAgentWarning()).toBe(false);
+      expect(page.agenticTutorWarning()).toBeNull();
 
       page.chooseModality(BUG_FIXING);
-      expect(page.bugFixingAgentWarning()).toBe(true);
+      expect(page.agenticTutorWarning()).toBe('BUG_FIXING');
 
       page.form.settings.update(settings => ({ ...settings, tutorMode: 'SOCRATIC_TUTOR' }));
-      expect(page.bugFixingAgentWarning()).toBe(false);
+      expect(page.agenticTutorWarning()).toBeNull();
 
       page.form.settings.update(settings => ({
         ...settings,
         tutorMode: 'AGENT',
         llmAllowed: false,
       }));
-      expect(page.bugFixingAgentWarning()).toBe(false);
+      expect(page.agenticTutorWarning()).toBeNull();
     });
 
     it.each([
@@ -2209,13 +2209,13 @@ describe('ChallengeNodeCreatePageComponent', () => {
         reachContentWithTutor('AGENT');
         page.chooseModality(BUG_FIXING);
 
-        page.useTutorForBugFixing(tutorMode);
+        page.useRecommendedTutor(tutorMode);
 
         expect(page.form.settings().tutorMode).toBe(tutorMode);
         expect(page.form.settings().llmAllowed).toBe(true);
         expect(page.step()).toBe('content');
         expect(page.form.practicalType()).toBe(BUG_FIXING);
-        expect(page.bugFixingAgentWarning()).toBe(false);
+        expect(page.agenticTutorWarning()).toBeNull();
         expect(success).toHaveBeenCalledTimes(1);
         expect(success.mock.calls[0][0]).toContain(name);
       },
@@ -2224,7 +2224,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     it('shows the tutor picked in the warning when the teacher goes back to «Reglas»', () => {
       reachContentWithTutor('AGENT');
       page.chooseModality(BUG_FIXING);
-      page.useTutorForBugFixing('ASSISTED');
+      page.useRecommendedTutor('ASSISTED');
 
       page.back();
       page.back();
@@ -2237,18 +2237,57 @@ describe('ChallengeNodeCreatePageComponent', () => {
       reachContentWithTutor('AGENT');
       page.chooseModality(BUG_FIXING);
 
-      page.keepAgentForBugFixing();
+      page.keepAgenticTutor();
 
       expect(page.form.settings().tutorMode).toBe('AGENT');
-      expect(page.bugFixingAgentWarning()).toBe(false);
+      expect(page.agenticTutorWarning()).toBeNull();
       expect(success).not.toHaveBeenCalled();
 
       page.chooseModality(BUG_FIXING);
-      expect(page.bugFixingAgentWarning()).toBe(false);
+      expect(page.agenticTutorWarning()).toBeNull();
 
       page.chooseModality('ALGORITHMS_WITH_AUTOMATIC_TESTS');
       page.chooseModality(BUG_FIXING);
-      expect(page.bugFixingAgentWarning()).toBe(true);
+      expect(page.agenticTutorWarning()).toBe('BUG_FIXING');
+    });
+
+    it('warns a refactoring challenge too, worded for refactoring', () => {
+      reachContentWithTutor('AGENT');
+
+      page.chooseModality('REFACTORING');
+
+      expect(page.agenticTutorWarning()).toBe('REFACTORING');
+      expect(page.agenticTutorTexts()).toEqual({
+        title: 'El tutor agéntico refactoriza el código si se lo piden',
+        body: expect.stringContaining('En un desafío de refactorización') as string,
+      });
+      expect(page.agenticTutorPending()).toBe(true);
+
+      page.useRecommendedTutor('SOCRATIC_TUTOR');
+
+      expect(page.form.settings().tutorMode).toBe('SOCRATIC_TUTOR');
+      expect(page.agenticTutorWarning()).toBeNull();
+      expect(page.agenticTutorPending()).toBe(false);
+    });
+
+    it('words the warning of a bug-fixing challenge for bug fixing', () => {
+      reachContentWithTutor('AGENT');
+
+      page.chooseModality(BUG_FIXING);
+
+      expect(page.agenticTutorTexts()?.title).toBe(
+        'El tutor agéntico resuelve el bug si se lo piden',
+      );
+    });
+
+    it('keeps the agentic tutor of a bug-fixing challenge out of a refactoring one', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+      page.keepAgenticTutor();
+
+      page.chooseModality('REFACTORING');
+
+      expect(page.agenticTutorWarning()).toBe('REFACTORING');
     });
   });
 
@@ -6029,7 +6068,7 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
   });
 });
 
-describe('ChallengeNodeCreatePageComponent — the tutor warning of a bug-fixing challenge', () => {
+describe('ChallengeNodeCreatePageComponent — the agentic tutor warning of bug fixing and refactoring', () => {
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const byTestId = (id: string): HTMLElement | null =>
     host().querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -6050,30 +6089,30 @@ describe('ChallengeNodeCreatePageComponent — the tutor warning of a bug-fixing
   });
 
   it('shows the warning under the modality with its three choices once bug fixing is picked', () => {
-    expect(byTestId('bug-fixing-tutor-warning')).toBeNull();
+    expect(byTestId('agentic-tutor-warning')).toBeNull();
 
     page.chooseModality('BUG_FIXING');
     fixture.detectChanges();
 
-    const callout = byTestId('bug-fixing-tutor-warning');
+    const callout = byTestId('agentic-tutor-warning');
     // The kit components are unknown elements here: the title is the bound property.
     expect(callout?.title).toBe('El tutor agéntico resuelve el bug si se lo piden');
     expect(callout?.textContent).toContain('Recomendamos el tutor socrático o el asistido');
-    expect(byTestId('bug-fixing-tutor-socratic')?.textContent?.trim()).toBe('Usar tutor socrático');
-    expect(byTestId('bug-fixing-tutor-assisted')?.textContent?.trim()).toBe('Usar asistido');
-    expect(byTestId('bug-fixing-tutor-keep')?.textContent?.trim()).toBe('Mantener agéntico');
+    expect(byTestId('agentic-tutor-socratic')?.textContent?.trim()).toBe('Usar tutor socrático');
+    expect(byTestId('agentic-tutor-assisted')?.textContent?.trim()).toBe('Usar asistido');
+    expect(byTestId('agentic-tutor-keep')?.textContent?.trim()).toBe('Mantener agéntico');
   });
 
   it('changes the tutor from its button and hides the warning without leaving «Contenido»', () => {
     page.chooseModality('BUG_FIXING');
     fixture.detectChanges();
 
-    byTestId('bug-fixing-tutor-assisted')?.dispatchEvent(new MouseEvent('click'));
+    byTestId('agentic-tutor-assisted')?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
 
     expect(page.form.settings().tutorMode).toBe('ASSISTED');
     expect(page.step()).toBe('content');
-    expect(byTestId('bug-fixing-tutor-warning')).toBeNull();
+    expect(byTestId('agentic-tutor-warning')).toBeNull();
     expect(success).toHaveBeenCalledWith(
       'Listo: el tutor de IA ahora es «Asistido». Lo podés cambiar en «Reglas».',
     );
@@ -6083,7 +6122,7 @@ describe('ChallengeNodeCreatePageComponent — the tutor warning of a bug-fixing
     page.chooseModality('BUG_FIXING');
     fixture.detectChanges();
 
-    const callout = byTestId('bug-fixing-tutor-warning');
+    const callout = byTestId('agentic-tutor-warning');
     expect(callout?.closest('.cn-practical-row > .field')).not.toBeNull();
     expect(callout?.classList).toContain('cn-tutor-warning');
     expect(callout?.querySelectorAll('.cn-tutor-actions generic-button').length).toBe(3);
@@ -6097,7 +6136,7 @@ describe('ChallengeNodeCreatePageComponent — the tutor warning of a bug-fixing
 
     expect(next()?.textContent?.trim()).toBe('Armar en el editor');
     expect(next()?.disabled).toBe(true);
-    expect(byTestId('bug-fixing-tutor-pending-hint')?.textContent?.trim()).toBe(
+    expect(byTestId('agentic-tutor-pending-hint')?.textContent?.trim()).toBe(
       'Para armarlo en el editor, primero elegí qué tutor de IA usar en la advertencia de la modalidad.',
     );
 
@@ -6106,24 +6145,37 @@ describe('ChallengeNodeCreatePageComponent — the tutor warning of a bug-fixing
     await settle();
     expect(page.generating()).toBe(false);
 
-    byTestId('bug-fixing-tutor-keep')?.dispatchEvent(new MouseEvent('click'));
+    byTestId('agentic-tutor-keep')?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
 
     expect(page.form.settings().tutorMode).toBe('AGENT');
-    expect(byTestId('bug-fixing-tutor-pending-hint')).toBeNull();
-    expect(page.bugFixingTutorPending()).toBe(false);
+    expect(byTestId('agentic-tutor-pending-hint')).toBeNull();
+    expect(page.agenticTutorPending()).toBe(false);
   });
 
   it('frees «Armar en el editor» once a recommended tutor is picked', () => {
     page.chooseModality('BUG_FIXING');
     fixture.detectChanges();
-    expect(page.bugFixingTutorPending()).toBe(true);
+    expect(page.agenticTutorPending()).toBe(true);
 
-    byTestId('bug-fixing-tutor-socratic')?.dispatchEvent(new MouseEvent('click'));
+    byTestId('agentic-tutor-socratic')?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
 
-    expect(page.bugFixingTutorPending()).toBe(false);
-    expect(byTestId('bug-fixing-tutor-pending-hint')).toBeNull();
+    expect(page.agenticTutorPending()).toBe(false);
+    expect(byTestId('agentic-tutor-pending-hint')).toBeNull();
+  });
+
+  it('shows the refactoring wording and blocks «Armar en el editor» for a refactoring challenge', () => {
+    page.chooseModality('REFACTORING');
+    fixture.detectChanges();
+
+    const callout = byTestId('agentic-tutor-warning');
+    expect(callout?.title).toBe('El tutor agéntico refactoriza el código si se lo piden');
+    expect(callout?.textContent).toContain('En un desafío de refactorización');
+    expect(host().querySelector<HTMLButtonElement>('[data-testid="next-step"]')?.disabled).toBe(
+      true,
+    );
+    expect(byTestId('agentic-tutor-pending-hint')).not.toBeNull();
   });
 });
 
