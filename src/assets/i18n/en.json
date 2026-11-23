@@ -27840,7 +27840,11 @@
           "blocked": "One of the texts cannot be used. Try other words.",
           "failed": "We could not save the changes to the plan. Try again in a moment."
         },
-        "needsSummary": "To create a PDF, first ask the tutor for a summary in the chat."
+        "needsSummary": "To create a PDF, first ask the tutor for a summary in the chat.",
+        "tagsHint": "Up to {{ max }}. Type and press Enter; it saves at no cost.",
+        "emphasisPlaceholder": "E.g.: examples of an online store",
+        "excludePlaceholder": "E.g.: Docker",
+        "echo": "You chose {{ count }} PDF(s) made from a summary: the new one will repeat what you already summed up. Better choose the original sources."
       },
       "pdfModal": {
         "title": "Create PDF",

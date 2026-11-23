@@ -14,11 +14,13 @@ import {
   GenericCallout,
   GenericDisclosure,
   GenericInput,
+  GenericMarkupView,
   GenericReorderItem,
   GenericReorderItemActions,
   GenericReorderList,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericTagInput,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -34,6 +36,10 @@ export const SUMMARY_PLAN_MAX_SECTIONS = 10;
 
 /** Longest section title the backend keeps (SDD 22, §5.2). */
 export const SUMMARY_SECTION_TITLE_MAX = 120;
+
+/** Most items of "Enfocarse en" and "Dejar afuera", and their longest text (SDD 22, §5.2). */
+export const SUMMARY_PLAN_MAX_TAGS = 5;
+export const SUMMARY_PLAN_TAG_MAX = 120;
 
 /** Why "Crear PDF" cannot be used now; `null` when it can. */
 export type SummaryPdfBlocker = 'noPlan' | 'disabled' | 'noSources' | 'busy';
@@ -72,9 +78,11 @@ export function planInput(plan: SummaryPlan, changes: Partial<SummaryPlanInput>)
     GenericCallout,
     GenericDisclosure,
     GenericInput,
+    GenericMarkupView,
     GenericReorderItemActions,
     GenericReorderList,
     GenericSegmented,
+    GenericTagInput,
     TPipe,
   ],
   templateUrl: './notebook-summary-panel.component.html',
@@ -92,12 +100,15 @@ export class NotebookSummaryPanelComponent {
   readonly saving = input<boolean>(false);
   /** Translation key of why the last retouch did not go through; `null` when none failed. */
   readonly planError = input<string | null>(null);
+  /** Chosen sources that are PDFs made from summaries: the panel warns of summing them up again. */
+  readonly generatedSelected = input<number>(0);
 
   readonly planChange = output<SummaryPlanInput>();
   readonly createPdf = output<void>();
 
   protected readonly maxSections = SUMMARY_PLAN_MAX_SECTIONS;
   protected readonly titleMax = SUMMARY_SECTION_TITLE_MAX;
+  protected readonly maxTags = SUMMARY_PLAN_MAX_TAGS;
 
   protected readonly levelOptions: GenericSegmentedOption[] = LEVELS.map(level => ({
     value: level,
@@ -116,6 +127,10 @@ export class NotebookSummaryPanelComponent {
       data: section,
     })),
   );
+
+  /** The kit edits plain arrays: copies, so it never touches the plan it was given. */
+  protected readonly emphasisTags = computed(() => [...(this.plan()?.emphasis ?? [])]);
+  protected readonly excludeTags = computed(() => [...(this.plan()?.exclude ?? [])]);
 
   protected readonly uncovered = computed(() =>
     (this.plan()?.sections ?? []).filter(section => section.uncovered),
@@ -159,6 +174,20 @@ export class NotebookSummaryPanelComponent {
     const current = this.plan();
     if (!current || current.level === level || !isPlanLevel(level)) return;
     this.planChange.emit(planInput(current, { level }));
+  }
+
+  /**
+   * "Enfocarse en" or "Dejar afuera" changed: at most five short texts, without repeating one.
+   * They only steer the PDF; what the summary says is still asked in the chat.
+   */
+  protected onTagsChange(field: 'emphasis' | 'exclude', values: readonly string[]): void {
+    const current = this.plan();
+    if (!current) return;
+    const cleaned = [
+      ...new Set(values.map(value => value.trim().slice(0, SUMMARY_PLAN_TAG_MAX)).filter(Boolean)),
+    ].slice(0, SUMMARY_PLAN_MAX_TAGS);
+    if (JSON.stringify(cleaned) === JSON.stringify(current[field])) return;
+    this.planChange.emit(planInput(current, { [field]: cleaned }));
   }
 
   protected startRename(section: PlanSection): void {

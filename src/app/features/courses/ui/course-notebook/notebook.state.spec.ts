@@ -666,6 +666,17 @@ describe('NotebookState with the course limits', () => {
     expect(state.ownCounts().files).toBe(2);
   });
 
+  it('counts the chosen sources that are generated PDFs', () => {
+    const state = ready();
+    state.loadSources(
+      [own('pdf1', { kind: 'pdf', generated: true }), own('f1', { kind: 'file' })],
+      [],
+    );
+    expect(state.generatedSelected()).toBe(1);
+    state.setSource('pdf1', false);
+    expect(state.generatedSelected()).toBe(0);
+  });
+
   it('computes latest summary message, version count and allows plan override', () => {
     const state = ready();
     const plan = {

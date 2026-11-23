@@ -263,6 +263,11 @@ export class NotebookState {
     this.ownSources().filter(source => isAskable(source) && !this.unselected().has(source.id)),
   );
   readonly selectedCount = computed(() => this.selectedCourse().length + this.selectedOwn().length);
+  /**
+   * Chosen sources the platform wrote (PDFs made from summaries): a new summary of them repeats
+   * what was already summed up, so the panel warns about it (SDD 22, §11).
+   */
+  readonly generatedSelected = computed(() => this.selectedOwn().filter(s => s.generated).length);
   readonly totalCount = computed(
     () => this.courseSources().length + this.ownSources().filter(isAskable).length,
   );

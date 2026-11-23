@@ -187,6 +187,8 @@ function retouched(input: SummaryPlanInput): Partial<SummaryPlan> {
   return {
     title: input.title,
     ...(input.level ? { level: input.level } : {}),
+    ...(input.emphasis ? { emphasis: input.emphasis } : {}),
+    ...(input.exclude ? { exclude: input.exclude } : {}),
     ...(sections.length === input.sections.length ? { sections } : {}),
   };
 }

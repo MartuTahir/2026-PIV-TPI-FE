@@ -117,4 +117,29 @@ describe('NotebookSummaryPanelComponent', () => {
       version: 2,
     });
   });
+
+  it('saves "Enfocarse en" trimmed, without repeats and at most five', () => {
+    fixture.componentRef.setInput('plan', mockPlan);
+    fixture.detectChanges();
+    const emitted: unknown[] = [];
+    component.planChange.subscribe(value => emitted.push(value));
+    const api = component as unknown as {
+      onTagsChange: (field: 'emphasis' | 'exclude', values: readonly string[]) => void;
+    };
+
+    api.onTagsChange('emphasis', [' Kafka ', 'Kafka', 'a', 'b', 'c', 'd', 'e']);
+    expect(emitted).toEqual([
+      expect.objectContaining({ emphasis: ['Kafka', 'a', 'b', 'c', 'd'], exclude: ['Docker'] }),
+    ]);
+
+    api.onTagsChange('exclude', ['Docker']);
+    expect(emitted).toHaveLength(1);
+  });
+
+  it('warns when a chosen source is a PDF made from a summary', () => {
+    fixture.componentRef.setInput('plan', mockPlan);
+    fixture.componentRef.setInput('generatedSelected', 1);
+    fixture.detectChanges();
+    expect(text()).toContain('va a repetir lo que ya resumiste');
+  });
 });

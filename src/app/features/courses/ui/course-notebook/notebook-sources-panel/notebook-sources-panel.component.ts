@@ -115,6 +115,8 @@ export class NotebookSourcesPanelComponent {
   readonly planSaving = input<boolean>(false);
   /** Translation key of why the last retouch failed; `null` when none did. */
   readonly planError = input<string | null>(null);
+  /** Chosen sources that are PDFs made from summaries (the summary warns about it). */
+  readonly generatedSelected = input<number>(0);
   /** The tab on screen: the page moves it to "Mías" once a PDF is asked for. */
   readonly tab = model<NotebookSourcesTab>('course');
   /** The tab shown: "Resumen" only while the conversation has a summary. */

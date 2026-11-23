@@ -41,7 +41,6 @@
 
 .meta-section,
 .sections,
-.tags-group,
 .rename {
   display: flex;
   flex-direction: column;
@@ -79,24 +78,12 @@
   margin: 0;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* Not only color: the crossed text tells what is left out, and its group is labelled. */
-.excluded {
-  text-decoration: line-through;
-}
-
 .draft-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   padding: var(--space-2);
   font-size: var(--fs-small);
-  white-space: pre-line;
 }
 
 .panel-foot {

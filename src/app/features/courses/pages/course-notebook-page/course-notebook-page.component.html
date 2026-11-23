@@ -46,6 +46,7 @@
       [pdfEnabled]="state.pdfEnabled()"
       [planSaving]="planSaving()"
       [planError]="planError()"
+      [generatedSelected]="state.generatedSelected()"
       [(tab)]="sourcesTab"
       (createPdf)="openPdf()"
       (planChange)="savePlan($event)"

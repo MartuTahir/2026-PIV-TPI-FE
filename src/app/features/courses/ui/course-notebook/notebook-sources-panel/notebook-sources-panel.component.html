@@ -196,6 +196,7 @@
           [pdfEnabled]="pdfEnabled()"
           [saving]="planSaving()"
           [planError]="planError()"
+          [generatedSelected]="generatedSelected()"
           (createPdf)="createPdf.emit()"
           (planChange)="planChange.emit($event)"
         />

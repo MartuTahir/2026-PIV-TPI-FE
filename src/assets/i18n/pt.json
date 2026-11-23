@@ -27840,7 +27840,11 @@
           "blocked": "Um dos textos não pode ser usado. Tente com outras palavras.",
           "failed": "Não conseguimos salvar as mudanças do plano. Tente de novo em instantes."
         },
-        "needsSummary": "Para criar um PDF, primeiro peça um resumo ao professor no chat."
+        "needsSummary": "Para criar um PDF, primeiro peça um resumo ao professor no chat.",
+        "tagsHint": "Até {{ max }}. Escreva e aperte Enter; salva sem gastar.",
+        "emphasisPlaceholder": "Ex.: exemplos de uma loja online",
+        "excludePlaceholder": "Ex.: Docker",
+        "echo": "Você escolheu {{ count }} PDF(s) feito(s) a partir de um resumo: o novo vai repetir o que você já resumiu. Melhor escolher as fontes originais."
       },
       "pdfModal": {
         "title": "Criar PDF",

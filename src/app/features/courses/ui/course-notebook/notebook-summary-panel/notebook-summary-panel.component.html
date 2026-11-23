@@ -14,6 +14,12 @@
         {{ 'courses.notebook.summary.editHelp' | t }}
       </generic-callout>
 
+      @if (generatedSelected() > 0) {
+        <generic-callout tone="warning" density="compact">
+          {{ 'courses.notebook.summary.echo' | t: { count: generatedSelected() } }}
+        </generic-callout>
+      }
+
       @if (planError(); as error) {
         <generic-callout tone="danger" density="compact" [live]="true">
           {{ error | t }}
@@ -118,31 +124,25 @@
         }
       </div>
 
-      @if (p.emphasis.length > 0) {
-        <div class="tags-group">
-          <span class="meta-label">{{ 'courses.notebook.summary.emphasisLabel' | t }}</span>
-          <ul class="chips" role="list">
-            @for (item of p.emphasis; track item) {
-              <li>
-                <generic-badge tone="neutral" size="sm">{{ item }}</generic-badge>
-              </li>
-            }
-          </ul>
-        </div>
-      }
+      <generic-tag-input
+        [label]="'courses.notebook.summary.emphasisLabel' | t"
+        [hint]="'courses.notebook.summary.tagsHint' | t: { max: maxTags }"
+        [placeholder]="'courses.notebook.summary.emphasisPlaceholder' | t"
+        [maxTags]="maxTags"
+        [disabled]="saving()"
+        [value]="emphasisTags()"
+        (valueChange)="onTagsChange('emphasis', $event)"
+      />
 
-      @if (p.exclude.length > 0) {
-        <div class="tags-group">
-          <span class="meta-label">{{ 'courses.notebook.summary.excludeLabel' | t }}</span>
-          <ul class="chips" role="list">
-            @for (item of p.exclude; track item) {
-              <li>
-                <generic-badge tone="neutral" size="sm" class="excluded">{{ item }}</generic-badge>
-              </li>
-            }
-          </ul>
-        </div>
-      }
+      <generic-tag-input
+        [label]="'courses.notebook.summary.excludeLabel' | t"
+        [hint]="'courses.notebook.summary.tagsHint' | t: { max: maxTags }"
+        [placeholder]="'courses.notebook.summary.excludePlaceholder' | t"
+        [maxTags]="maxTags"
+        [disabled]="saving()"
+        [value]="excludeTags()"
+        (valueChange)="onTagsChange('exclude', $event)"
+      />
     } @else {
       <generic-callout tone="warning" density="compact">
         {{ 'courses.notebook.summary.noPlan' | t }}
@@ -156,7 +156,12 @@
         [title]="'courses.notebook.summary.draftTitle' | t: { version: summaryVersion() }"
       >
         <div class="draft-text">
-          <p>{{ summaryText() }}</p>
+          <generic-markup-view
+            format="markdown"
+            lineBreaks="hard"
+            [topHeadingLevel]="4"
+            [source]="summaryText()"
+          />
           <p class="muted tiny">{{ 'courses.notebook.summary.draftNote' | t }}</p>
         </div>
       </generic-disclosure>
