@@ -24,7 +24,7 @@ import {
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { momentsDuring } from '../../data-access/evidence-moments';
+import { isCitableMoment, momentsDuring } from '../../data-access/evidence-moments';
 import type {
   EvidenceMoment,
   EvidenceMomentCategory,
@@ -32,7 +32,7 @@ import type {
 } from '../../data-access/evidence-moments.models';
 import { evidenceFlagReasons } from '../../data-access/evidence-flag-reasons';
 import { EvidenceDetailState } from '../../evidence-event-detail.state';
-import { evidencePreviewDetailText } from '../../evidence-catalog';
+import { evidencePreviewDetailText, evidenceValueText } from '../../evidence-catalog';
 import {
   ErasureAuditPayload,
   EvidenceFlag,
@@ -211,10 +211,7 @@ export class EvidenceMomentInspectorComponent {
   });
 
   /** A gap has no event to cite, and a tutor record of the web tutor is not a signed event. */
-  readonly canCite = computed(() => {
-    const moment = this.moment();
-    return !!moment && moment.kind !== 'gap' && moment.primary?.recordKind !== 'TUTOR_INTERACTION';
-  });
+  readonly canCite = computed(() => isCitableMoment(this.moment()));
 
   /** The stretches of the attempt, told for the summary. */
   readonly phaseViews = computed<readonly InspectorPhaseView[]>(() => {
@@ -480,12 +477,7 @@ export class EvidenceMomentInspectorComponent {
       add('signalBack', time(moment.endMs));
       add('noSignal', formatMomentDuration(i18n, Math.max(0, moment.endMs - moment.startMs)));
       if (moment.gap) {
-        add(
-          'status',
-          i18n.t(
-            `evidencePanel.confidence.gap.${moment.gap.status === 'RECONCILED' ? 'reconciled' : 'unexplained'}`,
-          ),
-        );
+        add('status', evidenceValueText(i18n, 'gap', moment.gap.status));
       }
       return out;
     }

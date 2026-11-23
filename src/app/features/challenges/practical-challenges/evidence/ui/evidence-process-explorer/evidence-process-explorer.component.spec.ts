@@ -498,6 +498,17 @@ describe('EvidenceProcessExplorerComponent', () => {
       expect(component.selected()).toBe(moment('e-util'));
     });
 
+    it('answers false when the snapshot failed and holds no such event', () => {
+      const handled = vi.fn();
+      component.revealHandled.subscribe(handled);
+      fixture.componentRef.setInput('complete', false);
+      fixture.componentRef.setInput('failed', true);
+      fixture.componentRef.setInput('revealEventId', 'absent');
+      fixture.detectChanges();
+
+      expect(handled).toHaveBeenCalledWith(false);
+    });
+
     it('turns the technical events on for a technical moment', () => {
       fixture.componentRef.setInput('revealEventId', 'e-beat');
       fixture.detectChanges();
@@ -549,6 +560,27 @@ describe('EvidenceProcessExplorerComponent', () => {
       component.toggleCite();
 
       expect(component.citedIds().size).toBe(before);
+    });
+
+    it('does not cite a tutor interaction, neither by method nor with the c shortcut', () => {
+      fixture.componentRef.setInput('items', [
+        ...items,
+        {
+          ...item('e-tutor', 'TUTOR_INTERACTION', '2026-01-01T00:11:00Z'),
+          recordKind: 'TUTOR_INTERACTION',
+        },
+      ]);
+      fixture.detectChanges();
+      const tutor = moment('e-tutor');
+      expect(tutor.primary?.recordKind).toBe('TUTOR_INTERACTION');
+      const before = new Set(component.citedIds());
+
+      component.select(tutor.id);
+      press('c');
+      component.toggleCite();
+
+      expect(component.citedIds()).toEqual(before);
+      expect(component.citedIds().has(tutor.id)).toBe(false);
     });
 
     it('re-emits what the composer submits and passes the saving state down', () => {
@@ -618,6 +650,58 @@ describe('EvidenceProcessExplorerComponent', () => {
         fixture.destroy();
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('revealing an event named by a signal', () => {
+    it('waits for a later page and selects the moment once it arrives', () => {
+      const unresolved = vi.fn();
+      component.revealUnresolved.subscribe(unresolved);
+      fixture.componentRef.setInput('complete', false);
+      fixture.componentRef.setInput('loading', true);
+      fixture.componentRef.setInput('items', items.slice(0, 2));
+      fixture.detectChanges();
+
+      component.revealEvent('e-util');
+      fixture.detectChanges();
+      expect(component.selectedId()).toBeNull();
+      expect(unresolved).not.toHaveBeenCalled();
+
+      fixture.componentRef.setInput('items', items);
+      fixture.detectChanges();
+
+      expect(component.selected()).toBe(moment('e-util'));
+      expect(unresolved).not.toHaveBeenCalled();
+    });
+
+    it('asks the page to fall back when the snapshot settles without that event', () => {
+      const unresolved = vi.fn();
+      component.revealUnresolved.subscribe(unresolved);
+      fixture.componentRef.setInput('complete', false);
+      fixture.componentRef.setInput('loading', true);
+      fixture.detectChanges();
+
+      component.revealEvent('absent');
+      fixture.detectChanges();
+      expect(unresolved).not.toHaveBeenCalled();
+
+      fixture.componentRef.setInput('loading', false);
+      fixture.componentRef.setInput('failed', true);
+      fixture.detectChanges();
+
+      expect(unresolved).toHaveBeenCalledTimes(1);
+      expect(unresolved).toHaveBeenCalledWith('absent');
+    });
+
+    it('asks the page at once when the snapshot is already complete', () => {
+      const unresolved = vi.fn();
+      component.revealUnresolved.subscribe(unresolved);
+      fixture.detectChanges();
+
+      component.revealEvent('absent');
+
+      expect(unresolved).toHaveBeenCalledTimes(1);
+      expect(unresolved).toHaveBeenCalledWith('absent');
     });
   });
 });

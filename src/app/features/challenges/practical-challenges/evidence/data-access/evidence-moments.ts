@@ -1097,6 +1097,21 @@ export function momentOfEvent(
   return moments.find(moment => moment.events.some(event => event.eventId === eventId)) ?? null;
 }
 
+/**
+ * Whether a moment can be cited in a review mark. A gap has no event to cite, and a tutor record of
+ * the web tutor is not a signed assessment event, so the backend would refuse it.
+ * @param moment the moment to check, or null when nothing is selected
+ * @returns true when the moment stands for a citable assessment event
+ */
+export function isCitableMoment(moment: EvidenceMoment | null): boolean {
+  return (
+    !!moment &&
+    moment.kind !== 'gap' &&
+    !!moment.primary &&
+    moment.primary.recordKind !== 'TUTOR_INTERACTION'
+  );
+}
+
 function matchesQuery(moment: EvidenceMoment, query: string): boolean {
   if (moment.subject?.toLowerCase().includes(query)) return true;
   return moment.events.some(event => event.preview?.subject?.toLowerCase().includes(query));

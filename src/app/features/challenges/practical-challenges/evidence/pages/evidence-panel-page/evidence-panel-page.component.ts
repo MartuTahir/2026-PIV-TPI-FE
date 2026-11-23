@@ -308,6 +308,7 @@ import {
                   (markSubmitted)="saveMark($event)"
                   (retryLoad)="retrySnapshot()"
                   (revealHandled)="onRevealHandled($event)"
+                  (revealUnresolved)="onRevealUnresolved($event)"
                 />
               }
             </section>
@@ -1262,6 +1263,14 @@ export class EvidencePanelPageComponent {
     const eventId = this.explorerReveal();
     this.explorerReveal.set(null);
     if (!found && eventId) this.onChartSelection({ type: null, eventId });
+  }
+
+  /**
+   * A signal of the explorer named an event no moment stands for: the chronology of the legacy
+   * fallback finds it on its own.
+   */
+  onRevealUnresolved(eventId: string): void {
+    this.onChartSelection({ type: null, eventId });
   }
 
   /** Reads the timeline snapshot again after a failed hydration. */

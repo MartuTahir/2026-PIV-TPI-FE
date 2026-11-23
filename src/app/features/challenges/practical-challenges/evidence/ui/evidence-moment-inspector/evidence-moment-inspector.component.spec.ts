@@ -6,7 +6,7 @@ import { By } from '@angular/platform-browser';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { evidenceFlagReasons } from '../../data-access/evidence-flag-reasons';
 import type { EvidenceMoment, EvidencePhase } from '../../data-access/evidence-moments.models';
-import type { EvidenceFlag, TimelineItem } from '../../evidence-panel.models';
+import type { EvidenceFlag, EvidenceGap, TimelineItem } from '../../evidence-panel.models';
 import { EvidenceEventDetailComponent } from '../evidence-event-detail/evidence-event-detail.component';
 import { EvidenceGapBlockComponent } from '../evidence-gap-block/evidence-gap-block.component';
 import { EvidenceLinkedEventsComponent } from '../evidence-linked-events/evidence-linked-events.component';
@@ -57,6 +57,9 @@ const DICTIONARY: Record<string, string> = {
   [`${INSPECTOR}.facts.proposedChange`]: 'Cambio propuesto',
   [`${INSPECTOR}.facts.timeAway`]: 'Tiempo fuera',
   [`${INSPECTOR}.evidence.title`]: 'Evidencia registrada',
+  [`${INSPECTOR}.facts.status`]: 'Estado',
+  'evidencePanel.catalog.values.gap.reconciled': 'Recepción reconciliada',
+  'evidencePanel.catalog.values.gap.unexplained': 'Sin explicación registrada',
   'evidencePanel.timeline.inspector.openHint':
     'El contenido de este evento se carga solo cuando lo pedís.',
   'evidencePanel.timeline.inspector.unavailable': 'Este registro no guarda contenido para mostrar.',
@@ -181,6 +184,26 @@ describe('EvidenceMomentInspectorComponent', () => {
     fixture.componentRef.setInput('moment', tutor);
     render();
     expect(buttonWith('Citar en una marca')).toBeUndefined();
+  });
+
+  it('tells the status of a gap with its translated text, not a raw key', () => {
+    const gapMoment = (status: EvidenceGap['status']): EvidenceMoment =>
+      testMoment('g1', 5, {
+        kind: 'gap',
+        primary: null,
+        gap: { kind: 'HEARTBEAT_GAP', from: 1, to: 2, fromAt: null, toAt: null, status },
+      });
+    create({ moment: gapMoment('UNEXPLAINED') });
+    render();
+    const grid = root.querySelector('.facts')?.textContent ?? '';
+    expect(grid).toContain('Estado');
+    expect(grid).toContain('Sin explicación registrada');
+    expect(grid).not.toContain('evidencePanel.confidence.gap');
+    expect(grid).not.toContain('evidencePanel.catalog.values');
+
+    fixture.componentRef.setInput('moment', gapMoment('RECONCILED'));
+    render();
+    expect(root.querySelector('.facts')?.textContent).toContain('Recepción reconciliada');
   });
 
   it('says why the moment was marked with the signals that cite its events', () => {

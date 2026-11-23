@@ -23,6 +23,7 @@ import { AiUsage } from '../../data-access/evidence-ai-usage';
 import {
   buildEvidenceProcess,
   filterMoments,
+  isCitableMoment,
   momentCounts,
   momentMatches,
   momentOfEvent,
@@ -132,6 +133,8 @@ export class EvidenceProcessExplorerComponent {
   readonly retryLoad = output<void>();
   /** Answers `revealEventId`: whether a moment of the snapshot stands for that event. */
   readonly revealHandled = output<boolean>();
+  /** A signal named an event no moment stands for, even once the snapshot is settled. */
+  readonly revealUnresolved = output<string>();
 
   readonly category = signal<EvidenceMomentCategoryFilter>('all');
   readonly query = signal('');
@@ -140,6 +143,8 @@ export class EvidenceProcessExplorerComponent {
   readonly selectedId = signal<string | null>(null);
   readonly citedIds = signal<ReadonlySet<string>>(new Set());
   readonly markOpen = signal(false);
+  /** An event a signal asked for while the snapshot was still being read. */
+  private readonly pendingReveal = signal<string | null>(null);
 
   private readonly systemSettings = inject(SystemSettingsService);
   private readonly injector = inject(Injector);
@@ -237,7 +242,7 @@ export class EvidenceProcessExplorerComponent {
     effect(() => {
       const eventId = this.revealEventId();
       const moments = this.moments();
-      const complete = this.complete();
+      const settled = this.complete() || this.failed();
       if (!eventId) {
         this.lastRevealed = null;
         return;
@@ -249,9 +254,26 @@ export class EvidenceProcessExplorerComponent {
           this.lastRevealed = eventId;
           this.select(moment.id, { reveal: true, focusInspector: true });
           this.revealHandled.emit(true);
-        } else if (complete) {
+        } else if (settled) {
           this.lastRevealed = eventId;
           this.revealHandled.emit(false);
+        }
+      });
+    });
+    // An event asked from inside (a signal) that the snapshot did not hold yet: wait for it.
+    effect(() => {
+      const eventId = this.pendingReveal();
+      const moments = this.moments();
+      const settled = this.complete() || this.failed();
+      if (!eventId) return;
+      untracked(() => {
+        const moment = momentOfEvent(moments, eventId);
+        if (moment) {
+          this.pendingReveal.set(null);
+          this.select(moment.id, { reveal: true, focusInspector: true });
+        } else if (settled) {
+          this.pendingReveal.set(null);
+          this.revealUnresolved.emit(eventId);
         }
       });
     });
@@ -323,7 +345,15 @@ export class EvidenceProcessExplorerComponent {
   /** A signal or a note names an event: show the moment that stands for it. */
   revealEvent(eventId: string): void {
     const moment = momentOfEvent(this.moments(), eventId);
-    if (moment) this.select(moment.id, { reveal: true, focusInspector: true });
+    if (moment) {
+      this.pendingReveal.set(null);
+      this.select(moment.id, { reveal: true, focusInspector: true });
+    } else if (this.complete() || this.failed()) {
+      this.revealUnresolved.emit(eventId);
+    } else {
+      // Later pages are still arriving: the event may show up once they are in.
+      this.pendingReveal.set(eventId);
+    }
   }
 
   /** A note names an interval without events: show its gap moment. */
@@ -337,10 +367,10 @@ export class EvidenceProcessExplorerComponent {
     if (moment) this.select(moment.id, { reveal: true, focusInspector: true });
   }
 
-  /** Cites or uncites the selected moment; a gap has no event to cite. */
+  /** Cites or uncites the selected moment; a gap or a tutor record has no assessment event to cite. */
   toggleCite(): void {
     const moment = this.selected();
-    if (!moment?.primary) return;
+    if (!moment || !isCitableMoment(moment)) return;
     this.citedIds.update(current => {
       const next = new Set(current);
       if (!next.delete(moment.id)) next.add(moment.id);
