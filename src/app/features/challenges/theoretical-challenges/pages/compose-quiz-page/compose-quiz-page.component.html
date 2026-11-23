@@ -242,7 +242,7 @@
           [withinTolerance]="sumWithinTolerance()"
           [totalLabel]="totalLabel()"
           [fullScoreLabel]="fullScoreLabel()"
-          [canSplit]="selected().length > 0"
+          [hasQuestions]="selected().length > 0"
           [navigationOptions]="navigationOptions()"
           [navigation]="navigation()"
           [randomOrder]="randomOrder()"
@@ -263,7 +263,6 @@
           [submitError]="submitError()"
           [reviewHidden]="embedded()"
           [exitHidden]="embedded()"
-          (split)="splitPointsEvenly()"
           (drawModeChange)="onRandomDrawChange($event)"
           (navigationChange)="onNavigationChange($event)"
           (randomOrderChange)="onRandomOrderChange($event)"
@@ -413,10 +412,6 @@
                     [readOnly]="readOnly()"
                     [last]="row.position === selected().length"
                     (move)="moveQuestion(index, $event)"
-                    [pointsOptions]="pointsLimits().get(row.key)?.options ?? []"
-                    [pointsMaxCents]="pointsLimits().get(row.key)?.maxCents"
-                    (pointsChange)="setSelectionPoints(row.key, $event)"
-                    (lockToggle)="toggleLock(row.key)"
                     (edit)="editQuestion(row.key)"
                     (remove)="removeSelection(row.key)"
                   >
@@ -495,6 +490,10 @@
                     {{ 'myQuiz.draw.share' | t: { points: drawShareLabel() } }}
                   </span>
                 </span>
+                @if (drawsAll()) {
+                  <!-- Inline, not a modal: with K = total the draw changes only the order. -->
+                  <p class="draw-all-notice" role="note">{{ 'myQuiz.draw.helpAll' | t }}</p>
+                }
               </div>
             }
           </ng-template>
@@ -518,11 +517,13 @@
         </generic-callout>
       } @else {
         @if (audienceCohortId(); as cohortId) {
-          <app-challenge-audience-picker
-            [courseCohortId]="cohortId"
-            [initial]="audienceSelection()"
-            (changed)="onAudienceChange($event)"
-          />
+          @if (audienceReady()) {
+            <app-challenge-audience-picker
+              [courseCohortId]="cohortId"
+              [initial]="audienceSelection()"
+              (changed)="onAudienceChange($event)"
+            />
+          }
         }
         <app-quiz-review-step
           [rows]="questionRows()"
@@ -985,6 +986,19 @@
     [cancelLabel]="'myQuiz.composer.discardEdit.stay' | t"
     (confirmed)="discardEditor()"
     (cancelled)="keepEditing()"
+  />
+}
+
+@if (drawAllHeld()) {
+  <!-- With K = total the draw changes only the order: asked before saving, saved with no draw rules if continued. -->
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'myQuiz.draw.allTitle' | t"
+    [message]="'myQuiz.draw.allMessage' | t"
+    [confirmLabel]="'myQuiz.draw.allContinue' | t"
+    [cancelLabel]="'myQuiz.draw.allBack' | t"
+    (confirmed)="saveWithoutDraw()"
+    (cancelled)="cancelDrawAll()"
   />
 }
 

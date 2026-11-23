@@ -400,6 +400,35 @@ describe('IntegrityReviewDetailPageComponent', () => {
     );
   });
 
+  it('titles the captured text as the student answer and shows its last capture', () => {
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: value.questions.map(question =>
+            question.order === 1
+              ? {
+                  ...question,
+                  snapshots: [
+                    { seq: 2, clientTs: '2026-10-20T11:00:05Z', text: 'primer borrador' },
+                    { seq: 3, clientTs: '2026-10-20T11:05:00Z', text: 'respuesta final' },
+                  ],
+                }
+              : question,
+          ),
+        },
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const heading = host.querySelector('h3[id^="playback-"]');
+    expect(heading?.textContent?.trim()).toBe('Respuesta del alumno');
+    expect(host.querySelector('app-integrity-snapshot-player')?.textContent).toContain(
+      'respuesta final',
+    );
+    expect(host.textContent).not.toContain('integrity.answer');
+  });
+
   it('shows no retention notice while the snapshots are kept (HU118)', () => {
     detail.update(value => value && { ...value, snapshotsPurgedAt: null });
     fixture.detectChanges();

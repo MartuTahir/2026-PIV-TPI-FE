@@ -19,16 +19,16 @@ import {
 } from '../../../data-access/notebook.models';
 
 /** What the student can do with a source from its menu: open a source, change an own one. */
-export type NotebookSourceAction = 'view' | 'edit' | 'note' | 'retry' | 'delete';
+export type NotebookSourceAction = 'view' | 'edit' | 'note' | 'retry' | 'delete' | 'download';
 
 /**
- * Whether an own source can be opened: a link or a video by its address, a file once its text
+ * Whether an own source can be opened: a link or a video by its address, a file or PDF once its text
  * was read. A note opens in its editor instead.
  */
 export function canViewOwn(source: NotebookSource): boolean {
   if (source.kind === 'link' || source.kind === 'video')
     return safeExternalUrl(source.url) !== null;
-  return source.kind === 'file' && source.state === 'ready';
+  return (source.kind === 'file' || source.kind === 'pdf') && source.state === 'ready';
 }
 
 /**
@@ -72,6 +72,9 @@ export class NotebookSourceItemComponent {
         : [];
     }
     const items: GenericMenuItem[] = [];
+    if (source.kind === 'pdf' && source.state === 'ready') {
+      items.push({ id: 'download', label: this.i18n.t('courses.notebook.sources.downloadPdf') });
+    }
     if (canViewOwn(source)) {
       items.push({ id: 'view', label: this.i18n.t('courses.notebook.sources.viewOwn') });
     }

@@ -1,7 +1,7 @@
 @if (wizard()) {
   <div class="wizard-footer">
     <!-- Without questions there is nothing to score yet (Figma 2.8a): the bar comes with the first. -->
-    @if (canSplit()) {
+    @if (hasQuestions()) {
       <div class="score-row">
         <span class="score-caption" aria-hidden="true">{{ 'myQuiz.wizard.scoreLabel' | t }}</span>
         <generic-progress
@@ -14,11 +14,6 @@
         <span class="score-total" [class.is-danger]="tone() === 'danger'" aria-live="polite">
           {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
         </span>
-        @if (!drawMode() && !readOnly()) {
-          <generic-button class="split-button" variant="secondary" size="sm" (click)="split.emit()">
-            {{ 'myQuiz.composer.splitEvenly' | t }}
-          </generic-button>
-        }
       </div>
       @if (blockedReason(); as reason) {
         <p class="score-error" role="status">{{ reason }}</p>
@@ -129,14 +124,6 @@
           {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
         </span>
       </div>
-      @if (!drawMode()) {
-        <span class="split-tool">
-          <generic-button variant="ghost" size="sm" [disabled]="!canSplit()" (click)="split.emit()">
-            {{ 'myQuiz.composer.splitEvenly' | t }}
-          </generic-button>
-          <app-help-hint [topic]="helpTopics.quizSplitPoints" />
-        </span>
-      }
       @if (!reviewHidden()) {
         <generic-button
           class="save-button"

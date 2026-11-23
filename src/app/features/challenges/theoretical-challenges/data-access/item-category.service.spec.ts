@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import type { ItemCategory } from './item-category.models';
 import { ITEM_CATEGORIES_PATH, ItemCategoryService } from './item-category.service';
 
 describe('ItemCategoryService (categories of a course)', () => {
@@ -32,6 +33,37 @@ describe('ItemCategoryService (categories of a course)', () => {
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('cohortId')).toBe('c-1');
     request.flush([]);
+  });
+
+  it('lists an explicit course without changing the course selected by the UI', () => {
+    service.useCourse('origin');
+    tick();
+    http.expectOne(r => isList(r.url)).flush([]);
+
+    service.listForCourse('destination').subscribe();
+    const request = http.expectOne(
+      r => r.method === 'GET' && isList(r.url) && r.params.get('cohortId') === 'destination',
+    );
+    request.flush([]);
+
+    expect(service.cohortId()).toBe('origin');
+  });
+
+  it('creates an explicit subcategory and reuses it when a concurrent create returns 409', () => {
+    let category: ItemCategory | undefined;
+    service.createForCourse('destination', 'Algebra', 70).subscribe(value => (category = value));
+    const post = http.expectOne(r => r.method === 'POST' && isList(r.url));
+    expect(post.request.params.get('cohortId')).toBe('destination');
+    expect(post.request.params.get('parentId')).toBe('70');
+    post.flush({}, { status: 409, statusText: 'Conflict' });
+
+    const list = http.expectOne(
+      r => r.method === 'GET' && isList(r.url) && r.params.get('cohortId') === 'destination',
+    );
+    list.flush([{ id: 701, name: 'Algebra', itemCount: 0, parentId: 70 }]);
+
+    expect(category?.id).toBe(701);
+    expect(service.cohortId()).toBeUndefined();
   });
 
   it('creates a category in the course with ?cohortId=', () => {
@@ -120,7 +152,7 @@ describe('ItemCategoryService (categories of a course)', () => {
       r.method === 'GET' && isList(r.url);
     const isPost = (r: { method: string; url: string }): boolean =>
       r.method === 'POST' && isList(r.url);
-    const category = (id: number, name: string, parentId: number | null = null) => ({
+    const category = (id: number, name: string, parentId: number | null = null): ItemCategory => ({
       id,
       name,
       itemCount: 0,

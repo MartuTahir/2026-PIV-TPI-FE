@@ -1,4 +1,10 @@
-import { NotebookInfo, NotebookKey, NotebookLane, NotebookPeriod } from './notebook.models';
+import {
+  NotebookInfo,
+  NotebookKey,
+  NotebookKeySource,
+  NotebookLane,
+  NotebookPeriod,
+} from './notebook.models';
 
 /**
  * What the notebook header counts: the student's own key with no count, the interactions left in
@@ -81,20 +87,46 @@ export function notebookCredits(info: NotebookInfo | undefined): string | null {
 }
 
 /** What the notebook says about the student's own key. */
-export type NotebookKeyNotice = 'noKey' | 'providerMismatch' | 'noCourseModel';
+export type NotebookKeyNotice = 'noKey' | 'providerMismatch' | 'noCourseModel' | 'keyFailing';
 
 /**
  * The course allows an own key and the student has none, theirs does not serve the course
- * models, or the course has no model for the notebook yet. Switched off (or no `key`) says nothing.
+ * models, the course has no model for the notebook yet, or the own key they chose is failing.
+ * Switched off, the course key chosen on purpose (or no `key`) say nothing.
  * @param key the `key` of `GET /`, if any
  * @returns the notice, or null
  */
 export function notebookKeyNotice(key: NotebookKey | undefined): NotebookKeyNotice | null {
-  if (!key || key.source === 'student') return null;
+  if (!key) return null;
+  if (key.reason === 'KEY_FAILING') return 'keyFailing';
+  if (key.source === 'student') return null;
   if (key.reason === 'NO_KEY') return 'noKey';
   if (key.reason === 'PROVIDER_MISMATCH') return 'providerMismatch';
   if (key.reason === 'NO_COURSE_MODEL') return 'noCourseModel';
   return null;
+}
+
+/**
+ * The key the student chose. A backend before the choice only says which key answers, and that
+ * one stands for the choice.
+ * @param key the `key` of `GET /`, if any
+ * @returns the chosen key, the course's while nothing says otherwise
+ */
+export function notebookKeyChoice(key: NotebookKey | undefined): NotebookKeySource {
+  return key?.choice ?? key?.source ?? 'course';
+}
+
+/**
+ * Interactions a day with the own key in this course. `key.studentDailyLimit` says it whichever key
+ * is chosen; without it, `usage.limit` only tells it while the own key answers.
+ * @param info what `GET /` answered, if it did
+ * @returns the daily cap, or null when nothing tells it
+ */
+export function notebookStudentDailyLimit(info: NotebookInfo | undefined): number | null {
+  const own = info?.key?.studentDailyLimit;
+  if (typeof own === 'number') return own;
+  if (notebookLane(info) !== 'STUDENT_KEY') return null;
+  return info?.usage?.limit ?? null;
 }
 
 /** When something starts over, as a sentence takes it: today, tomorrow, a weekday or a date. */

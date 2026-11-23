@@ -52,11 +52,10 @@ describe('quizEditSeed', () => {
     });
   });
 
-  it('keeps the saved points as typed values fixed, so no edit spreads them again by itself', () => {
+  it('keeps the saved points as they were, without spreading them again when the editor opens', () => {
     const seed = quizEditSeed(saved);
 
     expect(seed.selections.map(selection => selection.pointsInput)).toEqual(['60,00', '40,00']);
-    expect(seed.selections.every(selection => selection.locked)).toBe(true);
   });
 
   it('keeps decimal points exact', () => {

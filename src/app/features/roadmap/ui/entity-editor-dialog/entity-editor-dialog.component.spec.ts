@@ -3530,6 +3530,118 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
     expect(component.nodeType()).toBe('practical-challenge');
     expect(component.challengeId()).toBe(challengeId);
   });
+
+  it('makes an exam mandatory and keeps items out of it', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialIsMandatory', false);
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    expect(component.isMandatory()).toBe(false);
+
+    component.setExam(true);
+    expect(component.isMandatory()).toBe(false);
+    expect(component.nodeOptionsSummary()).toContain('Obligatorio');
+
+    component.setExam(false);
+    expect(component.isMandatory()).toBe(false);
+    expect(component.dirty()).toBe(false);
+
+    // The node inherits the whole catalogue: turning the exam on must empty it, not just hide the picker.
+    expect(component.itemEffectsInherited()).toBe(true);
+    component.setExam(true);
+    expect(component.itemEffects()).toEqual([]);
+    expect(component.snapshot().allowedItemEffects).toEqual([]);
+
+    component.setItemEffects(['XP_MULTIPLIER']);
+    expect(component.itemEffects()).toEqual([]);
+
+    // Back to a plain challenge, the items the node had come back.
+    component.setExam(false);
+    expect(component.itemEffectsInherited()).toBe(true);
+    expect(component.snapshot().allowedItemEffects).toBeUndefined();
+  });
+
+  it('empties the items of a node that opens as an exam, or becomes one through the type selector', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Examen');
+    fixture.componentRef.setInput('initialNodeType', 'boss');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+
+    // Saved without an item list: it must not open (and save) with the whole catalogue.
+    expect(component.isExam()).toBe(true);
+    expect(component.itemEffects()).toEqual([]);
+    // The empty list is the one thing an exam accepts.
+    component.setItemEffects([]);
+    expect(component.itemEffects()).toEqual([]);
+
+    // Leaving the exam through the type selector gives the earlier items back, once.
+    component.changeNodeType('practical-challenge');
+    expect(component.itemEffects().length).toBeGreaterThan(0);
+    component.changeNodeType('boss');
+    expect(component.itemEffects()).toEqual([]);
+    component.changeNodeType('practical-challenge');
+    expect(component.itemEffects().length).toBeGreaterThan(0);
+  });
+
+  it('keeps exam items empty through item reset actions and makes the picker inert', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+
+    component.setExam(true);
+    component.resetGroup('items');
+    component.inheritEverything();
+
+    expect(component.itemEffects()).toEqual([]);
+    expect(component.snapshot().allowedItemEffects).toEqual([]);
+    expect(component.ownGroups()).not.toContain('items');
+
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const picker = root.querySelector('app-allowed-items-picker');
+    expect(picker?.hasAttribute('inert')).toBe(true);
+    expect(picker?.classList.contains('is-off')).toBe(true);
+    expect(root.querySelector('.group-reset')).toBeNull();
+  });
 });
 
 describe('EntityEditorDialogComponent — icon of the node', () => {

@@ -26,6 +26,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   organizationPathPrefix,
@@ -38,6 +39,7 @@ import { nextPhraseIndex } from '../../../challenges/practical-challenges/data-a
 import type { CourseAccountingRef } from '../../../accounting/data-access/course-accounting.service';
 import { sectionOfRow } from '../../../accounting/data-access/accounting.models';
 import type { AccountingItem } from '../../../accounting/data-access/accounting.models';
+import { formatItemTtl } from '../../../accounting/data-access/item-ttl';
 import { tileScope } from '../../../accounting/data-access/item-art';
 import {
   buildLayout,
@@ -178,6 +180,7 @@ export class ChallengeIntroBackpackComponent {
   );
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly saving = signal(false);
@@ -351,7 +354,9 @@ export class ChallengeIntroBackpackComponent {
   protected tip(item: AccountingItem): string {
     const hintKey = item.kind ? KIND_HINT_KEYS[item.kind] : undefined;
     const hint = hintKey ? this.i18n.t(hintKey) : (item.description ?? '');
-    return hint ? `${item.name}: ${hint}` : item.name;
+    const ttl = formatItemTtl(item, this.i18n, this.regionalFormat);
+    const details = [hint, ttl].filter(Boolean).join(' · ');
+    return details ? `${item.name}: ${details}` : item.name;
   }
 
   protected remove(row: BagRow, index: number, id: string | null): void {

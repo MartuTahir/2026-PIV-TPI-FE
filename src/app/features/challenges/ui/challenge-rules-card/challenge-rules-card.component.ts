@@ -125,6 +125,8 @@ export class ChallengeRulesCardComponent {
   readonly fieldsShown = input<'all' | 'ai'>('all');
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
+  /** False when no life is at stake (no lives, or an exam): there is no attempt without losing one. */
+  readonly retriesShown = input(true);
   /**
    * Adds «inherit from the challenge» to the tutor type, for a page that edits a node: the node
    * either takes the tutor type of its challenge or sets its own.

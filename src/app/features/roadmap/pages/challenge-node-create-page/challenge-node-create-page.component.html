@@ -558,8 +558,9 @@
                         <generic-checkbox
                           [label]="'challengeNodeCreate.courseStep.mandatory' | t"
                           [description]="'challengeNodeCreate.courseStep.mandatoryHint' | t"
-                          [disabled]="isReadOnly() || saving()"
-                          [(checked)]="isMandatory"
+                          [disabled]="isReadOnly() || saving() || examOn()"
+                          [checked]="mandatoryEffective()"
+                          (checkedChange)="isMandatory.set($event)"
                         />
                         <generic-checkbox
                           [label]="'challengeNodeCreate.course.visible' | t"
@@ -732,8 +733,9 @@
                       <generic-checkbox
                         [label]="'entityEditor.challengeMandatory' | t"
                         [description]="'entityEditor.challengeMandatoryHint' | t"
-                        [disabled]="saving()"
-                        [(checked)]="isMandatory"
+                        [disabled]="saving() || examOn()"
+                        [checked]="mandatoryEffective()"
+                        (checkedChange)="isMandatory.set($event)"
                       />
                       <generic-checkbox
                         [label]="'challengeNodeCreate.course.visible' | t"
@@ -860,6 +862,55 @@
             }
 
             @case ('content') {
+              <!-- The agentic tutor solves a bug-fixing or refactoring exercise when a student asks it to: recommend another tutor,
+                   change it here without leaving the step, or keep it. It sits in the modality's
+                   column, and its three choices share one row under the text. Shared by both layouts. -->
+              <ng-template #agenticTutorNotice>
+                @if (agenticTutorTexts(); as texts) {
+                  <generic-callout
+                    class="cn-tutor-warning"
+                    tone="warning"
+                    density="compact"
+                    [title]="texts.title"
+                    data-testid="agentic-tutor-warning"
+                  >
+                    <p>{{ texts.body }}</p>
+                    <div class="cn-tutor-actions" role="group" [attr.aria-label]="texts.title">
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        data-testid="agentic-tutor-socratic"
+                        [disabled]="saving()"
+                        (click)="useRecommendedTutor('SOCRATIC_TUTOR')"
+                      >
+                        {{ 'challengeNodeCreate.content.agenticTutor.useSocratic' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        data-testid="agentic-tutor-assisted"
+                        [disabled]="saving()"
+                        (click)="useRecommendedTutor('ASSISTED')"
+                      >
+                        {{ 'challengeNodeCreate.content.agenticTutor.useAssisted' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        data-testid="agentic-tutor-keep"
+                        [disabled]="saving()"
+                        (click)="keepAgenticTutor()"
+                      >
+                        {{ 'challengeNodeCreate.content.agenticTutor.keepAgent' | t }}
+                      </generic-button>
+                    </div>
+                  </generic-callout>
+                }
+              </ng-template>
+
               <!-- What the technology pick says about itself, shared by both layouts of the step. -->
               <ng-template #technologyNotices>
                 <!-- The SQL row also stands for the project's H2 database: unticking Java
@@ -1067,11 +1118,12 @@
                           [label]="'challengeCreate.ui.definition.modality' | t"
                           [hint]="modalityHint()"
                           [value]="form.practicalType()"
-                          (valueChange)="form.chooseModality($event)"
+                          (valueChange)="chooseModality($event)"
                           [options]="practicalTypeOptions()"
                           [disabled]="saving()"
                           [required]="true"
                         />
+                        <ng-container [ngTemplateOutlet]="agenticTutorNotice" />
                       </div>
                       @if (wizardStackShown()) {
                         <app-web-stack-selector
@@ -1208,7 +1260,7 @@
                             [label]="'challengeCreate.ui.definition.modality' | t"
                             [labelHidden]="true"
                             [value]="form.practicalType()"
-                            (valueChange)="form.chooseModality($event)"
+                            (valueChange)="chooseModality($event)"
                             [options]="practicalTypeOptions()"
                             [disabled]="saving() || (challengeLocked() && !nodeId())"
                             [required]="true"
@@ -1217,6 +1269,7 @@
                             <p class="cn-field-hint">{{ modalityHint() }}</p>
                           }
                         </div>
+                        <ng-container [ngTemplateOutlet]="agenticTutorNotice" />
                       </div>
 
                       <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
@@ -2021,6 +2074,26 @@
                in «Contenido», so its questions survive going back and forth. Saved last. -->
           @if (composesQuiz()) {
             <div class="cn-quiz" [class.is-hidden]="step() !== 'content'">
+              @if (audienceFailedFor()) {
+                <generic-callout tone="danger" [title]="'challengeAudience.wizardFailedTitle' | t">
+                  <p>{{ 'challengeAudience.wizardFailedBody' | t }}</p>
+                  <generic-button action variant="secondary" size="sm" (click)="retryAudience()">
+                    {{ 'challengeAudience.wizardRetry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+              @if (audienceReadFailed()) {
+                <generic-callout tone="warning" [title]="'challengeAudience.readFailedTitle' | t">
+                  <p>{{ 'challengeAudience.readFailedBody' | t }}</p>
+                </generic-callout>
+              }
+              @if (!isReadOnly() && (!nodeId() || audienceReady())) {
+                <app-challenge-audience-picker
+                  [courseCohortId]="cohortId()"
+                  [initial]="audienceSelection()"
+                  (changed)="audienceSelection.set($event)"
+                />
+              }
               <app-compose-quiz-page
                 [embedded]="true"
                 [wizard]="wizardLayout()"
@@ -2048,7 +2121,7 @@
                   step() === 'content'
                 "
                 (aiRetryExhausted)="onRecoveryGenerationExhausted()"
-                (saved)="onContentSaved()"
+                (saved)="onContentSaved($event)"
                 (saveFailed)="onContentFailed()"
               />
             </div>
@@ -2107,6 +2180,11 @@
                 {{ 'recovery.actions.reviewBlocked' | t }}
               </p>
             }
+            @if (agenticTutorPending()) {
+              <p class="cn-next-hint" role="status" data-testid="agentic-tutor-pending-hint">
+                {{ 'challengeNodeCreate.content.agenticTutor.blocked' | t }}
+              </p>
+            }
           }
           @if (stepIndex() > 0) {
             <generic-button class="cn-back" variant="ghost" [disabled]="saving()" (click)="back()">
@@ -2148,7 +2226,8 @@
                 (nextGenerates()
                   ? !practicalInWizard() && !challengeLocked() && !canGenerate()
                   : nextBlocked()) ||
-                (recoveryIsGuided() && step() === 'content' && !contentReady())
+                (recoveryIsGuided() && step() === 'content' && !contentReady()) ||
+                agenticTutorPending()
               "
               (click)="advance()"
             >

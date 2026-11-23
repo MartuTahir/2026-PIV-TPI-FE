@@ -606,3 +606,8 @@
 .html-editor-card > generic-segmented {
   margin-block-end: var(--space-3);
 }
+
+/* In an exam the picker is inert: it stays in place, dimmed, so it does not look editable. */
+app-allowed-items-picker.is-off {
+  opacity: 0.5;
+}

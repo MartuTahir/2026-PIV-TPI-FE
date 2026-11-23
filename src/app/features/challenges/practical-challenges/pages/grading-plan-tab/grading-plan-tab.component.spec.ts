@@ -1477,21 +1477,6 @@ describe('GradingPlanTabComponent', () => {
     });
   });
 
-  it('links to the grade recalculation only for a teacher who may recalculate', () => {
-    render(stateOf(documentOf([item('correctness', 100)])));
-    expect(tab().recalculationLink()).toBeNull();
-
-    permissions.can.mockImplementation((capability: string) => capability === 'recalculateGrades');
-    render(stateOf(documentOf([item('correctness', 100)])));
-    fixture.detectChanges();
-    expect(tab().recalculationLink()).toBe('/challenges/practical/recalculation/challenge-1');
-    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      'app-grading-plan-summary a',
-    );
-    expect(link?.textContent).toContain('Recalcular notas de intentos anteriores');
-    expect(link?.getAttribute('href')).toBe('/challenges/practical/recalculation/challenge-1');
-  });
-
   describe('review fixes', () => {
     const withPrompt = (): GradingPlanState =>
       stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {

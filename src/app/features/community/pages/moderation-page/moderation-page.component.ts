@@ -29,9 +29,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
+  COMMUNITY_MAX_PAGE_SIZE,
+  COMMUNITY_TABLE_PAGE_SIZES,
   type ModerationActionResponse,
   type ReportItem,
   type ReportStatus,
@@ -297,6 +298,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
                 [pageSize]="store.pageSize()"
                 [pageSizeOptions]="pageSizeOptions"
                 allowCustomPageSize
+                [maxPageSize]="maxPageSize"
                 [page]="store.page()"
                 (pageChange)="store.selectPage($event)"
                 (pageSizeChange)="store.setPageSize($event)"
@@ -454,7 +456,8 @@ export class ModerationPageComponent {
    */
   protected readonly showPagination = computed(() => this.store.total() > 0);
 
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  protected readonly pageSizeOptions = COMMUNITY_TABLE_PAGE_SIZES;
+  protected readonly maxPageSize = COMMUNITY_MAX_PAGE_SIZE;
 
   protected readonly help = COMMUNITY_HELP_TOPICS;
 

@@ -22,12 +22,14 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { CohortGradesService } from '../../../../courses/data-access/cohort-grades.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { finalize } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
@@ -90,6 +92,7 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
@@ -126,6 +129,7 @@ export class RectifyAnswersPageComponent {
   readonly i18n = inject(I18nPort);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
+  private readonly gradebook = inject(CohortGradesService);
 
   readonly courseCohortId = computed(() => this.query().get('cohortId'));
 
@@ -167,6 +171,27 @@ export class RectifyAnswersPageComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
   readonly challengeId = computed(() => this.params().get('challengeId')?.trim() ?? undefined);
+  /** The theoretical challenges of the course: the options of the selector and the name of this one. */
+  readonly courseChallenges = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) => this.gradebook.theoreticalChallenges(params),
+  });
+  readonly challengeList = computed(
+    () => (this.courseChallenges.hasValue() ? this.courseChallenges.value() : undefined) ?? [],
+  );
+  readonly challengeName = computed(
+    () => this.challengeList().find(item => item.challengeId === this.challengeId())?.title ?? '',
+  );
+  readonly challengeOptions = computed<GenericSelectOption[]>(() =>
+    this.challengeList().map(item => ({ value: item.challengeId, label: item.title })),
+  );
+  /** The name of the challenge is the title; the rectification is its subtitle, once the name is known. */
+  readonly pageTitle = computed(() => this.challengeName() || this.i18n.t('rectifyAnswers.title'));
+  readonly pageSubtitle = computed(() =>
+    this.challengeName() ? this.i18n.t('rectifyAnswers.title') : undefined,
+  );
+  /** Without the course in the link there is no list of challenges and nothing to rectify against it. */
+  readonly missingCourse = computed(() => !this.courseCohortId());
   /** The versions of the quiz with attempts in this course, from the quiz service: the engine does not know them. */
   readonly versions = this.service.versions(this.challengeId, () => this.cohortId);
   /** The version in the link if it is one of them, else the newest. */
@@ -176,6 +201,8 @@ export class RectifyAnswersPageComponent {
     return versions.find(version => version.contentId === wanted) ?? versions[0];
   });
   readonly contentId = computed(() => this.selectedVersion()?.contentId);
+  /** The number of the version being rectified, shown on each answer as context without any student identity. */
+  readonly versionNumber = computed(() => this.selectedVersion()?.versionNumber);
   readonly versionOptions = computed<GenericSelectOption[]>(() =>
     (this.versions.value() ?? []).map(version => ({
       value: version.contentId,
@@ -208,6 +235,17 @@ export class RectifyAnswersPageComponent {
     ),
   );
   readonly filteredItems = computed(() => filterSettledCorrections(this.items(), this.filters()));
+  /** The filters the professor can reach from the card: question is always on screen, so it is not counted. */
+  readonly hasActiveFilters = computed(() => {
+    const f = this.filters();
+    return !!(f.question || f.result || f.gradedBy);
+  });
+  /** The active filters behind «More filters»: the result and who graded, shown as a count on the button. */
+  readonly moreActiveCount = computed(
+    () => (this.filters().result ? 1 : 0) + (this.filters().gradedBy ? 1 : 0),
+  );
+  /** Whether the less used filters are shown; they stay in the DOM either way. */
+  readonly moreOpen = signal(false);
   /** The answers go by pages: a version with many attempts would otherwise be one endless column. */
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly pageSize = signal(PAGE_SIZE_OPTIONS.list[0]);
@@ -423,6 +461,15 @@ export class RectifyAnswersPageComponent {
     this.versions.reload();
   }
 
+  /** Moves to another theoretical challenge of the course: its versions and answer filters start again. */
+  setChallenge(challengeId: string): void {
+    if (!challengeId || challengeId === this.challengeId()) return;
+    void this.router.navigate(['/challenges/theoretical', challengeId, 'rectify'], {
+      queryParams: { version: null, question: null, result: null, graded_by: null },
+      queryParamsHandling: 'merge',
+    });
+  }
+
   /** Each version has its own questions, so the answer filters go with the switch. */
   setVersion(contentId: string): void {
     void this.router.navigate([], {
@@ -450,6 +497,10 @@ export class RectifyAnswersPageComponent {
     });
   }
 
+  toggleMore(): void {
+    this.moreOpen.update(open => !open);
+  }
+
   clearFilters(): void {
     this.navigateFilters({ question: '', result: '', gradedBy: '' });
   }
@@ -473,6 +524,11 @@ export class RectifyAnswersPageComponent {
   suggestionOf(item: SettledCorrectionAnswer): string | null {
     const points = item.suggestion?.suggestedPoints;
     return points == null ? null : this.score(points, item);
+  }
+
+  /** A short reference to the answer, to tell cards apart: the answers are anonymous, so no student is named. */
+  answerRef(item: SettledCorrectionAnswer): string {
+    return item.correctionId.slice(0, 6);
   }
 
   type(id: string, value: string): void {

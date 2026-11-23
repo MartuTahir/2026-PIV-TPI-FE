@@ -360,7 +360,6 @@ export class AiDraftReviewComponent {
           typeLabel: this.t(GENERATED_QUESTION_TYPE_LABELS[question.type]),
           pointsInput: '',
           pointsError: '',
-          locked: false,
           pointsHidden: true,
           pendingBankWrite: false,
           aiReview: question.reviewStatus === 'APPROVED' ? 'APPROVED' : 'PENDING',
