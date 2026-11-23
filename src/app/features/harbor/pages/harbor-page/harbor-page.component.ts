@@ -63,7 +63,12 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
   template: `
     <section class="harbor" [attr.aria-label]="'courses.harbor.title' | t">
       <header class="harbor-head">
-        <app-back-link class="harbor-back-btn" [to]="backTarget()" [label]="backLabel()" />
+        <app-back-link
+          class="harbor-back-btn"
+          [to]="backTarget()"
+          [label]="backLabel()"
+          [ariaLabel]="backAriaLabel()"
+        />
         <div class="harbor-title-group">
           <generic-title [level]="1">{{ 'courses.harbor.title' | t }}</generic-title>
           <generic-text [muted]="true">
@@ -380,6 +385,22 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
     () => this.originUrl ?? (this.cohortId() ? ['/courses', this.cohortId()] : ['/courses']),
   );
   readonly backLabel = computed(() => this.i18n.t('common.actions.back'));
+  /** Name known destinations without exposing URL parameters or fetching another page's data. */
+  readonly backAriaLabel = computed(() => {
+    const path = this.originUrl
+      ? stripOrganizationRoutePrefix(this.originUrl.toString().split(/[?#]/, 1)[0])
+      : this.cohortId()
+        ? `/courses/${this.cohortId()}`
+        : '/courses';
+    let destinationKey: string;
+    if (/^\/(?:market|marketplace|courses\/market|courses\/[^/]+\/market)(?:\/|$)/.test(path))
+      destinationKey = 'navbar.items.marketplace';
+    else if (/^\/profile(?:\/|$)/.test(path)) destinationKey = 'navbar.items.profile';
+    else if (/^\/courses\/?$/.test(path)) destinationKey = 'navbar.items.courses';
+    else if (path.startsWith('/courses/')) return this.i18n.t('courses.preview.back');
+    else return this.backLabel();
+    return this.i18n.t('navbar.backTo', { target: this.i18n.t(destinationKey) });
+  });
 
   private readonly skyCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('skyCanvas');
   private readonly sceneCanvas = viewChild.required<ElementRef<HTMLCanvasElement>>('sceneCanvas');

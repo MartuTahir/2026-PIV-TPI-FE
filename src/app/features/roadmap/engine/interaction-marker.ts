@@ -64,8 +64,7 @@ export class InteractionMarker {
     this.requestedTarget = target;
     this.requestedSymbols = nextSymbols;
     if (!animate) {
-      if (target !== this.target || nextSymbols !== this.symbols)
-        this.activate(target, nextSymbols);
+      this.activate(target, nextSymbols);
       this.progress = target ? 1 : 0;
       this.lastTime = null;
       this.render(0, false);
@@ -80,7 +79,7 @@ export class InteractionMarker {
   update(t: number, animate: boolean): void {
     const selected = this.target === this.requestedTarget && this.symbols === this.requestedSymbols;
     if (!animate) {
-      if (!selected) this.activate(this.requestedTarget, this.requestedSymbols);
+      this.activate(this.requestedTarget, this.requestedSymbols);
       this.progress = this.target ? 1 : 0;
     } else {
       // Use the world's monotonic clock, not a fresh zero on each proximity notification.
@@ -99,6 +98,7 @@ export class InteractionMarker {
   }
 
   private activate(target: THREE.Object3D | null, symbols: readonly THREE.Object3D[]): void {
+    if (target === this.target && symbols === this.symbols) return;
     // Symbols belong to the scene, not this marker. Restore their exact visibility and scale.
     for (const [symbol, state] of this.symbolState) {
       symbol.visible = state.visible;

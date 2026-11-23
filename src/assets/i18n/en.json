@@ -25246,7 +25246,6 @@
       "sunset": "Sunset",
       "night": "Night",
       "back": "Back to My Courses",
-      "backToCourses": "Back to My Courses",
       "loading": "Loading harbor...",
       "sidebar": {
         "aria": "Course contents",
@@ -25510,7 +25509,6 @@
         "professorPrefix": "Prof. {{ name }}",
         "saveFailed": "Failed to save character. Check your connection and try again."
       },
-      "backToCourse": "Back to course",
       "sceneAria": "Interactive 3D harbor stage",
       "errorTitle": "Couldn't start 3D harbor",
       "errorInit": "Your browser or device does not support 3D WebGL acceleration.",

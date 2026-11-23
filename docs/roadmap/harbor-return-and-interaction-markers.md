@@ -7,6 +7,11 @@ the current router URL in `returnUrl`. The harbor's translated back label is alw
 (`common.actions.back`, **Volver** in Spanish). Its destination retains the original organization,
 course, query parameters and fragment, including store filters.
 
+The visible label stays generic, while the accessible name identifies recognized store, profile,
+course and course-list destinations using existing translations. Unknown destinations retain
+the generic label rather than announcing a raw URL. The retired harbor-specific course back
+labels are removed from all three dictionaries.
+
 Destination precedence is:
 
 1. A relative, same-origin `returnUrl`, validated by `safeReturnUrl`.
@@ -120,6 +125,14 @@ authored by Leonardo Francisco Moscovich on 2026-11-22. That commit introduced t
 audience read and extracted the save-error helper; the latter may exceed the static checker's
 ability to follow handlers, so these findings do not establish seven runtime defects.
 The questionnaire file, checker and baseline are unchanged from the develop base of this PR.
+
+Review follow-up on 2026-11-23: all 62 tests in the harbor-page, interaction-marker,
+world-interaction and translation-dictionary suites passed. Nine new cases first reproduced
+the missing accessible name, then passed with the destination-aware label. They cover store
+aliases, organization-scoped URLs, preserved filters/fragments, profile, course, course list,
+unknown sections and reactive direct-entry fallbacks. The marker's activation guard is now
+centralized, with the existing transition and restoration regression tests unchanged.
+UI review again found no new blockers or suggestions on changed lines.
 
 On 2026-11-23, the user explicitly authorized `git push --no-verify` to publish this draft
 without changing unrelated questionnaire code. The commit records a `Harness-Bypass` trailer.

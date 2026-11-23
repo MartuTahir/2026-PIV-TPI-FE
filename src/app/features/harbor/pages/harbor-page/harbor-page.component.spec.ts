@@ -241,6 +241,36 @@ describe('HarborPageComponent', () => {
     expect(routerLink?.urlTree?.toString()).toBe('/courses/cohort-1');
   });
 
+  it.each([
+    ['/o/utn/market?category=outfits#offers', 'Volver a Tienda'],
+    ['/o/utn/courses/cohort-1/market/offers?category=outfits#offers', 'Volver a Tienda'],
+    ['/o/utn/courses/market', 'Volver a Tienda'],
+    ['/marketplace', 'Volver a Tienda'],
+    ['/o/utn/profile?tab=activity', 'Volver a Perfil'],
+    ['/o/utn/courses', 'Volver a Mis cursos'],
+    ['/o/utn/courses/cohort-1', 'Volver al Curso'],
+    ['/o/utn/unknown-section?market=true', 'Volver'],
+  ])('names the back destination accessibly for %s', async (origin, accessibleName) => {
+    const page = await createPage('true', false, undefined, origin);
+    const link = page.root.querySelector('app-back-link a');
+
+    expect(link?.textContent?.trim()).toBe('Volver');
+    expect(link?.getAttribute('aria-label')).toBe(accessibleName);
+    expect(link?.getAttribute('href')).toBe(origin);
+  });
+
+  it('names the direct-entry fallback as the cohort input changes', async () => {
+    const page = await createPage();
+    const link = page.root.querySelector('app-back-link a');
+    expect(link?.getAttribute('aria-label')).toBe('Volver al Curso');
+
+    page.fixture.componentRef.setInput('cohortId', undefined);
+    page.fixture.detectChanges();
+
+    expect(link?.getAttribute('aria-label')).toBe('Volver a Mis cursos');
+    expect(link?.getAttribute('href')).toBe('/courses');
+  });
+
   it('returns to the shop with filters and fragment when opening the character', async () => {
     const origin = '/o/utn/market?category=outfits#offers';
     const page = await createPage('true', false, origin);
