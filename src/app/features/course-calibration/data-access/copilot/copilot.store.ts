@@ -179,6 +179,12 @@ function isTerminalStage(stage: CopilotStage): boolean {
   return stage === 'DONE' || stage === 'ABANDONED';
 }
 
+/** @returns whether a session's expiry date is already behind `now` (an unreadable date is not). */
+function isExpired(expiresAt: string, now: number): boolean {
+  const at = Date.parse(expiresAt);
+  return Number.isFinite(at) && at <= now;
+}
+
 /**
  * @param failure a failed request
  * @returns the copilot code of its body, or null when the body has none (or an unknown one)
@@ -413,11 +419,20 @@ export class CopilotStore {
         }
         return throwError(() => failure);
       }),
-      switchMap(session =>
-        session.challenge_id === challengeId
-          ? of(session)
-          : this.api.createSession(courseId, challengeId),
-      ),
+      switchMap(session => {
+        if (session.challenge_id !== challengeId) {
+          return this.api.createSession(courseId, challengeId);
+        }
+        // A closed conversation is shown again even if its date passed (H16 is about seeing the
+        // terminal state). An open one that expired is not resurrected: the next turn would fail.
+        if (isTerminalStage(session.stage) || !isExpired(session.expires_at, this.clock())) {
+          return of(session);
+        }
+        this.pointer = null;
+        this.reviewDraftId.set(null);
+        clearCopilotPointer(courseId, challengeId);
+        return this.api.createSession(courseId, challengeId);
+      }),
     );
   }
 

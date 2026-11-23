@@ -966,6 +966,53 @@ describe('CopilotStore', () => {
       expect(store.resumedFrom()).toBeNull();
     });
 
+    it('does not resurrect a remembered open conversation that expired', () => {
+      setUp();
+      writeCopilotPointer('c-1', null, { conversationId: 'session-old', draftId: null });
+      api.activeSession.mockReturnValue(
+        throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+      );
+      api.session.mockReturnValue(
+        of(
+          sessionView({
+            id: 'session-old',
+            stage: 'FOCUS',
+            expires_at: '2020-01-01T00:00:00Z',
+          }),
+        ),
+      );
+      api.createSession.mockReturnValue(of(sessionView({ id: 'session-new', stage: 'SCOPE' })));
+
+      store.enter('c-1');
+
+      expect(api.createSession).toHaveBeenCalledWith('c-1', null);
+      expect(store.session()?.id).toBe('session-new');
+      expect(readCopilotPointer('c-1', null)?.conversationId).toBe('session-new');
+    });
+
+    it('still restores a remembered closed conversation whose date passed', () => {
+      setUp();
+      writeCopilotPointer('c-1', null, { conversationId: 'session-done', draftId: 'draft-9' });
+      api.activeSession.mockReturnValue(
+        throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+      );
+      api.session.mockReturnValue(
+        of(
+          sessionView({
+            id: 'session-done',
+            stage: 'DONE',
+            expires_at: '2020-01-01T00:00:00Z',
+          }),
+        ),
+      );
+
+      store.enter('c-1');
+
+      expect(api.createSession).not.toHaveBeenCalled();
+      expect(store.session()?.stage).toBe('DONE');
+      expect(store.finished()).toBe(true);
+    });
+
     it('does not reuse a remembered conversation of another challenge', () => {
       setUp();
       writeCopilotPointer('c-1', 'ch-2', { conversationId: 'session-done', draftId: null });

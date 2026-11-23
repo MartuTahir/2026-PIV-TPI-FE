@@ -555,6 +555,13 @@ describe('CalibrationCopilotPageComponent', () => {
     expect(text()).toContain('calibrationCopilot.expires');
   });
 
+  it('does not promise an expiry date on a closed conversation', () => {
+    setUp({
+      session: sessionView({ stage: 'DONE', expires_at: '2020-01-01T00:00:00Z' }),
+    });
+    expect(text()).not.toContain('calibrationCopilot.expires');
+  });
+
   it('says the real state of the last write: no changes, saving, saved or could not save', () => {
     setUp();
     expect(text()).toContain('calibrationCopilot.saveIdle');

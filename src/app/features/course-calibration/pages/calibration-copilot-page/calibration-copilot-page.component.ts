@@ -173,8 +173,9 @@ export class CalibrationCopilotPageComponent {
     if (!from) return null;
     return this.formatDate(from);
   });
-  /** When the conversation expires, in the screen's language; null while loading. */
+  /** When the conversation expires, in the screen's language; null while loading or once closed. */
   readonly expiresText = computed(() => {
+    if (this.store.finished()) return null;
     const expires = this.session()?.expires_at;
     return expires ? this.formatDate(expires) : null;
   });
