@@ -18171,11 +18171,11 @@
             "role": "Grades the AI use of every attempt. It is the model that calibration certifies."
           },
           "evaluator_b": {
-            "name": "Second evaluator",
+            "name": "Second evaluator (Model B)",
             "role": "Grades the same attempt separately, without seeing the main one, to cross-check its grade. It should come from a different model family."
           },
           "evaluator_arbiter": {
-            "name": "Arbiter",
+            "name": "Evaluation arbiter",
             "role": "Steps in only where the two evaluators disagree on level: it picks one citing a rule or declares doubt."
           },
           "calibration_copilot": {

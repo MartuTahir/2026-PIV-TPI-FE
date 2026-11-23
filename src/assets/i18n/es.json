@@ -18171,11 +18171,11 @@
             "role": "Corrige el uso de IA de cada intento. Es el modelo que la calibración certifica."
           },
           "evaluator_b": {
-            "name": "Segundo evaluador",
+            "name": "Segundo evaluador (Modelo B)",
             "role": "Corrige el mismo intento por separado, sin ver al principal, para contrastar su nota. Conviene que sea de otra familia de modelos."
           },
           "evaluator_arbiter": {
-            "name": "Árbitro",
+            "name": "Árbitro de evaluación",
             "role": "Solo interviene donde los dos evaluadores no coinciden de nivel: elige uno citando una regla o declara duda."
           },
           "calibration_copilot": {
