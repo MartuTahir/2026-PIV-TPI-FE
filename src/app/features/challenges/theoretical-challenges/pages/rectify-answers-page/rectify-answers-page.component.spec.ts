@@ -1050,8 +1050,13 @@ describe('RectifyAnswersPageComponent', () => {
       btn.textContent?.includes('Rectificar la'),
     );
     expect(noQuestionBtn?.querySelector('button')?.disabled).toBe(true);
-    // La explicación vive en el «?» junto al botón, no en un texto suelto debajo.
-    expect(host.querySelector('.bulk-question-help')).toBeNull();
+    // The disabled action explains how to enable it without opening the help.
+    expect(host.querySelector('.bulk-question-help')?.textContent).toContain(
+      'Elegí una pregunta para rectificar en masa',
+    );
+    expect(noQuestionBtn?.querySelector('button')?.getAttribute('aria-describedby')).toBe(
+      'bulk-question-help',
+    );
     expect(host.querySelector('.bulk-action-area app-field-help')).not.toBeNull();
 
     // Con pregunta elegida pero 0 respuestas

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -30,6 +31,10 @@ import { QuizQuestionRow } from './quiz-composer.models';
 })
 export class QuizQuestionRowComponent {
   private readonly i18n = inject(I18nPort);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.pulseTimer));
+  }
 
   readonly row = input.required<QuizQuestionRow>();
 

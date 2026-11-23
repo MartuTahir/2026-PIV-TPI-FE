@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { QuizQuestionRow } from './quiz-composer.models';
@@ -60,6 +60,22 @@ describe('QuizQuestionRowComponent', () => {
     expect(element.textContent).toContain('Opción múltiple');
     expect(element.querySelector('.points-value')?.textContent).toContain('50,00');
     expect(element.querySelector('generic-select')).toBeNull();
+  });
+
+  it('cancels the points pulse when its row is destroyed', () => {
+    vi.useFakeTimers();
+    try {
+      host.row.set({ ...baseRow, pointsInput: '25,00' });
+      fixture.detectChanges();
+      expect(element.querySelector('.points-value')?.classList.contains('is-changed')).toBe(true);
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+      fixture.destroy();
+
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps the points the same height whatever the value, with no lock nor select', () => {

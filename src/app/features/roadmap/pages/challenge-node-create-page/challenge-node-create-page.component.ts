@@ -934,7 +934,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     // A ready proposal is saved before the modality changes; an empty one is just discarded.
-    if (this.contentStepValid()) {
+    if (this.contentQuizValid()) {
       this.openRecoveryChange();
       return;
     }

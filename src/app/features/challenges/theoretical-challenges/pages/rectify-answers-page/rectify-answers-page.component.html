@@ -163,19 +163,27 @@
         </p>
         @if (canCorrect()) {
           <div class="bulk-action-area">
-            <app-field-help field="bulkRectify" placement="left" />
-            <generic-button
-              variant="primary"
-              [disabled]="bulkDisabled()"
-              (click)="openBulkDrawer()"
-            >
-              {{
-                (filteredItems().length === 1
-                  ? 'rectifyAnswers.bulk.openButtonOne'
-                  : 'rectifyAnswers.bulk.openButton'
-                ) | t: { count: filteredItems().length }
-              }}
-            </generic-button>
+            <div class="bulk-action-controls">
+              <app-field-help field="bulkRectify" placement="left" />
+              <generic-button
+                variant="primary"
+                [disabled]="bulkDisabled()"
+                [ariaDescribedBy]="!selectedQuestionId() ? 'bulk-question-help' : null"
+                (click)="openBulkDrawer()"
+              >
+                {{
+                  (filteredItems().length === 1
+                    ? 'rectifyAnswers.bulk.openButtonOne'
+                    : 'rectifyAnswers.bulk.openButton'
+                  ) | t: { count: filteredItems().length }
+                }}
+              </generic-button>
+            </div>
+            @if (!selectedQuestionId()) {
+              <p class="bulk-question-help" id="bulk-question-help">
+                {{ 'rectifyAnswers.bulk.selectQuestionHelp' | t }}
+              </p>
+            }
           </div>
         }
       </div>

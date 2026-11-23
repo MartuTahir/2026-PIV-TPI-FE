@@ -4856,14 +4856,28 @@ describe('ComposeQuizPageComponent', () => {
         http.expectOne(req => req.method === 'GET' && audienceUrl(req)).flush(stored('ALL'));
         expect(page.canSave()).toBe(true);
 
+        page.goToStep(1);
+        fixture.detectChanges();
         page.onAudienceChange({ mode: 'RESTRICTED', groups: [], students: [] });
+        fixture.detectChanges();
 
         expect(page.audienceNobody()).toBe(true);
         expect(page.canSave()).toBe(false);
         expect(page.problem()?.text).toContain('No marcaste ningún grupo ni alumno');
+        expect(element.querySelector('.audience-validation')?.textContent).toContain(
+          'No marcaste ningún grupo ni alumno',
+        );
+        const saveButton = element.querySelector<HTMLButtonElement>(
+          'app-quiz-review-step generic-button[variant="primary"] button',
+        );
+        expect(saveButton).not.toBeNull();
+        expect(saveButton?.disabled).toBe(true);
 
         page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
+        fixture.detectChanges();
         expect(page.canSave()).toBe(true);
+        expect(element.querySelector('.audience-validation')).toBeNull();
+        expect(saveButton?.disabled).toBe(false);
       });
 
       it('writes the audience only when the professor changed it, after the quiz is saved', async () => {

@@ -536,6 +536,13 @@
             />
           }
         }
+        @if (audienceNobody()) {
+          <generic-callout
+            class="audience-validation"
+            tone="warning"
+            [title]="'challengeAudience.nobodyPicked' | t"
+          />
+        }
         <app-quiz-review-step
           [rows]="questionRows()"
           [navigationLabel]="navigationLabel()"
