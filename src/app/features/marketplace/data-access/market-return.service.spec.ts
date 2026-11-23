@@ -69,39 +69,39 @@ describe('MarketReturnService', () => {
   }
 
   it('remembers the world unit across the tabs of the same course market', async () => {
-    await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
+    await go(`/courses/COURSE_1/market?returnTo=${encodeURIComponent(WORLD)}`);
     const service = TestBed.inject(MarketReturnService);
 
     expect(service.returnUrlFor('COURSE_1')).toBe(WORLD);
 
-    await go('/marketplace/course/COURSE_1/catalog');
-    await go('/marketplace/course/COURSE_1/offers/7');
+    await go('/courses/COURSE_1/market/catalog');
+    await go('/courses/COURSE_1/market/offers/7');
     expect(service.returnUrlFor('COURSE_1')).toBe(WORLD);
     expect(service.returnUrlFor('COURSE_2')).toBeNull();
   });
 
   it('forgets it once the student leaves the market or switches course', async () => {
     const service = TestBed.inject(MarketReturnService);
-    await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
+    await go(`/courses/COURSE_1/market?returnTo=${encodeURIComponent(WORLD)}`);
 
-    await go('/marketplace/course/COURSE_2');
-    await go('/marketplace/course/COURSE_1');
+    await go('/courses/COURSE_2/market');
+    await go('/courses/COURSE_1/market');
     expect(service.returnUrlFor('COURSE_1')).toBeNull();
 
-    await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
+    await go(`/courses/COURSE_1/market?returnTo=${encodeURIComponent(WORLD)}`);
     await go('/courses/COURSE_1');
-    await go('/marketplace/course/COURSE_1');
+    await go('/courses/COURSE_1/market');
     expect(service.returnUrlFor('COURSE_1')).toBeNull();
   });
 
   it('forgets it when the student leaves the market even if nothing asks meanwhile', async () => {
     const service = TestBed.inject(MarketReturnService);
-    await go(`/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(WORLD)}`);
+    await go(`/courses/COURSE_1/market?returnTo=${encodeURIComponent(WORLD)}`);
     expect(service.returnUrlFor('COURSE_1')).toBe(WORLD);
 
     // Nothing reads the way back outside the market.
     await go('/dashboard');
-    await go('/marketplace/course/COURSE_1');
+    await go('/courses/COURSE_1/market');
     expect(service.returnUrlFor('COURSE_1')).toBeNull();
   });
 
@@ -109,10 +109,10 @@ describe('MarketReturnService', () => {
     const scopedWorld = `/o/tup${WORLD}`;
     const service = TestBed.inject(MarketReturnService);
 
-    await go(`/o/tup/marketplace/course/COURSE_1?returnTo=${encodeURIComponent(scopedWorld)}`);
+    await go(`/o/tup/courses/COURSE_1/market?returnTo=${encodeURIComponent(scopedWorld)}`);
     expect(service.returnUrlFor('COURSE_1')).toBe(scopedWorld);
 
-    await go('/o/tup/marketplace/course/COURSE_1/catalog');
+    await go('/o/tup/courses/COURSE_1/market/catalog');
     expect(service.returnUrlFor('COURSE_1')).toBe(scopedWorld);
 
     await go('/o/tup/courses/COURSE_1');
@@ -122,10 +122,10 @@ describe('MarketReturnService', () => {
   it('offers no way back when the market was entered without a world unit', async () => {
     const service = TestBed.inject(MarketReturnService);
 
-    await go('/marketplace/course/COURSE_1');
+    await go('/courses/COURSE_1/market');
     expect(service.returnUrlFor('COURSE_1')).toBeNull();
 
-    await go('/marketplace/course/COURSE_1?returnTo=https%3A%2F%2Fevil.example');
+    await go('/courses/COURSE_1/market?returnTo=https%3A%2F%2Fevil.example');
     expect(service.returnUrlFor('COURSE_1')).toBeNull();
   });
 });
