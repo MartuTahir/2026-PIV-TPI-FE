@@ -45,6 +45,12 @@ export interface BackendXpMovement {
   sourceType?: XpSourceType | null;
   /** Id of the origin outside Roadmap: the Mercado `order_id` of a chest prize. */
   referenceId?: string | null;
+  /**
+   * Part of `xp` that is a daily goal or streak bonus (tpi-roadmap#518), signed like `xp`: a
+   * breakdown, never an amount on top. Absent from a Roadmap deployed before it, and 0 when Motor
+   * reported no bonus.
+   */
+  bonusXp?: number | null;
   recordedAt: string;
 }
 
