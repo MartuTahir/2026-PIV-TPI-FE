@@ -1387,7 +1387,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(section).not.toBeNull();
       expect(section?.querySelector('p.muted')).toBeNull();
       expect(section?.querySelector('app-ai-usage-feedback')).not.toBeNull();
-      // Same heading pattern as the AI-use evaluation above it: a title with its help hint.
+      // Same heading pattern as the AI-use evaluation below it: a title with its help hint.
       const title = section?.querySelector('generic-title#ai-usage-feedback-title');
       expect(title?.textContent).toContain('Cómo usaste la IA');
       const helpButton = section?.querySelector<HTMLButtonElement>(
@@ -1397,8 +1397,26 @@ describe('PracticalReviewPageComponent', () => {
       helpButton?.click();
       fixture.detectChanges();
       expect(document.body.textContent).toContain('No cambia tu nota');
-      expect(section?.classList.contains('subsection')).toBe(true);
+      expect(section?.querySelector('generic-card')).not.toBeNull();
       expect(section?.closest('section[aria-labelledby="ai-evaluation-title"]')).toBeNull();
+    });
+
+    it('puts how the AI was used right after the result, before the AI-use evaluation', async () => {
+      await openDetails();
+      http.expectOne(PRACTICAL('a1', 'ai-usage-feedback')).flush(feedbackBody());
+      await tick();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const usage = root.querySelector('[data-testid="ai-usage-feedback"]');
+      const evaluation = root.querySelector('#ai-evaluation-section');
+      const result = root.querySelector('app-result-outcome');
+      expect(usage && evaluation && result).toBeTruthy();
+      expect(
+        result!.compareDocumentPosition(usage!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        usage!.compareDocumentPosition(evaluation!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
     it('tells the AI usage verdict and hides it without feedback', async () => {

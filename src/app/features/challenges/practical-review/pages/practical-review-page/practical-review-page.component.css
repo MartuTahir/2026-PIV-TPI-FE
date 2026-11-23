@@ -264,6 +264,11 @@ app-review-metrics {
   gap: var(--space-2) var(--space-4);
 }
 
+/* How the AI was used: its own card under the result, like the AI panel of the professor. */
+.ai-usage {
+  min-width: 0;
+}
+
 /* Holds the disclosure and the hint laid over its header, right after the title. */
 .ai-disclosure {
   position: relative;
