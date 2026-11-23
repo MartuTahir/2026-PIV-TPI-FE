@@ -675,6 +675,12 @@ describe('copilot page view builders', () => {
       });
     });
 
+    it('keeps reformulating an unusable answer even when the server marks the turn retryable', () => {
+      expect(
+        failureOf('COPILOT_INVALID_RESPONSE', translate, undefined, { retryable: true }),
+      ).toMatchObject({ retry: false, rephrase: true });
+    });
+
     it('keeps the progress a failed turn had saved and follows its retryable flag', () => {
       const retryable = failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, undefined, {
         retryable: true,

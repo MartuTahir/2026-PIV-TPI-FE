@@ -1245,6 +1245,22 @@ describe('CalibrationCopilotPageComponent', () => {
       expect(store.rephrase).toHaveBeenCalledTimes(1);
     });
 
+    it('offers reformulating an unusable answer even when the server says the turn is retryable', () => {
+      setUp({
+        session: sessionView({ stage: 'FOCUS' }),
+        notice: 'COPILOT_INVALID_RESPONSE',
+        failedTurn: turnView({
+          status: 'FAILED',
+          retryable: true,
+          error_code: 'COPILOT_INVALID_RESPONSE',
+        }),
+      });
+
+      expect(buttonWith('calibrationCopilot.actions.retry')).toBeUndefined();
+      buttonWith('calibrationCopilot.actions.rephrase')?.click();
+      expect(store.rephrase).toHaveBeenCalledTimes(1);
+    });
+
     it('reads a case rejection by field instead of the generic validation text', () => {
       setUp({ notice: null });
       store.caseProblems.set([{ path: 'cases', code: 'TOO_MANY_CASES' }]);

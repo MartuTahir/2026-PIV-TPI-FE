@@ -520,6 +520,11 @@ export function failureOf(
     return { ...withDetail, retry: false, rephrase: canRephrase };
   }
   if (retryable === true && !base.retry) {
+    // An unusable answer is reformulated even when the turn is retryable: the server can replay the
+    // same request, but the copy asks the teacher to change the words, not to send them again.
+    if (notice === 'COPILOT_INVALID_RESPONSE') {
+      return { ...withDetail, retry: false, rephrase: true };
+    }
     return { ...withDetail, retry: true, rephrase: false };
   }
   return withDetail;
