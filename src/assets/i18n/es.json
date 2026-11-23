@@ -29112,6 +29112,7 @@
       },
       "breakdown": "Ver desglose de evaluación",
       "queueTitle": "Sugerencia de la IA",
+      "queueTitleTerms": "Sugerencia por términos clave",
       "privateShort": "Solo la ves vos",
       "scoreLabel": "Puntaje sugerido",
       "why": "Por qué",
@@ -29169,6 +29170,7 @@
       "placeholder": "Opcional",
       "acceptPoints": "Aceptar {{ points }} / {{ scale }}",
       "acceptShort": "Aceptar {{ points }}",
+      "acceptSuggestion": "Aceptar sugerencia",
       "copyToFeedback": "Copiar a la devolución"
     },
     "validation": {

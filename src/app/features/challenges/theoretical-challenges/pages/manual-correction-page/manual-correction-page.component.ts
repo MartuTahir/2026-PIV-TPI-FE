@@ -651,11 +651,25 @@ interface GroupDeadline {
                               [attr.aria-labelledby]="'ai-title-' + answer.item.correctionId"
                             >
                               <header class="ai-head">
-                                <h3 class="ai-title" [id]="'ai-title-' + answer.item.correctionId">
+                                <!-- Who suggested it: the AI, or the key terms (no AI involved). -->
+                                <h3
+                                  class="ai-title"
+                                  data-ai-title
+                                  [id]="'ai-title-' + answer.item.correctionId"
+                                >
                                   <span class="ai-mark" aria-hidden="true">
-                                    <generic-icon name="bot" [size]="16" label="" />
+                                    <generic-icon
+                                      [name]="view.kind === 'terms' ? 'key' : 'bot'"
+                                      [size]="16"
+                                      label=""
+                                    />
                                   </span>
-                                  {{ 'manualCorrection.suggestion.queueTitle' | t }}
+                                  {{
+                                    (view.kind === 'terms'
+                                      ? 'manualCorrection.suggestion.queueTitleTerms'
+                                      : 'manualCorrection.suggestion.queueTitle'
+                                    ) | t
+                                  }}
                                 </h3>
                                 @if (view.kind === 'rubric') {
                                   <generic-badge
@@ -706,6 +720,20 @@ interface GroupDeadline {
                                           : ('manualCorrection.feedback.acceptShort'
                                             | t: { points })
                                       }}
+                                    </generic-button>
+                                  }
+                                  <!-- By key terms there is no grade to settle: it fills the grade field to save. -->
+                                  @let termsPoints = termsPointsOf(answer.item);
+                                  @if (termsPoints && canCorrect()) {
+                                    <generic-button
+                                      variant="primary"
+                                      data-accept-terms
+                                      [disabled]="busy()"
+                                      (click)="
+                                        useTermsPoints(answer.item.correctionId, termsPoints)
+                                      "
+                                    >
+                                      {{ 'manualCorrection.feedback.acceptSuggestion' | t }}
                                     </generic-button>
                                   }
                                   @if (justificationOf(answer.item)) {
@@ -2755,6 +2783,37 @@ export class ManualCorrectionPageComponent {
       return null;
     }
     return view.kind === 'rubric' ? view.points : null;
+  }
+
+  /**
+   * The points of a suggestion by key terms, which "Aceptar sugerencia" puts in the grade field. Only
+   * for an answer without a grade; the professor still saves it.
+   * @param item the answer
+   * @returns the suggested points on the content's scale, or null when it is not by key terms
+   */
+  protected termsPointsOf(item: PendingCorrection): string | null {
+    const view = this.viewOf(item);
+    return !isAlreadySettled(item) && view.kind === 'terms' ? view.points : null;
+  }
+
+  /**
+   * Fills the grade field with the points suggested by key terms and moves the focus to it, so the
+   * professor checks them and saves.
+   * @param correctionId the answer
+   * @param points the suggested points, as the grade field takes them
+   */
+  protected useTermsPoints(correctionId: string, points: string): void {
+    if (!this.canCorrect()) return;
+    this.type(correctionId, points);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `[data-correction="${CSS.escape(correctionId)}"] app-correction-grade-form input`,
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /**

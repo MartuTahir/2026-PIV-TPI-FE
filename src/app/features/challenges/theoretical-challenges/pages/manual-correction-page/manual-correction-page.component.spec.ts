@@ -1729,6 +1729,53 @@ describe('ManualCorrectionPageComponent', () => {
       expect(text(fixture)).not.toContain('Copiar a la devolución');
     });
 
+    /** An answer whose suggestion comes from the key terms, with the AI left out. */
+    const byTerms = (): PendingCorrection =>
+      answer({
+        suggestion: suggestion({
+          correctionPath: 'NO_AI',
+          aiOutcome: 'NOT_APPLIED',
+          reviewReason: 'PARTIAL_COVERAGE',
+          justification: null,
+          matchedTerms: ['pila'],
+          missingTerms: ['cola'],
+        }),
+      });
+
+    it('titles the card by who suggested it: the AI, or the key terms', () => {
+      pendingValue.set([answer({ suggestion: suggestion() })]);
+      const fixture = render('content-1');
+      expect(host(fixture).querySelector('[data-ai-title]')?.textContent).toContain(
+        'Sugerencia de la IA',
+      );
+
+      pendingValue.set([byTerms()]);
+      fixture.detectChanges();
+      const title = host(fixture).querySelector('[data-ai-title]')?.textContent ?? '';
+      expect(title).toContain('Sugerencia por términos clave');
+      expect(title).not.toContain('Sugerencia de la IA');
+    });
+
+    it('fills the grade field with the points suggested by key terms, without saving them', () => {
+      pendingValue.set([byTerms()]);
+
+      const fixture = render('content-1');
+      click(fixture, 'Aceptar sugerencia');
+
+      const form = fixture.debugElement.query(By.css('app-correction-grade-form'));
+      expect(
+        (form.query(By.directive(GenericInput)).componentInstance as GenericInput).value(),
+      ).toBe('25,00');
+      expect(service.settle).not.toHaveBeenCalled();
+      expect(service.acceptSuggestion).not.toHaveBeenCalled();
+    });
+
+    it('offers "Aceptar sugerencia" only for a suggestion by key terms', () => {
+      pendingValue.set([answer({ suggestion: suggestion() })]);
+
+      expect(host(render('content-1')).querySelector('[data-accept-terms]')).toBeNull();
+    });
+
     it('offers no acceptance for a suggestion to review', () => {
       pendingValue.set([answer({ suggestion: suggestion({ reviewReason: 'REVIEW' }) })]);
 

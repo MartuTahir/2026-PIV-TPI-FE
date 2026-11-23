@@ -29112,6 +29112,7 @@
       },
       "breakdown": "See the evaluation breakdown",
       "queueTitle": "AI suggestion",
+      "queueTitleTerms": "Key-terms suggestion",
       "privateShort": "Only you see it",
       "scoreLabel": "Suggested score",
       "why": "Why",
@@ -29169,6 +29170,7 @@
       "placeholder": "Optional",
       "acceptPoints": "Accept {{ points }} / {{ scale }}",
       "acceptShort": "Accept {{ points }}",
+      "acceptSuggestion": "Accept suggestion",
       "copyToFeedback": "Copy to the feedback"
     },
     "validation": {

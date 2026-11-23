@@ -29112,6 +29112,7 @@
       },
       "breakdown": "Ver o detalhamento da avaliação",
       "queueTitle": "Sugestão da IA",
+      "queueTitleTerms": "Sugestão por termos-chave",
       "privateShort": "Só você vê",
       "scoreLabel": "Pontuação sugerida",
       "why": "Por quê",
@@ -29169,6 +29170,7 @@
       "placeholder": "Opcional",
       "acceptPoints": "Aceitar {{ points }} / {{ scale }}",
       "acceptShort": "Aceitar {{ points }}",
+      "acceptSuggestion": "Aceitar sugestão",
       "copyToFeedback": "Copiar para a devolutiva"
     },
     "validation": {
