@@ -649,6 +649,24 @@ export type FallbackCapPeriod = 'MONTH' | 'WEEK' | 'COURSE';
 export const FALLBACK_CAP_PERIODS: readonly FallbackCapPeriod[] = ['MONTH', 'WEEK', 'COURSE'];
 
 /**
+ * Normalizes a fallback spending cap using the policy editor rule: a cap is active only when
+ * `cap` is a finite number greater than zero and `period` is set.
+ *
+ * @param cap fallback cap amount in USD, if any
+ * @param period period the cap is counted over, if any
+ * @returns `{ amount, period }` when capped, or `null` when it reads as no cap
+ */
+export function fallbackCapOf(
+  cap: number | null | undefined,
+  period: FallbackCapPeriod | null | undefined,
+): { amount: number; period: FallbackCapPeriod } | null {
+  if (typeof cap !== 'number' || !Number.isFinite(cap) || cap <= 0 || !period) {
+    return null;
+  }
+  return { amount: cap, period };
+}
+
+/**
  * `GET /llm/function-policies` item.
  * Social moderation has no policy: it is platform-wide and always `ORGANIZATION`.
  */

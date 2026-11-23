@@ -9,7 +9,12 @@ import {
 
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
-import { FunctionMode, FunctionPolicy, modesOf } from '../../data-access/function-models.models';
+import {
+  fallbackCapOf,
+  FunctionMode,
+  FunctionPolicy,
+  modesOf,
+} from '../../data-access/function-models.models';
 
 const MODE_ICONS: Record<FunctionMode, GenericIconName> = {
   ORGANIZATION: 'users',
@@ -78,14 +83,13 @@ export class GeneralPolicySummaryComponent {
     if (!policy?.fallbackToOrganization) {
       return this.i18n.t(`${base}.no`);
     }
-    const cap = policy.fallbackCapUsd;
-    if (cap === null || cap === undefined) {
+    const cap = fallbackCapOf(policy.fallbackCapUsd, policy.fallbackCapPeriod);
+    if (!cap) {
       return this.i18n.t(`${base}.yesNoCap`);
     }
-    const period = policy.fallbackCapPeriod ?? 'MONTH';
     return this.i18n.t(`${base}.yesCap`, {
-      cap,
-      period: this.i18n.t(`admin.llm.policy.periodShort.${period}`),
+      cap: cap.amount,
+      period: this.i18n.t(`admin.llm.policy.periodShort.${cap.period}`),
     });
   });
 

@@ -1,9 +1,10 @@
 import { isSystemActor } from '../../../data-access/system-actor';
 
-import type {
-  FunctionMode,
-  FunctionPolicyAction,
-  FunctionPolicyHistoryEntry,
+import {
+  fallbackCapOf,
+  type FunctionMode,
+  type FunctionPolicyAction,
+  type FunctionPolicyHistoryEntry,
 } from './function-models.models';
 
 /** Scope a policy history entry belongs to. */
@@ -85,10 +86,11 @@ function formatFallback(entry: FunctionPolicyHistoryEntry, t: HistoryTranslate):
   if (!entry.fallbackToOrganization) {
     return null;
   }
-  if (entry.fallbackCapUsd != null && entry.fallbackCapUsd > 0 && entry.fallbackCapPeriod) {
+  const cap = fallbackCapOf(entry.fallbackCapUsd, entry.fallbackCapPeriod);
+  if (cap) {
     return t(`${HISTORY_TABLE_KEY}.fallback`, {
-      cap: entry.fallbackCapUsd,
-      period: t(`${PERIOD_KEY}.${entry.fallbackCapPeriod}`),
+      cap: cap.amount,
+      period: t(`${PERIOD_KEY}.${cap.period}`),
     });
   }
   return t(`${HISTORY_TABLE_KEY}.fallbackNoCap`);

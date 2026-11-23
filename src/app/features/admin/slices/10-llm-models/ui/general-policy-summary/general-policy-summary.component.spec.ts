@@ -68,6 +68,48 @@ describe('GeneralPolicySummaryComponent', () => {
     expect(text()).toContain('Respaldo de la organización: Sí · límite 25 USD semana');
   });
 
+  it('treatsZeroNegativeOrPeriodlessFallbackCapsAsNoCap', () => {
+    render({
+      policy: policy({
+        mode: 'TEACHER_KEY_ONLY',
+        fallbackToOrganization: true,
+        fallbackCapUsd: 0,
+        fallbackCapPeriod: 'MONTH',
+      }),
+    });
+    expect(text()).toContain('Respaldo de la organización: Sí · sin límite');
+
+    render({
+      policy: policy({
+        mode: 'TEACHER_KEY_ONLY',
+        fallbackToOrganization: true,
+        fallbackCapUsd: -10,
+        fallbackCapPeriod: 'MONTH',
+      }),
+    });
+    expect(text()).toContain('Respaldo de la organización: Sí · sin límite');
+
+    render({
+      policy: policy({
+        mode: 'TEACHER_KEY_ONLY',
+        fallbackToOrganization: true,
+        fallbackCapUsd: 25,
+        fallbackCapPeriod: null,
+      }),
+    });
+    expect(text()).toContain('Respaldo de la organización: Sí · sin límite');
+
+    render({
+      policy: policy({
+        mode: 'TEACHER_KEY_ONLY',
+        fallbackToOrganization: true,
+        fallbackCapUsd: 25,
+        fallbackCapPeriod: 'MONTH',
+      }),
+    });
+    expect(text()).toContain('Respaldo de la organización: Sí · límite 25 USD mes');
+  });
+
   it('hidesTheFallbackInOtherModes', () => {
     render({ policy: policy({ mode: 'ORGANIZATION' }) });
     expect(text()).not.toContain('Respaldo de la organización');
