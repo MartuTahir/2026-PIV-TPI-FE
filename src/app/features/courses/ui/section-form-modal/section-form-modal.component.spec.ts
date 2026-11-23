@@ -170,4 +170,50 @@ describe('SectionFormModalComponent', () => {
     component.description.set('d'.repeat(1001));
     expect(submit()).toEqual({ title: 'Unidad propia', description: '', isVisible: false });
   });
+
+  it('keeps the map fields out unless they are asked for', () => {
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Bioma');
+    component.title.set('ab');
+    const emitted = submit();
+    expect(emitted?.title).toBe('ab');
+    expect(emitted && 'biome' in emitted).toBe(false);
+  });
+
+  describe('with the map fields (section created from the roadmap map)', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('showMapFields', true);
+      fixture.detectChanges();
+    });
+
+    it('asks for the biome, without the hidden Sandstone, and emits it', () => {
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Bioma');
+      const biomes = component.biomeOptions().map(option => option.value);
+      expect(biomes).toContain('Forest');
+      expect(biomes).not.toContain('Sandstone');
+
+      component.title.set('Unidad 1');
+      component.biomeValue = 'Desert';
+      component.biomeValue = 'Sandstone';
+      expect(submit()).toEqual({
+        title: 'Unidad 1',
+        description: '',
+        isVisible: false,
+        biome: 'Desert',
+      });
+    });
+
+    it('asks for a name of 3 to 80 characters', () => {
+      for (const name of ['ab', 'a'.repeat(81)]) {
+        component.title.set(name);
+        expect(submit()).toBeUndefined();
+        expect(component.titleError()).toBe('Entre 3 y 80 caracteres.');
+        expect(component.canAdvance()).toBe(false);
+      }
+      for (const name of ['abc', 'a'.repeat(80)]) {
+        component.title.set(name);
+        expect(submit()?.title).toBe(name);
+        expect(component.titleHint()).toBe(`${name.length} / 80`);
+      }
+    });
+  });
 });

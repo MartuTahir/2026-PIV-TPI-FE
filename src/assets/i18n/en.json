@@ -24290,6 +24290,7 @@
       "roadmap": "Roadmap",
       "prerequisitesPendingTitle": "The rule is still pending",
       "prerequisitesPendingBody": "The section was created, but the roadmap has not synced it yet: the prerequisites can be applied once it shows up on the map.",
+      "mapFieldsPendingBody": "The section was created, but the roadmap has not synced it yet: the biome and prerequisites can be set once it shows on the map.",
       "createdButNotReturned": "The section was created, but the app could not return to the course. Check the course content."
     },
     "sectionCard": {
