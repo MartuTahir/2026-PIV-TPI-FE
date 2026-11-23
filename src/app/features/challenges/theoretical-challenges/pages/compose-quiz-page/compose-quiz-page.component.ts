@@ -3130,6 +3130,7 @@ export class ComposeQuizPageComponent {
           const copyEdits = edit && targetContentId ? savedCopyEdits(writes, edit) : [];
           const withReplace = new Set<BankWrite>(copyEdits);
           const bankWrites = writes.filter(write => !withReplace.has(write));
+          const collectedFailures: DraftSaveError[] = [];
           return from(bankWrites).pipe(
             concatMap(write => {
               const request = withConfirmation(write);
@@ -3147,11 +3148,16 @@ export class ComposeQuizPageComponent {
               return api$.pipe(
                 tap(item => this.replaceWithSaved(write.key, item)),
                 map((item): BankWriteOutcome => ({ ok: true, key: write.key, item })),
-                catchError((error: unknown) =>
-                  shouldAbortBankWrites(error)
-                    ? throwError(() => error)
-                    : of<BankWriteOutcome>({ ok: false, draftKey: write.key, error }),
-                ),
+                catchError((error: unknown) => {
+                  if (shouldAbortBankWrites(error)) {
+                    if (collectedFailures.length > 0) {
+                      this.applyDraftFieldErrors(collectedFailures);
+                    }
+                    return throwError(() => error);
+                  }
+                  collectedFailures.push({ draftKey: write.key, error });
+                  return of<BankWriteOutcome>({ ok: false, draftKey: write.key, error });
+                }),
               );
             }),
             toArray(),
@@ -3263,8 +3269,13 @@ export class ComposeQuizPageComponent {
     }
     if (isDraftBatchSaveError(error)) {
       const impactMessage =
-        error.failures.length === 1 ? this.impactRejection(error.failures[0].error) : null;
+        error.failures
+          .map(failure => this.impactRejection(failure.error))
+          .find((message): message is string => message !== null) ?? null;
       if (impactMessage) {
+        if (error.failures.length > 1) {
+          this.applyDraftFieldErrors(error.failures);
+        }
         this.submitError.set(impactMessage);
         this.reportStopped('other');
         return;
@@ -3757,10 +3768,21 @@ export class ComposeQuizPageComponent {
     });
   }
 
+  /** Records parsed backend field errors for failed drafts without opening the editor or setting `submitError`. */
+  private applyDraftFieldErrors(failures: readonly DraftSaveError[]): void {
+    const errorMap: Record<string, FieldErrors> = {};
+    for (const { draftKey, error } of failures) {
+      errorMap[draftKey] = parseBackendError(this.i18n, error).fieldErrors;
+    }
+    this.draftErrors.set(errorMap);
+  }
+
   /** Questions the bank refused: marks all failed entries and opens the editor on the first one. */
   private showDraftErrors(failures: readonly DraftSaveError[]): void {
-    this.reportStopped('validation');
-    if (failures.length === 0) return;
+    if (failures.length === 0) {
+      this.reportStopped('validation');
+      return;
+    }
     const selections = this.selected();
     const errorMap: Record<string, FieldErrors> = {};
     const failedPositions: number[] = [];
@@ -3803,5 +3825,7 @@ export class ComposeQuizPageComponent {
       );
     }
     this.editQuestion(failures[0].draftKey);
+    // Last: an embedding page reads `submitError` as soon as it hears the stop.
+    this.reportStopped('validation');
   }
 }

@@ -55,7 +55,7 @@ export const isWorkspaceType = (value: string): boolean =>
 const CLOSING_TAG_PATTERN = /<\/[a-z][a-z0-9-]*\s*>/i;
 const SELF_CLOSING_TAG_PATTERN = /<[a-z][a-z0-9-]*(?:\s[^>]*)?\/>/i;
 const TAG_WITH_ATTRS_PATTERN =
-  /<[a-z][a-z0-9-]*\s+[a-z_:][a-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?[^>]*>/i;
+  /<[a-z][a-z0-9-]*(?:\s+[a-z_:][a-z0-9_.:-]*)*\s+[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)[^>]*>/gi;
 const BARE_OPENING_TAG_PATTERN = /<([a-z][a-z0-9-]*)\s*>/gi;
 const IDENTIFIER_CHAR_PATTERN = /[A-Za-z0-9_$]/;
 
@@ -180,18 +180,22 @@ const KNOWN_HTML_TAGS: ReadonlySet<string> = new Set([
 
 /**
  * Whether a string contains HTML/XML markup (closing tags like `</b>`, self-closing tags like
- * `<br/>`, tags with attributes like `<img src=x>`, or known HTML opening tags such as `<br>` or
- * `<div>` not immediately preceded by an identifier character). Generic type syntax such as
- * `List<T>`, `Optional<String>`, `Map<K, V>`, `Set<S>` and mathematical comparisons like
- * `Complejidad O(n) < O(n²)` are allowed.
+ * `<br/>`, tags with explicit `=` attributes like `<img src=x>` or `<custom-tag attr=1>`, or known
+ * HTML opening tags such as `<br>` or `<div>` not immediately preceded by an identifier character).
+ * Generic type syntax such as `List<T>`, `Optional<String>`, `Map<K, V>`, `Set<S>`,
+ * `Ordenar con <T extends Comparable<T>>`, and mathematical comparisons like
+ * `Complejidad O(n) < O(n²)` or `Si a <b y c> d` are allowed.
  */
 export const hasHtmlTags = (value: string): boolean => {
-  if (
-    CLOSING_TAG_PATTERN.test(value) ||
-    SELF_CLOSING_TAG_PATTERN.test(value) ||
-    TAG_WITH_ATTRS_PATTERN.test(value)
-  ) {
+  if (CLOSING_TAG_PATTERN.test(value) || SELF_CLOSING_TAG_PATTERN.test(value)) {
     return true;
+  }
+
+  for (const match of value.matchAll(TAG_WITH_ATTRS_PATTERN)) {
+    const prevChar = match.index > 0 ? value[match.index - 1] : '';
+    if (!IDENTIFIER_CHAR_PATTERN.test(prevChar)) {
+      return true;
+    }
   }
 
   for (const match of value.matchAll(BARE_OPENING_TAG_PATTERN)) {

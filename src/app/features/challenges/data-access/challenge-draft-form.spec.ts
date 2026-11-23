@@ -815,6 +815,7 @@ describe('createChallengeDraftForm title validation', () => {
       '<custom-tag attr=1>',
       'Hola </foo>',
       'Salto <br/> de línea',
+      '<svg onload=alert(1)>',
     ]) {
       const form = build();
       form.title.set(invalidTitle);
@@ -828,7 +829,13 @@ describe('createChallengeDraftForm title validation', () => {
   });
 
   it('allows valid mathematical comparisons using < in the title', () => {
-    for (const validTitle of ['Complejidad O(n) < O(n²)', 'x < 10', 'x < 10 y y > 5', 'A < B']) {
+    for (const validTitle of [
+      'Complejidad O(n) < O(n²)',
+      'x < 10',
+      'x < 10 y y > 5',
+      'A < B',
+      'Si a <b y c> d',
+    ]) {
       const form = build();
       form.title.set(validTitle);
       form.hasSubmitted.set(true);
@@ -848,6 +855,7 @@ describe('createChallengeDraftForm title validation', () => {
       'List<A>',
       'Array<number>',
       'Optional<Option>',
+      'Ordenar con <T extends Comparable<T>>',
     ]) {
       const form = build();
       form.title.set(validTitle);

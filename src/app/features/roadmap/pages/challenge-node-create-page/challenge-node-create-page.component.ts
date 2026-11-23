@@ -381,6 +381,8 @@ interface NewDraftSnapshot {
 const RESUME_CONTENT = 'content';
 /** Deduplication key for the restored-draft toast so reloads/re-inits never stack duplicates. */
 const RESTORED_DRAFT_TOAST_KEY = 'challenge-node-create-draft-restored';
+/** Auto-dismiss delay in ms for the restored-draft notice toast. */
+const RESTORED_DRAFT_TOAST_DURATION_MS = 10_000;
 /** Deduplication key for the rules-reset undo toast so repeated resets refresh in place. */
 const RULES_RESET_TOAST_KEY = 'challenge-rules-reset';
 /** Debounce delay in ms for auto-saving wizard draft changes to sessionStorage. */
@@ -3546,9 +3548,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         !this.draftHydrated() ||
         this.nodeId() ||
         this.recoveryIsGuided() ||
-        this.leaveConfirmed ||
-        !this.hasUnsavedChanges()
+        this.leaveConfirmed
       ) {
+        return;
+      }
+      if (!this.hasUnsavedChanges()) {
+        untracked(() => {
+          this.cancelScheduledDraftSave();
+          try {
+            sessionStorage.removeItem(this.draftKey());
+            sessionStorage.removeItem(this.reloadMarkerKey());
+          } catch {
+            // Nothing kept: nothing to clear.
+          }
+        });
         return;
       }
       const draft = this.buildDraft();
@@ -3636,7 +3649,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.draftHydrated.set(true);
       return;
     }
-    if (!this.isReloadNavigation()) {
+    if (!this.consumeReloadMarker()) {
       this.clearDraft();
       this.draftHydrated.set(true);
       return;
@@ -3786,14 +3799,25 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return `challenge-node-create:${this.cohortId()}:${this.nodeUnitId() ?? ''}:${flow}`;
   }
 
-  /** Whether the current document load came from a browser reload rather than a fresh entry. */
-  protected isReloadNavigation(): boolean {
-    if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') {
+  /** Session key flagging that this specific wizard route unloaded via browser reload. */
+  private reloadMarkerKey(): string {
+    return `${this.draftKey()}:reload`;
+  }
+
+  /**
+   * Consumes the route-scoped reload marker written during `beforeunload`.
+   * Returns `true` only when this wizard route itself was reloaded, preventing
+   * an unrelated F5 elsewhere in the SPA from reviving a stale draft.
+   */
+  protected consumeReloadMarker(): boolean {
+    try {
+      const key = this.reloadMarkerKey();
+      const raw = sessionStorage.getItem(key);
+      sessionStorage.removeItem(key);
+      return raw === '1';
+    } catch {
       return false;
     }
-    const entries = performance.getEntriesByType('navigation');
-    const navEntry = entries[0] as PerformanceNavigationTiming | undefined;
-    return navEntry?.type === 'reload';
   }
 
   /** Captures the current wizard state into a serializable draft snapshot. */
@@ -3856,13 +3880,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }, DRAFT_AUTOSAVE_DEBOUNCE_MS);
   }
 
-  private flushPendingDraft(): void {
-    if (this.draftSaveTimer === null || !this.pendingDraft) return;
-    const toSave = this.pendingDraft;
-    this.cancelScheduledDraftSave();
-    if (!this.leaveConfirmed) this.persistDraft(toSave);
-  }
-
   private cancelScheduledDraftSave(): void {
     if (this.draftSaveTimer !== null) {
       clearTimeout(this.draftSaveTimer);
@@ -3896,6 +3913,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.dismissRulesResetToast();
     try {
       sessionStorage.removeItem(this.draftKey());
+      sessionStorage.removeItem(this.reloadMarkerKey());
     } catch {
       // Nothing kept: nothing to clear.
     }
@@ -3967,15 +3985,21 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Shows a neutral toast letting the teacher keep the restored draft or start over. */
   private showRestoredDraftNotice(): void {
     this.dismissRestoredToast();
+    const canDiscardSilently = !hasAnyProgress(this.progress());
     this.restoredToastId = this.toast.show(
       'neutral',
       this.i18n.t('challengeNodeCreate.draftRestored.message'),
       undefined,
       {
-        action: {
-          label: this.i18n.t('challengeNodeCreate.draftRestored.discard'),
-          handler: (): void => this.discardRestoredDraft(),
-        },
+        duration: RESTORED_DRAFT_TOAST_DURATION_MS,
+        ...(canDiscardSilently
+          ? {
+              action: {
+                label: this.i18n.t('challengeNodeCreate.draftRestored.discard'),
+                handler: (): void => this.discardRestoredDraft(),
+              },
+            }
+          : {}),
         dedupeKey: RESTORED_DRAFT_TOAST_KEY,
       },
     );
@@ -4625,6 +4649,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   goTo(index: number): void {
     const target = this.wizardSteps()[index];
     if (!target || (!this.nodeId() && !this.isReadOnly() && index > this.reached())) return;
+    this.dismissRestoredToast();
     this.show(target);
   }
 
@@ -4648,6 +4673,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     let index = this.stepIndex() + 1;
     if (index >= steps.length) return;
     while (index < steps.length - 1 && this.skipped(steps[index])) index += 1;
+    this.dismissRestoredToast();
     this.reached.update(reached => Math.max(reached, index));
     this.show(steps[index]);
   }
@@ -6244,7 +6270,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    this.flushPendingDraft();
+    if (
+      !this.nodeId() &&
+      !this.recoveryIsGuided() &&
+      !this.leaveConfirmed &&
+      this.hasUnsavedChanges()
+    ) {
+      this.writeDraft();
+      try {
+        sessionStorage.setItem(this.reloadMarkerKey(), '1');
+      } catch {
+        // Ignore storage errors on unload.
+      }
+    }
     if (!this.hasUnsavedChanges() && !this.saving()) return;
     event.preventDefault();
     event.returnValue = '';

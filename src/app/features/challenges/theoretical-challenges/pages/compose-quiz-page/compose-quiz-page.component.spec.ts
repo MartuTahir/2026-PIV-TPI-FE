@@ -3400,6 +3400,124 @@ describe('ComposeQuizPageComponent', () => {
       expect(saveFailed).toHaveBeenCalledWith('other');
     });
 
+    it('sets submitError before saveFailed("validation") fires for both single and multiple failed questions', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const observedErrors: { reason: string; submitError: string | null }[] = [];
+      page.saveFailed.subscribe(reason => {
+        observedErrors.push({ reason, submitError: page.submitError() });
+      });
+      await createOpenAnswer('Primera pregunta inválida.');
+      const badStatement = new HttpErrorResponse({
+        status: 400,
+        error: { status: 400, message: 'statement: item.statement.required' },
+      });
+      createItem.mockReturnValueOnce(throwError(() => badStatement));
+
+      page.save(challengeId);
+
+      expect(observedErrors).toEqual([
+        {
+          reason: 'validation',
+          submitError:
+            'No se pudo guardar la pregunta 1 en tu banco: El enunciado no puede estar vacío',
+        },
+      ]);
+
+      page.closeEditor();
+      await createOpenAnswer('Segunda pregunta inválida.');
+      const badFormula = new HttpErrorResponse({
+        status: 400,
+        error: {
+          status: 400,
+          message: 'criterion.formula: item.criterion.calculated.formula_invalid',
+        },
+      });
+      createItem
+        .mockReturnValueOnce(throwError(() => badStatement))
+        .mockReturnValueOnce(throwError(() => badFormula));
+
+      page.save(challengeId);
+
+      expect(observedErrors).toHaveLength(2);
+      expect(observedErrors[1]).toEqual({
+        reason: 'validation',
+        submitError:
+          'No se pudieron guardar 2 preguntas (1, 2). Revisá los errores marcados y volvé a intentar.',
+      });
+    });
+
+    it('preserves earlier 422 draft field errors when a later bank write aborts the batch with 503', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const saveFailed = vi.fn();
+      page.saveFailed.subscribe(saveFailed);
+      await createOpenAnswer('Primera pregunta inválida.');
+      await createOpenAnswer('Segunda pregunta con servicio caído.');
+      await createOpenAnswer('Tercera pregunta no enviada.');
+      const [firstKey] = page.selected().map(selection => selection.key);
+      const badStatement = new HttpErrorResponse({
+        status: 422,
+        error: { status: 422, message: 'statement: item.statement.required' },
+      });
+      createItem
+        .mockReturnValueOnce(throwError(() => badStatement))
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+
+      page.save(challengeId);
+
+      expect(createItem).toHaveBeenCalledTimes(2);
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitError()).toBe(
+        'El servicio de preguntas no está disponible en este momento. Probá de nuevo en unos minutos.',
+      );
+      expect(saveFailed).toHaveBeenCalledWith('unavailable');
+      expect(page.editor()).toBeNull();
+      expect(page.draftErrors()).toEqual({
+        [firstKey]: { statement: 'El enunciado no puede estar vacío' },
+      });
+    });
+
+    it('surfaces an HU51 impactRejection even when a batch has multiple failures', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const observedErrors: { reason: string; submitError: string | null }[] = [];
+      page.saveFailed.subscribe(reason => {
+        observedErrors.push({ reason, submitError: page.submitError() });
+      });
+      await createOpenAnswer('Primera pregunta inválida.');
+      await createOpenAnswer('Segunda pregunta de curso archivado.');
+      const [firstKey] = page.selected().map(selection => selection.key);
+      const badStatement = new HttpErrorResponse({
+        status: 400,
+        error: { status: 400, message: 'statement: item.statement.required' },
+      });
+      const archivedCourse = new HttpErrorResponse({
+        status: 409,
+        error: { status: 409, message: 'course_cohort_id: item.edit.course_archived' },
+      });
+      createItem
+        .mockReturnValueOnce(throwError(() => badStatement))
+        .mockReturnValueOnce(throwError(() => archivedCourse));
+
+      page.save(challengeId);
+
+      expect(createItem).toHaveBeenCalledTimes(2);
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitError()).toBe(
+        'La pregunta está en un curso archivado: ya no se puede editar',
+      );
+      expect(observedErrors).toEqual([
+        {
+          reason: 'other',
+          submitError: 'La pregunta está en un curso archivado: ya no se puede editar',
+        },
+      ]);
+      expect(page.draftErrors()[firstKey]).toEqual({
+        statement: 'El enunciado no puede estar vacío',
+      });
+    });
+
     it('shows a safe generic message when saving fails with an unknown error', async () => {
       await start();
       page.addItem(firstQuestion);

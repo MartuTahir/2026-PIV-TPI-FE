@@ -7682,21 +7682,21 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
       .forEach(request => request.flush({}));
   });
 
-  function mountFreshReload(): ChallengeNodeCreatePageComponent {
-    const getEntriesSpy = vi
-      .spyOn(performance, 'getEntriesByType')
-      .mockReturnValue([{ type: 'reload' } as PerformanceNavigationTiming]);
-    try {
-      const reloaded = TestBed.createComponent(ChallengeNodeCreatePageComponent);
-      reloaded.componentRef.setInput('cohortId', COHORT_ID);
-      reloaded.componentRef.setInput('sectionId', SECTION_ID);
-      reloaded.componentRef.setInput('nodeUnitId', UNIT_ID);
-      reloaded.componentRef.setInput('returnUrl', RETURN_URL);
-      reloaded.detectChanges();
-      return reloaded.componentInstance;
-    } finally {
-      getEntriesSpy.mockRestore();
+  const RELOAD_MARKER_KEY = `${DRAFT_KEY}:reload`;
+
+  function mountFreshReload(
+    options: { seedMarker?: boolean } = {},
+  ): ChallengeNodeCreatePageComponent {
+    if (options.seedMarker) {
+      sessionStorage.setItem(RELOAD_MARKER_KEY, '1');
     }
+    const reloaded = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    reloaded.componentRef.setInput('cohortId', COHORT_ID);
+    reloaded.componentRef.setInput('sectionId', SECTION_ID);
+    reloaded.componentRef.setInput('nodeUnitId', UNIT_ID);
+    reloaded.componentRef.setInput('returnUrl', RETURN_URL);
+    reloaded.detectChanges();
+    return reloaded.componentInstance;
   }
 
   it('auto-saves steps 1 to 3 in sessionStorage without leaving step 1 for the practical editor', () => {
@@ -7752,7 +7752,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     expect(afterCourse['publishVisible']).toBe(false);
   });
 
-  it('flushes a pending debounced draft synchronously on beforeunload', () => {
+  it('flushes a pending debounced draft synchronously on beforeunload and sets the route reload marker', () => {
     vi.useFakeTimers();
     page.form.title.set('Flush inmediato');
     fixture.detectChanges();
@@ -7763,6 +7763,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
 
     expect(event.defaultPrevented).toBe(true);
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Flush inmediato"');
+    expect(sessionStorage.getItem(RELOAD_MARKER_KEY)).toBe('1');
   });
 
   it('restores steps 1–3, metadata and active step on normal reload with a neutral «Empezar de cero» toast', () => {
@@ -7781,10 +7782,12 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     page.setPublishVisible(false);
     fixture.detectChanges();
     vi.advanceTimersByTime(300);
+    page.onBeforeUnload(new Event('beforeunload', { cancelable: true }));
     fixture.destroy();
 
     const restored = mountFreshReload();
 
+    expect(sessionStorage.getItem(RELOAD_MARKER_KEY)).toBeNull();
     expect(restored.step()).toBe('course');
     expect(restored.steps().find(step => step.id === 'course')?.locked).toBe(false);
     expect(restored.form.title()).toBe('Grafos dirigidos');
@@ -7821,6 +7824,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     page.setPrerequisitesOn('some');
     fixture.detectChanges();
     vi.advanceTimersByTime(300);
+    page.onBeforeUnload(new Event('beforeunload', { cancelable: true }));
     fixture.destroy();
 
     const restored = mountFreshReload();
@@ -7832,6 +7836,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     TestBed.tick();
 
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(sessionStorage.getItem(RELOAD_MARKER_KEY)).toBeNull();
     expect(restored.step()).toBe('challenge');
     expect(restored.steps().find(step => step.id === 'rules')?.locked).toBe(true);
     expect(restored.form.title()).toBe('');
@@ -7848,12 +7853,151 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
     fixture.destroy();
 
-    const restored = mountFreshReload();
+    const restored = mountFreshReload({ seedMarker: true });
 
     expect(restored.step()).toBe('challenge');
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(restored.practicalGeneration()).toBe('ready');
     expect(TestBed.inject(UiToastService).toasts()).toHaveLength(1);
+  });
+
+  it('discards a stale draft even when PerformanceNavigationTiming reports an earlier SPA reload', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.destroy();
+
+    const getEntriesSpy = vi
+      .spyOn(performance, 'getEntriesByType')
+      .mockReturnValue([{ type: 'reload' } as PerformanceNavigationTiming]);
+    try {
+      const fresh = mountFreshReload();
+
+      expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+      expect(fresh.step()).toBe('challenge');
+      expect(fresh.form.title()).toBe('');
+      expect(fresh.basicsType()).toBe('');
+      expect(fresh.hasUnsavedChanges()).toBe(false);
+      expect(provisioningStatus).not.toHaveBeenCalled();
+      expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+    } finally {
+      getEntriesSpy.mockRestore();
+    }
+  });
+
+  it('removes the stored draft from sessionStorage when all edits are cleared back to pristine', () => {
+    vi.useFakeTimers();
+    page.form.title.set('Borrador temporal');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(300);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Borrador temporal"');
+
+    page.form.title.set('');
+    fixture.detectChanges();
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(sessionStorage.getItem(RELOAD_MARKER_KEY)).toBeNull();
+  });
+
+  it('gives the restored-draft toast a 10s duration, omits silent discard when progress exists, and dismisses on next()', () => {
+    const toastShowSpy = vi.spyOn(TestBed.inject(ToastService), 'show');
+
+    // Case 1: draft with backend challenge progress omits the silent «Empezar de cero» action.
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.destroy();
+
+    const restoredWithProgress = mountFreshReload({ seedMarker: true });
+    expect(toastShowSpy).toHaveBeenLastCalledWith(
+      'neutral',
+      'Recuperamos tu borrador sin guardar.',
+      undefined,
+      expect.objectContaining({ duration: 10_000 }),
+    );
+    const withProgressOptions = toastShowSpy.mock.lastCall?.[3] as { action?: unknown };
+    expect(withProgressOptions.action).toBeUndefined();
+    expect(TestBed.inject(UiToastService).toasts()[0]?.action).toBeUndefined();
+
+    // Case 2: draft without backend progress offers «Empezar de cero» with duration 10_000 and dismisses on next().
+    restoredWithProgress.form.title.set('Solo paso 1');
+    TestBed.inject(UiToastService).clear();
+    sessionStorage.clear();
+
+    const step1Draft = JSON.stringify({
+      title: 'Solo paso 1',
+      description: '',
+      type: 'THEORETICAL',
+      difficulty: 'MEDIUM',
+      retries: '0',
+      approvalThreshold: '60',
+      settings: restoredWithProgress.form.settings(),
+      practicalType: restoredWithProgress.form.practicalType(),
+      aiEvaluator: false,
+      technologies: [],
+      executionFunction: null,
+      iconKey: restoredWithProgress.iconKey(),
+      hasWindow: true,
+      availableFrom: restoredWithProgress.availableFrom(),
+      availableUntil: restoredWithProgress.availableUntil(),
+      isMandatory: true,
+      publishVisible: true,
+      livesMode: 'STANDARD',
+      prerequisiteIds: [],
+      prerequisiteMode: 'AND',
+      lastItemEffects: [],
+      reached: 0,
+      step: 'challenge',
+      progress: {
+        challenge: null,
+        practicalReady: false,
+        nodeId: null,
+        contentSaved: false,
+        published: false,
+      },
+    });
+    sessionStorage.setItem(DRAFT_KEY, step1Draft);
+    const restoredClean = mountFreshReload({ seedMarker: true });
+
+    const cleanOptions = toastShowSpy.mock.lastCall?.[3] as {
+      duration?: number;
+      action?: { label?: string };
+    };
+    expect(toastShowSpy).toHaveBeenLastCalledWith(
+      'neutral',
+      'Recuperamos tu borrador sin guardar.',
+      undefined,
+      expect.objectContaining({ duration: 10_000 }),
+    );
+    expect(cleanOptions.duration).toBe(10_000);
+    expect(cleanOptions.action?.label).toBe('Empezar de cero');
+    expect(TestBed.inject(UiToastService).toasts()).toHaveLength(1);
+
+    restoredClean.next();
+    expect(restoredClean.step()).toBe('rules');
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+  });
+
+  it('surfaces the exact composer validation message when onContentFailed("validation") is called', () => {
+    page.form.title.set('Cuestionario teórico');
+    page.setBasicsType('THEORETICAL');
+    page.next();
+    page.next();
+    page.next();
+    expect(page.step()).toBe('content');
+
+    const validationMessage = 'Todas las preguntas deben sumar exactamente 100 puntos.';
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        selected: signal([{}]),
+        contentProblem: signal(null),
+        totalLabel: signal('90'),
+        submitError: signal(validationMessage),
+        save: vi.fn(),
+      }),
+    });
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentFailed('validation');
+
+    expect(page.errorMessage()).toBe(validationMessage);
+    expect(page.step()).toBe('content');
   });
 
   it('discards a stale draft on a fresh non-reload entry without resume=content', () => {
