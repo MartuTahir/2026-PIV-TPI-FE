@@ -1460,18 +1460,37 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       'teacherCatalog.difficulties.' + difficulty,
     )}`;
   });
+  /**
+   * When creating a node from an existing challenge, checks whether the target unit already has an
+   * active node for the same challenge or with the same normalized name.
+   */
+  private readonly existingConflictInUnit = computed(() => {
+    if (this.source() !== 'existing' || !!this.nodeId() || this.identityLocked()) return false;
+    const challengeId = this.existingId();
+    const name = this.nodeName().trim().toLowerCase();
+    if (!challengeId && !name) return false;
+    return (this.unit()?.activities ?? []).some(
+      node =>
+        (!!challengeId && node.challengeId === challengeId) ||
+        (!!name && node.name.trim().toLowerCase() === name),
+    );
+  });
   /** The title error the definition card shows: the engine's rule first, then the node's length. */
   readonly titleError = computed(() => this.form.titleError() || this.nodeNameError());
   readonly existingError = computed(() => {
     this.i18n.lang();
-    return this.triedStep() === 'challenge' && this.source() === 'existing' && !this.existing()
+    if (this.source() !== 'existing') return '';
+    if (this.existingConflictInUnit()) {
+      return this.i18n.t('challengeNodeCreate.errors.nodeNameTaken');
+    }
+    return this.triedStep() === 'challenge' && !this.existing()
       ? this.i18n.t('challengeNodeCreate.existing.required')
       : '';
   });
   /** The practical modality and technologies are asked in «Contenido», where the challenge is generated. */
   readonly challengeStepValid = computed(() =>
     this.source() === 'existing'
-      ? !!this.existing() ||
+      ? (!!this.existing() && !this.existingConflictInUnit()) ||
         (!!this.nodeId() && !!this.existingId() && this.existingId() === this.node()?.challengeId)
       : this.form.definitionValid() && (this.recoveryIsGuided() || !this.nodeNameError()),
   );
@@ -1675,6 +1694,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ...current,
       scoreRounding: CREATE_SETTINGS.scoreRounding,
       gradingMode: CREATE_SETTINGS.gradingMode,
+      correctionRelease: CREATE_SETTINGS.correctionRelease,
       itemsAllowed: CREATE_SETTINGS.itemsAllowed,
       allowedItemEffects: [...CREATE_SETTINGS.allowedItemEffects],
       maxItemsPerAttempt: CREATE_SETTINGS.maxItemsPerAttempt,
@@ -1783,13 +1803,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The items chosen before turning them off, given back when they are turned on again. */
   private lastItemEffects: readonly string[] = [];
   /** Effects the challenge allows, with the wire codes the picker uses (the Motor keeps aliases). */
-  readonly itemEffects = computed<ItemEffect[]>(() =>
-    CHALLENGE_ITEM_EFFECTS.filter(
+  readonly itemEffects = computed<ItemEffect[]>(() => {
+    if (!this.form.settings().itemsAllowed) return [];
+    return CHALLENGE_ITEM_EFFECTS.filter(
       effect =>
         this.form.settings().allowedItemEffects.includes(effect.alias) ||
         this.form.settings().allowedItemEffects.includes(effect.wireCode),
-    ).map(effect => effect.wireCode),
-  );
+    ).map(effect => effect.wireCode);
+  });
 
   // ---- 3. The node in the course (the roadmap's).
   /** When the page opened: the node cannot open before it, to the minute. */
@@ -1906,17 +1927,41 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return this.nodeAiTutor() ?? this.challengeTutor();
     }
     // A challenge written here brings its own pill. Otherwise (an existing challenge) the node
-    // keeps the level restored from its draft, or the challenge's default when it inherited.
+    // keeps the level restored from its draft or configured on the node, or the challenge's default
+    // when it inherited.
     if (this.usesAiToSend().usesAi) return this.challengeTutor();
-    return this.newNodeUsesAi() ? (this.nodeAiTutor() ?? this.challengeTutor()) : null;
+    return this.newNodeUsesAi()
+      ? this.nodeAiInherited()
+        ? this.challengeTutor()
+        : (this.nodeAiTutor() ?? this.challengeTutor())
+      : null;
   });
 
   /**
-   * Whether a new node is saved using the AI: the challenge written here turns it on, or the
-   * draft the node comes back from did. An explicit `false` or an unset flag sends no mode.
+   * The `uses_ai` override configured on a new node linked to an existing challenge. Returns
+   * `undefined` when the node inherits the challenge's AI settings untouched.
+   */
+  private existingNodeUsesAi(): boolean | undefined {
+    if (this.nodeAi() !== 'inherit') return this.contractSafeUsesAi(this.nodeAi() === 'on');
+    if (
+      !this.aiHidden() &&
+      !this.nodeIsTheoretical() &&
+      this.nodeRuleSettings().llmAllowed &&
+      !this.nodeAiInherited()
+    ) {
+      return true;
+    }
+    return undefined;
+  }
+
+  /**
+   * Whether a new node is saved using the AI: the challenge written here turns it on, the teacher
+   * configured AI on an existing-challenge node, or the draft the node comes back from did. An
+   * explicit `false` or an unset flag sends no mode.
    */
   private newNodeUsesAi(): boolean {
     if (this.usesAiToSend().usesAi) return true;
+    if (this.source() === 'existing') return this.existingNodeUsesAi() === true;
     return this.resumeNodeDraft() === '1' && this.nodeAi() === 'on';
   }
 
@@ -3083,9 +3128,34 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** What only this course decides: when and how its students meet the challenge. */
   readonly reviewNode = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
-    const t = (key: string): string => this.i18n.t(key);
+    const t = (key: string, params?: I18nParams): string => this.i18n.t(key, params);
     const unlock = this.reviewUnlock();
     const lives = this.livesShown();
+    const rawNodeTimeLimit = this.nodeTimeLimit().trim();
+    const nodeTimeLimitMinutes = rawNodeTimeLimit ? Number(rawNodeTimeLimit) : null;
+    const nodeTimeLimitValue = !rawNodeTimeLimit
+      ? t('challengeNodeCreate.scope.inherited')
+      : Number.isFinite(nodeTimeLimitMinutes) && (nodeTimeLimitMinutes ?? 0) > 0
+        ? t('challengeNodeCreate.review.minutes', { count: nodeTimeLimitMinutes! })
+        : t('challengeNodeCreate.review.noLimit');
+    const nodeAiValue =
+      this.nodeAi() === 'inherit'
+        ? t('challengeNodeCreate.scope.inherited')
+        : this.nodeAi() === 'off'
+          ? t('challengeNodeCreate.review.aiOff')
+          : this.nodeAiRoles()?.length
+            ? this.nodeAiRoles()!
+                .map(role => t(`entityEditor.ai.roles.${role}.label`))
+                .join(' · ')
+            : t('challengeNodeCreate.items.on');
+    const nodeEffectsValue =
+      this.nodeEffectsInherited() || this.nodeEffectsReset()
+        ? t('challengeNodeCreate.scope.inherited')
+        : this.nodeEffects().length
+          ? this.nodeEffects()
+              .map(effect => t('entityEditor.itemList.types.' + TYPE_OF_EFFECT[effect]))
+              .join(', ')
+          : t('challengeNodeCreate.review.none');
     return [
       ...(this.hasWindow()
         ? [
@@ -3122,21 +3192,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             },
             {
               label: t('challengeNodeCreate.scope.timeLimit'),
-              value: this.nodeTimeLimit() || t('challengeNodeCreate.scope.inherited'),
+              value: nodeTimeLimitValue,
             },
             {
               label: t('challengeNodeCreate.scope.ai'),
-              value:
-                this.nodeAi() === 'inherit'
-                  ? t('challengeNodeCreate.scope.inherited')
-                  : this.nodeAi(),
+              value: nodeAiValue,
             },
             {
               label: t('entityEditor.allowedItems'),
-              value:
-                this.nodeEffectsInherited() || this.nodeEffectsReset()
-                  ? t('challengeNodeCreate.scope.inherited')
-                  : String(this.nodeEffects().length),
+              value: nodeEffectsValue,
             },
           ]
         : []),
@@ -3286,7 +3350,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
               value: t(`challengeSettings.options.gradingMode.${settings.gradingMode}`),
             },
           ]
-        : []),
+        : [
+            {
+              label: t('challengeCreate.rules.correctionReleaseLabel'),
+              value: t(
+                `challengeCreate.rules.correctionRelease.${settings.correctionRelease ?? 'ON_PASS'}`,
+              ),
+            },
+          ]),
     ];
     const course: GenericDataItem[] =
       readOnly && !this.hasNodeContext()
@@ -3330,12 +3401,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             label: answer('order.label'),
             value: answer(
               composer?.randomOrder() || composer?.randomDraw() ? 'order.random' : 'order.same',
-            ),
-          },
-          {
-            label: t('challengeCreate.rules.correctionReleaseLabel'),
-            value: t(
-              `challengeCreate.rules.correctionRelease.${settings.correctionRelease ?? 'ON_PASS'}`,
             ),
           },
         ];
@@ -4332,7 +4397,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   setNodeItemsAllowed(value: string): void {
     if (this.isReadOnly()) return;
     if (value === 'off') this.setNodeItemEffects([]);
-    else
+    else if (this.itemEffects().length > 0)
       this.setNodeItemEffects(
         this.nodeEffectsAvailable().length ? this.nodeEffectsAvailable() : [...ITEM_EFFECTS],
       );
@@ -4492,6 +4557,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.copiedFromId.set(null);
     }
     this.source.set(source);
+    this.nodeCreateAttempted = false;
     this.ruleScope.set('node');
     this.generalEdited.set(false);
     this.triedStep.set(null);
@@ -4557,6 +4623,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Chooses the existing challenge; once the node is saved with one, it stays. */
   chooseExisting(id: string): void {
     if (this.isReadOnly() || this.saving() || this.identityLocked()) return;
+    this.nodeCreateAttempted = false;
     // Another challenge is another copy: the copy of the previous pick is not reused.
     if (id !== this.copiedFromId()) {
       this.copyStatus.set('idle');
@@ -4826,7 +4893,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return '';
     }
     if (this.source() === 'existing' || !this.permissions.can('authorChallenges')) {
-      return this.i18n.t('challengeNodeCreate.missing.existing');
+      return this.existingConflictInUnit()
+        ? this.i18n.t('challengeNodeCreate.errors.nodeNameTaken')
+        : this.i18n.t('challengeNodeCreate.missing.existing');
     }
     const missingTitle = !this.form.title().trim();
     const missingType = this.basicsType() === '';
@@ -4975,6 +5044,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   /**
+   * Whether the linked challenge has unsaved edits to persist in the Motor. Covers both step 1
+   * (title, description, difficulty) and step 2 («General del desafío»), without requiring the
+   * teacher to visit the general tab first.
+   */
+  private shouldUpdateEditedChallenge(): boolean {
+    if (!this.permissions.can('authorChallenges') || this.source() === 'replacement') return false;
+    if (this.source() === 'existing') {
+      return this.generalEdited() && this.challengeSnapshot() !== this.editSnapshot;
+    }
+    return (
+      (this.editSnapshot !== '' || this.generalEdited()) &&
+      this.challengeSnapshot() !== this.editSnapshot
+    );
+  }
+
+  /**
    * Checks, before anything is written, what would stop the edit: a name that clashes, a quiz or
    * a challenge that did not load, or a quiz that does not add up. Shows ONE message and reports
    * true; nothing is saved then. A name clash is told by the title field only, not twice.
@@ -4990,9 +5075,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const linked = this.linkOnly();
     const general =
       !linked &&
-      this.generalEdited() &&
-      this.source() !== 'replacement' &&
-      this.challengeSnapshot() !== this.editSnapshot &&
+      this.shouldUpdateEditedChallenge() &&
       (this.editChallengeLoading() ||
         this.editChallengeFailed() ||
         this.loadedChallengeId() !== this.existingId() ||
@@ -5051,9 +5134,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       !generalSaved &&
       !this.linkOnly() &&
       !!this.nodeId() &&
-      this.source() !== 'replacement' &&
-      this.generalEdited() &&
-      this.challengeSnapshot() !== this.editSnapshot
+      this.shouldUpdateEditedChallenge()
     ) {
       const version = this.loadedVersion();
       if (
@@ -5096,12 +5177,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
     const linkedChallengeId = this.linkedChallengeId();
     const changedChallenge = linkedChallengeId !== current.challengeId;
+    const updatedChallenge = generalSaved && this.source() !== 'replacement';
     // A locked node sends no AI field, so saving its other rules never reaches the AI endpoint.
     const aiLocked = this.nodeAiLocked();
     const usesAi = aiLocked ? undefined : this.editedUsesAi();
     const result: EditorResult = {
-      title: changedChallenge ? this.nodeName() : current.name,
-      description: current.description ?? '',
+      title: changedChallenge || updatedChallenge ? this.nodeName() || current.name : current.name,
+      description: updatedChallenge
+        ? descriptionToPlain(this.form.description()).trim().slice(0, NODE_DESCRIPTION_MAX_LENGTH)
+        : (current.description ?? ''),
       nodeType: this.examOn()
         ? 'boss'
         : changedChallenge || (current.type === 'boss' && this.examAvailable())
@@ -5117,7 +5201,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       isMandatory: this.mandatoryEffective(),
       livesPolicy: this.livesPolicy(),
       available: this.publishVisible(),
-      difficulty: this.nodeDifficulty() || null,
+      difficulty:
+        updatedChallenge && this.form.difficulty()
+          ? toNodeDifficulty(this.form.difficulty())
+          : this.nodeDifficulty() || null,
       availableFrom: this.hasWindow() ? localDateTimeToIso(this.availableFrom()) : undefined,
       availableUntil: this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined,
       allowedRetries: this.nodeRetries() === '' ? null : Number(this.nodeRetries()),
@@ -5151,7 +5238,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       () => {
         if (this.source() === 'replacement' || changedChallenge || this.linkOnly()) {
           this.finishEditedNode();
-        } else if (this.generalEdited() && !generalSaved) {
+        } else if (this.shouldUpdateEditedChallenge() && !generalSaved) {
           this.saveEditedChallenge();
         } else {
           // The quiz is saved on its own: editing only questions never opens the general rules.
@@ -5624,6 +5711,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.saveNode();
   }
 
+  /** Tracks whether this session already attempted creating the node (for retry recovery). */
+  private nodeCreateAttempted = false;
+
+  /**
+   * Reusing an existing node in the unit is only safe during retry recovery (after a prior create
+   * attempt in this session, after creating a new challenge in this flow, or when resuming a
+   * draft), never on a first clean submit in «existing» mode.
+   */
+  private canReuseExistingNode(): boolean {
+    return (
+      this.nodeCreateAttempted || !!this.progress().challenge || this.resume() === RESUME_CONTENT
+    );
+  }
+
   private saveNode(): void {
     if (this.recoveryJobId()) {
       this.saveContent();
@@ -5642,7 +5743,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     let dto = this.nodeDto();
     // A retry after a reload, or a second click, may find the node a previous attempt created:
     // reusing it keeps the flow going instead of failing with a duplicate name.
-    const existing = this.existingNodeOf(unitId, dto);
+    const existing = this.canReuseExistingNode() ? this.existingNodeOf(unitId, dto) : undefined;
     if (existing) {
       this.progress.update(progress => ({
         ...progress,
@@ -5729,6 +5830,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         );
       }
     };
+    this.nodeCreateAttempted = true;
     add(dto);
   }
 
@@ -5911,6 +6013,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const availableUntil = this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined;
     // An exam is its own node type; the roadmap refuses one without its time per attempt.
     const exam = this.examOn();
+    const existingUsesAi =
+      this.source() === 'existing' && !tutorial ? this.existingNodeUsesAi() : undefined;
     return {
       name: this.nodeName(),
       type: exam ? 'boss' : type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
@@ -5941,7 +6045,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           }
         : {}),
       ...(this.source() === 'existing' && !tutorial
-        ? { allowedItemEffects: this.nodeEffectsTouched() ? this.nodeEffects() : null }
+        ? {
+            ...(this.nodeRetries() ? { allowedRetries: Number(this.nodeRetries()) } : {}),
+            ...(!exam && this.nodeTimeLimit()
+              ? { timeLimitMinutes: Number(this.nodeTimeLimit()) }
+              : {}),
+            allowedItemEffects: this.nodeEffectsTouched() ? this.nodeEffects() : null,
+            ...(!this.nodeAiRolesReset() && this.nodeAiRoles() !== undefined
+              ? { aiRoles: this.nodeAiRoles() }
+              : {}),
+            ...(existingUsesAi !== undefined ? { usesAi: existingUsesAi } : {}),
+          }
         : {}),
       challengeId: this.linkOnly()
         ? this.linkedChallengeId()

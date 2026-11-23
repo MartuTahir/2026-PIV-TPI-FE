@@ -318,11 +318,9 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     return chosen.length !== saved.size || chosen.some(id => !saved.has(id));
   });
 
-  /** Whether a form holds edits that were not saved yet; merely opening a question is none. */
+  /** Whether the active form holds edits that were not saved yet; merely opening a question is none. */
   readonly hasUnsavedChanges = computed(
-    () =>
-      !this.isLoading() &&
-      (this.forms().some(candidate => candidate.dirty()) || this.categoriesChanged()),
+    () => !this.isLoading() && (this.form()?.dirty() === true || this.categoriesChanged()),
   );
 
   /** Holds the navigation that leaves the page while its confirmation is open. */
@@ -586,9 +584,9 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   /**
    * After a new question was saved to write another: a blank form of the same type, the same
-   * categories, no leftover error, and the focus on the first field. The forms of the other types
-   * keep their drafts. The saved form is the new starting point, so the guard has nothing to ask
-   * about it.
+   * categories, no leftover error, and the focus on the first field. Discarded drafts of other
+   * types are cleared so only the active type stays mounted. The saved form is the new starting
+   * point, so the guard has nothing to ask about it.
    */
   private startNext(): void {
     this.sourceItem.set(null);
@@ -596,6 +594,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.generalError.set(null);
     this.resetCategories(this.selectedCategoryIds());
     const type = this.selectedType();
+    this.visitedTypes.set(type ? [type] : []);
     if (type) {
       this.formsGeneration.update(all => ({ ...all, [type]: (all[type] ?? 0) + 1 }));
     }

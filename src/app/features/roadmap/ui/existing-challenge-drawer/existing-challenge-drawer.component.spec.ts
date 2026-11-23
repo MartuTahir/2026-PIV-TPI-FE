@@ -476,9 +476,11 @@ describe('ExistingChallengeDrawerComponent', () => {
     expect(pagerText).toContain('de');
     expect(pagerText).toContain('20');
     expect(pagerText).toContain('desafíos');
-    expect(
-      rootOf(fixture).querySelector('generic-pagination nav')?.getAttribute('aria-label'),
-    ).toBe('Paginación de desafíos existentes desafíos');
+    const navAriaLabel = rootOf(fixture)
+      .querySelector('generic-pagination nav')
+      ?.getAttribute('aria-label');
+    expect(navAriaLabel).toBe('Paginación de desafíos');
+    expect(navAriaLabel?.match(/desafíos/gi)).toHaveLength(1);
 
     expect(listItemIds(fixture)).toEqual([
       'ch-1',
