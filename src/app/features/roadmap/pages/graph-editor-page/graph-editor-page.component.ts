@@ -139,7 +139,10 @@ import {
 } from '../../../marketplace/data-access/catalog-manage.service';
 import { BIOME_LABEL, NODE_TYPE_LABEL, SELECTABLE_BIOMES } from '../../ui/labels';
 import { prerequisitesOf } from '../../domain/unlock-rules';
-import { ResourceWizardHostComponent } from '../../ui/resource-wizard/resource-wizard-host.component';
+import {
+  ResourceWizardHandoffService,
+  type ResourceWizardHandoff,
+} from '../../ui/resource-wizard/resource-wizard-handoff.service';
 import {
   buildResourceEditTarget,
   wizardContentDescriptorOf,
@@ -293,7 +296,6 @@ interface PendingConnection {
     PendingRelationInspectorComponent,
     RelationInspectorComponent,
     RepositorySelectionDrawerComponent,
-    ResourceWizardHostComponent,
     RouterLink,
     TPipe,
   ],
@@ -323,6 +325,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   private readonly tokenStore = inject(TokenStoreService);
   private readonly coursesSections = inject(SectionsService);
   private readonly contentService = inject(CourseContentService);
+  private readonly wizardHandoff = inject(ResourceWizardHandoffService);
   readonly challengePoolStore = inject(ChallengePoolStore);
   /** Effective PAR-01/PAR-13/PAR-20 of the cohort, handed to the node editors. */
   readonly courseParameters = inject(CourseParametersStore);
@@ -516,8 +519,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(null);
     this.selectedRelationKey.set(null);
     this.creationContext.set(null);
-    this.resourceWizardUnitId.set(null);
-    this.resourceWizardEdit.set(null);
     this.repositoryDrawerUnitId.set(null);
     this.batchActive.set(false);
     this.batchSources.set([]);
@@ -600,6 +601,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           );
         });
       }
+    });
+    // Back from the resource wizard page after «Eliminar recurso»: open the graph's node removal
+    // flow (which checks dependents before confirming deletion).
+    effect(() => {
+      const nodes = this.nodes();
+      const key = (history.state as { removeRowKey?: string } | null)?.removeRowKey;
+      if (!key || !nodes.some(node => node.id === key)) return;
+      history.replaceState({ ...(history.state as object), removeRowKey: undefined }, '');
+      untracked(() => this.nodeAction({ id: key, action: 'delete' }));
     });
     // After each render where something above the workspace may have changed its height.
     afterRenderEffect(() => {
@@ -871,7 +881,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.ownSectionEditing() ||
       this.managedDeleting() ||
       this.repositoryDrawerUnitId() ||
-      this.resourceWizardUnitId() ||
       this.showNodeDeleteDialog()
     ) {
       return true;
@@ -1332,10 +1341,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const unit = this.store.sectionById(node.unitId);
     if (!unit) return;
     const descriptor = wizardContentDescriptorOf(content);
-    this.creationTrigger =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    this.openResourceWizard(
-      node.unitId,
+    this.goToResourceWizard(
+      unit,
       buildResourceEditTarget({
         rowKey: activity.id,
         contentId: content.id,
@@ -1867,7 +1874,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!cohortId || !unit) return;
     if (choice.kind === 'resource') {
       this.creationContext.set(null);
-      this.openResourceWizard(unit.id);
+      this.goToResourceWizard(unit, null);
       return;
     }
     if (choice.kind === 'repository') {
@@ -1930,24 +1937,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     afterNextRender(() => trigger?.isConnected && trigger.focus(), { injector: this.injector });
   }
 
-  /** Unit open in `ResourceWizardHostComponent` (create or edit mode); null when closed. */
-  readonly resourceWizardUnitId = signal<string | null>(null);
-  /** Resource being edited in `ResourceWizardHostComponent`; null when adding new resources. */
-  readonly resourceWizardEdit = signal<ResourceEditTarget | null>(null);
-
-  /** Courses section the wizard publishes into; empty for OWN-roadmap units. */
-  readonly resourceWizardCourseSectionId = computed(() => {
-    const unitId = this.resourceWizardUnitId();
-    if (!unitId || this.isOwnRoadmap()) return '';
-    return this.store.sectionById(unitId)?.courseSectionId ?? '';
-  });
-
-  /** Current rows of the wizard's unit, for the «Así queda» preview panel. */
-  readonly resourceWizardPanelRows = computed<WizardPanelRow[]>(() => {
-    this.i18n.lang();
-    const unitId = this.resourceWizardUnitId();
-    const unit = unitId ? this.store.sectionById(unitId) : undefined;
-    if (!unit) return [];
+  /** Current rows of `unit`, for the resource wizard's «Así queda» preview panel. */
+  private wizardPanelRowsFor(unit: Section): WizardPanelRow[] {
     const contentsById = this.cohortContentsById();
     return unit.activities.filter(isEditableActivity).map(node => {
       const content = node.contentId ? contentsById.get(node.contentId) : undefined;
@@ -1965,48 +1956,44 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         i18n: this.i18n,
       });
     });
-  });
-
-  /** Opens the shared resource wizard over the graph for `unitId` (create or edit mode). */
-  openResourceWizard(unitId: string, edit: ResourceEditTarget | null = null): void {
-    this.resourceWizardEdit.set(edit);
-    this.resourceWizardUnitId.set(unitId);
   }
 
-  /** All resources added or edited: close the wizard and refresh graph + materials. */
-  onResourceWizardFinished(): void {
-    this.closeResourceWizard();
-    this.onResourceWizardProgressed();
-  }
-
-  /** Partial batch progress: reload roadmap and contents while keeping the wizard open. */
-  onResourceWizardProgressed(): void {
-    this.store.reload();
-    reloadAfterWrite(this.cohortContents, this.injector);
-    this.store.loadMaterials();
-  }
-
-  /** Closes the resource wizard and returns focus to the control that opened it. */
-  closeResourceWizard(): void {
-    this.resourceWizardUnitId.set(null);
-    this.resourceWizardEdit.set(null);
-    this.repositoryDrawerUnitId.set(null);
-    const trigger = this.creationTrigger;
-    this.creationTrigger = null;
-    afterNextRender(() => trigger?.isConnected && trigger.focus(), { injector: this.injector });
-  }
-
-  /** Delete requested from edit mode in the resource wizard: delegates to the node removal flow. */
-  onResourceWizardDelete(): void {
-    const nodeId = this.resourceWizardEdit()?.node?.id;
-    this.closeResourceWizard();
-    if (nodeId) this.nodeAction({ id: nodeId, action: 'delete' });
+  /**
+   * Navigates to the shared resource wizard page to add resources to `unit` or edit one (`edit`).
+   * Hands off the unit's preview rows and edit target through `ResourceWizardHandoffService` and
+   * router state so reloads keep them, and sets `returnUrl` to the graph URL.
+   */
+  private goToResourceWizard(unit: Section, edit: ResourceEditTarget | null = null): void {
+    const cohortId = this.courseCohortId();
+    if (!cohortId) return;
+    const courseSectionId = this.isOwnRoadmap() ? '' : (unit.courseSectionId ?? '');
+    const handoff: ResourceWizardHandoff = {
+      unitRows: this.wizardPanelRowsFor(unit),
+      edit,
+    };
+    this.wizardHandoff.put(handoff);
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        'resource-wizard',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unit.id,
+          roadmapId: this.store.roadmapId(),
+          group: this.selectedGroupId() || undefined,
+          returnUrl: this.router.url,
+        },
+        state: handoff,
+      },
+    );
   }
 
   closeCreation(): void {
     this.creationContext.set(null);
-    this.resourceWizardUnitId.set(null);
-    this.resourceWizardEdit.set(null);
     this.repositoryDrawerUnitId.set(null);
     this.contextualPanelOpen.set(false);
     const trigger = this.creationTrigger;

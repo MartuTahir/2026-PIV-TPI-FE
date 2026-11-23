@@ -21,6 +21,7 @@ import { CourseContentService } from '../../../courses/data-access/course-conten
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { ResourceWizardHandoffService } from '../../ui/resource-wizard/resource-wizard-handoff.service';
 import { GraphEditorPageComponent } from './graph-editor-page.component';
 
 /** The six-node scene of docs/roadmap/graph-editor-handoff.md, with fixture ids A–F. */
@@ -1319,7 +1320,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
     expect(TestBed.inject(RoadmapStore).reload).toHaveBeenCalled();
   });
 
-  it('opens ResourceWizard in edit mode for file/link/video/text nodes and keeps navigateNodeEdit for repos and challenges', () => {
+  it('navigates to the resource wizard page in edit mode for file/link/video/text nodes and keeps navigateNodeEdit for repos and challenges', () => {
     const initialContents: CourseContent[] = [
       {
         id: 'content-pdf',
@@ -1374,21 +1375,34 @@ describe('GraphEditorPageComponent creation entry points', () => {
       ),
     );
     const router = TestBed.inject(Router);
+    const handoffService = TestBed.inject(ResourceWizardHandoffService);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     page.nodeAction({ id: 'D', action: 'edit' });
 
-    expect(navigate).not.toHaveBeenCalled();
-    expect(page.resourceWizardUnitId()).toBe('u1');
-    expect(page.resourceWizardEdit()).toMatchObject({
+    const handoff = handoffService.take();
+    expect(handoff?.edit).toMatchObject({
+      rowKey: 'D',
       contentId: 'content-pdf',
       kind: 'file',
       title: 'Apunte PDF',
     });
+    expect(handoff?.unitRows.map(row => row.id)).toContain('D');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'resource-wizard'],
+      {
+        queryParams: {
+          nodeUnitId: 'u1',
+          roadmapId: null,
+          group: 'group-1',
+          returnUrl: router.url,
+        },
+        state: handoff,
+      },
+    );
 
-    page.closeResourceWizard();
+    navigate.mockClear();
     page.nodeAction({ id: 'R', action: 'edit' });
-    expect(page.resourceWizardUnitId()).toBeNull();
     expect(navigate).toHaveBeenCalledWith(
       ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'content', 'R', 'edit'],
       expect.any(Object),
@@ -1402,7 +1416,7 @@ describe('GraphEditorPageComponent creation entry points', () => {
     );
   });
 
-  it('opens the shared ResourceWizard host instead of navigating to content/new when creating a resource', () => {
+  it('navigates to the resource wizard page with handoff for Courses-backed and OWN units when creating a resource (N-18)', () => {
     const { page, view, sectionsSignal } = mount({});
     sectionsSignal.update(sections =>
       sections.map(section =>
@@ -1410,25 +1424,56 @@ describe('GraphEditorPageComponent creation entry points', () => {
       ),
     );
     const router = TestBed.inject(Router);
+    const handoffService = TestBed.inject(ResourceWizardHandoffService);
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     page.openCreation({ sectionId: 'u1' });
     page.onCreateChosen({ kind: 'resource', sectionId: 'u1' });
     view.detectChanges();
 
-    expect(navigate).not.toHaveBeenCalled();
-    expect(page.resourceWizardUnitId()).toBe('u1');
-    expect(page.resourceWizardCourseSectionId()).toBe('sec-1');
-    expect(page.resourceWizardEdit()).toBeNull();
+    const coursesHandoff = handoffService.take();
+    expect(coursesHandoff?.edit).toBeNull();
+    expect(coursesHandoff?.unitRows.length).toBeGreaterThan(0);
     expect(
       (view.nativeElement as HTMLElement).querySelector('app-resource-wizard-host'),
-    ).not.toBeNull();
+    ).toBeNull();
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'sections', 'sec-1', 'resource-wizard'],
+      {
+        queryParams: {
+          nodeUnitId: 'u1',
+          roadmapId: null,
+          group: 'group-1',
+          returnUrl: router.url,
+        },
+        state: coursesHandoff,
+      },
+    );
 
-    page.onResourceWizardFinished();
-    view.detectChanges();
+    TestBed.resetTestingModule();
+    const own = mount({ roadmap: 'secondary' });
+    const ownRouter = TestBed.inject(Router);
+    const ownHandoffService = TestBed.inject(ResourceWizardHandoffService);
+    const ownNavigate = vi.spyOn(ownRouter, 'navigate').mockResolvedValue(true);
 
-    expect(page.resourceWizardUnitId()).toBeNull();
-    expect(TestBed.inject(RoadmapStore).reload).toHaveBeenCalled();
+    own.page.openCreation({ sectionId: 'u1' });
+    own.page.onCreateChosen({ kind: 'resource', sectionId: 'u1' });
+    own.view.detectChanges();
+
+    const ownHandoff = ownHandoffService.take();
+    expect(ownHandoff?.edit).toBeNull();
+    expect(ownNavigate).toHaveBeenCalledWith(
+      ['/courses', 'course-1', 'general', 'resource-wizard'],
+      {
+        queryParams: {
+          nodeUnitId: 'u1',
+          roadmapId: 'secondary',
+          group: 'group-1',
+          returnUrl: ownRouter.url,
+        },
+        state: ownHandoff,
+      },
+    );
   });
 
   it('navigates to challenge creation without a preselected type', () => {
@@ -1506,13 +1551,15 @@ describe('GraphEditorPageComponent creation entry points', () => {
     page.sectionAction({ id: 'u1', action: 'add' });
     page.sectionAction({ id: 'u1', action: 'edit' });
     page.openCreation({ sectionId: 'u1' });
+    page.onCreateChosen({ kind: 'resource', sectionId: 'u1' });
+    page.openCreation({ sectionId: 'u1' });
     page.onCreateChosen({ kind: 'repository', sectionId: 'u1' });
     page.openCreation({ sectionId: 'u1' });
     page.onCreateChosen({ kind: 'challenge', sectionId: 'u1' });
     page.nodeAction({ id: 'B', action: 'edit' });
     page.nodeAction({ id: 'B', action: 'rule' });
 
-    expect(navigate).toHaveBeenCalledTimes(7);
+    expect(navigate).toHaveBeenCalledTimes(8);
     for (const [, extras] of navigate.mock.calls) {
       expect(extras?.queryParams?.['returnUrl']).toBe(graphUrl);
     }
@@ -1521,20 +1568,19 @@ describe('GraphEditorPageComponent creation entry points', () => {
   it('queues a cohortContents reload via reloadAfterWrite when a write finishes mid-load', () => {
     const { page, view, contentsLoading, contentsReload } = mount({});
     contentsLoading.set(true);
-
-    page.onResourceWizardProgressed();
+    page.onRepositoryDrawerFinished();
     expect(contentsReload).toHaveBeenCalledTimes(1);
 
     contentsLoading.set(false);
     view.detectChanges();
     expect(contentsReload).toHaveBeenCalledTimes(2);
+  });
 
-    contentsLoading.set(true);
-    page.onRepositoryDrawerFinished();
-    expect(contentsReload).toHaveBeenCalledTimes(3);
-
-    contentsLoading.set(false);
+  it('opens node deletion when returning from the resource wizard with removeRowKey in history state (N-18)', () => {
+    history.replaceState({ removeRowKey: 'A' }, '');
+    const { page, view } = mount({});
     view.detectChanges();
-    expect(contentsReload).toHaveBeenCalledTimes(4);
+    expect(page.showNodeDeleteDialog()).toBe(true);
+    expect((history.state as { removeRowKey?: string } | null)?.removeRowKey).toBeUndefined();
   });
 });
