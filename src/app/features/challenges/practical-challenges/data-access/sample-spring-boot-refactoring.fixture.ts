@@ -1,3 +1,4 @@
+import { syncSuiteToComponent } from '../auto-grading/data-access/suite-to-component';
 import {
   buildRefactoringSample,
   REFACTORING_SAMPLE_POLICY_PATH,
@@ -72,13 +73,21 @@ export function replaceSpringBootRefactoringExercise(
   readme: string,
 ): readonly WorkspaceFileDto[] {
   const owned = springBootSampleOwnership(root);
-  return replaceOwnedFiles(
+  const result = replaceOwnedFiles(
     draft,
     keepDraftGradingHeader(draft, buildSpringBootRefactoringSample(root, readme)),
     {
       exact: [...owned.exact, REFACTORING_SAMPLE_POLICY_PATH],
       prefixes: owned.prefixes,
     },
+  );
+  // The header the draft keeps can carry the suite_to_component map of the exercise the sample
+  // replaces (`students`); the Sandbox refuses a map that names a suite the file no longer has, so it
+  // is derived again from the hidden test folders, as the bug-fixing sample and the backend do.
+  return result.map(file =>
+    file.path === GRADING_PATH
+      ? { path: file.path, content: syncSuiteToComponent(file.content, result) }
+      : file,
   );
 }
 

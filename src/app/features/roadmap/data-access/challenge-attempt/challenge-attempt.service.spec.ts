@@ -1425,6 +1425,28 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
     expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No se pudo abrir'));
   });
+
+  it('tells the student that a submitted attempt of the challenge is still being corrected', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/active-attempt-exists',
+        title: 'Conflict',
+        status: 409,
+        code: 'ENGINE_ACTIVE_ATTEMPT_EXISTS',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'Ya entregaste un intento de este desafío y todavía está pendiente de corrección. ' +
+        'Vas a poder abrir otro cuando termine la corrección.',
+    );
+  });
   it('tells the student that the teacher has not validated the challenge yet', () => {
     openConfirmed(theoretical);
     skipTheGate();
@@ -2862,6 +2884,40 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
       expect(toastError).not.toHaveBeenCalled();
     });
+
+    it.each([
+      [
+        'an attempt still being corrected',
+        {
+          status: 409,
+          code: 'ENGINE_ACTIVE_ATTEMPT_EXISTS',
+          type: '/errors/active-attempt-exists',
+        },
+      ],
+      ['a running cooldown', { status: 409, type: '/errors/attempt-cooldown-active' }],
+      [
+        'no free life',
+        {
+          status: 409,
+          type: '/errors/accounting-reservation-rejected',
+          reason: 'INSUFFICIENT_LIVES',
+        },
+      ],
+      ['a missing permission', { status: 403, type: '/errors/access-denied' }],
+    ])(
+      'does not retry with the node challenge after a refusal about the student: %s',
+      (_, body) => {
+        openConfirmed(recovery);
+
+        httpTesting.expectOne(gateUrl).flush(gateSays('chal-pool'));
+        httpTesting
+          .expectOne('/api/engine-challenge/challenges/chal-pool/intentos')
+          .flush(body, { status: body.status, statusText: 'Refused' });
+        httpTesting.expectNone('/api/engine-challenge/challenges/chal-recovery/intentos');
+
+        expect(service.opening()).toBe(false);
+      },
+    );
 
     it('does not retry on a 5xx: the attempt may exist already', () => {
       openConfirmed(recovery);

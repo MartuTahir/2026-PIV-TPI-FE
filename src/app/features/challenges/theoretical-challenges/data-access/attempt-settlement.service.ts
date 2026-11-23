@@ -220,6 +220,11 @@ export interface AttemptSettlementNothing extends AttemptSettlementDetails {
   verdict: AttemptVerdict;
   /** Experience Motor awarded (0 here); absent while Motor does not report it. */
   xp?: number;
+  /**
+   * Whether an entry is a reversal from a grade change: a credit and its adjustment debit can net
+   * to 0, which is not "nothing to multiply". Absent counts as false.
+   */
+  adjusted?: boolean;
 }
 
 /** A professor corrects the attempt by hand: nothing to show yet. */
@@ -518,6 +523,21 @@ function reportsLiquidation(motor: MotorAttemptResult): boolean {
 }
 
 /**
+ * Whether the ledgers cannot answer however long the wait: a 404 on the ledger the summary needs
+ * (wrong course, or no account yet) or a ledger cut by the page cap. Asking again cannot heal either,
+ * so the wait stops at once, also when consumed items would otherwise wait for the liquidation.
+ */
+function isLedgerUnrecoverable(movements: AttemptMovements, motor: MotorAttemptResult): boolean {
+  if (movements.cut) return true;
+  if (movements.coinsMissing && movements.livesMissing) return true;
+  const motorCoins = motorCoinsOf(motor);
+  if (movements.coinsMissing && motorCoins !== null && motorCoins !== 0) return true;
+  const failed = verdictOf(motor.verdict) === 'failed';
+  if (movements.livesMissing && failed) return true;
+  return false;
+}
+
+/**
  * Whether the ledgers already hold everything the attempt leaves in them, so the wait can end.
  * Motor's newest answer ends it first when it reports Accounting's answer on the liquidation
  * (see {@link liquidationAnswered}); without it, the ledgers are read as follows. The coins are in
@@ -536,16 +556,9 @@ function isSettled(
   current: MotorAttemptResult = motor,
 ): boolean {
   if (liquidationAnswered(current)) return true;
+  if (isLedgerUnrecoverable(movements, motor)) return true;
   const motorCoins = motorCoinsOf(motor);
   const failed = verdictOf(motor.verdict) === 'failed';
-  // A 404 does not heal by asking again (wrong course, or no account yet). The wait stops only
-  // when the ledger the summary needs is the missing one: a missing lives ledger on an attempt
-  // that risked no life must not cut the wait for its coins.
-  if (movements.coinsMissing && movements.livesMissing) return true;
-  if (movements.coinsMissing && motorCoins !== null && motorCoins !== 0) return true;
-  if (movements.livesMissing && failed) return true;
-  // A ledger cut by the page cap stays cut however long the wait: asking again cannot help.
-  if (movements.cut) return true;
   const coinsIn =
     movements.coinsMissing ||
     (!movements.coinsUnavailable &&
@@ -914,6 +927,7 @@ export class AttemptSettlementService {
         kind: 'nothing',
         verdict,
         ...experienceOf(motor),
+        adjusted: breakdown.reversed === true || breakdown.settlementStatus === 'RECTIFIED',
         facts,
         lifeOutcome,
         coinsUnavailable: false,
@@ -992,12 +1006,24 @@ export class AttemptSettlementService {
                   if (read) current = read;
                 }),
               ),
-              read => shieldAbsorbedFailure(read) || liquidationAnswered(read),
+              // Each read updates `current`, so the shield reaches the ledgers' wait as soon as Motor
+              // names it; the poll itself goes on to the liquidation when this Motor reports one.
+              read =>
+                liquidationAnswered(read) || (!awaitsLiquidation && shieldAbsorbedFailure(read)),
             ).pipe(ignoreElements())
           : EMPTY;
+      // The ledgers can be complete before Accounting spends the items (a shield, a boost with
+      // nothing to multiply): the inventory read at the end would still show their old charges.
+      // While this Motor reports the liquidation, the items wait for its answer too.
+      const itemsSettled = (): boolean =>
+        (current.consumedItemIds?.length ?? 0) === 0 ||
+        !reportsLiquidation(current) ||
+        liquidationAnswered(current);
       const ledgers$ = pollUntil(
         this.readLedgers(cohort, attemptId, ledgerWindowOf(motor)),
-        movements => isSettled(movements, motor, current),
+        movements =>
+          isLedgerUnrecoverable(movements, motor) ||
+          (isSettled(movements, motor, current) && itemsSettled()),
       );
       return merge(motor$, ledgers$).pipe(
         take(1),
@@ -1056,34 +1082,37 @@ export class AttemptSettlementService {
     const livesNow = account?.livesNow ?? movements?.newestLivesAfter ?? null;
     const maxLives = account?.maxLives ?? null;
     const consumedIds = new Set(current.consumedItemIds ?? []);
-    const legacyConsumed: ConsumedItem[] = (current.reservedItems ?? [])
-      .filter(
-        item =>
-          consumedIds.has(item.itemInstanceId) &&
-          (item.itemEffect !== ABSORB_FAILURE_EFFECT || current.verdict !== MOTOR_VERDICT_PASSED),
-      )
-      .map(item => {
-        const owned = inventory?.find(entry => entry.itemInstanceId === item.itemInstanceId);
-        const effect = item.itemEffect ?? '';
-        return {
-          id: item.itemInstanceId,
-          effect,
-          name: owned?.itemName ?? null,
-          art: owned
-            ? itemArt(owned.itemType, owned.maxCharges, {
-                shape: owned.iconShape,
-                variant: owned.iconVariant,
-              })
-            : { kind: ITEM_RECAP_KINDS[effect] ?? 'chest', tier: 1 },
-          remainingUses: owned?.remainingUses ?? (inventory !== null ? 0 : null),
-          maxCharges: owned?.maxCharges ?? null,
-        };
-      });
+    // A shield Motor lists on a passed attempt kept its charge: Accounting never spent it.
+    const spent = (item: { itemInstanceId: string; itemEffect?: string | null }): boolean =>
+      consumedIds.has(item.itemInstanceId) &&
+      (item.itemEffect !== ABSORB_FAILURE_EFFECT || current.verdict !== MOTOR_VERDICT_PASSED);
+    const drawn = (item: { itemInstanceId: string; itemEffect?: string | null }): ConsumedItem => {
+      const owned = inventory?.find(entry => entry.itemInstanceId === item.itemInstanceId);
+      const effect = item.itemEffect ?? '';
+      return {
+        id: item.itemInstanceId,
+        effect,
+        name: owned?.itemName ?? null,
+        art: owned
+          ? itemArt(owned.itemType, owned.maxCharges, {
+              shape: owned.iconShape,
+              variant: owned.iconVariant,
+            })
+          : { kind: ITEM_RECAP_KINDS[effect] ?? 'chest', tier: 1 },
+        remainingUses: owned?.remainingUses ?? (inventory !== null && spent(item) ? 0 : null),
+        maxCharges: owned?.maxCharges ?? null,
+      };
+    };
+    const reserved = current.reservedItems;
     // Only an explicit list from Motor says which items were used (an empty one: none). Without
     // `reservedItems` the items are unknown, not none, so the summary must not say the student
     // entered without items.
-    const legacyItems: AttemptItemsView | undefined = current.reservedItems
-      ? { consumed: legacyConsumed, pending: false }
+    const legacyItems: AttemptItemsView | undefined = reserved
+      ? {
+          consumed: reserved.filter(spent).map(drawn),
+          kept: reserved.filter(item => !spent(item)).map(drawn),
+          pending: false,
+        }
       : undefined;
     // A timeout still carries what is known, so the summary marks only what is missing. Motor hides
     // the experience with the grade (null): that is not "no XP", so it stays absent, unconfirmed.
@@ -1142,7 +1171,15 @@ export class AttemptSettlementService {
       maxLives,
       legacyItems,
     };
-    if (!changed) return { kind: 'nothing', verdict, ...experienceOf(motor), ...details };
+    if (!changed) {
+      return {
+        kind: 'nothing',
+        verdict,
+        ...experienceOf(motor),
+        adjusted: movements.adjusted,
+        ...details,
+      };
+    }
     return {
       kind: 'settled',
       coins: movements.coins,

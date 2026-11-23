@@ -3670,6 +3670,21 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
+    it('tells the host that the save is waiting for an answer, when embedded', async () => {
+      await start();
+      fixture.componentRef.setInput('embedded', true);
+      const held = vi.fn();
+      page.saveHeld.subscribe(held);
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(3);
+
+      page.save();
+
+      expect(page.drawAllHeld()).not.toBeNull();
+      expect(held).toHaveBeenCalledTimes(1);
+    });
+
     it('continuing saves without any draw rule and keeps the random order as configured', async () => {
       await start();
       [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));

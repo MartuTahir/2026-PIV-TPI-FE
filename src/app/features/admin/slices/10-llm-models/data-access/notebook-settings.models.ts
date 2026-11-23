@@ -8,10 +8,18 @@ export const LAST_MONTH_DAY = 0;
 /** Highest day of the month the reset can be set on; a shorter month resets on its last day. */
 export const MAX_MONTH_DAY = 31;
 
+/** Highest daily cap of the own key when the backend does not send its own top. */
+export const NOTEBOOK_STUDENT_KEY_DAILY_MAX = 1000;
+
 /** Questions per period and when they go back to zero (Córdoba time). */
 export interface NotebookQuestions {
   readonly period: NotebookPeriod;
   readonly limit: number;
+  /**
+   * Questions a day of a student who answers with their own key: no course limit nor credits
+   * count for them, only this cap. A backend before it leaves it out, and the field is hidden.
+   */
+  readonly studentKeyDailyLimit?: number;
   /** `null` for `DAILY`; 1–7 (Monday = 1) for `WEEKLY`; 1–28, or 0 = last day, for `MONTHLY`. */
   readonly resetDay: number | null;
   readonly resetHour: number;
@@ -48,6 +56,8 @@ export interface NotebookTechnicalLimits {
   readonly maxFiles: number;
   readonly maxQuestions: number;
   readonly maxLinksAndNotes: number;
+  /** Highest daily cap of the own key; {@link NOTEBOOK_STUDENT_KEY_DAILY_MAX} when absent. */
+  readonly maxStudentKeyDailyLimit?: number;
 }
 
 /** `GET /llm/admin/notebook/settings`. */
@@ -82,6 +92,7 @@ export type NotebookField =
   | 'questions.limit'
   | 'questions.resetHour'
   | 'questions.resetMinute'
+  | 'questions.studentKeyDailyLimit'
   | 'files.maxFiles'
   | 'files.maxFileMb'
   | 'files.maxLinksAndNotes'
@@ -106,6 +117,11 @@ export function validateNotebookSettings(
   check('questions.limit', values.questions.limit, 1, ceiling);
   check('questions.resetHour', values.questions.resetHour, 0, 23);
   check('questions.resetMinute', values.questions.resetMinute, 0, 59);
+  const ownCap = values.questions.studentKeyDailyLimit;
+  if (ownCap !== undefined) {
+    const top = technical.maxStudentKeyDailyLimit ?? NOTEBOOK_STUDENT_KEY_DAILY_MAX;
+    check('questions.studentKeyDailyLimit', ownCap, 1, top);
+  }
   check('files.maxFiles', values.files.maxFiles, 1, teacher.maxFiles);
   check('files.maxFileMb', values.files.maxFileMb, 1, teacher.maxFileMb);
   check('files.maxLinksAndNotes', values.files.maxLinksAndNotes, 1, teacher.maxLinksAndNotes);

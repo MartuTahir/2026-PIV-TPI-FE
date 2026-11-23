@@ -106,7 +106,9 @@ describe('NotebookChatComponent header and limits', () => {
       keysLink: '/profile/assistant-key',
       canRetry: false,
     });
-    expect(text()).toContain('Tu key de OpenAI fue rechazada. Revisala o quitala.');
+    expect(text()).toContain(
+      'Tu key de OpenAI fue rechazada. Revisala en tu perfil o elegí la key del curso.',
+    );
     expect(text()).toContain('Revisar mis keys');
     expect(text()).not.toContain('Reintentar');
 
@@ -115,6 +117,38 @@ describe('NotebookChatComponent header and limits', () => {
       failureInfo: { resetsAt: null, provider: null, reason: 'something_new' },
     });
     expect(text()).toContain('Tu key de tu proveedor falló (error del proveedor).');
+    // Without the choice of the key, no button offers it.
+    expect(text()).not.toContain('Usar la key del curso');
+  });
+
+  it('offers the course key when the own key failed; it only opens the settings', () => {
+    render({
+      failure: 'studentKeyFailed',
+      failureInfo: { resetsAt: null, provider: 'OpenAI', reason: 'invalid_key' },
+      canUseCourseKey: true,
+    });
+    let asked = 0;
+    fixture.componentInstance.useCourseKey.subscribe(() => asked++);
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      item => item.textContent?.trim() === 'Usar la key del curso',
+    );
+    button!.click();
+    expect(asked).toBe(1);
+  });
+
+  it('warns before asking that the chosen own key is not responding', () => {
+    render({ keyNotice: 'keyFailing', canUseCourseKey: true, keysLink: '/profile/assistant-key' });
+    expect(text()).toContain('Tu key no está respondiendo.');
+    expect(text()).toContain('Usar la key del curso');
+    expect(text()).toContain('Revisar mis keys');
+
+    // The failure of the question already says it: the notice is not told twice.
+    render({
+      keyNotice: 'keyFailing',
+      failure: 'studentKeyFailed',
+      failureInfo: { resetsAt: null, provider: 'OpenAI', reason: 'invalid_key' },
+    });
+    expect(text()).not.toContain('Tu key no está respondiendo.');
   });
 
   it('tells each reason of a failed own key in its own words', () => {

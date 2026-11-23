@@ -198,6 +198,26 @@ describe('ResultOutcomeComponent', () => {
     expect(component.criteriaSubtotal()).toBe('45 / 100 pts');
   });
 
+  it.each([
+    ['ALREADY_APPROVED', 'ya habías aprobado este desafío'],
+    ['IDE_TUTORIAL', 'Este desafío es el tutorial del IDE'],
+  ])('explains a reward the Motor suppressed with %s', (reason, text) => {
+    const fixture = render({ experience: 0, rewardsSuppressionReason: reason });
+
+    const reward = fixture.debugElement.query(By.css('.metric-reward'))
+      .nativeElement as HTMLElement;
+
+    expect(reward.textContent).toContain(text);
+  });
+
+  it('says plainly that no XP was earned when the Motor gives no reason', () => {
+    const fixture = render({ experience: 0, rewardsSuppressionReason: null });
+
+    expect(fixture.componentInstance.noExperienceKey()).toBe(
+      'practicalReview.resultSummary.noExperience',
+    );
+  });
+
   it('shows the XP the backend did not report as unknown, never as zero', () => {
     const component = render({
       experienceBreakdown: { totalAwarded: 100, rows: [], modifiers: [] },

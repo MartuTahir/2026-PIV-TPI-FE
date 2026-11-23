@@ -66,6 +66,21 @@ describe('challenge page errors', () => {
     );
   });
 
+  it('tells an archived challenge apart from a stale edit, which share the 409 edit-conflict', () => {
+    expect(
+      challengeMutationErrorKey(
+        problem(409, 'edit-conflict', 'ENGINE_CHALLENGE_ARCHIVED'),
+        'teacherCatalog.saveError',
+      ),
+    ).toBe('challengeForm.errors.archived');
+    expect(
+      challengeMutationErrorKey(
+        problem(409, 'edit-conflict', 'ENGINE_CHALLENGE_STALE_VERSION'),
+        'teacherCatalog.saveError',
+      ),
+    ).toBe('challengeForm.errors.conflict');
+  });
+
   it('does not describe a creation refusal as an editing conflict', () => {
     expect(challengeMutationErrorKey(problem(409, 'conflict'), 'challengeForm.errors.create')).toBe(
       'challengeForm.errors.create',

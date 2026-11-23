@@ -42,6 +42,8 @@ const VALID: CourseImportDocument = {
       name: 'Unidad uno',
       description: 'Fundamentos.',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       sections: [
         {
           ref: 'u1s1',
@@ -217,6 +219,8 @@ describe('validateCourseImport', () => {
         ref: `x${unitIndex}`,
         name: 'Unidad',
         isVisible: true,
+        materials: [],
+        pendingFiles: [],
         sections: Array.from({ length: 4 }, (_, sectionIndex) => ({
           ref: `x${unitIndex}s${sectionIndex}`,
           name: 'Seccion',
@@ -1488,5 +1492,46 @@ describe('validateCourseImport', () => {
         'String a = "sin cierre\nint b; ',
       );
     });
+  });
+});
+
+describe('unit-level materials and pending files', () => {
+  it('accepts a valid material and pending file on the unit', () => {
+    const issues = edit(doc => {
+      const unit = (doc['units'] as Record<string, unknown>[])[0];
+      unit['materials'] = [
+        { ref: 'mu1', type: 'LINK', title: 'Programa', url: 'https://angular.dev' },
+      ];
+      unit['pendingFiles'] = [{ name: 'programa.pdf' }];
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it('reports a unit material with a URL that has spaces at its path in the unit', () => {
+    const issues = edit(doc => {
+      const unit = (doc['units'] as Record<string, unknown>[])[0];
+      unit['materials'] = [
+        { ref: 'mu1', type: 'LINK', title: 'Programa', url: 'https://angular.dev/programa final' },
+      ];
+    });
+    expectIssue(issues, 'units[0].materials[0].url', 'INVALID_URL');
+  });
+
+  it('reports a unit pending file without name at its path in the unit', () => {
+    const issues = edit(doc => {
+      const unit = (doc['units'] as Record<string, unknown>[])[0];
+      unit['pendingFiles'] = [{ name: '   ' }];
+    });
+    expectIssue(issues, 'units[0].pendingFiles[0].name', 'BLANK');
+  });
+
+  it('refuses a ref of a unit material that repeats a ref of the document', () => {
+    const issues = edit(doc => {
+      const unit = (doc['units'] as Record<string, unknown>[])[0];
+      unit['materials'] = [
+        { ref: 'm1', type: 'LINK', title: 'Programa', url: 'https://angular.dev' },
+      ];
+    });
+    expect(issues.map(issue => issue.code)).toContain('DUPLICATE_REF');
   });
 });

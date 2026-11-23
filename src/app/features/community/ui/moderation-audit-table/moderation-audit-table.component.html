@@ -154,6 +154,7 @@
       [pageSize]="pageSize()"
       [pageSizeOptions]="pageSizeOptions"
       allowCustomPageSize
+      [maxPageSize]="maxPageSize"
       [page]="page()"
       (pageChange)="pageChange.emit($event)"
       (pageSizeChange)="pageSizeChange.emit($event)"

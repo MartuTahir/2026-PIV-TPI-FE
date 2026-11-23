@@ -31,6 +31,7 @@ import {
 } from '../../organization/organization-route.util';
 import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { HomeCoursePillComponent } from './home-course-pill/home-course-pill.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { AssistantKeyFacade } from '../../../features/profile/data-access/assistant-key.facade';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
@@ -65,6 +66,7 @@ export interface TopbarUser {
   standalone: true,
   imports: [
     RouterLink,
+    HomeCoursePillComponent,
     ChatPanelPageComponent,
     CountBubbleDirective,
     GenericBadge,
@@ -206,6 +208,14 @@ export class TopbarComponent {
   protected readonly canEditCharacter = computed(() => this.user()?.role === 'PROFESSOR');
   /** The student edits the character in the harbor, which only opens on a desktop. */
   protected readonly canOpenHarbor = inject(DesktopViewportService).isDesktop;
+  /**
+   * The fullscreen harbor destroys this layout. Carry the origin in the link itself so a reload
+   * still returns to the same organization, course, filters and fragment rather than router history.
+   */
+  protected readonly characterQueryParams = computed(() => ({
+    editor: true,
+    returnUrl: this.currentUrl(),
+  }));
 
   /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
   protected readonly managesAiKeys = computed(() => {

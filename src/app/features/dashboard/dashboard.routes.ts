@@ -11,6 +11,8 @@ import { TokenStoreService } from '../../core/services/token-store.service';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 import { BadgesDataPort } from '../roadmap/data-access/badges/badges-data.port';
 import { HttpBadgesAdapter } from '../roadmap/data-access/badges-http/http-badges.adapter';
+import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
+import { HttpRoadmapAdapter } from '../roadmap/data-access/roadmap-http/http-roadmap.adapter';
 import { DashboardPageComponent } from './pages/dashboard-page/dashboard-page.component';
 
 /**
@@ -37,6 +39,11 @@ export const DASHBOARD_ROUTES: Routes = [
     path: '',
     component: DashboardPageComponent,
     canActivate: [backofficeHomeGuard],
-    providers: [{ provide: BadgesDataPort, useClass: HttpBadgesAdapter }, ...RANKING_PROVIDERS],
+    providers: [
+      { provide: BadgesDataPort, useClass: HttpBadgesAdapter },
+      // The student's calendar widget reads the closing dates of the roadmap nodes.
+      { provide: RoadmapDataPort, useClass: HttpRoadmapAdapter },
+      ...RANKING_PROVIDERS,
+    ],
   },
 ];

@@ -274,6 +274,22 @@ import {
  * a review. An existing challenge skips its rules and its content: both are already set.
  */
 export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'content' | 'review';
+
+/** A modality the agentic tutor warning is about: bug fixing or refactoring. */
+export type AgenticTutorModality =
+  `${PracticalChallengeType.BugFixing | PracticalChallengeType.Refactoring}`;
+
+/** The practical modalities whose exercise the agentic tutor solves when a student asks it to. */
+const AGENTIC_TUTOR_MODALITIES: readonly AgenticTutorModality[] = [
+  PracticalChallengeType.BugFixing,
+  PracticalChallengeType.Refactoring,
+];
+
+/** The texts of the agentic tutor warning that depend on the modality. */
+const AGENTIC_TUTOR_TEXTS: Readonly<Record<AgenticTutorModality, string>> = {
+  BUG_FIXING: 'bugFixing',
+  REFACTORING: 'refactoring',
+};
 const STEPS: readonly ChallengeNodeStep[] = ['challenge', 'rules', 'course', 'content', 'review'];
 /** The guided recovery only asks for the type, the generated content and the final review. */
 const RECOVERY_STEPS: readonly ChallengeNodeStep[] = ['challenge', 'content', 'review'];
@@ -2279,58 +2295,75 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
   }
   /**
-   * The teacher kept the agent tutor for this bug-fixing challenge from the warning, so it is not
-   * shown again until the modality changes.
+   * The teacher kept the agentic tutor for this modality from the warning, so it is not shown again
+   * until the modality changes.
    */
-  private readonly bugFixingAgentKept = signal(false);
+  private readonly agenticTutorKept = signal(false);
 
   /**
-   * Whether the content step warns that the agent tutor solves a bug-fixing challenge when asked to
-   * fix the bug, and recommends the Socratic or assisted tutor. Only while the challenge written
-   * here can still change its rules, uses the AI and has the agent as its tutor.
+   * The modality whose exercise the agentic tutor would solve when a student asks it to, so the
+   * content step warns about it and recommends the Socratic or assisted tutor: bug fixing (it fixes
+   * the bug) and refactoring (it rewrites the code). Null when there is nothing to warn about: the
+   * teacher kept the agentic tutor, the course hides the AI, the challenge can no longer change its
+   * rules, it does not use the AI, or its tutor is not the agentic one.
    */
-  readonly bugFixingAgentWarning = computed(
-    () =>
-      !this.bugFixingAgentKept() &&
-      !this.aiHidden() &&
-      !this.challengeLocked() &&
-      this.form.type() === 'PRACTICAL' &&
-      this.form.practicalType() === String(PracticalChallengeType.BugFixing) &&
-      this.form.settings().llmAllowed &&
-      this.challengeTutor() === 'AGENT',
+  readonly agenticTutorWarning = computed<AgenticTutorModality | null>(() => {
+    if (this.agenticTutorKept() || this.aiHidden() || this.challengeLocked()) return null;
+    if (this.form.type() !== 'PRACTICAL' || !this.form.settings().llmAllowed) return null;
+    if (this.challengeTutor() !== 'AGENT') return null;
+    const modality = this.form.practicalType();
+    return AGENTIC_TUTOR_MODALITIES.find(candidate => candidate === modality) ?? null;
+  });
+
+  /** The title and text of the agentic tutor warning, worded for its modality; null while hidden. */
+  readonly agenticTutorTexts = computed<{ title: string; body: string } | null>(() => {
+    this.i18n.lang();
+    const modality = this.agenticTutorWarning();
+    if (modality === null) return null;
+    const prefix = `challengeNodeCreate.content.agenticTutor.${AGENTIC_TUTOR_TEXTS[modality]}`;
+    return { title: this.i18n.t(`${prefix}.title`), body: this.i18n.t(`${prefix}.body`) };
+  });
+
+  /**
+   * «Armar en el editor» waits for the teacher to answer the agentic tutor warning, by switching the
+   * tutor or keeping the agentic one, so the challenge is never built without that decision. The
+   * footer says why the button is off.
+   */
+  readonly agenticTutorPending = computed(
+    () => this.step() === 'content' && this.nextGenerates() && this.agenticTutorWarning() !== null,
   );
 
   /**
-   * The modality select: picks the modality and lets the bug-fixing warning show again for the new
-   * one.
+   * The modality select: picks the modality and lets the agentic tutor warning show again for the
+   * new one.
    *
    * @param value the modality the teacher chose
    */
   chooseModality(value: string): void {
-    if (value !== this.form.practicalType()) this.bugFixingAgentKept.set(false);
+    if (value !== this.form.practicalType()) this.agenticTutorKept.set(false);
     this.form.chooseModality(value);
   }
 
   /**
-   * Switches the challenge's tutor from the bug-fixing warning, without leaving the step: the
+   * Switches the challenge's tutor from the agentic tutor warning, without leaving the step: the
    * «Reglas» step shows the new tutor when the teacher goes back to it. A toast says what changed,
    * and the focus goes back to the modality select, since the warning that held it disappears.
    *
-   * @param tutorMode the tutor the teacher picked instead of the agent
+   * @param tutorMode the tutor the teacher picked instead of the agentic one
    */
-  useTutorForBugFixing(tutorMode: Exclude<AiTutorMode, 'AGENT'>): void {
+  useRecommendedTutor(tutorMode: Exclude<AiTutorMode, 'AGENT'>): void {
     this.form.settings.update(settings => ({ ...settings, tutorMode }));
     this.toast.success(
-      this.i18n.t('challengeNodeCreate.content.bugFixingTutor.changed', {
+      this.i18n.t('challengeNodeCreate.content.agenticTutor.changed', {
         tutor: this.i18n.t(`challengeCreate.rules.tutorMode.${tutorMode}`),
       }),
     );
     this.focusModality();
   }
 
-  /** Keeps the agent tutor from the bug-fixing warning, which stays hidden for this modality. */
-  keepAgentForBugFixing(): void {
-    this.bugFixingAgentKept.set(true);
+  /** Keeps the agentic tutor from the warning, which stays hidden for this modality. */
+  keepAgenticTutor(): void {
+    this.agenticTutorKept.set(true);
     this.focusModality();
   }
 
@@ -3437,7 +3470,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * once), then opens its editor. The editor hands it back to «Contenido» on this same page.
    */
   generatePractical(): void {
-    if (this.isReadOnly() || this.saving()) return;
+    if (this.isReadOnly() || this.saving() || this.agenticTutorPending()) return;
     const invalid = this.wizardSteps().find(
       step =>
         step !== 'content' && step !== 'review' && !this.skipped(step) && !this.stepValid(step),
@@ -5027,6 +5060,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
     this.progress.update(progress => ({ ...progress, contentSaved: true }));
     this.finish();
+  }
+
+  /**
+   * The composer asks something before saving (a draw that changes nothing, questions still to
+   * review). Its dialog lives in «Contenido»: a save launched from «Revisión» would wait on a dialog
+   * nobody sees, with the button stuck on «Guardando…». The save goes on when the professor answers.
+   */
+  onContentHeld(): void {
+    if (!this.awaitingContent) return;
+    this.saving.set(false);
+    this.show('content');
   }
 
   /** The quiz did not save: its reason is in the composer, so «Contenido» opens to show it. */
