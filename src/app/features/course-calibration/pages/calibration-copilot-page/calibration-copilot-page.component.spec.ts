@@ -8,9 +8,11 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { SessionView, TurnView } from '../../data-access/copilot/copilot.models';
 import {
+  CaseProblem,
   CopilotNotice,
   CopilotSaveState,
   CopilotStore,
+  FieldProblem,
   SkillProblem,
 } from '../../data-access/copilot/copilot.store';
 import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
@@ -57,9 +59,11 @@ interface FakeStoreOptions {
   readonly notice?: CopilotNotice | null;
   readonly openingFailed?: boolean;
   readonly pendingTurn?: TurnView | null;
+  readonly failedTurn?: TurnView | null;
   readonly loading?: boolean;
   readonly composer?: string;
   readonly resumedFrom?: string | null;
+  readonly reviewDraftId?: string | null;
   readonly saving?: boolean;
   readonly saveState?: CopilotSaveState;
 }
@@ -85,7 +89,10 @@ interface FakeStore {
   notice: WritableSignal<CopilotNotice | null>;
   openingFailed: WritableSignal<boolean>;
   skillProblems: WritableSignal<readonly SkillProblem[]>;
+  caseProblems: WritableSignal<readonly CaseProblem[]>;
+  fieldProblems: WritableSignal<readonly FieldProblem[]>;
   pendingTurn: WritableSignal<TurnView | null>;
+  failedTurn: WritableSignal<TurnView | null>;
   optimisticText: WritableSignal<string | null>;
   composer: WritableSignal<string>;
   loading: WritableSignal<boolean>;
@@ -93,14 +100,19 @@ interface FakeStore {
   saveState: WritableSignal<CopilotSaveState>;
   resumedFrom: WritableSignal<string | null>;
   handedOffDraftId: WritableSignal<string | null>;
+  reviewDraftId: WritableSignal<string | null>;
   hasPendingTurn: Signal<boolean>;
   handingOff: Signal<boolean>;
   canSend: Signal<boolean>;
   nearLimit: Signal<boolean>;
   turnsLeft: Signal<number>;
+  finished: Signal<boolean>;
+  limitReached: Signal<boolean>;
+  turnNotice: Signal<TurnView['notice'] | null>;
   enter: Mock;
   send: Mock;
   retry: Mock;
+  rephrase: Mock;
   reload: Mock;
   editDraft: Mock;
   chooseGuideMode: Mock;
@@ -109,6 +121,7 @@ interface FakeStore {
   rehearse: Mock;
   handoff: Mock;
   abandon: Mock;
+  startNew: Mock;
 }
 
 /**
@@ -121,6 +134,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
   );
   const notice = signal<CopilotNotice | null>(options.notice ?? null);
   const pendingTurn = signal<TurnView | null>(options.pendingTurn ?? null);
+  const failedTurn = signal<TurnView | null>(options.failedTurn ?? null);
   const optimisticText = signal<string | null>(null);
   const hasPendingTurn = computed(() => pendingTurn() !== null || optimisticText() !== null);
   const canSend = computed(() => {
@@ -132,7 +146,10 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     notice,
     openingFailed: signal(options.openingFailed ?? false),
     skillProblems: signal<readonly SkillProblem[]>([]),
+    caseProblems: signal<readonly CaseProblem[]>([]),
+    fieldProblems: signal<readonly FieldProblem[]>([]),
     pendingTurn,
+    failedTurn,
     optimisticText,
     composer: signal(options.composer ?? ''),
     loading: signal(options.loading ?? false),
@@ -140,14 +157,24 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     saveState: signal<CopilotSaveState>(options.saveState ?? 'idle'),
     resumedFrom: signal<string | null>(options.resumedFrom ?? null),
     handedOffDraftId: signal<string | null>(null),
+    reviewDraftId: signal<string | null>(options.reviewDraftId ?? null),
     hasPendingTurn,
     handingOff: signal(false),
     canSend,
     nearLimit: computed(() => false),
     turnsLeft: computed(() => 0),
+    finished: computed(() => session()?.stage === 'DONE' || session()?.stage === 'ABANDONED'),
+    limitReached: computed(() => {
+      const current = session();
+      return (
+        current !== null && (current.turn_limit_reached ?? current.turn_count >= current.turn_limit)
+      );
+    }),
+    turnNotice: computed(() => session()?.turns.at(-1)?.notice ?? null),
     enter: vi.fn(),
     send: vi.fn(),
     retry: vi.fn(),
+    rephrase: vi.fn(),
     reload: vi.fn(),
     editDraft: vi.fn(),
     chooseGuideMode: vi.fn(),
@@ -156,6 +183,7 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     rehearse: vi.fn(),
     handoff: vi.fn(),
     abandon: vi.fn(),
+    startNew: vi.fn(),
   };
 }
 
@@ -1094,6 +1122,103 @@ describe('CalibrationCopilotPageComponent', () => {
       expect(text()).toContain('calibrationCopilot.opening.continueHint');
       expect(buttonWith('calibrationCopilot.actions.retry')).toBeUndefined();
       expect(buttonWith('calibrationCopilot.actions.requestProposal')).toBeUndefined();
+    });
+  });
+
+  describe('phase 3 states', () => {
+    it('shows the terminal state of a delivered conversation with the way to the review', () => {
+      setUp({
+        session: sessionView({ stage: 'DONE' }),
+        reviewDraftId: 'draft-9',
+      });
+
+      expect(text()).toContain('calibrationCopilot.finished.title');
+      expect(root(fixture).querySelector('.layout')).toBeNull();
+      expect(buttonWith('calibrationCopilot.actions.newCalibration')).toBeDefined();
+
+      buttonWith('calibrationCopilot.finished.review')?.click();
+      expect(navigate).toHaveBeenCalledWith([
+        '/courses',
+        'course-1',
+        'ai-consumption',
+        'calibration',
+        'review',
+        'draft-9',
+      ]);
+    });
+
+    it('asks explicitly before starting another calibration when the conversation was delivered', () => {
+      setUp({ session: sessionView({ stage: 'DONE' }) });
+
+      buttonWith('calibrationCopilot.actions.newCalibration')?.click();
+      fixture.detectChanges();
+
+      expect(text()).toContain('calibrationCopilot.restart.finishedBody');
+      buttonWith('calibrationCopilot.restart.finishedConfirm')?.click();
+      expect(store.startNew).toHaveBeenCalledTimes(1);
+      expect(store.abandon).not.toHaveBeenCalled();
+    });
+
+    it('tells the reached limit in the header too', () => {
+      setUp({ session: sessionView({ turn_count: 40, turn_limit: 40 }) });
+      expect(text()).toContain('calibrationCopilot.limitReachedHeader');
+    });
+
+    it('offers reformulating a turn the server says is not retryable', () => {
+      setUp({
+        session: sessionView({ stage: 'FOCUS' }),
+        notice: 'COPILOT_INVALID_RESPONSE',
+        failedTurn: turnView({ status: 'FAILED', retryable: false }),
+      });
+
+      expect(buttonWith('calibrationCopilot.actions.retry')).toBeUndefined();
+      buttonWith('calibrationCopilot.actions.rephrase')?.click();
+      expect(store.rephrase).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads a case rejection by field instead of the generic validation text', () => {
+      setUp({ notice: null });
+      store.caseProblems.set([{ path: 'cases', code: 'TOO_MANY_CASES' }]);
+      fixture.detectChanges();
+      expect(text()).toContain('calibrationCopilot.caseProblem.TOO_MANY_CASES');
+      expect(text()).not.toContain('errors.byCode.COPILOT_VALIDATION');
+    });
+
+    it('offers going to the Conversations step from the notice of a case request made elsewhere', () => {
+      setUp({
+        session: sessionView({
+          stage: 'FOCUS',
+          checklist: [{ stage: 'FOCUS', items: [], complete: true }],
+          turns: [turnView({ notice: 'CASES_NOT_IN_STAGE' })],
+        }),
+      });
+      fixture.detectChanges();
+      expect(text()).toContain('calibrationCopilot.notices.casesNotInStage');
+      expect(buttonWith('calibrationCopilot.actions.goToCases')).toBeUndefined();
+
+      store.session.set(
+        sessionView({
+          stage: 'REHEARSAL',
+          turns: [turnView({ notice: 'CASES_NOT_IN_STAGE' })],
+        }),
+      );
+      fixture.detectChanges();
+      buttonWith('calibrationCopilot.actions.goToCases')?.click();
+      expect(store.goToStage).toHaveBeenCalledWith('CASES');
+    });
+
+    it('marks a rejected proposal field under that field', () => {
+      setUp({
+        session: sessionView({
+          stage: 'FOCUS',
+          pending_proposals: [PENDING_FOCUS],
+        }),
+      });
+      fixture.componentInstance.editProposal();
+      fixture.detectChanges();
+      store.fieldProblems.set([{ path: '/patch/0/weight', code: 'OUT_OF_RANGE' }]);
+      fixture.detectChanges();
+      expect(text()).toContain('calibrationCopilot.edit.invalidWeight');
     });
   });
 });

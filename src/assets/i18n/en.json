@@ -954,11 +954,13 @@
       "COPILOT_REVISION_CONFLICT": "This conversation was updated in another tab. We reloaded it and your text is still here.",
       "COPILOT_TURN_IN_PROGRESS": "I am still answering your previous message. Wait a moment.",
       "COPILOT_STAGE_INCOMPLETE": "This step must be finished before you go on.",
+      "COPILOT_STAGE_INVALID": "You cannot move to that step yet. Finish the current step or pick one you already reached.",
+      "COPILOT_SESSION_FINISHED": "This calibration was already handed off. Open the final review to continue with it.",
       "COPILOT_SESSION_EXPIRED": "This conversation has expired. Start a new one or use the manual method.",
       "COPILOT_TURN_LIMIT_REACHED": "This conversation reached the message limit. Finish the current step and approve the summary, or switch to the manual method.",
       "COPILOT_QUOTA_EXCEEDED": "This course has run out of AI credit. You can keep working with the manual method.",
       "COPILOT_PROVIDER_UNAVAILABLE": "I could not answer right now. Your work is saved.",
-      "COPILOT_INVALID_RESPONSE": "The assistant returned an answer we could not interpret. You can retry.",
+      "COPILOT_INVALID_RESPONSE": "The assistant returned an answer we could not interpret. Rephrase your request and try again.",
       "CHALLENGE_RUBRIC_NOT_INHERITABLE": "This challenge cannot inherit the course rubric because the course has no active calibration. Choose its own rubric or calibrate the course first.",
       "RUBRIC_BUNDLE_INVALID": "The calibration did not pass validation. Review what you built and try again.",
       "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Turn on the organization's code agent to use student keys.",
@@ -47759,7 +47761,9 @@
     "saveIdle": "No changes",
     "saveError": "Could not save",
     "expires": "This conversation expires on {{ date }}.",
-    "limitReached": "You reached the message limit of this conversation. Finish the current step and approve the summary to move to the final review.",
+    "limitReached": "The message box is off because this conversation reached the message limit. Keep working with the controls of the guide.",
+    "limitReachedHeader": "This conversation reached the message limit. No more messages can be sent to the assistant.",
+    "failedProgress": "{{ current }} of {{ total }} conversations were saved before it failed.",
     "turnCounter": "Message {{ n }} of {{ max }}",
     "nearLimit": "{{ left }} messages left in this conversation.",
     "thinking": "Thinking…",
@@ -47818,7 +47822,8 @@
     "notices": {
       "network": "There is no connection to the server. Your text is still in the message box.",
       "stillThinking": "I'm still thinking. You can wait or ask again.",
-      "unexpected": "Something did not go as expected. Try again in a moment."
+      "unexpected": "Something did not go as expected. Try again in a moment.",
+      "casesNotInStage": "Conversations are generated in the Conversations step."
     },
     "actions": {
       "send": "Send",
@@ -47831,6 +47836,9 @@
       "handoff": "Go to final review",
       "handoffBusy": "Sending to review…",
       "requestProposal": "Request the proposal",
+      "rephrase": "Rephrase the request",
+      "goToCases": "Go to the Conversations step",
+      "newCalibration": "Start another calibration",
       "continueWaitHint": "Wait for the assistant to finish before continuing."
     },
     "stageIncompleteHint": "This step is not complete yet",
@@ -47984,7 +47992,7 @@
       "preparingTitle": "Preparing the proposal…",
       "preparingBody": "It will appear here in a few seconds.",
       "legend": "It proposes in the guide; you confirm what stays.",
-      "counter": "Message {{ n }} of {{ max }}",
+      "counter": "Assistant answer {{ n }} of {{ max }}",
       "failure": "I could not answer now. Your work is saved.",
       "retry": "Retry",
       "otherMethod": "Upload the calibration file",
@@ -48032,7 +48040,31 @@
       "title": "Start over?",
       "body": "This conversation and everything you built in it are deleted. The calibrations you already sent do not change.",
       "confirm": "Delete and start over",
+      "finishedTitle": "Start another calibration?",
+      "finishedBody": "You already handed this calibration off for review. The conversation closes as finished and the delivered calibration does not change; you will start a new one.",
+      "finishedConfirm": "Start another calibration",
       "cancel": "Keep this one"
+    },
+    "finished": {
+      "title": "This calibration was already handed off",
+      "body": "The conversation closed when it was sent to the final review. The delivered calibration does not change.",
+      "review": "Go to the review",
+      "abandonedTitle": "This conversation was abandoned",
+      "abandonedBody": "The conversation is closed. You can start another calibration whenever you want."
+    },
+    "caseProblem": {
+      "STAGE_REQUIRED": "Conversations are generated in the Conversations step.",
+      "TOO_FEW_CASES": "Ask for at least one conversation.",
+      "TOO_MANY_CASES": "You already have the maximum of 12 conversations. Delete one before asking for more.",
+      "DIMENSIONS_REQUIRED": "Define the criteria first: without them no conversations can be built.",
+      "DIMENSIONS_MISMATCH": "The notes of a conversation do not match the criteria of the draft. Generate it again.",
+      "SCORE_OUT_OF_RANGE": "Every note must be between 0 and 100.",
+      "NO_CASES": "There are no conversations to rehearse yet.",
+      "CASE_INDEX_OUT_OF_RANGE": "The conversation you want to rehearse no longer exists. Refresh the list.",
+      "generic": "We could not use that data. Check the request and try again."
+    },
+    "fieldProblem": {
+      "generic": "Check this field."
     },
     "opening": {
       "continueHint": "I could not prepare the opening right now. You can continue the conversation from the message box.",

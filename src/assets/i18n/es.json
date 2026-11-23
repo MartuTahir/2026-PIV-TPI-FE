@@ -954,11 +954,13 @@
       "COPILOT_REVISION_CONFLICT": "Esta conversación se actualizó en otra pestaña. La recargamos y tu texto sigue aquí.",
       "COPILOT_TURN_IN_PROGRESS": "Todavía estoy respondiendo a tu mensaje anterior. Esperá un momento.",
       "COPILOT_STAGE_INCOMPLETE": "Falta completar este paso antes de seguir.",
+      "COPILOT_STAGE_INVALID": "No podés cambiar a ese paso todavía. Completá el paso actual o elegí uno al que ya llegaste.",
+      "COPILOT_SESSION_FINISHED": "Esta calibración ya se entregó. Abrí la revisión final para seguir con ella.",
       "COPILOT_SESSION_EXPIRED": "Esta conversación venció. Empezá una nueva o seguí con el método manual.",
       "COPILOT_TURN_LIMIT_REACHED": "Esta conversación llegó al máximo de mensajes. Terminá el paso actual y aprobá el resumen, o seguí con el método manual.",
       "COPILOT_QUOTA_EXCEEDED": "Se agotó el saldo de IA de este curso. Podés seguir con el método manual.",
       "COPILOT_PROVIDER_UNAVAILABLE": "No pude responder ahora. Tu trabajo está guardado.",
-      "COPILOT_INVALID_RESPONSE": "El asistente devolvió una respuesta que no pudimos interpretar. Podés reintentar.",
+      "COPILOT_INVALID_RESPONSE": "El asistente devolvió una respuesta que no pudimos interpretar. Reformulá tu pedido y probá de nuevo.",
       "CHALLENGE_RUBRIC_NOT_INHERITABLE": "Este desafío no puede heredar la rúbrica del curso porque el curso no tiene una calibración activa. Elegí una rúbrica propia o calibrá primero el curso.",
       "RUBRIC_BUNDLE_INVALID": "La calibración no pasó la validación. Revisá lo armado y probá de nuevo.",
       "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Prendé el Agente de código de la organización para usar keys de alumnos.",
@@ -47759,7 +47761,9 @@
     "saveIdle": "Sin cambios",
     "saveError": "No se pudo guardar",
     "expires": "Esta conversación vence el {{ date }}.",
-    "limitReached": "Llegaste al máximo de mensajes de esta conversación. Terminá el paso actual y aprobá el resumen para pasar a la revisión final.",
+    "limitReached": "El cuadro de mensaje está deshabilitado porque esta conversación llegó al máximo de mensajes. Seguí con los controles de la guía.",
+    "limitReachedHeader": "Esta conversación llegó al máximo de mensajes. No se pueden enviar más mensajes al asistente.",
+    "failedProgress": "Se guardaron {{ current }} de {{ total }} conversaciones antes de que fallara.",
     "turnCounter": "Mensaje {{ n }} de {{ max }}",
     "nearLimit": "Quedan {{ left }} mensajes en esta conversación.",
     "thinking": "Pensando…",
@@ -47818,7 +47822,8 @@
     "notices": {
       "network": "No hay conexión con el servidor. Tu texto sigue en el cuadro de mensaje.",
       "stillThinking": "Todavía estoy pensando. Podés esperar o volver a consultar.",
-      "unexpected": "Algo no salió como esperábamos. Probá de nuevo en un momento."
+      "unexpected": "Algo no salió como esperábamos. Probá de nuevo en un momento.",
+      "casesNotInStage": "Las conversaciones se generan en el paso Conversaciones."
     },
     "actions": {
       "send": "Enviar",
@@ -47831,6 +47836,9 @@
       "handoff": "Ir a la revisión final",
       "handoffBusy": "Enviando a revisión…",
       "requestProposal": "Pedir la propuesta",
+      "rephrase": "Reformular el pedido",
+      "goToCases": "Ir al paso Conversaciones",
+      "newCalibration": "Empezar otra calibración",
       "continueWaitHint": "Esperá a que termine el asistente para continuar."
     },
     "stageIncompleteHint": "Falta completar el paso",
@@ -47984,7 +47992,7 @@
       "preparingTitle": "Preparando la propuesta…",
       "preparingBody": "Aparece aquí en unos segundos.",
       "legend": "Propone en la guía; vos confirmás lo que queda.",
-      "counter": "Mensaje {{ n }} de {{ max }}",
+      "counter": "Respuesta del asistente {{ n }} de {{ max }}",
       "failure": "No pude responder ahora. Tu trabajo está guardado.",
       "retry": "Reintentar",
       "otherMethod": "Subir el archivo de calibración",
@@ -48032,7 +48040,31 @@
       "title": "¿Empezar de nuevo?",
       "body": "Se borran esta conversación y todo lo que armaste en ella. Las calibraciones que ya enviaste no cambian.",
       "confirm": "Borrar y empezar de nuevo",
+      "finishedTitle": "¿Empezar otra calibración?",
+      "finishedBody": "Esta calibración ya la enviaste a revisión. La conversación queda cerrada como terminada y la calibración enviada no cambia; vas a empezar una nueva.",
+      "finishedConfirm": "Empezar otra calibración",
       "cancel": "Seguir con esta"
+    },
+    "finished": {
+      "title": "Esta calibración ya se entregó",
+      "body": "La conversación se cerró al enviarla a la revisión final. La calibración enviada no cambia.",
+      "review": "Ir a la revisión",
+      "abandonedTitle": "Esta conversación se abandonó",
+      "abandonedBody": "La conversación quedó cerrada. Podés empezar otra calibración cuando quieras."
+    },
+    "caseProblem": {
+      "STAGE_REQUIRED": "Las conversaciones se generan en el paso Conversaciones.",
+      "TOO_FEW_CASES": "Pedí al menos una conversación.",
+      "TOO_MANY_CASES": "Ya tenés el máximo de 12 conversaciones. Borrá alguna antes de pedir más.",
+      "DIMENSIONS_REQUIRED": "Primero definí los criterios: sin ellos no se pueden armar las conversaciones.",
+      "DIMENSIONS_MISMATCH": "Las notas de una conversación no coinciden con los criterios del borrador. Volvé a generarla.",
+      "SCORE_OUT_OF_RANGE": "Cada nota tiene que estar entre 0 y 100.",
+      "NO_CASES": "Todavía no hay conversaciones para ensayar.",
+      "CASE_INDEX_OUT_OF_RANGE": "La conversación que querés ensayar ya no existe. Actualizá la lista.",
+      "generic": "No pudimos usar esos datos. Revisá el pedido y probá de nuevo."
+    },
+    "fieldProblem": {
+      "generic": "Revisá este dato."
     },
     "opening": {
       "continueHint": "No pude preparar la apertura ahora. Podés continuar la conversación desde el cuadro de mensaje.",

@@ -56,6 +56,7 @@ import {
 import { CopilotSummaryComponent } from '../../ui/copilot/copilot-summary.component';
 import { CopilotTaskListComponent } from '../../ui/copilot/copilot-task-list.component';
 import {
+  caseProblemText,
   caseRows,
   caseTargets,
   chatMessages,
@@ -63,6 +64,7 @@ import {
   chatTarget,
   dimensionRows,
   failureOf,
+  fieldProblemKey,
   itemsFor,
   missingKeyOf,
   progressText,
@@ -71,6 +73,7 @@ import {
   stageSuggestionOf,
   summariesOf,
   summaryDimensions,
+  turnNoticeOf,
   upsertDimension,
 } from './copilot-page.view';
 
@@ -180,6 +183,10 @@ export class CalibrationCopilotPageComponent {
   readonly session = this.store.session;
   readonly loading = this.store.loading;
   readonly stage = computed<CopilotStage | null>(() => this.session()?.stage ?? null);
+  /** The conversation was handed off or abandoned: the page shows its terminal state instead. */
+  readonly finished = this.store.finished;
+  /** The calibration draft to open from the finished conversation, when the browser remembers it. */
+  readonly reviewDraftId = this.store.reviewDraftId;
   readonly pendingProposal = computed(
     () =>
       this.session()?.pending_proposals?.find(proposal => proposal.stage === this.stage()) ?? null,
@@ -224,6 +231,36 @@ export class CalibrationCopilotPageComponent {
   readonly canSend = this.store.canSend;
   /** Starting again waits for the turn in progress and for a save to finish. */
   readonly canRestart = computed(() => !this.store.saving() && !this.store.hasPendingTurn());
+  /** A delivered conversation is not deleted: starting another one leaves it as it is (H17). */
+  readonly restartLeavesDelivered = computed(() => this.stage() === 'DONE');
+  readonly restartTitle = computed(() =>
+    this.translate(
+      this.restartLeavesDelivered()
+        ? 'calibrationCopilot.restart.finishedTitle'
+        : 'calibrationCopilot.restart.title',
+    ),
+  );
+  readonly restartBody = computed(() =>
+    this.translate(
+      this.restartLeavesDelivered()
+        ? 'calibrationCopilot.restart.finishedBody'
+        : 'calibrationCopilot.restart.body',
+    ),
+  );
+  readonly restartConfirm = computed(() =>
+    this.translate(
+      this.restartLeavesDelivered()
+        ? 'calibrationCopilot.restart.finishedConfirm'
+        : 'calibrationCopilot.restart.confirm',
+    ),
+  );
+  readonly restartLabel = computed(() =>
+    this.translate(
+      this.finished()
+        ? 'calibrationCopilot.actions.newCalibration'
+        : 'calibrationCopilot.actions.abandon',
+    ),
+  );
   /** Only the skills task needs the catalog and the course skills, so they are read on that task. */
   private readonly inSkills = computed(() => this.stage() === 'SKILLS');
   private readonly catalog = this.skillsApi.catalogResource(() => this.inSkills());
@@ -322,14 +359,44 @@ export class CalibrationCopilotPageComponent {
   readonly messages = computed(() => chatMessages(this.session()));
   readonly progress = computed(() => progressText(this.store.pendingTurn(), this.translate));
   readonly quickOptions = computed(() => (this.canSend() ? quickOptionsOf(this.session()) : []));
-  readonly failure = computed(() =>
-    failureOf(this.store.notice(), this.translate, {
-      openingFailed: this.store.openingFailed(),
-      stage: this.stage(),
-      hasPendingProposal: this.pendingProposal() !== null,
-      hasPendingTurn: this.store.hasPendingTurn(),
-    }),
+  /** A failed opening can be requested again when the server stored a key and says it is retryable. */
+  readonly canRetryOpening = computed(() => {
+    const failed = this.store.failedTurn();
+    return failed?.idempotency_key != null && failed.retryable !== false;
+  });
+  /** The CASES step can be opened now, so the notice of a case request made elsewhere can offer it. */
+  readonly canGoToCases = computed(() =>
+    this.tasks().some(task => task.stage === 'CASES' && task.reached && task.state !== 'current'),
   );
+  readonly failure = computed(() => {
+    const failed = this.store.failedTurn();
+    const view = failureOf(
+      this.store.notice(),
+      this.translate,
+      {
+        openingFailed: this.store.openingFailed(),
+        stage: this.stage(),
+        hasPendingProposal: this.pendingProposal() !== null,
+        hasPendingTurn: this.store.hasPendingTurn(),
+        retry: this.canRetryOpening(),
+      },
+      failed
+        ? { retryable: failed.retryable ?? null, lastProgress: failed.last_progress ?? null }
+        : null,
+    );
+    if (view) return view;
+    const problem = this.store.caseProblems()[0];
+    if (problem) {
+      return {
+        tone: 'warning' as const,
+        text: caseProblemText(problem, this.translate),
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      };
+    }
+    return turnNoticeOf(this.store.turnNotice(), this.translate, this.canGoToCases());
+  });
   readonly target = computed(() =>
     chatTarget(
       this.translate,
@@ -352,10 +419,11 @@ export class CalibrationCopilotPageComponent {
       : null,
   );
   /** The conversation reached its message limit: the composer is off and the panel says why. */
-  readonly limitReached = computed(() => {
-    const session = this.session();
-    return session !== null && session.turn_count >= session.turn_limit;
-  });
+  readonly limitReached = this.store.limitReached;
+  /** The header tells the reached limit too, before the teacher looks at the composer. */
+  readonly limitReachedText = computed(() =>
+    this.limitReached() ? this.translate('calibrationCopilot.limitReachedHeader') : null,
+  );
 
   readonly saveLabel = computed(() => {
     switch (this.store.saveState()) {
@@ -434,10 +502,46 @@ export class CalibrationCopilotPageComponent {
     if (next) this.store.goToStage(next);
   }
 
-  /** Deletes the conversation and its draft, and opens a new one. */
+  /** Deletes the conversation and its draft, and opens a new one; a delivered one is only left. */
   restart(): void {
     this.restartOpen.set(false);
-    this.store.abandon();
+    if (this.finished()) this.store.startNew();
+    else this.store.abandon();
+  }
+
+  /** Leaves for the review of the delivered calibration, or for the calibration hub when unknown. */
+  goToReview(): void {
+    const draftId = this.reviewDraftId();
+    if (draftId) {
+      void this.router.navigate([...this.scope.hubLink(), 'review', draftId]);
+    } else {
+      void this.router.navigate(this.scope.hubLink());
+    }
+  }
+
+  /** "Ir al paso Conversaciones" from the notice of a case request made outside that step. */
+  goToCases(): void {
+    this.showAssistantOnNarrow();
+    this.store.goToStage('CASES');
+  }
+
+  /** The answer could not be used: keeps the text so the teacher changes it before sending again. */
+  rephrase(): void {
+    this.store.rephrase();
+    afterNextRender(() => this.panel()?.focusComposer(), { injector: this.injector });
+  }
+
+  /**
+   * The server's reason for one field of the proposal editor, already translated, or null.
+   *
+   * @param index the position of the operation in the PATCH that was rejected
+   * @param field the field of the operation (`name`, `weight`, `low/behavior`...)
+   */
+  proposalFieldProblem(index: number, field: string): string | null {
+    const problem = this.store
+      .fieldProblems()
+      .find(found => found.path === `/patch/${index}/${field}`);
+    return problem ? this.translate(fieldProblemKey(problem)) : null;
   }
 
   dismissIntro(): void {

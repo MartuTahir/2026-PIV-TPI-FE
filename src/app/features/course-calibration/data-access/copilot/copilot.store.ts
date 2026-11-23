@@ -1,18 +1,35 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, finalize, Observable, Subscription, throwError, tap } from 'rxjs';
+import {
+  catchError,
+  finalize,
+  Observable,
+  of,
+  Subscription,
+  switchMap,
+  throwError,
+  tap,
+} from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
 import { failureAnswer } from '../calibration.models';
 import { mayRetry } from '../course-calibration-api';
 import { CopilotApi, newIdempotencyKey } from './copilot-api';
+import {
+  CopilotPointer,
+  clearCopilotPointer,
+  readCopilotPointer,
+  writeCopilotPointer,
+} from './copilot-memory';
 import { COPILOT_POLL_CLOCK, pollTurn, TurnPollState } from './copilot-polling';
 import {
   CopilotErrorCode,
   CopilotPatchOp,
   CopilotStage,
+  CopilotTurnNotice,
   GuideMode,
   isCopilotErrorCode,
+  isCopilotTurnNotice,
   OPEN_COPILOT_STAGES,
   SessionView,
   SKILL_ERROR_CODES,
@@ -76,6 +93,93 @@ interface SendIntent {
 }
 
 /**
+ * The reason a case request or a rehearsal was rejected, per field (`errors[].path` +
+ * `errors[].code`). The store never keeps the backend `message`: the screen translates the code.
+ */
+export interface CaseProblem {
+  readonly path: string;
+  readonly code: string;
+}
+
+/** The reason a proposal edit was rejected, by its path inside the PATCH (`/patch/{i}/{field}`). */
+export interface FieldProblem {
+  readonly path: string;
+  readonly code: string;
+}
+
+/** The closed list of case-request reasons the server sends in `errors[]`. */
+export const CASE_ERROR_CODES = [
+  'STAGE_REQUIRED',
+  'TOO_FEW_CASES',
+  'TOO_MANY_CASES',
+  'DIMENSIONS_REQUIRED',
+  'DIMENSIONS_MISMATCH',
+  'SCORE_OUT_OF_RANGE',
+  'NO_CASES',
+  'CASE_INDEX_OUT_OF_RANGE',
+] as const;
+export type CaseErrorCode = (typeof CASE_ERROR_CODES)[number];
+
+/** @returns whether a code is one of the case-request reasons. */
+export function isCaseErrorCode(value: unknown): value is CaseErrorCode {
+  return typeof value === 'string' && (CASE_ERROR_CODES as readonly string[]).includes(value);
+}
+
+/** The fields of a draft patch a rejected edit can point at. */
+const FIELD_PATH =
+  /^\/patch\/\d+\/(name|weight|description|markdown|(low|medium|high)\/(behavior|example))$/;
+
+/** A path of a case request (`stage`, `cases[0].targets.x`, `index`...). */
+const CASE_PATH = /^(stage|cases|dimensions|index)(\[|\.|$)/;
+
+/** @returns whether a path points at a field of a case request. */
+function isCasePath(path: string): boolean {
+  return CASE_PATH.test(path);
+}
+
+/**
+ * @param failure a rejected case or rehearsal request
+ * @returns its `errors[]` as path and code, never the text of the backend; an unknown code on a
+ *   case path is kept so the screen can still say something useful
+ */
+export function caseProblemsOf(failure: unknown): readonly CaseProblem[] {
+  const errors = failureAnswer(failure)?.body?.['errors'];
+  if (!Array.isArray(errors)) return [];
+  const found: CaseProblem[] = [];
+  for (const entry of errors as readonly unknown[]) {
+    const record = (entry ?? {}) as Record<string, unknown>;
+    const code = record['code'];
+    const path = record['path'] ?? record['field'];
+    if (typeof code !== 'string' || typeof path !== 'string') continue;
+    if (isCaseErrorCode(code) || isCasePath(path)) found.push({ path, code });
+  }
+  return found;
+}
+
+/**
+ * @param failure a rejected `PATCH .../draft`
+ * @returns its field reasons (`/patch/{op}/{field}`), so the proposal editor marks the field
+ */
+export function fieldProblemsOf(failure: unknown): readonly FieldProblem[] {
+  const errors = failureAnswer(failure)?.body?.['errors'];
+  if (!Array.isArray(errors)) return [];
+  const found: FieldProblem[] = [];
+  for (const entry of errors as readonly unknown[]) {
+    const record = (entry ?? {}) as Record<string, unknown>;
+    const code = record['code'];
+    const path = record['path'] ?? record['field'];
+    if (typeof code !== 'string' || typeof path !== 'string') continue;
+    if (FIELD_PATH.test(path)) found.push({ path, code });
+  }
+  return found;
+}
+
+/** @returns whether a stage is one of the two closing states. */
+function isTerminalStage(stage: CopilotStage): boolean {
+  return stage === 'DONE' || stage === 'ABANDONED';
+}
+
+/**
  * @param failure a failed request
  * @returns the copilot code of its body, or null when the body has none (or an unknown one)
  */
@@ -119,6 +223,8 @@ export class CopilotStore {
   private intent: SendIntent | null = null;
   private lastRead: (() => void) | null = null;
   private inflight = 0;
+  /** What the browser remembers of this course conversation, to restore a finished one (H16). */
+  private pointer: CopilotPointer | null = null;
 
   /** The challenge the session works on (null for the whole course). */
   readonly challengeId = signal<string | null>(null);
@@ -135,6 +241,8 @@ export class CopilotStore {
   readonly saveState = signal<CopilotSaveState>('idle');
   /** The copilot's turn in progress (PENDING or RUNNING), restored after a reload too. */
   readonly pendingTurn = signal<TurnView | null>(null);
+  /** The last turn that failed, to decide whether to retry it or ask the teacher to reformulate. */
+  readonly failedTurn = signal<TurnView | null>(null);
   /** The teacher's message while the server has not accepted it yet. */
   readonly optimisticText = signal<string | null>(null);
   /** The text in the composer. Kept on every failure; cleared only when the turn is accepted. */
@@ -146,6 +254,8 @@ export class CopilotStore {
   readonly handedOffDraftId = signal<string | null>(null);
   /** The handoff is being sent: the button cannot send it again. */
   readonly handingOff = signal(false);
+  /** The calibration draft of the finished conversation, when the browser remembers it. */
+  readonly reviewDraftId = signal<string | null>(null);
   /** The key of the handoff in progress or of its last retriable failure. */
   private handoffKey: { intent: string; key: string } | null = null;
   /** The key of the case generation in progress or of its last retriable failure. */
@@ -157,6 +267,10 @@ export class CopilotStore {
    * with it, so the failure is told once and `notice` stays empty.
    */
   readonly skillProblems = signal<readonly SkillProblem[]>([]);
+  /** Why a case request or rehearsal was rejected, by field; told once and translated by the page. */
+  readonly caseProblems = signal<readonly CaseProblem[]>([]);
+  /** Why a proposal edit was rejected, by field inside the PATCH; the editor marks each field. */
+  readonly fieldProblems = signal<readonly FieldProblem[]>([]);
 
   readonly turns = computed(() => this.session()?.turns ?? []);
   readonly stage = computed<CopilotStage | null>(() => this.session()?.stage ?? null);
@@ -166,6 +280,26 @@ export class CopilotStore {
   readonly hasPendingTurn = computed(
     () => this.pendingTurn() !== null || this.optimisticText() !== null,
   );
+  /** The conversation was handed off or abandoned: a terminal state, with nothing left to write. */
+  readonly finished = computed(() => {
+    const stage = this.stage();
+    return stage !== null && isTerminalStage(stage);
+  });
+  /**
+   * The conversation cannot take more model messages. The server says it with
+   * `turn_limit_reached`; an older server is read from the numbers.
+   */
+  readonly limitReached = computed(() => {
+    const session = this.session();
+    if (!session) return false;
+    return session.turn_limit_reached ?? session.turn_count >= session.turn_limit;
+  });
+  /** The notice of the last copilot turn (e.g. a case request made outside the CASES stage). */
+  readonly turnNotice = computed<CopilotTurnNotice | null>(() => {
+    const last = this.turns().at(-1);
+    const notice = last?.notice ?? this.failedTurn()?.notice ?? null;
+    return isCopilotTurnNotice(notice) ? notice : null;
+  });
   readonly turnsLeft = computed(() => {
     const session = this.session();
     return session ? Math.max(0, session.turn_limit - session.turn_count) : 0;
@@ -183,7 +317,7 @@ export class CopilotStore {
       session !== null &&
       !this.hasPendingTurn() &&
       OPEN_COPILOT_STAGES.includes(session.stage) &&
-      session.turn_count < session.turn_limit
+      !this.limitReached()
     );
   });
 
@@ -206,18 +340,29 @@ export class CopilotStore {
     this.optimisticText.set(null);
     this.notice.set(null);
     this.openingFailed.set(false);
+    this.failedTurn.set(null);
     this.handedOffDraftId.set(null);
     this.skillProblems.set([]);
+    this.caseProblems.set([]);
+    this.fieldProblems.set([]);
     this.loading.set(true);
     this.resumedFrom.set(null);
     this.saveState.set('idle');
+    // A conversation handed off or abandoned is no longer active: the browser remembers its id so
+    // the terminal state is shown again after a reload, without changing what `active` answers.
+    this.pointer = readCopilotPointer(courseId, challengeId);
+    this.reviewDraftId.set(this.pointer?.draftId ?? null);
     this.api
       .activeSession(courseId, challengeId)
       .pipe(
-        tap(session => this.resumedFrom.set(session.turns[0]?.created_at ?? null)),
+        tap(session => {
+          if (!isTerminalStage(session.stage)) {
+            this.resumedFrom.set(session.turns[0]?.created_at ?? null);
+          }
+        }),
         catchError((failure: unknown) =>
           failureAnswer(failure)?.status === 404
-            ? this.api.createSession(courseId, challengeId)
+            ? this.resumeRemembered(courseId, challengeId)
             : throwError(() => failure),
         ),
         finalize(() => this.loading.set(false)),
@@ -227,6 +372,30 @@ export class CopilotStore {
         next: session => this.adopt(session),
         error: failure => this.onFailure(failure),
       });
+  }
+
+  /**
+   * After `active` answers 404: the conversation the browser remembers (which may be finished), or
+   * a new one. A remembered conversation of another challenge is not reused.
+   */
+  private resumeRemembered(courseId: string, challengeId: string | null): Observable<SessionView> {
+    const remembered = this.pointer;
+    if (!remembered) return this.api.createSession(courseId, challengeId);
+    return this.api.session(courseId, remembered.conversationId).pipe(
+      catchError((failure: unknown) => {
+        if (failureAnswer(failure)?.status === 404) {
+          this.pointer = null;
+          this.reviewDraftId.set(null);
+          return this.api.createSession(courseId, challengeId);
+        }
+        return throwError(() => failure);
+      }),
+      switchMap(session =>
+        session.challenge_id === challengeId
+          ? of(session)
+          : this.api.createSession(courseId, challengeId),
+      ),
+    );
   }
 
   /**
@@ -255,6 +424,13 @@ export class CopilotStore {
       this.follow(pending.id);
       return;
     }
+    // A failed stage opening is requested again with the key the server stored it with, so the
+    // model runs once more instead of opening a second turn (H08). Only when it is retryable.
+    const failed = this.failedTurn();
+    if (failed?.idempotency_key) {
+      if (failed.retryable !== false && !this.hasPendingTurn()) this.retryOpening(failed);
+      return;
+    }
     if (!this.intent && !pending) {
       this.lastRead?.();
       return;
@@ -262,6 +438,20 @@ export class CopilotStore {
     if (!this.intent) return;
     if (this.hasPendingTurn() && this.notice() !== 'STILL_THINKING') return;
     this.submit();
+  }
+
+  /**
+   * Gives up the failed request but keeps its text: the teacher changes it and sends again with a
+   * new Idempotency-Key. Used when the turn says it is not retryable (the answer could not be used).
+   */
+  rephrase(): void {
+    this.notice.set(null);
+    this.openingFailed.set(false);
+    this.failedTurn.set(null);
+    this.intent = null;
+    this.skillProblems.set([]);
+    this.caseProblems.set([]);
+    this.fieldProblems.set([]);
   }
 
   /**
@@ -275,6 +465,8 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.skillProblems.set([]);
+    this.caseProblems.set([]);
+    this.fieldProblems.set([]);
     this.mutate(
       this.api.patchDraft(
         this.course,
@@ -309,6 +501,8 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.skillProblems.set([]);
+    this.caseProblems.set([]);
+    this.fieldProblems.set([]);
     this.mutate(this.api.goToStage(this.course, session.id, stage, session.revision));
   }
 
@@ -324,6 +518,7 @@ export class CopilotStore {
     if (!session || !this.course || targets.length === 0 || this.hasPendingTurn()) return;
     this.notice.set(null);
     this.openingFailed.set(false);
+    this.failedTurn.set(null);
     this.followingKind = 'other';
     const intent = `${session.id}|${session.revision}|${JSON.stringify(targets)}`;
     if (this.generateCasesKey?.intent !== intent) {
@@ -362,6 +557,7 @@ export class CopilotStore {
     if (!session || !this.course || this.hasPendingTurn()) return;
     this.notice.set(null);
     this.openingFailed.set(false);
+    this.failedTurn.set(null);
     this.followingKind = 'other';
     const intent = `${session.id}|${session.revision}|${index ?? 'all'}`;
     if (this.rehearseKey?.intent !== intent) {
@@ -405,6 +601,8 @@ export class CopilotStore {
       .subscribe({
         next: handed => {
           this.handoffKey = null;
+          // Remembered before leaving, so a reload in the review keeps the finished conversation.
+          this.rememberPointer(handed.calibration_draft_id);
           this.handedOffDraftId.set(handed.calibration_draft_id);
         },
         error: failure => {
@@ -420,9 +618,10 @@ export class CopilotStore {
    */
   abandon(): void {
     const session = this.session();
-    if (!session || !this.course) return;
+    const course = this.course;
+    if (!session || !course) return;
     this.api
-      .abandon(this.course, session.id)
+      .abandon(course, session.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -434,8 +633,50 @@ export class CopilotStore {
           this.composer.set('');
           this.notice.set(null);
           this.resumedFrom.set(null);
-          if (this.course) this.enter(this.course, this.challengeId());
+          this.failedTurn.set(null);
+          this.skillProblems.set([]);
+          this.caseProblems.set([]);
+          this.fieldProblems.set([]);
+          this.pointer = null;
+          this.reviewDraftId.set(null);
+          clearCopilotPointer(course, this.challengeId());
+          this.enter(course, this.challengeId());
         },
+        error: failure => this.onFailure(failure),
+      });
+  }
+
+  /**
+   * Opens a new conversation in place of the finished one. Used for a conversation already handed
+   * off: the delivered calibration is not deleted (H17), just left as it is.
+   */
+  startNew(): void {
+    const course = this.course;
+    if (!course) return;
+    this.stopFollowing();
+    this.intent = null;
+    this.optimisticText.set(null);
+    this.session.set(null);
+    this.sessionId = null;
+    this.composer.set('');
+    this.notice.set(null);
+    this.resumedFrom.set(null);
+    this.failedTurn.set(null);
+    this.skillProblems.set([]);
+    this.caseProblems.set([]);
+    this.fieldProblems.set([]);
+    this.pointer = null;
+    this.reviewDraftId.set(null);
+    clearCopilotPointer(course, this.challengeId());
+    this.loading.set(true);
+    this.api
+      .createSession(course, this.challengeId())
+      .pipe(
+        finalize(() => this.loading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: session => this.adopt(session),
         error: failure => this.onFailure(failure),
       });
   }
@@ -456,6 +697,7 @@ export class CopilotStore {
   private adopt(session: SessionView): void {
     this.sessionId = session.id;
     this.session.set(session);
+    this.rememberPointer();
     const pending = session.pending_turn;
     if (pending && pending.id !== this.followingId) {
       this.followingKind =
@@ -469,6 +711,46 @@ export class CopilotStore {
     }
   }
 
+  /**
+   * Saves the conversation id (and its draft, when it has one) in the browser, so a reload after
+   * the handoff shows the finished conversation instead of opening a new one.
+   *
+   * @param draftId the draft of a handoff just made; omitted keeps the one already remembered
+   */
+  private rememberPointer(draftId?: string | null): void {
+    if (!this.course || !this.sessionId) return;
+    const draft = draftId !== undefined ? draftId : (this.pointer?.draftId ?? null);
+    // A different conversation never inherits the draft of the previous one.
+    const kept = this.pointer?.conversationId === this.sessionId ? draft : (draftId ?? null);
+    this.pointer = { conversationId: this.sessionId, draftId: kept };
+    this.reviewDraftId.set(kept);
+    writeCopilotPointer(this.course, this.challengeId(), this.pointer);
+  }
+
+  /** Requests a failed stage opening again with the key the server stored it with (H08). */
+  private retryOpening(turn: TurnView): void {
+    const session = this.session();
+    const key = turn.idempotency_key;
+    if (!this.course || !session || !key) return;
+    this.notice.set(null);
+    this.openingFailed.set(false);
+    this.failedTurn.set(null);
+    this.skillProblems.set([]);
+    this.caseProblems.set([]);
+    this.fieldProblems.set([]);
+    this.stopFollowing();
+    this.followingKind = 'opening';
+    this.startTurn(
+      this.api.sendTurn(
+        this.course,
+        session.id,
+        { text: '', revision: session.revision, focus: null },
+        key,
+      ),
+      failure => this.onSendFailure(failure),
+    );
+  }
+
   /** Sends the intent as it stands (same body, same key). */
   private submit(): void {
     const intent = this.intent;
@@ -476,6 +758,10 @@ export class CopilotStore {
     if (!intent || !session || !this.course) return;
     this.notice.set(null);
     this.openingFailed.set(false);
+    this.failedTurn.set(null);
+    this.skillProblems.set([]);
+    this.caseProblems.set([]);
+    this.fieldProblems.set([]);
     this.optimisticText.set(intent.text);
     this.stopFollowing();
     this.followingKind = 'message';
@@ -561,7 +847,9 @@ export class CopilotStore {
       this.reload();
     }
     if (turn.status === 'FAILED') {
-      // A failed opening has no intent to resend: the page offers requesting the proposal instead.
+      // A failed opening has no intent to resend: the page offers retrying the opening or asking
+      // for the proposal instead, following `retryable`.
+      this.failedTurn.set(turn);
       this.openingFailed.set(wasOpening);
       // A newer server may send a code this front does not know: it never becomes an i18n key.
       this.notice.set(
@@ -569,6 +857,7 @@ export class CopilotStore {
       );
       return;
     }
+    this.failedTurn.set(null);
     this.openingFailed.set(false);
     const sent = this.intent;
     this.intent = null;
@@ -586,6 +875,13 @@ export class CopilotStore {
     this.optimisticText.set(null);
     const code = copilotCodeOf(failure);
     if (code === 'COPILOT_REVISION_CONFLICT' || code === 'COPILOT_TURN_IN_PROGRESS') {
+      this.intent = null;
+      this.notice.set(code);
+      this.reload();
+      return;
+    }
+    // A finished conversation is read again so the page shows its terminal state and its action.
+    if (code === 'COPILOT_SESSION_FINISHED') {
       this.intent = null;
       this.notice.set(code);
       this.reload();
@@ -632,16 +928,42 @@ export class CopilotStore {
    */
   private onFailure(failure: unknown): void {
     const code = copilotCodeOf(failure);
+    this.skillProblems.set([]);
+    this.caseProblems.set([]);
+    this.fieldProblems.set([]);
     if (code === 'RUBRIC_BUNDLE_INVALID') {
       this.notice.set(handoffProblemOf(failure) ?? code);
       return;
     }
-    const problems = code === 'COPILOT_VALIDATION' ? skillProblemsOf(failure) : [];
-    if (problems.length > 0) {
-      this.skillProblems.set(problems);
-      return;
+    if (code === 'COPILOT_VALIDATION') {
+      const skills = skillProblemsOf(failure);
+      if (skills.length > 0) {
+        this.skillProblems.set(skills);
+        this.notice.set(null);
+        return;
+      }
+      // A rejected proposal edit: the editor marks each field by its path.
+      const fields = fieldProblemsOf(failure);
+      if (fields.length > 0) {
+        this.fieldProblems.set(fields);
+        this.notice.set(null);
+        return;
+      }
+      // A rejected case request or rehearsal: the page says what to fix, by field.
+      const cases = caseProblemsOf(failure);
+      if (cases.length > 0) {
+        this.caseProblems.set(cases);
+        this.notice.set(null);
+        return;
+      }
     }
     if (code === 'COPILOT_REVISION_CONFLICT' || code === 'COPILOT_TURN_IN_PROGRESS') {
+      this.notice.set(code);
+      this.reload();
+      return;
+    }
+    // A finished conversation is a terminal state, not a conflict: the page shows it.
+    if (code === 'COPILOT_SESSION_FINISHED') {
       this.notice.set(code);
       this.reload();
       return;

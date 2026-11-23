@@ -727,6 +727,35 @@ describe('copilot presentational pieces', () => {
       expect(buttonByKey(fixture, 'calibrationCopilot.chat.otherMethod')).toBeTruthy();
     });
 
+    it('offers reformulating or going to the review, and keeps the progress it saved', () => {
+      const fixture = setUp({
+        failure: {
+          tone: 'danger',
+          text: 'errors.byCode.COPILOT_PROVIDER_UNAVAILABLE',
+          detail: 'calibrationCopilot.failedProgress',
+          retry: false,
+          rephrase: true,
+          review: true,
+          goToCases: true,
+          otherMethod: false,
+          reload: false,
+        },
+      });
+      expect(textOf(root(fixture).querySelector('.failure-detail'))).toContain(
+        'calibrationCopilot.failedProgress',
+      );
+      let reformulated = 0;
+      let reviewed = 0;
+      let wentToCases = 0;
+      fixture.componentInstance.rephrase.subscribe(() => reformulated++);
+      fixture.componentInstance.review.subscribe(() => reviewed++);
+      fixture.componentInstance.goToCases.subscribe(() => wentToCases++);
+      buttonByKey(fixture, 'calibrationCopilot.actions.rephrase')?.click();
+      buttonByKey(fixture, 'calibrationCopilot.finished.review')?.click();
+      buttonByKey(fixture, 'calibrationCopilot.actions.goToCases')?.click();
+      expect([reformulated, reviewed, wentToCases]).toEqual([1, 1, 1]);
+    });
+
     it('shows the counter and the warning near the limit', () => {
       const fixture = setUp({ counter: 'Mensaje 36 de 40', nearLimit: 'Quedan 4 mensajes' });
       expect(textOf(root(fixture).querySelector('.counter'))).toContain('Mensaje 36 de 40');

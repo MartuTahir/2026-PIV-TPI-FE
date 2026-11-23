@@ -17,6 +17,7 @@ import {
   TurnView,
 } from './copilot.models';
 import { CopilotStore, handoffProblemOf, NEAR_LIMIT_TURNS, skillProblemsOf } from './copilot.store';
+import { readCopilotPointer, writeCopilotPointer } from './copilot-memory';
 import { copilotFailure, copilotValidationFailure, sessionView, turnView } from './copilot.testing';
 
 /**
@@ -114,6 +115,7 @@ describe('CopilotStore', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -899,6 +901,234 @@ describe('CopilotStore', () => {
       expect(api.turn).not.toHaveBeenCalled();
       expect(store.stage()).toBe('SCOPE');
       expect(store.hasPendingTurn()).toBe(false);
+    });
+  });
+
+  describe('phase 3 states', () => {
+    const opening = (overrides: Partial<TurnView> = {}): TurnView => {
+      const turn = turnView({
+        id: 'open-1',
+        author: 'COPILOT',
+        status: 'PENDING',
+        phase: null,
+        ...overrides,
+      });
+      if (overrides.text === undefined) delete (turn as { text?: string | null }).text;
+      return turn;
+    };
+
+    it('restores the finished conversation the browser remembered, with its draft', () => {
+      setUp();
+      writeCopilotPointer('c-1', null, { conversationId: 'session-done', draftId: 'draft-9' });
+      api.activeSession.mockReturnValue(
+        throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+      );
+      api.session.mockReturnValue(of(sessionView({ id: 'session-done', stage: 'DONE' })));
+
+      store.enter('c-1');
+
+      expect(api.session).toHaveBeenCalledWith('c-1', 'session-done');
+      expect(api.createSession).not.toHaveBeenCalled();
+      expect(store.session()?.stage).toBe('DONE');
+      expect(store.finished()).toBe(true);
+      expect(store.reviewDraftId()).toBe('draft-9');
+      expect(store.resumedFrom()).toBeNull();
+    });
+
+    it('does not reuse a remembered conversation of another challenge', () => {
+      setUp();
+      writeCopilotPointer('c-1', 'ch-2', { conversationId: 'session-done', draftId: null });
+      api.activeSession.mockReturnValue(
+        throwError(() => copilotFailure(404, 'COPILOT_SESSION_NOT_FOUND')),
+      );
+      api.session.mockReturnValue(
+        of(sessionView({ id: 'session-done', stage: 'DONE', challenge_id: 'ch-1' })),
+      );
+
+      store.enter('c-1', 'ch-2');
+
+      expect(api.createSession).toHaveBeenCalledWith('c-1', 'ch-2');
+    });
+
+    it('remembers the conversation and its draft on a successful handoff', () => {
+      setUp();
+      api.activeSession.mockReturnValue(of(sessionView()));
+      api.handoff.mockReturnValue(of({ calibration_draft_id: 'draft-9' }));
+      store.enter('c-1');
+
+      store.handoff();
+
+      expect(readCopilotPointer('c-1', null)).toEqual({
+        conversationId: 'session-1',
+        draftId: 'draft-9',
+      });
+      expect(store.reviewDraftId()).toBe('draft-9');
+    });
+
+    it('reads the message limit from turn_limit_reached, not only from the numbers', () => {
+      setUp();
+      api.activeSession.mockReturnValue(
+        of(sessionView({ turn_count: 1, turn_limit: 40, turn_limit_reached: true })),
+      );
+
+      store.enter('c-1');
+
+      expect(store.limitReached()).toBe(true);
+      expect(store.canSend()).toBe(false);
+    });
+
+    it('requests a failed opening again with the key the server stored', () => {
+      setUp();
+      const pending = opening({ idempotency_key: 'open-key' });
+      const failed = opening({
+        id: 'open-1',
+        status: 'FAILED',
+        error_code: 'COPILOT_PROVIDER_UNAVAILABLE',
+        retryable: true,
+        idempotency_key: 'open-key',
+      });
+      api.activeSession.mockReturnValue(of(sessionView({ stage: 'SCOPE', revision: 2 })));
+      api.goToStage.mockReturnValue(
+        of(sessionView({ stage: 'FOCUS', revision: 3, pending_turn: pending, turns: [pending] })),
+      );
+      api.turn.mockReturnValueOnce(
+        of({ turn: failed, session: sessionView({ stage: 'FOCUS', revision: 3 }) }),
+      );
+
+      store.enter('c-1');
+      store.goToStage('FOCUS');
+      expect(store.failedTurn()?.retryable).toBe(true);
+
+      store.retry();
+
+      expect(api.sendTurn).toHaveBeenCalledWith(
+        'c-1',
+        'session-1',
+        { text: '', revision: 3, focus: null },
+        'open-key',
+      );
+    });
+
+    it('does not retry a failed opening the server says is not retryable', () => {
+      setUp();
+      const pending = opening({ idempotency_key: 'open-key' });
+      const failed = opening({
+        id: 'open-1',
+        status: 'FAILED',
+        error_code: 'COPILOT_INVALID_RESPONSE',
+        retryable: false,
+        idempotency_key: 'open-key',
+      });
+      api.activeSession.mockReturnValue(of(sessionView({ stage: 'SCOPE', revision: 2 })));
+      api.goToStage.mockReturnValue(
+        of(sessionView({ stage: 'FOCUS', revision: 3, pending_turn: pending, turns: [pending] })),
+      );
+      api.turn.mockReturnValueOnce(of({ turn: failed, session: null }));
+
+      store.enter('c-1');
+      store.goToStage('FOCUS');
+      store.retry();
+
+      expect(api.sendTurn).not.toHaveBeenCalled();
+      expect(store.openingFailed()).toBe(true);
+    });
+
+    it('keeps the progress a failed turn saved and the notice of an applied turn', () => {
+      setUp();
+      const pending = opening({ idempotency_key: 'open-key' });
+      const failed = opening({
+        id: 'open-1',
+        status: 'FAILED',
+        error_code: 'COPILOT_PROVIDER_UNAVAILABLE',
+        last_progress: { current: 3, total: 6 },
+        notice: 'CASES_NOT_IN_STAGE',
+      });
+      api.activeSession.mockReturnValue(of(sessionView({ stage: 'SCOPE', revision: 2 })));
+      api.goToStage.mockReturnValue(
+        of(sessionView({ stage: 'CASES', revision: 3, pending_turn: pending, turns: [pending] })),
+      );
+      api.turn.mockReturnValueOnce(of({ turn: failed, session: null }));
+
+      store.enter('c-1');
+      store.goToStage('CASES');
+
+      expect(store.failedTurn()?.last_progress).toEqual({ current: 3, total: 6 });
+      expect(store.turnNotice()).toBe('CASES_NOT_IN_STAGE');
+    });
+
+    it('tells a rejected case request by field, once and without a generic notice', () => {
+      setUp();
+      store.enter('c-1');
+      api.generateCases.mockReturnValue(
+        throwError(() => copilotValidationFailure([{ path: 'cases', code: 'TOO_MANY_CASES' }])),
+      );
+
+      store.generateCases([{ claridad: 60 }]);
+
+      expect(store.caseProblems()).toEqual([{ path: 'cases', code: 'TOO_MANY_CASES' }]);
+      expect(store.notice()).toBeNull();
+    });
+
+    it('marks the field of a rejected proposal edit, without the backend text', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValue(
+        throwError(() =>
+          copilotValidationFailure([{ path: '/patch/0/weight', code: 'OUT_OF_RANGE' }]),
+        ),
+      );
+
+      store.editDraft([
+        { op: 'upsert_dimension', key: 'claridad', name: 'Claridad', weight: 0, description: 'x' },
+      ]);
+
+      expect(store.fieldProblems()).toEqual([{ path: '/patch/0/weight', code: 'OUT_OF_RANGE' }]);
+      expect(store.notice()).toBeNull();
+      expect(store.skillProblems()).toEqual([]);
+    });
+
+    it('reads the session again when it is already finished, and keeps the code', () => {
+      setUp();
+      store.enter('c-1');
+      api.sendTurn.mockReturnValue(
+        throwError(() => copilotFailure(409, 'COPILOT_SESSION_FINISHED')),
+      );
+      api.session.mockReturnValue(of(sessionView({ stage: 'DONE' })));
+
+      store.send('Hola');
+
+      expect(store.notice()).toBe('COPILOT_SESSION_FINISHED');
+      expect(api.session).toHaveBeenCalledWith('c-1', 'session-1');
+    });
+
+    it('starts a new conversation for a finished one without deleting it', () => {
+      setUp();
+      store.enter('c-1');
+      store.session.set(sessionView({ stage: 'DONE' }));
+      api.createSession.mockReturnValue(of(sessionView({ id: 'session-2', stage: 'SCOPE' })));
+
+      store.startNew();
+
+      expect(api.abandon).not.toHaveBeenCalled();
+      expect(api.createSession).toHaveBeenCalledWith('c-1', null);
+      expect(store.session()?.id).toBe('session-2');
+    });
+
+    it('gives up the failed request but keeps the text when the teacher reformulates', () => {
+      setUp();
+      store.enter('c-1');
+      store.composer.set('texto');
+      api.sendTurn.mockReturnValue(
+        throwError(() => copilotFailure(422, 'COPILOT_INVALID_RESPONSE')),
+      );
+      store.send('texto');
+      expect(store.notice()).toBe('COPILOT_INVALID_RESPONSE');
+
+      store.rephrase();
+
+      expect(store.notice()).toBeNull();
+      expect(store.failedTurn()).toBeNull();
+      expect(store.composer()).toBe('texto');
     });
   });
 });

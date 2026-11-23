@@ -3,13 +3,19 @@ import {
   AssistantChatTarget,
 } from '../../../../core/ui/assistant-chat/assistant-chat.models';
 import { DOUBT_GAP } from '../../data-access/bundle-review';
-import { CopilotNotice, SkillProblem } from '../../data-access/copilot/copilot.store';
+import {
+  CaseProblem,
+  CopilotNotice,
+  FieldProblem,
+  SkillProblem,
+} from '../../data-access/copilot/copilot.store';
 import { EvaluatorSkill } from '../../data-access/evaluator-skills.models';
 import {
   CopilotBundleDraft,
   CopilotDimension,
   CopilotPatchOp,
   CopilotStage,
+  CopilotTurnNotice,
   isInlineSkill,
   LEVEL_NAMES,
   levelFocusPath,
@@ -438,6 +444,17 @@ export interface OpeningFailureContext {
   readonly stage: CopilotStage | null;
   readonly hasPendingProposal: boolean;
   readonly hasPendingTurn: boolean;
+  /** The failed opening can be requested again with the key the server stored it with. */
+  readonly retry?: boolean;
+}
+
+/**
+ * What a failed turn adds to the banner: whether the same request can go again, and the progress it
+ * had already saved before failing (H12).
+ */
+export interface FailedTurnContext {
+  readonly retryable?: boolean | null;
+  readonly lastProgress?: { readonly current: number; readonly total: number } | null;
 }
 
 const PROPOSAL_OPENING_STAGES: readonly CopilotStage[] = ['SCOPE', 'FOCUS', 'CRITERIA', 'SKILLS'];
@@ -445,28 +462,54 @@ const CONVERSATION_OPENING_STAGES: readonly CopilotStage[] = ['CASES', 'REHEARSA
 
 /**
  * The failure to tell under the chat. Every copilot code shows its `errors.byCode` text (the backend
- * `detail` never does); the front's own notices use `calibrationCopilot.notices`.
+ * `detail` never does); the front's own notices use `calibrationCopilot.notices`. A turn that said
+ * `retryable: false` offers reformulating instead of retrying, and its `last_progress` is kept.
  */
 export function failureOf(
   notice: CopilotNotice | null,
   translate: Translate,
   opening?: OpeningFailureContext,
+  failed?: FailedTurnContext | null,
 ): CopilotFailureView | null {
   const base = baseFailureOf(notice, translate);
-  if (!base || !opening?.openingFailed) return base;
-  const stage = opening.stage;
-  const isConversation = stage !== null && CONVERSATION_OPENING_STAGES.includes(stage);
-  const canRequest =
-    stage !== null &&
-    PROPOSAL_OPENING_STAGES.includes(stage) &&
-    !opening.hasPendingProposal &&
-    !opening.hasPendingTurn;
-  return {
-    ...base,
-    text: isConversation ? translate('calibrationCopilot.opening.continueHint') : base.text,
-    retry: false,
-    requestProposal: canRequest,
-  };
+  if (!base) return null;
+  const detail = failed?.lastProgress
+    ? translate('calibrationCopilot.failedProgress', {
+        current: failed.lastProgress.current,
+        total: failed.lastProgress.total,
+      })
+    : undefined;
+  const withDetail = detail === undefined ? base : { ...base, detail };
+  // The turn is the authority on whether the same request can go again; the code is the fallback.
+  const retryable = failed?.retryable;
+  if (opening?.openingFailed) {
+    const stage = opening.stage;
+    const isConversation = stage !== null && CONVERSATION_OPENING_STAGES.includes(stage);
+    const canRequest =
+      stage !== null &&
+      PROPOSAL_OPENING_STAGES.includes(stage) &&
+      !opening.hasPendingProposal &&
+      !opening.hasPendingTurn;
+    const canRetry = opening.retry === true && retryable !== false;
+    const requestProposal = !canRetry && canRequest;
+    return {
+      ...withDetail,
+      text: isConversation ? translate('calibrationCopilot.opening.continueHint') : base.text,
+      retry: canRetry,
+      requestProposal,
+      // Requesting the proposal already reformulates: the two actions never show together.
+      rephrase: retryable === false && !isConversation && !requestProposal,
+    };
+  }
+  if (retryable === false) {
+    // A failure of the words can be reformulated; a spent quota or AI turned off cannot.
+    const canRephrase = base.retry || notice === 'COPILOT_INVALID_RESPONSE';
+    return { ...withDetail, retry: false, rephrase: canRephrase };
+  }
+  if (retryable === true && !base.retry) {
+    return { ...withDetail, retry: true, rephrase: false };
+  }
+  return withDetail;
 }
 
 function baseFailureOf(
@@ -515,11 +558,30 @@ function baseFailureOf(
         otherMethod: false,
         reload: true,
       };
-    case 'COPILOT_INVALID_RESPONSE':
+    case 'COPILOT_STAGE_INVALID':
       return {
         tone: 'warning',
         text: translate(CODE_TEXT_KEY(notice)),
-        retry: true,
+        retry: false,
+        otherMethod: false,
+        reload: true,
+      };
+    case 'COPILOT_SESSION_FINISHED':
+      return {
+        tone: 'info',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: false,
+        reload: false,
+        review: true,
+      };
+    case 'COPILOT_INVALID_RESPONSE':
+      // The answer could not be used: sending the same request again would fail the same way.
+      return {
+        tone: 'warning',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        rephrase: true,
         otherMethod: false,
         reload: false,
       };
@@ -569,6 +631,85 @@ function baseFailureOf(
         reload: false,
       };
   }
+}
+
+/**
+ * A non-blocking notice of an applied turn as an info line under the chat. `CASES_NOT_IN_STAGE`
+ * tells that conversations are only generated in the CASES step; the page adds its action when the
+ * stage is reachable.
+ */
+export function turnNoticeOf(
+  notice: CopilotTurnNotice | null,
+  translate: Translate,
+  canGoToCases: boolean,
+): CopilotFailureView | null {
+  if (notice !== 'CASES_NOT_IN_STAGE') return null;
+  return {
+    tone: 'info',
+    text: translate('calibrationCopilot.notices.casesNotInStage'),
+    retry: false,
+    otherMethod: false,
+    reload: false,
+    goToCases: canGoToCases,
+  };
+}
+
+/**
+ * The sentence of one rejected case request or rehearsal, from its code (and its path when the
+ * code is unknown). Never the backend `message`.
+ */
+export function caseProblemText(problem: CaseProblem, translate: Translate): string {
+  switch (problem.code) {
+    case 'STAGE_REQUIRED':
+      return translate('calibrationCopilot.caseProblem.STAGE_REQUIRED');
+    case 'TOO_FEW_CASES':
+      return translate('calibrationCopilot.caseProblem.TOO_FEW_CASES');
+    case 'TOO_MANY_CASES':
+      return translate('calibrationCopilot.caseProblem.TOO_MANY_CASES');
+    case 'DIMENSIONS_REQUIRED':
+      return translate('calibrationCopilot.caseProblem.DIMENSIONS_REQUIRED');
+    case 'DIMENSIONS_MISMATCH':
+      return translate('calibrationCopilot.caseProblem.DIMENSIONS_MISMATCH');
+    case 'SCORE_OUT_OF_RANGE':
+      return translate('calibrationCopilot.caseProblem.SCORE_OUT_OF_RANGE');
+    case 'NO_CASES':
+      return translate('calibrationCopilot.caseProblem.NO_CASES');
+    case 'CASE_INDEX_OUT_OF_RANGE':
+      return translate('calibrationCopilot.caseProblem.CASE_INDEX_OUT_OF_RANGE');
+    default:
+      return translate('calibrationCopilot.caseProblem.generic');
+  }
+}
+
+/**
+ * The text to show under the field of the proposal editor that the server rejected. It is picked by
+ * the field of the PATCH path (`/patch/{op}/{field}`) and its reason code.
+ */
+export function fieldProblemKey(problem: FieldProblem): string {
+  const match = /^\/patch\/\d+\/(.+)$/.exec(problem.path);
+  const field = match?.[1] ?? '';
+  if (field === 'weight') return 'calibrationCopilot.edit.invalidWeight';
+  if (field === 'name') {
+    return problem.code === 'TOO_LONG'
+      ? 'calibrationCopilot.edit.skillsNameTooLong'
+      : 'calibrationCopilot.edit.emptyName';
+  }
+  if (field === 'markdown') {
+    return problem.code === 'TOO_LONG'
+      ? 'calibrationCopilot.edit.skillsTextTooLong'
+      : 'calibrationCopilot.edit.skillsEmptyText';
+  }
+  if (field === 'description') {
+    return problem.code === 'TOO_LONG'
+      ? 'calibrationCopilot.edit.tooLong'
+      : 'calibrationCopilot.edit.emptyCriterion';
+  }
+  if (field.endsWith('/behavior') || field.endsWith('/example')) {
+    return problem.code === 'TOO_LONG'
+      ? 'calibrationCopilot.edit.tooLong'
+      : 'calibrationCopilot.edit.emptyLevel';
+  }
+  return 'calibrationCopilot.fieldProblem.generic';
 }
 
 /** Six trial conversations, two per level and criterion. */

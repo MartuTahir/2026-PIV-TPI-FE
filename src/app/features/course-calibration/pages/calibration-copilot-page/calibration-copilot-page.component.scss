@@ -135,6 +135,44 @@
   color: var(--tpi-text-secondary);
 }
 
+.limit-head {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-warning);
+  border-radius: var(--tpi-radius-md);
+  background: var(--tpi-surface);
+  font-size: var(--fs-small);
+}
+
+/* A handed off or abandoned conversation: its terminal state, with the one way out. */
+.terminal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-inline-start: 4px solid var(--tpi-primary);
+  border-radius: var(--tpi-radius-md);
+  background: var(--tpi-surface);
+
+  h2,
+  p {
+    margin: 0;
+  }
+}
+
+.terminal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.field-error {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-danger);
+}
+
 /* First screen: a card, with the way forward as the one primary action. */
 .intro {
   display: flex;

@@ -23,8 +23,12 @@ import {
 export interface CopilotFailureView {
   readonly tone: 'info' | 'warning' | 'danger';
   readonly text: string;
-  /** Re-send the same message with the same Idempotency-Key. */
+  /** A second line under the text (e.g. how much of a failed generation was saved). */
+  readonly detail?: string;
+  /** Re-send the same request with the same Idempotency-Key. */
   readonly retry: boolean;
+  /** Change the text and send it again when the answer could not be used (not retryable). */
+  readonly rephrase?: boolean;
   /** Ask the copilot for the stage proposal after a failed opening turn. */
   readonly requestProposal?: boolean;
   /** Continue with the other method (ai-consumption/calibration). */
@@ -33,12 +37,16 @@ export interface CopilotFailureView {
   readonly reload: boolean;
   /** Start the conversation again (an expired or missing session). */
   readonly restart?: boolean;
+  /** Go to the review of the delivered calibration (a finished conversation). */
+  readonly review?: boolean;
+  /** Go to the CASES stage, where conversations are generated. */
+  readonly goToCases?: boolean;
 }
 
 /**
  * The assistant of the copilot: the shared chat body (not modified) plus what is specific here: the
  * quick options above the composer (outside the shared component), the change request label, the
- * turn's progress, the "Mensaje N de 40" counter and the failure under the chat. Focus goes back to
+ * turn's progress, the "assistant answer N of 40" counter and the failure under the chat. Focus goes back to
  * the composer after every answer.
  */
 @Component({
@@ -63,7 +71,7 @@ export class CopilotAssistantPanelComponent {
   readonly advanceLabel = input<string | null>(null);
   /** The change request in progress: "Pedido de cambio sobre: …", or null. */
   readonly focusLabel = input<string | null>(null);
-  /** "Mensaje N de 40", always visible. */
+  /** "Assistant answer N of 40", always visible. */
   readonly counter = input('');
   /** Warning from 35 messages on; null before. */
   readonly nearLimit = input<string | null>(null);
@@ -87,10 +95,13 @@ export class CopilotAssistantPanelComponent {
   readonly advance = output<void>();
   readonly unfocus = output<void>();
   readonly retry = output<void>();
+  readonly rephrase = output<void>();
   readonly requestProposal = output<void>();
   readonly otherMethod = output<void>();
   readonly reload = output<void>();
   readonly restart = output<void>();
+  readonly review = output<void>();
+  readonly goToCases = output<void>();
 
   private readonly body = viewChild(AssistantChatBodyComponent);
 

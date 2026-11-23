@@ -76,11 +76,19 @@
     <div class="failure">
       <generic-callout [tone]="fail.tone" density="compact">
         {{ fail.text }}
+        @if (fail.detail) {
+          <span class="failure-detail">{{ fail.detail }}</span>
+        }
       </generic-callout>
       <div class="actions">
         @if (fail.retry) {
           <button genericButton variant="primary" size="sm" type="button" (click)="retry.emit()">
             {{ 'calibrationCopilot.actions.retry' | t }}
+          </button>
+        }
+        @if (fail.rephrase) {
+          <button genericButton variant="primary" size="sm" type="button" (click)="rephrase.emit()">
+            {{ 'calibrationCopilot.actions.rephrase' | t }}
           </button>
         }
         @if (fail.requestProposal) {
@@ -92,6 +100,22 @@
             (click)="requestProposal.emit()"
           >
             {{ 'calibrationCopilot.actions.requestProposal' | t }}
+          </button>
+        }
+        @if (fail.goToCases) {
+          <button
+            genericButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            (click)="goToCases.emit()"
+          >
+            {{ 'calibrationCopilot.actions.goToCases' | t }}
+          </button>
+        }
+        @if (fail.review) {
+          <button genericButton variant="primary" size="sm" type="button" (click)="review.emit()">
+            {{ 'calibrationCopilot.finished.review' | t }}
           </button>
         }
         @if (fail.reload) {

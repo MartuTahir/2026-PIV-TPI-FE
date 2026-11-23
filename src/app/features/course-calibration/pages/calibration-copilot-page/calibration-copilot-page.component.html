@@ -37,7 +37,7 @@
           [disabled]="!canRestart()"
           (click)="restartOpen.set(true)"
         >
-          {{ 'calibrationCopilot.actions.abandon' | t }}
+          {{ restartLabel() }}
         </button>
       }
     </div>
@@ -47,12 +47,16 @@
     <p class="resumed" role="status">{{ 'calibrationCopilot.resumed' | t: { from } }}</p>
   }
 
+  @if (limitReachedText(); as limit) {
+    <p class="limit-head" role="status">{{ limit }}</p>
+  }
+
   <generic-confirm-modal
     [(open)]="restartOpen"
-    [title]="'calibrationCopilot.restart.title' | t"
-    [message]="'calibrationCopilot.restart.body' | t"
+    [title]="restartTitle()"
+    [message]="restartBody()"
     [cancelLabel]="'calibrationCopilot.restart.cancel' | t"
-    [confirmLabel]="'calibrationCopilot.restart.confirm' | t"
+    [confirmLabel]="restartConfirm()"
     destructive
     (confirmed)="restart()"
   />
@@ -88,279 +92,337 @@
     <app-copilot-phase-bar [phases]="phases()" (phaseSelect)="selectPhase($event)" />
   }
 
-  <generic-segmented
-    class="tabs"
-    [label]="tabLabel()"
-    [options]="tabOptions()"
-    [value]="tab()"
-    (valueChange)="setTab($event)"
-  />
-
-  <div class="layout" [attr.data-tab]="tab()">
-    <section
-      class="guide-col"
-      [attr.aria-label]="'calibrationCopilot.tabs.guide' | t"
-      [attr.aria-busy]="loading()"
-    >
-      @if (loading()) {
-        <generic-skeleton [lines]="4" />
-      } @else if (!session()) {
-        <generic-empty-state
-          [title]="'calibrationCopilot.page.emptyTitle' | t"
-          [description]="'calibrationCopilot.page.emptyBody' | t"
-        />
-      } @else if (inSummary()) {
-        <app-copilot-summary
-          [dimensions]="summaryDimensions()"
-          [criteriaCount]="dimensions().length"
-          [caseCount]="cases().length"
-          [notesReviewed]="reviewedNotes()"
-          [doubtfulCases]="doubtfulCases()"
-          [challenge]="summaryChallenge()"
-          [frozen]="summaryFrozen()"
-          [approved]="session()?.summary_approved ?? false"
-          [canApprove]="!store.hasPendingTurn()"
-          [canBack]="canBack()"
-          (approve)="approve()"
-          [handingOff]="store.handingOff()"
-          (handoff)="handoff()"
-          (back)="back()"
-        />
-      } @else {
-        @if (coverageMessages().length) {
-          <ul class="coverage" aria-live="polite">
-            @for (message of coverageMessages(); track $index) {
-              <li>{{ message }}</li>
-            }
-          </ul>
+  @if (finished()) {
+    <section class="terminal" aria-labelledby="copilot-terminal-title">
+      <h2 id="copilot-terminal-title">
+        {{
+          (stage() === 'DONE'
+            ? 'calibrationCopilot.finished.title'
+            : 'calibrationCopilot.finished.abandonedTitle'
+          ) | t
+        }}
+      </h2>
+      <p>
+        {{
+          (stage() === 'DONE'
+            ? 'calibrationCopilot.finished.body'
+            : 'calibrationCopilot.finished.abandonedBody'
+          ) | t
+        }}
+      </p>
+      <div class="terminal-actions">
+        @if (stage() === 'DONE') {
+          <button genericButton variant="primary" type="button" (click)="goToReview()">
+            {{ 'calibrationCopilot.finished.review' | t }}
+          </button>
         }
-        @if (pendingProposal(); as proposal) {
-          <section class="proposal" aria-labelledby="proposal-title">
-            <div class="proposal-head">
-              <h2 id="proposal-title">{{ 'calibrationCopilot.proposal.title' | t }}</h2>
-              @if (proposalCriteriaCount() > 1) {
-                <span class="proposal-count">
-                  {{
-                    'calibrationCopilot.proposal.criteriaCount'
-                      | t: { count: proposalCriteriaCount() }
-                  }}
-                </span>
+        <button genericButton variant="secondary" type="button" (click)="restartOpen.set(true)">
+          {{ 'calibrationCopilot.actions.newCalibration' | t }}
+        </button>
+      </div>
+    </section>
+  } @else {
+    <generic-segmented
+      class="tabs"
+      [label]="tabLabel()"
+      [options]="tabOptions()"
+      [value]="tab()"
+      (valueChange)="setTab($event)"
+    />
+
+    <div class="layout" [attr.data-tab]="tab()">
+      <section
+        class="guide-col"
+        [attr.aria-label]="'calibrationCopilot.tabs.guide' | t"
+        [attr.aria-busy]="loading()"
+      >
+        @if (loading()) {
+          <generic-skeleton [lines]="4" />
+        } @else if (!session()) {
+          <generic-empty-state
+            [title]="'calibrationCopilot.page.emptyTitle' | t"
+            [description]="'calibrationCopilot.page.emptyBody' | t"
+          />
+        } @else if (inSummary()) {
+          <app-copilot-summary
+            [dimensions]="summaryDimensions()"
+            [criteriaCount]="dimensions().length"
+            [caseCount]="cases().length"
+            [notesReviewed]="reviewedNotes()"
+            [doubtfulCases]="doubtfulCases()"
+            [challenge]="summaryChallenge()"
+            [frozen]="summaryFrozen()"
+            [approved]="session()?.summary_approved ?? false"
+            [canApprove]="!store.hasPendingTurn()"
+            [canBack]="canBack()"
+            (approve)="approve()"
+            [handingOff]="store.handingOff()"
+            (handoff)="handoff()"
+            (back)="back()"
+          />
+        } @else {
+          @if (coverageMessages().length) {
+            <ul class="coverage" aria-live="polite">
+              @for (message of coverageMessages(); track $index) {
+                <li>{{ message }}</li>
               }
-            </div>
-            <div class="proposal-body">
-              @for (op of editing() ?? proposal.ops; track $index; let i = $index) {
-                @switch (op.op) {
-                  @case ('upsert_dimension') {
-                    @if (editing()) {
-                      <generic-input
-                        [label]="'calibrationCopilot.edit.name' | t"
-                        [value]="op.name"
-                        (valueChange)="editProposalField(i, 'name', $event)"
-                      />
-                      <generic-input
-                        type="number"
-                        [label]="'calibrationCopilot.edit.weight' | t"
-                        [value]="'' + op.weight"
-                        [min]="1"
-                        [max]="100"
-                        (valueChange)="editProposalField(i, 'weight', $event)"
-                      />
-                      <generic-textarea
-                        [label]="'calibrationCopilot.proposal.criterion' | t"
-                        [value]="op.description"
-                        [maxLength]="1000"
-                        [showCount]="true"
-                        (valueChange)="editProposalField(i, 'description', $event)"
-                      />
-                    } @else {
-                      <p>
-                        <strong>{{ op.name }}</strong>
-                        · {{ op.weight }} %
-                      </p>
-                      <p>{{ op.description }}</p>
+            </ul>
+          }
+          @if (pendingProposal(); as proposal) {
+            <section class="proposal" aria-labelledby="proposal-title">
+              <div class="proposal-head">
+                <h2 id="proposal-title">{{ 'calibrationCopilot.proposal.title' | t }}</h2>
+                @if (proposalCriteriaCount() > 1) {
+                  <span class="proposal-count">
+                    {{
+                      'calibrationCopilot.proposal.criteriaCount'
+                        | t: { count: proposalCriteriaCount() }
+                    }}
+                  </span>
+                }
+              </div>
+              <div class="proposal-body">
+                @for (op of editing() ?? proposal.ops; track $index; let i = $index) {
+                  @switch (op.op) {
+                    @case ('upsert_dimension') {
+                      @if (editing()) {
+                        <generic-input
+                          [label]="'calibrationCopilot.edit.name' | t"
+                          [value]="op.name"
+                          [maxlength]="120"
+                          (valueChange)="editProposalField(i, 'name', $event)"
+                        />
+                        @if (proposalFieldProblem(i, 'name'); as problem) {
+                          <p class="field-error" role="alert">{{ problem }}</p>
+                        }
+                        <generic-input
+                          type="number"
+                          [label]="'calibrationCopilot.edit.weight' | t"
+                          [value]="'' + op.weight"
+                          [min]="1"
+                          [max]="100"
+                          (valueChange)="editProposalField(i, 'weight', $event)"
+                        />
+                        @if (proposalFieldProblem(i, 'weight'); as problem) {
+                          <p class="field-error" role="alert">{{ problem }}</p>
+                        }
+                        <generic-textarea
+                          [label]="'calibrationCopilot.proposal.criterion' | t"
+                          [value]="op.description"
+                          [maxLength]="1000"
+                          [showCount]="true"
+                          (valueChange)="editProposalField(i, 'description', $event)"
+                        />
+                        @if (proposalFieldProblem(i, 'description'); as problem) {
+                          <p class="field-error" role="alert">{{ problem }}</p>
+                        }
+                      } @else {
+                        <p>
+                          <strong>{{ op.name }}</strong>
+                          · {{ op.weight }} %
+                        </p>
+                        <p>{{ op.description }}</p>
+                      }
                     }
-                  }
-                  @case ('set_levels') {
-                    <p>
-                      <strong>{{ dimensionName(op.key) }}</strong>
-                    </p>
-                    @for (level of proposalLevels; track level) {
-                      @if (proposalLevel(op, level); as text) {
-                        @if (editing()) {
-                          <generic-textarea
-                            [label]="
-                              ('calibrationCopilot.levels.' + level | t) +
-                              ' · ' +
-                              ('calibrationCopilot.proposal.behavior' | t)
-                            "
-                            [value]="text.behavior"
-                            [maxLength]="1000"
-                            [showCount]="true"
-                            (valueChange)="editProposalLevel(i, level, 'behavior', $event)"
-                          />
-                          <generic-textarea
-                            [label]="
-                              ('calibrationCopilot.levels.' + level | t) +
-                              ' · ' +
-                              ('calibrationCopilot.proposal.example' | t)
-                            "
-                            [value]="text.example"
-                            [maxLength]="1000"
-                            [showCount]="true"
-                            (valueChange)="editProposalLevel(i, level, 'example', $event)"
-                          />
-                        } @else {
-                          <p class="level">
-                            <strong>{{ 'calibrationCopilot.levels.' + level | t }}</strong>
-                            <span>{{ text.behavior }}</span>
-                            <em>{{ text.example }}</em>
-                          </p>
+                    @case ('set_levels') {
+                      <p>
+                        <strong>{{ dimensionName(op.key) }}</strong>
+                      </p>
+                      @for (level of proposalLevels; track level) {
+                        @if (proposalLevel(op, level); as text) {
+                          @if (editing()) {
+                            <generic-textarea
+                              [label]="
+                                ('calibrationCopilot.levels.' + level | t) +
+                                ' · ' +
+                                ('calibrationCopilot.proposal.behavior' | t)
+                              "
+                              [value]="text.behavior"
+                              [maxLength]="1000"
+                              [showCount]="true"
+                              (valueChange)="editProposalLevel(i, level, 'behavior', $event)"
+                            />
+                            @if (proposalFieldProblem(i, level + '/behavior'); as problem) {
+                              <p class="field-error" role="alert">{{ problem }}</p>
+                            }
+                            <generic-textarea
+                              [label]="
+                                ('calibrationCopilot.levels.' + level | t) +
+                                ' · ' +
+                                ('calibrationCopilot.proposal.example' | t)
+                              "
+                              [value]="text.example"
+                              [maxLength]="1000"
+                              [showCount]="true"
+                              (valueChange)="editProposalLevel(i, level, 'example', $event)"
+                            />
+                            @if (proposalFieldProblem(i, level + '/example'); as problem) {
+                              <p class="field-error" role="alert">{{ problem }}</p>
+                            }
+                          } @else {
+                            <p class="level">
+                              <strong>{{ 'calibrationCopilot.levels.' + level | t }}</strong>
+                              <span>{{ text.behavior }}</span>
+                              <em>{{ text.example }}</em>
+                            </p>
+                          }
                         }
                       }
                     }
-                  }
-                  @case ('attach_skill_markdown') {
-                    @if (editing()) {
-                      <generic-input
-                        [label]="'calibrationCopilot.edit.name' | t"
-                        [value]="op.name"
-                        [maxlength]="120"
-                        (valueChange)="editProposalField(i, 'name', $event)"
-                      />
-                      <generic-textarea
-                        [label]="'calibrationCopilot.proposal.guidance' | t"
-                        [value]="op.markdown"
-                        [maxLength]="4000"
-                        [showCount]="true"
-                        (valueChange)="editProposalField(i, 'markdown', $event)"
-                      />
-                    } @else {
+                    @case ('attach_skill_markdown') {
+                      @if (editing()) {
+                        <generic-input
+                          [label]="'calibrationCopilot.edit.name' | t"
+                          [value]="op.name"
+                          [maxlength]="120"
+                          (valueChange)="editProposalField(i, 'name', $event)"
+                        />
+                        @if (proposalFieldProblem(i, 'name'); as problem) {
+                          <p class="field-error" role="alert">{{ problem }}</p>
+                        }
+                        <generic-textarea
+                          [label]="'calibrationCopilot.proposal.guidance' | t"
+                          [value]="op.markdown"
+                          [maxLength]="4000"
+                          [showCount]="true"
+                          (valueChange)="editProposalField(i, 'markdown', $event)"
+                        />
+                        @if (proposalFieldProblem(i, 'markdown'); as problem) {
+                          <p class="field-error" role="alert">{{ problem }}</p>
+                        }
+                      } @else {
+                        <p>
+                          <strong>{{ op.name }}</strong>
+                        </p>
+                        <p>{{ op.markdown }}</p>
+                      }
+                    }
+                    @case ('select_skill') {
                       <p>
-                        <strong>{{ op.name }}</strong>
+                        {{
+                          'calibrationCopilot.proposal.useSkill' | t: { name: skillName(op.key) }
+                        }}
                       </p>
-                      <p>{{ op.markdown }}</p>
+                    }
+                    @case ('remove_skill') {
+                      <p>
+                        {{
+                          'calibrationCopilot.proposal.removeSkill'
+                            | t: { name: removedSkillName(op) }
+                        }}
+                      </p>
+                    }
+                    @case ('remove_dimension') {
+                      <p>
+                        {{
+                          'calibrationCopilot.proposal.removeCriterion'
+                            | t: { name: dimensionName(op.key) }
+                        }}
+                      </p>
+                    }
+                    @case ('set_skills_decision') {
+                      <p>{{ skillsDecisionKey(op) | t }}</p>
                     }
                   }
-                  @case ('select_skill') {
-                    <p>
-                      {{ 'calibrationCopilot.proposal.useSkill' | t: { name: skillName(op.key) } }}
-                    </p>
-                  }
-                  @case ('remove_skill') {
-                    <p>
-                      {{
-                        'calibrationCopilot.proposal.removeSkill'
-                          | t: { name: removedSkillName(op) }
-                      }}
-                    </p>
-                  }
-                  @case ('remove_dimension') {
-                    <p>
-                      {{
-                        'calibrationCopilot.proposal.removeCriterion'
-                          | t: { name: dimensionName(op.key) }
-                      }}
-                    </p>
-                  }
-                  @case ('set_skills_decision') {
-                    <p>{{ skillsDecisionKey(op) | t }}</p>
-                  }
                 }
-              }
-            </div>
-            <div class="proposal-actions">
-              <button
-                genericButton
-                variant="primary"
-                type="button"
-                [disabled]="store.saving()"
-                (click)="acceptProposal()"
-              >
-                {{
-                  (editing()
-                    ? 'calibrationCopilot.edit.save'
-                    : 'calibrationCopilot.proposal.accept'
-                  ) | t
-                }}
-              </button>
-              @if (!editing()) {
-                <button genericButton variant="secondary" type="button" (click)="editProposal()">
-                  {{ 'calibrationCopilot.edit.edit' | t }}
-                </button>
-              } @else {
+              </div>
+              <div class="proposal-actions">
                 <button
                   genericButton
-                  variant="secondary"
+                  variant="primary"
                   type="button"
-                  (click)="proposalEdits.set(null); proposalEditId.set(null)"
+                  [disabled]="store.saving()"
+                  (click)="acceptProposal()"
                 >
-                  {{ 'calibrationCopilot.edit.cancel' | t }}
+                  {{
+                    (editing()
+                      ? 'calibrationCopilot.edit.save'
+                      : 'calibrationCopilot.proposal.accept'
+                    ) | t
+                  }}
                 </button>
-              }
-              <button genericButton variant="secondary" type="button" (click)="askProposal()">
-                {{ 'calibrationCopilot.edit.askChange' | t }}
-              </button>
-              <button
-                genericButton
-                variant="ghost"
-                type="button"
-                [disabled]="store.saving()"
-                (click)="rejectProposal()"
-              >
-                {{ 'calibrationCopilot.proposal.reject' | t }}
-              </button>
-            </div>
-          </section>
+                @if (!editing()) {
+                  <button genericButton variant="secondary" type="button" (click)="editProposal()">
+                    {{ 'calibrationCopilot.edit.edit' | t }}
+                  </button>
+                } @else {
+                  <button
+                    genericButton
+                    variant="secondary"
+                    type="button"
+                    (click)="proposalEdits.set(null); proposalEditId.set(null)"
+                  >
+                    {{ 'calibrationCopilot.edit.cancel' | t }}
+                  </button>
+                }
+                <button genericButton variant="secondary" type="button" (click)="askProposal()">
+                  {{ 'calibrationCopilot.edit.askChange' | t }}
+                </button>
+                <button
+                  genericButton
+                  variant="ghost"
+                  type="button"
+                  [disabled]="store.saving()"
+                  (click)="rejectProposal()"
+                >
+                  {{ 'calibrationCopilot.proposal.reject' | t }}
+                </button>
+              </div>
+            </section>
+          }
+          <app-copilot-task-list
+            [tasks]="guideTasks()"
+            [summaries]="summaries()"
+            [checklist]="checklist()"
+            [items]="items()"
+            [saving]="store.saving()"
+            [complete]="complete()"
+            [canBack]="canBack()"
+            [missingKey]="missingKey()"
+            (back)="back()"
+            (next)="next()"
+            (itemEvent)="onItem($event)"
+          />
         }
-        <app-copilot-task-list
-          [tasks]="guideTasks()"
-          [summaries]="summaries()"
-          [checklist]="checklist()"
-          [items]="items()"
-          [saving]="store.saving()"
-          [complete]="complete()"
-          [canBack]="canBack()"
-          [missingKey]="missingKey()"
-          (back)="back()"
-          (next)="next()"
-          (itemEvent)="onItem($event)"
-        />
-      }
-    </section>
+      </section>
 
-    <section class="assistant-col" [attr.aria-label]="'calibrationCopilot.tabs.assistant' | t">
-      <app-copilot-assistant-panel
-        [target]="target()"
-        [messages]="messages()"
-        [pending]="store.optimisticText()"
-        [sending]="store.hasPendingTurn()"
-        [draft]="store.composer()"
-        (draftChange)="store.composer.set($event)"
-        [failure]="failure()"
-        [quickOptions]="quickOptions()"
-        [advanceLabel]="advanceLabel()"
-        [focusLabel]="focus()?.label ?? null"
-        [counter]="counter()"
-        [nearLimit]="nearLimit()"
-        [limitReached]="limitReached()"
-        [progress]="progress()"
-        [canSend]="canSend()"
-        [guideMode]="session()?.guide_mode ?? null"
-        [askGuideMode]="!!session() && !showIntro()"
-        [canChooseMode]="!store.hasPendingTurn() && !store.saving()"
-        (chooseMode)="store.chooseGuideMode($event)"
-        (send)="send()"
-        (chip)="chip($event)"
-        (advance)="next()"
-        (unfocus)="unfocus()"
-        (retry)="retry()"
-        (requestProposal)="requestProposal()"
-        (otherMethod)="otherMethod()"
-        (reload)="reload()"
-        (restart)="restartOpen.set(true)"
-      />
-    </section>
-  </div>
+      <section class="assistant-col" [attr.aria-label]="'calibrationCopilot.tabs.assistant' | t">
+        <app-copilot-assistant-panel
+          [target]="target()"
+          [messages]="messages()"
+          [pending]="store.optimisticText()"
+          [sending]="store.hasPendingTurn()"
+          [draft]="store.composer()"
+          (draftChange)="store.composer.set($event)"
+          [failure]="failure()"
+          [quickOptions]="quickOptions()"
+          [advanceLabel]="advanceLabel()"
+          [focusLabel]="focus()?.label ?? null"
+          [counter]="counter()"
+          [nearLimit]="nearLimit()"
+          [limitReached]="limitReached()"
+          [progress]="progress()"
+          [canSend]="canSend()"
+          [guideMode]="session()?.guide_mode ?? null"
+          [askGuideMode]="!!session() && !showIntro()"
+          [canChooseMode]="!store.hasPendingTurn() && !store.saving()"
+          (chooseMode)="store.chooseGuideMode($event)"
+          (send)="send()"
+          (chip)="chip($event)"
+          (advance)="next()"
+          (unfocus)="unfocus()"
+          (retry)="retry()"
+          (requestProposal)="requestProposal()"
+          (otherMethod)="otherMethod()"
+          (reload)="reload()"
+          (restart)="restartOpen.set(true)"
+          (rephrase)="rephrase()"
+          (review)="goToReview()"
+          (goToCases)="goToCases()"
+        />
+      </section>
+    </div>
+  }
 
   <app-copilot-journey-map
     [open]="journeyOpen()"

@@ -15,8 +15,10 @@ import {
   caseTargets,
   chatMessages,
   chatTarget,
+  caseProblemText,
   dimensionRows,
   failureOf,
+  fieldProblemKey,
   itemsFor,
   missingKeyOf,
   progressText,
@@ -27,6 +29,7 @@ import {
   SkillsSource,
   skillsViewOf,
   summariesOf,
+  turnNoticeOf,
   upsertDimension,
 } from './copilot-page.view';
 
@@ -97,8 +100,10 @@ describe('copilot page view builders', () => {
         retry: true,
         otherMethod: true,
       });
+      // An answer that could not be used is not retried with the same request: it is reformulated.
       expect(failureOf('COPILOT_INVALID_RESPONSE', translate)).toMatchObject({
-        retry: true,
+        retry: false,
+        rephrase: true,
         otherMethod: false,
       });
       expect(failureOf('COPILOT_TURN_IN_PROGRESS', translate)).toMatchObject({
@@ -157,7 +162,8 @@ describe('copilot page view builders', () => {
 
     it('covers every code the contract lists', () => {
       const codes: CopilotErrorCode[] = [...COPILOT_ERROR_CODES];
-      expect(codes.length).toBe(15);
+      // 15 at contract v1 plus COPILOT_STAGE_INVALID and COPILOT_SESSION_FINISHED (phase 3).
+      expect(codes.length).toBe(17);
     });
   });
 
@@ -601,5 +607,104 @@ describe('copilot page view builders', () => {
     expect(copilotCodeOf(copilotFailure(409, 'COPILOT_REVISION_CONFLICT'))).toBe(
       'COPILOT_REVISION_CONFLICT',
     );
+  });
+
+  describe('phase 3 states', () => {
+    it('tells the new stage code and the finished conversation with their own texts', () => {
+      expect(failureOf('COPILOT_STAGE_INVALID', translate)).toMatchObject({
+        text: 'errors.byCode.COPILOT_STAGE_INVALID',
+        retry: false,
+        reload: true,
+      });
+      expect(failureOf('COPILOT_SESSION_FINISHED', translate)).toMatchObject({
+        text: 'errors.byCode.COPILOT_SESSION_FINISHED',
+        retry: false,
+        review: true,
+      });
+    });
+
+    it('keeps the progress a failed turn had saved and follows its retryable flag', () => {
+      const retryable = failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, undefined, {
+        retryable: true,
+        lastProgress: { current: 3, total: 6 },
+      });
+      expect(retryable).toMatchObject({
+        retry: true,
+        detail: 'calibrationCopilot.failedProgress',
+      });
+      const notRetryable = failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, undefined, {
+        retryable: false,
+        lastProgress: null,
+      });
+      expect(notRetryable).toMatchObject({ retry: false, rephrase: true });
+    });
+
+    it('offers retrying a failed opening only with the key the server stored', () => {
+      const context = {
+        openingFailed: true,
+        stage: 'FOCUS' as const,
+        hasPendingProposal: false,
+        hasPendingTurn: false,
+      };
+      expect(
+        failureOf(
+          'COPILOT_PROVIDER_UNAVAILABLE',
+          translate,
+          { ...context, retry: true },
+          {
+            retryable: true,
+          },
+        ),
+      ).toMatchObject({ retry: true, requestProposal: false });
+      expect(
+        failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, context, { retryable: false }),
+      ).toMatchObject({ retry: false, requestProposal: true, rephrase: false });
+    });
+
+    it('turns a case request made outside CASES into an info notice with its action', () => {
+      expect(turnNoticeOf('CASES_NOT_IN_STAGE', translate, true)).toMatchObject({
+        tone: 'info',
+        text: 'calibrationCopilot.notices.casesNotInStage',
+        goToCases: true,
+        retry: false,
+      });
+      expect(turnNoticeOf('CASES_NOT_IN_STAGE', translate, false)?.goToCases).toBe(false);
+      expect(turnNoticeOf(null, translate, true)).toBeNull();
+    });
+
+    it('translates every case reason and falls back for an unknown one', () => {
+      for (const code of [
+        'STAGE_REQUIRED',
+        'TOO_FEW_CASES',
+        'TOO_MANY_CASES',
+        'DIMENSIONS_REQUIRED',
+        'DIMENSIONS_MISMATCH',
+        'SCORE_OUT_OF_RANGE',
+        'NO_CASES',
+        'CASE_INDEX_OUT_OF_RANGE',
+      ]) {
+        expect(caseProblemText({ path: 'cases', code }, translate)).toBe(
+          `calibrationCopilot.caseProblem.${code}`,
+        );
+      }
+      expect(caseProblemText({ path: 'cases', code: 'SOMETHING_ELSE' }, translate)).toBe(
+        'calibrationCopilot.caseProblem.generic',
+      );
+    });
+
+    it('picks the text of a rejected proposal field from its path and reason', () => {
+      expect(fieldProblemKey({ path: '/patch/0/weight', code: 'OUT_OF_RANGE' })).toBe(
+        'calibrationCopilot.edit.invalidWeight',
+      );
+      expect(fieldProblemKey({ path: '/patch/1/description', code: 'TOO_LONG' })).toBe(
+        'calibrationCopilot.edit.tooLong',
+      );
+      expect(fieldProblemKey({ path: '/patch/0/low/behavior', code: 'REQUIRED' })).toBe(
+        'calibrationCopilot.edit.emptyLevel',
+      );
+      expect(fieldProblemKey({ path: '/patch/2/op', code: 'UNKNOWN_OP' })).toBe(
+        'calibrationCopilot.fieldProblem.generic',
+      );
+    });
   });
 });

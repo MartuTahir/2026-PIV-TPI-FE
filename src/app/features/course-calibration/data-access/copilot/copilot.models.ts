@@ -113,6 +113,19 @@ export interface TurnProgress {
   total: number;
 }
 
+/**
+ * The non-blocking notices a turn can carry (`TurnView.notice`): closed list, translated by the
+ * front. `CASES_NOT_IN_STAGE` means the model asked for conversations outside the CASES stage, so
+ * the turn was applied without them.
+ */
+export const COPILOT_TURN_NOTICES = ['CASES_NOT_IN_STAGE'] as const;
+export type CopilotTurnNotice = (typeof COPILOT_TURN_NOTICES)[number];
+
+/** @returns whether a value is one of the turn notices (never trust a raw `notice`). */
+export function isCopilotTurnNotice(value: unknown): value is CopilotTurnNotice {
+  return typeof value === 'string' && (COPILOT_TURN_NOTICES as readonly string[]).includes(value);
+}
+
 /** The copilot's error codes: the HTTP ones of the contract plus the two a turn can end with. */
 export const COPILOT_ERROR_CODES = [
   'COPILOT_VALIDATION',
@@ -123,6 +136,10 @@ export const COPILOT_ERROR_CODES = [
   'COPILOT_PROPOSAL_NOT_PENDING',
   'COPILOT_TURN_IN_PROGRESS',
   'COPILOT_STAGE_INCOMPLETE',
+  // A stage that does not exist, or a move the current stage does not allow (409).
+  'COPILOT_STAGE_INVALID',
+  // The session was already handed off or abandoned: a terminal state, not a revision conflict.
+  'COPILOT_SESSION_FINISHED',
   'COPILOT_SESSION_EXPIRED',
   'COPILOT_TURN_LIMIT_REACHED',
   'COPILOT_QUOTA_EXCEEDED',
@@ -239,6 +256,24 @@ export interface TurnView {
   phase: CopilotPhase | null;
   progress: TurnProgress | null;
   error_code: CopilotErrorCode | null;
+  /**
+   * Whether sending the same request again can work after a FAILED turn: true when the provider did
+   * not answer, false when the answer could not be used (the teacher reformulates instead).
+   * Optional so an older server that omits it keeps the front working.
+   */
+  retryable?: boolean | null;
+  /**
+   * The progress a FAILED turn had already saved (same shape as `progress`), so the screen can say
+   * "3 of 6 saved" instead of losing it. Optional for older servers.
+   */
+  last_progress?: TurnProgress | null;
+  /**
+   * Only on a stage opening turn: the key the server stored it with, so a failed opening can be
+   * requested again with the same key instead of opening a second one.
+   */
+  idempotency_key?: string | null;
+  /** A non-blocking notice of an applied turn (`CASES_NOT_IN_STAGE`), or null. */
+  notice?: CopilotTurnNotice | null;
   /** Only the copilot's turns carry options. */
   quick_options: readonly string[];
   stage_suggestion: CopilotStage | null;
@@ -259,6 +294,11 @@ export interface SessionView {
   /** Messages that consume the limit (only the turns with the model). */
   turn_count: number;
   turn_limit: number;
+  /**
+   * Whether the conversation cannot take more model messages, so its composer is off even before
+   * trying. Optional: an older server omits it and the front compares `turn_count` with `turn_limit`.
+   */
+  turn_limit_reached?: boolean;
   expires_at: string;
   bundle_draft: CopilotBundleDraft;
   checklist: readonly ChecklistStage[];
