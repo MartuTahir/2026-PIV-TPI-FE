@@ -265,6 +265,7 @@ class CoursesServiceStub {
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
     return {
       value: this.mockCohortsSignal,
+      hasValue: () => this.mockCohortsSignal() !== undefined,
       isLoading: this.isLoadingSignal,
       error: this.errorSignal,
       status: signal(200),
@@ -763,6 +764,7 @@ describe('CourseListPageComponent', () => {
     });
 
     it('shows the spinner while the cohorts load', () => {
+      coursesService.mockCohortsSignal.set(undefined);
       coursesService.isLoadingSignal.set(true);
       studentFixture.detectChanges();
 
@@ -870,6 +872,7 @@ describe('CourseListPageComponent', () => {
     });
 
     it('shows loading spinner with aria-busy when cohorts are loading (CA1)', () => {
+      coursesService.mockCohortsSignal.set(undefined);
       coursesService.isLoadingSignal.set(true);
       fixture.detectChanges();
 
