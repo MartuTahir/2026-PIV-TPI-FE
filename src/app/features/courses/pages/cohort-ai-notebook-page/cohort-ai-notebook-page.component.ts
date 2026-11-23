@@ -263,12 +263,38 @@ export class CohortAiNotebookPageComponent {
           this.pdfSaving.set(false);
           this.showPdf(saved);
           // The files limit is shared with "Archivos": read it again so both show the same.
-          this.load(id);
+          this.refreshSharedFiles(id);
           this.toast.success(this.i18n.t('courseNotebookSettings.pdf.saved'));
         },
         error: (err: unknown) => {
           this.pdfSaving.set(false);
           this.pdfError.set(userErrorMessage(err, this.i18n));
+        },
+      });
+  }
+
+  /**
+   * Reads the settings again after saving the PDF limits without losing unsaved edits of the main
+   * form: only its files limit follows the saved value, unless the teacher was editing it too.
+   */
+  private refreshSharedFiles(id: string): void {
+    if (!this.dirty()) {
+      this.load(id);
+      return;
+    }
+    const before = this.settings();
+    this.api
+      .get(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: settings => {
+          const kept = this.draft();
+          const filesEdited = !!before && !!kept && kept.files !== draftOf(before).files;
+          this.settings.set(settings);
+          if (kept && !filesEdited) this.draft.set({ ...kept, files: draftOf(settings).files });
+        },
+        error: () => {
+          // The unsaved edits stay; the next load shows the files limit again.
         },
       });
   }

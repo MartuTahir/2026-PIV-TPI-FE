@@ -227,6 +227,45 @@ describe('CohortAiNotebookPageComponent', () => {
     });
   });
 
+  it('saving the PDF limits keeps unsaved edits of the main form', async () => {
+    await render(
+      ownKeyFixture(),
+      pdfSettingsFixture({
+        answersWith: 'TEACHER',
+        restrictOnly: false,
+        stored: { pdfEnabled: null, pdfMaxPages: null, maxFiles: 20 },
+      }),
+    );
+    page.update('limit', '150');
+    expect(page.dirty()).toBe(true);
+    page.updatePdf('pages', '30');
+
+    page.savePdf();
+    fixture.detectChanges();
+
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(page.draft()?.['limit']).toBe('150');
+    expect(page.dirty()).toBe(true);
+    expect(page.status()).toBe('ready');
+  });
+
+  it('saving the PDF limits reads the settings again when the main form is clean', async () => {
+    await render(
+      ownKeyFixture(),
+      pdfSettingsFixture({
+        answersWith: 'TEACHER',
+        restrictOnly: false,
+        stored: { pdfEnabled: null, pdfMaxPages: null, maxFiles: 20 },
+      }),
+    );
+    page.updatePdf('pages', '30');
+    page.savePdf();
+    fixture.detectChanges();
+
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(page.dirty()).toBe(false);
+  });
+
   it('with the teacher key the files stay in "Archivos" and the stored value is kept', async () => {
     await render(
       ownKeyFixture(),
