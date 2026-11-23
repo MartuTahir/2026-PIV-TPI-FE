@@ -448,18 +448,27 @@
   min-height: 16rem;
 }
 
-.waiting-head {
+/* Fills the free height of the code card, between the hint and the buttons. */
+.code-waiting {
   display: flex;
-  flex: none;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
+  gap: 12px;
+  min-height: 7rem;
+  padding: 14px 16px;
+  border: 2px dashed var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 10px,
+    color-mix(in srgb, var(--accent-primary) 3%, transparent) 10px 20px
+  );
+  text-align: center;
 }
 
-.waiting-head app-launch-pixels {
-  flex: none;
+.code-waiting app-launch-pixels {
   margin: 0;
 }
 

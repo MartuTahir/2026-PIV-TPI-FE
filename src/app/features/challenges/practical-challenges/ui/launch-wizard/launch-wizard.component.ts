@@ -14,7 +14,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 
 import {
   AppearanceService,
@@ -99,6 +99,7 @@ const COPY_FEEDBACK_MS = 1_500;
     LaunchConnectedComponent,
     LaunchHelpComponent,
     LaunchPixelsComponent,
+    NgTemplateOutlet,
     LaunchStepperComponent,
     OverlayFocusDirective,
     TPipe,
@@ -490,6 +491,22 @@ const COPY_FEEDBACK_MS = 1_500;
                     </div>
 
                     <div class="sym-card code-accent" [class.code-accent-empty]="!liveCode()">
+                      <ng-template #waitingBlock>
+                        @if (state() === 'empty' || state() === 'live' || state() === 'preparing') {
+                          <div
+                            class="code-waiting"
+                            role="status"
+                            aria-describedby="waiting-game-foot"
+                            data-testid="waiting"
+                          >
+                            <app-launch-pixels />
+                            <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
+                            <p id="waiting-game-foot" class="tpi-sr-only">
+                              {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
+                            </p>
+                          </div>
+                        }
+                      </ng-template>
                       @if (liveCode(); as code) {
                         <div class="codebox-inner" data-testid="pairing-code">
                           <div class="cb-row">
@@ -514,6 +531,7 @@ const COPY_FEEDBACK_MS = 1_500;
                               ) | t
                             }}
                           </p>
+                          <ng-container [ngTemplateOutlet]="waitingBlock" />
                           <div class="card-foot">
                             <generic-button
                               variant="ghost"
@@ -548,23 +566,13 @@ const COPY_FEEDBACK_MS = 1_500;
                             </span>
                           </div>
                           <p class="small">{{ 'attemptLaunch.wizard.link.emptyCode' | t }}</p>
+                          <ng-container [ngTemplateOutlet]="waitingBlock" />
                         </div>
                       }
                     </div>
                     @if (state() === 'empty' || state() === 'live' || state() === 'preparing') {
-                      <div class="waiting waiting-game" data-testid="waiting">
-                        <div
-                          class="waiting-head"
-                          role="status"
-                          aria-describedby="waiting-game-foot"
-                        >
-                          <app-launch-pixels />
-                          <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
-                        </div>
+                      <div class="waiting waiting-game">
                         <app-bug-guard class="bug-guard" ratio="1 / 1" [fill]="true" />
-                        <p id="waiting-game-foot" class="tpi-sr-only">
-                          {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
-                        </p>
                       </div>
                     }
                   </div>
