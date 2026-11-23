@@ -37423,6 +37423,7 @@
       "yamlInvalid": "El archivo YAML no es válido.",
       "needsProfile": "Elegí un perfil de ejecución.",
       "cardErrors": "Corregí los errores marcados en las pruebas.",
+      "invalidLimits": "Corregí el límite personalizado de tiempo o memoria.",
       "sandboxInvalid": "El Sandbox encontró errores en la configuración. Revisá las pruebas marcadas.",
       "sandboxValidating": "Validando la configuración en el Sandbox…"
     },
@@ -39347,6 +39348,7 @@
     "errors": {
       "YAML_SYNTAX": "El archivo grading.yml no es un YAML válido. Corregilo en la pestaña Contenido.",
       "REQUIRED": "Este campo es obligatorio.",
+      "SUITES_REQUIRED": "Agregá al menos una prueba.",
       "INVALID_FORMAT": "El valor no tiene el formato esperado.",
       "TOO_LONG": "Supera el máximo de {{ max }}.",
       "UNKNOWN_KEY": "El Sandbox no reconoce esta clave.",

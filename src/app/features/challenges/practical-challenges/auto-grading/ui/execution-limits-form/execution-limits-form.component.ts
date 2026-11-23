@@ -2,11 +2,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   output,
-  signal,
 } from '@angular/core';
 import { disabled, form, FormField, required } from '@angular/forms/signals';
 
@@ -76,6 +76,45 @@ function describedBy(hintId: string, hasHint: boolean, errorId: string, hasError
   return [hasHint ? hintId : '', hasError ? errorId : ''].filter(Boolean).join(' ');
 }
 
+/** Texts of one custom limit's validation errors, as i18n keys. */
+interface CustomLimitKeys {
+  readonly max: string;
+  readonly min: string;
+}
+
+/**
+ * Validates the text of a custom limit against the profile bounds.
+ * @param raw text typed in the custom input
+ * @param edited whether the teacher edited the custom input (an empty edited input is invalid)
+ * @param bounds profile min and max, null when none
+ * @param keys i18n keys of the min and max errors
+ * @param i18n translation port
+ * @returns the error text ('' when valid) and the value to emit when it is valid
+ */
+function validateCustomLimit(
+  raw: string,
+  edited: boolean,
+  bounds: { readonly min: number | null; readonly max: number | null },
+  keys: CustomLimitKeys,
+  i18n: I18nPort,
+): { error: string; value: number | null } {
+  const trimmed = raw.trim();
+  if (trimmed === '') {
+    return { error: edited ? i18n.t('autoGrading.limitWholeNumber') : '', value: null };
+  }
+  const n = Number(trimmed);
+  if (!/^-?\d+$/.test(trimmed) || n < 1) {
+    return { error: i18n.t('autoGrading.limitWholeNumber'), value: null };
+  }
+  if (bounds.max !== null && n > bounds.max) {
+    return { error: i18n.t(keys.max, { n: bounds.max }), value: null };
+  }
+  if (bounds.min !== null && n < bounds.min) {
+    return { error: i18n.t(keys.min, { n: bounds.min }), value: null };
+  }
+  return { error: '', value: n };
+}
+
 @Component({
   selector: 'app-execution-limits-form',
   standalone: true,
@@ -133,6 +172,8 @@ export class ExecutionLimitsFormComponent {
   readonly memoryChange = output<number>();
   /** The teacher chose another CI. */
   readonly targetChange = output<string>();
+  /** True while a custom ("Otro") timeout or memory value is invalid, so the host blocks saving. */
+  readonly customLimitInvalidChange = output<boolean>();
 
   /**
    * Value of the custom timeout input, empty when a preset is selected.
@@ -156,8 +197,56 @@ export class ExecutionLimitsFormComponent {
     computation: (source, previous) => customText(source.current, source.options, previous?.value),
   });
 
-  readonly timeoutCustomError = signal('');
-  readonly memoryCustomError = signal('');
+  /**
+   * Whether the teacher edited the custom timeout input. It starts over when the limit in force or
+   * the presets change from outside (another profile), and a preset choice clears it.
+   */
+  private readonly timeoutEdited = linkedSignal<
+    { current: number | null; options: readonly number[] },
+    boolean
+  >({
+    source: () => ({ current: this.timeoutSec(), options: this.timeoutOptions() }),
+    computation: () => false,
+  });
+
+  private readonly memoryEdited = linkedSignal<
+    { current: number | null; options: readonly number[] },
+    boolean
+  >({
+    source: () => ({ current: this.memoryMb(), options: this.memoryOptions() }),
+    computation: () => false,
+  });
+
+  private readonly timeoutValidation = computed(() => {
+    this.i18n.lang();
+    return validateCustomLimit(
+      this.timeoutCustomValue(),
+      this.timeoutEdited(),
+      { min: this.timeoutMin(), max: this.timeoutMax() },
+      { max: 'autoGrading.limitMaxTimeout', min: 'autoGrading.limitMinTimeout' },
+      this.i18n,
+    );
+  });
+
+  private readonly memoryValidation = computed(() => {
+    this.i18n.lang();
+    return validateCustomLimit(
+      this.memoryCustomValue(),
+      this.memoryEdited(),
+      { min: this.memoryMin(), max: this.memoryMax() },
+      { max: 'autoGrading.limitMaxMemory', min: 'autoGrading.limitMinMemory' },
+      this.i18n,
+    );
+  });
+
+  /** Error of the custom timeout against the current min/max; empty when it is valid. */
+  readonly timeoutCustomError = computed(() => this.timeoutValidation().error);
+  /** Error of the custom memory against the current min/max; empty when it is valid. */
+  readonly memoryCustomError = computed(() => this.memoryValidation().error);
+  /** Whether any custom limit is invalid: the single source of truth for the host. */
+  readonly customLimitInvalid = computed(
+    () => this.timeoutCustomError() !== '' || this.memoryCustomError() !== '',
+  );
 
   /** Ids the "Otro" timeout input is described by: the min/max hint, plus the error when shown. */
   readonly timeoutDescribedBy = computed(() =>
@@ -197,6 +286,10 @@ export class ExecutionLimitsFormComponent {
     disabled(path.memoryMb, () => this.disabled());
     required(path.profileId);
   });
+
+  constructor() {
+    effect(() => this.customLimitInvalidChange.emit(this.customLimitInvalid()));
+  }
 
   /**
    * Options formatted for `GenericSelect`.
@@ -260,7 +353,7 @@ export class ExecutionLimitsFormComponent {
    * @param value selected option string value
    */
   onTimeoutChange(value: string): void {
-    this.timeoutCustomError.set('');
+    this.timeoutEdited.set(false);
     this.timeoutCustomValue.set('');
     const numericValue = Number(value);
     if (!Number.isNaN(numericValue)) {
@@ -274,7 +367,7 @@ export class ExecutionLimitsFormComponent {
    * @param value selected option string value
    */
   onMemoryChange(value: string): void {
-    this.memoryCustomError.set('');
+    this.memoryEdited.set(false);
     this.memoryCustomValue.set('');
     const numericValue = Number(value);
     if (!Number.isNaN(numericValue)) {
@@ -289,32 +382,11 @@ export class ExecutionLimitsFormComponent {
    */
   onTimeoutCustomChange(raw: string): void {
     this.timeoutCustomValue.set(raw);
-    const trimmed = raw.trim();
-    if (trimmed === '') {
-      this.timeoutCustomError.set('');
-      return;
+    this.timeoutEdited.set(true);
+    const { value } = this.timeoutValidation();
+    if (value !== null) {
+      this.timeoutChange.emit(value);
     }
-
-    const n = Number(trimmed);
-    if (!/^-?\d+$/.test(trimmed) || n < 1) {
-      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitWholeNumber'));
-      return;
-    }
-
-    const max = this.timeoutMax();
-    if (max !== null && n > max) {
-      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitMaxTimeout', { n: max }));
-      return;
-    }
-
-    const min = this.timeoutMin();
-    if (min !== null && n < min) {
-      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitMinTimeout', { n: min }));
-      return;
-    }
-
-    this.timeoutCustomError.set('');
-    this.timeoutChange.emit(n);
   }
 
   /**
@@ -324,31 +396,10 @@ export class ExecutionLimitsFormComponent {
    */
   onMemoryCustomChange(raw: string): void {
     this.memoryCustomValue.set(raw);
-    const trimmed = raw.trim();
-    if (trimmed === '') {
-      this.memoryCustomError.set('');
-      return;
+    this.memoryEdited.set(true);
+    const { value } = this.memoryValidation();
+    if (value !== null) {
+      this.memoryChange.emit(value);
     }
-
-    const n = Number(trimmed);
-    if (!/^-?\d+$/.test(trimmed) || n < 1) {
-      this.memoryCustomError.set(this.i18n.t('autoGrading.limitWholeNumber'));
-      return;
-    }
-
-    const max = this.memoryMax();
-    if (max !== null && n > max) {
-      this.memoryCustomError.set(this.i18n.t('autoGrading.limitMaxMemory', { n: max }));
-      return;
-    }
-
-    const min = this.memoryMin();
-    if (min !== null && n < min) {
-      this.memoryCustomError.set(this.i18n.t('autoGrading.limitMinMemory', { n: min }));
-      return;
-    }
-
-    this.memoryCustomError.set('');
-    this.memoryChange.emit(n);
   }
 }

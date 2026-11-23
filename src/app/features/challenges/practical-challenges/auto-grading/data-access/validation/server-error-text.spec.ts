@@ -65,6 +65,21 @@ describe('server-error-text', () => {
     );
   });
 
+  it('maps REQUIRED on suites to its own key and keeps the generic one for other fields', () => {
+    const suites: ServerFieldError = {
+      field: 'suites',
+      rule: 'REQUIRED',
+      params: {},
+      target: { kind: 'totals' },
+    };
+    const name: ServerFieldError = { ...suites, field: 'suites[0].name' };
+    const other: ServerFieldError = { ...suites, rule: 'TOO_LONG' };
+
+    expect(serverErrorKey(suites)).toBe('grading.errors.SUITES_REQUIRED');
+    expect(serverErrorKey(name)).toBe('grading.errors.REQUIRED');
+    expect(serverErrorKey(other)).toBe('grading.errors.TOO_LONG');
+  });
+
   it('includes LIMIT_BELOW_MINIMUM in KNOWN_SERVER_RULES and maps it to its own text', () => {
     const error: ServerFieldError = {
       field: 'limits.timeoutSec',
