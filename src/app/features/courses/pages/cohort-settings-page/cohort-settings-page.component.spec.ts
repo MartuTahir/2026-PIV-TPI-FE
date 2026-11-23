@@ -34,6 +34,7 @@ import { ExternalGroupsService } from '../../../notifications/data-access/servic
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { ItemCategoryService } from '../../../challenges/theoretical-challenges/data-access/item-category.service';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseStreaksService } from '../../data-access/course-streaks.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
@@ -160,6 +161,10 @@ describe('CohortSettingsPageComponent', () => {
     getItem: ReturnType<typeof vi.fn>;
     createItem: ReturnType<typeof vi.fn>;
   };
+  let questionCategories: {
+    listForCourse: ReturnType<typeof vi.fn>;
+    createForCourse: ReturnType<typeof vi.fn>;
+  };
   let router: Router;
   let activationResponse: Observable<CourseCohortResponse>;
   let routeCohortId: string | null = 'cohort-1';
@@ -225,6 +230,10 @@ describe('CohortSettingsPageComponent', () => {
       getItem: vi.fn(),
       createItem: vi.fn(),
     };
+    questionCategories = {
+      listForCourse: vi.fn(() => of([])),
+      createForCourse: vi.fn(),
+    };
     service.getCohortById.mockReturnValue(of(cohort));
     routeCohortId = 'cohort-1';
     cohortList.reload.mockClear();
@@ -256,6 +265,7 @@ describe('CohortSettingsPageComponent', () => {
         { provide: RoadmapDataPort, useValue: {} },
         { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
         { provide: TheoryBankService, useValue: questionBank },
+        { provide: ItemCategoryService, useValue: questionCategories },
         { provide: CohortFacade, useValue: cohortList },
         { provide: ExternalGroupsService, useClass: ExternalGroupsServiceStub },
         {

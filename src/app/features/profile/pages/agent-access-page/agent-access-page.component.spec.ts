@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
 
@@ -231,6 +232,22 @@ describe('AgentAccessPageComponent', () => {
     ).find(button => button.textContent?.includes('Crear token'));
     create?.click();
     expect(page.dialogOpen()).toBe(true);
+  });
+
+  it('keeps the header "Crear token" primary on every tab', async () => {
+    const headerVariant = (): string =>
+      (
+        fixture.debugElement.query(By.css('generic-button[actions]')).componentInstance as {
+          variant(): string;
+        }
+      ).variant();
+    expect(headerVariant()).toBe('primary');
+    await TestBed.inject(Router).navigateByUrl('/?tab=connect');
+    await settle();
+    expect(headerVariant()).toBe('primary');
+    await TestBed.inject(Router).navigateByUrl('/?tab=tokens');
+    await settle();
+    expect(headerVariant()).toBe('primary');
   });
 
   it('shows the catalog of tools on its tab', async () => {

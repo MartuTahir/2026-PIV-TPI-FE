@@ -2051,7 +2051,8 @@
           "none": "The criterion is not met ({{ score }} out of 100).",
           "full": "The criterion is fully met ({{ score }} out of 100).",
           "partial": "The criterion is partially met ({{ score }} out of 100)."
-        }
+        },
+        "scoreEstimate": "Estimated achievement"
       },
       "sortBy": "Sort by {{ column }}",
       "hint": "Open an evaluation to see what the correction found and how it adds to your result.",
@@ -2157,7 +2158,8 @@
         "criteria": "Correction result"
       },
       "originalScoreBefore": "Original score {{ original }}, rectified to {{ current }}",
-      "originalContributionBefore": "Original contribution {{ original }}, rectified to {{ current }}"
+      "originalContributionBefore": "Original contribution {{ original }}, rectified to {{ current }}",
+      "addCodeComment": "Add a code comment"
     },
     "rectification": {
       "criteriaDisabled": {
@@ -18135,6 +18137,10 @@
           "saved": "List saved",
           "saveFailed": "The list could not be saved"
         },
+        "chatModeration": {
+          "credential": "Always uses the organization key.",
+          "noCourseOverrides": "Not customized per course: applies the same across the platform."
+        },
         "CALIBRATION_COPILOT": {
           "name": "Calibration copilot",
           "description": "Assistant that guides the teacher to build the calibration of the evaluator."
@@ -18383,8 +18389,8 @@
         },
         "effectiveLine": {
           "immediate": "Takes effect immediately.",
-          "immediateNotice": "Takes effect immediately. Only teachers who activated their key for the course and function receive a notice.",
-          "on": "Takes effect on {{ date }}. Only teachers who activated their key for the course and function receive a notice."
+          "onDate": "Takes effect on {{ date }}.",
+          "onApply": "Takes effect when applied."
         },
         "courseExceptions": {
           "title": "Customized courses",
@@ -18431,6 +18437,15 @@
             "title": "While it is turned off",
             "description": "While the function is off there is no AI to grade: the job waits this long and then moves to manual grading."
           }
+        },
+        "fallbackDialog": {
+          "title": "Organization fallback",
+          "hint": "If the teacher's key is missing, fails or runs out of balance, the organization's key is used, and the organization pays for that use.",
+          "hintReadOnly": "To change the fallback, apply the change “Now”.",
+          "switch": "Use the organization's key as a fallback",
+          "capLabel": "Limit per course",
+          "capPlaceholder": "No limit",
+          "capHelp": "Only counts what is spent with the organization's key."
         }
       },
       "functionPage": {
@@ -18440,7 +18455,8 @@
           "label": "Function sections",
           "settings": "Settings",
           "history": "History",
-          "notebook": "Notebook"
+          "notebook": "Notebook",
+          "graderModels": "Grading models"
         },
         "course": "Course",
         "effectiveMode": "API credential",
@@ -18467,7 +18483,9 @@
           "coursesMissing": "We could not find these courses: {{ courses }}. The list was reloaded.",
           "selectionLimit": "Select no more than {{ count }} courses per operation.",
           "modelFailed": "The model could not be saved. The credentials and limits were not saved.",
-          "policyAfterModel": "The model was saved, but the credentials and limits were not. Review them and try again."
+          "modelCannotSave": "The model could not be saved right now. Try again.",
+          "policyAfterModel": "The model was saved, but the credentials and limits were not. Review them and try again.",
+          "noTargets": "That course no longer has a customization. We updated the list."
         },
         "removalEffectiveAt": "Date and time to go back to the general settings",
         "historyAllCourses": "Organization history",
@@ -18493,13 +18511,14 @@
         "actions": "Actions",
         "applyTitleOne": "Customize {{ course }}",
         "applyTitleMany": "Customize {{ count }} courses",
+        "applySubtitleMore": "and {{ count }} more",
+        "dateRequired": "Choose a valid scheduled date.",
         "applyConfirm": "Apply",
-        "removeDialogTitle": "Back to the general settings",
-        "removeDialogOne": "The customization of {{ course }} is removed: the course goes back to the general settings.",
         "removeConfirm": "Back to general",
         "sections": {
           "model": "Model",
-          "credential": "API credential"
+          "credential": "API credential",
+          "general": "General settings"
         },
         "modelIdle": "Unused while turned off",
         "summary": {
@@ -18535,8 +18554,6 @@
         "customize": {
           "open": "Customize"
         },
-        "affects": "Affects {{ count }} courses",
-        "affectsOne": "Affects 1 course",
         "courses": {
           "title": "Courses"
         },
@@ -18552,6 +18569,132 @@
           "clear": "Clear selection"
         },
         "customizeOne": "Customize",
+        "generalSummary": {
+          "editBlocked": "Save or discard the model changes to edit the credential.",
+          "edit": "Edit",
+          "editLabel": "Edit API credential",
+          "fallback": {
+            "no": "Organization fallback: No",
+            "yesNoCap": "Organization fallback: Yes · no limit",
+            "yesCap": "Organization fallback: Yes · limit {{ cap }} USD {{ period }}"
+          },
+          "pending": "Changes to {{ mode }} on {{ date }}"
+        },
+        "subtitle": {
+          "many": "{{ general }} courses with general settings · {{ custom }} customized",
+          "oneCustom": "{{ general }} courses with general settings · 1 customized"
+        },
+        "coursesCard": {
+          "searchPlaceholder": "Search course"
+        },
+        "columns": {
+          "subject": "Subject",
+          "period": "Period",
+          "credential": "Credential settings"
+        },
+        "credentialCell": {
+          "general": "general",
+          "customized": "Customized"
+        },
+        "filterMenu": {
+          "label": "Filter by credential settings",
+          "trigger": "Settings: {{ label }} ({{ count }})",
+          "all": "All",
+          "own": "Customized",
+          "option": "{{ label }} ({{ count }})"
+        },
+        "bulkActions": {
+          "remove": "Remove customization ({{ count }})",
+          "customize": "Customize ({{ count }})"
+        },
+        "rowMenu": {
+          "label": "Actions: {{ course }}",
+          "edit": "Edit customization",
+          "remove": "Remove customization"
+        },
+        "perPage": "Per page:",
+        "showing": "Showing {{ from }}–{{ to }} of {{ total }} courses",
+        "modelCard": {
+          "edit": "Edit models"
+        },
+        "modelsDrawer": {
+          "subtitle": "The primary model is used first; if it fails or runs out of quota, the next one is tried.",
+          "backups": "Backups",
+          "backupsHelp": "They are used in this order if the previous one fails or runs out of quota.",
+          "firstBackup": "First backup",
+          "secondBackup": "Second backup",
+          "noBackups": "No backups assigned (0 of {{ max }})"
+        },
+        "customizeDrawer": {
+          "effectiveTitle": "Effective date",
+          "schedule": "Schedule date and time",
+          "dateTime": "Date and time",
+          "reason": "Reason for the change",
+          "reasonPlaceholder": "Write the reason for the change…",
+          "effectiveNow": "Takes effect when applied. Only teachers who activated their key for the course and function receive a notice.",
+          "effectiveAt": "Takes effect {{ when }}. Only teachers who activated their key for the course and function receive a notice.",
+          "noChanges": "Choose a change to apply"
+        },
+        "impact": {
+          "noCoursesOff": "No courses are left without {{ function }}",
+          "oneCourseOff": "{{ course }} is left without {{ function }}",
+          "singleCourseOff": "1 course is left without {{ function }}",
+          "manyCoursesOff": "{{ count }} courses are left without {{ function }}",
+          "summary": {
+            "coursesOne": "1 course affected",
+            "coursesMany": "{{ count }} courses affected",
+            "keysOne": "1 teacher key",
+            "keysMany": "{{ count }} teacher keys",
+            "noticesNone": "Notices: no teachers",
+            "noticesOne": "Notices: 1 teacher",
+            "noticesMany": "Notices: {{ count }} teachers"
+          },
+          "noticeRule": "Only teachers who activated their key for the course and function are notified.",
+          "acknowledge": "I understand that {{ function }} will stop responding in {{ count }} courses.",
+          "acknowledgeUnknown": "I understand that {{ function }} will stop responding in all courses that use the general settings."
+        },
+        "removeDialog": {
+          "title": "Remove the customization?",
+          "one": "{{ course }} will use the general settings ({{ mode }}). Its own configuration will be lost.",
+          "many": "{{ count }} courses will use the general settings ({{ mode }}). Their own configuration will be lost.",
+          "confirm": "Remove customization"
+        },
+        "historyTable": {
+          "searchPlaceholder": "Search a course…",
+          "titleCourse": "History of {{ course }}",
+          "columns": {
+            "date": "Date",
+            "change": "Change",
+            "detail": "Detail",
+            "scope": "Scope",
+            "author": "Author"
+          },
+          "system": "System",
+          "unknownUser": "Unknown user",
+          "noun": "changes",
+          "emptyTitle": "No changes yet",
+          "emptyDescription": "Here you will see every credential change, along with who made it and when.",
+          "action": {
+            "general": {
+              "CHANGED": "Changed the credential",
+              "SCHEDULED": "Scheduled a credential change",
+              "APPLIED": "Scheduled change was applied",
+              "CANCELLED": "Cancelled the scheduled change"
+            },
+            "course": {
+              "CHANGED": "Customized the credential",
+              "SCHEDULED": "Scheduled a customization",
+              "APPLIED": "Scheduled customization was applied",
+              "CANCELLED": "Cancelled the scheduled customization",
+              "REMOVED": "Removed the customization"
+            }
+          },
+          "transition": "{{ before }} → {{ after }}",
+          "fallback": "organization fallback (limit {{ cap }} USD per {{ period }})",
+          "fallbackNoCap": "organization fallback (no limit)",
+          "clearCourse": "Clear the course filter and show the organization history",
+          "reason": "Reason: {{ reason }}"
+        },
         "unnamedCourse": "Unnamed course"
       },
       "notebookSettings": {
