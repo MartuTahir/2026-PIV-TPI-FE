@@ -1,4 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   GenericButton,
   GenericConfirmModal,
@@ -57,6 +69,14 @@ export class BoundaryNodeCardComponent {
   protected readonly touched = signal(false);
 
   protected readonly nameMax = BOUNDARY_NAME_MAX;
+
+  private readonly injector = inject(Injector);
+  private readonly nameField = viewChild<string, ElementRef<HTMLElement>>('nameField', {
+    read: ElementRef,
+  });
+  private readonly editButton = viewChild<string, ElementRef<HTMLElement>>('editButton', {
+    read: ElementRef,
+  });
   protected readonly textMax = BOUNDARY_TEXT_MAX;
 
   /** The teacher's own text, if any; otherwise the card shows the guide. */
@@ -72,10 +92,12 @@ export class BoundaryNodeCardComponent {
     this.text.set(this.node().description ?? '');
     this.touched.set(false);
     this.editing.set(true);
+    // «Editar» goes away with the reading view: the focus moves to the first field of the form.
+    this.focusAfterRender(() => this.nameField()?.nativeElement.querySelector('input'));
   }
 
   protected cancel(): void {
-    this.editing.set(false);
+    this.close();
   }
 
   protected submit(): void {
@@ -89,8 +111,18 @@ export class BoundaryNodeCardComponent {
     this.remove.emit();
   }
 
-  /** The parent closes the form once its save succeeded. */
+  /** The parent closes the form once its save succeeded; the focus goes back to «Editar». */
   close(): void {
     this.editing.set(false);
+    this.focusEdit();
+  }
+
+  /** Puts the focus on «Editar», for keyboard users once the form closes or the node is restored. */
+  focusEdit(): void {
+    this.focusAfterRender(() => this.editButton()?.nativeElement.querySelector('button'));
+  }
+
+  private focusAfterRender(target: () => HTMLElement | null | undefined): void {
+    afterNextRender(() => target()?.focus(), { injector: this.injector });
   }
 }

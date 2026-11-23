@@ -95,6 +95,37 @@ describe('BoundaryNodeCardComponent (HU-64)', () => {
     expect(saved).toEqual([{ name: 'Arranque', description: 'Empezamos acá' }]);
   });
 
+  it('takes the focus to the name when the form opens and back to «Editar» on cancel', async () => {
+    const host = render(boundaryNode());
+    editButton(host)!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(host.querySelector('input'));
+
+    const cancel = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('roadmapNodes.boundary.cancel'),
+    );
+    cancel!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(host.querySelector('form')).toBeNull();
+    expect(document.activeElement).toBe(editButton(host));
+  });
+
+  it('gives the focus back to «Editar» once the parent closes the saved form', async () => {
+    const host = render(boundaryNode());
+    editButton(host)!.click();
+    fixture.detectChanges();
+
+    fixture.componentInstance.close();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(editButton(host));
+  });
+
   it('asks before deleting and only then tells the parent', () => {
     let removed = 0;
     fixture.componentInstance.remove.subscribe(() => removed++);

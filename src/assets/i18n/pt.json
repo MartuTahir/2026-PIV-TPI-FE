@@ -532,7 +532,7 @@
       "ROADMAP_DATE_RESTRICTED": "O conteúdo está fora do período habilitado. Verifique as datas da unidade ou consulte o professor.",
       "ROADMAP_GROUP_RESTRICTED": "Este conteúdo está reservado para outra comissão. Verifique a comissão selecionada ou consulte o professor.",
       "ROADMAP_AVAILABILITY_WINDOW_INVALID": "A data de abertura deve ser anterior à data de encerramento. Corrija as datas e salve novamente.",
-      "ROADMAP_NODE_BOUNDARY_REQUIRED": "Os nós de início e fim são necessários e não podem ser excluídos. Escolha outro nó para remover.",
+      "ROADMAP_NODE_BOUNDARY_REQUIRED": "O servidor ainda não permite excluir o início ou o fim de uma unidade. Tente novamente quando ele for atualizado.",
       "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "Não é possível excluir: {{ nodes }} o exige e ficaria sem caminho desde o início. Altere primeiro seus requisitos.",
       "ROADMAP_NODE_PREREQUISITE_DUPLICATE": "Há uma condição repetida. Remova a repetição e salve as regras de novo.",
       "ROADMAP_SECTION_PREREQUISITE_INVALID": "Uma unidade requisito não é válida: não pode ser a mesma unidade nem pertencer a outro roteiro. Corrija a seleção e salve.",

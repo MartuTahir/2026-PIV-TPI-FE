@@ -383,10 +383,13 @@ describe('PlayComponent', () => {
       lives?: number;
       /** Simulates progress that has not arrived yet: the free lives are still unknown. */
       livesUnknown?: boolean;
+      /** Changes the roadmap of the data port before the page reads it. */
+      prepare?: (port: RoadmapDataPort) => void;
     } = {},
   ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
+    setBoundarySigns: MockInstance;
   }> {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
@@ -404,6 +407,7 @@ describe('PlayComponent', () => {
       celebrateUnlockNode: vi.fn().mockReturnValue(false),
       cancelUnlockCelebration: vi.fn(),
       unlockBannerAnchor: vi.fn().mockReturnValue(null),
+      setBoundarySigns: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -463,6 +467,8 @@ describe('PlayComponent', () => {
         .subscribe();
     }
 
+    options.prepare?.(TestBed.inject(RoadmapDataPort));
+
     if (options.livesUnknown) {
       // No progress yet: the screen must not decide anything that depends on the free lives.
       vi.spyOn(TestBed.inject(RoadmapDataPort), 'getProgress').mockReturnValue(
@@ -475,8 +481,79 @@ describe('PlayComponent', () => {
     fixture.detectChanges();
     await settle();
     fixture.detectChanges();
-    return { fixture, init: mockWorld3d.init };
+    return { fixture, init: mockWorld3d.init, setBoundarySigns: mockWorld3d.setBoundarySigns };
   }
+
+  describe('signs of the start and end of the unit (HU-64)', () => {
+    /** Gives unit u1 its start and end, with a text of the teacher on the start. */
+    function withBoundaries(port: RoadmapDataPort): void {
+      port.restoreBoundaries(COURSE_SEED_ID, 'u1').subscribe(nodes => {
+        const start = nodes.find(node => node.boundary === 'start');
+        if (!start) return;
+        port
+          .updateBoundaryText(COURSE_SEED_ID, 'u1', start.id, {
+            name: 'Bienvenidos a Fundamentos',
+            description: 'Arrancá por la biblioteca.',
+          })
+          .subscribe();
+      });
+    }
+
+    function nearBoundary(init: MockInstance): (boundary: 'start' | 'end' | null) => void {
+      const callbacks = init.mock.calls[0][3] as {
+        onNearBoundary: (boundary: 'start' | 'end' | null) => void;
+      };
+      return callbacks.onNearBoundary;
+    }
+
+    it('puts the start sign at the first node of the route and the end sign at the last', async () => {
+      const { setBoundarySigns } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+        prepare: withBoundaries,
+      });
+
+      const signs = setBoundarySigns.mock.calls.at(-1)?.[0] as Record<
+        'start' | 'end',
+        { label: string; anchorId?: string }
+      >;
+      expect(signs.start.label).toBe('Bienvenidos a Fundamentos');
+      expect(signs.end.label).toBe('Felicitaciones');
+      // Each sign is tied to a node of the route, a different one for the start and the end.
+      expect(signs.start.anchorId).toBeTruthy();
+      expect(signs.end.anchorId).toBeTruthy();
+      expect(signs.start.anchorId).not.toBe(signs.end.anchorId);
+    });
+
+    it('raises no sign in a unit without start or end', async () => {
+      const { setBoundarySigns } = await mountStudentWorld(() => Promise.resolve());
+
+      expect(setBoundarySigns.mock.calls.at(-1)?.[0]).toEqual({});
+    });
+
+    it("shows the teacher's text by the start sign and the default text by an end without one", async () => {
+      const { fixture, init } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+        prepare: withBoundaries,
+      });
+      const near = nearBoundary(init);
+
+      near('start');
+      fixture.detectChanges();
+      expect(html(fixture).textContent).toContain('Bienvenidos a Fundamentos');
+      expect(html(fixture).querySelector('.hud-boundary-text')?.textContent).toContain(
+        'Arrancá por la biblioteca.',
+      );
+
+      near('end');
+      fixture.detectChanges();
+      expect(html(fixture).textContent).toContain('Felicitaciones');
+      expect(html(fixture).textContent).toContain('Llegaste al final del camino de esta unidad.');
+
+      near(null);
+      fixture.detectChanges();
+      expect(html(fixture).textContent).not.toContain(
+        'Llegaste al final del camino de esta unidad.',
+      );
+    });
+  });
 
   it('resolves section by ID and configures the biome and title without missing values', async () => {
     const { fixture, init } = await mountStudentWorld(() => Promise.resolve());

@@ -441,6 +441,13 @@ export class RoadmapSectionNodesComponent {
   protected readonly boundarySaving = signal<NodeBoundary | null>(null);
   /** Why the last save of a start or end failed, by boundary; shown next to its form. */
   protected readonly boundaryError = signal<Partial<Record<NodeBoundary, string>>>({});
+  /**
+   * Where the focus goes once the roadmap reloads after a delete or a restore: the control that was
+   * clicked goes away with it, so keyboard users land on the restore button or the restored card.
+   */
+  private readonly pendingBoundaryFocus = signal<'restore' | NodeBoundary | null>(null);
+  private readonly startCard = viewChild<BoundaryNodeCardComponent>('startCard');
+  private readonly endCard = viewChild<BoundaryNodeCardComponent>('endCard');
 
   /** Deletes the start or end node; the list then offers to restore it. */
   protected removeBoundary(boundary: NodeBoundary, node: Activity): void {
@@ -450,7 +457,10 @@ export class RoadmapSectionNodesComponent {
     this.store.removeActivity(
       unit.id,
       node.id,
-      () => this.boundaryRemoving.set(null),
+      () => {
+        this.boundaryRemoving.set(null);
+        this.pendingBoundaryFocus.set('restore');
+      },
       () => this.boundaryRemoving.set(null),
     );
   }
@@ -460,11 +470,24 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!unit || this.boundariesRestoring()) return;
     this.boundariesRestoring.set(true);
+    // With both missing, the start card is the first of the list.
+    const focusOn: NodeBoundary = this.missingBoundaries() === 'end' ? 'end' : 'start';
     this.store.restoreBoundaries(
       unit.id,
-      () => this.boundariesRestoring.set(false),
+      () => {
+        this.boundariesRestoring.set(false);
+        this.pendingBoundaryFocus.set(focusOn);
+      },
       () => this.boundariesRestoring.set(false),
     );
+  }
+
+  private focusBoundaryTarget(target: 'restore' | NodeBoundary): void {
+    if (target === 'restore') {
+      this.host.nativeElement.querySelector<HTMLElement>('.boundary-restore button')?.focus();
+      return;
+    }
+    (target === 'start' ? this.startCard() : this.endCard())?.focusEdit();
   }
 
   /** Saves the name and text of the start or end node; the card closes its form once saved. */
@@ -710,6 +733,15 @@ export class RoadmapSectionNodesComponent {
   private dialogOutlet: DomPortalOutlet | null = null;
 
   constructor() {
+    // The focus waits until the reloaded roadmap shows the restore button or the restored card.
+    effect(() => {
+      const target = this.pendingBoundaryFocus();
+      if (!target) return;
+      const shown = target === 'restore' ? !!this.missingBoundaries() : !!this.boundaries()[target];
+      if (!shown) return;
+      untracked(() => this.pendingBoundaryFocus.set(null));
+      afterNextRender(() => this.focusBoundaryTarget(target), { injector: this.injector });
+    });
     effect(() => {
       // Replacing a material draws its dialog in the same layer, but offers no challenges.
       const open = this.dialogOpen() || this.resourceWizardOpen();

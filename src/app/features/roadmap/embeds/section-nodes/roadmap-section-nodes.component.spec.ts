@@ -2760,4 +2760,151 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(component.resourceEdit()?.indexingNotice).toBeNull();
     });
   });
+
+  describe('start and end of the unit (HU-64)', () => {
+    /** A unit of the seed, which brings neither a start nor an end. */
+    function rootUnit(): { fixture: Fixture; section: Section } {
+      return unitWhere(s => !s.parentSectionId && s.activities.some(isEditableActivity));
+    }
+
+    function host(fixture: Fixture): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    /** The card of the start or end; the end card carries its own accent class. */
+    function card(fixture: Fixture, boundary: 'start' | 'end'): HTMLElement | null {
+      const cards = Array.from(
+        host(fixture).querySelectorAll<HTMLElement>('app-boundary-node-card'),
+      );
+      return (
+        cards.find(c => !!c.querySelector('.boundary-card-end') === (boundary === 'end')) ?? null
+      );
+    }
+
+    function restoreButton(fixture: Fixture): HTMLButtonElement | null {
+      return host(fixture).querySelector('.boundary-restore button');
+    }
+
+    async function settle(fixture: Fixture): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    /** Gives the unit its start and end, the way a unit created by the backend comes. */
+    async function withBoundaries(): Promise<{ fixture: Fixture; section: Section }> {
+      const { fixture, section } = rootUnit();
+      store().restoreBoundaries(section.id);
+      await settle(fixture);
+      return { fixture, section };
+    }
+
+    it('offers to restore both while the unit has neither, and focuses the restored start', async () => {
+      const { fixture, section } = rootUnit();
+
+      expect(card(fixture, 'start')).toBeNull();
+      expect(restoreButton(fixture)?.textContent).toContain('Restaurar inicio y fin');
+
+      restoreButton(fixture)!.click();
+      await settle(fixture);
+
+      expect(card(fixture, 'start')).not.toBeNull();
+      expect(card(fixture, 'end')).not.toBeNull();
+      expect(restoreButton(fixture)).toBeNull();
+      expect(
+        store()
+          .sectionById(section.id)
+          ?.activities.filter(a => a.boundary),
+      ).toHaveLength(2);
+      expect(document.activeElement).toBe(
+        card(fixture, 'start')!.querySelector('.boundary-edit button'),
+      );
+    });
+
+    it('draws the start before the node list and the end after it', async () => {
+      const { fixture } = await withBoundaries();
+      const list = host(fixture).querySelector('.node-list')!;
+
+      expect(
+        card(fixture, 'start')!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        card(fixture, 'end')!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_PRECEDING,
+      ).toBeTruthy();
+    });
+
+    it('deletes the start after the confirmation and moves the focus to «Restaurar inicio»', async () => {
+      const { fixture, section } = await withBoundaries();
+
+      card(fixture, 'start')!.querySelector<HTMLButtonElement>('.boundary-remove button')!.click();
+      fixture.detectChanges();
+      const confirm = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'),
+      ).find(button => button.textContent?.trim() === 'Borrar');
+      confirm!.click();
+      await settle(fixture);
+
+      expect(card(fixture, 'start')).toBeNull();
+      expect(card(fixture, 'end')).not.toBeNull();
+      expect(
+        store()
+          .sectionById(section.id)
+          ?.activities.some(a => a.boundary === 'start'),
+      ).toBe(false);
+      expect(restoreButton(fixture)?.textContent).toContain('Restaurar inicio');
+      expect(document.activeElement).toBe(restoreButton(fixture));
+    });
+
+    it('offers «Restaurar fin» after the list when only the end is missing, and focuses the end', async () => {
+      const { fixture, section } = await withBoundaries();
+      const end = store()
+        .sectionById(section.id)!
+        .activities.find(a => a.boundary === 'end')!;
+      store().removeActivity(section.id, end.id);
+      await settle(fixture);
+
+      const button = restoreButton(fixture)!;
+      expect(button.textContent).toContain('Restaurar fin');
+      button.click();
+      await settle(fixture);
+
+      expect(document.activeElement).toBe(
+        card(fixture, 'end')!.querySelector('.boundary-edit button'),
+      );
+    });
+
+    it('saves the name and text of the end and closes its form', async () => {
+      const { fixture, section } = await withBoundaries();
+      card(fixture, 'end')!.querySelector<HTMLButtonElement>('.boundary-edit button')!.click();
+      await settle(fixture);
+
+      const name = card(fixture, 'end')!.querySelector('input')!;
+      const text = card(fixture, 'end')!.querySelector('textarea')!;
+      name.value = 'Cierre';
+      name.dispatchEvent(new Event('input'));
+      text.value = 'Nos vemos en la próxima';
+      text.dispatchEvent(new Event('input'));
+      card(fixture, 'end')!.querySelector('form')!.dispatchEvent(new Event('submit'));
+      await settle(fixture);
+
+      const end = store()
+        .sectionById(section.id)!
+        .activities.find(a => a.boundary === 'end');
+      expect(end).toMatchObject({ name: 'Cierre', description: 'Nos vemos en la próxima' });
+      expect(card(fixture, 'end')!.querySelector('form')).toBeNull();
+      expect(card(fixture, 'end')!.textContent).toContain('Nos vemos en la próxima');
+    });
+
+    it('offers neither the cards nor the restore to whoever cannot write the roadmap', () => {
+      const section = store()
+        .sections()
+        .find(s => !s.parentSectionId)!;
+      const fixture = TestBed.createComponent(RoadmapSectionNodesComponent);
+      fixture.componentRef.setInput('sectionTitle', section.name);
+      fixture.componentRef.setInput('canWrite', false);
+      fixture.detectChanges();
+
+      expect(restoreButton(fixture)).toBeNull();
+    });
+  });
 });

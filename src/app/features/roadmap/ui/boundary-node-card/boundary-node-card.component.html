@@ -38,6 +38,7 @@
       <!-- The same «Editar» and ✕ as every node row; no order arrows: a start or end stays put. -->
       <span class="boundary-actions-row">
         <generic-button
+          #editButton
           variant="secondary"
           size="sm"
           class="boundary-edit"
@@ -65,6 +66,7 @@
   } @else {
     <form class="boundary-form" (submit)="$event.preventDefault(); submit()">
       <generic-input
+        #nameField
         [label]="'roadmapNodes.boundary.nameLabel' | t"
         [required]="true"
         [touched]="touched()"
