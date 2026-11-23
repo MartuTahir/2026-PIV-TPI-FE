@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { MarketReturnService, worldReturnUrl } from './market-return.service';
+import { MARKET_RETURN_PARAM, MarketReturnService, worldReturnUrl } from './market-return.service';
 
 @Component({ template: '' })
 class BlankComponent {}
@@ -117,6 +117,32 @@ describe('MarketReturnService', () => {
 
     await go('/o/tup/courses/COURSE_1');
     expect(service.returnUrlFor('COURSE_1')).toBeNull();
+  });
+
+  it.each([
+    ['', '/courses'],
+    ['/o/tup', '/o/tup/courses'],
+  ])(
+    'remembers the world unit when the world opens the market (organization "%s")',
+    async (prefix, courses) => {
+      const service = TestBed.inject(MarketReturnService);
+      const world = `${prefix}${WORLD}`;
+
+      // Same navigation as HexWorldPageComponent.goToMarket.
+      await router.navigate([courses, 'COURSE_1', 'market'], {
+        queryParams: { [MARKET_RETURN_PARAM]: world },
+      });
+
+      expect(service.returnUrlFor('COURSE_1')).toBe(world);
+    },
+  );
+
+  it('matches a course id that the router keeps percent-encoded in the URL', async () => {
+    const service = TestBed.inject(MarketReturnService);
+
+    await go(`/courses/COURSE%201/market?returnTo=${encodeURIComponent(WORLD)}`);
+
+    expect(service.returnUrlFor('COURSE 1')).toBe(WORLD);
   });
 
   it('offers no way back when the market was entered without a world unit', async () => {

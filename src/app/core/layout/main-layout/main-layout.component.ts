@@ -629,10 +629,15 @@ export class MainLayoutComponent {
       const helpUrl = scopeOrganizationPath(this.organizationRoutePrefix(), '/help');
       return this.toBackOrigin(this.i18n.t('helpCenter.back'), helpUrl);
     }
-    // A market opened from the roadmap shows its own "back to the roadmap" link instead.
-    const marketCourseId = /^\/courses\/([^/]+)\/market(?:\/|$)/.exec(currentClean)?.[1];
-    if (marketCourseId && this.marketReturn.returnUrlFor(marketCourseId)) return null;
     if (this.goesBackToHome(currentClean, trail.length)) {
+      // A market opened from the roadmap shows its own "back to the roadmap" link instead.
+      // Router segments are decoded, like the course id MarketReturnService stores.
+      const [feature, courseId, scope] =
+        this.router.parseUrl(currentClean).root.children['primary']?.segments.map(s => s.path) ??
+        [];
+      if (feature === 'courses' && scope === 'market' && this.marketReturn.returnUrlFor(courseId)) {
+        return null;
+      }
       const home = this.homePath();
       return this.toBackOrigin(this.i18n.t('courses.layout.backToHome'), home);
     }
