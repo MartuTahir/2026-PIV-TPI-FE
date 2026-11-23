@@ -181,6 +181,8 @@
     [ownDailyLimit]="ownDailyLimit()"
     [courseKeySummary]="courseKeySummary()"
     [keyChoiceEnabled]="keyChoiceEnabled"
+    [studentModels]="keyModelList()"
+    [selectedModelId]="selectedKeyModel()"
     (save)="saveSettings($event)"
     (reloadProfile)="profileRef.reload()"
     (manageKeys)="manageKeys()"

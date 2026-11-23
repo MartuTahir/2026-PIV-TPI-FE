@@ -2,10 +2,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { By } from '@angular/platform-browser';
 
-import { GenericConfirmModal, GenericDrawer, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericConfirmModal, GenericDrawer, GenericSelect, GenericSwitch } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { NotebookProfile, NotebookProfileInput } from '../../../data-access/notebook.models';
+import {
+  NotebookKeyModel,
+  NotebookProfile,
+  NotebookProfileInput,
+} from '../../../data-access/notebook.models';
 import {
   NotebookProfileRestore,
   NotebookSettingsChanges,
@@ -424,6 +428,98 @@ describe('NotebookSettingsDrawerComponent', () => {
     chooseKey('course');
     click('Guardar');
     expect(changes).toEqual([{ key: 'course' }]);
+  });
+
+  const groq: NotebookKeyModel = {
+    deploymentId: 'd-groq',
+    modelId: 'llama-3.3-70b',
+    displayName: 'llama-3.3-70b',
+    provider: 'groq',
+    providerLabel: 'Groq',
+  };
+  const opencode: NotebookKeyModel = {
+    deploymentId: 'd-open',
+    modelId: 'qwen3-coder',
+    displayName: 'qwen3-coder',
+    provider: 'opencode',
+    providerLabel: 'OpenCode',
+  };
+  const modelSelect = (): GenericSelect | undefined =>
+    fixture.debugElement.query(By.directive(GenericSelect))?.componentInstance as
+      GenericSelect | undefined;
+
+  function pickModel(value: string): void {
+    fixture.debugElement
+      .query(By.directive(GenericSelect))
+      .triggerEventHandler('valueChange', value);
+    fixture.detectChanges();
+  }
+
+  it('offers the models of the own key, "Predeterminado" first, only with the own key chosen', () => {
+    render({ ...usable, keySource: 'course', studentModels: [groq] });
+    click('Key y modelo');
+    expect(modelSelect()).toBeUndefined();
+    chooseKey('student');
+    expect(modelSelect()?.options()).toEqual([
+      { value: '', label: 'Predeterminado' },
+      { value: 'd-groq', label: 'llama-3.3-70b' },
+    ]);
+  });
+
+  it('names the provider of each model only when they run on more than one', () => {
+    render({ ...usable, keySource: 'student', studentModels: [groq, opencode] });
+    click('Key y modelo');
+    expect(
+      modelSelect()
+        ?.options()
+        .map(option => option.label),
+    ).toEqual(['Predeterminado', 'Groq · llama-3.3-70b', 'OpenCode · qwen3-coder']);
+  });
+
+  it('shows no model to pick without models', () => {
+    render({ ...usable, keySource: 'student' });
+    click('Key y modelo');
+    expect(modelSelect()).toBeUndefined();
+  });
+
+  it('sends the model picked, even with a profile that could not be read', () => {
+    render({ ...usable, keySource: 'student', studentModels: [groq], profile: undefined });
+    const changes = saves();
+    click('Key y modelo');
+    expect(buttonNamed('Guardar')?.disabled).toBe(true);
+    pickModel('d-groq');
+    expect(buttonNamed('Guardar')?.disabled).toBe(false);
+    click('Guardar');
+    expect(changes).toEqual([{ model: { deploymentId: 'd-groq' } }]);
+  });
+
+  it('starts on the model in use, and sends null when going back to "Predeterminado"', () => {
+    render({ ...usable, keySource: 'student', studentModels: [groq], selectedModelId: 'd-groq' });
+    const changes = saves();
+    click('Key y modelo');
+    expect(modelSelect()?.value()).toBe('d-groq');
+    pickModel('');
+    click('Guardar');
+    expect(changes).toEqual([{ model: { deploymentId: null } }]);
+  });
+
+  it('sends the key and its model together, and no model when the course key is chosen', () => {
+    render({ ...usable, keySource: 'course', studentModels: [groq] });
+    const both = saves();
+    click('Key y modelo');
+    chooseKey('student');
+    pickModel('d-groq');
+    click('Guardar');
+    expect(both).toEqual([{ key: 'student', model: { deploymentId: 'd-groq' } }]);
+
+    fixture.destroy();
+    render({ ...usable, keySource: 'student', studentModels: [groq] });
+    const keyOnly = saves();
+    click('Key y modelo');
+    pickModel('d-groq');
+    chooseKey('course');
+    click('Guardar');
+    expect(keyOnly).toEqual([{ key: 'course' }]);
   });
 
   it('asks before leaving for the keys in the profile', () => {

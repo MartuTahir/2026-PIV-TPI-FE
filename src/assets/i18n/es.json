@@ -28317,6 +28317,8 @@
           "periodHint": "Cambiar de key no reinicia tus interacciones del período.",
           "model": "Modelo con tu key",
           "modelHint": "Solo los modelos que habilitó tu docente para keys de alumnos.",
+          "modelDefault": "Predeterminado",
+          "modelUnavailable": "Ese modelo ya no está disponible para tu key. Elegí otro.",
           "keysTitle": "Tus keys",
           "keysHint": "Cargá, cambiá o quitá tus keys desde tu perfil.",
           "manage": "Administrar mis keys",

@@ -28317,6 +28317,8 @@
           "periodHint": "Switching keys does not reset your interactions of the period.",
           "model": "Model with your key",
           "modelHint": "Only the models your teacher enabled for student keys.",
+          "modelDefault": "Default",
+          "modelUnavailable": "That model is no longer available for your key. Pick another one.",
           "keysTitle": "Your keys",
           "keysHint": "Add, change or remove your keys from your profile.",
           "manage": "Manage my keys",
