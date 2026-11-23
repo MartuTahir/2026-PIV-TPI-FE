@@ -55,7 +55,15 @@
     </section>
   }
 
-  @if (progress(); as line) {
+  @if (preparingProposal()) {
+    <p class="progress" role="status">
+      <span class="spin" aria-hidden="true"></span>
+      <span>{{ 'calibrationCopilot.opening.generating' | t }}</span>
+      @if (progress(); as line) {
+        <span class="progress-phase">{{ line }}</span>
+      }
+    </p>
+  } @else if (progress(); as line) {
     <p class="progress" role="status">
       <span class="spin" aria-hidden="true"></span>
       <span>{{ line }}</span>
@@ -111,6 +119,11 @@
             (click)="goToCases.emit()"
           >
             {{ 'calibrationCopilot.actions.goToCases' | t }}
+          </button>
+        }
+        @if (fail.back) {
+          <button genericButton variant="secondary" size="sm" type="button" (click)="back.emit()">
+            {{ 'calibrationCopilot.actions.backToPreviousStage' | t }}
           </button>
         }
         @if (fail.review) {

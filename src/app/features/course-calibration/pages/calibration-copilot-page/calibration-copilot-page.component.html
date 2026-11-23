@@ -402,6 +402,7 @@
           [nearLimit]="nearLimit()"
           [limitReached]="limitReached()"
           [progress]="progress()"
+          [preparingProposal]="preparingProposal()"
           [canSend]="canSend()"
           [guideMode]="session()?.guide_mode ?? null"
           [askGuideMode]="!!session() && !showIntro()"
@@ -419,6 +420,7 @@
           (rephrase)="rephrase()"
           (review)="goToReview()"
           (goToCases)="goToCases()"
+          (back)="back()"
         />
       </section>
     </div>

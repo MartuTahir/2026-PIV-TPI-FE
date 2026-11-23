@@ -47835,6 +47835,7 @@
       "continue": "Continue",
       "advanceTo": "Go to {{ stage }}",
       "back": "Back",
+      "backToPreviousStage": "Go back to the previous stage",
       "abandon": "Start over",
       "handoff": "Go to final review",
       "handoffBusy": "Sending to review…",
@@ -48070,7 +48071,9 @@
       "generic": "Check this field."
     },
     "opening": {
-      "continueHint": "I could not prepare the opening right now. You can continue the conversation from the message box.",
+      "generating": "Generating the proposal…",
+      "failed": "The stage has already changed, but the assistant could not prepare the proposal. You can try again or go back to the previous stage.",
+      "failedNoProposal": "The stage has already changed. The assistant does not prepare a proposal at this stage: you can keep writing in the message box or go back to the previous stage.",
       "request": {
         "scope": "Propose the scope for this calibration",
         "focus": "Propose the criteria for this stage",

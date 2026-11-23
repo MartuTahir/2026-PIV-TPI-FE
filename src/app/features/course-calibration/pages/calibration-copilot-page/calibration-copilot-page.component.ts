@@ -66,6 +66,7 @@ import {
   failureOf,
   fieldProblemKey,
   itemsFor,
+  isProposalOpeningStage,
   missingKeyOf,
   progressText,
   quickOptionsOf,
@@ -358,6 +359,12 @@ export class CalibrationCopilotPageComponent {
   /** The chat: the messages, the turn in progress and its phase, the composer. */
   readonly messages = computed(() => chatMessages(this.session()));
   readonly progress = computed(() => progressText(this.store.pendingTurn(), this.translate));
+  /** The turn in progress is a stage opening (it carries the key the server stored it with). */
+  readonly openingInProgress = computed(() => this.store.pendingTurn()?.idempotency_key != null);
+  /** The opening in progress is preparing a proposal, which the assistant names as such. */
+  readonly preparingProposal = computed(
+    () => this.openingInProgress() && isProposalOpeningStage(this.stage()),
+  );
   readonly quickOptions = computed(() => (this.canSend() ? quickOptionsOf(this.session()) : []));
   /** A failed opening can be requested again when the server stored a key and says it is retryable. */
   readonly canRetryOpening = computed(() => {
@@ -379,6 +386,7 @@ export class CalibrationCopilotPageComponent {
         hasPendingProposal: this.pendingProposal() !== null,
         hasPendingTurn: this.store.hasPendingTurn(),
         retry: this.canRetryOpening(),
+        canGoBack: this.canBack(),
       },
       failed
         ? { retryable: failed.retryable ?? null, lastProgress: failed.last_progress ?? null }

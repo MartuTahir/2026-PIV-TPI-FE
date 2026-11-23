@@ -587,14 +587,22 @@ describe('copilot page view builders', () => {
       expect(progressText(null, translate)).toBeNull();
     });
 
-    it('adapts opening failures: offers requesting the proposal on proposal stages and hides retry', () => {
+    it('adapts opening failures: says the stage moved and offers going back on every stage', () => {
       const view = failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
         openingFailed: true,
         stage: 'FOCUS',
         hasPendingProposal: false,
         hasPendingTurn: false,
+        canGoBack: true,
       });
-      expect(view).toMatchObject({ retry: false, requestProposal: true, otherMethod: true });
+      expect(view).toMatchObject({
+        text: 'calibrationCopilot.opening.failed',
+        retry: false,
+        requestProposal: true,
+        otherMethod: false,
+        reload: false,
+        back: true,
+      });
 
       expect(
         failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
@@ -611,12 +619,25 @@ describe('copilot page view builders', () => {
           stage: 'CASES',
           hasPendingProposal: false,
           hasPendingTurn: false,
+          canGoBack: true,
         }),
       ).toMatchObject({
+        text: 'calibrationCopilot.opening.failedNoProposal',
         retry: false,
         requestProposal: false,
-        text: 'calibrationCopilot.opening.continueHint',
+        otherMethod: false,
+        back: true,
       });
+      // The first stage has nowhere to go back to.
+      expect(
+        failureOf('COPILOT_PROVIDER_UNAVAILABLE', translate, {
+          openingFailed: true,
+          stage: 'SCOPE',
+          hasPendingProposal: false,
+          hasPendingTurn: false,
+          canGoBack: false,
+        })?.back,
+      ).toBe(false);
     });
 
     it('builds the tasks of a session with no pending turn', () => {

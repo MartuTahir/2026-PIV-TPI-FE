@@ -446,6 +446,8 @@ export interface OpeningFailureContext {
   readonly hasPendingTurn: boolean;
   /** The failed opening can be requested again with the key the server stored it with. */
   readonly retry?: boolean;
+  /** The stage the teacher came from can be opened again, to go back after the failed opening. */
+  readonly canGoBack?: boolean;
 }
 
 /**
@@ -459,6 +461,11 @@ export interface FailedTurnContext {
 
 const PROPOSAL_OPENING_STAGES: readonly CopilotStage[] = ['SCOPE', 'FOCUS', 'CRITERIA', 'SKILLS'];
 const CONVERSATION_OPENING_STAGES: readonly CopilotStage[] = ['CASES', 'REHEARSAL', 'SUMMARY'];
+
+/** Whether opening this stage asks the model for a proposal (the others just start the conversation). */
+export function isProposalOpeningStage(stage: CopilotStage | null): boolean {
+  return stage !== null && PROPOSAL_OPENING_STAGES.includes(stage);
+}
 
 /**
  * The failure to tell under the chat. Every copilot code shows its `errors.byCode` text (the backend
@@ -486,19 +493,25 @@ export function failureOf(
     const stage = opening.stage;
     const isConversation = stage !== null && CONVERSATION_OPENING_STAGES.includes(stage);
     const canRequest =
-      stage !== null &&
-      PROPOSAL_OPENING_STAGES.includes(stage) &&
-      !opening.hasPendingProposal &&
-      !opening.hasPendingTurn;
+      isProposalOpeningStage(stage) && !opening.hasPendingProposal && !opening.hasPendingTurn;
     const canRetry = opening.retry === true && retryable !== false;
     const requestProposal = !canRetry && canRequest;
+    // The stage already moved: this banner says so, and offers the two ways out (the same request,
+    // or going back). A stage without a proposal keeps the composer and says it is the way.
     return {
       ...withDetail,
-      text: isConversation ? translate('calibrationCopilot.opening.continueHint') : base.text,
+      text: translate(
+        isConversation
+          ? 'calibrationCopilot.opening.failedNoProposal'
+          : 'calibrationCopilot.opening.failed',
+      ),
       retry: canRetry,
       requestProposal,
-      // Requesting the proposal already reformulates: the two actions never show together.
-      rephrase: retryable === false && !isConversation && !requestProposal,
+      rephrase: false,
+      // The idea is to recover the opening or undo the move, not to change the method now.
+      otherMethod: false,
+      reload: false,
+      back: opening.canGoBack === true,
     };
   }
   if (retryable === false) {

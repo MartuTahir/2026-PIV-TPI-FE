@@ -1094,6 +1094,51 @@ describe('CalibrationCopilotPageComponent', () => {
       expect(buttonWith('calibrationCopilot.actions.advanceTo')).toBeUndefined();
     });
 
+    it('names the proposal while a stage opening turn prepares it', () => {
+      const opening = turnView({
+        id: 'open-1',
+        status: 'RUNNING',
+        phase: 'DRAFTING',
+        idempotency_key: 'open-key',
+      });
+      setUp({
+        session: sessionView({ stage: 'FOCUS', turns: [opening] }),
+        pendingTurn: opening,
+      });
+
+      expect(text()).toContain('calibrationCopilot.opening.generating');
+      expect(text()).toContain('calibrationCopilot.phases.drafting');
+      expect(buttonWith('calibrationCopilot.actions.continue')?.disabled).toBe(true);
+    });
+
+    it('retries a failed opening and can go back to the previous stage', () => {
+      const failed = turnView({
+        id: 'open-1',
+        status: 'FAILED',
+        error_code: 'COPILOT_PROVIDER_UNAVAILABLE',
+        retryable: true,
+        idempotency_key: 'open-key',
+      });
+      setUp({
+        session: sessionView({ stage: 'FOCUS', turns: [] }),
+        notice: 'COPILOT_PROVIDER_UNAVAILABLE',
+        openingFailed: true,
+        failedTurn: failed,
+      });
+
+      expect(text()).toContain('calibrationCopilot.opening.failed');
+      const retryBtn = buttonWith('calibrationCopilot.actions.retry');
+      expect(retryBtn).toBeDefined();
+      retryBtn?.click();
+      expect(store.retry).toHaveBeenCalledTimes(1);
+      expect(buttonWith('calibrationCopilot.actions.requestProposal')).toBeUndefined();
+
+      const backBtn = buttonWith('calibrationCopilot.actions.backToPreviousStage');
+      expect(backBtn).toBeDefined();
+      backBtn?.click();
+      expect(store.goToStage).toHaveBeenCalledWith('SCOPE');
+    });
+
     it('offers requesting the proposal via send() when a FOCUS opening fails, and hides it once a proposal exists', () => {
       setUp({
         session: sessionView({ stage: 'FOCUS', turns: [] }),
@@ -1112,16 +1157,20 @@ describe('CalibrationCopilotPageComponent', () => {
       expect(buttonWith('calibrationCopilot.actions.requestProposal')).toBeUndefined();
     });
 
-    it('shows the continue hint without a retry or request button when a CASES opening fails', () => {
+    it('says the stage moved and offers going back when a CASES opening fails', () => {
       setUp({
         session: sessionView({ stage: 'CASES', turns: [] }),
         notice: 'COPILOT_PROVIDER_UNAVAILABLE',
         openingFailed: true,
       });
 
-      expect(text()).toContain('calibrationCopilot.opening.continueHint');
+      expect(text()).toContain('calibrationCopilot.opening.failedNoProposal');
       expect(buttonWith('calibrationCopilot.actions.retry')).toBeUndefined();
       expect(buttonWith('calibrationCopilot.actions.requestProposal')).toBeUndefined();
+      const backBtn = buttonWith('calibrationCopilot.actions.backToPreviousStage');
+      expect(backBtn).toBeDefined();
+      backBtn?.click();
+      expect(store.goToStage).toHaveBeenCalledWith('SKILLS');
     });
   });
 

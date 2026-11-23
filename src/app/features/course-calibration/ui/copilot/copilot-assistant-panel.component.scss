@@ -127,6 +127,10 @@
   border-radius: 50%;
 }
 
+.progress-phase {
+  color: var(--tpi-text-secondary);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .spin {
     animation: copilot-spin 0.8s linear infinite;

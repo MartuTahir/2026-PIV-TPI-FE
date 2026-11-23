@@ -41,6 +41,8 @@ export interface CopilotFailureView {
   readonly review?: boolean;
   /** Go to the CASES stage, where conversations are generated. */
   readonly goToCases?: boolean;
+  /** Undo the stage move of a failed opening, going back to the previous stage. */
+  readonly back?: boolean;
 }
 
 /**
@@ -79,6 +81,8 @@ export class CopilotAssistantPanelComponent {
   readonly limitReached = input(false);
   /** The phase of the turn in progress, translated; null when nothing runs. */
   readonly progress = input<string | null>(null);
+  /** The turn in progress is opening a stage and the assistant is preparing its proposal. */
+  readonly preparingProposal = input(false);
   /** Whether the composer takes a message now (the chips follow it). */
   readonly canSend = input(false);
 
@@ -102,6 +106,7 @@ export class CopilotAssistantPanelComponent {
   readonly restart = output<void>();
   readonly review = output<void>();
   readonly goToCases = output<void>();
+  readonly back = output<void>();
 
   private readonly body = viewChild(AssistantChatBodyComponent);
 
