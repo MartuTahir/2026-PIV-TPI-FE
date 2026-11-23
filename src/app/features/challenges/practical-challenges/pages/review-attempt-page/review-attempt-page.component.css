@@ -1,9 +1,8 @@
 /* What only the attempt page draws. The shell both VPCR screens share
-   (.page, .page-header h1/.section h2, .section, .grid, .two, .three, .meta/.muted)
-   lives in ../../ui/vpcr-layout.css. */
+   (.page, .section, .grid, .two, .three, .meta/.muted) lives in ../../ui/vpcr-layout.css.
+   Sections with a title are generic-section-card, so no card is drawn here. */
 
 .page-header,
-.section-heading,
 .actions,
 .meta {
   display: flex;
@@ -12,44 +11,12 @@
   flex-wrap: wrap;
 }
 
-.page-header,
-.section-heading {
+.page-header {
   justify-content: space-between;
 }
 
 .statement {
   white-space: pre-wrap;
-}
-
-/*
- * The conventions list. The marker lives in the list's own padding, so it never crosses the card's
- * edge, and a wrapped line starts under the text instead of under the bullet. The tone of the
- * bullet is the one muted step the theme has: a smaller `font-size` on the marker alone would be a
- * literal value no token covers.
- */
-.conventions {
-  margin: 0;
-  padding-inline-start: var(--space-5);
-  max-width: 68ch;
-}
-
-.conventions li {
-  overflow-wrap: anywhere;
-}
-
-.conventions li + li {
-  margin-top: var(--space-2);
-}
-
-.conventions li::marker {
-  color: var(--text-secondary);
-}
-
-.card {
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--bg-surface);
-  padding: var(--space-3);
 }
 
 .details {

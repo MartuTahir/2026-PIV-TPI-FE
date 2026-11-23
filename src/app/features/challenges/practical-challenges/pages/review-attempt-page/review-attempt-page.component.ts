@@ -197,8 +197,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
         }
 
         @if (current.pullRequest; as pr) {
-          <section class="section card">
-            <h2>{{ 'vpcr.pullRequest' | t }}</h2>
+          <generic-section-card [title]="'vpcr.pullRequest' | t" [headingLevel]="2">
             <dl class="details">
               <dt>{{ 'vpcr.prTitle' | t }}</dt>
               <dd>{{ pr.title }}</dd>
@@ -213,7 +212,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
               <dt>{{ 'vpcr.baseBranch' | t }}</dt>
               <dd>{{ pr.baseBranch }}</dd>
             </dl>
-          </section>
+          </generic-section-card>
         }
 
         @if (current.conventions.length) {
@@ -243,8 +242,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           />
         </section>
 
-        <section class="section card">
-          <h2>{{ 'vpcr.addComment' | t }}</h2>
+        <generic-section-card [title]="'vpcr.addComment' | t" [headingLevel]="2">
           <div class="grid three">
             <generic-select
               [label]="'vpcr.targetType' | t"
@@ -327,14 +325,9 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
               </ul>
             </generic-callout>
           }
-        </section>
+        </generic-section-card>
 
-        <section class="section card">
-          <div class="section-heading">
-            <h2>
-              {{ 'vpcr.yourComments' | t }} ({{ comments().length }}/{{ limits().maxComments }})
-            </h2>
-          </div>
+        <generic-section-card [title]="'vpcr.yourComments' | t" [headingLevel]="2">
           @for (comment of comments(); track $index; let index = $index) {
             <app-vpcr-comment-card
               [severity]="comment.severity"
@@ -349,7 +342,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           } @empty {
             <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
           }
-        </section>
+        </generic-section-card>
 
         <generic-section-card [title]="'vpcr.yourReview' | t" [headingLevel]="2">
           <generic-badge headerEnd size="sm" tone="neutral">
