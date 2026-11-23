@@ -77,6 +77,11 @@ describe('recent searches storage', () => {
     expect(loadRecentSearches('c-2')).toEqual([]);
   });
 
+  it('loads stored terms that are prefixes of each other without collapsing them', () => {
+    saveRecentSearches('c-1', ['java', 'javascript']);
+    expect(loadRecentSearches('c-1')).toEqual(['java', 'javascript']);
+  });
+
   it('removes the entry when the list is empty', () => {
     saveRecentSearches('c-1', ['jpa']);
     saveRecentSearches('c-1', []);

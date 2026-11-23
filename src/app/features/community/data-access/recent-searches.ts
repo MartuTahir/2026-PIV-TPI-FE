@@ -18,16 +18,24 @@ export function recentSearchesKey(cohortId: string): string {
  */
 export function pushRecentSearch(list: readonly string[], term: string): string[] {
   const clean = term.trim().replace(/\s+/g, ' ');
-  if (clean.length < MIN_TERM_LENGTH || clean.length > MAX_TERM_LENGTH) return [...list];
-  const key = clean.toLowerCase();
   // Typing "Para" settles as "Pa", "Par", "Para": the latest term only grows or shrinks, so the new
   // one replaces it. Only the most recent entry is compared; older ones are never dropped for this.
+  const key = clean.toLowerCase();
   const latest = list[0]?.trim().replace(/\s+/g, ' ').toLowerCase();
-  const rest =
-    latest !== undefined && (key.startsWith(latest) || latest.startsWith(key))
-      ? list.slice(1)
-      : list;
-  const others = rest.filter(item => item.toLowerCase() !== key);
+  const collapses = latest !== undefined && (key.startsWith(latest) || latest.startsWith(key));
+  return addRecentSearch(collapses ? list.slice(1) : list, term, list);
+}
+
+/** Normalizes, de-duplicates and caps; `fallback` is returned when the term is not worth keeping. */
+function addRecentSearch(
+  base: readonly string[],
+  term: string,
+  fallback: readonly string[] = base,
+): string[] {
+  const clean = term.trim().replace(/\s+/g, ' ');
+  if (clean.length < MIN_TERM_LENGTH || clean.length > MAX_TERM_LENGTH) return [...fallback];
+  const key = clean.toLowerCase();
+  const others = base.filter(item => item.toLowerCase() !== key);
   return [clean, ...others].slice(0, MAX_RECENT_SEARCHES);
 }
 
@@ -44,7 +52,7 @@ export function loadRecentSearches(cohortId: string): string[] {
     if (!Array.isArray(parsed)) return [];
     // Stored newest first: pushing the oldest first rebuilds it, de-duplicated and capped.
     const terms = parsed.filter((item): item is string => typeof item === 'string');
-    return terms.reduceRight<string[]>((list, item) => pushRecentSearch(list, item), []);
+    return terms.reduceRight<string[]>((list, item) => addRecentSearch(list, item), []);
   } catch {
     return [];
   }
