@@ -572,3 +572,15 @@
   grid-column: 2;
   justify-self: start;
 }
+
+/* On a phone both choices do not fit side by side: the source goes under the benefit type. */
+@media (width <= 40rem) {
+  .is-single .benefit-pane {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .is-single .benefit-pane > .control-group,
+  .is-single .benefit-pane .nested-fields > .control-group {
+    grid-column: 1 / -1;
+  }
+}
