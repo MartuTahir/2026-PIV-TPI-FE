@@ -269,16 +269,19 @@ describe('HarborAvatarHudComponent', () => {
   });
 
   it('allows choosing a dance with reduced motion while keeping the preview still', () => {
+    const changed: AvatarModularConfig[] = [];
     const previews: (string | null)[] = [];
     fixture.componentRef.setInput('danceReducedMotion', true);
+    fixture.componentInstance.configChange.subscribe(value => changed.push(value));
     fixture.componentInstance.danceRequested.subscribe(value => previews.push(value));
     railTabs()
       .find(tab => tab.textContent?.includes('Emotes'))!
       .click();
     fixture.detectChanges();
     cards()
-      .find(card => card.textContent?.includes('Six Seven'))!
+      .find(card => card.textContent?.includes('Breakdance'))!
       .click();
+    expect(changed.at(-1)?.danceId).toBe('breakdance');
     expect(previews).toEqual([]);
     expect(root().textContent).toContain('movimiento reducido');
   });

@@ -20,51 +20,8 @@ export function storeRankingPickerView(mode: ViewMode): void {
   persistViewMode(RANKING_PICKER_VIEW_STORAGE_KEY, mode);
 }
 
-export const RANKING_SCENE_STORAGE_KEY = 'tpi.view.ranking.scene';
-
-/** Whether a staff member looks at the 3D scene instead of the plain page, in this browser. */
-export function readRankingScene(): boolean {
-  try {
-    return localStorage.getItem(RANKING_SCENE_STORAGE_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-/** Stores the staff choice of the 3D scene. Storage errors are caught and ignored. */
-export function storeRankingScene(scene: boolean): void {
-  try {
-    localStorage.setItem(RANKING_SCENE_STORAGE_KEY, String(scene));
-  } catch {
-    // Local storage may be disabled or restricted in private browsing.
-  }
-}
-
-export const RANKING_SCENE_REQUEST_KEY = 'tpi.ranking.openScene';
-
-/**
- * Asks the next ranking page to open on the 3D scene, once: a link from somewhere else (the
- * archipelago) wants the scene without changing what the person chose to see by default. It
- * lives in the session, so it survives the redirects of the course layout.
- */
-export function requestRankingScene(): void {
-  try {
-    sessionStorage.setItem(RANKING_SCENE_REQUEST_KEY, '1');
-  } catch {
-    // Session storage may be disabled or restricted in private browsing.
-  }
-}
-
-/** Reads and clears the one-shot request of the scene. */
-export function takeRankingSceneRequest(): boolean {
-  try {
-    const asked = sessionStorage.getItem(RANKING_SCENE_REQUEST_KEY) === '1';
-    sessionStorage.removeItem(RANKING_SCENE_REQUEST_KEY);
-    return asked;
-  } catch {
-    return false;
-  }
-}
+/** Transient router info used by the archipelago trophy link. */
+export const ARCHIPELAGO_RANKING_NAVIGATION = 'archipelago-ranking-scene';
 
 export const RANKING_ORDER_STORAGE_KEY = 'tpi.view.ranking.order';
 

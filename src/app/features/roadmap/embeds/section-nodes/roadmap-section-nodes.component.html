@@ -402,19 +402,6 @@
       />
     }
   }
-
-  @if (resourceWizardOpen() && unit(); as un) {
-    <app-resource-wizard-host
-      [unitId]="un.id"
-      [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
-      [unitRows]="wizardPanelRows()"
-      [edit]="resourceEdit()"
-      (finished)="onResourceWizardFinished()"
-      (progressed)="onResourceUploaded()"
-      (closed)="closeResourceWizard()"
-      (deleteRequested)="onResourceEditDelete()"
-    />
-  }
 </ng-template>
 
 <app-recovery-drawer

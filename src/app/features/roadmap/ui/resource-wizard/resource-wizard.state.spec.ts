@@ -96,6 +96,21 @@ describe('contentIssues by kind', () => {
     expect(isContentValid(draft({ kind: 'file', file }))).toBe(true);
   });
 
+  it('takes a file already in Courses as complete when an edit keeps it', () => {
+    const kept = draft({ kind: 'file', title: 'Guía de lectura' });
+
+    expect(contentIssues(kept, true)).toEqual([]);
+    expect(contentIssues(kept)).toEqual([{ field: 'file', reason: 'missing' }]);
+  });
+
+  it('still checks a new file that replaces the one the edit keeps', () => {
+    const tooBig = new File(['x'], 'guia.exe', { type: 'application/x-msdownload' });
+
+    expect(
+      contentIssues(draft({ kind: 'file', title: 'Guía de lectura', file: tooBig }), true),
+    ).toEqual([{ field: 'file', reason: 'invalid' }]);
+  });
+
   it('separates an empty link from an invalid one', () => {
     expect(contentIssues(draft({ kind: 'link' }))).toEqual([{ field: 'link', reason: 'missing' }]);
     expect(contentIssues(draft({ kind: 'link', linkUrl: 'nope' }))).toEqual([

@@ -78,6 +78,7 @@
         [steps]="podiumStage()"
         [inspectedTier]="inspectedTier()"
         [rows]="podiumRows()"
+        [cutoffs]="podiumCutoffs()"
         [courseName]="courseName() ?? null"
         [me]="podiumMe()"
         (stepOpened)="openPodiumTier($event)"
@@ -92,7 +93,7 @@
       <div class="hud-actions">
         @if (me(); as m) {
           <span class="hud-me">
-            {{ m.position }} / {{ total() }} ·
+            {{ m.displayPosition }} / {{ total() }} ·
             @if (currentOrder() === 'SCORE') {
               {{
                 m.avgScore !== null
@@ -309,6 +310,7 @@
             <!-- The page's pager owns navigation; the table displays only its current rows. -->
             <generic-table
               class="staff-table"
+              [attr.aria-busy]="updating() ? 'true' : null"
               rowKey="key"
               [caption]="'ranking.page.title' | t"
               [emptyMessage]="'ranking.page.emptyFiltered.title' | t"
@@ -341,6 +343,7 @@
                 <app-ranking-place
                   [position]="row['pos']"
                   [shared]="!!row['shared']"
+                  [sharedPosition]="row['sharedPosition']"
                   [tiebreakKey]="row['tiebreak'] ?? null"
                 />
               </ng-template>
@@ -350,18 +353,16 @@
                 <span class="who">
                   <generic-avatar size="sm" [src]="photoOf(line)" [name]="line.label" />
                   <span class="who-text">
-                    <generic-tooltip [text]="'ranking.page.requirements.open' | t">
-                      <button
-                        type="button"
-                        genericButton
-                        variant="link"
-                        class="who-open"
-                        [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
-                        (click)="openDetail(line)"
-                      >
-                        <span class="who-name">{{ line.label }}</span>
-                      </button>
-                    </generic-tooltip>
+                    <button
+                      type="button"
+                      genericButton
+                      variant="link"
+                      class="who-open"
+                      [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
+                      (click)="openDetail(line)"
+                    >
+                      <span class="who-name">{{ line.label }}</span>
+                    </button>
                   </span>
                 </span>
               </ng-template>
@@ -422,8 +423,9 @@
               <ng-template genericTableCell="pos" let-row>
                 @if (!row['omitPosition']) {
                   <app-ranking-place
-                    [position]="row['pos']"
+                    [position]="row['displayPosition'] ?? row['pos']"
                     [shared]="!!row['shared']"
+                    [sharedPosition]="row['sharedPosition'] ?? null"
                     [tiebreakKey]="row['tiebreak'] ?? null"
                   />
                 }

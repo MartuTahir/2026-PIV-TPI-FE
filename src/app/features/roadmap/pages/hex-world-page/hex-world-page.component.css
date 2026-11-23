@@ -291,6 +291,11 @@
   text-align: center;
 }
 
+.hud-icon-3d {
+  display: flex;
+  justify-content: center;
+}
+
 .hud-panel-reading > .hud-icon,
 .hud-panel-reading > .hud-title {
   text-align: center;
