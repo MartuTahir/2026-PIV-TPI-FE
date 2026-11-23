@@ -1,9 +1,10 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { persistedPageSize } from '../../../core/pagination';
+import { persistPageSize, persistedPageSize } from '../../../core/pagination';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
 import {
+  COMMUNITY_MAX_PAGE_SIZE,
   MODERATION_PAGE_SIZE,
   type ReportItem,
   type ReportPageQuery,
@@ -76,6 +77,12 @@ export class ModerationQueueStore {
   readonly pageError = this.pageQuery.error;
 
   constructor() {
+    // If a previously stored preference exceeds the backend cap (e.g. 100), clamp back to default.
+    if (this.pageSize() > COMMUNITY_MAX_PAGE_SIZE) {
+      this.pageSize.set(MODERATION_PAGE_SIZE);
+      persistPageSize(MODERATION_PAGE_SIZE, MODERATION_PAGE_SIZE, 'community.moderation.reports');
+    }
+
     // A decision can take the last report of the last page away: the re-read then answers
     // an empty page while reports remain, and the tray would say "no reports" with the pager
     // gone. The tray moves back to the last page that still has reports.
@@ -130,8 +137,10 @@ export class ModerationQueueStore {
    * @param size Reports per page the pager picked.
    */
   setPageSize(size: number): void {
-    if (this.pageSize() === size) return;
-    this.pageSize.set(size);
+    if (!Number.isFinite(size)) return;
+    const clamped = Math.min(Math.max(1, Math.trunc(size)), COMMUNITY_MAX_PAGE_SIZE);
+    if (this.pageSize() === clamped) return;
+    this.pageSize.set(clamped);
     this.page.set(0);
   }
 
