@@ -105,6 +105,15 @@ generic-filter.categories {
   justify-content: center;
 }
 
+/*
+ * The kit pager is a size container, so it has no width of its own: squeezed to it inside the
+ * centered row it stacks up its parts. It takes the whole row and lays itself out.
+ */
+.pager > generic-pagination {
+  width: 100%;
+  min-width: 0;
+}
+
 .results {
   display: grid;
   gap: var(--space-6);
