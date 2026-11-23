@@ -8,6 +8,8 @@ import { vi } from 'vitest';
 
 import { GenericSegmented } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -81,6 +83,8 @@ describe('CatalogManageListPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        // app-page reads its back link from the breadcrumbs, whose real service needs HTTP.
+        { provide: BreadcrumbService, useValue: { parent: signal(null) } },
         { provide: CoursesService, useValue: { getMyCohortsResource } },
         { provide: CatalogSummaryService, useValue: { summaryResource } },
         { provide: MarketplaceService, useValue: { catalogTotal: catalog } },

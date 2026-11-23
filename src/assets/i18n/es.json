@@ -9727,13 +9727,8 @@
         "toMyCourses": "Ir a mis cursos",
         "regionEnter": "Cursos para entrar a la tienda",
         "regionManage": "Cursos disponibles para gestionar",
-        "paginationNav": "Paginación de",
-        "pageLabel": "Página",
         "paginationAria": "Paginación de {{ noun }}",
-        "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} {{ noun }})",
-        "previousAria": "Página anterior",
         "previous": "Anterior",
-        "nextAria": "Página siguiente",
         "next": "Siguiente",
         "statusCourseOne": "{{ total }} curso",
         "statusCourseMany": "{{ total }} cursos"
