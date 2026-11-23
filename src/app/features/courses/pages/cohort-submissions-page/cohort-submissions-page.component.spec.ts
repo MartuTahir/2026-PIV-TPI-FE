@@ -77,6 +77,11 @@ describe('CohortSubmissionsPageComponent', () => {
   let granted = new Set<string>();
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const heading = (): string =>
+    (
+      (fixture.nativeElement as HTMLElement).querySelector('app-page generic-title')?.textContent ??
+      ''
+    ).trim();
 
   beforeEach(async () => {
     value.set(undefined);
@@ -119,8 +124,24 @@ describe('CohortSubmissionsPageComponent', () => {
     const rows = fixture.componentInstance.tableRows();
     expect(rows.map(row => row['id'])).toEqual(['c2', 'c1']);
     expect(rows).toEqual([
-      { id: 'c2', challenge: 'Theory quiz', type: 'Teórico', submitted: 1, passed: 0, pending: 1 },
-      { id: 'c1', challenge: 'Loops TP', type: 'Práctico', submitted: 0, passed: 0, pending: 0 },
+      {
+        id: 'c2',
+        challenge: 'Theory quiz',
+        type: 'Teórico',
+        contentType: 'THEORETICAL',
+        submitted: 1,
+        passed: 0,
+        pending: 1,
+      },
+      {
+        id: 'c1',
+        challenge: 'Loops TP',
+        type: 'Práctico',
+        contentType: 'PRACTICAL',
+        submitted: 0,
+        passed: 0,
+        pending: 0,
+      },
     ]);
     expect(text()).toContain('Entregas');
     expect(text()).toContain('Loops TP');
@@ -231,11 +252,47 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
     expect(text()).toContain('Theory quiz');
     expect(text()).not.toContain('Loops TP');
+    expect(heading()).toBe('Desafíos con apelaciones');
 
     button('Ver todos los desafíos')?.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.view()).toBe('challenges');
     expect(text()).toContain('Loops TP');
+    expect(heading()).toBe('Entregas');
+  });
+
+  it('opens already narrowed to the appeals from ?show=appeals, as the professor home links it', async () => {
+    fixture.componentRef.setInput('show', 'appeals');
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    expect(fixture.componentInstance.view()).toBe('appeals');
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
+    expect(text()).not.toContain('Loops TP');
+    expect(heading()).toBe('Desafíos con apelaciones');
+  });
+
+  it('lists every challenge for a view the page does not know', () => {
+    fixture.componentRef.setInput('show', 'everything');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.view()).toBe('challenges');
+  });
+
+  it('keeps the filter in the URL, so a reload opens the same list', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    await press('Ver desafíos con apelaciones', { theory: theory() });
+    const narrowed = navigate.mock.lastCall?.[1];
+    expect(narrowed?.queryParams).toEqual({ show: 'appeals' });
+    expect(narrowed?.replaceUrl).toBe(true);
+
+    button('Ver todos los desafíos')?.click();
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ show: null });
   });
 
   it('keeps every challenge when an appealed quiz is linked to no challenge', async () => {
@@ -272,6 +329,8 @@ describe('CohortSubmissionsPageComponent', () => {
       'pending',
     ]);
     expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2', 'c1']);
+    expect(heading()).toBe('Desafíos con alertas');
+    expect(text()).toContain('Una alerta no prueba una falta');
   });
 
   it('counts only the alerts a backend may show: null is not available, never zero', async () => {
@@ -381,6 +440,28 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
       queryParams: { cohortId: 'cohort-1' },
     });
+  });
+
+  it('opens the integrity review of a theoretical challenge under its alerts', async () => {
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+    await press('Ver desafíos con alertas', { theory: theory(), practical: practical() });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const rows = fixture.componentInstance.tableRows();
+
+    fixture.componentInstance.open(rows.find(row => row['id'] === 'c2')!);
+    expect(navigate.mock.lastCall).toEqual([
+      ['/challenges/theoretical/integrity'],
+      { queryParams: { cohortId: 'cohort-1', challengeId: 'c2' } },
+    ]);
+
+    // A practical challenge has no review of its own: its tracking shows the evidence.
+    fixture.componentInstance.open(rows.find(row => row['id'] === 'c1')!);
+    expect(navigate.mock.lastCall).toEqual([
+      ['/challenges', 'c1', 'tracking'],
+      { queryParams: { cohortId: 'cohort-1' } },
+    ]);
   });
 
   it('opens the tracking when a row is clicked, and names the button "Ver seguimiento"', () => {

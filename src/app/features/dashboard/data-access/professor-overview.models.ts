@@ -15,6 +15,8 @@ export interface ProfessorCourseOverview {
   /** Closest deadline of the pending answers (ISO-8601 UTC). */
   readonly nextDueAt: string | null;
   readonly appeals: number | null;
+  /** Challenges with integrity alerts (theoretical signals or practical similarity). */
+  readonly alerts?: number | null;
   readonly requests: number | null;
   /** Pending answers by content, as read; the home widgets list them. `null` when unread. */
   readonly pendingByContent?: readonly PendingByContent[] | null;

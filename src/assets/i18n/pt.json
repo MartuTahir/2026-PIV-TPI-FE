@@ -2730,6 +2730,7 @@
       "sessionExpired": "Sua sessão expirou. Faça login novamente para continuar.",
       "forbidden": "Você não tem permissão para realizar esta ação no desafio.",
       "conflict": "O desafio mudou enquanto você o editava. Atualize a página e revise as alterações antes de tentar novamente.",
+      "archived": "Este desafio está arquivado, então não pode mais ser modificado. Volte à lista de desafios para revisar seu estado.",
       "gitNotConfigured": "Para criar ou guardar um prático, você precisa vincular sua conta do GitHub e completar seu nome de usuário e e-mail de autor. Vincule-os pelo seu perfil e tente novamente.",
       "gitEligibilityUnavailable": "Não foi possível verificar se sua conta está habilitada para criar práticos. Tente novamente em instantes; seu formulário foi mantido."
     },
@@ -4945,6 +4946,335 @@
           "rejected": "Rejeitadas",
           "reverted": "Revertidas"
         }
+      }
+    },
+    "explorer": {
+      "stats": {
+        "filterLabel": "Filtrar por este tema",
+        "session": {
+          "hint": "{{ from }} → {{ to }} · {{ sessions }}"
+        },
+        "away": {
+          "label": "Fora do aplicativo",
+          "ofOne": "em 1 saída",
+          "ofMany": "em {{ count }} saídas",
+          "hint": "{{ percent }} % da duração da sessão"
+        },
+        "ai": {
+          "label": "Assistente de IA",
+          "ofOne": "pedido",
+          "ofMany": "pedidos",
+          "stepsOne": "1 passo",
+          "stepsMany": "{{ count }} passos",
+          "failedOne": "1 com erro",
+          "failedMany": "{{ count }} com erro"
+        },
+        "code": {
+          "label": "Código entregue",
+          "none": "Sem entrega",
+          "acceptedOne": "1 mudança do agente aceita",
+          "acceptedMany": "{{ count }} mudanças do agente aceitas",
+          "ownLinesOne": "1 linha própria",
+          "ownLinesMany": "{{ count }} linhas próprias"
+        },
+        "runs": {
+          "label": "Execuções",
+          "byAgentOne": "1 iniciada pelo agente",
+          "byAgentMany": "{{ count }} iniciadas pelo agente",
+          "buildOne": "1 compilação",
+          "buildMany": "{{ count }} compilações",
+          "test": "{{ count }} de testes",
+          "server": "{{ count }} de servidor"
+        }
+      },
+      "signals": {
+        "titleOne": "1 sinal para revisar",
+        "titleMany": "{{ count }} sinais para revisar",
+        "helpLabel": "O que são os sinais",
+        "helpTitle": "O que são os sinais",
+        "range": "{{ from }}–{{ to }} de {{ total }}",
+        "previous": "Sinais anteriores",
+        "next": "Próximos sinais",
+        "limit": "O que não prova: {{ limit }}",
+        "view": "Ver no percurso",
+        "viewShort": "Ver",
+        "viewNote": "Ver no percurso: {{ name }}"
+      },
+      "lanes": {
+        "title": "Percurso do aluno",
+        "ariaLabel": "Percurso em faixas. Com as setas esquerda e direita você passa ao momento anterior ou seguinte; o detalhe abre no painel. A lista abaixo tem o mesmo conteúdo em texto.",
+        "range": "{{ date }} · {{ from }} → {{ to }}",
+        "presetsLabel": "Trecho visível",
+        "presets": {
+          "all": "Toda a tentativa",
+          "ia": "Trabalho com a IA",
+          "end": "Entrega"
+        },
+        "zoomIn": "Aproximar",
+        "zoomOut": "Afastar",
+        "shortcuts": {
+          "label": "Atalhos de teclado",
+          "title": "Atalhos",
+          "step": "Momento anterior / seguinte",
+          "zoom": "Aproximar / afastar o percurso",
+          "all": "Ver toda a tentativa",
+          "pointer": "No percurso você também pode arrastar para se deslocar e usar Ctrl + roda para a escala."
+        },
+        "lanes": {
+          "focus": "Foco do aplicativo",
+          "ai": "Assistente de IA",
+          "files": "Arquivos",
+          "terminal": "Terminal",
+          "session": "Sessão e entrega",
+          "team": "Sinal do equipamento"
+        },
+        "kinds": {
+          "turn": "Pedido à IA",
+          "aiEvent": "Evento do assistente",
+          "agentReads": "Leituras do agente",
+          "agentEdit": "Edição do agente",
+          "fileChange": "Mudança de arquivo",
+          "editorInput": "Entrada no editor",
+          "starterLoad": "Carga do código inicial",
+          "fileSnapshot": "Cópia de arquivo",
+          "command": "Comando",
+          "preview": "Pré-visualização",
+          "focusAway": "Foco do aplicativo",
+          "focusEvent": "Evento de foco",
+          "push": "Entrega",
+          "gap": "Continuidade da evidência",
+          "heartbeats": "Sinal do equipamento",
+          "session": "Sessão"
+        },
+        "turn": "Pedido {{ number }}",
+        "turnError": "Pedido {{ number }} · erro",
+        "away": "fora · {{ duration }}",
+        "awayFor": "Fora do aplicativo · {{ duration }}",
+        "gapFor": "Sem sinal · {{ duration }}",
+        "noSignal": "sem sinal"
+      },
+      "filters": {
+        "label": "Filtrar o percurso",
+        "searchLabel": "Buscar no percurso",
+        "searchPlaceholder": "Buscar arquivo, comando ou pedido…",
+        "clear": "Limpar a busca",
+        "chipsLabel": "Filtrar por tipo de momento",
+        "chips": {
+          "all": "Tudo",
+          "ai": "Assistente de IA",
+          "files": "Arquivos",
+          "terminal": "Terminal",
+          "focus": "Foco do aplicativo",
+          "session": "Sessão e entrega"
+        },
+        "signalsOnly": "Só sinais",
+        "technical": "Eventos técnicos",
+        "technicalHidden": "{{ count }} eventos técnicos ocultos",
+        "technicalShown": "{{ count }} eventos técnicos visíveis"
+      },
+      "list": {
+        "label": "Momentos do percurso",
+        "phases": {
+          "start": "Início da sessão",
+          "beforeAi": "Antes do primeiro pedido à IA",
+          "turn": "Pedido {{ n }} ao agente",
+          "afterAi": "Depois do último pedido",
+          "work": "Trabalho",
+          "delivery": "Entrega"
+        },
+        "desc": {
+          "start": "Consentimento, sessão e carga do código inicial.",
+          "delivery": "Envio do código, encerramento da tentativa e fim da sessão.",
+          "idle": "{{ duration }} sem edições nem execuções registradas",
+          "active": "{{ duration }}",
+          "away": "saídas do app por {{ duration }}",
+          "editsOne": "1 edição aceita",
+          "editsMany": "{{ count }} edições aceitas",
+          "runsOne": "1 execução",
+          "runsMany": "{{ count }} execuções",
+          "readOnlyOne": "Somente leitura: 1 arquivo",
+          "readOnlyMany": "Somente leitura: {{ count }} arquivos",
+          "noActions": "Sem edições nem execuções registradas",
+          "ended": "concluído",
+          "endedError": "terminou com erro",
+          "endedCap": "atingiu o limite",
+          "endedCancelled": "foi cancelado"
+        },
+        "actors": {
+          "student": "Aluno",
+          "agent": "Agente de IA",
+          "server": "Servidor",
+          "system": "Sistema"
+        },
+        "kinds": {
+          "turn": "Pedido {{ n }} ao agente",
+          "aiEvent": "Evento do assistente",
+          "agentReads": "Leitura do agente",
+          "agentEdit": "Edição do agente",
+          "fileChange": "Alteração em um arquivo",
+          "editorInput": "Entrada no editor",
+          "starterLoad": "Código inicial",
+          "fileSnapshot": "Cópia de arquivo",
+          "commandAgent": "Comando do agente",
+          "commandStudent": "Comando do aluno",
+          "runByAgent": "{{ run }} lançada pelo agente",
+          "runByStudent": "{{ run }} lançada pelo aluno",
+          "preview": "Pré-visualização",
+          "focusAway": "Foco do app",
+          "focusEvent": "Foco do app",
+          "push": "Entrega de código",
+          "gap": "Continuidade da evidência",
+          "heartbeats": "Sinal do equipamento",
+          "session": "Sessão"
+        },
+        "titles": {
+          "agentReadsOne": "O agente leu 1 arquivo",
+          "agentReadsMany": "O agente leu {{ count }} arquivos",
+          "starterLoad": "Carga do código inicial",
+          "focusBrief": "Troca de janela momentânea",
+          "focusAway": "Fora do aplicativo · {{ duration }}",
+          "gap": "Sem sinal do equipamento · {{ duration }}",
+          "heartbeats": "Sinais de que o equipamento seguia conectado"
+        },
+        "meta": {
+          "stepsOne": "1 passo",
+          "stepsMany": "{{ count }} passos",
+          "actionsOne": "1 ação",
+          "actionsMany": "{{ count }} ações",
+          "readsOnly": "Sem alterações no código",
+          "range": "{{ from }} → {{ to }}",
+          "recordsOne": "1 registro",
+          "recordsMany": "{{ count }} registros"
+        },
+        "badges": {
+          "accepted": "Aceita",
+          "rejected": "Rejeitada",
+          "modified": "Modificada",
+          "completed": "Concluído",
+          "error": "Terminou com erro",
+          "cap": "Atingiu o limite",
+          "cancelled": "Cancelado",
+          "finished": "Terminou",
+          "finishedIn": "Terminou · {{ duration }}",
+          "unfinished": "Sem encerramento registrado",
+          "signalOne": "1 sinal",
+          "signalMany": "{{ count }} sinais"
+        },
+        "row": {
+          "signalsAriaOne": "1 sinal para revisar",
+          "signalsAriaMany": "{{ count }} sinais para revisar",
+          "cited": "Citado em uma marca"
+        },
+        "duration": {
+          "underSecond": "menos de 1 s"
+        },
+        "footer": {
+          "summaryOne": "1 momento · resumo de {{ events }} de {{ total }} registros",
+          "summaryMany": "{{ count }} momentos · resumo de {{ events }} de {{ total }} registros",
+          "order": "Ordem cronológica"
+        },
+        "empty": {
+          "title": "Nenhum momento corresponde",
+          "description": "Tente outra busca ou remova filtros.",
+          "clear": "Limpar filtros"
+        },
+        "loading": "Carregando os momentos do percurso",
+        "failed": {
+          "title": "Não foi possível carregar o percurso",
+          "detail": "Os registros continuam guardados. Tente novamente em alguns segundos."
+        }
+      },
+      "inspector": {
+        "label": "Evidência do momento selecionado",
+        "summary": {
+          "title": "Resumo do percurso",
+          "heading": "O que aconteceu nesta tentativa, trecho por trecho",
+          "hint": "Escolha um trecho, um momento da lista ou uma marca das faixas para ver a evidência.",
+          "viewPhase": "Ver este trecho",
+          "viewPhaseAria": "Ver o trecho: {{ title }}"
+        },
+        "cite": "Citar em uma marca",
+        "cited": "Citado",
+        "close": "Fechar o detalhe",
+        "why": {
+          "title": "Por que este momento foi marcado",
+          "limit": "O que não prova: {{ text }}"
+        },
+        "turn": {
+          "asked": "O que o aluno pediu",
+          "did": "O que o agente fez",
+          "readOnly": "Neste pedido o agente não editou arquivos nem executou comandos. Leituras registradas: {{ count }}.",
+          "noActions": "Neste pedido não há outras ações registradas.",
+          "view": "Ver o pedido {{ n }}"
+        },
+        "command": {
+          "title": "Comando"
+        },
+        "focusHint": "O aplicativo informou que deixou de ter o foco. Não identifica outro aplicativo nem demonstra uma conduta indevida.",
+        "meanwhile": {
+          "title": "O que foi registrado enquanto isso",
+          "none": "Não há outra atividade registrada durante este intervalo.",
+          "onlySession": "Somente eventos de sessão.",
+          "turnsOne": "1 pedido ao agente",
+          "turnsMany": "{{ count }} pedidos ao agente",
+          "editsOne": "1 edição do agente",
+          "editsMany": "{{ count }} edições do agente",
+          "runsOne": "1 execução",
+          "runsMany": "{{ count }} execuções"
+        },
+        "origin": "Origem do registro",
+        "evidence": {
+          "title": "Evidência registrada",
+          "more": "e mais {{ count }} registros do mesmo tipo."
+        },
+        "position": "{{ position }} de {{ total }} momentos",
+        "outOfFilter": "Fora do filtro atual",
+        "facts": {
+          "wentAway": "Saiu",
+          "cameBack": "Voltou",
+          "timeAway": "Tempo fora",
+          "lastBeat": "Último batimento",
+          "signalBack": "Volta o sinal",
+          "noSignal": "Sem sinal",
+          "status": "Estado",
+          "proposedChange": "Alteração proposta",
+          "lines": "Linhas",
+          "decision": "Decisão",
+          "operation": "Operação",
+          "runKind": "Tipo",
+          "launchedBy": "Lançada por",
+          "outcome": "Resultado",
+          "duration": "Duração",
+          "steps": "Passos",
+          "actions": "Ações",
+          "edits": "Edições",
+          "commands": "Comandos",
+          "reads": "Leituras",
+          "count": "Quantidade"
+        }
+      },
+      "marks": {
+        "trayLabel": "Momentos citados para uma marca",
+        "citedOne": "{{ count }} momento citado",
+        "citedMany": "{{ count }} momentos citados",
+        "clear": "Remover",
+        "create": "Criar marca",
+        "rationaleHint": "Entre 20 e 2000 caracteres.",
+        "citedTitle": "Fatos citados",
+        "tooLong": "A fundamentação admite até {{ max }} caracteres.",
+        "tooMany": "Uma marca pode citar até {{ max }} fatos. Remova alguns e salve novamente."
+      },
+      "shell": {
+        "loading": {
+          "title": "Reunindo o percurso da tentativa",
+          "description": "Estamos lendo os registros; em instantes você os vê em ordem."
+        },
+        "error": {
+          "title": "Não conseguimos carregar o percurso",
+          "description": "A evidência da tentativa não terminou de chegar. Tente de novo em alguns segundos."
+        },
+        "visibleOne": "1 momento visível",
+        "visibleMany": "{{ count }} momentos visíveis"
       }
     }
   },
@@ -27360,6 +27690,8 @@
         "bar": "Filtros de entregas"
       },
       "appealed": {
+        "title": "Desafios com recursos",
+        "description": "Alunos que pediram a revisão da nota e ainda não tiveram resposta. Abra o acompanhamento de cada desafio para ver o que foi contestado.",
         "show": "Ver desafios com recursos ({{ count }})",
         "error": {
           "title": "Não foi possível carregar os recursos",
@@ -27367,6 +27699,8 @@
         }
       },
       "flagged": {
+        "title": "Desafios com alertas",
+        "description": "Entregas com sinais para revisar, como semelhança com outras entregas ou texto colado. Um alerta não prova uma falta: abra o acompanhamento de cada desafio para revisá-lo.",
         "show": "Ver desafios com alertas ({{ count }})",
         "error": {
           "title": "Não foi possível carregar as entregas a revisar",
@@ -32076,6 +32410,7 @@
       "validation": "Não conseguimos preparar a tentativa com esses dados. Volte ao nó do curso e tente abri-la a partir de lá.",
       "missing": "Este desafio não está mais disponível. Volte ao curso e atualize o roteiro.",
       "exhausted": "Você não tem mais tentativas para este desafio.",
+      "activeAttempt": "Você já entregou uma tentativa deste desafio e ela ainda está aguardando correção. Você poderá abrir outra quando a correção terminar.",
       "insufficientLives": "Esta tentativa arrisca uma vida e você não tem nenhuma livre. Você poderá tentar de novo quando tiver uma vida livre.",
       "contentPending": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
       "cooldown": "Você ainda não pode abrir outra tentativa. Aguarde alguns minutos e tente novamente.",
@@ -33214,7 +33549,8 @@
       },
       "xp": {
         "none": "Você não ganhou XP nesta tentativa.",
-        "alreadyApproved": "Você não ganhou XP nem moedas nesta tentativa: você já tinha sido aprovado neste desafio e a recompensa foi concedida naquela tentativa."
+        "alreadyApproved": "Você não ganhou XP nem moedas nesta tentativa: você já tinha sido aprovado neste desafio e a recompensa foi concedida naquela tentativa.",
+        "ideTutorial": "Este desafio é o tutorial do IDE: serve para praticar e não concede XP nem moedas."
       },
       "lives": {
         "lost": "Você perdeu uma vida.",
@@ -34211,8 +34547,6 @@
         "simulate": "Testar com um aluno de exemplo",
         "advanced": "Mostrar opções avançadas",
         "advancedHint": "Prioridade de cada avaliação.",
-        "recalculate": "Recalcular notas de tentativas anteriores",
-        "recalculateHint": "Recalcula as notas já publicadas com a versão em uso. Não executa o código nem a IA de novo, nem gera novas devolutivas.",
         "checks": {
           "what": "O que é avaliado",
           "whatOne": "1 coisa para corrigir",
@@ -45500,13 +45834,20 @@
         "draftNotice": "Ao continuar, o rascunho é criado e aberto no editor. Quando você salvar o conteúdo e concluir a criação, o desafio é publicado com a visibilidade escolhida para este curso.",
         "buildInEditor": "Montar no editor"
       },
-      "bugFixingTutor": {
-        "title": "O tutor agêntico resolve o bug se pedirem",
-        "body": "Em um desafio de correção de erros, o tutor agêntico corrige o bug assim que o aluno pede. Recomendamos o tutor socrático ou o assistido, que orientam sem resolver. Você pode mudar aqui, sem voltar a «Regras».",
+      "agenticTutor": {
+        "bugFixing": {
+          "title": "O tutor agêntico resolve o bug se pedirem",
+          "body": "Em um desafio de correção de erros, o tutor agêntico corrige o bug assim que o aluno pede. Recomendamos o tutor socrático ou o assistido, que orientam sem resolver. Você pode mudar aqui, sem voltar a «Regras»."
+        },
+        "refactoring": {
+          "title": "O tutor agêntico refatora o código se pedirem",
+          "body": "Em um desafio de refatoração, o tutor agêntico reescreve o código assim que o aluno pede. Recomendamos o tutor socrático ou o assistido, que orientam sem resolver. Você pode mudar aqui, sem voltar a «Regras»."
+        },
         "useSocratic": "Usar tutor socrático",
         "useAssisted": "Usar assistido",
         "keepAgent": "Manter agêntico",
-        "changed": "Pronto: o tutor de IA agora é «{{ tutor }}». Você pode mudá-lo em «Regras»."
+        "changed": "Pronto: o tutor de IA agora é «{{ tutor }}». Você pode mudá-lo em «Regras».",
+        "blocked": "Para montá-lo no editor, primeiro escolha qual tutor de IA usar no aviso da modalidade."
       },
       "practicalEdit": {
         "title": "Conteúdo do prático",
