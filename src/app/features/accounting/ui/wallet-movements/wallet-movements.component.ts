@@ -11,6 +11,7 @@ import {
 
 import {
   GenericButton,
+  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
@@ -88,6 +89,7 @@ interface DayView extends MovementDayGroup {
   imports: [
     AnnouncePaginationDirective,
     TPipe,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -373,6 +375,11 @@ export class WalletMovementsComponent {
       return this.text(`accounting.movements.units.${one ? 'coinBonusOne' : 'coinBonusOther'}`);
     }
     return this.unitOf(movement.resource, movement.amount);
+  }
+
+  /** True when the part is a daily goal or streak bonus: it carries a visible "Bono" tag. */
+  protected isBonus(part: WalletMovement): boolean {
+    return isBonusPart(part.kind);
   }
 
   /** True when some part of the row is a daily goal or streak bonus, which the detail explains. */

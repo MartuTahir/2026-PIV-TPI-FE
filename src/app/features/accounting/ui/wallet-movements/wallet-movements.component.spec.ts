@@ -837,14 +837,32 @@ describe('WalletMovementsComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelectorAll('li.row').length).toBe(1);
-      const parts = Array.from(host.querySelectorAll('.line .amount .part')).map(part =>
-        part.textContent?.replace(/\s+/g, ' ').trim(),
-      );
-      expect(parts).toEqual(['+250 XP', '+1 XP de bono', '+100 monedas', '+114 monedas de bono']);
+      const text = (element: Element | null): string | undefined =>
+        element?.textContent?.replace(/\s+/g, ' ').trim();
+      const rowParts = Array.from(host.querySelectorAll('.line .amount .part'));
+      // What a screen reader hears: the amount and its unit.
+      expect(rowParts.map(part => text(part.querySelector('app-resource-amount')))).toEqual([
+        '+250 XP',
+        '+1 XP de bono',
+        '+100 monedas',
+        '+114 monedas de bono',
+      ]);
+      // What the eye sees: a "Bono" tag beside each bonus, hidden from a screen reader.
+      expect(rowParts.map(part => text(part.querySelector('.bonus-tag')) ?? null)).toEqual([
+        null,
+        'Bono',
+        null,
+        'Bono',
+      ]);
+      expect(host.querySelector('.bonus-tag')?.getAttribute('aria-hidden')).toBe('true');
 
       open();
 
       expect(field('Bono')).toBe('Por meta diaria o racha');
+      const detailTags = Array.from(host.querySelectorAll('.amount-field dd:not(.balance)')).map(
+        amount => text(amount.querySelector('.bonus-tag')) ?? null,
+      );
+      expect(detailTags).toEqual([null, 'Bono', null, 'Bono']);
     });
 
     it('says nothing about a bonus when the challenge gave none', () => {
@@ -852,6 +870,7 @@ describe('WalletMovementsComponent', () => {
       open();
 
       expect(field('Bono')).toBeUndefined();
+      expect(host.querySelector('.bonus-tag')).toBeNull();
     });
 
     it('shows no item for a movement that bought nothing', () => {

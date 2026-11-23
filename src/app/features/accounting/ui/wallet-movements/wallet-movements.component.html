@@ -238,13 +238,26 @@
                 <!-- One line per resource the transaction moved: the coins it cost and what it gave. -->
                 <p class="amount">
                   @for (part of parts(movement); track part.id) {
-                    <app-resource-amount
-                      class="part"
-                      [amount]="part.amount"
-                      [resource]="part.resource"
-                      [art]="part.item?.art"
-                      [unit]="unit(part)"
-                    />
+                    <!-- A bonus says so beside its amount; its unit already tells a screen reader. -->
+                    <span class="part">
+                      <app-resource-amount
+                        [amount]="part.amount"
+                        [resource]="part.resource"
+                        [art]="part.item?.art"
+                        [unit]="unit(part)"
+                      />
+                      @if (isBonus(part)) {
+                        <generic-badge
+                          class="bonus-tag"
+                          tone="gold"
+                          appearance="soft"
+                          size="sm"
+                          aria-hidden="true"
+                        >
+                          {{ 'accounting.movements.detail.bonus' | t }}
+                        </generic-badge>
+                      }
+                    </span>
                   }
                   @if (balanceLabel(movement); as balance) {
                     <span class="balance">{{ balance }}</span>
@@ -378,6 +391,17 @@
                             [unit]="unit(part)"
                             [size]="22"
                           />
+                          @if (isBonus(part)) {
+                            <generic-badge
+                              class="bonus-tag"
+                              tone="gold"
+                              appearance="soft"
+                              size="sm"
+                              aria-hidden="true"
+                            >
+                              {{ 'accounting.movements.detail.bonus' | t }}
+                            </generic-badge>
+                          }
                         </dd>
                       }
                     </div>
