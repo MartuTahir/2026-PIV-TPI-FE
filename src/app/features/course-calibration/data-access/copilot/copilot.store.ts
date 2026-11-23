@@ -487,6 +487,7 @@ export class CopilotStore {
     if (!session || !this.course || patch.length === 0) return;
     this.notice.set(null);
     this.openingFailed.set(false);
+    this.failedTurn.set(null);
     this.skillProblems.set([]);
     this.caseProblems.set([]);
     this.fieldProblems.set([]);
@@ -523,6 +524,7 @@ export class CopilotStore {
     if (!session || !this.course || this.hasPendingTurn()) return;
     this.notice.set(null);
     this.openingFailed.set(false);
+    this.failedTurn.set(null);
     this.skillProblems.set([]);
     this.caseProblems.set([]);
     this.fieldProblems.set([]);
@@ -609,6 +611,7 @@ export class CopilotStore {
     const session = this.session();
     if (!session || !this.course || this.handingOff()) return;
     this.notice.set(null);
+    this.failedTurn.set(null);
     const intent = `${session.id}|${session.revision}`;
     if (this.handoffKey?.intent !== intent) {
       this.handoffKey = { intent, key: newIdempotencyKey() };

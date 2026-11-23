@@ -1087,6 +1087,28 @@ describe('CopilotStore', () => {
       expect(store.turnNotice()).toBe('CASES_NOT_IN_STAGE');
     });
 
+    it('drops the failed turn before saving an edit, moving a stage or handing off', () => {
+      setUp();
+      store.enter('c-1');
+      const failed = turnView({
+        status: 'FAILED',
+        idempotency_key: 'open-key',
+        retryable: true,
+      });
+
+      store.failedTurn.set(failed);
+      store.editDraft([{ op: 'approve_summary' }]);
+      expect(store.failedTurn()).toBeNull();
+
+      store.failedTurn.set(failed);
+      store.goToStage('CRITERIA');
+      expect(store.failedTurn()).toBeNull();
+
+      store.failedTurn.set(failed);
+      store.handoff();
+      expect(store.failedTurn()).toBeNull();
+    });
+
     it('tells a rejected case request by field, once and without a generic notice', () => {
       setUp();
       store.enter('c-1');
