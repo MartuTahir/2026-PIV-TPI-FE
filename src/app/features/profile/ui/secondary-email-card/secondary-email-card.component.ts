@@ -26,7 +26,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 
 /**
  * What the parent reports to the card: the server's answer to the address, or `confirmed` once the
- * code was accepted. The card closes its drawer on `verification_resent` and `confirmed`.
+ * code was accepted. The card closes its drawer on `code_required` (the code is asked for in the
+ * row, like the Google card), `verification_resent` and `confirmed`.
  */
 export type SecondaryEmailOutcome = SecondaryEmailResult | 'confirmed';
 
@@ -62,6 +63,11 @@ export class SecondaryEmailCardComponent {
   readonly googleEmail = input<string | null>(null);
   /** The backend asked for the unlink to be accepted first. */
   readonly unlinkRequired = input(false);
+  /**
+   * Dictionary key of a failure of the address or the code. It is shown on the field in use: a
+   * toast would sit under the open drawer, where nobody sees it.
+   */
+  readonly error = input<string | null>(null);
   readonly emailSubmit = output<string>();
   /** The address, once the person accepted that saving it unlinks Google. */
   readonly unlinkAccepted = output<string>();
@@ -69,6 +75,10 @@ export class SecondaryEmailCardComponent {
   readonly resend = output<void>();
   readonly remove = output<void>();
   readonly opened = output<void>();
+  /** The person left the code step: the row goes back to the saved address. */
+  readonly codeCancel = output<void>();
+  /** The person typed again, so the failure shown on the field no longer applies. */
+  readonly edited = output<void>();
 
   protected readonly formOpen = signal(false);
   protected readonly confirmOpen = signal(false);
@@ -84,8 +94,18 @@ export class SecondaryEmailCardComponent {
   constructor() {
     effect(() => {
       const outcome = this.outcome();
-      if (outcome === 'verification_resent' || outcome === 'confirmed') {
+      if (
+        outcome === 'code_required' ||
+        outcome === 'verification_resent' ||
+        outcome === 'confirmed'
+      ) {
         this.formOpen.set(false);
+      }
+      if (outcome === 'code_required') {
+        untracked(() => {
+          this.code.set('');
+          this.codeInvalid.set(false);
+        });
       }
     });
     effect(() => {
@@ -133,6 +153,18 @@ export class SecondaryEmailCardComponent {
     this.pendingEmail = email;
     this.formOpen.set(false);
     this.unlinkNoticeOpen.set(true);
+  }
+
+  protected editDraft(value: string): void {
+    this.draft.set(value);
+    this.emailMissing.set(false);
+    this.edited.emit();
+  }
+
+  protected editCode(value: string): void {
+    this.code.set(value);
+    this.codeInvalid.set(false);
+    this.edited.emit();
   }
 
   protected submitCode(): void {

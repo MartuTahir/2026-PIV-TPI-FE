@@ -6669,6 +6669,7 @@
       "modalTitle": "E-mail secundário",
       "emailLabel": "E-mail de backup",
       "codeLabel": "Código",
+      "codeSentHint": "Enviamos um código de 6 dígitos para o seu e-mail institucional para confirmar que é você.",
       "confirm": "Confirmar",
       "cancel": "Cancelar",
       "unchanged": "Esse e-mail já foi verificado e nada foi enviado.",

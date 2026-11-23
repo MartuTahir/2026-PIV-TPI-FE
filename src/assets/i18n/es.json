@@ -6669,6 +6669,7 @@
       "modalTitle": "Correo secundario",
       "emailLabel": "Correo de respaldo",
       "codeLabel": "Código",
+      "codeSentHint": "Te mandamos un código de 6 dígitos a tu correo institucional para confirmar que sos vos.",
       "confirm": "Confirmar",
       "cancel": "Cancelar",
       "unchanged": "Ese correo ya está verificado y no se envió nada.",
