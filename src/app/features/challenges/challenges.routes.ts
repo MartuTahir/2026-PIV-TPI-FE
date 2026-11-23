@@ -78,6 +78,8 @@ export const CHALLENGES_ROUTES: Routes = [
       {
         path: 'theoretical',
         title: () => inject(I18nPort).t('teacherCatalog.theoreticalBank'),
+        // Theoretical challenges belong to their course, not to a retired global catalog.
+        data: { breadcrumbHidden: true },
         loadChildren: () =>
           import('./theoretical-challenges/theoretical-challenges.routes').then(
             m => m.THEORETICAL_CHALLENGES_ROUTES,

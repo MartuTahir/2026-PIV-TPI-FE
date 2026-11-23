@@ -41,6 +41,11 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
+import { NavigationHistoryService } from '../../../../../core/layout/navigation/navigation-history.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../core/organization/organization-route.util';
 import { RegionalFormatService } from '../../../../../core/format';
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -388,6 +393,8 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PracticalReviewPageComponent {
+  readonly navigationOrigin = inject(NavigationHistoryService).challengeOrigin;
+
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
   protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
@@ -427,11 +434,14 @@ export class PracticalReviewPageComponent {
   readonly isTeacher = this.route.snapshot.data['reviewMode'] === 'teacher';
 
   readonly backUrl = computed(() => {
-    if (this.isTeacher) return this.teacherBack().url;
+    const prefix = organizationPathPrefix(this.router.url);
+    if (this.isTeacher) return scopeOrganizationPath(prefix, this.teacherBack().url);
     const courseId = this.current()?.courseId;
-    return this.query().get('courseId') === courseId && courseId
-      ? `/courses/${encodeURIComponent(courseId)}/progress/attempts`
-      : REVIEW_BACK_URL;
+    const target =
+      this.query().get('courseId') === courseId && courseId
+        ? `/courses/${encodeURIComponent(courseId)}/progress/attempts`
+        : REVIEW_BACK_URL;
+    return scopeOrganizationPath(prefix, target);
   });
   readonly backQuery = computed(() => {
     if (this.isTeacher) return this.teacherBack().query;

@@ -3797,7 +3797,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** This page's own address, asking it to reopen «Contenido» from its draft. */
   private resumeUrl(): string {
     const tree = this.router.parseUrl(this.router.url);
-    tree.queryParams = { ...tree.queryParams, resume: RESUME_CONTENT };
+    const { editedChallenge: _edited, ...queryParams } = tree.queryParams;
+    const returnUrl = safeReturnUrl(this.returnUrl() ?? null);
+    tree.queryParams = {
+      ...queryParams,
+      ...(returnUrl ? { returnUrl } : {}),
+      resume: RESUME_CONTENT,
+    };
     return this.router.serializeUrl(tree);
   }
 
@@ -5088,6 +5094,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private openExistingPractical(): void {
     this.openingPractical = false;
     this.leaveConfirmed = true;
+    const resumeUrl = this.markCurrentEntryForResume();
     // The node is saved: the practical editor opens next, so the success is said here.
     this.toast.success(this.i18n.t('roadmapStore.nodeSaved'));
     void this.router
@@ -5095,7 +5102,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         queryParams: {
           origin: 'course',
           courseCohortId: this.cohortId(),
-          returnUrl: this.resumeUrl(),
+          returnUrl: resumeUrl,
           returnTo: 'content',
           nodeUnitId: this.unit()?.id,
           ...(this.evaluatorSeededFor() === this.existingId()

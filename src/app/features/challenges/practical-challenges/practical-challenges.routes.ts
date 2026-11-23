@@ -79,7 +79,7 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'edit/:challengeId',
-    title: () => inject(I18nPort).t('challengeForm.editTitle'),
+    title: () => inject(I18nPort).t('challengeForm.practical.editorTitle'),
     canMatch: [permissionGuard('authorChallenges')],
     canDeactivate: [unsavedChangesGuard],
     // The page is reused between challenges (base to variant): the guard must run on a param change so the

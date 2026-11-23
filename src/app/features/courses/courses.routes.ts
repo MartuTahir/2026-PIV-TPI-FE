@@ -361,7 +361,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/sections/:sectionId/content/:nodeId/edit',
         canMatch: [permissionGuard('editRoadmap')],
-        title: titleOf('roadmapNodes.newContentHeading'),
+        title: titleOf('courseBuilder.editNodeHeading'),
         canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
@@ -386,7 +386,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/content/:nodeId/edit',
         canMatch: [permissionGuard('editRoadmap')],
-        title: titleOf('roadmapNodes.newContentHeading'),
+        title: titleOf('courseBuilder.editNodeHeading'),
         canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
@@ -626,6 +626,8 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'sections/:sectionId',
+        title: titleOf('courses.sectionDetail.breadcrumbSection'),
+        data: { breadcrumbHidden: true },
         canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
         loadComponent: () =>
           import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(

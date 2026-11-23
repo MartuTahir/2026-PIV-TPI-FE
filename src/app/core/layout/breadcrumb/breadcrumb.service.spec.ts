@@ -15,6 +15,7 @@ import { Role } from '../../models/auth.model';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { BreadcrumbService } from './breadcrumb.service';
+import { NavigationHistoryService } from '../navigation/navigation-history.service';
 
 @Component({ template: '' })
 class PageStub {}
@@ -32,6 +33,11 @@ describe('BreadcrumbService', () => {
             ],
           },
           { path: 'other', component: PageStub },
+          {
+            path: 'challenges/:id/edit',
+            title: 'Challenge editor',
+            children: [{ path: '', component: PageStub, title: 'Edit challenge' }],
+          },
           // Titled like the home crumb, as the real route is.
           { path: 'dashboard', component: PageStub, title: 'Inicio' },
         ]),
@@ -49,6 +55,28 @@ describe('BreadcrumbService', () => {
     await router.navigateByUrl('/courses/7/settings');
 
     expect(service.items().map(item => item.label)).toEqual(['Inicio', 'Ajustes']);
+  });
+
+  it('uses the entry screen as the challenge parent, preserving its filters', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/courses/7/settings?tab=rules#items');
+    TestBed.tick();
+    TestBed.inject(NavigationHistoryService).rememberLabel(router.url, 'Ajustes', service.trail());
+    await router.navigateByUrl('/challenges/c/edit');
+    TestBed.tick();
+    expect(service.parent()).toEqual({
+      label: 'Ajustes',
+      path: '/courses/7/settings?tab=rules#items',
+    });
+    expect(service.trail().at(-1)?.label).toBe('Edit challenge');
+  });
+
+  it('never offers the challenge editor itself as its parent on direct entry', async () => {
+    const { service, router } = setup();
+    await router.navigateByUrl('/challenges/c/edit');
+    TestBed.tick();
+    expect(service.parent()?.path).not.toBe('/challenges/c/edit');
+    expect(service.trail().filter(crumb => crumb.path === '/challenges/c/edit')).toHaveLength(1);
   });
 
   it('does not repeat a title already said by the section', async () => {
