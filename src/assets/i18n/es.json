@@ -27910,6 +27910,62 @@
         "boost": "Aumento de XP actual: {{ percent }} %",
         "dailyNext": "Próximo aumento a los {{ count }} días",
         "challengesNext": "Próximo aumento a los {{ count }} desafíos"
+      },
+      "editor": {
+        "midnightNote": "Un día termina a medianoche · {{ timezone }}",
+        "changesNote": "Los cambios valen desde mañana",
+        "tabActive": "{{ name }} · Activa",
+        "tabInactive": "{{ name }} · Inactiva",
+        "summaries": {
+          "dailyGoal": "Premia completar una cantidad de desafíos en un mismo día.",
+          "dailyStreak": "Premia mantener días seguidos aprobando desafíos.",
+          "challengeStreak": "Premia encadenar desafíos aprobados sin fallar un intento."
+        },
+        "sections": {
+          "dayRuleTitle": "¿Cuándo cuenta un día?",
+          "dayRuleDescription": "Elegí qué actividad suma un día a la racha.",
+          "thresholdDailyGoalTitle": "¿Cuándo se cumple?",
+          "thresholdDailyGoalDescription": "Desafíos distintos que el alumno debe aprobar en el mismo día.",
+          "thresholdDailyStreakTitle": "¿Cuándo se premia?",
+          "thresholdDailyStreakDescription": "Días seguidos mínimos para empezar a recibir el bono.",
+          "thresholdChallengeStreakTitle": "¿Cuándo se premia?",
+          "thresholdChallengeStreakDescription": "Desafíos aprobados seguidos mínimos para empezar a recibir el bono.",
+          "rewardTitle": "¿Qué gana?",
+          "rewardDescription": "Podés dejar cualquiera de los dos bonos en 0.",
+          "boostTitle": "Aumento de XP",
+          "optional": "Opcional",
+          "boostDescription": "Sube el XP de cada desafío a medida que crece la racha; dejalo en 0 para desactivarlo."
+        },
+        "fieldLabels": {
+          "boostStepPercent": "Aumento de XP por paso",
+          "boostMaxPercent": "Aumento máximo de XP"
+        }
+      },
+      "units": {
+        "days": "días",
+        "challenges": "desafíos",
+        "xp": "XP",
+        "coins": "monedas",
+        "percent": "%"
+      },
+      "preview": {
+        "heading": "Así lo ve el alumno",
+        "disabled": "Esta racha está desactivada: los alumnos no la ven.",
+        "incomplete": "Completá valores válidos para ver cómo lo verá el alumno.",
+        "dailyGoalBoth": "Aprobá {{ count }} desafíos en un día y ganás {{ xp }} XP y {{ coins }} monedas.",
+        "dailyGoalXp": "Aprobá {{ count }} desafíos en un día y ganás {{ xp }} XP.",
+        "dailyGoalCoins": "Aprobá {{ count }} desafíos en un día y ganás {{ coins }} monedas.",
+        "dailyGoalNone": "Aprobá {{ count }} desafíos en un día para cumplir la meta diaria.",
+        "dailyStreakBoth": "Estudiá {{ count }} días seguidos y ganás {{ xp }} XP y {{ coins }} monedas.",
+        "dailyStreakXp": "Estudiá {{ count }} días seguidos y ganás {{ xp }} XP.",
+        "dailyStreakCoins": "Estudiá {{ count }} días seguidos y ganás {{ coins }} monedas.",
+        "dailyStreakNone": "Estudiá {{ count }} días seguidos para mantener la racha activa.",
+        "challengeStreakBoth": "Aprobá {{ count }} desafíos seguidos y ganás {{ xp }} XP y {{ coins }} monedas.",
+        "challengeStreakXp": "Aprobá {{ count }} desafíos seguidos y ganás {{ xp }} XP.",
+        "challengeStreakCoins": "Aprobá {{ count }} desafíos seguidos y ganás {{ coins }} monedas.",
+        "challengeStreakNone": "Aprobá {{ count }} desafíos seguidos para mantener la racha activa.",
+        "dailyStreakBoost": "Después, tu XP sube {{ step }} % cada {{ every }} días, hasta {{ max }} %.",
+        "challengeStreakBoost": "Después, tu XP sube {{ step }} % cada {{ every }} desafíos, hasta {{ max }} %."
       }
     },
     "contentReplace": {

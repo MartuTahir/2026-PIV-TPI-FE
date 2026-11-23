@@ -12,18 +12,24 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import {
+  GenericBadge,
+  GenericCard,
   GenericConfirmModal,
+  GenericIcon,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
+  GenericTabItem,
+  GenericTabs,
 } from '@2026-p4-fe/ui';
 
 import { PLATFORM_TIME_ZONE } from '../../../../core/format';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
@@ -33,22 +39,115 @@ import {
   STREAK_GROUPS,
   StreakNumericField,
   StreakSettingsGroup,
-  streakFieldMinimum,
   streakFieldMaximum,
+  streakFieldMinimum,
   streakSettingsDraft,
   streakSettingsErrors,
   streakSettingsPayload,
 } from '../../data-access/course-streaks.view';
 import { timezoneLabel } from '../../data-access/timezone-label';
 
+interface GroupSectionConfig {
+  readonly thresholdField: StreakNumericField;
+  readonly thresholdTitleKey: string;
+  readonly thresholdDescriptionKey: string;
+  readonly boostFields: readonly StreakNumericField[];
+}
+
+interface TranslatedPhrase {
+  readonly key: string;
+  readonly params: Readonly<Record<string, number>>;
+}
+
+type StreakPreviewState =
+  | { readonly kind: 'disabled' }
+  | { readonly kind: 'incomplete' }
+  | {
+      readonly kind: 'ready';
+      readonly main: TranslatedPhrase;
+      readonly boost: TranslatedPhrase | null;
+      readonly dayRule: string | null;
+    };
+
+const REWARD_FIELDS: readonly StreakNumericField[] = ['bonusXp', 'bonusCoins'];
+
+const GROUP_SECTIONS: Readonly<Record<StreakSettingsGroup, GroupSectionConfig>> = {
+  dailyGoal: {
+    thresholdField: 'targetChallenges',
+    thresholdTitleKey: 'courses.streaks.editor.sections.thresholdDailyGoalTitle',
+    thresholdDescriptionKey: 'courses.streaks.editor.sections.thresholdDailyGoalDescription',
+    boostFields: [],
+  },
+  dailyStreak: {
+    thresholdField: 'minDays',
+    thresholdTitleKey: 'courses.streaks.editor.sections.thresholdDailyStreakTitle',
+    thresholdDescriptionKey: 'courses.streaks.editor.sections.thresholdDailyStreakDescription',
+    boostFields: ['boostEveryDays', 'boostStepPercent', 'boostMaxPercent'],
+  },
+  challengeStreak: {
+    thresholdField: 'minChallenges',
+    thresholdTitleKey: 'courses.streaks.editor.sections.thresholdChallengeStreakTitle',
+    thresholdDescriptionKey: 'courses.streaks.editor.sections.thresholdChallengeStreakDescription',
+    boostFields: ['boostEveryChallenges', 'boostStepPercent', 'boostMaxPercent'],
+  },
+};
+
+const FIELD_UNIT_KEYS: Readonly<Record<StreakNumericField, string>> = {
+  targetChallenges: 'courses.streaks.units.challenges',
+  minDays: 'courses.streaks.units.days',
+  minChallenges: 'courses.streaks.units.challenges',
+  bonusXp: 'courses.streaks.units.xp',
+  bonusCoins: 'courses.streaks.units.coins',
+  boostEveryDays: 'courses.streaks.units.days',
+  boostEveryChallenges: 'courses.streaks.units.challenges',
+  boostStepPercent: 'courses.streaks.units.percent',
+  boostMaxPercent: 'courses.streaks.units.percent',
+};
+
+const FIELD_LABEL_OVERRIDES: Partial<Record<StreakNumericField, string>> = {
+  boostStepPercent: 'courses.streaks.editor.fieldLabels.boostStepPercent',
+  boostMaxPercent: 'courses.streaks.editor.fieldLabels.boostMaxPercent',
+};
+
+function isStreakGroup(value: string): value is StreakSettingsGroup {
+  return (STREAK_GROUPS as readonly string[]).includes(value);
+}
+
+function parseWholeNumber(raw: string | undefined): number | null {
+  const normalized = (raw ?? '').trim();
+  if (!/^\d+$/.test(normalized)) return null;
+  const parsed = Number(normalized);
+  return Number.isSafeInteger(parsed) ? parsed : null;
+}
+
+function findFirstGroupWithPaths(paths: Iterable<string>): StreakSettingsGroup | null {
+  const list = [...paths];
+  for (const group of STREAK_GROUPS) {
+    const prefix = `${group}.`;
+    if (list.some(path => path.startsWith(prefix))) return group;
+  }
+  return null;
+}
+
+function rewardVariant(xp: number, coins: number): 'Both' | 'Xp' | 'Coins' | 'None' {
+  if (xp > 0 && coins > 0) return 'Both';
+  if (xp > 0) return 'Xp';
+  if (coins > 0) return 'Coins';
+  return 'None';
+}
+
 /** Presentational editor; hands over the complete validated settings without performing HTTP calls. */
 @Component({
   selector: 'app-cohort-streak-settings-editor',
   imports: [
+    GenericBadge,
+    GenericCard,
     GenericConfirmModal,
+    GenericIcon,
     GenericInput,
     GenericSelect,
     GenericSwitch,
+    GenericTabs,
     HelpHintComponent,
     TPipe,
   ],
@@ -59,6 +158,7 @@ import { timezoneLabel } from '../../data-access/timezone-label';
 export class CohortStreakSettingsEditorComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  private readonly i18n = inject(I18nPort);
   readonly settings = input.required<CohortStreakSettings>();
   readonly readOnly = input(false);
   readonly saving = input(false);
@@ -79,7 +179,18 @@ export class CohortStreakSettingsEditorComponent {
     this.settings();
     return false;
   });
+  /** Active tab: opens on the first group with errors if any, otherwise dailyGoal. */
+  readonly activeTab = linkedSignal<StreakSettingsGroup>(() => {
+    const initialErrors = streakSettingsErrors(streakSettingsDraft(this.settings()));
+    const server = untracked(() => this.serverFields());
+    return (
+      findFirstGroupWithPaths(server) ??
+      findFirstGroupWithPaths(Object.keys(initialErrors)) ??
+      'dailyGoal'
+    );
+  });
   readonly groups = STREAK_GROUPS;
+  protected readonly rewardFields = REWARD_FIELDS;
   protected readonly help = COURSES_HELP_TOPICS;
   /** Help beside each streak, explaining its harder fields. */
   protected readonly groupHelp: Readonly<Record<StreakSettingsGroup, HelpTopic>> = {
@@ -94,6 +205,75 @@ export class CohortStreakSettingsEditorComponent {
   private pendingLeave: Promise<boolean> | null = null;
   private resolveLeave: ((allow: boolean) => void) | null = null;
 
+  protected readonly activeEnabled = computed(() => this.draft().groups[this.activeTab()].enabled);
+  protected readonly activeConfig = computed<GroupSectionConfig>(
+    () => GROUP_SECTIONS[this.activeTab()],
+  );
+
+  /** Tab items with text and icon status indicators that never rely on color alone. */
+  protected readonly tabItems = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const draft = this.draft();
+    return STREAK_GROUPS.map(group => {
+      const enabled = draft.groups[group].enabled;
+      const name = this.i18n.t(`courses.streaks.groups.${group}`);
+      return {
+        id: group,
+        label: this.i18n.t(
+          enabled ? 'courses.streaks.editor.tabActive' : 'courses.streaks.editor.tabInactive',
+          { name },
+        ),
+        icon: enabled ? 'check' : undefined,
+      };
+    });
+  });
+
+  /** Live student-facing preview computed from the current draft for the active tab. */
+  protected readonly preview = computed<StreakPreviewState>(() => {
+    const group = this.activeTab();
+    const draft = this.draft();
+    const groupDraft = draft.groups[group];
+    if (!groupDraft.enabled) return { kind: 'disabled' };
+
+    const prefix = `${group}.`;
+    const hasErrors = Object.keys(this.errors()).some(path => path.startsWith(prefix));
+    if (hasErrors) return { kind: 'incomplete' };
+
+    const config = GROUP_SECTIONS[group];
+    const count = parseWholeNumber(groupDraft.values[config.thresholdField]);
+    const xp = parseWholeNumber(groupDraft.values.bonusXp);
+    const coins = parseWholeNumber(groupDraft.values.bonusCoins);
+    if (count === null || xp === null || coins === null) return { kind: 'incomplete' };
+
+    const main: TranslatedPhrase = {
+      key: `courses.streaks.preview.${group}${rewardVariant(xp, coins)}`,
+      params: { count, xp, coins },
+    };
+
+    let boost: TranslatedPhrase | null = null;
+    if (group === 'dailyStreak' || group === 'challengeStreak') {
+      const everyField: StreakNumericField =
+        group === 'dailyStreak' ? 'boostEveryDays' : 'boostEveryChallenges';
+      const every = parseWholeNumber(groupDraft.values[everyField]);
+      const step = parseWholeNumber(groupDraft.values.boostStepPercent);
+      const max = parseWholeNumber(groupDraft.values.boostMaxPercent);
+      if (every === null || step === null || max === null) return { kind: 'incomplete' };
+      if (step > 0 && max > 0 && every > 0) {
+        boost = {
+          key: `courses.streaks.preview.${group}Boost`,
+          params: { step, every, max },
+        };
+      }
+    }
+
+    return {
+      kind: 'ready',
+      main,
+      boost,
+      dayRule: group === 'dailyStreak' ? draft.dayRule : null,
+    };
+  });
+
   constructor() {
     inject(DestroyRef).onDestroy(() => this.finishLeave(false));
     effect(() => {
@@ -104,6 +284,18 @@ export class CohortStreakSettingsEditorComponent {
 
   readonly minimum = streakFieldMinimum;
   readonly maximum = streakFieldMaximum;
+
+  selectTab(id: string): void {
+    if (isStreakGroup(id)) this.activeTab.set(id);
+  }
+
+  protected fieldUnitKey(field: StreakNumericField): string {
+    return FIELD_UNIT_KEYS[field];
+  }
+
+  protected fieldLabelKey(field: StreakNumericField): string {
+    return FIELD_LABEL_OVERRIDES[field] ?? `courses.streaks.fields.${field}`;
+  }
 
   updateRule(value: string): void {
     if (this.locked() || !this.draft().groups.dailyStreak.enabled) return;
@@ -146,9 +338,10 @@ export class CohortStreakSettingsEditorComponent {
     return streakSettingsPayload(this.draft());
   }
 
-  /** Shows the error of every invalid field, even the ones not touched yet. */
+  /** Shows the error of every invalid field, even the ones not touched yet, and focuses the first one. */
   showErrors(): void {
     this.submitted.set(true);
+    this.focusInvalidField();
   }
 
   discard(): void {
@@ -182,11 +375,22 @@ export class CohortStreakSettingsEditorComponent {
     resolve?.(allow);
   }
 
-  private focusInvalidField(): void {
+  /** Switches to the first tab holding an error, if any, and focuses its first invalid field. */
+  focusInvalidField(): void {
+    const invalidGroup = this.firstErrorGroup();
+    if (invalidGroup) this.activeTab.set(invalidGroup);
     afterNextRender(
       () => this.element.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
       { injector: this.injector },
     );
+  }
+
+  private firstErrorGroup(): StreakSettingsGroup | null {
+    const fromServer = findFirstGroupWithPaths(this.serverFields());
+    if (fromServer) return fromServer;
+    const errorPaths = Object.keys(this.errors());
+    const visiblePaths = errorPaths.filter(path => this.fieldError(path) !== '');
+    return findFirstGroupWithPaths(visiblePaths) ?? findFirstGroupWithPaths(errorPaths);
   }
 
   private touch(path: string): void {

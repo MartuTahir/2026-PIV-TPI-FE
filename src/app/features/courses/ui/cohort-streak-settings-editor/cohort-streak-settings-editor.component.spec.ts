@@ -25,35 +25,120 @@ describe('CohortStreakSettingsEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  function tabButton(group: string): HTMLButtonElement {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      `[role="tab"][data-tab-id="${group}"]`,
+    )!;
+  }
+
+  function previewAside(): HTMLElement {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('aside')!;
+  }
+
   it('explains how changes apply and each of the three groups in paged helps', () => {
-    const topics = fixture.debugElement
-      .queryAll(By.directive(HelpHintComponent))
-      .map(element => (element.componentInstance as HelpHintComponent).topic()?.id);
-    expect(topics).toEqual([
-      'streakChanges',
-      'streakTimezone',
-      'streakDailyGoal',
-      'streakDailyStreak',
-      'streakChallengeStreak',
-    ]);
-    expect(
+    const readTopicIds = (): (string | undefined)[] =>
       fixture.debugElement
         .queryAll(By.directive(HelpHintComponent))
-        .map(element => (element.componentInstance as HelpHintComponent).topic()?.stepKeys.length),
-    ).toEqual([3, 2, 3, 3, 3]);
+        .map(element => (element.componentInstance as HelpHintComponent).topic()?.id);
+
+    expect(readTopicIds()).toEqual(['streakTimezone', 'streakChanges', 'streakDailyGoal']);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain(es.t('courses.help.streakChanges.title'));
+    expect(text).toContain(es.t('courses.streaks.editor.changesNote'));
     // The consequences live in the help, not in a callout above the fields.
     expect(text).not.toContain(es.t('courses.help.streakChanges.step1'));
+
+    tabButton('dailyStreak').click();
+    fixture.detectChanges();
+    expect(readTopicIds()).toEqual(['streakTimezone', 'streakChanges', 'streakDailyStreak']);
+
+    tabButton('challengeStreak').click();
+    fixture.detectChanges();
+    expect(readTopicIds()).toEqual(['streakTimezone', 'streakChanges', 'streakChallengeStreak']);
   });
 
   it('shows the zone of the platform as text, with no control to change it', () => {
     const zone = (fixture.nativeElement as HTMLElement).querySelector('.timezone');
-    expect(zone?.textContent).toContain(`${es.t('courses.streaks.fields.timezone')}:`);
-    expect(zone?.textContent).toContain('Buenos Aires, Argentina (GMT-3)');
+    expect(zone?.textContent).toContain(
+      es.t('courses.streaks.editor.midnightNote', { timezone: 'Buenos Aires, Argentina (GMT-3)' }),
+    );
     // What the zone is for lives in the help beside it, not in a line of text below.
     expect(zone?.textContent).not.toContain(es.t('courses.help.streakTimezone.step1'));
     expect(zone?.querySelector('input, select, [role="combobox"]')).toBeNull();
+  });
+
+  it('switches tabs, links tablist and tabpanel attributes, and reflects enabled state in tab text', () => {
+    const dailyGoalTab = tabButton('dailyGoal');
+    const dailyStreakTab = tabButton('dailyStreak');
+    const panel = (): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="tabpanel"]')!;
+
+    expect(dailyGoalTab.getAttribute('aria-selected')).toBe('true');
+    expect(dailyGoalTab.getAttribute('aria-controls')).toBe(panel().id);
+    expect(panel().getAttribute('aria-labelledby')).toBe(dailyGoalTab.id);
+    expect(dailyStreakTab.textContent).toContain(
+      es.t('courses.streaks.editor.tabInactive', {
+        name: es.t('courses.streaks.groups.dailyStreak'),
+      }),
+    );
+
+    dailyStreakTab.click();
+    fixture.detectChanges();
+    expect(component.activeTab()).toBe('dailyStreak');
+    expect(dailyStreakTab.getAttribute('aria-selected')).toBe('true');
+    expect(dailyStreakTab.getAttribute('aria-controls')).toBe(panel().id);
+    expect(panel().getAttribute('aria-labelledby')).toBe(dailyStreakTab.id);
+
+    component.updateEnabled('dailyStreak', true);
+    fixture.detectChanges();
+    expect(tabButton('dailyStreak').textContent).toContain(
+      es.t('courses.streaks.editor.tabActive', {
+        name: es.t('courses.streaks.groups.dailyStreak'),
+      }),
+    );
+  });
+
+  it('activates the tab containing an invalid field when focusing errors', async () => {
+    component.updateEnabled('challengeStreak', true);
+    component.updateNumber('challengeStreak', 'minChallenges', '');
+    expect(component.activeTab()).toBe('dailyGoal');
+
+    component.showErrors();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(component.activeTab()).toBe('challengeStreak');
+    const invalidInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    expect(invalidInput).not.toBeNull();
+    expect(document.activeElement).toBe(invalidInput);
+  });
+
+  it('updates the student preview for disabled, active and invalid streaks', () => {
+    expect(previewAside().textContent).toContain(es.t('courses.streaks.preview.disabled'));
+
+    tabButton('dailyStreak').click();
+    component.updateEnabled('dailyStreak', true);
+    component.updateNumber('dailyStreak', 'minDays', '7');
+    component.updateNumber('dailyStreak', 'bonusXp', '50');
+    component.updateNumber('dailyStreak', 'bonusCoins', '10');
+    component.updateNumber('dailyStreak', 'boostEveryDays', '7');
+    component.updateNumber('dailyStreak', 'boostStepPercent', '5');
+    component.updateNumber('dailyStreak', 'boostMaxPercent', '25');
+    fixture.detectChanges();
+
+    const activeText = previewAside().textContent ?? '';
+    expect(activeText).toContain(
+      es.t('courses.streaks.preview.dailyStreakBoth', { count: 7, xp: 50, coins: 10 }),
+    );
+    expect(activeText).toContain(
+      es.t('courses.streaks.preview.dailyStreakBoost', { step: 5, every: 7, max: 25 }),
+    );
+
+    component.updateNumber('dailyStreak', 'minDays', '');
+    fixture.detectChanges();
+    expect(previewAside().textContent).toContain(es.t('courses.streaks.preview.incomplete'));
+    expect(previewAside().textContent).not.toContain('NaN');
   });
 
   it('does not count a cohort saved in another zone as an unsaved change', () => {

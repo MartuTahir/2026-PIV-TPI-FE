@@ -27910,6 +27910,62 @@
         "boost": "Current XP increase: {{ percent }}%",
         "dailyNext": "Next increase at {{ count }} days",
         "challengesNext": "Next increase at {{ count }} challenges"
+      },
+      "editor": {
+        "midnightNote": "A day ends at midnight · {{ timezone }}",
+        "changesNote": "Changes apply starting tomorrow",
+        "tabActive": "{{ name }} · Active",
+        "tabInactive": "{{ name }} · Inactive",
+        "summaries": {
+          "dailyGoal": "Rewards completing a target number of challenges in the same day.",
+          "dailyStreak": "Rewards keeping consecutive days passing challenges.",
+          "challengeStreak": "Rewards passing consecutive challenges without failing an attempt."
+        },
+        "sections": {
+          "dayRuleTitle": "When does a day count?",
+          "dayRuleDescription": "Choose which activity adds a day to the streak.",
+          "thresholdDailyGoalTitle": "When is it met?",
+          "thresholdDailyGoalDescription": "Distinct challenges a student must pass on the same day.",
+          "thresholdDailyStreakTitle": "When is it rewarded?",
+          "thresholdDailyStreakDescription": "Minimum consecutive days before the bonus starts.",
+          "thresholdChallengeStreakTitle": "When is it rewarded?",
+          "thresholdChallengeStreakDescription": "Minimum consecutive passed challenges before the bonus starts.",
+          "rewardTitle": "What do they earn?",
+          "rewardDescription": "You can leave either bonus at 0.",
+          "boostTitle": "XP boost",
+          "optional": "Optional",
+          "boostDescription": "Increases challenge XP as the streak grows; leave at 0 to turn it off."
+        },
+        "fieldLabels": {
+          "boostStepPercent": "XP increase per step",
+          "boostMaxPercent": "Maximum XP increase"
+        }
+      },
+      "units": {
+        "days": "days",
+        "challenges": "challenges",
+        "xp": "XP",
+        "coins": "coins",
+        "percent": "%"
+      },
+      "preview": {
+        "heading": "How students see it",
+        "disabled": "This streak is turned off: students do not see it.",
+        "incomplete": "Enter valid values to see how students will view it.",
+        "dailyGoalBoth": "Pass {{ count }} challenges in a day and earn {{ xp }} XP and {{ coins }} coins.",
+        "dailyGoalXp": "Pass {{ count }} challenges in a day and earn {{ xp }} XP.",
+        "dailyGoalCoins": "Pass {{ count }} challenges in a day and earn {{ coins }} coins.",
+        "dailyGoalNone": "Pass {{ count }} challenges in a day to meet the daily goal.",
+        "dailyStreakBoth": "Study {{ count }} days in a row and earn {{ xp }} XP and {{ coins }} coins.",
+        "dailyStreakXp": "Study {{ count }} days in a row and earn {{ xp }} XP.",
+        "dailyStreakCoins": "Study {{ count }} days in a row and earn {{ coins }} coins.",
+        "dailyStreakNone": "Study {{ count }} days in a row to keep the streak active.",
+        "challengeStreakBoth": "Pass {{ count }} challenges in a row and earn {{ xp }} XP and {{ coins }} coins.",
+        "challengeStreakXp": "Pass {{ count }} challenges in a row and earn {{ xp }} XP.",
+        "challengeStreakCoins": "Pass {{ count }} challenges in a row and earn {{ coins }} coins.",
+        "challengeStreakNone": "Pass {{ count }} challenges in a row to keep the streak active.",
+        "dailyStreakBoost": "After that, your XP increases by {{ step }}% every {{ every }} days, up to {{ max }}%.",
+        "challengeStreakBoost": "After that, your XP increases by {{ step }}% every {{ every }} challenges, up to {{ max }}%."
       }
     },
     "contentReplace": {
