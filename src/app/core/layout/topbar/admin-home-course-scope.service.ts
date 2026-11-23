@@ -10,6 +10,7 @@ export class AdminHomeCourseScopeService {
   readonly allowAll = signal(true);
   readonly value = signal('');
   readonly extraIds = signal<readonly string[]>([]);
+  readonly extraNames = signal<ReadonlyMap<string, string>>(new Map());
 
   private handler: ((courseId: string) => void) | null = null;
 

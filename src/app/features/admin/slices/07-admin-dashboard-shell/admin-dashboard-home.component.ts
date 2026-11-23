@@ -1281,6 +1281,7 @@ export class AdminDashboardHomeComponent {
         this.adminHomeCourseScope.allowAll.set(this.canReadPlatformOverview());
         this.adminHomeCourseScope.value.set(this.selectedCourse() ?? '');
         this.adminHomeCourseScope.extraIds.set(this.seenCourseIds());
+        this.adminHomeCourseScope.extraNames.set(this.courses.names());
       } else {
         this.adminHomeCourseScope.unregister();
       }

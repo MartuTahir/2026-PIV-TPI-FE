@@ -102,6 +102,8 @@ export class CoursePickerComponent {
   readonly restrictTo = input<readonly string[] | null>(null);
   /** Ids the screen knows besides the catalog's. */
   readonly extraIds = input<readonly string[]>([]);
+  /** Optional fallback names for `extraIds` when the picker lives outside the page's CourseLookupService injector. */
+  readonly extraNames = input<ReadonlyMap<string, string> | null>(null);
   /**
    * Choices that are not a course (e.g. "only the platform"), listed right after the whole-platform
    * option. Their value is theirs to define; it is never taken for a course id.
@@ -155,7 +157,7 @@ export class CoursePickerComponent {
         const entry = inCatalog.get(id) ?? null;
         return {
           id,
-          name: entry?.name ?? this.lookup?.names().get(id) ?? '',
+          name: entry?.name ?? this.lookup?.names().get(id) ?? this.extraNames()?.get(id) ?? '',
           startDate: entry?.startDate ?? '',
           entry,
         };
