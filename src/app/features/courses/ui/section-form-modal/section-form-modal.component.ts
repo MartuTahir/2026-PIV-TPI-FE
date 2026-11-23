@@ -147,16 +147,18 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             [(value)]="title"
           />
 
-          <generic-textarea
-            [label]="'courses.sectionForm.description' | t"
-            [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
-            [rows]="5"
-            [showCount]="true"
-            [maxLength]="descriptionMaxLength"
-            [error]="descriptionError()"
-            [disabled]="submitting()"
-            [(value)]="description"
-          />
+          @if (showDescription()) {
+            <generic-textarea
+              [label]="'courses.sectionForm.description' | t"
+              [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
+              [rows]="5"
+              [showCount]="true"
+              [maxLength]="descriptionMaxLength"
+              [error]="descriptionError()"
+              [disabled]="submitting()"
+              [(value)]="description"
+            />
+          }
 
           <generic-switch
             [label]="'courses.sectionForm.visible' | t"
@@ -236,6 +238,8 @@ export class SectionFormModalComponent {
   /** Existing section to prefill the form when editing. */
   readonly section = input<SectionResponse | null>(null);
   readonly submitting = input(false);
+  /** Whether to show the description field; false for roadmap-only units that store no description. */
+  readonly showDescription = input(true);
   /** Offers the prerequisites tab: units the student completes before this one. */
   readonly showPrerequisites = input(false);
   /** Units that can be required, as the picker lists them. */
@@ -365,7 +369,12 @@ export class SectionFormModalComponent {
   });
 
   readonly descriptionError = computed(() => {
-    if (!this.hasSubmitted() || this.description().length <= DESCRIPTION_MAX_LENGTH) return '';
+    if (
+      !this.showDescription() ||
+      !this.hasSubmitted() ||
+      this.description().length <= DESCRIPTION_MAX_LENGTH
+    )
+      return '';
     this.i18n.lang();
     return this.i18n.t('courses.sectionForm.errors.descriptionLength', {
       max: DESCRIPTION_MAX_LENGTH,
@@ -415,7 +424,7 @@ export class SectionFormModalComponent {
     const minXp = this.showPrerequisites() ? this.parsedMinXp() : undefined;
     this.submitted.emit({
       title: this.title().trim(),
-      description: this.description().trim(),
+      description: this.showDescription() ? this.description().trim() : '',
       isVisible: this.isVisible(),
       ...(this.prerequisiteIds().length > 0
         ? { prerequisiteIds: [...this.prerequisiteIds()] }

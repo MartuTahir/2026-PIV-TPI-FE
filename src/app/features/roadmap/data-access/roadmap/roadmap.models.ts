@@ -492,8 +492,6 @@ export interface NewActivity {
 export interface Section {
   id: string;
   name: string;
-  /** Optional unit description when returned by the backend. */
-  description?: string;
   xpThreshold: number;
   order: number;
   activities: Activity[];

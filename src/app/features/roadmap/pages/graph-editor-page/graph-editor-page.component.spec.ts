@@ -1174,25 +1174,24 @@ describe('GraphEditorPageComponent creation entry points', () => {
 
     TestBed.resetTestingModule();
     const own = mount({ roadmap: 'secondary' });
-    own.sectionsSignal.update(sections =>
-      sections.map(section =>
-        section.id === 'u1' ? { ...section, description: 'Existing summary' } : section,
-      ),
-    );
     const ownStore = TestBed.inject(RoadmapStore);
 
     own.page.sectionAction({ id: 'u1', action: 'edit' });
     own.view.detectChanges();
 
     expect(own.page.ownSectionEditing()?.id).toBe('u1');
-    expect(own.page.ownSectionEditing()?.description).toBe('Existing summary');
     expect(
       (own.view.nativeElement as HTMLElement).querySelector('app-section-form-modal'),
     ).not.toBeNull();
-    own.page.saveOwnSectionEdit({ title: 'Renamed', description: 'Desc', isVisible: true });
+    expect(
+      (own.view.nativeElement as HTMLElement).querySelector(
+        'app-section-form-modal generic-textarea',
+      ),
+    ).toBeNull();
+    own.page.saveOwnSectionEdit({ title: 'Renamed', description: '', isVisible: true });
     expect(ownStore.editSection).toHaveBeenCalledWith(
       'u1',
-      expect.objectContaining({ name: 'Renamed', description: 'Desc' }),
+      { name: 'Renamed', xpThreshold: 0, biome: undefined },
       expect.any(Function),
       expect.any(Function),
     );

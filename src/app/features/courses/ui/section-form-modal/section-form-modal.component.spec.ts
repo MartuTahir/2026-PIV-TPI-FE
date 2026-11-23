@@ -160,4 +160,14 @@ describe('SectionFormModalComponent', () => {
     expect(component.minXpText()).toBe('400');
     expect(component.parsedMinXp()).toBe(400);
   });
+
+  it('hides the description field and skips description validation when showDescription is false', () => {
+    fixture.componentRef.setInput('showDescription', false);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-textarea')).toBeNull();
+    component.title.set('Unidad propia');
+    component.description.set('d'.repeat(1001));
+    expect(submit()).toEqual({ title: 'Unidad propia', description: '', isVisible: false });
+  });
 });

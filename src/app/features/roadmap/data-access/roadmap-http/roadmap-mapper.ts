@@ -345,7 +345,6 @@ export function backendSectionToSection(section: BackendSectionResponse): Sectio
   return {
     id: section.id,
     name: section.name,
-    ...(section.description ? { description: section.description } : {}),
     xpThreshold: 0,
     order: section.sortOrder,
     biome: fromBackendBiome(section.biome),

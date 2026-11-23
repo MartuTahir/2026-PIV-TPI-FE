@@ -778,6 +778,7 @@
     mode="edit"
     [entityKind]="section.parentSectionId ? 'subsection' : 'section'"
     [section]="section"
+    [showDescription]="false"
     [submitting]="sectionActionBusy()"
     [requestError]="managedError()"
     (submitted)="saveOwnSectionEdit($event)"

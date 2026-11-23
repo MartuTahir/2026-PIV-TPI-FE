@@ -1589,7 +1589,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       id: section.id,
       courseCohortId: cohortId,
       title: section.name,
-      description: section.description ?? '',
+      description: '',
       orderIndex: section.order,
       ...(section.parentSectionId ? { parentSectionId: section.parentSectionId } : {}),
       isVisible: section.visible !== false,
@@ -1616,7 +1616,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       section.id,
       {
         name: value.title,
-        description: value.description,
         xpThreshold: section.xpThreshold,
         biome: section.biome,
       },
