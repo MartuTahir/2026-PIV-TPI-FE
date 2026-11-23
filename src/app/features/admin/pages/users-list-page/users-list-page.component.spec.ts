@@ -331,4 +331,13 @@ describe('UsersListPageComponent', () => {
     // THEN
     expect(host().querySelector('app-user-role-page')).not.toBeNull();
   });
+
+  it('renders the localized Filtros label on the toolbar filter button', async () => {
+    // GIVEN / WHEN
+    await flushPage(buildUsers(1));
+
+    // THEN
+    const filterButton = host().querySelector<HTMLButtonElement>('generic-filter button');
+    expect(filterButton?.textContent?.trim()).toBe('Filtros');
+  });
 });

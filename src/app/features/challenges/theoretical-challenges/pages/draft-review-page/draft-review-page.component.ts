@@ -5,6 +5,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  Injector,
   effect,
   ElementRef,
   inject,
@@ -597,7 +598,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
             }
             @if (current.status === 'IN_REVIEW') {
               <!-- HU92: the last step of the review, after the questions it closes. -->
-              <div class="approve-set">
+              <div #approveSetBox class="approve-set">
                 @if (!draftApprovable()) {
                   <p id="approve-set-hint" class="hint">
                     {{ 'theoretical.draftReview.approveSetHint' | t }}
@@ -843,6 +844,7 @@ export class DraftReviewPageComponent {
 
   private readonly pageHeader = viewChild<ElementRef<HTMLElement>>('pageHeader');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   /** What the page scrolls with: the shell panel, not the window. Found once it is in the document. */
   private scrollTarget: ScrollTarget | null = null;
   private readonly destroyed = inject(DestroyRef);
@@ -974,6 +976,33 @@ export class DraftReviewPageComponent {
   protected readonly draftApprovable = computed(() => {
     const current = this.draft();
     return current !== undefined && canApproveDraft(current);
+  });
+
+  private readonly approveSetBox = viewChild<ElementRef<HTMLElement>>('approveSetBox');
+  private wasApprovable: boolean | null = null;
+
+  /**
+   * When the last question gets approved, the page goes down to «Aprobar el conjunto y continuar»
+   * and puts the focus on it: the next step is in front of the professor, with no scrolling. It
+   * only reacts to the change, so opening a review that is already complete does not move the page.
+   */
+  private readonly goToApproveSet = effect(() => {
+    const approvable = this.draftApprovable();
+    const changed = this.wasApprovable === false && approvable;
+    this.wasApprovable = approvable;
+    if (!changed) return;
+    afterNextRender(
+      () => {
+        const box = this.approveSetBox()?.nativeElement;
+        if (!box) return;
+        const reduced =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        box.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        box.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   });
 
   protected readonly approvablePending = computed(() =>

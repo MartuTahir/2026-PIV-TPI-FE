@@ -1,4 +1,4 @@
-import { TestCard } from './test-card.model';
+import { METHODS_CARD_TYPE_ID, TestCard } from './test-card.model';
 
 export interface AvailableClassInfo {
   readonly className: string;
@@ -43,6 +43,7 @@ export function nameFromClass(className: string, fallback: string): string {
 
 /**
  * Finds all repository classes that have at least one method not claimed by an existing test card.
+ * A card that selects its whole class (no specific methods) claims every method of that class.
  *
  * @param availableClasses map of class names to all their declared methods
  * @param existingCards current list of cards
@@ -53,7 +54,13 @@ export function findAvailableClassesWithFreeMethods(
   existingCards: readonly TestCard[],
 ): AvailableClassInfo[] {
   const claimedMethods = new Set<string>();
+  const wholeClasses = new Set<string>();
   for (const card of existingCards) {
+    // A card compiles without `methods` (the whole class) unless it is a methods card with some.
+    if (card.typeId !== METHODS_CARD_TYPE_ID || card.methods.length === 0) {
+      wholeClasses.add(card.className);
+      continue;
+    }
     for (const method of card.methods) {
       claimedMethods.add(`${card.className}|${method}`);
     }
@@ -62,6 +69,9 @@ export function findAvailableClassesWithFreeMethods(
   const result: AvailableClassInfo[] = [];
 
   for (const [className, methods] of Object.entries(availableClasses)) {
+    if (wholeClasses.has(className)) {
+      continue;
+    }
     const free = methods.filter(m => !claimedMethods.has(`${className}|${m}`));
     if (free.length > 0) {
       result.push({

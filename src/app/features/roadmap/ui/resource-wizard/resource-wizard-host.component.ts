@@ -143,6 +143,8 @@ export class ResourceWizardHostComponent implements OnInit {
   readonly unitRows = input<readonly WizardPanelRow[]>([]);
   /** Edit mode: the resource to change, with its node. Null builds new resources instead. */
   readonly edit = input<ResourceEditTarget | null>(null);
+  /** Shown inside a page, under the shell, and not as a layer over the whole window. */
+  readonly onPage = input(false);
 
   /** Every resource was added (or the edit saved): the parent reloads its list and closes the wizard. */
   readonly finished = output<void>();
@@ -153,7 +155,8 @@ export class ResourceWizardHostComponent implements OnInit {
   /** Edit mode: the teacher asks to delete the resource; the parent confirms and removes it. */
   readonly deleteRequested = output<void>();
 
-  private readonly wizard = viewChild(ResourceWizardComponent);
+  /** The wizard inside: a page draws its steps beside its own title. */
+  readonly wizard = viewChild(ResourceWizardComponent);
 
   /** Edit mode: the draft the wizard opens with, once the text of a text resource is read. */
   protected readonly editSeed = signal<ResourceEditSeed | null>(null);
@@ -616,15 +619,24 @@ export class ResourceWizardHostComponent implements OnInit {
   /** Close: with something written, the teacher confirms first. */
   protected requestClose(): void {
     if (this.busy()) return;
-    if (this.wizard()?.hasWritten() || this.published.size > 0) {
+    if (this.hasUnsavedWork()) {
       this.leaveConfirmation.set(true);
       return;
     }
     this.closed.emit();
   }
 
-  protected confirmLeave(): void {
-    this.leaveConfirmation.set(false);
+  /** Whether leaving would lose something: what was written, or content already published. */
+  hasUnsavedWork(): boolean {
+    return !!this.wizard()?.hasWritten() || this.published.size > 0;
+  }
+
+  /**
+   * Removes what the wizard already put in Courses and will not use (uploaded files, content whose
+   * node failed), and ends when all of it is gone. The list is read again if it was showing them.
+   * @returns an observable that ends when the content is removed
+   */
+  discardWork(): Observable<void> {
     const removals: Observable<void>[] = [];
     this.leavingRemovals = removals;
     this.wizard()?.discardUploads();
@@ -633,12 +645,18 @@ export class ResourceWizardHostComponent implements OnInit {
     const listShowsThem = this.heldRowKeys().size > 0;
     this.busy.set(true);
     // The list is read after the removals: read before, it would still show what was discarded.
-    forkJoin(removals)
-      .pipe(finalize(() => this.busy.set(false)))
-      .subscribe(() => {
+    return forkJoin(removals).pipe(
+      tap(() => {
         if (listShowsThem) this.progressed.emit();
-        this.closed.emit();
-      });
+      }),
+      map(() => undefined),
+      finalize(() => this.busy.set(false)),
+    );
+  }
+
+  protected confirmLeave(): void {
+    this.leaveConfirmation.set(false);
+    this.discardWork().subscribe(() => this.closed.emit());
   }
 
   /** One resource: its content (uploaded, or published now), then its node. */

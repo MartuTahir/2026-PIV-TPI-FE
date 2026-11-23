@@ -101,6 +101,8 @@ export interface BackendHistoryPage<T> {
 /** Kinds of coins movement (`CoinMovementType`). */
 export type BackendCoinMovementType =
   | 'CHALLENGE_CREDIT'
+  /** Bonus of an approved challenge, after its `CHALLENGE_CREDIT` (tpi-accounting#591). */
+  | 'CHALLENGE_BONUS_CREDIT'
   | 'DIRECT_PURCHASE_DEBIT'
   | 'AUCTION_WIN_DEBIT'
   /** A losing bid of an auction where the losing bids pay (tpi-accounting#453). */

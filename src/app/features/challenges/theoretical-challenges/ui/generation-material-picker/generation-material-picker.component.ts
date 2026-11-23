@@ -81,33 +81,38 @@ import {
                 [disabled]="disabled() || (atLimit() && !isChosen(document.id))"
                 (checkedChange)="toggle(document.id, $event)"
               />
+              <!-- A one-page document has nothing to range over: the whole document is used. -->
               @if (choiceOf(document.id); as choice) {
-                <div class="pages" role="group" [attr.aria-label]="document.name">
-                  <span aria-hidden="true">{{ 'theoretical.generator.form.pagesRange' | t }}</span>
-                  <generic-input
-                    labelHidden
-                    inputmode="numeric"
-                    [chars]="3"
-                    [label]="'theoretical.generator.form.pageFromShort' | t"
-                    [placeholder]="'1'"
-                    [disabled]="disabled()"
-                    [value]="pageText(choice.pageFrom)"
-                    (valueChange)="setPage(document.id, 'pageFrom', $event)"
-                  />
-                  <span aria-hidden="true">
-                    {{ 'theoretical.generator.form.pagesRangeTo' | t }}
-                  </span>
-                  <generic-input
-                    labelHidden
-                    inputmode="numeric"
-                    [chars]="3"
-                    [label]="'theoretical.generator.form.pageToShort' | t"
-                    [placeholder]="'' + document.pageCount"
-                    [disabled]="disabled()"
-                    [value]="pageText(choice.pageTo)"
-                    (valueChange)="setPage(document.id, 'pageTo', $event)"
-                  />
-                </div>
+                @if (document.pageCount > 1) {
+                  <div class="pages" role="group" [attr.aria-label]="document.name">
+                    <span aria-hidden="true">
+                      {{ 'theoretical.generator.form.pagesRange' | t }}
+                    </span>
+                    <generic-input
+                      labelHidden
+                      inputmode="numeric"
+                      [chars]="3"
+                      [label]="'theoretical.generator.form.pageFromShort' | t"
+                      [placeholder]="'1'"
+                      [disabled]="disabled()"
+                      [value]="pageText(choice.pageFrom)"
+                      (valueChange)="setPage(document.id, 'pageFrom', $event)"
+                    />
+                    <span aria-hidden="true">
+                      {{ 'theoretical.generator.form.pagesRangeTo' | t }}
+                    </span>
+                    <generic-input
+                      labelHidden
+                      inputmode="numeric"
+                      [chars]="3"
+                      [label]="'theoretical.generator.form.pageToShort' | t"
+                      [placeholder]="'' + document.pageCount"
+                      [disabled]="disabled()"
+                      [value]="pageText(choice.pageTo)"
+                      (valueChange)="setPage(document.id, 'pageTo', $event)"
+                    />
+                  </div>
+                }
               }
             </li>
           }

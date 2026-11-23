@@ -79,6 +79,12 @@
             <li>{{ line.text }}</li>
           }
         </ul>
+        @if (skippedText(); as skipped) {
+          <generic-callout tone="info">{{ skipped }}</generic-callout>
+        }
+        @if (visibilityText(); as visibility) {
+          <generic-callout tone="warning">{{ visibility }}</generic-callout>
+        }
       </section>
     }
 

@@ -48,4 +48,29 @@ describe('CorrectionCardComponent', () => {
     expect(settle).toHaveBeenCalledOnce();
     expect(history).toHaveBeenCalledOnce();
   });
+
+  it('se marca como asentada y lo dice junto al botón mientras dura la confirmación', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const fixture = TestBed.createComponent(CorrectionCardComponent);
+    fixture.componentRef.setInput('item', {
+      correctionId: 'random-id',
+      contentId: 'content-1',
+      statement: 'Explique',
+      instructions: null,
+      rubric: null,
+      points: 25,
+      gradeScale: 10,
+      answer: 'Una respuesta',
+      currentScore: 5,
+    });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect((fixture.nativeElement as HTMLElement).classList.contains('is-confirmed')).toBe(false);
+    expect(host.querySelector('.confirmed')?.textContent?.trim()).toBe('');
+
+    fixture.componentRef.setInput('confirmed', true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).classList.contains('is-confirmed')).toBe(true);
+    expect(host.querySelector('.confirmed[role="status"]')?.textContent).toContain('Nota asentada');
+  });
 });

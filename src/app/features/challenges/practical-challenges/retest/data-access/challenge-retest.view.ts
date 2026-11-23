@@ -1,7 +1,7 @@
 import { CohortParticipant } from '../../../../courses/data-access/cohort-participant.models';
 import { cohortParticipantName } from '../../../../courses/data-access/cohort-groups.models';
 
-import { RetestCandidate } from './challenge-retest.models';
+import { RetestBatch, RetestCandidate, phaseOf, progressOf } from './challenge-retest.models';
 
 /** Name and legajo of a student, as the "Alumno" column shows them. */
 export interface RetestStudent {
@@ -122,3 +122,32 @@ export function attemptOf(
     }
   );
 }
+
+/** What a notice outside the retest page says about an open batch, and how loud. */
+export interface RetestBatchNotice {
+  readonly batchId: string;
+  readonly key: string;
+  readonly params: Readonly<Record<string, number>>;
+  readonly tone: 'info' | 'warning' | 'success';
+}
+
+/**
+ * Turns an open batch into what a notice outside the retest page tells the professor: that it runs (and how far),
+ * that the AI waits for an authorization or is scoring, or that the grades are ready to confirm.
+ * @param batch the open batch, read with its summary
+ * @returns the notice, or null when the batch is already confirmed
+ */
+export const batchNotice = (batch: RetestBatch): RetestBatchNotice | null => {
+  const phase = phaseOf(batch);
+  if (phase === 'CONFIRMED') {
+    return null;
+  }
+  const { done, total } = progressOf(batch);
+  const tone = phase === 'AWAITING_AI' ? 'warning' : phase === 'READY' ? 'success' : 'info';
+  return {
+    batchId: batch.batchId,
+    key: 'challengeRetest.notice.batch.' + phase,
+    params: { done, total },
+    tone,
+  };
+};

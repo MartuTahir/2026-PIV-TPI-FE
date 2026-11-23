@@ -36,6 +36,20 @@
   --page-gap: var(--space-3);
 }
 
+/* The item recap fills the height left, so its action sits on the bottom edge. */
+.item-recap-stage {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-rows: 1fr auto;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.item-recap-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .tab-actions {
   display: flex;
   flex-wrap: wrap;
@@ -264,6 +278,14 @@ app-review-metrics {
   gap: var(--space-2) var(--space-4);
 }
 
+/* How the AI was used: its own card under the result. The card's stack has no gap, so the
+   title and the body keep the space of the other blocks here. */
+.ai-usage-panel {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
 /* Holds the disclosure and the hint laid over its header, right after the title. */
 .ai-disclosure {
   position: relative;
@@ -391,8 +413,8 @@ app-review-metrics {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-4) var(--space-5);
+  padding: var(--space-4) var(--space-5);
   background: var(--tpi-bg);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
@@ -404,7 +426,7 @@ app-review-metrics {
 
 .summary-earned-label {
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+  font-size: var(--fs-ui);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -413,11 +435,13 @@ app-review-metrics {
 .earned-item {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--fs-lead);
+  gap: var(--space-3);
+  min-width: 0;
+  font-size: var(--fs-h2);
 }
 
 .earned-value {
+  white-space: nowrap;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -432,6 +456,8 @@ app-review-metrics {
 
 .earned-unit {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-lead);
+  overflow-wrap: break-word;
 }
 
 /* A zero or a value that does not apply stays in the row, dimmed, so the row keeps its shape. */
@@ -476,7 +502,8 @@ app-review-metrics {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--fs-lead);
   background: var(--tpi-surface);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
@@ -497,21 +524,51 @@ app-review-metrics {
   grid-column: 3;
 }
 
-@media (width <= 48rem) {
+/* Around 1024px the figures no longer fit one row: they wrap, the label on a line of its own. */
+@media (width <= 64rem) {
   .summary-earned,
   .summary-earned.has-lives {
     display: flex;
     flex-wrap: wrap;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  .summary-earned > .summary-earned-label {
+    flex: 1 1 100%;
   }
 
   .summary-earned.has-items .earned-items {
     display: flex;
     flex: 1 1 100%;
+    flex-wrap: wrap;
   }
 
   .earned-chips {
     display: flex;
     flex-wrap: wrap;
+    margin-block-start: 0;
+  }
+}
+
+/* Under 768px the rewards stack, one per line. */
+@media (width <= 48rem) {
+  .summary-earned,
+  .summary-earned.has-lives {
+    flex-flow: column nowrap;
+    align-items: stretch;
+  }
+
+  .summary-earned > .summary-earned-label {
+    flex: none;
+  }
+
+  .summary-earned.has-items .earned-items {
+    flex: none;
+  }
+
+  .earned-item {
+    flex-wrap: wrap;
+    font-size: var(--fs-lead);
   }
 }
 

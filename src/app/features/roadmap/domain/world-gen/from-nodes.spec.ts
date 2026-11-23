@@ -6,7 +6,14 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { prerequisiteRuleMetOf } from '../world-unlock';
-import { drawableConnections, isContentStretch, worldBiomeOf, worldSectionOf } from './from-nodes';
+import {
+  drawableConnections,
+  isContentStretch,
+  routeEndsOf,
+  worldBiomeOf,
+  worldSectionOf,
+} from './from-nodes';
+import type { Module } from './world-types';
 import { fogNodeOf } from './fog-spots';
 import { genSectionWorld } from './world-gen';
 
@@ -393,5 +400,38 @@ describe('what the student does not see (hideUnavailable)', () => {
   it('drops the edges that touch a hidden node, and only for the student', () => {
     expect(drawableConnections([unit], edges)).toHaveLength(2);
     expect(drawableConnections([unit], edges, true)).toHaveLength(0);
+  });
+});
+
+describe('routeEndsOf (HU-64)', () => {
+  function module(id: string, chests: string[], extra: Partial<Module> = {}): Module {
+    return {
+      id,
+      title: id,
+      description: '',
+      order: 0,
+      iconKey: 'generic_book',
+      attachments: chests.map(chest => ({ id: chest, title: chest, type: 'document' as const })),
+      ...extra,
+    };
+  }
+
+  it('ties the start to the first chest and the end to the last tower of the route', () => {
+    const modules = [module('tower-1', ['chest-a', 'chest-b']), module('tower-2', ['chest-c'])];
+
+    expect(routeEndsOf({ modules })).toEqual({ first: 'chest-a', last: 'tower-2' });
+  });
+
+  it('skips the recovery tower, a utility and not a step of the route', () => {
+    const modules = [module('tower-1', []), module('recovery', [], { recovery: true })];
+
+    expect(routeEndsOf({ modules })).toEqual({ first: 'tower-1', last: 'tower-1' });
+  });
+
+  it('only counts the chests of a unit without challenges, and nothing for an empty unit', () => {
+    const stretch = module('__content_unit-1', ['chest-a', 'chest-b']);
+
+    expect(routeEndsOf({ modules: [stretch] })).toEqual({ first: 'chest-a', last: 'chest-b' });
+    expect(routeEndsOf({ modules: [] })).toEqual({});
   });
 });

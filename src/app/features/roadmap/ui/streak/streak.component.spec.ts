@@ -42,9 +42,9 @@ describe('StreakComponent', () => {
 
   it('shows the best streak only when there is one', () => {
     const withBest = render(4, 9);
-    expect((withBest.nativeElement as HTMLElement).querySelector('.streak-max')?.textContent).toBe(
-      '9',
-    );
+    expect(
+      (withBest.nativeElement as HTMLElement).querySelector('.streak-max')?.textContent?.trim(),
+    ).toBe('máx. 9');
 
     const withoutBest = render(4, 0);
     expect((withoutBest.nativeElement as HTMLElement).querySelector('.streak-max')).toBeNull();
@@ -67,6 +67,17 @@ describe('StreakComponent', () => {
     expect(flame?.getAttribute('aria-label')).toBe('3 días de racha. Racha máxima: 7 días');
   });
 
+  it('leaves the best streak out, drawn and announced, where the screen turns it off', () => {
+    const fixture = TestBed.createComponent(StreakComponent);
+    fixture.componentRef.setInput('current', 3);
+    fixture.componentRef.setInput('max', 7);
+    fixture.componentRef.setInput('showBest', false);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.streak-max')).toBeNull();
+    expect(flameOf(fixture)?.getAttribute('aria-label')).toBe('3 días de racha');
+  });
+
   it('announces a neutral lost-streak label instead of the kit default when the streak is gone', () => {
     const flame = flameOf(render(0, 5));
 
@@ -79,7 +90,7 @@ describe('StreakComponent', () => {
 
     const expected = '3 day streak. Best streak: 7 days';
     expect(host.querySelector('generic-streak-flame')?.getAttribute('aria-label')).toBe(expected);
-    expect(host.querySelector('.streak-max')?.textContent).toBe('7');
+    expect(host.querySelector('.streak-max')?.textContent?.trim()).toBe('best 7');
   });
 
   it('updates the flame and the best streak when the inputs change', () => {
@@ -91,9 +102,28 @@ describe('StreakComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(flameOf(fixture)?.textContent).toContain('6');
-    expect(host.querySelector('.streak-max')?.textContent).toBe('12');
+    expect(host.querySelector('.streak-max')?.textContent?.trim()).toBe('máx. 12');
     expect(host.querySelector('generic-streak-flame')?.getAttribute('aria-label')).toBe(
       '6 días de racha. Racha máxima: 12 días',
     );
+  });
+
+  it('keeps the record on hover over the flame where the best streak is not drawn', () => {
+    const fixture = render(2, 5);
+    fixture.componentRef.setInput('showBest', false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.streak-max')).toBeNull();
+    // The flame sits inside the tooltip that holds the record.
+    expect(host.querySelector('generic-tooltip generic-streak-flame')).not.toBeNull();
+  });
+
+  it('adds no tooltip where the best streak is off and there is no record yet', () => {
+    const fixture = render(2, 0);
+    fixture.componentRef.setInput('showBest', false);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-tooltip')).toBeNull();
   });
 });

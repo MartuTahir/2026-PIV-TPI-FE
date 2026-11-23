@@ -1,7 +1,7 @@
 import { HttpContext, type HttpResourceRef } from '@angular/common/http';
-import { Injectable, inject, resource, untracked, type ResourceRef } from '@angular/core';
+import { Injectable, inject, untracked, type Signal } from '@angular/core';
 
-import { firstValueFrom, fromEvent, map, takeUntil } from 'rxjs';
+import { map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -15,30 +15,28 @@ import type {
   CourseCreditScope,
   CourseCreditQuery,
   CourseCreditStudentQuery,
+  CourseCreditRosterQuery,
   CourseCreditHistoryQuery,
   MyCreditHistoryQuery,
   ProfessorCreditSummary,
   ProfessorCreditStudent,
   ProfessorCreditStudentPage,
+  ProfessorCreditRosterPage,
   ProfessorCreditHistory,
   ProfessorCreditMovement,
 } from './course-ai-credit.models';
 
 import {
-  CREDIT_HISTORY_PAGE_LIMIT,
   createCreditHistory,
   type CreditHistoryRead,
   type CreditHistoryRequest,
 } from './course-credit-history';
 
-/**
- * Students per credit page: the contract maximum, so a course of about 150 students loads in two
- * reads and the pages can search, sort and paginate every student on the client.
- */
+/** Maximum page size of the legacy /students endpoint. */
 const STUDENTS_PAGE_LIMIT = '100';
 
-/** The query of the full history of the signed-in student: the course and an optional range. */
-export type MyCreditFullHistoryQuery = Omit<MyCreditHistoryQuery, 'cursor' | 'view'>;
+/** The query of the movement history of the signed-in student: the course and an optional range. */
+export type MyCreditMovementHistoryQuery = Omit<MyCreditHistoryQuery, 'cursor' | 'view'>;
 
 /**
  * Read-only credit endpoints: the pool and the four professor projections of a cohort, and the
@@ -105,10 +103,11 @@ export class CourseAiCreditsService {
     });
   }
   /** The signed-in student's movement history, by opaque cursor. */
-  myFullHistoryResource(
-    query: () => MyCreditFullHistoryQuery | undefined,
+  myMovementsResource(
+    query: () => MyCreditMovementHistoryQuery | undefined,
+    size: Signal<number>,
   ): CreditHistoryRead<StudentCreditMovement> {
-    return this.movementHistory<StudentCreditMovement, StudentCreditHistory>(() => {
+    return this.movementHistory<StudentCreditMovement, StudentCreditHistory>(size, () => {
       const q = query();
       return (
         q && {
@@ -126,10 +125,11 @@ export class CourseAiCreditsService {
   }
 
   /** The movement history of one student, as seen by the teaching team. */
-  studentFullHistoryResource(
+  studentMovementsResource(
     query: () => CourseCreditStudentQuery | undefined,
+    size: Signal<number>,
   ): CreditHistoryRead<ProfessorCreditMovement> {
-    return this.movementHistory<ProfessorCreditMovement, ProfessorCreditHistory>(() => {
+    return this.movementHistory<ProfessorCreditMovement, ProfessorCreditHistory>(size, () => {
       const q = query();
       return (
         q && {
@@ -146,6 +146,18 @@ export class CourseAiCreditsService {
   ): HttpResourceRef<ProfessorCreditSummary | undefined> {
     return this.readResource(query, '', q => ({ ...this.dates(q), granularity: q.granularity }));
   }
+  rosterResource(
+    query: () => CourseCreditRosterQuery | undefined,
+  ): HttpResourceRef<ProfessorCreditRosterPage | undefined> {
+    return this.readResource(query, '/roster', q => ({
+      ...this.dates(q),
+      page: String(q.page),
+      size: String(q.size),
+      ...(q.search ? { q: q.search } : {}),
+      sort: `${q.sort.key},${q.sort.direction}`,
+    }));
+  }
+
   studentsResource(
     query: () =>
       | (CourseCreditQuery & { cursor?: string; seenCursors?: readonly (string | undefined)[] })
@@ -170,46 +182,6 @@ export class CourseAiCreditsService {
         return page;
       },
     );
-  }
-  /** Re-read the loaded window using fresh opaque cursors; publish it atomically. */
-  studentsSnapshotResource(
-    query: () => { query: CourseCreditQuery; pageCount: number; revision: number } | undefined,
-  ): ResourceRef<{ page: ProfessorCreditStudentPage; cursor?: string }[] | undefined> {
-    return resource({
-      params: query,
-      loader: async ({ params: request, abortSignal }) => {
-        const pages: { page: ProfessorCreditStudentPage; cursor?: string }[] = [];
-        const visited = new Set<string>();
-        let cursor: string | undefined;
-        for (let index = 0; index < request.pageCount; index++) {
-          abortSignal.throwIfAborted();
-          const page = await firstValueFrom(
-            this.http
-              .get<ProfessorCreditStudentPage>(this.base(request.query.cohortId) + '/students', {
-                params: {
-                  ...this.dates(request.query),
-                  granularity: request.query.granularity,
-                  limit: STUDENTS_PAGE_LIMIT,
-                  ...(cursor === undefined ? {} : { cursor }),
-                },
-                context: this.quiet(),
-              })
-              .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
-            { defaultValue: undefined },
-          );
-          abortSignal.throwIfAborted();
-          if (!page) throw new Error('Missing student credit report');
-          if (page.courseCohortId !== request.query.cohortId)
-            throw new Error('Unexpected cohort in credit report');
-          pages.push({ page, cursor });
-          if (page.nextCursor === null) break;
-          if (visited.has(page.nextCursor)) throw new Error('Repeated student credit cursor');
-          visited.add(page.nextCursor);
-          cursor = page.nextCursor;
-        }
-        return pages;
-      },
-    });
   }
   studentResource(
     query: () => CourseCreditStudentQuery | undefined,
@@ -255,13 +227,13 @@ export class CourseAiCreditsService {
   private movementHistory<
     T extends { id: string },
     H extends { courseCohortId: string; items: readonly T[]; nextCursor: string | null },
-  >(request: () => CreditHistoryRequest | undefined): CreditHistoryRead<T> {
-    return createCreditHistory(request, (query, cursor) =>
+  >(size: Signal<number>, request: () => CreditHistoryRequest | undefined): CreditHistoryRead<T> {
+    return createCreditHistory(request, size, (query, limit, cursor) =>
       this.http
         .get<H>(query.url, {
           params: {
             ...query.params,
-            limit: String(CREDIT_HISTORY_PAGE_LIMIT),
+            limit: String(limit),
             ...(cursor === undefined ? {} : { cursor }),
           },
           context: this.quiet(),

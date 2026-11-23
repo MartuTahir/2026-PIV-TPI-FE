@@ -925,7 +925,7 @@
             type="button"
             size="sm"
             [attr.aria-label]="'myQuiz.composer.closeEditorProblems' | t"
-            (click)="editorProblems.set([])"
+            (click)="dismissEditorProblems()"
           >
             <generic-icon name="close" [size]="16" />
           </button>
