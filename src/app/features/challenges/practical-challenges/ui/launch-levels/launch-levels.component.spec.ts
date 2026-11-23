@@ -88,7 +88,7 @@ describe('LaunchLevelsComponent', () => {
 
     expect(first.textContent).toContain(T.stages['1']);
     expect(first.textContent).toContain(T.levelState.done);
-    expect(second.textContent).toContain('NIVEL 2');
+    expect(second.textContent).toContain(T.level.replace('{{ n }}', '2'));
     expect(second.textContent).toContain(T.stages['2']);
     expect(second.textContent).toContain(T.levelState.current);
     expect(third.textContent).toContain(T.stages['3']);
