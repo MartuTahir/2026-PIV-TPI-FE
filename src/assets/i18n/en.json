@@ -45675,6 +45675,7 @@
       "recoveryRemovePrerequisites": "A life-recovery challenge cannot have prerequisites: take out the ones it still has to save it.",
       "recoveryDropsMinXp": "Saving it as a recovery challenge removes the {{ xp }} XP minimum it asked for: a recovery has no requirements.",
       "examMode": "Exam mode",
+      "examModeHint": "Makes it mandatory, taken without lives, items or practice attempts. It needs a time per attempt. Turning it off brings back your previous values.",
       "examTimeMissing": "An exam needs a time per attempt.",
       "examGoToRules": "Set it in Rules",
       "examNoLives": "An exam is taken without lives.",
