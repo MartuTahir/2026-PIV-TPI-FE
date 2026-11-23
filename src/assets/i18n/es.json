@@ -45675,7 +45675,7 @@
       "recoveryRemovePrerequisites": "Un desafío de recuperación de vida no puede tener prerrequisitos: quitá los que todavía tiene para poder guardarlo.",
       "recoveryDropsMinXp": "Al guardarlo como desafío de recuperación se quita el mínimo de {{ xp }} XP que exigía: una recuperación no tiene requisitos.",
       "examMode": "Modo examen",
-      "examModeHint": "Lo vuelve obligatorio y se rinde sin vidas, sin ítems y sin intentos de práctica. Necesita un tiempo por intento. Si lo apagás, vuelven tus valores anteriores.",
+      "examModeHint": "Lo vuelve obligatorio y se rinde sin vidas, sin ítems y sin intentos de práctica. Necesita un tiempo por intento.",
       "examTimeMissing": "Un examen necesita tiempo por intento.",
       "examGoToRules": "Definilo en Reglas",
       "examNoLives": "Un examen se rinde sin vidas.",

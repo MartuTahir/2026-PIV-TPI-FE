@@ -45749,7 +45749,7 @@
       "recoveryRemovePrerequisites": "Um desafio de recuperação de vida não pode ter pré-requisitos: remova os que ele ainda tem para poder salvá-lo.",
       "recoveryDropsMinXp": "Ao salvá-lo como desafio de recuperação, o mínimo de {{ xp }} XP que ele exigia é removido: uma recuperação não tem requisitos.",
       "examMode": "Modo prova",
-      "examModeHint": "Torna-o obrigatório e é feito sem vidas, sem itens e sem tentativas de prática. Precisa de um tempo por tentativa. Se desativar, seus valores anteriores voltam.",
+      "examModeHint": "Torna-o obrigatório e é feito sem vidas, sem itens e sem tentativas de prática. Precisa de um tempo por tentativa.",
       "examTimeMissing": "Uma prova precisa de tempo por tentativa.",
       "examGoToRules": "Defina em Regras",
       "examNoLives": "Uma prova é feita sem vidas.",

@@ -7345,9 +7345,10 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     const host = fixture.nativeElement as HTMLElement;
 
     const hint = examSwitch(host)?.hint;
+    // No promise to restore the earlier values: a restored draft already holds the exam's ones.
     expect(hint).toBe(
       'Lo vuelve obligatorio y se rinde sin vidas, sin ítems y sin intentos de práctica. ' +
-        'Necesita un tiempo por intento. Si lo apagás, vuelven tus valores anteriores.',
+        'Necesita un tiempo por intento.',
     );
   });
 
