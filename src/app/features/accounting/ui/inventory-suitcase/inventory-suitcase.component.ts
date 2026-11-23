@@ -134,7 +134,7 @@ export class InventorySuitcaseComponent {
    */
   protected readonly plateText = computed(() => String(this.used()));
 
-  /** Kit scope of an item, which names the colour of its glow. */
+  /** Kit scope of an item, which names the colour of its glow and the marker of its row. */
   protected glowScope(scope: ItemScope): string {
     return tileScope(scope);
   }

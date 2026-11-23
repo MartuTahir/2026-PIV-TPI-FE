@@ -96,6 +96,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                           <generic-badge
                             class="in-use-mark"
                             tone="gold"
+                            appearance="solid"
                             size="sm"
                             aria-hidden="true"
                           >

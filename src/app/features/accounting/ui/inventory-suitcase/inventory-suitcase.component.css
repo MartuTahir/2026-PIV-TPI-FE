@@ -101,6 +101,26 @@
   min-width: 0;
 }
 
+/*
+ * The scope marker of the kit item tile (`.tpi-item-tile::before`), drawn before the name of the
+ * row: the kit `tpi-scope-*` class gives its colour and shape (square, circle or triangle).
+ * TODO(ui-kit): the kit has no standalone scope marker, only the one inside the item tile.
+ */
+.comp-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.scope-mark {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--scope-color);
+  clip-path: var(--scope-shape, none);
+}
+
 .comp-label small {
   color: var(--text-muted);
   font-size: var(--fs-micro);
@@ -200,6 +220,9 @@
   display: flex;
   justify-content: center;
   pointer-events: none;
+
+  /* Over the frame of the slot, not under its border. */
+  z-index: 1;
 }
 
 /* The chosen slot keeps the kit "ready" glow and adds a solid ring, so it reads as picked. */

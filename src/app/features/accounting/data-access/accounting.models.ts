@@ -66,6 +66,8 @@ export function sectionOfScope(scope: ItemScope): ItemScopeSection {
  */
 export interface BagRowSection {
   row: BackendEquipmentRow;
+  /** Scope of the items the row holds, whose kit marker leads its name. */
+  scope: ItemScope;
   labelKey: string;
   tone: ArcadeTone;
   appearance: BadgeAppearance;
@@ -84,6 +86,7 @@ export const BAG_ROW_SECTIONS: readonly BagRowSection[] = (
   ] as const
 ).map(([row, scope]) => ({
   row,
+  scope,
   labelKey: `accounting.rows.${row}.label`,
   tone: sectionOfScope(scope).tone,
   appearance: sectionOfScope(scope).appearance,

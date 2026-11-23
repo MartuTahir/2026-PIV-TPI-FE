@@ -50,17 +50,26 @@
     @for (row of rows(); track row.row) {
       <div class="compartment" [class.equipped]="row.filled">
         <div class="comp-label">
-          @if (horizontal()) {
-            <generic-badge
-              [tone]="row.section.tone"
-              [appearance]="row.section.appearance"
-              size="sm"
-            >
-              {{ row.section.labelKey | t }}
-            </generic-badge>
-          } @else {
-            <h3 class="comp-name">{{ row.section.labelKey | t }}</h3>
-          }
+          <!-- The kit marker of the scope the row holds, the same shape and colour as on its items;
+               the name beside it already says it to screen readers. -->
+          <div class="comp-title">
+            <span
+              class="scope-mark"
+              [class]="'tpi-scope-' + glowScope(row.section.scope)"
+              aria-hidden="true"
+            ></span>
+            @if (horizontal()) {
+              <generic-badge
+                [tone]="row.section.tone"
+                [appearance]="row.section.appearance"
+                size="sm"
+              >
+                {{ row.section.labelKey | t }}
+              </generic-badge>
+            } @else {
+              <h3 class="comp-name">{{ row.section.labelKey | t }}</h3>
+            }
+          </div>
           <small>{{ row.section.hintKey | t }}</small>
         </div>
         <div class="slots">
@@ -112,7 +121,13 @@
                   </div>
                   @if (cell.locked) {
                     <!-- Visible mark; the tile's own name already says it for screen readers. -->
-                    <generic-badge class="in-use" tone="gold" size="sm" aria-hidden="true">
+                    <generic-badge
+                      class="in-use"
+                      tone="gold"
+                      appearance="solid"
+                      size="sm"
+                      aria-hidden="true"
+                    >
                       {{ 'accounting.inventory.inUseBadge' | t }}
                     </generic-badge>
                   }
