@@ -15,10 +15,10 @@ import { finalize } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
   GenericEmptyState,
   GenericInput,
   GenericPageLoading,
-  GenericSectionCard,
   GenericSelect,
   type GenericSelectOption,
   GenericTextarea,
@@ -77,6 +77,9 @@ import { VpcrCommentCardComponent } from '../../ui/vpcr-comment-card/vpcr-commen
 import { vpcrCommentLocation } from '../../ui/vpcr-comment-location';
 import { ReviewSubmissionSummaryComponent } from '../../ui/review-submission-summary/review-submission-summary.component';
 
+/** Beyond this many conventions the section folds: the list would push the rest of the screen away. */
+const FOLDED_CONVENTIONS = 6;
+
 const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   maxComments: VPCR_MAX_COMMENTS,
   maxBodyChars: VPCR_MAX_BODY_CHARS,
@@ -91,10 +94,10 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericDisclosure,
     GenericEmptyState,
     GenericInput,
     GenericPageLoading,
-    GenericSectionCard,
     GenericSelect,
     GenericTextarea,
     TPipe,
@@ -204,13 +207,18 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
         }
 
         @if (current.conventions.length) {
-          <generic-section-card [title]="'vpcr.conventions' | t" [headingLevel]="2">
+          <generic-disclosure
+            appearance="section"
+            [title]="'vpcr.conventions' | t"
+            [count]="foldedConventions() ? current.conventions.length : undefined"
+            [collapsible]="foldedConventions()"
+          >
             <ul class="conventions">
               @for (convention of current.conventions; track convention) {
                 <li>{{ convention }}</li>
               }
             </ul>
-          </generic-section-card>
+          </generic-disclosure>
         }
 
         <section class="section">
@@ -446,6 +454,10 @@ export class ReviewAttemptPageComponent {
     return this.i18n.t('vpcr.errors.submissionUnavailable');
   });
   readonly limits = computed(() => this.content()?.limits ?? DEFAULT_LIMITS);
+  /** Whether the conventions are many enough to fold, so they do not push the review down. */
+  readonly foldedConventions = computed(
+    () => (this.content()?.conventions.length ?? 0) > FOLDED_CONVENTIONS,
+  );
 
   readonly targetType = signal<VpcrTargetType>('FILE');
   readonly severity = signal<VpcrSeverity>('MAJOR');
