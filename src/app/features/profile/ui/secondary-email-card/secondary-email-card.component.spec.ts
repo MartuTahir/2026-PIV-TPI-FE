@@ -182,14 +182,66 @@ describe('SecondaryEmailCardComponent', () => {
       },
     );
 
-    it('keeps the drawer open while the code is still being asked for', () => {
+    it('closes the drawer and asks for the code in the row, like the Google card', () => {
       create();
       clickLabel('Agregar correo');
       fixture.componentRef.setInput('outcome', 'code_required');
       fixture.detectChanges();
 
-      expect(host.querySelector('generic-input')).not.toBeNull();
+      expect(host.querySelector('generic-drawer [role="dialog"]')).toBeNull();
+      expect(host.querySelector('.srow generic-input')).not.toBeNull();
       expect(host.textContent).toContain('Código');
+      expect(host.textContent).toContain('correo principal de tu cuenta');
+    });
+
+    it('moves the focus to the code field when the row asks for the code', async () => {
+      create();
+      document.body.appendChild(host);
+      clickLabel('Agregar correo');
+      fixture.componentRef.setInput('outcome', 'code_required');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(host.querySelector('.srow input'));
+      host.remove();
+    });
+
+    it('reopens the drawer with the address the parent sends back', () => {
+      create();
+      fixture.componentRef.setInput('retryEmail', { email: 'ada@gmail.com' });
+      fixture.detectChanges();
+
+      expect(host.querySelector<HTMLInputElement>('generic-drawer input')?.value).toBe(
+        'ada@gmail.com',
+      );
+    });
+
+    it('emits codeCancel from the row and nothing else', () => {
+      create();
+      const cancelled = vi.fn();
+      const codes = vi.fn();
+      fixture.componentInstance.codeCancel.subscribe(cancelled);
+      fixture.componentInstance.codeSubmit.subscribe(codes);
+      fixture.componentRef.setInput('outcome', 'code_required');
+      fixture.detectChanges();
+
+      clickLabel('Cancelar');
+
+      expect(cancelled).toHaveBeenCalledTimes(1);
+      expect(codes).not.toHaveBeenCalled();
+    });
+
+    it('shows the failure the parent reports on the field in use', () => {
+      create();
+      clickLabel('Agregar correo');
+      fixture.componentRef.setInput('error', 'profile.secondaryEmail.errors.taken');
+      fixture.detectChanges();
+      expect(host.textContent).toContain('Ese correo ya está usado');
+
+      fixture.componentRef.setInput('outcome', 'code_required');
+      fixture.componentRef.setInput('error', 'profile.secondaryEmail.errors.invalidCode');
+      fixture.detectChanges();
+      expect(host.textContent).toContain('El código no es válido');
     });
   });
 
