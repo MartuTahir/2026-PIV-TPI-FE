@@ -158,27 +158,36 @@ export const MANAGE_COURSE_ROUTES: Routes = [
                 m => m.AuctionFormPageComponent,
               ),
           },
-        ],
-      },
-      {
-        path: ':auctionId',
-        title: () => inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
-        children: [
+          // Editing opens in the same panel as creating, over the list; the URL is the one the
+          // detail page and the list's menu link to.
           {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () =>
-              import('./pages/auction-detail-manage-page/auction-detail-manage-page.component').then(
-                m => m.AuctionDetailManagePageComponent,
-              ),
-          },
-          {
-            path: 'edit',
+            path: ':auctionId/edit',
             title: () => inject(I18nPort).t('marketplace.professor.auctions.form.editTitle'),
             canDeactivate: [unsavedChangesGuard],
+            data: {
+              editorTitleKey: 'marketplace.professor.auctions.form.editTitle',
+              embedded: true,
+              returnTo: 'auctions',
+            },
             loadComponent: () =>
               import('./pages/auction-form-page/auction-form-page.component').then(
                 m => m.AuctionFormPageComponent,
+              ),
+          },
+          // A card or row that cannot be edited opens its detail in the same panel. Last, so
+          // `new` and `:auctionId/edit` match first.
+          {
+            path: ':auctionId',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('marketplace.professor.auctions.detail.titleFallback'),
+            data: {
+              editorTitleKey: 'marketplace.professor.auctions.detail.titleFallback',
+              embedded: true,
+              returnTo: 'auctions',
+            },
+            loadComponent: () =>
+              import('./pages/auction-detail-manage-page/auction-detail-manage-page.component').then(
+                m => m.AuctionDetailManagePageComponent,
               ),
           },
         ],
@@ -211,27 +220,36 @@ export const MANAGE_COURSE_ROUTES: Routes = [
                 m => m.PublishGoalPageComponent,
               ),
           },
-        ],
-      },
-      {
-        path: ':goalId',
-        title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
-        children: [
+          // Editing opens in the same panel as creating, over the list; the URL is the one the
+          // detail page and the list's menu link to.
           {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () =>
-              import('./pages/goal-detail-manage-page/goal-detail-manage-page.component').then(
-                m => m.GoalDetailManagePageComponent,
-              ),
-          },
-          {
-            path: 'edit',
+            path: ':goalId/edit',
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('marketplace.goals.manage.editTitle'),
+            data: {
+              editorTitleKey: 'marketplace.goals.manage.editTitle',
+              embedded: true,
+              returnTo: 'goals',
+            },
             loadComponent: () =>
               import('./pages/edit-goal-page/edit-goal-page.component').then(
                 m => m.EditGoalPageComponent,
+              ),
+          },
+          // A card or row that cannot be edited opens its detail in the same panel. Last, so
+          // `publish` and `:goalId/edit` match first.
+          {
+            path: ':goalId',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('marketplace.goals.manage.detail.titleFallback'),
+            data: {
+              editorTitleKey: 'marketplace.goals.manage.detail.titleFallback',
+              embedded: true,
+              returnTo: 'goals',
+            },
+            loadComponent: () =>
+              import('./pages/goal-detail-manage-page/goal-detail-manage-page.component').then(
+                m => m.GoalDetailManagePageComponent,
               ),
           },
         ],
@@ -269,27 +287,36 @@ export const MANAGE_COURSE_ROUTES: Routes = [
             redirectTo: 'new',
             pathMatch: 'full',
           },
-        ],
-      },
-      {
-        path: ':chestId',
-        title: () => inject(I18nPort).t('marketplace.chests.manage.detail.titleFallback'),
-        children: [
+          // Editing opens in the same panel as creating, over the list; the URL is the one the
+          // detail page and the list's menu link to.
           {
-            path: '',
-            pathMatch: 'full',
-            loadComponent: () =>
-              import('./pages/chest-detail-manage-page/chest-detail-manage-page.component').then(
-                m => m.ChestDetailManagePageComponent,
-              ),
-          },
-          {
-            path: 'edit',
+            path: ':chestId/edit',
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('marketplace.chests.manage.editTitle'),
+            data: {
+              editorTitleKey: 'marketplace.chests.manage.editTitle',
+              embedded: true,
+              returnTo: 'chests',
+            },
             loadComponent: () =>
               import('./pages/chest-edit-manage-page/chest-edit-manage-page.component').then(
                 m => m.ChestEditManagePageComponent,
+              ),
+          },
+          // A card or row that cannot be edited opens its detail in the same panel. Last, so
+          // `new` and `:chestId/edit` match first.
+          {
+            path: ':chestId',
+            pathMatch: 'full',
+            title: () => inject(I18nPort).t('marketplace.chests.manage.detail.titleFallback'),
+            data: {
+              editorTitleKey: 'marketplace.chests.manage.detail.titleFallback',
+              embedded: true,
+              returnTo: 'chests',
+            },
+            loadComponent: () =>
+              import('./pages/chest-detail-manage-page/chest-detail-manage-page.component').then(
+                m => m.ChestDetailManagePageComponent,
               ),
           },
         ],

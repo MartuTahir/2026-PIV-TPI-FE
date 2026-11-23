@@ -4,6 +4,7 @@
 const base = require('./proxy.conf.cjs');
 
 module.exports = {
-  '/api/llm/v1/help': { target: 'http://localhost:8001', secure: false, changeOrigin: true },
   ...base,
+  // Replaces the help entry of `proxy.conf.cjs` in place, so it keeps its place before `/api/llm`.
+  '/api/llm/v1/help': { target: 'http://localhost:8001', secure: false, changeOrigin: true },
 };

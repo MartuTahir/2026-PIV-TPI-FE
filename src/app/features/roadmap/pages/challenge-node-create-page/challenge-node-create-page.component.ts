@@ -206,6 +206,7 @@ import type { CourseContent } from '../../../courses/data-access/course-content.
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
 import {
+  onlySelectedPrerequisites,
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
 } from '../../domain/prerequisite-options';
@@ -300,6 +301,8 @@ interface PageDraft {
   readonly settings: ChallengeSettings;
   readonly practicalType: string;
   readonly aiEvaluator: boolean;
+  /** The IDE tutorial mark the draft challenge was created with, so a reload keeps Motor and Practical in step. */
+  readonly ideTutorial?: boolean;
   readonly technologies: readonly string[];
   readonly executionFunction: ExecutionFunction | null;
   /** Web stack chosen for the backend, so «Contenido» comes back as the teacher left it. */
@@ -1175,6 +1178,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * its definition and rules are kept as created, out of reach on their steps.
    */
   readonly challengeLocked = computed(() => !!this.progress().challenge);
+  /** The IDE tutorial switch: only while creating a practical workspace challenge, never once it exists. */
+  readonly offersIdeTutorial = computed(
+    () => this.form.offersIdeTutorial() && !this.challengeLocked() && !this.nodeId(),
+  );
   /**
    * Something is already saved for this page (the new challenge, or the node): its source and the
    * chosen challenge stay as they are, so the node, the saved challenge and the hand-back to the
@@ -1526,6 +1533,31 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * made before is kept for when exam mode is switched off.
    */
   readonly livesShown = computed<LivesMode>(() => (this.examOn() ? 'NONE' : this.livesMode()));
+  /**
+   * Whether the node may require anything: a life-recovery node opens as soon as the student runs
+   * out of lives, so the prerequisites picker is not even offered (the roadmap rejects it too).
+   */
+  readonly prerequisitesAllowed = computed(() => this.livesPolicy() !== 'RECOVERY');
+  /**
+   * A saved node that is (or is turning into) a recovery one but still has prerequisites: the
+   * picker stays to take them out, and only them. The roadmap refuses the node until it has none.
+   */
+  readonly prerequisitesRemovable = computed(
+    () => !this.prerequisitesAllowed() && !!this.nodeId() && this.prerequisiteIds().length > 0,
+  );
+  /** Whether the prerequisites editor shows at all: to pick them, or only to take them out. */
+  readonly prerequisitesShown = computed(
+    () => this.prerequisitesAllowed() || this.prerequisitesRemovable(),
+  );
+  /** Minimum XP the saved rule of the node asks for; the wizard has no field for it. */
+  readonly savedMinXp = signal<number | undefined>(undefined);
+  /**
+   * A saved node turning into (or already) a recovery one loses the minimum XP its rule asked for:
+   * the wizard shows no field for it, so it says so instead of dropping it silently.
+   */
+  readonly recoveryDropsMinXp = computed(
+    () => !this.prerequisitesAllowed() && !!this.nodeId() && this.savedMinXp() !== undefined,
+  );
   /** The same lives choices, worded as the wizard's «Reglas» step (Figma 2.4b). */
   readonly rulesLivesOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -1576,7 +1608,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    */
   readonly examMode = signal(false);
   /** An existing challenge skips «Reglas», so there is no time to give an exam. */
-  readonly examAvailable = computed(() => this.ownsChallenge());
+  readonly examAvailable = computed(() => this.ownsChallenge() && !this.form.ideTutorial());
   /** The node goes as an exam: switched on, for a challenge that can have one. */
   readonly examOn = computed(() => this.examMode() && this.examAvailable());
   /** An exam without time per attempt: the roadmap refuses it. */
@@ -1594,7 +1626,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   });
   readonly prerequisiteOptions = computed(() =>
     this.nodeId()
-      ? prerequisiteOptionsOf(this.store.sections(), this.store.connections(), this.nodeId()!)
+      ? prerequisiteOptionsOf(
+          this.store.sections(),
+          this.store.connections(),
+          this.nodeId()!,
+          // The edited lives policy decides, not the saved one: switching back from recovery offers
+          // everything again.
+          this.prerequisitesAllowed(),
+        )
       : prerequisiteOptionsForNewNode(
           this.store.sections(),
           this.store.connections(),
@@ -1611,8 +1650,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
   );
-  /** The tree the finder offers: units and their nodes, the same for a challenge and an exam. */
-  readonly prerequisiteTree = computed(() => this.prerequisiteOptions().sections);
+  /**
+   * The tree the finder offers: units and their nodes, the same for a challenge and an exam. A
+   * recovery node is offered only what it still requires, to take it out.
+   */
+  readonly prerequisiteTree = computed(() =>
+    this.prerequisitesAllowed()
+      ? this.prerequisiteOptions().sections
+      : onlySelectedPrerequisites(
+          this.prerequisiteOptions().sections,
+          new Set(this.prerequisiteIds()),
+        ),
+  );
   /** What the student has to finish first, in the order it was chosen. */
   /** Existing links are disclosed without changing duplicate or retry behavior. */
   readonly existingLinkedNode = computed(() => {
@@ -2842,6 +2891,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         );
         this.prerequisiteMode.set(rule.op);
         this.prerequisiteIds.set(ruleLeavesTyped(rule, 'node').map(leaf => leaf.id));
+        this.savedMinXp.set(rule.minXp);
         this.initialNodeEdit.set(this.nodeEditState());
         this.initialChallengeEdit.set(null);
       });
@@ -3189,6 +3239,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       settings: this.form.settings(),
       practicalType: this.form.practicalType(),
       aiEvaluator: this.form.aiEvaluator(),
+      ...(this.form.ideTutorial() ? { ideTutorial: true } : {}),
       technologies: this.form.selection.selection(),
       executionFunction: this.form.selection.chosenFunction(),
       stackId: this.form.selection.chosenStackId(),
@@ -3242,6 +3293,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.loadSettings(draft.settings);
     this.form.practicalType.set(draft.practicalType);
     this.form.aiEvaluator.set(draft.aiEvaluator);
+    this.form.ideTutorialChosen.set(draft.ideTutorial === true);
     this.form.selection.replace(draft.technologies);
     if (draft.executionFunction) this.form.selection.chooseFunction(draft.executionFunction);
     this.form.selection.chooseStack(draft.stackId ?? null);
@@ -3384,11 +3436,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   markRuleOperand(id: string): void {
+    // A recovery node's rule is only emptied: nothing is marked to be grouped.
+    if (!this.prerequisitesAllowed()) return;
     this.ruleMarked.update(marked =>
       marked.includes(id) ? marked.filter(item => item !== id) : [...marked, id],
     );
   }
   groupRuleOperands(op: PrerequisiteMode): void {
+    if (!this.prerequisitesAllowed()) return;
     const refs = this.ruleDraft().operands.flatMap<RequirementRef>(operand =>
       !this.ruleMarked().includes(ruleOperandRowId(operand))
         ? []
@@ -3410,6 +3465,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.ruleMarked.set([]);
   }
   togglePrerequisite(id: string): void {
+    // A recovery node may only take out what it still requires, never pick something new.
+    if (!this.prerequisitesAllowed() && !this.prerequisiteIds().includes(id)) return;
     if (this.nodeId()) {
       this.ruleDraft.update(draft =>
         draftLeafIds(draft).includes(id) ? removeDraftLeaf(draft, id) : addDraftLeaf(draft, id),
@@ -3585,6 +3642,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setPrerequisiteMode(value: string): void {
+    // In remove-only mode the rule is not reshaped, only emptied.
+    if (!this.prerequisitesAllowed()) return;
     this.prerequisiteMode.set(value === 'OR' ? 'OR' : 'AND');
     if (this.nodeId())
       this.ruleDraft.update(draft => setDraftOp(draft, 0, this.prerequisiteMode()));
@@ -4118,7 +4177,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         next: challenge => {
           this.progress.update(progress => ({ ...progress, challenge }));
           // A reload before the node exists must not lose the id of this draft challenge.
-          this.writeDraft();
+          if (!this.writeDraft()) {
+            this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
+            return;
+          }
           this.preparePractical();
         },
         error: (err: unknown) => {
@@ -4155,6 +4217,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.fail(this.i18n.t('challengeForm.practical.destinationRequired'));
       return;
     }
+    // Before Practical, the page has to be reopenable from the draft: if preparing the repository
+    // fails, a reload at this point must recover this challenge instead of creating a second one.
+    if (!this.writeDraft()) {
+      this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
+      return;
+    }
+    this.markCurrentEntryForResume();
     const modality = this.form.practicalType() as PracticalChallengeType;
     this.practicalAuthoring
       .ensureFromMotor(
@@ -4164,6 +4233,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         destination.cohortId,
         ...this.form.creationArguments(modality),
         this.form.composition(),
+        // Only when marked, so a normal creation calls the service exactly as it always did.
+        ...(this.form.ideTutorial() ? ([true] as const) : ([] as const)),
       )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -4387,6 +4458,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     const existing = this.existing();
     const challenge = this.progress().challenge;
     const type = existing?.type ?? challenge?.type ?? this.form.type();
+    // The tutorial challenge already went to Motor with its rules off. Its node must not put
+    // the values of a resumed draft back: Motor gives the node precedence over the challenge.
+    // Only a challenge this page creates can be a tutorial; an existing one keeps its node rules.
+    const tutorial = this.form.ideTutorial() && this.ownsChallenge();
     // Without dates the node is open from the moment it is created.
     const availableFrom = this.hasWindow() ? localDateTimeToIso(this.availableFrom()) : undefined;
     const availableUntil = this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined;
@@ -4410,7 +4485,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           : toNodeDifficulty(
               existing?.difficulty ?? challenge?.difficulty ?? this.form.difficulty(),
             ),
-      ...(this.resumeNodeDraft() === '1'
+      ...(this.resumeNodeDraft() === '1' && !tutorial
         ? {
             allowedRetries: this.nodeRetries() ? Number(this.nodeRetries()) : undefined,
             timeLimitMinutes: this.nodeTimeLimit() ? Number(this.nodeTimeLimit()) : undefined,
@@ -4421,7 +4496,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
             ),
           }
         : {}),
-      ...(this.source() === 'existing'
+      ...(this.source() === 'existing' && !tutorial
         ? { allowedItemEffects: this.nodeEffectsTouched() ? this.nodeEffects() : null }
         : {}),
       challengeId: existing?.challengeId ?? challenge?.id,
@@ -4432,8 +4507,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       iconKey: this.iconKey(),
       ...(availableFrom ? { availableFrom } : {}),
       ...(availableUntil ? { availableUntil } : {}),
-      ...this.contractSafeUsesAiToSend(),
-      ...this.aiModeToSend(),
+      ...(tutorial ? {} : this.contractSafeUsesAiToSend()),
+      ...(tutorial ? {} : this.aiModeToSend()),
     };
   }
 

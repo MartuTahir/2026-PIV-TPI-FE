@@ -159,6 +159,82 @@ describe('AttendanceTodayCardComponent', () => {
     });
   });
 
+  describe('with several classes of the same kind today', () => {
+    function classRadios(): HTMLInputElement[] {
+      return Array.from(
+        document.querySelectorAll<HTMLInputElement>('generic-radio-group input[type="radio"]'),
+      );
+    }
+
+    beforeEach(() => {
+      existing = [
+        { ...attendanceClass('first-manual'), status: 'CLOSED' },
+        { ...attendanceClass('second-manual'), label: 'Después del descanso' },
+      ];
+      buttonWithText('Carga manual').click();
+      fixture.detectChanges();
+    });
+
+    it('lists each class of that kind, numbered and with its state', () => {
+      const text = document.body.textContent ?? '';
+
+      const radios: HTMLInputElement[] = classRadios();
+
+      expect(text).toContain('varias clases de este tipo');
+      expect(radios.length).toBe(2);
+      expect(text).toContain('Clase 1 · Carga manual');
+      expect(text).toContain('Clase 2 · Carga manual · Después del descanso');
+      expect(text).toContain('Cerrada');
+      expect(text).toContain('En curso');
+    });
+
+    it('continues with the latest class unless another one is picked', () => {
+      expect(classRadios().map(radio => radio.checked)).toEqual([false, true]);
+
+      buttonWithText('Usar la existente').click();
+      fixture.detectChanges();
+
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'attendance', 'manual'],
+        {
+          queryParams: { classId: 'second-manual' },
+        },
+      );
+    });
+
+    it('continues with the class the professor picks', () => {
+      classRadios()[0].click();
+      fixture.detectChanges();
+
+      buttonWithText('Usar la existente').click();
+      fixture.detectChanges();
+
+      expect(createClass).not.toHaveBeenCalled();
+      expect(router.navigate).toHaveBeenCalledWith(
+        ['/courses', 'cohort-1', 'attendance', 'manual'],
+        {
+          queryParams: { classId: 'first-manual' },
+        },
+      );
+    });
+
+    it('still creates another class when asked', () => {
+      buttonWithText('Crear clase').click();
+      fixture.detectChanges();
+
+      expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'MANUAL' });
+    });
+  });
+
+  it('asks nothing about which class to continue when today has only one of that kind', () => {
+    existing = [attendanceClass('today-1')];
+    buttonWithText('Carga manual').click();
+    fixture.detectChanges();
+
+    expect(document.querySelector('generic-radio-group')).toBeNull();
+    expect(document.body.textContent).toContain('¿Querés continuar con esa o crear otra?');
+  });
+
   it('opens a QR class labelled "QR" and goes to its panel', () => {
     buttonWithText('Código QR').click();
     fixture.detectChanges();
@@ -234,7 +310,7 @@ describe('AttendanceTodayCardComponent', () => {
       fixture.detectChanges();
     }
 
-    it('leads back to a class still running instead of opening another one', () => {
+    it('leads back to a class still running and still offers to open another one', () => {
       recreate([{ ...attendanceClass('running-qr', 'QR'), label: 'QR' }]);
       const host = fixture.nativeElement as HTMLElement;
 
@@ -242,7 +318,28 @@ describe('AttendanceTodayCardComponent', () => {
       expect(host.querySelector('a')?.getAttribute('href')).toBe(
         '/courses/cohort-1/attendance/qr/running-qr',
       );
-      expect(host.querySelector('generic-button')).toBeNull();
+      expect(buttonWithText('Carga manual')).toBeDefined();
+      expect(buttonWithText('Código QR')).toBeDefined();
+      expect(buttonWithText('QR de salida')).toBeDefined();
+    });
+
+    it('opens another class of another kind while one is running', () => {
+      recreate([{ ...attendanceClass('running-qr', 'QR'), label: 'QR' }]);
+
+      buttonWithText('Carga manual').click();
+      fixture.detectChanges();
+
+      expect(createClass).toHaveBeenCalledWith('cohort-1', { method: 'MANUAL' });
+    });
+
+    it('asks before opening a second class of the kind that is running', () => {
+      recreate([{ ...attendanceClass('running-qr', 'QR'), label: 'QR' }]);
+
+      buttonWithText('Código QR').click();
+      fixture.detectChanges();
+
+      expect(document.body.textContent).toContain('Ya hay una clase hoy');
+      expect(createClass).not.toHaveBeenCalled();
     });
 
     it('keeps the id of a running manual class in the link', () => {

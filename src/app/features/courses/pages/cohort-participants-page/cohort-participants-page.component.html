@@ -157,7 +157,7 @@
         </div>
       </section>
 
-      @let initialLoading = isLoading() && paginatedParticipants().length === 0;
+      @let initialLoading = isLoading() && !participantsResource.hasValue();
       <p class="tpi-sr-only" role="status">
         {{ initialLoading ? ('courses.participants.loading' | t) : '' }}
       </p>

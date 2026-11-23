@@ -154,6 +154,18 @@ describe('AttendanceStudentPageComponent', () => {
     expect(row.textContent).not.toContain('· QR');
   });
 
+  it('names the exit QR classes instead of showing their translation key', () => {
+    value.set({
+      ...history,
+      classes: [{ ...history.classes[0], method: 'QR_EXIT' }],
+    });
+    fixture.detectChanges();
+    const row = host().querySelector('tbody tr')!;
+
+    expect(row.textContent).toContain('QR de salida');
+    expect(row.textContent).not.toContain('courses.attendance.mine.method');
+  });
+
   it('keeps the label the professor wrote on a QR class', () => {
     value.set({
       ...history,

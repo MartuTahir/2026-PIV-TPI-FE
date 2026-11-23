@@ -21,6 +21,8 @@ import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.co
 import { AttendanceRankingEntry } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_POLL_SLOW_MS } from '../../../data-access/courses-poll';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { foldText } from '../../../../../core/utils/fold-text';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
@@ -219,6 +221,12 @@ export class AttendanceRankingPageComponent {
   protected readonly ranking = this.service.ranking(
     () => this.cohortId() ?? this.facade.cohort()?.id,
   );
+
+  /** Each class taken changes the ranking: it is read again in the background, keeping the rows. */
+  private readonly keepFresh = pollEvery(() => this.ranking.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () => this.ranking.isLoading(),
+  });
 
   protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;

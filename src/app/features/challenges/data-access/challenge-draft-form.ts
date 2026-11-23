@@ -59,6 +59,29 @@ const DEFAULT_LANGUAGE: string = ProgrammingLanguage.Java;
 const DEFAULT_FRONTEND_KIND = 'none';
 
 /**
+ * What the IDE tutorial cannot use, at its neutral value: no AI (tutor, adjustment), no store items, no time
+ * limit or cooldown, no experience or coins. The tutorial gives no rewards and never waits for a grade, so a
+ * rule left on would only cost the author or the student something for nothing, or cut the tutorial short.
+ */
+function tutorialSettings(chosen: ChallengeSettings): ChallengeSettings {
+  return {
+    ...chosen,
+    llmAllowed: false,
+    tutorMode: null,
+    aiAdjustmentEnabled: false,
+    qualityVariationEnabled: false,
+    itemsAllowed: false,
+    allowedItemEffects: [],
+    maxItemsPerAttempt: null,
+    timeLimitMinutes: null,
+    onTimeLimit: null,
+    cooldownMinutes: 0,
+    coins: null,
+    xp: null,
+  };
+}
+
+/**
  * The definition and rules of a challenge as the authoring screens ask for them: the values, the
  * engine's validation and the request they become. Shared by the challenge creation page and the
  * course page that adds a challenge to a section, so both validate and send the same thing.
@@ -405,12 +428,15 @@ export function createChallengeDraftForm() {
 
   /** The chosen settings with the AI decision applied; with one attempt, no retry-only options. */
   const settingsToSend = (llmAllowed: boolean): ChallengeSettings => {
+    // The IDE tutorial never uses the AI, whatever the page decided: the student could spend it for nothing.
+    const ai = llmAllowed && !ideTutorial();
     const chosen: ChallengeSettings = {
       ...settings(),
-      llmAllowed,
+      llmAllowed: ai,
       // The tutor type only exists with the AI on; none chosen means the one the engine applies anyway.
-      tutorMode: llmAllowed ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,
+      tutorMode: ai ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,
     };
+    if (ideTutorial()) return tutorialSettings(chosen);
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
   };
 
@@ -424,14 +450,29 @@ export function createChallengeDraftForm() {
   /** The tutorial mark that is really sent: chosen AND still offered (a type change drops it). */
   const ideTutorial = computed(() => ideTutorialChosen() && offersIdeTutorial());
 
+  /**
+   * Turns the IDE tutorial on or off. On, every rule the tutorial cannot use goes to its neutral value
+   * (no AI evaluator, no attempts to count, no pass mark), so nothing the author set earlier travels with it.
+   * Off, the author's values are not brought back: they set them again if they want them.
+   */
+  const chooseIdeTutorial = (on: boolean): void => {
+    ideTutorialChosen.set(on);
+    if (!on || !offersIdeTutorial()) return;
+    settings.update(current => tutorialSettings(current));
+    retries.set('0');
+    approvalThreshold.set('0');
+    aiEvaluator.set(false);
+  };
+
   /** What the engine receives to create the challenge. */
   const createRequest = (llmAllowed: boolean): CreateChallengeRequest => ({
     title: title().trim(),
     description: description().trim(),
     type: type(),
     difficulty: difficulty(),
-    retries: Number(retries().trim()),
-    approvalThreshold: Number(approvalThreshold().trim()),
+    // The tutorial has no attempts to count and no pass mark: the engine ignores them, so neutral ones go.
+    retries: ideTutorial() ? 0 : Number(retries().trim()),
+    approvalThreshold: ideTutorial() ? 0 : Number(approvalThreshold().trim()),
     settings: settingsToSend(llmAllowed),
     ...(ideTutorial() ? { ideTutorial: true } : {}),
   });
@@ -507,6 +548,7 @@ export function createChallengeDraftForm() {
     frontendKind,
     aiEvaluator,
     ideTutorialChosen,
+    chooseIdeTutorial,
     offersIdeTutorial,
     ideTutorial,
     hasSubmitted,

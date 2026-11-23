@@ -106,10 +106,10 @@
   </div>
 
   <p class="tpi-sr-only" role="status">
-    {{ isLoading() ? ('cohort.invitations.loadingDescription' | t) : '' }}
+    {{ isFirstLoad() ? ('cohort.invitations.loadingDescription' | t) : '' }}
   </p>
   <section class="panel-section">
-    @if (isLoading()) {
+    @if (isFirstLoad()) {
       <div class="loading-skeleton">
         <generic-skeleton variant="title" aria-hidden="true" />
         <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />

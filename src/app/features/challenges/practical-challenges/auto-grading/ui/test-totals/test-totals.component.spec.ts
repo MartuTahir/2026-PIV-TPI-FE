@@ -82,12 +82,16 @@ describe('TestTotalsComponent', () => {
 
   it('says how much is over when the weights add up to more than 100 (51 + 50)', () => {
     render([card(1, 51), card(2, 50)]);
-    expect(sumError()).toBe('Los pesos suman 101 %: sobra 1 %.');
+    expect(sumError()).toBe(
+      'Los pesos suman 101 %: sobra 1 %. Corregilos o usá «Repartir en partes iguales».',
+    );
   });
 
   it('says how much is missing when the weights add up to less than 100', () => {
     render([card(1, 60), card(2, 35)]);
-    expect(sumError()).toBe('Los pesos suman 95 %: faltan 5 %.');
+    expect(sumError()).toBe(
+      'Los pesos suman 95 %: faltan 5 %. Corregilos o usá «Repartir en partes iguales».',
+    );
   });
 
   it('shows no sum error when they add up to 100, to 99.99, or there are no tests', () => {
@@ -387,36 +391,16 @@ describe('TestTotalsComponent', () => {
     expect(host.querySelector('[data-testid="validation-error"]')?.textContent).toContain(text);
   });
 
-  describe('adjust to 100 keeping the proportions', () => {
-    const adjustButton = (): HTMLButtonElement | null =>
-      host.querySelector<HTMLButtonElement>('[data-testid="adjust-weights"] button');
-
-    it('is offered next to the sum error and emits the rescaled weights', () => {
-      const emitted: number[][] = [];
-      fixture.componentInstance.adjust.subscribe(points => emitted.push(points));
+  describe('weights that do not add up to 100', () => {
+    it('shows the sum error and only offers the even split, with no "adjust" action', () => {
       render([card(1, 3), card(2, 2), card(3, 1)]);
 
-      expect(sumError()).toBe('Los pesos suman 6 %: faltan 94 %.');
-      expect(adjustButton()?.textContent?.trim()).toBe('Ajustar a 100 manteniendo proporciones');
-
-      adjustButton()?.click();
-
-      expect(emitted).toEqual([[50, 33.33, 16.67]]);
-    });
-
-    it('is hidden while the weights add up to 100', () => {
-      render([card(1, 60), card(2, 40)]);
-
+      expect(sumError()).toBe(
+        'Los pesos suman 6 %: faltan 94 %. Corregilos o usá «Repartir en partes iguales».',
+      );
       expect(host.querySelector('[data-testid="adjust-weights"]')).toBeNull();
-    });
-
-    it('is hidden while a weight is missing or zero, since there is nothing to keep', () => {
-      render([card(1, 3), card(2, null)]);
-      expect(sumError()).not.toBe('');
-      expect(host.querySelector('[data-testid="adjust-weights"]')).toBeNull();
-
-      render([card(1, 3), card(2, 0)]);
-      expect(host.querySelector('[data-testid="adjust-weights"]')).toBeNull();
+      expect(host.textContent).not.toContain('Ajustar a 100');
+      expect(splitButton()?.textContent?.trim()).toBe('Repartir en partes iguales');
     });
   });
 

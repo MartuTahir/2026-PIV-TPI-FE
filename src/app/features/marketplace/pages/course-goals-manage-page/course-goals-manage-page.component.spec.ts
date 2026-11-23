@@ -27,7 +27,7 @@ import { GoalCardComponent } from '../../ui/goal-card/goal-card.component';
 import { CourseGoalsManagePageComponent } from './course-goals-manage-page.component';
 
 const GOALS_BASE_URL = '/api/market/courses/C1/goals';
-const VIEW_KEY = 'tpi.view.marketplace.goals';
+const VIEW_KEY = 'tpi.view.marketplace';
 
 /** Separates the visible page from the size=1 facet total queries. */
 function isGoalsPageRequest(request: HttpRequest<unknown>): boolean {
@@ -234,14 +234,14 @@ describe('CourseGoalsManagePageComponent', () => {
   });
 
   it('groups the thousands of the progress amounts in the list view (G11)', async () => {
-    localStorage.setItem('tpi.view.marketplace.goals', 'list');
+    localStorage.setItem('tpi.view.marketplace', 'list');
     await renderAs('PROFESSOR');
     const big = { ...sampleGoals[0], confirmedAmount: 123456789, targetAmount: 987654321 };
     http
       .expectOne(r => isGoalsPageRequest(r))
       .flush({ content: [big], page: { size: 12, number: 0, totalElements: 1, totalPages: 1 } });
     await settle();
-    localStorage.removeItem('tpi.view.marketplace.goals');
+    localStorage.removeItem('tpi.view.marketplace');
 
     const amounts = element().querySelector('app-goal-row .amounts')?.textContent;
     expect(amounts?.replace(/\s+/g, ' ').trim()).toBe('123.456.789 / 987.654.321 (50%)');
@@ -661,7 +661,7 @@ describe('CourseGoalsManagePageComponent', () => {
   });
 
   it('toggles between cards and list views and persists preference to localStorage', async () => {
-    localStorage.removeItem('tpi.view.marketplace.goals');
+    localStorage.removeItem('tpi.view.marketplace');
     await renderAs('PROFESSOR');
     http
       .expectOne(r => isGoalsPageRequest(r))
@@ -685,7 +685,7 @@ describe('CourseGoalsManagePageComponent', () => {
     await settle();
 
     expect(fixture.componentInstance.viewMode()).toBe('list');
-    expect(localStorage.getItem('tpi.view.marketplace.goals')).toBe('list');
+    expect(localStorage.getItem('tpi.view.marketplace')).toBe('list');
     expect(element().querySelectorAll('ul.goals-list > li > app-goal-row').length).toBe(2);
     expect(element().querySelector('app-goal-card')).toBeNull();
     expect(
@@ -798,7 +798,7 @@ describe('CourseGoalsManagePageComponent', () => {
   });
 
   it('offers in the list view the same per-status actions and data as the cards', async () => {
-    localStorage.setItem('tpi.view.marketplace.goals', 'list');
+    localStorage.setItem('tpi.view.marketplace', 'list');
     await renderAs('PROFESSOR');
     http
       .expectOne(r => isGoalsPageRequest(r))
@@ -828,7 +828,7 @@ describe('CourseGoalsManagePageComponent', () => {
       ?.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.cancelModalOpen()).toBe(true);
-    localStorage.removeItem('tpi.view.marketplace.goals');
+    localStorage.removeItem('tpi.view.marketplace');
   });
 
   describe('closing and over-target states (issue #11155)', () => {
@@ -846,7 +846,7 @@ describe('CourseGoalsManagePageComponent', () => {
     ];
 
     async function renderGoals(view: 'cards' | 'list'): Promise<void> {
-      localStorage.setItem('tpi.view.marketplace.goals', view);
+      localStorage.setItem('tpi.view.marketplace', view);
       await renderAs('PROFESSOR');
       http
         .expectOne(r => isGoalsPageRequest(r))
@@ -857,7 +857,7 @@ describe('CourseGoalsManagePageComponent', () => {
       // Two hours before an OPEN goal closes, with its deadline read as UTC.
       fixture.componentInstance.now.set(new Date(Date.UTC(2026, 10, 1, 10, 0, 0)));
       await settle();
-      localStorage.removeItem('tpi.view.marketplace.goals');
+      localStorage.removeItem('tpi.view.marketplace');
     }
 
     it('hands the page clock to the cards', async () => {
@@ -890,7 +890,7 @@ describe('CourseGoalsManagePageComponent', () => {
   });
 
   it('hides every mutation in the list view for a read-only professor', async () => {
-    localStorage.setItem('tpi.view.marketplace.goals', 'list');
+    localStorage.setItem('tpi.view.marketplace', 'list');
     readOnlyProfessor.set(true);
     await renderAs('PROFESSOR');
     http
@@ -905,7 +905,7 @@ describe('CourseGoalsManagePageComponent', () => {
       'Ver detalle: Meta de parcial',
       'Ver detalle: Borrador de meta',
     ]);
-    localStorage.removeItem('tpi.view.marketplace.goals');
+    localStorage.removeItem('tpi.view.marketplace');
   });
 
   it('gives the view toggle buttons the translated titles, not the kit defaults', async () => {
@@ -928,7 +928,7 @@ describe('CourseGoalsManagePageComponent', () => {
   });
 
   it('renders the cards as a list for assistive technologies', async () => {
-    localStorage.removeItem('tpi.view.marketplace.goals');
+    localStorage.removeItem('tpi.view.marketplace');
     await renderAs('PROFESSOR');
     http
       .expectOne(r => isGoalsPageRequest(r))
@@ -942,7 +942,7 @@ describe('CourseGoalsManagePageComponent', () => {
   });
 
   it('moves focus to the results on page change and leaves the range to the pager', async () => {
-    localStorage.removeItem('tpi.view.marketplace.goals');
+    localStorage.removeItem('tpi.view.marketplace');
     await renderAs('PROFESSOR');
     http
       .expectOne(r => isGoalsPageRequest(r))
@@ -1228,7 +1228,7 @@ describe('CourseGoalsManagePageComponent', () => {
     });
 
     it('asks before publishing from the table row too', async () => {
-      localStorage.setItem('tpi.view.marketplace.goals', 'list');
+      localStorage.setItem('tpi.view.marketplace', 'list');
       try {
         await loadList();
         element()
@@ -1239,7 +1239,7 @@ describe('CourseGoalsManagePageComponent', () => {
         expect(dialog()?.textContent).toContain('¿Publicar la meta?');
         http.expectNone(`${GOALS_BASE_URL}/${DRAFT_ID}/publish`);
       } finally {
-        localStorage.removeItem('tpi.view.marketplace.goals');
+        localStorage.removeItem('tpi.view.marketplace');
       }
     });
 
