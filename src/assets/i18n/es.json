@@ -886,6 +886,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "No se pudo crear el repositorio porque falta su material o su sección. Creá el repositorio desde el curso.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "El desafío no quedó ubicado en el roadmap. Ubicalo desde el editor del roadmap del curso.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "El repositorio del práctico no se pudo generar. Escribí sus tests y su starter en el editor de plantillas.",
+      "COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE": "El contenido del práctico todavía no está completo en su repositorio. Lo que falta aparece abajo: completalo en el editor del desafío y tocá «Reintentar».",
+      "COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED": "El motor no aceptó el código o los tests del práctico. El detalle que devolvió aparece abajo; corregí el JSON y volvé a importar.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "El repositorio del desafío práctico todavía se está preparando. Tocá «Reintentar» en unos minutos para publicarlo y habilitar su nodo.",
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "El desafío todavía se está preparando; probá publicarlo de nuevo en unos minutos.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "No se pudo crear el repositorio del desafío práctico. Reintentá; si sigue fallando, revisalo desde el editor del desafío.",
@@ -21867,7 +21869,7 @@
       "errors": {
         "INVALID_JSON": "El texto no es un JSON válido. Revisa comas, comillas y llaves.",
         "INVALID_JSON_AT": "El texto no es un JSON válido en la línea {{ line }}, columna {{ column }}. Revisa comas, comillas y llaves.",
-        "DOCUMENT_TOO_LARGE": "El documento supera el tamaño máximo de 1 MB.",
+        "DOCUMENT_TOO_LARGE": "El documento supera el tamaño máximo de 1 MB. El código y los tests de los prácticos cuentan para ese límite, y en el JSON cada comilla o salto de línea escapado ocupa más bytes.",
         "TOO_DEEP": "El documento tiene demasiados niveles de anidamiento.",
         "UNSUPPORTED_FORMAT": "El formato del documento no es compatible. Usa \"formato\": \"tpi.course-create/v1\".",
         "DUPLICATE_KEY": "La clave \"{{ key }}\" aparece repetida dentro del mismo objeto. Deja una sola.",
@@ -21905,7 +21907,15 @@
         "OUT_OF_RANGE_MAX": "El valor debe ser como máximo {{ max }}.",
         "MISSING_QUESTIONS": "El desafío teórico necesita al menos una pregunta.",
         "MISSING_CORRECT_OPTION": "Marca al menos una opción como correcta.",
-        "INCOMPATIBLE_PRACTICAL_SETUP": "Esta combinación de lenguaje, stack, frontend o persistencia no es compatible. Revisá el campo {{ field }}."
+        "INCOMPATIBLE_PRACTICAL_SETUP": "Esta combinación de lenguaje, stack, frontend o persistencia no es compatible. Revisá el campo {{ field }}.",
+        "PRACTICAL_TEMPLATE_UNSUPPORTED_SETUP": "La plantilla solo se admite en desafíos prácticos de Java de algoritmos con tests automáticos, sin stack, sin frontend y sin persistencia.",
+        "PRACTICAL_TEMPLATE_INVALID_PATH": "La ruta no es válida. El código base va en src/main/java/ar/edu/utn/, los tests visibles en src/test/java/ar/edu/utn/visible/ y el archivo de tests ocultos debe estar en tests/src/test/java/ar/edu/utn/hidden/.",
+        "PRACTICAL_TEMPLATE_DUPLICATE_PATH": "Dos archivos de la plantilla tienen la misma ruta. Cada archivo necesita una ruta distinta.",
+        "PRACTICAL_TEMPLATE_FILE_TOO_LARGE": "El archivo supera el tamaño máximo de {{ max }} bytes.",
+        "PRACTICAL_TEMPLATE_TOO_LARGE": "La plantilla completa supera el tamaño máximo de {{ max }} bytes.",
+        "PRACTICAL_TEMPLATE_TOO_MANY_FILES": "Hay más archivos de los permitidos. El máximo es {{ max }}.",
+        "PRACTICAL_TEMPLATE_HIDDEN_TESTS_REQUIRED": "El desafío necesita al menos un test oculto en tests/src/test/java/ar/edu/utn/hidden/.",
+        "PRACTICAL_TEMPLATE_INVALID_CONTENT": "El contenido del archivo no es válido: debe tener contenido, declarar el paquete de su carpeta, tener una anotación de test (@Test, @ParameterizedTest, @RepeatedTest, @TestFactory o @TestTemplate, fuera de comentarios) si es un test y, si es oculto, declarar la clase con el nombre del archivo."
       },
       "run": {
         "aria": "Importación del curso",
@@ -21962,6 +21972,7 @@
           "theory-content": "Contenido teórico",
           "publish": "Publicación",
           "practical": "Práctico",
+          "template": "Código y tests del práctico",
           "material": "Material",
           "quiz": "Cuestionario"
         },
