@@ -1,5 +1,4 @@
-import { compareUsd } from './decimal-usd';
-import { CoursePool, UserConsumption, UsersConsumption } from './ai-consumption.models';
+import { CoursePool, UsersConsumption } from './ai-consumption.models';
 
 /** Column of the users tables an admin can sort by. */
 export type UsersSortKey =
@@ -36,59 +35,6 @@ export function toUsersSort(key: string, direction: string): UsersSort | null {
     return null;
   }
   return { key: column as UsersSortKey, direction: direction === 'desc' ? 'desc' : 'asc' };
-}
-
-/** Labels the text columns sort by: the names on screen, not the ids. */
-export interface UsersSortLabels {
-  readonly user: (row: UserConsumption) => string;
-  readonly course: (row: UserConsumption) => string;
-}
-
-/**
- * Sorts every row of a role, not only the page on screen: llm-service only answers in its own
- * order (highest consumption first), so the screen asks for all the rows and sorts them here.
- * Money is compared exactly; names and courses as Spanish text, the same way the generic table
- * compares them, so the page it receives is already in the order it would draw. The sort is
- * stable: rows that tie keep the order of the service.
- *
- * @param rows rows of the role, in the order of the service.
- * @param sort column and direction; null keeps the order of the service.
- * @param labels names on screen of the user and course of a row.
- * @returns a new sorted array.
- */
-export function sortUsers(
-  rows: readonly UserConsumption[],
-  sort: UsersSort | null,
-  labels: UsersSortLabels,
-): UserConsumption[] {
-  if (!sort) {
-    return [...rows];
-  }
-  const sign = sort.direction === 'asc' ? 1 : -1;
-  const compare = comparatorOf(sort.key, labels);
-  return [...rows].sort((a, b) => compare(a, b) * sign);
-}
-
-function comparatorOf(
-  key: UsersSortKey,
-  labels: UsersSortLabels,
-): (a: UserConsumption, b: UserConsumption) => number {
-  switch (key) {
-    case 'user':
-      return (a, b) => labels.user(a).localeCompare(labels.user(b), 'es');
-    case 'course':
-      return (a, b) => labels.course(a).localeCompare(labels.course(b), 'es');
-    case 'allocated':
-      return (a, b) => compareUsd(a.allocatedUsd, b.allocatedUsd);
-    case 'consumed':
-      return (a, b) => compareUsd(a.consumedUsd, b.consumedUsd);
-    case 'remaining':
-      return (a, b) => compareUsd(a.remainingUsd, b.remainingUsd);
-    case 'calls':
-      return (a, b) => a.calls - b.calls;
-    case 'tokens':
-      return (a, b) => a.tokens - b.tokens;
-  }
 }
 
 /**

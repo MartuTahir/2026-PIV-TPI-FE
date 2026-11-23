@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  afterNextRender,
   afterRenderEffect,
   computed,
   effect,
@@ -88,7 +89,14 @@ import {
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
-import { ITEM_RECAP_KINDS } from '../../../data-access/node-feedback.service';
+import {
+  ITEM_RECAP_KINDS,
+  ITEM_RECAP_SEEN_STATE,
+  itemRecapItems,
+  type AttemptItemRecapItem,
+} from '../../../data-access/node-feedback.service';
+import { AttemptItemRecapComponent } from '../../../ui/attempt-item-recap/attempt-item-recap.component';
+import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 import { durationParts } from '../../../theoretical-challenges/data-access/attempt-summary';
 import { ChallengeVariant } from '../../../practical-challenges/data-access/challenge-variants.models';
 import { variantLabel } from '../../../practical-challenges/data-access/challenge-variants.rules';
@@ -192,6 +200,12 @@ export function authorFullName(
 
 /** How often a result that is still pending is read again: a correction lands while the page is open. */
 const RESULT_POLL_MS = 5000;
+
+/** Where the attempts whose item recap was already played are kept (non-sensitive UI state). */
+const ITEM_RECAP_STORAGE_FEATURE = 'practical-review';
+const ITEM_RECAP_STORAGE_KEY = 'item-recap-seen';
+/** How many attempts the list keeps: the oldest drop off. */
+const ITEM_RECAP_SEEN_LIMIT = 50;
 
 /** How often Motor is polled while a grade rectification is still pending. */
 const RECTIFICATION_POLL_MS = 3000;
@@ -326,6 +340,7 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
   providers: [AttemptFeedbackService],
   imports: [
     NgTemplateOutlet,
+    AttemptItemRecapComponent,
     AttemptLifeComponent,
     PendingCorrectionBarComponent,
     AiGradingStatusComponent,
@@ -574,6 +589,113 @@ export class PracticalReviewPageComponent {
     source: this.opening,
     computation: opening => opening.tab === 'telemetry',
   });
+
+  private readonly recapStorage = inject(OrganizationScopedStorageService);
+  /** The roadmap already played the item recap of this attempt before it opened the review. */
+  private readonly recapPlayedBefore =
+    inject(Router).currentNavigation()?.extras.state?.[ITEM_RECAP_SEEN_STATE] === true;
+  /**
+   * Whether this opening plays the item recap before the summary, as a theoretical attempt does
+   * once it is handed in: decided once per attempt, when its review is ready, so the recap never
+   * flashes in after the summary is already on screen.
+   */
+  private readonly recapStage = linkedSignal<string | null, 'undecided' | 'show' | 'done'>({
+    source: this.attemptId,
+    computation: () => 'undecided',
+  });
+  /**
+   * The items the attempt entered with, for the recap: from the economic breakdown when Motor
+   * serves it, else from the reserved and consumed items of the result.
+   */
+  readonly itemRecapItems = computed<AttemptItemRecapItem[]>(() => {
+    const result = this.current();
+    if (!result) return [];
+    const modifiers = result.experienceBreakdown?.modifiers ?? [];
+    const bonusXp = modifiers.find(modifier => modifier.type === 'ITEM_XP_BOOST')?.bonusXp ?? null;
+    if (!this.isLegacyEconomicFallback()) {
+      const items = this.activeBreakdown()?.items;
+      if (!items || items.status === 'UNKNOWN') return [];
+      return (items.summary ?? []).map(item => ({
+        id: item.itemInstanceId,
+        effect: item.itemEffect ?? '',
+        kind: ITEM_RECAP_KINDS[item.itemEffect ?? ''] ?? 'chest',
+        used: item.netChargesSpent > 0,
+        pending: items.status === 'PENDING' && item.netChargesSpent <= 0,
+        remainingUses: item.remainingUsesAfter,
+        maxCharges: item.maxCharges,
+        bonusXp: item.itemEffect === 'BOOST_XP' ? bonusXp : null,
+        name: item.itemName,
+      }));
+    }
+    const inventory = this.summaryInventory.hasValue()
+      ? (this.summaryInventory.value()?.items ?? [])
+      : null;
+    return itemRecapItems(
+      {
+        feedbackState: '',
+        summaryItems: [],
+        result: {
+          verdict: result.verdict,
+          consumedItemIds: result.consumedItemIds,
+          reservedItems: (result.reservedItems ?? []).map(item => ({
+            itemInstanceId: item.itemInstanceId,
+            itemEffect: item.itemEffect ?? '',
+          })),
+          experienceBreakdown: { modifiers },
+        },
+        itemsPending: result.consumedItemIds == null,
+      },
+      inventory,
+    );
+  });
+  /** The recap of the items is on screen instead of the tabs; "Ver resumen" goes on from it. */
+  readonly showItemRecap = computed(() => this.recapStage() === 'show');
+  private readonly recapDecision = effect(() => {
+    if (this.recapStage() !== 'undecided' || this.view() !== 'ready') return;
+    const attemptId = this.attemptId();
+    const show =
+      !this.isTeacher &&
+      !!attemptId &&
+      !this.recapPlayedBefore &&
+      this.opening().tab === 'summary' &&
+      !this.recapSeenIds().includes(attemptId) &&
+      this.itemRecapItems().length > 0;
+    untracked(() => {
+      if (show && attemptId) this.rememberRecapSeen(attemptId);
+      this.recapStage.set(show ? 'show' : 'done');
+    });
+  });
+
+  /** Leaves the item recap for the summary of the attempt. */
+  openSummaryFromRecap(): void {
+    this.recapStage.set('done');
+    afterNextRender(
+      () =>
+        this.host.nativeElement.querySelector<HTMLElement>('#student-review-tab-summary')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Attempts whose item recap this account already saw in this browser, newest last. */
+  private recapSeenIds(): string[] {
+    try {
+      const saved: unknown = JSON.parse(
+        this.recapStorage.getItem(ITEM_RECAP_STORAGE_FEATURE, ITEM_RECAP_STORAGE_KEY) ?? '[]',
+      );
+      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private rememberRecapSeen(attemptId: string): void {
+    const seen = [...this.recapSeenIds().filter(id => id !== attemptId), attemptId];
+    this.recapStorage.setItem(
+      ITEM_RECAP_STORAGE_FEATURE,
+      ITEM_RECAP_STORAGE_KEY,
+      JSON.stringify(seen.slice(-ITEM_RECAP_SEEN_LIMIT)),
+    );
+  }
 
   selectTab(id: string): void {
     if (!this.panels().some(panel => panel.id === id)) return;

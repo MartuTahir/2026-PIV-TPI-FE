@@ -43,6 +43,35 @@
   border-color: var(--tpi-primary);
 }
 
+/* The request just sent slides in and its ring blooms and fades: nothing is left once it ends. */
+.request.just-created {
+  animation: request-in 1.6s ease-out;
+}
+
+@keyframes request-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px);
+    box-shadow: 0 0 0 2px var(--tpi-primary);
+  }
+
+  30% {
+    opacity: 1;
+    transform: none;
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--tpi-primary) 40%, transparent);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .request.just-created {
+    animation: none;
+  }
+}
+
 .summary {
   display: flex;
   flex-wrap: wrap;

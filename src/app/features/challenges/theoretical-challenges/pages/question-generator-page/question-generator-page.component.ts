@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -22,7 +23,6 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
-  GenericProgress,
   GenericSkeleton,
   GenericTabItem,
   GenericTabs,
@@ -69,6 +69,7 @@ import {
 } from '../../data-access/question-generator.service';
 import { bindCourseBankCrumbs } from '../../data-access/course-bank';
 import { saveViewMode, savedViewMode } from '../../data-access/saved-view';
+import { GenerationProgressComponent } from '../../ui/generation-progress/generation-progress.component';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
 import {
   GENERATION_STATUS_LABELS,
@@ -141,6 +142,9 @@ export const followedStatusMessage = (
  * draft is ready. Nothing here is saved in Tema 04: the bank only receives the
  * questions the professor approves and imports later (HU87).
  */
+/** How long the card of the request just created stays lit. */
+const JUST_CREATED_MS = 8000;
+
 @Component({
   selector: 'app-question-generator-page',
   imports: [
@@ -154,7 +158,7 @@ export const followedStatusMessage = (
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
-    GenericProgress,
+    GenerationProgressComponent,
     GenericSkeleton,
     GenericTabs,
     GenericViewToggle,
@@ -283,11 +287,9 @@ export const followedStatusMessage = (
               </div>
               @if (followedStepIndex() >= 0 && request.status !== 'READY') {
                 <!-- Read-only run (queued, generating); #followed-status announces the changes. -->
-                <generic-progress
-                  [value]="followedStepIndex() + 1"
-                  [max]="followedStepCount"
-                  [label]="'theoretical.generator.progressLabel' | t"
-                  [valueText]="statusLabels[request.status] | t"
+                <app-generation-progress
+                  [createdAt]="request.createdAt"
+                  [status]="request.status"
                 />
               }
             }
@@ -494,6 +496,7 @@ export const followedStatusMessage = (
                 [documents]="documents()"
                 [view]="viewMode()"
                 [followedId]="followedId()"
+                [highlightId]="justCreatedId()"
                 (followed)="follow($event)"
                 (reviewed)="review($event)"
               />
@@ -518,6 +521,7 @@ export class QuestionGeneratorPageComponent {
   private readonly courseContext = inject(CohortContextFacade);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly statusLabels = GENERATION_STATUS_LABELS;
 
@@ -615,6 +619,13 @@ export class QuestionGeneratorPageComponent {
   /** The request whose status is followed. */
   protected readonly followedId = signal<string | undefined>(undefined);
 
+  /** The request just created: «Tus pedidos» opens on it and its card lights up for a few seconds. */
+  protected readonly justCreatedId = signal<string | undefined>(undefined);
+  private justCreatedTimer?: ReturnType<typeof setTimeout>;
+  private readonly _clearJustCreated = this.destroyRef.onDestroy(() =>
+    clearTimeout(this.justCreatedTimer),
+  );
+
   /** The followed request (E3), checked again until it is ready or failed. */
   protected readonly followed = this.generator.requestResource(
     () => this.cohortId(),
@@ -678,8 +689,6 @@ export class QuestionGeneratorPageComponent {
     this.viewMode.set(mode);
     saveViewMode(REQUESTS_VIEW_KEY, mode);
   }
-
-  protected readonly followedStepCount = FOLLOWED_STEPS.length;
 
   /** Where the followed request stands in the steps; -1 once it failed, when there is no bar. */
   protected readonly followedStepIndex = computed(() => {
@@ -999,6 +1008,19 @@ export class QuestionGeneratorPageComponent {
   }
 
   /**
+   * Takes the professor to the request just sent, in «Tus pedidos», and lights its card up. The
+   * form stays behind: it was the button that was one click away, inviting to send the same
+   * request again while the first one was still being written.
+   * @param requestId the request the service just created
+   */
+  private showCreated(requestId: string): void {
+    clearTimeout(this.justCreatedTimer);
+    this.justCreatedId.set(requestId);
+    this.selectTab('history');
+    this.justCreatedTimer = setTimeout(() => this.justCreatedId.set(undefined), JUST_CREATED_MS);
+  }
+
+  /**
    * Asks for the generation (E1) and follows the request it creates. A failure is
    * shown where the professor acted: next to the form, or next to the retry button.
    */
@@ -1030,6 +1052,9 @@ export class QuestionGeneratorPageComponent {
         // instead of waiting for the first check of the followed request.
         this.followedRequest.set(request);
         this.requests.reload();
+        if (origin === 'submit') {
+          this.showCreated(request.id);
+        }
         this.showFollowed();
       },
       error: (error: unknown) => {

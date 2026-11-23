@@ -186,27 +186,38 @@
       <generic-callout tone="warning" density="compact">
         {{ 'calibrationFlow.history.notFound' | t }}
       </generic-callout>
+    } @else if (selectedGroupRead.error()) {
+      <generic-callout tone="danger" [title]="'calibrationFlow.history.loadError' | t">
+        <generic-button variant="ghost" size="sm" (click)="selectedGroupRead.reload()">
+          {{ 'calibrationFlow.common.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (selectedGroupRead.isLoading()) {
+      <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
     }
 
-    <section class="history" aria-labelledby="history-title">
+    <section class="history" aria-labelledby="history-title" [attr.aria-busy]="groups.isLoading()">
       <div class="title-row">
         <h3 id="history-title">{{ 'calibrationFlow.history.title' | t }}</h3>
         <app-help-hint [topic]="help.history" />
       </div>
-      @if (firstLoad()) {
-        <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
-        <generic-skeleton variant="card" />
-      } @else if (groups.error() && !groups.groups()) {
+      @if (groups.error()) {
         <generic-callout tone="danger" [title]="'calibrationFlow.history.loadError' | t">
           <generic-button variant="ghost" size="sm" (click)="groups.reload()">
             {{ 'calibrationFlow.common.retry' | t }}
           </generic-button>
         </generic-callout>
+      }
+      @if (firstLoad()) {
+        <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
+        <generic-skeleton variant="card" />
       } @else if (total() === 0) {
-        <generic-empty-state
-          [title]="'calibrationFlow.history.emptyTitle' | t"
-          [description]="'calibrationFlow.history.emptyBody' | t"
-        />
+        @if (!groups.error()) {
+          <generic-empty-state
+            [title]="'calibrationFlow.history.emptyTitle' | t"
+            [description]="'calibrationFlow.history.emptyBody' | t"
+          />
+        }
       } @else {
         <generic-table
           compact

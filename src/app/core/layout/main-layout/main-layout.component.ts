@@ -33,6 +33,7 @@ import { safeReturnUrl } from '../../utils/safe-return-url';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { valueOr } from '../../http';
 import { AccountingService } from '../../../features/accounting/data-access/accounting.service';
+import { MarketReturnService } from '../../../features/marketplace/data-access/market-return.service';
 import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../features/courses/data-access/cohort-settings.models';
 import { AgentChatBubbleService } from '../../../features/courses/ui/course-agent-chat/agent-chat-bubble.service';
@@ -457,7 +458,8 @@ function pathOf(url: string): string {
 
       /* The node's challenge wizard is challenge authoring too: the same width, so its cards and its
          bar of actions run to the edges. Only the width: the wizard manages its own height. */
-      .content:has(app-challenge-node-create-page) {
+      .content:has(app-challenge-node-create-page),
+      .content:has(app-resource-wizard-page) {
         max-width: none;
         margin-inline: 0;
       }
@@ -535,6 +537,7 @@ export class MainLayoutComponent {
   private readonly notifications = inject(NotificationsService);
   private readonly cohortContext = inject(CohortContextFacade);
   private readonly accounting = inject(AccountingService);
+  private readonly marketReturn = inject(MarketReturnService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly agentBubble = inject(AgentChatBubbleService);
@@ -631,6 +634,14 @@ export class MainLayoutComponent {
       return this.toBackOrigin(this.i18n.t('helpCenter.back'), helpUrl);
     }
     if (this.goesBackToHome(currentClean, trail.length)) {
+      // A market opened from the roadmap shows its own "back to the roadmap" link instead.
+      // Router segments are decoded, like the course id MarketReturnService stores.
+      const [feature, courseId, scope] =
+        this.router.parseUrl(currentClean).root.children['primary']?.segments.map(s => s.path) ??
+        [];
+      if (feature === 'courses' && scope === 'market' && this.marketReturn.returnUrlFor(courseId)) {
+        return null;
+      }
       const home = this.homePath();
       return this.toBackOrigin(this.i18n.t('courses.layout.backToHome'), home);
     }
