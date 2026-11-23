@@ -543,14 +543,25 @@ let nextLegendGroup = 0;
 
     <!-- The source of the lot: a base template, or an offer of the course shop as it is. -->
     <ng-template #lotSource>
-      <generic-segmented
-        class="lot-source"
-        [fullWidth]="single()"
-        [label]="t('sourceLabel')"
-        [options]="sourceSegments()"
-        [value]="value().source"
-        (valueChange)="pickSource($event)"
-      />
+      @if (sourceLocked()) {
+        <!-- tpi-market keeps the source of a saved auction (tpi-market#450): it is said, not offered. -->
+        <p class="hint lot-source">
+          {{
+            t('sourceLockedNote', {
+              source: t(value().source === 'OFFER' ? 'sourceOffer' : 'sourceTemplate'),
+            })
+          }}
+        </p>
+      } @else {
+        <generic-segmented
+          class="lot-source"
+          [fullWidth]="single()"
+          [label]="t('sourceLabel')"
+          [options]="sourceSegments()"
+          [value]="value().source"
+          (valueChange)="pickSource($event)"
+        />
+      }
     </ng-template>
 
     <ng-template #offerPicker>
@@ -567,7 +578,7 @@ let nextLegendGroup = 0;
           <p>{{ t('noOffersBody') }}</p>
         </generic-callout>
       } @else {
-        @if (offers().length >= offerSearchFrom) {
+        @if (!sourceLocked() && offers().length >= offerSearchFrom) {
           <generic-search-field
             [label]="t('offerSearchLabel')"
             [placeholder]="t('offerSearchPlaceholder')"
@@ -870,6 +881,11 @@ export class AuctionFormComponent {
   readonly initial = input<AuctionFormValue | null>(null);
   /** Editing an existing auction: the last step saves instead of creating. */
   readonly editing = input(false);
+  /**
+   * The lot keeps its source and its shop offer: tpi-market refuses to change them on a saved
+   * auction (tpi-market#450). A template can still be swapped for another template.
+   */
+  readonly sourceLocked = input(false);
   readonly saving = input(false);
 
   readonly submitted = output<AuctionFormValue>();
@@ -1100,6 +1116,7 @@ export class AuctionFormComponent {
   protected readonly offerCards = computed((): GenericOptionCard[] => {
     this.i18n.lang();
     const arts = this.offerArts();
+    const locked = this.sourceLocked();
     const cards: GenericOptionCard[] = this.matchingOffers().map((offer, index) => ({
       value: String(offer.id),
       title: offer.name,
@@ -1111,6 +1128,8 @@ export class AuctionFormComponent {
       // The kit sprite until the coloured art is rendered, then the art in the shop colour.
       ...(arts[index] ? { art: arts[index] } : { item: auctionItemKind(offer.itemType) }),
       itemTier: offer.iconShape,
+      // A saved auction keeps its offer: the others are listed but cannot be picked.
+      disabled: locked && offer.id !== this.value().offerId,
     }));
     // A saved draft whose offer the page no longer lists still shows what it auctions.
     const picked = this.value().offerId;
@@ -1275,7 +1294,7 @@ export class AuctionFormComponent {
    */
   protected pickSource(source: string | undefined): void {
     if (source !== 'TEMPLATE' && source !== 'OFFER') return;
-    if (source === this.value().source) return;
+    if (this.sourceLocked() || source === this.value().source) return;
     this.offerTerm.set('');
     this.patch({ source, offerId: null, templateId: '', itemType: '' });
   }
@@ -1283,7 +1302,7 @@ export class AuctionFormComponent {
   /** Picks a shop offer: the lot takes its item type, mechanics and icon as they are. */
   protected pickOffer(value: string | undefined): void {
     const offer = this.offers().find(candidate => String(candidate.id) === value);
-    if (offer) {
+    if (offer && !this.sourceLocked()) {
       this.patch({ source: 'OFFER', offerId: offer.id, itemType: offer.itemType });
     }
   }

@@ -534,6 +534,32 @@ describe('AuctionFormComponent', () => {
       expect(text()).not.toContain('Multiplicador');
     });
 
+    it('keeps the source and the offer of a saved auction, saying why', () => {
+      fixture.componentRef.setInput('offers', OFFERS);
+      fixture.componentRef.setInput('sourceLocked', true);
+      fixture.componentInstance.patch({ source: 'OFFER', offerId: 120, itemType: 'BOOST_COINS' });
+      fixture.detectChanges();
+
+      expect(button('Plantilla base')).toBeFalsy();
+      expect(text()).toContain(
+        'Origen del ítem: Oferta de la tienda. No se puede cambiar en una subasta guardada.',
+      );
+      const radios = Array.from(
+        elementOf(fixture).querySelectorAll<HTMLInputElement>('input[type=radio]'),
+      );
+      // The kit keeps a disabled card focusable and marks it with aria-disabled.
+      expect(radios.find(input => input.value === '121')?.getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      expect(radios.find(input => input.value === '120')?.hasAttribute('aria-disabled')).toBe(
+        false,
+      );
+
+      radios.find(input => input.value === '121')?.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.value().offerId).toBe(120);
+    });
+
     it('clears the picked offer when the professor goes back to a template', () => {
       pickOfferSource();
       fixture.componentInstance.patch({ source: 'OFFER', offerId: 120, itemType: 'BOOST_COINS' });

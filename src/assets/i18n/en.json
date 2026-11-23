@@ -11155,6 +11155,7 @@
           "templatesFailed": "We could not load the base templates.",
           "saveFailedTitle": "We could not save the auction",
           "saveFallback": "Check the details and try again.",
+          "saveServerFailed": "The server could not save the auction. Try again in a few minutes.",
           "notEditable": "Only drafts and scheduled auctions can be edited.",
           "errors": {
             "template": "Choose a base template.",
@@ -11196,6 +11197,7 @@
           "sourceLabel": "Item source",
           "sourceTemplate": "Base template",
           "sourceOffer": "Shop offer",
+          "sourceLockedNote": "Item source: {{ source }}. It cannot be changed on a saved auction.",
           "offerLabel": "Shop offer to auction",
           "offerSearchLabel": "Search offer",
           "offerSearchPlaceholder": "Search by name or description",

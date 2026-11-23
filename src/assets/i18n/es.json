@@ -11155,6 +11155,7 @@
           "templatesFailed": "No pudimos cargar las plantillas base.",
           "saveFailedTitle": "No pudimos guardar la subasta",
           "saveFallback": "Revisá los datos e intentá de nuevo.",
+          "saveServerFailed": "El servidor no pudo guardar la subasta. Intentá de nuevo en unos minutos.",
           "notEditable": "Solo se pueden editar los borradores y las subastas programadas.",
           "errors": {
             "template": "Elegí una plantilla base.",
@@ -11196,6 +11197,7 @@
           "sourceLabel": "Origen del ítem",
           "sourceTemplate": "Plantilla base",
           "sourceOffer": "Oferta de la tienda",
+          "sourceLockedNote": "Origen del ítem: {{ source }}. No se puede cambiar en una subasta guardada.",
           "offerLabel": "Oferta de la tienda a subastar",
           "offerSearchLabel": "Buscar oferta",
           "offerSearchPlaceholder": "Buscá por nombre o descripción",

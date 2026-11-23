@@ -42,7 +42,11 @@ import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { FormLeave } from '../../data-access/form-leave';
-import { isMarketForbidden, marketErrorMessage } from '../../data-access/market-api-error';
+import {
+  isMarketForbidden,
+  marketErrorMessage,
+  marketProblemOf,
+} from '../../data-access/market-api-error';
 import {
   AuctionFormComponent,
   AuctionTemplateOption,
@@ -152,6 +156,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             (offersRetry)="shopOffers.reload()"
             [initial]="initial()"
             [editing]="editing()"
+            [sourceLocked]="editing()"
             [saving]="saving()"
             (submitted)="save($event)"
             (cancelled)="backToSection()"
@@ -365,13 +370,17 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
       error: (error: unknown) => {
         this.saving.set(false);
         // A toast, as every other market save: it goes away by itself and leaves the form in place.
+        // A server failure carries the gateway's own text, in English: it gets ours instead.
+        const status = marketProblemOf(error)?.status ?? 0;
         this.toast.error(
           this.i18n.t('marketplace.professor.auctions.form.saveFailedTitle'),
-          marketErrorMessage(
-            this.i18n,
-            error,
-            this.i18n.t('marketplace.professor.auctions.form.saveFallback'),
-          ),
+          status >= 500
+            ? this.i18n.t('marketplace.professor.auctions.form.saveServerFailed')
+            : marketErrorMessage(
+                this.i18n,
+                error,
+                this.i18n.t('marketplace.professor.auctions.form.saveFallback'),
+              ),
         );
       },
     });

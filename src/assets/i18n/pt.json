@@ -11155,6 +11155,7 @@
           "templatesFailed": "Não conseguimos carregar os templates base.",
           "saveFailedTitle": "Não foi possível salvar o leilão",
           "saveFallback": "Verifique os dados e tente novamente.",
+          "saveServerFailed": "O servidor não conseguiu salvar o leilão. Tente novamente em alguns minutos.",
           "notEditable": "Só podem ser editados os rascunhos e os leilões programados.",
           "errors": {
             "template": "Escolha um template base.",
@@ -11196,6 +11197,7 @@
           "sourceLabel": "Origem do item",
           "sourceTemplate": "Template base",
           "sourceOffer": "Oferta da loja",
+          "sourceLockedNote": "Origem do item: {{ source }}. Não pode ser alterada em um leilão salvo.",
           "offerLabel": "Oferta da loja para leiloar",
           "offerSearchLabel": "Buscar oferta",
           "offerSearchPlaceholder": "Busque por nome ou descrição",
