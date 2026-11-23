@@ -1988,6 +1988,18 @@ suites: []
         expect(component.saveBarStatus()).toBe('ready');
       });
 
+      it('never disagrees with the form about an invalid custom limit when the challenge changes', () => {
+        typeCustom('timeout-custom', '999');
+        expect(component.saveBlocker()?.key).toBe('limits');
+
+        fixture.componentRef.setInput('challengeId', 'another-challenge');
+        fixture.detectChanges();
+
+        const formShowsError =
+          hostEl().querySelector('[data-testid="timeout-custom-error"]') !== null;
+        expect(component.saveBlocker()?.key === 'limits').toBe(formShowsError);
+      });
+
       it('blocks saving for an emptied custom memory and frees it when a preset is chosen again', () => {
         typeCustom('memory-custom', '700');
         typeCustom('memory-custom', '');

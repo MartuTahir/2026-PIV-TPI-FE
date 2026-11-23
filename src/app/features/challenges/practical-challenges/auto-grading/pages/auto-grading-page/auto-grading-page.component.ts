@@ -524,8 +524,10 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     return null;
   });
 
-  /** True while the limits form reports an invalid custom ("Otro") timeout or memory value. */
-  readonly customLimitInvalid = signal(false);
+  private readonly limitsForm = viewChild(ExecutionLimitsFormComponent);
+
+  /** True while the limits form shows an invalid custom ("Otro") limit; the form is the only source. */
+  readonly customLimitInvalid = computed(() => this.limitsForm()?.customLimitInvalid() ?? false);
 
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
@@ -608,7 +610,6 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.patchError.set(null);
         this.savedYaml.set(null);
         this.limitsRaisedOnLoad.set(false);
-        this.customLimitInvalid.set(false);
         this.store.reset();
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());

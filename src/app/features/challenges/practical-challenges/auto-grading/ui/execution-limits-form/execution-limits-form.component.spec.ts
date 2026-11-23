@@ -770,6 +770,33 @@ describe('ExecutionLimitsFormComponent', () => {
         expect(validity[validity.length - 1]).toBe(true);
       });
 
+      it('re-validates when the maximum rises: the error goes away and it reports valid', () => {
+        const host = setup();
+        type(host, 'timeout-custom', '500');
+        expect(validity[validity.length - 1]).toBe(true);
+        expect(host.querySelector('[data-testid="timeout-custom-error"]')).not.toBeNull();
+
+        fixture.componentRef.setInput('timeoutMax', 600);
+        fixture.detectChanges();
+
+        expect(host.querySelector('[data-testid="timeout-custom-error"]')).toBeNull();
+        expect(validity[validity.length - 1]).toBe(false);
+      });
+
+      it('re-validates when the maximum drops below a valid custom value', () => {
+        const host = setup();
+        type(host, 'memory-custom', '700');
+        expect(host.querySelector('[data-testid="memory-custom-error"]')).toBeNull();
+
+        fixture.componentRef.setInput('memoryMax', 600);
+        fixture.detectChanges();
+
+        expect(host.querySelector('[data-testid="memory-custom-error"]')?.textContent?.trim()).toBe(
+          'El máximo del perfil es 600 MB.',
+        );
+        expect(validity[validity.length - 1]).toBe(true);
+      });
+
       it('never reports invalid for valid custom values', () => {
         const host = setup();
 
