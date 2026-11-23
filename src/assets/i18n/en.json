@@ -18590,7 +18590,10 @@
           "cancelConfirmTitle": "Cancel the scheduled change?",
           "cancelConfirmBody": "The function stays as it is. The change stays in the history as cancelled.",
           "cancelled": "The scheduled change was cancelled",
-          "none": "There is no scheduled change to cancel."
+          "none": "There is no scheduled change to cancel.",
+          "fallbackOn": "With the organization fallback, no limit.",
+          "fallbackCapped": "With the organization fallback, up to {{ amount }} USD {{ period }}.",
+          "fallbackOff": "Without the organization fallback."
         },
         "fallback": {
           "title": "Backup with the organization API key",
@@ -18771,7 +18774,7 @@
         "fallbackDialog": {
           "title": "Organization fallback",
           "hint": "If the teacher's key is missing, fails or runs out of balance, the organization's key is used, and the organization pays for that use.",
-          "hintReadOnly": "To change the fallback, apply the change “Now”.",
+          "hintScheduled": "With a date, the fallback and its limit change together with the credential, on that date.",
           "switch": "Use the organization's key as a fallback",
           "capLabel": "Limit per course",
           "capPlaceholder": "No limit",

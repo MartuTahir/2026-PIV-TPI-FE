@@ -18590,7 +18590,10 @@
           "cancelConfirmTitle": "¿Cancelar el cambio programado?",
           "cancelConfirmBody": "La función sigue como está. El cambio queda en el historial como cancelado.",
           "cancelled": "Se canceló el cambio programado",
-          "none": "No hay un cambio programado para cancelar."
+          "none": "No hay un cambio programado para cancelar.",
+          "fallbackOn": "Con respaldo de la organización, sin límite.",
+          "fallbackCapped": "Con respaldo de la organización, hasta {{ amount }} USD {{ period }}.",
+          "fallbackOff": "Sin respaldo de la organización."
         },
         "fallback": {
           "title": "Respaldo con la API key de la organización",
@@ -18771,7 +18774,7 @@
         "fallbackDialog": {
           "title": "Respaldo de la organización",
           "hint": "Si la key del docente falta, falla o se queda sin saldo, se usa la de la organización, que paga ese uso.",
-          "hintReadOnly": "Para cambiar el respaldo, aplicá el cambio «Ahora».",
+          "hintScheduled": "Con una fecha, el respaldo y su límite cambian junto con la credencial, en esa fecha.",
           "switch": "Usar la key de la organización como respaldo",
           "capLabel": "Límite por curso",
           "capPlaceholder": "Sin límite",

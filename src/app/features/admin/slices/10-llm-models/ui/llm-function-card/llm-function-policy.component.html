@@ -12,6 +12,9 @@
               | t: { mode: modeName(pending), date: formatDate(current()?.pendingEffectiveAt) }
           }}
         </p>
+        @if (pendingFallbackLine(); as fallbackLine) {
+          <p class="pending-body">{{ fallbackLine }}</p>
+        }
         <!-- The cancel endpoint is the organization one: a course exception has none. -->
         @if (!courseId() && !courseIds()?.length) {
           <generic-button
@@ -116,7 +119,7 @@
           class="fallback-switch"
           [label]="'admin.llm.policy.fallbackDialog.switch' | t"
           [hint]="fallbackHint()"
-          [disabled]="fallbackBlocked() || fallbackReadOnly()"
+          [disabled]="fallbackBlocked()"
           [checked]="fallbackOn()"
           (checkedChange)="onFallback($event)"
         />
@@ -136,15 +139,13 @@
                 [ariaLabel]="'admin.llm.policy.cap.amount' | t"
                 [placeholder]="'admin.llm.policy.fallbackDialog.capPlaceholder' | t"
                 [error]="submitted() ? errors().cap : ''"
-                [disabled]="fallbackReadOnly()"
-                [value]="fallbackReadOnly() ? stored().cap : capAmount()"
+                [value]="capAmount()"
                 (valueChange)="capAmount.set($event)"
               />
               <generic-select
                 [ariaLabel]="'admin.llm.policy.cap.period' | t"
                 [options]="periodOptions()"
-                [disabled]="fallbackReadOnly()"
-                [value]="fallbackReadOnly() ? stored().capPeriod : capPeriod()"
+                [value]="capPeriod()"
                 (valueChange)="capPeriod.set($event)"
               />
             </div>

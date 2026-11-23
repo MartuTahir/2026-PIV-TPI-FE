@@ -48,6 +48,7 @@ import {
   DEFAULT_AI_HOLD_HOURS,
   DEFAULT_MODE_DELAY_DAYS,
   FALLBACK_CAP_PERIODS,
+  fallbackCapOf,
   FallbackCapPeriod,
   modesOf,
   FunctionMode,
@@ -268,21 +269,15 @@ export class LlmFunctionPolicyComponent {
   readonly fallbackApplies = computed(() => this.mode() !== 'OFF');
   /** The fallback and its cap are edited only in teacher-key mode; elsewhere they keep what is stored. */
   readonly fallbackEditable = computed(() => this.mode() === 'TEACHER_KEY_ONLY');
-  readonly fallbackReadOnly = computed(
-    () => this.scheduledMode() && this.effectiveChoice() !== 'now',
-  );
-  /** The fallback the form keeps: the stored one while it is read only, the edited one otherwise. */
-  readonly formFallback = computed(() =>
-    this.fallbackReadOnly() ? this.stored().fallback : this.fallback(),
-  );
-  /** The fallback cap the form keeps, with the same rule as `formFallback`. */
-  readonly formCap = computed(() =>
-    this.fallbackReadOnly() ? this.stored().cap : this.capAmount().trim(),
-  );
-  /** The fallback cap period the form keeps, with the same rule as `formFallback`. */
-  readonly formCapPeriod = computed(() =>
-    this.fallbackReadOnly() ? this.stored().capPeriod : this.capPeriod(),
-  );
+  /**
+   * The fallback the form keeps. A scheduled change carries it too: the back applies it together
+   * with the mode on the chosen date (OpenAPI 4.130.0), so it is editable with any date.
+   */
+  readonly formFallback = computed(() => this.fallback());
+  /** The fallback cap the form keeps. */
+  readonly formCap = computed(() => this.capAmount().trim());
+  /** The fallback cap period the form keeps. */
+  readonly formCapPeriod = computed(() => this.capPeriod());
   readonly fallbackYes = computed(() => this.formFallback() === 'yes');
   /** In teacher-key mode the fallback needs an organization model to fall back to. */
   readonly fallbackBlocked = computed(() => this.fallbackEditable() && !this.organizationServes());
@@ -366,6 +361,25 @@ export class LlmFunctionPolicyComponent {
     return policy?.pendingMode && policy.pendingEffectiveAt ? policy.pendingMode : null;
   });
 
+  /**
+   * The fallback the scheduled change brings, as one line for the pending callout; empty when the
+   * change keeps the fallback in force (scheduled before OpenAPI 4.130.0) or the mode has none.
+   */
+  readonly pendingFallbackLine = computed(() => {
+    const policy = this.current();
+    if (!this.pendingMode() || policy?.pendingMode !== 'TEACHER_KEY_ONLY') return '';
+    const on = policy.pendingFallbackToOrganization;
+    if (on === null || on === undefined) return '';
+    if (!on) return this.i18n.t('admin.llm.policy.pending.fallbackOff');
+    const cap = fallbackCapOf(policy.pendingFallbackCapUsd, policy.pendingFallbackCapPeriod);
+    return cap
+      ? this.i18n.t('admin.llm.policy.pending.fallbackCapped', {
+          amount: cap.amount,
+          period: this.i18n.t(`admin.llm.policy.period.${cap.period}`),
+        })
+      : this.i18n.t('admin.llm.policy.pending.fallbackOn');
+  });
+
   /** The modes this function offers: the Code agent has no teacher key. */
   readonly availableModes = computed(() => modesOf(this.fn()));
 
@@ -422,14 +436,14 @@ export class LlmFunctionPolicyComponent {
     return this.i18n.t('admin.llm.policy.effectiveLine.onDate', { date: this.formatDate(at) });
   });
 
-  /** The single explanation of the fallback; read only, it adds how to change it. */
+  /** The single explanation of the fallback; with a date, it says it applies on that date too. */
   readonly fallbackHint = computed(() => {
     if (this.fallbackBlocked()) {
       return this.i18n.t('admin.llm.policy.fallback.noOrganizationModel');
     }
     const hint = this.i18n.t('admin.llm.policy.fallbackDialog.hint');
-    return this.fallbackReadOnly()
-      ? `${hint} ${this.i18n.t('admin.llm.policy.fallbackDialog.hintReadOnly')}`
+    return this.scheduledMode() && this.effectiveChoice() !== 'now'
+      ? `${hint} ${this.i18n.t('admin.llm.policy.fallbackDialog.hintScheduled')}`
       : hint;
   });
 
@@ -449,7 +463,6 @@ export class LlmFunctionPolicyComponent {
     return {
       reason: this.reason().trim() ? '' : this.i18n.t('admin.llm.policy.reason.required'),
       cap:
-        !this.fallbackReadOnly() &&
         this.fallbackEditable() &&
         this.fallbackOn() &&
         amount &&
@@ -557,26 +570,13 @@ export class LlmFunctionPolicyComponent {
         effectiveAt = Number.isNaN(at.getTime()) ? undefined : at.toISOString();
       }
     }
-    const current = this.current();
     return {
       mode: this.mode(),
       ...(effectiveAt ? { effectiveAt } : {}),
-      // Without an organization model there is nothing to fall back to, even when it is read only.
-      fallbackToOrganization: this.fallbackBlocked()
-        ? false
-        : this.fallbackReadOnly()
-          ? (current?.fallbackToOrganization ?? true)
-          : this.fallbackYes(),
-      fallbackCapUsd: this.fallbackReadOnly()
-        ? (current?.fallbackCapUsd ?? null)
-        : capped
-          ? Number(amount)
-          : null,
-      fallbackCapPeriod: this.fallbackReadOnly()
-        ? (current?.fallbackCapPeriod ?? null)
-        : capped
-          ? (this.capPeriod() as FallbackCapPeriod)
-          : null,
+      // Without an organization model there is nothing to fall back to.
+      fallbackToOrganization: this.fallbackBlocked() ? false : this.fallbackYes(),
+      fallbackCapUsd: capped ? Number(amount) : null,
+      fallbackCapPeriod: capped ? (this.capPeriod() as FallbackCapPeriod) : null,
       aiHoldHours: Number(this.holdHours()),
       ...(decision.acknowledgeDependents ? { acknowledgeDependents: true } : {}),
       reason: this.reason().trim(),
