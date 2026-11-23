@@ -162,15 +162,21 @@ function bladeShape(): THREE.Shape {
   return shape;
 }
 
-/** A thick slab of a shape, centred, its edges cut with one chamfer so the facets catch the light. */
+/**
+ * A thick slab of a shape, centred, its edges cut with one chamfer so the facets catch the light.
+ * `curveSegments` is how many straight pieces draw each curve of the outline (12 by default, three's
+ * own); a small icon needs far fewer.
+ */
 export function slab(
   shape: THREE.Shape,
   depth: number,
   chamfer: number,
   material: THREE.Material,
+  curveSegments = 12,
 ): THREE.Mesh {
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth,
+    curveSegments,
     bevelEnabled: true,
     bevelThickness: chamfer,
     bevelSize: chamfer,

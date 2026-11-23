@@ -27,6 +27,23 @@ const DOT_RED = 0xef4444;
 const DOT_YELLOW = 0xfacc15;
 const DOT_GREEN = 0x22c55e;
 
+/**
+ * Straight pieces per curve of an outline. A rounded corner at the size these icons are seen needs
+ * three, and the default twelve made an icon cost around three thousand triangles, three times a
+ * whole house of the world.
+ */
+const CURVE_SEGMENTS = 3;
+
+/** The set's slab, with the corners cut in few pieces. */
+function iconSlab(
+  shape: THREE.Shape,
+  depth: number,
+  chamfer: number,
+  material: THREE.Material,
+): THREE.Mesh {
+  return slab(shape, depth, chamfer, material, CURVE_SEGMENTS);
+}
+
 /** A rounded rectangle centred on the origin. */
 function roundedRect(width: number, height: number, radius: number): THREE.Shape {
   const shape = new THREE.Shape();
@@ -63,7 +80,7 @@ function bar(
   material: THREE.Material,
 ): THREE.Mesh {
   const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-  const mesh = slab(roundedRect(length, thickness, thickness / 2), depth, 0.02, material);
+  const mesh = iconSlab(roundedRect(length, thickness, thickness / 2), depth, 0.02, material);
   mesh.position.set((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, 0);
   mesh.rotation.z = Math.atan2(to[1] - from[1], to[0] - from[0]);
   return mesh;
@@ -73,7 +90,7 @@ function bar(
 function video(): THREE.Group {
   const group = new THREE.Group();
 
-  const body = slab(roundedRect(0.98, 0.62, 0.08), 0.2, 0.04, toy(RUBY));
+  const body = iconSlab(roundedRect(0.98, 0.62, 0.08), 0.2, 0.04, toy(RUBY));
   body.position.y = -0.12;
   group.add(body);
 
@@ -82,7 +99,7 @@ function video(): THREE.Group {
   triangle.lineTo(0.23, 0);
   triangle.lineTo(-0.13, 0.2);
   triangle.closePath();
-  const play = slab(triangle, 0.05, 0.02, toy(WHITE, { roughness: 0.4 }));
+  const play = iconSlab(triangle, 0.05, 0.02, toy(WHITE, { roughness: 0.4 }));
   play.position.set(0.02, -0.12, 0.14);
   group.add(play);
 
@@ -90,11 +107,16 @@ function video(): THREE.Group {
   const clapper = new THREE.Group();
   clapper.position.set(-0.49, 0.2, 0);
   clapper.rotation.z = 0.2;
-  const stick = slab(roundedRect(0.98, 0.2, 0.04), 0.2, 0.04, toy(SLATE));
+  const stick = iconSlab(roundedRect(0.98, 0.2, 0.04), 0.2, 0.04, toy(SLATE));
   stick.position.set(0.49, 0.1, 0);
   clapper.add(stick);
   for (let index = 0; index < 4; index++) {
-    const stripe = slab(roundedRect(0.13, 0.15, 0.02), 0.04, 0.015, toy(WHITE, { roughness: 0.5 }));
+    const stripe = iconSlab(
+      roundedRect(0.13, 0.15, 0.02),
+      0.04,
+      0.015,
+      toy(WHITE, { roughness: 0.5 }),
+    );
     stripe.position.set(0.16 + index * 0.22, 0.1, 0.13);
     stripe.rotation.z = -0.35;
     clapper.add(stripe);
@@ -116,18 +138,18 @@ function file(): THREE.Group {
   outline.lineTo(0.08, 0.46);
   outline.lineTo(-0.34, 0.46);
   outline.closePath();
-  group.add(slab(outline, 0.12, 0.04, toy(PAPER, { roughness: 0.55 })));
+  group.add(iconSlab(outline, 0.12, 0.04, toy(PAPER, { roughness: 0.55 })));
 
   const corner = new THREE.Shape();
   corner.moveTo(0.08, 0.46);
   corner.lineTo(0.34, 0.2);
   corner.lineTo(0.08, 0.2);
   corner.closePath();
-  const fold = slab(corner, 0.04, 0.015, toy(PAPER_FOLD));
+  const fold = iconSlab(corner, 0.04, 0.015, toy(PAPER_FOLD));
   fold.position.set(0.21, 0.33, 0.09);
   group.add(fold);
 
-  const title = slab(roundedRect(0.34, 0.1, 0.04), 0.03, 0.015, toy(BLUE));
+  const title = iconSlab(roundedRect(0.34, 0.1, 0.04), 0.03, 0.015, toy(BLUE));
   title.position.set(-0.08, 0.28, 0.095);
   group.add(title);
 
@@ -137,7 +159,7 @@ function file(): THREE.Group {
     [-0.32, 0.3],
   ];
   for (const [y, width] of lines) {
-    const line = slab(roundedRect(width, 0.065, 0.03), 0.03, 0.012, toy(BLUE_LIGHT));
+    const line = iconSlab(roundedRect(width, 0.065, 0.03), 0.03, 0.012, toy(BLUE_LIGHT));
     line.position.set(-0.34 + 0.06 + width / 2 - 0.02, y - 0.02, 0.095);
     group.add(line);
   }
@@ -179,7 +201,7 @@ function link(): THREE.Group {
 function chainRing(color: number, x: number, y: number, z: number): THREE.Mesh {
   const outline = roundedRect(0.66, 0.36, 0.18);
   outline.holes.push(roundedRect(0.4, 0.14, 0.07));
-  const ring = slab(outline, 0.09, 0.03, toy(color, { metalness: 0.3, roughness: 0.5 }));
+  const ring = iconSlab(outline, 0.09, 0.03, toy(color, { metalness: 0.3, roughness: 0.5 }));
   ring.position.set(x, y, z);
   ring.rotation.z = Math.PI / 4;
   return ring;
@@ -206,9 +228,9 @@ function linkFlat(): THREE.Group {
 /** HTML: a browser window with the code symbol in it. */
 function html(): THREE.Group {
   const group = new THREE.Group();
-  group.add(slab(roundedRect(1.0, 0.8, 0.08), 0.18, 0.04, toy(SLATE)));
+  group.add(iconSlab(roundedRect(1.0, 0.8, 0.08), 0.18, 0.04, toy(SLATE)));
 
-  const titleBar = slab(roundedRect(1.0, 0.18, 0.06), 0.04, 0.02, toy(BAR_GREY));
+  const titleBar = iconSlab(roundedRect(1.0, 0.18, 0.06), 0.04, 0.02, toy(BAR_GREY));
   titleBar.position.set(0, 0.31, 0.1);
   group.add(titleBar);
 
@@ -257,14 +279,26 @@ function html(): THREE.Group {
 
 const BUILDERS: Record<ContentKind, () => THREE.Group> = { video, file, link, html };
 
+/** The icon of each kind, built the first time it is asked for and then copied for every node. */
+const TEMPLATES = new Map<ContentKind, THREE.Object3D>();
+
 /**
- * The floating 3D icon of a content node, in its neutral pose (facing +Z, about one unit tall) and
- * with its own geometries and materials, so the caller may dispose them.
+ * The floating 3D icon of a content node, in its neutral pose (facing +Z, about one unit tall).
+ *
+ * Each kind is built once and every call returns a copy that **shares** its geometries and
+ * materials with the others, so entering a unit costs no geometry. Because they are shared, the
+ * caller must not dispose them or change their materials: the world keeps them for the session
+ * (three uploads them again on its own if a scene teardown frees them).
  * @param kind what the node's content is
- * @returns the icon
+ * @returns the icon, a copy the caller may move, turn and scale
  */
 export function buildContentIconObject(kind: ContentKind): THREE.Object3D {
-  return BUILDERS[kind]();
+  let template = TEMPLATES.get(kind);
+  if (!template) {
+    template = BUILDERS[kind]();
+    TEMPLATES.set(kind, template);
+  }
+  return template.clone(true);
 }
 
 /**
@@ -273,9 +307,12 @@ export function buildContentIconObject(kind: ContentKind): THREE.Object3D {
  */
 const PANEL_CAMERA_DISTANCE = 1.7;
 
-/** The icon as a panel shows it: the world's icon, except the link, which has a still version. */
+/**
+ * The icon as a panel shows it: the world's icon, except the link, which has a still version. Built
+ * on its own, not copied from the world's: the panel's renderer frees what it draws.
+ */
 function buildPanelIcon(kind: ContentKind): THREE.Object3D {
-  return kind === 'link' ? linkFlat() : buildContentIconObject(kind);
+  return kind === 'link' ? linkFlat() : BUILDERS[kind]();
 }
 
 /**

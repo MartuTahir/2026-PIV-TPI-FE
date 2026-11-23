@@ -5749,24 +5749,11 @@ export class World3dService {
     for (const [nodeId, icon] of this.contentIcons) {
       const kind = kinds.get(nodeId);
       if (!kind || kind === icon.kind) continue;
-      for (const old of [...icon.holder.children]) {
-        icon.holder.remove(old);
-        this.disposeObject(old);
-      }
+      // Its pieces are shared with the other icons of that kind: only the holder's child changes.
+      icon.holder.clear();
       icon.holder.add(buildContentIconObject(kind));
       icon.kind = kind;
     }
-  }
-
-  /** Releases the geometries and materials of an object that leaves the scene. */
-  private disposeObject(object: THREE.Object3D): void {
-    object.traverse(child => {
-      if (!(child instanceof THREE.Mesh)) return;
-      const mesh = child as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
-      mesh.geometry.dispose();
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const material of materials) material.dispose();
-    });
   }
 
   /**
