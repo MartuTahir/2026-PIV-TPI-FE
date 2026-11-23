@@ -54,6 +54,7 @@ import {
   changeOf,
   draftOf,
   firstDayOf,
+  hasOwnCap,
   invalidFields,
 } from './notebook-course-draft';
 import {
@@ -426,7 +427,29 @@ export class CohortAiNotebookPageComponent {
   }
 
   /** Ceiling shown next to a field, or null without one. */
-  protected ceiling(field: 'limit' | 'files' | 'mb'): number | null {
+  /** The backend has the daily cap of the own key: its row shows. */
+  protected readonly showsOwnCap = computed(() => {
+    const settings = this.settings();
+    return !!settings && hasOwnCap(settings);
+  });
+
+  /** "Propio del curso" on the daily cap of the own key, when the course set its own. */
+  protected readonly ownCapIsOwn = computed(() => {
+    const value = this.settings()?.studentKeyDailyLimit;
+    return value !== null && value !== undefined;
+  });
+
+  /** "Referencia de la institución: 300 · máximo 300": the institution's cap is also the top. */
+  protected readonly ownCapHint = computed(() => {
+    const settings = this.settings();
+    const base = this.i18n.t('courseNotebookSettings.questions.ownKeyCapHint');
+    const value = settings?.defaults.studentKeyDailyLimit;
+    if (!settings?.editable || typeof value !== 'number') return base;
+    const reference = this.i18n.t('courseNotebookSettings.hintReference', { value, max: value });
+    return `${base} ${reference}`;
+  });
+
+  protected ceiling(field: 'limit' | 'files' | 'mb' | 'ownCap'): number | null {
     const settings = this.settings();
     return settings ? ceilingOf(settings, field) : null;
   }
@@ -443,7 +466,9 @@ export class CohortAiNotebookPageComponent {
   protected fieldError(field: NotebookDraftField): string {
     if (!this.invalid().includes(field)) return '';
     const top =
-      field === 'limit' || field === 'files' || field === 'mb' ? this.ceiling(field) : null;
+      field === 'limit' || field === 'files' || field === 'mb' || field === 'ownCap'
+        ? this.ceiling(field)
+        : null;
     return top === null
       ? this.i18n.t('courseNotebookSettings.errors.' + field)
       : this.i18n.t('courseNotebookSettings.errors.range', { max: top });
@@ -472,15 +497,21 @@ export class CohortAiNotebookPageComponent {
     return this.i18n.t('courseNotebookSettings.hintReference', { value, max });
   }
 
-  /** "lunes 08:30", "mañana 08:30", "el día 15 a las 08:30". */
+  /**
+   * When the questions renew, in one short shape for the three periods: "Todos los días · 00:00
+   * hs", "Cada lunes · 00:00 hs", "Cada día 15 · 00:00 hs" or "Cada fin de mes · 00:00 hs".
+   */
   protected nextReset(): string {
     const draft = this.draft();
     if (!draft) return '';
     const time = `${draft.hour.padStart(2, '0')}:${draft.minute.padStart(2, '0')}`;
-    if (draft.period === 'DAILY')
-      return this.i18n.t('courseNotebookSettings.preview.daily', { time });
-    const day = this.dayOptions().find(option => option.value === draft.day)?.label ?? '';
-    return this.i18n.t('courseNotebookSettings.preview.onDay', { day, time });
+    const every = 'courseNotebookSettings.preview.every';
+    let when: string;
+    if (draft.period === 'DAILY') when = this.i18n.t(`${every}.daily`);
+    else if (draft.period === 'WEEKLY') when = this.i18n.t(`${every}.week.${draft.day}`);
+    else if (draft.day === '0') when = this.i18n.t(`${every}.lastDay`);
+    else when = this.i18n.t(`${every}.monthDay`, { day: draft.day });
+    return this.i18n.t('courseNotebookSettings.preview.renewsAt', { when, time });
   }
 
   canLeave(): boolean | Promise<boolean> {

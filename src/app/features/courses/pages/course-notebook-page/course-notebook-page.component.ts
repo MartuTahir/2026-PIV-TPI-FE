@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Observable, Subscription, concat, last, map, switchMap } from 'rxjs';
+import { Observable, Subscription, concat, last, map, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -36,6 +36,7 @@ import {
   userErrorMessage,
 } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -60,10 +61,10 @@ import {
   NotebookLabel,
   NotebookNote,
   NotebookNoteRequest,
+  NotebookKeyReason,
   NotebookPdfRequest,
-  NotebookProfileInput,
+  NotebookProfile,
   NotebookSource,
-  NotebookSourceText,
   SummaryPlan,
   SummaryPlanInput,
   safeExternalUrl,
@@ -83,8 +84,10 @@ import {
   isAhead,
   notebookCounter,
   notebookCredits,
+  notebookKeyChoice,
   notebookKeyNotice,
   notebookLane,
+  notebookStudentDailyLimit,
   resetMoment,
 } from '../../data-access/notebook-usage';
 import {
@@ -107,8 +110,9 @@ import {
 } from '../../ui/course-notebook/notebook-history/notebook-history.component';
 import { NotebookNoteModalComponent } from '../../ui/course-notebook/notebook-note-modal/notebook-note-modal.component';
 import {
-  NotebookProfileRestore,
+  NotebookSettingsChanges,
   NotebookSettingsDrawerComponent,
+  NotebookSettingsTab,
 } from '../../ui/course-notebook/notebook-settings-drawer/notebook-settings-drawer.component';
 import { NOTEBOOK_KEY_CHOICE_ENABLED } from '../../data-access/notebook-key-choice.flag';
 import {
@@ -120,7 +124,8 @@ import {
   NotebookSourceEdit,
   NotebookSourceEditModalComponent,
 } from '../../ui/course-notebook/notebook-source-edit-modal/notebook-source-edit-modal.component';
-import { NotebookSourceTextModalComponent } from '../../ui/course-notebook/notebook-source-text-modal/notebook-source-text-modal.component';
+import { NotebookSourceViewerModalComponent } from '../../ui/course-notebook/notebook-source-viewer-modal/notebook-source-viewer-modal.component';
+import { NotebookSourceViewer } from '../../data-access/notebook-source-viewer';
 import {
   NotebookLabelRename,
   NotebookLabelsModalComponent,
@@ -162,6 +167,71 @@ export function blockedInstant(detail: NotebookFailureDetail, now: Date): string
   if (detail.resetsAt) return detail.resetsAt;
   const wait = detail.retryAfterSeconds;
   return wait ? new Date(now.getTime() + wait * 1000).toISOString() : null;
+}
+
+/** The calls "Guardar" of the settings makes, and the conversation they apply to. */
+export interface NotebookSettingsTarget {
+  readonly api: Pick<NotebookService, 'setKeyChoice' | 'saveProfile' | 'resetProfile'>;
+  readonly cohortId: string;
+  /** The conversation on screen; none for the default one. */
+  readonly conversationId?: string;
+}
+
+/** What the page does as each part of "Guardar" succeeds. */
+export interface NotebookSettingsEffects {
+  /** The key was chosen: the notebook is read again. */
+  readonly keySaved: () => void;
+  readonly profileSaved: (profile: NotebookProfile) => void;
+}
+
+/**
+ * The requests of "Guardar", in order: the key first, so a key that cannot be chosen (422) saves
+ * nothing else; then the profile, or what "Restablecer de cero" drops: the profile of the
+ * conversation, so it inherits the default again, and the default too when asked. A conversation
+ * that inherits the default has no profile of its own to drop. Run them one after another.
+ */
+export function notebookSettingsSteps(
+  target: NotebookSettingsTarget,
+  changes: NotebookSettingsChanges,
+  effects: NotebookSettingsEffects,
+): Observable<unknown>[] {
+  const { api, cohortId, conversationId } = target;
+  const steps: Observable<unknown>[] = [];
+  if (changes.key) {
+    steps.push(api.setKeyChoice(cohortId, changes.key).pipe(tap(() => effects.keySaved())));
+  }
+  if (changes.profile) {
+    steps.push(
+      api
+        .saveProfile(cohortId, changes.profile, conversationId)
+        .pipe(tap(profile => effects.profileSaved(profile))),
+    );
+  } else if (changes.restore) {
+    if (conversationId && changes.restore.ownProfile) {
+      steps.push(api.resetProfile(cohortId, conversationId));
+    }
+    if (changes.restore.everywhere || !conversationId) steps.push(api.resetProfile(cohortId));
+  }
+  return steps;
+}
+
+const KEY_REJECTIONS: readonly NotebookKeyReason[] = [
+  'SWITCH_OFF',
+  'NO_KEY',
+  'NO_COURSE_MODEL',
+  'PROVIDER_MISMATCH',
+  'KEY_FAILING',
+];
+
+/**
+ * Why `PUT .../key` refused the own key: the 422 names `source` with the reason in its params.
+ * @param error what the request failed with
+ * @returns the reason, or null for any other failure
+ */
+export function keyRejection(error: unknown): NotebookKeyReason | null {
+  if (!(error instanceof ApiError)) return null;
+  const reason = error.errors.find(item => item.field === 'source')?.params['reason'];
+  return KEY_REJECTIONS.find(known => known === reason) ?? null;
 }
 
 /** Identifies what an add sends, so only the same file or link reuses a key. */
@@ -232,10 +302,11 @@ function retouched(input: SummaryPlanInput): Partial<SummaryPlan> {
     NotebookSettingsDrawerComponent,
     NotebookLabelsModalComponent,
     NotebookSourceEditModalComponent,
-    NotebookSourceTextModalComponent,
+    NotebookSourceViewerModalComponent,
     NotebookSourcesPanelComponent,
     TPipe,
   ],
+  providers: [NotebookSourceViewer],
   templateUrl: './course-notebook-page.component.html',
   styleUrl: './course-notebook-page.component.css',
   // The notebook fits the window under the course header: the page itself never scrolls.
@@ -304,7 +375,9 @@ export class CourseNotebookPageComponent {
   protected readonly settingsOpen = signal(false);
   protected readonly settingsBusy = signal(false);
   protected readonly settingsError = signal<string | null>(null);
-  /** Choosing the key and the model needs a backend that does not exist yet (PUT .../key). */
+  /** The tab "Configuración" opens on: the key, when the chat offers the course key. */
+  protected readonly settingsTab = signal<NotebookSettingsTab>('assistant');
+  /** Choosing the key needs the backend that saves it (PUT .../key); the flag switches it. */
   protected readonly keyChoiceEnabled = inject(NOTEBOOK_KEY_CHOICE_ENABLED);
 
   // Clearing the chat and saving summaries.
@@ -354,13 +427,8 @@ export class CourseNotebookPageComponent {
   /** The section found for each content of the course on screen, so it is looked up once. */
   private readonly materialSections = new Map<string, string>();
 
-  // Viewing an own file: the text read from it, read-only.
-  protected readonly textOpen = signal(false);
-  protected readonly textRead = signal<NotebookSourceText | null>(null);
-  protected readonly textLoading = signal(false);
-  protected readonly textFailed = signal(false);
-  /** The text being read: a new "Ver" cancels it, so a slow answer never shows another file. */
-  private textRequest: Subscription | null = null;
+  /** "Ver material" and "Ver": the source in a modal, read for it; a new one cancels the last. */
+  protected readonly viewer = inject(NotebookSourceViewer);
 
   // Notes: written in the notebook, read like any other own source.
   protected readonly noteOpen = signal(false);
@@ -466,11 +534,12 @@ export class CourseNotebookPageComponent {
   /** Whose limit counts now: the course interactions, or the daily cap of the own key. */
   protected readonly lane = computed(() => notebookLane(this.infoValue()));
   protected readonly keyNotice = computed(() => notebookKeyNotice(this.infoValue()?.key));
-  /** Which key answers now, as the settings show it. */
-  protected readonly keySource = computed(() =>
-    this.lane() === 'STUDENT_KEY' ? ('student' as const) : ('course' as const),
-  );
+  /** The key the student chose, as the settings show it. */
+  protected readonly keySource = computed(() => notebookKeyChoice(this.infoValue()?.key));
   protected readonly hasOwnKey = computed(() => this.infoValue()?.key?.hasKey ?? false);
+  protected readonly keyReason = computed(() => this.infoValue()?.key?.reason ?? null);
+  /** Interactions a day with the own key, for "Mi key" in the settings. */
+  protected readonly ownDailyLimit = computed(() => notebookStudentDailyLimit(this.infoValue()));
   /** "Interacciones 34/40 · créditos 12.50": what the course key gives, for the settings. */
   protected readonly courseKeySummary = computed(() => {
     const counter = this.counter();
@@ -613,9 +682,7 @@ export class CourseNotebookPageComponent {
           this.settingsOpen.set(false);
           this.renameOpen.set(false);
           this.noteOpen.set(false);
-          this.textRequest?.unsubscribe();
-          this.textRequest = null;
-          this.textOpen.set(false);
+          this.viewer.close();
           this.drawerOpen.set(false);
           this.sourceActionFailed.set(false);
           this.conversationFailed.set(false);
@@ -707,10 +774,10 @@ export class CourseNotebookPageComponent {
   }
 
   /**
-   * Opens the real material of a course source in the viewer of Cursos, which checks that the
-   * student can read it and hands a short-lived link; its way back is this notebook. The viewer
-   * only finds a file of a unit when the link says its section (a student cannot list every
-   * section at once), so the section is looked up first, as the course page links it.
+   * Shows the real material of a course source in the modal, read as the viewer of Cursos reads it
+   * (Cursos checks that the student can read it and hands a short-lived link). A file of a unit is
+   * only found in its section's list (a student cannot list every section at once), so the section
+   * is looked up first, as the course page links it.
    */
   private viewMaterial(source: NotebookSource): void {
     if (source.origin === 'own') {
@@ -721,7 +788,7 @@ export class CourseNotebookPageComponent {
     if (!contentId || this.materialBusy()) return;
     const known = this.materialSections.get(contentId);
     if (known) {
-      this.openMaterial(contentId, known);
+      this.showMaterial(source, known);
       return;
     }
     const cohortId = this.cohortId();
@@ -744,7 +811,7 @@ export class CourseNotebookPageComponent {
           if (sectionId && cohortId === this.cohortId()) {
             this.materialSections.set(contentId, sectionId);
           }
-          this.openMaterial(contentId, sectionId);
+          this.showMaterial(source, sectionId);
         },
         // Without the section the viewer would not find a file of a unit: say it here instead.
         error: () => {
@@ -754,42 +821,25 @@ export class CourseNotebookPageComponent {
       });
   }
 
-  private openMaterial(contentId: string, sectionId: string | null): void {
-    void this.router.navigate(['/courses', this.cohortId(), 'files', contentId], {
-      queryParams: { ...(sectionId ? { sectionId } : {}), returnUrl: this.router.url },
-    });
+  private showMaterial(source: NotebookSource, sectionId: string | null): void {
+    if (!source.contentId) return;
+    this.drawerOpen.set(false);
+    this.viewer.showCourse(this.cohortId(), source.contentId, sectionId, source.name);
   }
 
   /**
-   * An own link or video opens in a new tab; an own file shows the text read from it, since the
-   * backend does not keep the original.
+   * An own file shows its original PDF or the text read from it; an own link or video shows the
+   * text read (or its player) and its original address. A note opens in its own editor.
    */
   private viewOwn(source: NotebookSource): void {
-    const link = safeExternalUrl(source.url);
-    if (link) {
-      window.open(link, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    if (source.kind !== 'file' && source.kind !== 'pdf') return;
-    this.textRequest?.unsubscribe();
-    this.textRead.set(null);
-    this.textFailed.set(false);
-    this.textLoading.set(true);
-    this.textOpen.set(true);
+    if (!safeExternalUrl(source.url) && source.kind !== 'file' && source.kind !== 'pdf') return;
     this.drawerOpen.set(false);
-    this.textRequest = this.service
-      .sourceText(this.cohortId(), source.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: read => {
-          this.textRead.set(read);
-          this.textLoading.set(false);
-        },
-        error: () => {
-          this.textLoading.set(false);
-          this.textFailed.set(true);
-        },
-      });
+    this.viewer.showOwn(this.cohortId(), source);
+  }
+
+  /** The modal closed by its X, Esc, the backdrop or "Cerrar": what it kept is released. */
+  protected viewerOpenChange(open: boolean): void {
+    if (!open) this.viewer.close();
   }
 
   // ---- Adding, editing and deleting an own source ----------------------------------------
@@ -1459,65 +1509,77 @@ export class CourseNotebookPageComponent {
 
   // ---- Settings: the assistant and the key ---------------------------------------------
 
-  protected openSettings(): void {
+  protected openSettings(tab: NotebookSettingsTab = 'assistant'): void {
+    this.settingsTab.set(tab);
     this.settingsError.set(null);
     this.settingsOpen.set(true);
   }
 
-  /** Saves the assistant of the conversation on screen (or the default one) and closes. */
-  protected saveSettings(input: NotebookProfileInput): void {
-    this.settingsBusy.set(true);
-    this.settingsError.set(null);
-    this.service
-      .saveProfile(this.cohortId(), input, this.conversationId() || undefined)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: profile => {
-          this.settingsBusy.set(false);
-          this.profileRef.set(profile);
-          this.settingsOpen.set(false);
-        },
-        error: (error: unknown) => {
-          this.settingsBusy.set(false);
-          this.settingsError.set(userErrorMessage(error, this.i18n));
-        },
-      });
-  }
-
   /**
-   * "Restablecer de cero" saved: drops the profile of the conversation on screen, so it inherits
-   * the default again, and the default too when asked, so it goes back to the base. Then reads the
-   * profile in force again and closes.
+   * "Guardar": the key first (`PUT .../key`), then the assistant of the conversation on screen
+   * (or the default one), and closes. A key that cannot be chosen saves nothing else; a profile
+   * that fails after the key leaves the key saved, the drawer open and the error on it.
    */
-  protected restoreSettings({ everywhere, ownProfile }: NotebookProfileRestore): void {
-    const cohortId = this.cohortId();
-    const conversationId = this.conversationId() || undefined;
-    // A conversation that inherits the default has no profile of its own to drop.
-    const drops = [
-      ...(conversationId && ownProfile
-        ? [this.service.resetProfile(cohortId, conversationId)]
-        : []),
-      ...(everywhere || !conversationId ? [this.service.resetProfile(cohortId)] : []),
-    ];
-    if (drops.length === 0) {
+  protected saveSettings(changes: NotebookSettingsChanges): void {
+    const steps = notebookSettingsSteps(
+      {
+        api: this.service,
+        cohortId: this.cohortId(),
+        conversationId: this.conversationId() || undefined,
+      },
+      changes,
+      {
+        keySaved: () => this.keySaved(),
+        profileSaved: profile => this.profileRef.set(profile),
+      },
+    );
+    if (steps.length === 0) {
       this.settingsOpen.set(false);
       return;
     }
     this.settingsBusy.set(true);
     this.settingsError.set(null);
-    concat(...drops)
+    concat(...steps)
       .pipe(last(), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
           this.settingsBusy.set(false);
-          this.profileRef.reload();
+          if (changes.restore) this.profileRef.reload();
           this.settingsOpen.set(false);
         },
         error: (error: unknown) => {
           this.settingsBusy.set(false);
-          this.settingsError.set(userErrorMessage(error, this.i18n));
+          const rejected = keyRejection(error);
+          // The own key stopped serving since the notebook was read: read it again, say why.
+          if (rejected) this.info.reload();
+          this.settingsError.set(
+            rejected ? this.keyRejectionText(rejected) : userErrorMessage(error, this.i18n),
+          );
         },
       });
+  }
+
+  /** Why the own key cannot be chosen, in the words "Mi key" uses for it. */
+  private keyRejectionText(reason: NotebookKeyReason): string {
+    const keys: Partial<Record<NotebookKeyReason, string>> = {
+      SWITCH_OFF: 'courses.notebook.settings.key.ownSwitchOff',
+      NO_KEY: 'courses.notebook.settings.key.ownMissing',
+      NO_COURSE_MODEL: 'courses.notebook.key.noCourseModel',
+      PROVIDER_MISMATCH: 'courses.notebook.key.providerMismatch',
+      KEY_FAILING: 'courses.notebook.settings.key.ownFailing',
+    };
+    return this.i18n.t(keys[reason] ?? 'courses.notebook.settings.key.ownFailing', {
+      providers: this.courseProviders(),
+    });
+  }
+
+  /**
+   * The key was chosen: the notebook is read again (counter, credits and notices change with it),
+   * and a failure of the own key on screen goes, since the student just chose what answers.
+   */
+  private keySaved(): void {
+    this.info.reload();
+    if (this.state.failure() === 'studentKeyFailed') this.state.failure.set(null);
   }
 
   /** Leaves for the student's keys in their profile; what was not saved is dropped. */
