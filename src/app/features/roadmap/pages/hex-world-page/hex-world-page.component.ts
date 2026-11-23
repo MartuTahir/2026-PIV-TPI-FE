@@ -95,6 +95,11 @@ import {
   worldZoneOf,
   zonePortalsOf,
 } from '../../domain/world-gen/from-nodes';
+import {
+  type ContentKind,
+  contentKindOf,
+  defaultContentKindOf,
+} from '../../domain/world-gen/content-kind';
 import { fogNodeOf } from '../../domain/world-gen/fog-spots';
 import { ruleLeaves } from '../../domain/rule-tree';
 import {
@@ -131,6 +136,7 @@ import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modu
 import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import {
@@ -211,6 +217,7 @@ type TalkStep = number | { read: string } | 'going';
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import type { UnitContent } from '../../data-access/roadmap/unit-content';
+import { contentIconModelOf } from '../../ui/icon-3d/content-icons-3d';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
 import type { RoadmapIconKey } from '../../ui/icon-3d/icon-3d-geometries';
 import {
@@ -366,6 +373,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   /** Last unlock state of this world, so coming back to the unit still celebrates what opened. */
   private readonly unlockBaselines = inject(UnlockBaselineStore);
   private world3d = inject(World3dService);
+  private readonly contentsService = inject(CourseContentService);
   private audio = inject(AudioService);
   private avatarModular = inject(AvatarModularService);
   public theme = inject(ThemeService);
@@ -892,6 +900,46 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         )
       : [];
   });
+
+  /** Courses contents of the unit and its zones: where what each content node holds is read from. */
+  private readonly unitContents = this.contentsService.listContentsBySection(
+    () => this.aid() || undefined,
+    () => this.unitCourseSectionIds(),
+  );
+
+  /**
+   * What each content node of the unit holds (video, file, link or HTML page), by node id, so the
+   * world draws the right icon over it. A node whose content Courses does not return is left out and
+   * keeps the icon its own type gives it.
+   */
+  protected readonly contentKinds = computed((): ReadonlyMap<string, ContentKind> => {
+    const kinds = new Map<string, ContentKind>();
+    const unit = this.store.sectionById(this.activeUnitId());
+    if (!unit || !this.unitContents.hasValue()) return kinds;
+    const contents = new Map(
+      Object.values(this.unitContents.value() ?? {})
+        .flat()
+        .map(content => [content.id, content] as const),
+    );
+    for (const activity of activitiesOf([unit])) {
+      const content = activity.contentId ? contents.get(activity.contentId) : undefined;
+      if (content) kinds.set(activity.id, contentKindOf(content));
+    }
+    return kinds;
+  });
+
+  /** What the content being read holds: Courses' answer when it is known, else the chest's own type. */
+  protected readonly readingKind = computed((): ContentKind | null => {
+    const chest = this.reading();
+    return chest ? this.chestKindOf(chest) : null;
+  });
+
+  /** What a chest holds: Courses' answer when it is known, else what its own type says. */
+  protected chestKindOf(chest: AttachmentMarker): ContentKind {
+    return this.contentKinds().get(chest.attachmentId) ?? defaultContentKindOf(chest.type);
+  }
+
+  protected readonly contentIconModelOf = contentIconModelOf;
 
   protected readonly unlockedNodeDetail = computed((): UnlockedNodeDetail | undefined => {
     const detail = this.currentNodeDetail();
@@ -1726,6 +1774,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       if (this.loading()) return;
       untracked(() => this.world3d.setNodeStates?.(states));
+    });
+    // The icon over each content node says what it holds, once Courses has told which content it is.
+    effect(() => {
+      const kinds = this.contentKinds();
+      if (this.loading()) return;
+      untracked(() => this.world3d.setContentKinds?.(kinds));
     });
     effect(() => {
       const hovered = this.hoveredNode();

@@ -26,9 +26,10 @@ import {
 import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
+import { ResourceWizardHandoffService } from '../../ui/resource-wizard/resource-wizard-handoff.service';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapUnitSettingsComponent } from '../unit-settings/roadmap-unit-settings.component';
-import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
+import { RoadmapSectionNodesComponent, readsResource } from './roadmap-section-nodes.component';
 import type { SectionResource } from './section-resource';
 
 describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', () => {
@@ -492,18 +493,31 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     );
   });
 
-  it('opens the assistant of one resource on «Recurso», without leaving the page', () => {
+  it('opens the page of the resource wizard on «Recurso», with the rows of the unit', () => {
     const { fixture } = unitWhere(() => true);
     fixture.componentRef.setInput('courseSectionId', 'course-section-1');
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/courses/cohort-1/general');
+    vi.spyOn(fixture.componentInstance.store, 'courseCohortId').mockReturnValue('cohort-1');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(fixture.componentInstance.addContent()).toBe(true);
     fixture.detectChanges();
 
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate.mock.calls[0]?.[0]).toEqual([
+      '/courses',
+      'cohort-1',
+      'general',
+      'sections',
+      'course-section-1',
+      'resource-wizard',
+    ]);
+    expect(navigate.mock.calls[0]?.[1]?.queryParams).toMatchObject({
+      nodeUnitId: fixture.componentInstance.unit()?.id,
+    });
     expect(fixture.componentInstance.editing()).toBeNull();
-    expect(fixture.componentInstance.resourceWizardOpen()).toBe(true);
-    expect(document.querySelector('app-resource-wizard-host')).not.toBeNull();
+    const handoff = TestBed.inject(ResourceWizardHandoffService).take();
+    expect(handoff?.edit).toBeNull();
+    expect(handoff?.unitRows).toEqual(fixture.componentInstance.wizardPanelRows());
   });
 
   it('names the Courses section in the challenge page when the unit has one', () => {
@@ -567,19 +581,20 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
   it('synchronizes a missing section before opening the assistant of a resource', () => {
     const fixture = mount('Otra sección no sincronizada');
     const { sync, settle } = holdSync();
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/courses/cohort-1/general');
+    vi.spyOn(fixture.componentInstance.store, 'courseCohortId').mockReturnValue('cohort-1');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(fixture.componentInstance.addContent()).toBe(true);
-    expect(fixture.componentInstance.resourceWizardOpen()).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
 
     settle('Otra sección no sincronizada');
     fixture.detectChanges();
 
     expect(sync).toHaveBeenCalledTimes(1);
-    expect(fixture.componentInstance.resourceWizardOpen()).toBe(true);
     expect(fixture.componentInstance.editing()).toBeNull();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate.mock.calls[0]?.[0]).toContain('resource-wizard');
   });
 
   it('leaves the biome to the section header (app-roadmap-unit-settings)', () => {
@@ -1847,13 +1862,13 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const component = fixture.componentInstance;
       const row = component.rows().find(item => item.kind === 'resource');
       if (!row) throw new Error('no resource row');
+      vi.spyOn(component.store, 'courseCohortId').mockReturnValue('cohort-1');
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
       component.edit(row);
       fixture.detectChanges();
 
-      expect(navigate).not.toHaveBeenCalled();
-      expect(component.resourceWizardOpen()).toBe(true);
-      expect(component.resourceEdit()).toEqual(
+      expect(navigate.mock.calls[0]?.[0]).toContain('resource-wizard');
+      expect(TestBed.inject(ResourceWizardHandoffService).take()?.edit).toEqual(
         expect.objectContaining({
           rowKey: component.rowKey(row),
           contentId: FILE.id,
@@ -1864,7 +1879,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
           requirement: { kind: 'order', picked: [] },
         }),
       );
-      expect(document.querySelector('app-resource-wizard-host')).not.toBeNull();
     });
 
     it('opens the wizard of a link with its address, not the content page', () => {
@@ -1872,9 +1886,10 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       const component = fixture.componentInstance;
       const row = component.rows().find(item => item.resource?.id === LINK.id);
       if (!row) throw new Error('no row for the link');
+      vi.spyOn(component.store, 'courseCohortId').mockReturnValue('cohort-1');
       component.edit(row);
 
-      expect(component.resourceEdit()).toEqual(
+      expect(TestBed.inject(ResourceWizardHandoffService).take()?.edit).toEqual(
         expect.objectContaining({ kind: 'link', url: LINK.url }),
       );
     });
@@ -2057,25 +2072,20 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       );
 
       expect(buttons.some(button => button.textContent?.includes('Agregar recursos'))).toBe(false);
-      expect(component.resourceWizardOpen()).toBe(false);
-      expect(document.querySelector('app-resource-wizard-host')).toBeNull();
+      expect(component.editing()).toBeNull();
     });
 
-    it('the wizard of a resource reads the unit as it is, and closes when it is left', () => {
+    it('the wizard page is handed the unit as it is', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       fixture.componentRef.setInput('canLeaveToCreate', true);
       fixture.detectChanges();
+      vi.spyOn(component.store, 'courseCohortId').mockReturnValue('cohort-1');
       component.openResourceWizard();
       fixture.detectChanges();
 
-      expect(component.wizardPanelRows().map(row => row.id)).toEqual(
-        component.rows().map(row => component.rowKey(row)),
-      );
-
-      component.resourceWizardOpen.set(false);
-      fixture.detectChanges();
-      expect(document.querySelector('app-resource-wizard-host')).toBeNull();
+      const rows = TestBed.inject(ResourceWizardHandoffService).take()?.unitRows ?? [];
+      expect(rows.map(row => row.id)).toEqual(component.rows().map(row => component.rowKey(row)));
     });
 
     it('reads the availability of a node row from its dates, in words', () => {
@@ -2114,46 +2124,46 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect(rowOf(fixture, FILE.title).querySelector('.row-remove')).not.toBeNull();
       const linkRow = component.rows().find(r => r.resource?.id === LINK.id);
       if (!linkRow) throw new Error('no row for the link');
+      vi.spyOn(component.store, 'courseCohortId').mockReturnValue('cohort-1');
       component.edit(linkRow);
-      expect(component.resourceEdit()).toEqual(expect.objectContaining({ kind: 'link' }));
+      expect(TestBed.inject(ResourceWizardHandoffService).take()?.edit).toEqual(
+        expect.objectContaining({ kind: 'link' }),
+      );
     });
 
-    it('edits a material in its wizard and reads the page again once the edit is saved', () => {
+    it('sends a material to its wizard page with the way back to this section', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const row = component.rows().find(r => r.resource?.id === FILE.id);
       if (!row) throw new Error('no row for the material');
-      let reloads = 0;
-      component.resourceUploaded.subscribe(() => reloads++);
+      vi.spyOn(component.store, 'courseCohortId').mockReturnValue('cohort-1');
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
       component.edit(row);
-      fixture.detectChanges();
-      expect(component.resourceEdit()?.rowKey).toBe(component.rowKey(row));
 
-      component.onResourceWizardFinished();
-      fixture.detectChanges();
-
-      expect(component.resourceEdit()).toBeNull();
-      expect(component.resourceWizardOpen()).toBe(false);
-      expect(reloads).toBe(1);
+      expect(navigate.mock.calls[0]?.[0]).toContain('resource-wizard');
+      expect(navigate.mock.calls[0]?.[1]?.queryParams).toHaveProperty('returnUrl');
+      expect(TestBed.inject(ResourceWizardHandoffService).take()?.edit?.rowKey).toBe(
+        component.rowKey(row),
+      );
     });
 
-    it('removes a material from its wizard only through the confirmation of the list', () => {
+    it('removes a material the wizard page asked to delete only through the confirmation of the list', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;
       const row = component.rows().find(r => r.resource?.id === FILE.id);
       if (!row) throw new Error('no row for the material');
       const removed: string[] = [];
       component.removeResource.subscribe(id => removed.push(id));
-      component.edit(row);
+
+      // The page goes back to the section with the row to remove in the history entry.
+      history.replaceState({ removeRowKey: component.rowKey(row) }, '');
+      fixture.componentRef.setInput('resources', [{ ...FILE }]);
       fixture.detectChanges();
 
-      component.onResourceEditDelete();
-      fixture.detectChanges();
-
-      expect(component.resourceWizardOpen()).toBe(false);
-      expect(component.pendingRemoval()).toEqual(row);
+      expect(component.pendingRemoval()).toEqual(expect.objectContaining({ kind: 'resource' }));
       expect(removed).toEqual([]);
+      expect((history.state as { removeRowKey?: string } | null)?.removeRowKey).toBeUndefined();
     });
 
     it('asks with the node and material texts, not the prerequisites dialog, when nobody requires it', () => {
@@ -2743,10 +2753,9 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       if (!row) throw new Error('no row for the file');
       component.edit(row);
 
-      expect(component.resourceEdit()?.indexingNotice).toEqual(
-        component.indexingNotices().get(FILE.id)?.notice,
-      );
-      expect(component.resourceEdit()?.indexingNotice).toBeTruthy();
+      const target = TestBed.inject(ResourceWizardHandoffService).take()?.edit;
+      expect(target?.indexingNotice).toEqual(component.indexingNotices().get(FILE.id)?.notice);
+      expect(target?.indexingNotice).toBeTruthy();
     });
 
     it('opens the edit wizard without a notice while the material is being prepared', () => {
@@ -2757,7 +2766,44 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       if (!row) throw new Error('no row for the file');
       component.edit(row);
 
-      expect(component.resourceEdit()?.indexingNotice).toBeNull();
+      expect(TestBed.inject(ResourceWizardHandoffService).take()?.edit?.indexingNotice).toBeNull();
     });
+  });
+});
+
+describe('readsResource', () => {
+  const link = (id: string, url: string): SectionResource => ({
+    id,
+    title: id,
+    kind: 'LINK',
+    icon: 'link',
+    detail: 'Enlace externo',
+    url,
+  });
+  const reading = (fields: Partial<Activity>): Activity =>
+    ({ id: 'n', name: 'Nodo', type: 'theory', ...fields }) as Activity;
+
+  it('reads the content its node points at', () => {
+    expect(readsResource(reading({ contentId: 'a' }), link('a', 'https://x.org'))).toBe(true);
+  });
+
+  it('does not read another content that has the same address as its own', () => {
+    // Two links of one address: each node reads its own, so none is paired with the other's.
+    const node = reading({ contentId: 'b', resourceUrl: 'https://x.org' });
+
+    expect(readsResource(node, link('a', 'https://x.org'))).toBe(false);
+    expect(readsResource(node, link('b', 'https://x.org'))).toBe(true);
+  });
+
+  it('still reads a link by its address when the node has no content of its own', () => {
+    expect(
+      readsResource(reading({ resourceUrl: 'https://x.org' }), link('a', 'https://x.org')),
+    ).toBe(true);
+  });
+
+  it('is never read by a node that is not a reading', () => {
+    expect(
+      readsResource(reading({ type: 'quiz' as Activity['type'], contentId: 'a' }), link('a', 'u')),
+    ).toBe(false);
   });
 });

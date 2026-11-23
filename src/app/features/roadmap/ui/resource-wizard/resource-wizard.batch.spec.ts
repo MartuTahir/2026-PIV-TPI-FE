@@ -417,6 +417,19 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(items?.[0].requirement.kind).toBe('order');
   });
 
+  it('lets the edit of a file go on without uploading another one', () => {
+    const batch = batchWith();
+    batch.seed(
+      { ...batch.state.draft(), kind: 'file', title: 'Guía de lectura', file: null },
+      { kind: 'always' } as never,
+      { kind: 'none', picked: [] } as never,
+    );
+
+    expect(batch.state.contentValid()).toBe(true);
+    expect(batch.goTo(2)).toBe(true);
+    expect(batch.state.step()).toBe(2);
+  });
+
   it('gives no submission while a resource is not valid', () => {
     const batch = batchWith();
     batch.add();

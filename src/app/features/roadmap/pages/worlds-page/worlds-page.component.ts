@@ -187,7 +187,7 @@ function supportsWebgl(): boolean {
             <div class="worlds-status">
               <app-level-hud class="worlds-level" [level]="level()" [xpTotal]="xpTotal()" />
               @if (store.progress()) {
-                <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
+                <app-streak class="worlds-streak" [current]="streak()" [showBest]="false" />
               }
             </div>
             @if (canOpenRankingScene()) {
@@ -506,7 +506,6 @@ export class WorldsPageComponent implements OnDestroy {
    */
   protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
   /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
-  protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
   /** Groups of the student, as options of the selector (HU-44, T-33.1). */
   protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
     this.store.availableGroups().map(group => ({ value: group.id, label: group.name })),
