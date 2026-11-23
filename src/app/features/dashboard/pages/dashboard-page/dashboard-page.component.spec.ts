@@ -11,7 +11,11 @@ import {
   CourseCohortPageResponse,
 } from '../../../courses/data-access/course-cohort.models';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
-import { DashboardService } from '../../data-access/dashboard.service';
+import {
+  DashboardService,
+  PROFESSOR_COURSES_SIZE,
+  RECENT_COURSES_SIZE,
+} from '../../data-access/dashboard.service';
 import { ProfessorHomeComponent } from '../../ui/professor-home/professor-home.component';
 import { StudentHomeComponent } from '../../ui/student-home/student-home.component';
 import { DashboardPageComponent } from './dashboard-page.component';
@@ -47,6 +51,7 @@ const PAGE: CourseCohortPageResponse = {
 describe('DashboardPageComponent', () => {
   let fixture: ComponentFixture<DashboardPageComponent>;
   let enabled: () => boolean;
+  let pageSize: () => number;
   // Throws on value() while in error, like the real httpResource.
   const cohorts = fakeHttpResource<CourseCohortPageResponse | undefined>(PAGE);
   const value = cohorts.value;
@@ -76,8 +81,9 @@ describe('DashboardPageComponent', () => {
         {
           provide: DashboardService,
           useValue: {
-            activeCohorts: (isEnabled: () => boolean): unknown => {
+            activeCohorts: (isEnabled: () => boolean, size: () => number): unknown => {
               enabled = isEnabled;
+              pageSize = size;
               return cohorts;
             },
           },
@@ -110,6 +116,15 @@ describe('DashboardPageComponent', () => {
     expect(enabled()).toBe(true);
     expect(element().querySelector('app-professor-home')).not.toBeNull();
     expect(element().querySelector('app-student-home')).toBeNull();
+  });
+
+  it('asks a professor for more courses than a student, as the professor home reads them all', () => {
+    create(['PROFESSOR']);
+    expect(pageSize()).toBe(PROFESSOR_COURSES_SIZE);
+
+    TestBed.resetTestingModule();
+    create(['STUDENT']);
+    expect(pageSize()).toBe(RECENT_COURSES_SIZE);
   });
 
   it('does not load cohorts for an admin or gestor', () => {

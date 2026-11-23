@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   GenericAtRiskStudentsWidget,
@@ -19,6 +20,8 @@ import {
   GenericCalendarWidget,
   GenericCallout,
   GenericDashboardLayoutItem,
+  GenericListItem,
+  GenericModal,
   GenericPendingCorrectionsWidget,
   GenericSkeleton,
   GenericStat,
@@ -30,21 +33,26 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { parseWidgetLayout } from '../../data-access/home-widgets';
 import {
+  appealCourses,
   atRiskStudents,
   calendarEvents,
   challengeNames,
   mostAtRisk,
   closingThisWeek,
+  correctionsByCourse,
+  enrollmentCourses,
   pendingAppeals,
   pendingCorrections,
   pendingEnrollments,
   todayClassCourses,
   todayClasses,
   ungradedTotals,
+  type CourseToResolve,
 } from '../../data-access/professor-widgets';
 import { ProfessorWidgetsService, WidgetCourse } from '../../data-access/professor-widgets.service';
 import { HomeBentoComponent, HomeWidgetTemplate } from '../home-bento/home-bento.component';
@@ -59,8 +67,8 @@ import {
   type HomeFilterCourse,
 } from '../../../../core/layout/home-course-filter.service';
 
-/** Courses the home reads at most: each one costs several requests (see the service). */
-const VISIBLE_COURSES = 8;
+/** What the course chooser of the home picks a course for. */
+type ChooserKind = 'appeals' | 'enrollments';
 
 /** Today as `YYYY-MM-DD` in the professor's time zone. */
 function localDay(date: Date): string {
@@ -91,6 +99,8 @@ const LAYOUT_KEY = 'widgets';
     GenericButtonStyle,
     GenericCalendarWidget,
     GenericCallout,
+    GenericListItem,
+    GenericModal,
     GenericPendingCorrectionsWidget,
     GenericSkeleton,
     GenericStat,
@@ -100,6 +110,7 @@ const LAYOUT_KEY = 'widgets';
     GenericTodayClassWidget,
     HomeBentoComponent,
     HomeWidgetTemplate,
+    OverlayFocusDirective,
     TPipe,
   ],
   // The widgets' reads use the roadmap port of the dashboard route.
@@ -111,6 +122,7 @@ const LAYOUT_KEY = 'widgets';
 export class ProfessorHomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
+  private readonly format = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly storage = inject(OrganizationScopedStorageService);
@@ -129,7 +141,8 @@ export class ProfessorHomeComponent {
   });
 
   protected readonly visible = computed(() =>
-    runningCoursesFirst(this.cohorts(), localDay(new Date())).slice(0, VISIBLE_COURSES),
+    // Every course: "Todos" sums all of them and one course chosen has its own numbers.
+    runningCoursesFirst(this.cohorts(), localDay(new Date())),
   );
   protected readonly overview = inject(ProfessorOverviewService).overview(this.visible);
   protected readonly courses = computed(() =>
@@ -303,6 +316,72 @@ export class ProfessorHomeComponent {
       this.oldest.hasValue() ? (this.oldest.value() ?? new Map()) : new Map(),
     ),
   );
+  /**
+   * "Ir a corregir": every challenge to grade, by course. The widget shows two rows (ui-kit#629), so
+   * this list is where the rest are; each course also leads to its Entregas.
+   */
+  protected readonly allCorrections = signal(false);
+  protected readonly correctionGroups = computed(() => {
+    this.i18n.lang();
+    if (!this.allCorrections()) return [];
+    const t = (key: string, params?: I18nParams): string =>
+      this.i18n.t(`homeSummary.professor.${key}`, params);
+    return correctionsByCourse(
+      this.scopedCourses(),
+      challengeNames(this.scopedRoadmaps()),
+      t('widgets.to-grade.untitled'),
+    ).map(group => ({
+      ...group,
+      items: group.items.map(item => {
+        const count = t(`chooser.corrections${item.count === 1 ? 'One' : 'Many'}`, {
+          count: item.count,
+        });
+        const due = item.aiDueAt
+          ? t('allCorrections.dueOn', { date: this.format.date(item.aiDueAt) })
+          : '';
+        return { ...item, meta: due ? `${count} · ${due}` : count };
+      }),
+    }));
+  });
+
+  /** Entregas asks for `authorChallenges`; without it the full list only leads to the corrections. */
+  protected readonly canOpenSubmissions = this.permissions.can('authorChallenges');
+
+  /** A challenge picked in the full list: its correction. */
+  protected correctFromList(contentId: string): void {
+    this.allCorrections.set(false);
+    this.openCorrection(contentId);
+  }
+
+  /**
+   * "Todos" with appeals or enrollment requests in several courses: the pages behind them are per
+   * course, so "Resolver" and "Revisar" first ask which course.
+   */
+  protected readonly chooser = signal<ChooserKind | null>(null);
+  protected readonly chooserRows = computed(() => {
+    this.i18n.lang();
+    const kind = this.chooser();
+    if (!kind) return [];
+    const courses =
+      kind === 'appeals'
+        ? appealCourses(this.scopedCourses())
+        : enrollmentCourses(this.enrollments());
+    return courses.map(entry => ({ ...entry, meta: this.chooserMeta(kind, entry) }));
+  });
+
+  /** «4 apelaciones · la más vieja es de hace 6 días». */
+  private chooserMeta(kind: ChooserKind, entry: CourseToResolve): string {
+    const t = (key: string, params?: I18nParams): string =>
+      this.i18n.t(`homeSummary.professor.chooser.${key}`, params);
+    const count = t(`${kind}${entry.count === 1 ? 'One' : 'Many'}`, { count: entry.count });
+    if (!entry.oldestAt) return count;
+    const days = Math.max(0, Math.floor((this.now.getTime() - entry.oldestAt.getTime()) / DAY_MS));
+    const oldest = t(days === 0 ? 'oldestToday' : days === 1 ? 'oldestOneDay' : 'oldestDays', {
+      days,
+    });
+    return `${count} · ${oldest}`;
+  }
+
   /** The four most at risk of the chosen course (or of all), the only ones whose name is read. */
   private readonly shownAtRisk = computed(() => {
     const read = this.risk.hasValue() ? this.risk.value() : undefined;
@@ -484,13 +563,54 @@ export class ProfessorHomeComponent {
     this.openCourse(course?.id, ['grades', 'corrections'], { content: contentId });
   }
 
+  /**
+   * The open appeals: Entregas of the course that has them, narrowed to the challenges with appeals
+   * (as its "Ver desafíos con apelaciones" button does). Without Entregas, the appeals queue.
+   */
   protected openAppeals(): void {
-    const course = this.scopedCourses().find(entry => !!entry.pendingAppeals?.length);
-    this.openCourse(course?.id, ['grades', 'appeals']);
+    const courses = appealCourses(this.scopedCourses());
+    if (courses.length > 1) {
+      this.chooser.set('appeals');
+    } else {
+      this.openAppealsOf(courses[0]?.courseId);
+    }
   }
 
+  private openAppealsOf(courseId: string | undefined): void {
+    if (this.permissions.can('authorChallenges')) {
+      this.openCourse(courseId, ['submissions'], { show: 'appeals' });
+    } else {
+      this.openCourse(courseId, ['grades', 'appeals']);
+    }
+  }
+
+  /**
+   * A course picked in the chooser: its appeals or its enrollment requests. A second click, once the
+   * chooser closed, does nothing.
+   */
+  protected choose(courseId: string): void {
+    const kind = this.chooser();
+    this.chooser.set(null);
+    if (kind === 'appeals') {
+      this.openAppealsOf(courseId);
+    } else if (kind === 'enrollments') {
+      this.openCourse(courseId, ['pending-requests']);
+    }
+  }
+
+  /** "Ir a corregir": the full list of challenges to grade. */
+  protected openPendingCorrections(): void {
+    this.allCorrections.set(true);
+  }
+
+  /** The widget passes the course when only one has requests, and null when several do. */
   protected openEnrollments(courseId: string | null): void {
-    this.openCourse(courseId ?? this.enrollments()[0]?.courseId, ['pending-requests']);
+    const courses = enrollmentCourses(this.enrollments());
+    if (!courseId && courses.length > 1) {
+      this.chooser.set('enrollments');
+    } else {
+      this.openCourse(courseId ?? courses[0]?.courseId, ['pending-requests']);
+    }
   }
 
   /** The at-risk id is `courseId:studentId`: the progress of that student in that course. */

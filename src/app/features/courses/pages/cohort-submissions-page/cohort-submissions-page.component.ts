@@ -137,6 +137,31 @@ const VIEW_KEYS = {
     <app-page [title]="heading().title | t" [subtitle]="heading().subtitle | t" backHidden>
       <!-- Wrapped: app-page projects anything matching [actions] into its header, and the table binds [actions]. -->
       <div class="submissions">
+        @if (appealsOutside(); as outside) {
+          <!-- Appeals of challenges the table does not list: the course queue still has them. -->
+          <generic-callout
+            tone="info"
+            [title]="
+              (outside === 1
+                ? 'courses.submissions.appealed.outside.titleOne'
+                : 'courses.submissions.appealed.outside.titleMany'
+              ) | t: { count: outside }
+            "
+          >
+            <p>{{ 'courses.submissions.appealed.outside.body' | t }}</p>
+            @if (canResolveAppeals()) {
+              <a
+                genericButton
+                action
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/courses', cohortId(), 'grades', 'appeals']"
+              >
+                {{ 'courses.submissions.appealed.outside.action' | t }}
+              </a>
+            }
+          </generic-callout>
+        }
         @switch (state()) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="skeletonLines" />
@@ -445,6 +470,43 @@ export class CohortSubmissionsPageComponent {
       : challenges.filter(challenge => ids.has(challenge.challengeId)).length;
   }
 
+  /**
+   * Open appeals of challenges the table does not list: the summary tells them, but the challenge
+   * left the roadmap of the course (or has no grades). The appeals queue of the course lists them.
+   */
+  private readonly outsideAppeals = computed(() => {
+    const summary = valueOr(this.theorySummary, undefined);
+    const challenges = this.challenges();
+    if (!summary || !challenges) return { appeals: 0, challenges: 0 };
+    const listed = new Set(challenges.map(challenge => challenge.challengeId));
+    const outside = summary.challenges.content.filter(
+      row => row.challengeId !== null && row.openAppeals > 0 && !listed.has(row.challengeId),
+    );
+    return {
+      appeals: outside.reduce((sum, row) => sum + row.openAppeals, 0),
+      challenges: outside.length,
+    };
+  });
+
+  /**
+   * The appeals button counts every challenge with appeals, the ones outside the table too: it never
+   * says (0) while the notice it opens has appeals to show.
+   */
+  private readonly appealsButtonCount = computed(() => {
+    const listed = this.challengeCount('appeals');
+    return listed === null ? null : listed + this.outsideAppeals().challenges;
+  });
+
+  /** The queue the notice links to asks for `correction.write`; without it the notice only informs. */
+  protected canResolveAppeals(): boolean {
+    return this.permissions.can('correctTheoreticalAnswers');
+  }
+
+  /** The appeals the narrowed table cannot show, said above it; 0 says nothing. */
+  readonly appealsOutside = computed(() =>
+    this.view() === 'appeals' ? this.outsideAppeals().appeals : 0,
+  );
+
   /** While the summaries that narrow the table are read, or after all failed: what to show instead. */
   readonly narrowWait = computed(() => {
     const view = this.view();
@@ -683,7 +745,7 @@ export class CohortSubmissionsPageComponent {
       filters.push({
         view: 'appeals',
         label: `${VIEW_KEYS.appeals}.show`,
-        count: this.challengeCount('appeals'),
+        count: this.appealsButtonCount(),
       });
     }
     const alerts = this.alertTotal();

@@ -8,8 +8,10 @@ import {
   cohortProgressEndpoint,
   cohortSummaryEndpoint,
 } from '../../courses/data-access/cohort-dashboard.service';
+import type { PendingCorrection } from '../../challenges/theoretical-challenges/data-access/manual-correction.models';
 import {
   ProfessorOverviewService,
+  attemptsByContent,
   challengesToGrade,
   mostUrgentContentId,
 } from './professor-overview.service';
@@ -89,6 +91,30 @@ describe('challengesToGrade', () => {
 
   it('is null when the list could not be read', () => {
     expect(challengesToGrade(null)).toBeNull();
+  });
+});
+
+describe('attemptsByContent', () => {
+  const answer = (contentId: string, studentId: string | null, id: string): PendingCorrection =>
+    ({ correctionId: id, contentId, studentId }) as PendingCorrection;
+
+  it('counts one attempt per student and content, however many answers it has', () => {
+    const attempts = attemptsByContent([
+      answer('k1', 's1', 'a'),
+      answer('k1', 's1', 'b'),
+      answer('k1', 's1', 'c'),
+      answer('k1', 's2', 'd'),
+      answer('k2', 's1', 'e'),
+    ]);
+    expect(attempts?.get('k1')).toBe(2);
+    expect(attempts?.get('k2')).toBe(1);
+  });
+
+  it('counts an answer without its student on its own, and is null when unread', () => {
+    expect(attemptsByContent([answer('k1', null, 'a'), answer('k1', null, 'b')])?.get('k1')).toBe(
+      2,
+    );
+    expect(attemptsByContent(null)).toBeNull();
   });
 });
 

@@ -27865,6 +27865,12 @@
         "title": "Desafíos con apelaciones",
         "description": "Alumnos que pidieron revisar su nota y todavía no tienen respuesta. Abrí el seguimiento de cada desafío para ver qué se apeló.",
         "show": "Ver desafíos con apelaciones ({{ count }})",
+        "outside": {
+          "titleOne": "1 apelación es de un desafío que ya no está en el curso",
+          "titleMany": "{{ count }} apelaciones son de desafíos que ya no están en el curso",
+          "body": "Esos desafíos no figuran en esta tabla, por ejemplo porque los sacaron del roadmap. Sus alumnos siguen esperando una respuesta.",
+          "action": "Ver la cola de apelaciones"
+        },
         "error": {
           "title": "No se pudieron cargar las apelaciones",
           "description": "Probá de nuevo en unos instantes."
@@ -39451,7 +39457,28 @@
         "oldestAppealOneDay": "la más antigua espera desde hace 1 día",
         "oldestAppealToday": "la más antigua es de hoy"
       },
-      "allCourses": "Todos los cursos"
+      "allCourses": "Todos los cursos",
+      "allCorrections": {
+        "title": "Para corregir",
+        "subtitle": "Todos los desafíos con entregas para corregir, por curso.",
+        "submissions": "Ver Entregas",
+        "dueOn": "la IA corrige el {{ date }}"
+      },
+      "chooser": {
+        "correctionsOne": "{{ count }} entrega",
+        "correctionsMany": "{{ count }} entregas",
+        "appealsTitle": "Apelaciones por curso",
+        "appealsSubtitle": "Elegí el curso para resolver sus apelaciones.",
+        "enrollmentsTitle": "Inscripciones por curso",
+        "enrollmentsSubtitle": "Elegí el curso para revisar sus solicitudes.",
+        "appealsOne": "{{ count }} apelación",
+        "appealsMany": "{{ count }} apelaciones",
+        "enrollmentsOne": "{{ count }} solicitud",
+        "enrollmentsMany": "{{ count }} solicitudes",
+        "oldestToday": "la más vieja es de hoy",
+        "oldestOneDay": "la más vieja es de hace 1 día",
+        "oldestDays": "la más vieja es de hace {{ days }} días"
+      }
     },
     "manager": {
       "pendingAccess": "Solicitudes de acceso",

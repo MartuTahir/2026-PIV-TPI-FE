@@ -114,7 +114,8 @@ export function pendingCorrections(
             challengeId: item.contentId,
             title: (item.challengeId ? names.get(item.challengeId) : undefined) ?? untitled,
             course: course.name,
-            count: item.pending,
+            // Attempts, not answers: a quiz with three open questions is one submission.
+            count: course.pendingAttempts?.get(item.contentId) ?? item.pending,
             ...(due ? { aiDueAt: new Date(due) } : {}),
             practical: false,
           };
@@ -139,6 +140,79 @@ export function pendingAppeals(
       })),
     )
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+}
+
+/** A course with something waiting for the professor, for the home's course chooser. */
+export interface CourseToResolve {
+  readonly courseId: string;
+  readonly course: string;
+  readonly count: number;
+  readonly oldestAt: Date | null;
+}
+
+/** Oldest first; a course whose oldest date is unknown goes last. */
+function oldestFirst(a: CourseToResolve, b: CourseToResolve): number {
+  return (a.oldestAt?.getTime() ?? Infinity) - (b.oldestAt?.getTime() ?? Infinity);
+}
+
+/** The courses with open appeals, with how many and the oldest one, oldest first. */
+export function appealCourses(overview: readonly ProfessorCourseOverview[]): CourseToResolve[] {
+  return overview
+    .flatMap(course => {
+      const appeals = course.pendingAppeals ?? [];
+      if (!appeals.length) return [];
+      const oldest = Math.min(...appeals.map(appeal => new Date(appeal.createdAt).getTime()));
+      return [
+        {
+          courseId: course.id,
+          course: course.name,
+          count: appeals.length,
+          oldestAt: Number.isFinite(oldest) ? new Date(oldest) : null,
+        },
+      ];
+    })
+    .sort(oldestFirst);
+}
+
+/** The challenges to grade of one course, for the home's full list. */
+export interface CourseCorrections {
+  readonly courseId: string;
+  readonly course: string;
+  readonly items: GenericPendingCorrection[];
+}
+
+/**
+ * Every challenge to grade, grouped by course: the widget shows two, this list shows them all. The
+ * course whose correction is due first goes on top, and each course keeps the widget's order.
+ */
+export function correctionsByCourse(
+  overview: readonly ProfessorCourseOverview[],
+  names: ReadonlyMap<string, string>,
+  untitled: string,
+): CourseCorrections[] {
+  const due = (group: CourseCorrections): number => group.items[0].aiDueAt?.getTime() ?? Infinity;
+  return overview
+    .map(course => ({
+      courseId: course.id,
+      course: course.name,
+      items: pendingCorrections([course], names, untitled),
+    }))
+    .filter(group => group.items.length > 0)
+    .sort((a, b) => due(a) - due(b));
+}
+
+/** The courses with enrollment requests, oldest request first. */
+export function enrollmentCourses(
+  groups: readonly GenericPendingEnrollmentGroup[],
+): CourseToResolve[] {
+  return groups
+    .map(group => ({
+      courseId: group.courseId,
+      course: group.course,
+      count: group.pending,
+      oldestAt: group.oldestAt,
+    }))
+    .sort(oldestFirst);
 }
 
 /** Courses with enrollment requests waiting, with the oldest one when it could be read. */
@@ -273,8 +347,13 @@ export function ungradedTotals(
 ): { readonly answers: number; readonly contents: number } | null {
   const read = overview.filter(course => course.pendingByContent);
   if (read.length === 0) return null;
-  const open = read.flatMap(course => (course.pendingByContent ?? []).filter(i => i.pending > 0));
-  return { answers: open.reduce((sum, item) => sum + item.pending, 0), contents: open.length };
+  const open = read.flatMap(course =>
+    (course.pendingByContent ?? [])
+      .filter(item => item.pending > 0)
+      .map(item => course.pendingAttempts?.get(item.contentId) ?? item.pending),
+  );
+  // `answers` counts the attempts behind them, as the "Para corregir" rows do.
+  return { answers: open.reduce((sum, count) => sum + count, 0), contents: open.length };
 }
 
 /**

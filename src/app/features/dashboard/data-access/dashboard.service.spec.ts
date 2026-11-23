@@ -31,4 +31,18 @@ describe('DashboardService', () => {
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 });
   });
+
+  it('asks for as many courses as the home picks from', () => {
+    TestBed.runInInjectionContext(() =>
+      TestBed.inject(DashboardService).activeCohorts(
+        () => true,
+        () => 20,
+      ),
+    );
+    TestBed.tick();
+
+    http
+      .expectOne('/api/course/course-cohorts/me?page=0&size=20&status=ACTIVE')
+      .flush({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+  });
 });

@@ -1,14 +1,31 @@
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, forkJoin, from, map, mergeMap, of, timeout, toArray } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  timeout,
+  toArray,
+} from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { APPEALS_PATH } from '../../challenges/theoretical-challenges/data-access/appeal-queue.service';
 import type { PendingAppeal } from '../../challenges/theoretical-challenges/data-access/appeal.models';
-import { PENDING_BY_CONTENT_PATH } from '../../challenges/theoretical-challenges/data-access/manual-correction.service';
-import type { PendingByContent } from '../../challenges/theoretical-challenges/data-access/manual-correction.models';
+import {
+  PENDING_BY_CONTENT_PATH,
+  PENDING_CORRECTIONS_PATH,
+} from '../../challenges/theoretical-challenges/data-access/manual-correction.service';
+import type {
+  PendingByContent,
+  PendingCorrection,
+} from '../../challenges/theoretical-challenges/data-access/manual-correction.models';
 import type { CohortSummary } from '../../courses/data-access/cohort-dashboard.models';
 import {
   cohortProgressEndpoint,
@@ -59,6 +76,27 @@ export function challengesToGrade(items: readonly PendingByContent[] | null): nu
 }
 
 /**
+ * Attempts waiting for a grade in each content. The service lists the pending answers, one per
+ * question: the answers of one student to one content are one attempt (a student has one attempt
+ * of a content waiting at a time). An answer without its student counts on its own.
+ *
+ * @param answers the pending answers of a course, or null when they could not be read
+ * @returns attempts by content id, or `null` when unread
+ */
+export function attemptsByContent(
+  answers: readonly PendingCorrection[] | null,
+): ReadonlyMap<string, number> | null {
+  if (!answers) return null;
+  const attempts = new Map<string, Set<string>>();
+  for (const answer of answers) {
+    const students = attempts.get(answer.contentId) ?? new Set<string>();
+    students.add(answer.studentId ?? `answer:${answer.correctionId}`);
+    attempts.set(answer.contentId, students);
+  }
+  return new Map([...attempts].map(([content, students]) => [content, students.size]));
+}
+
+/**
  * Reads what the professor home shows of each course.
  *
  * There is no endpoint for every course together, so each course costs four reads.
@@ -97,7 +135,14 @@ export class ProfessorOverviewService {
       // The appeals themselves, for the oldest one and the widget of the home.
       appeals: this.read<PendingAppeal[]>(APPEALS_PATH, params),
     }).pipe(
-      map(({ summary, progress, answers, appeals }) => {
+      // Only a course with answers waiting asks for them, to count the attempts behind them.
+      switchMap(read =>
+        (read.answers?.some(item => item.pending > 0)
+          ? this.read<PendingCorrection[]>(PENDING_CORRECTIONS_PATH, params)
+          : of(read.answers ? [] : null)
+        ).pipe(map(pending => ({ ...read, attempts: attemptsByContent(pending) }))),
+      ),
+      map(({ summary, progress, answers, appeals, attempts }) => {
         const wire = progress?.data ?? null;
         const dues = (answers ?? [])
           .map(item => item.nextTeacherDueAt ?? item.nextDueAt)
@@ -115,6 +160,7 @@ export class ProfessorOverviewService {
           appeals: appeals?.length ?? null,
           requests: summary ? (summary.enrollments.byStatus.PENDING ?? 0) : null,
           pendingByContent: answers,
+          pendingAttempts: attempts,
           pendingAppeals: appeals,
         };
       }),

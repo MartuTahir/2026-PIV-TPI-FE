@@ -116,16 +116,19 @@
       @if (unavailable('answers')) {
         <generic-callout tone="danger">{{ 'homeSummary.unavailable' | t }}</generic-callout>
       } @else {
+        <!-- The kit shows 2 rows: one-row footprints and a clipped body (ui-kit#629). "Ir a corregir"
+             opens the full list; with one course chosen it is only offered when rows are left out. -->
         <generic-pending-corrections-widget
           [size]="size"
           [title]="widgetTitle('to-grade')"
           [actionLabel]="'homeSummary.professor.widgets.to-grade.action' | t"
+          [showAction]="!courseFilter() || corrections().length > 2"
           [items]="corrections()"
           [referenceDate]="today"
           [loading]="toGradeLoading()"
           [showMenu]="!preview"
           (grade)="openCorrection($event)"
-          (viewAll)="openCourses()"
+          (viewAll)="openPendingCorrections()"
           (menu)="menu()"
         />
       }
@@ -184,3 +187,65 @@
     </ng-template>
   </app-home-bento>
 }
+
+<generic-modal
+  size="sm"
+  [closeLabel]="'common.actions.close' | t"
+  [open]="chooser() !== null"
+  [title]="'homeSummary.professor.chooser.' + (chooser() ?? 'appeals') + 'Title' | t"
+  [subtitle]="'homeSummary.professor.chooser.' + (chooser() ?? 'appeals') + 'Subtitle' | t"
+  (closed)="chooser.set(null)"
+>
+  <div role="list">
+    @for (row of chooserRows(); track row.courseId) {
+      <generic-list-item
+        clickable
+        [title]="row.course"
+        [meta]="row.meta"
+        (itemClick)="choose(row.courseId)"
+      />
+    }
+  </div>
+</generic-modal>
+
+<generic-modal
+  size="md"
+  [closeLabel]="'common.actions.close' | t"
+  [open]="allCorrections()"
+  [title]="'homeSummary.professor.allCorrections.title' | t"
+  [subtitle]="'homeSummary.professor.allCorrections.subtitle' | t"
+  (closed)="allCorrections.set(false)"
+>
+  <div class="correction-groups">
+    @for (group of correctionGroups(); track group.courseId) {
+      <section class="correction-group" [attr.aria-labelledby]="'corrections-' + group.courseId">
+        <div class="correction-group-head">
+          <generic-title [level]="3" [attr.id]="'corrections-' + group.courseId">
+            {{ group.course }}
+          </generic-title>
+          @if (canOpenSubmissions) {
+            <a
+              genericButton
+              variant="link"
+              size="sm"
+              [routerLink]="['/courses', group.courseId, 'submissions']"
+              (click)="allCorrections.set(false)"
+            >
+              {{ 'homeSummary.professor.allCorrections.submissions' | t }}
+            </a>
+          }
+        </div>
+        <div role="list">
+          @for (item of group.items; track item.challengeId) {
+            <generic-list-item
+              clickable
+              [title]="item.title"
+              [meta]="item.meta"
+              (itemClick)="correctFromList(item.challengeId)"
+            />
+          }
+        </div>
+      </section>
+    }
+  </div>
+</generic-modal>
