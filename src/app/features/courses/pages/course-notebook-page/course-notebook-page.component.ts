@@ -179,6 +179,19 @@ export function pdfFileName(name: string): string {
   return /\.pdf$/i.test(base) ? base : `${base}.pdf`;
 }
 
+/**
+ * The `Idempotency-Key` of a PDF request: a kept key only repeats the same try (after a network
+ * or server failure); another summary, name or layout is a new request with a new key.
+ */
+export function pdfKeyFor(
+  kept: string | null,
+  keptBody: string | null,
+  body: string,
+  newKey: () => string,
+): string {
+  return kept !== null && keptBody === body ? kept : newKey();
+}
+
 /** What a retouch changes of the plan on screen, to show it before the server answers. */
 function retouched(input: SummaryPlanInput): Partial<SummaryPlan> {
   const sections = input.sections.filter(
@@ -388,6 +401,8 @@ export class CourseNotebookPageComponent {
   protected readonly pdfNeedsSummary = signal(false);
   /** The key of the PDF being asked for: a retry of the same try reuses it (D11). */
   private pdfKey: string | null = null;
+  /** The summary and request `pdfKey` was sent with. */
+  private pdfKeyBody: string | null = null;
   /** The summary the panel shows: the latest of the conversation (D4). */
   protected readonly summaryMessage = this.state.latestSummaryMessage;
   /** The conversation has a summary: the panel widens to show it and its plan (R3). */
@@ -1400,7 +1415,9 @@ export class CourseNotebookPageComponent {
   protected requestPdf(request: NotebookPdfRequest): void {
     const message = this.summaryMessage();
     if (!message || this.pdfBusy()) return;
-    this.pdfKey ??= crypto.randomUUID();
+    const body = JSON.stringify({ messageId: message.id, request });
+    this.pdfKey = pdfKeyFor(this.pdfKey, this.pdfKeyBody, body, () => crypto.randomUUID());
+    this.pdfKeyBody = body;
     this.pdfBusy.set(true);
     this.pdfFailure.set(null);
     this.pdfFailureMax.set(null);
