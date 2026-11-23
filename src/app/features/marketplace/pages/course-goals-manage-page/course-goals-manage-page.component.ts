@@ -67,7 +67,7 @@ import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagin
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
 
 const CLOCK_TICK_MS = 30_000;
-const VIEW_STORAGE_KEY = 'tpi.view.marketplace.goals';
+const VIEW_STORAGE_KEY = 'tpi.view.marketplace';
 const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   'ALL',
   'OPEN',

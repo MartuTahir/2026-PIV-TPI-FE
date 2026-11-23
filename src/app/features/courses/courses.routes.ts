@@ -1254,15 +1254,14 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.aiConsumption.description',
         },
       },
-      // Course parameters remain a dedicated screen; each parameter saves on its own.
+      // Course parameters remain a dedicated screen; each parameter saves on its own. A read-only
+      // professor opens it too: the page locks the editor, and cohortProfessorGuard keeps students out.
       {
         path: 'parameters',
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
           cohortProfessorGuard,
-          cohortCapabilityGuard('configureCohortParameters', 'participants', {
-            requireWriteRole: true,
-          }),
+          cohortCapabilityGuard('configureCohortParameters', 'participants'),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

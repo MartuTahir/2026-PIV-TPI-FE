@@ -1579,6 +1579,112 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
   });
 });
 
+describe('ChallengeNodeCreatePageComponent — prerequisites of a recovery node', () => {
+  const required: Activity = {
+    id: 'node-a',
+    name: 'Nodo A',
+    type: 'theoretical-challenge',
+    isMandatory: true,
+    positionX: 0,
+    positionY: 0,
+  };
+  const other: Activity = { ...required, id: 'node-b', name: 'Nodo B' };
+  const recovery: Activity = {
+    id: 'node-recovery',
+    name: 'Recuperación',
+    type: 'practical-challenge',
+    challengeId: CREATED.id,
+    isMandatory: true,
+    livesPolicy: 'RECOVERY',
+    positionX: 0,
+    positionY: 0,
+    available: true,
+    rule: { op: 'AND', operands: [{ elementId: 'node-a', elementType: 'NODE' }] },
+  };
+
+  /** Opens the page on a stored node of a unit that also holds two other nodes. */
+  async function edit(node: Activity): Promise<void> {
+    await createPage();
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [required, other, node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  }
+
+  /** Ids of the nodes the finder lists. */
+  const offeredNodes = (): string[] =>
+    page.prerequisiteTree().flatMap(section => section.nodes.map(node => node.id));
+
+  it('keeps the saved prerequisites of a recovery node, only to take them out', async () => {
+    await edit(recovery);
+
+    expect(page.prerequisitesAllowed()).toBe(false);
+    expect(page.prerequisitesRemovable()).toBe(true);
+    expect(page.prerequisitesShown()).toBe(true);
+    expect(offeredNodes()).toEqual(['node-a']);
+
+    // Nothing new can be picked: a node it does not require yet is ignored.
+    page.togglePrerequisite('node-b');
+    expect(page.prerequisiteIds()).toEqual(['node-a']);
+
+    page.togglePrerequisite('node-a');
+    expect(page.prerequisiteIds()).toEqual([]);
+    expect(page.prerequisitesShown()).toBe(false);
+  });
+
+  it('sends the emptied rule, so the saved prerequisites are cleared', async () => {
+    await edit(recovery);
+
+    page.togglePrerequisite('node-a');
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][3]).toMatchObject({ ruleIds: [] });
+  });
+
+  it('hides the editor of a recovery node that requires nothing', async () => {
+    await edit({ ...recovery, rule: undefined });
+
+    expect(page.prerequisitesShown()).toBe(false);
+    expect(offeredNodes()).toEqual([]);
+  });
+
+  it('offers everything again once the recovery node is switched back to a standard one', async () => {
+    await edit(recovery);
+
+    page.setLivesMode('STANDARD');
+
+    expect(page.prerequisitesAllowed()).toBe(true);
+    expect(offeredNodes()).toEqual(['node-a', 'node-b']);
+    page.togglePrerequisite('node-b');
+    expect(page.prerequisiteIds()).toEqual(['node-a', 'node-b']);
+  });
+
+  it('only empties the rule in remove-only mode: no grouping, no AND / OR switch', async () => {
+    await edit(recovery);
+
+    page.markRuleOperand('node-a');
+    page.setPrerequisiteMode('OR');
+
+    expect(page.ruleMarked()).toEqual([]);
+    expect(page.ruleDraft().op).toBe('AND');
+  });
+
+  it('says a saved minimum XP goes when the node is saved as a recovery one', async () => {
+    await edit({ ...recovery, rule: { op: 'AND', minXp: 200, operands: [] } });
+
+    // The wizard has no field for it: it is said, not dropped silently.
+    expect(page.prerequisitesShown()).toBe(false);
+    expect(page.recoveryDropsMinXp()).toBe(true);
+    expect(page.savedMinXp()).toBe(200);
+
+    page.setLivesMode('STANDARD');
+    expect(page.recoveryDropsMinXp()).toBe(false);
+  });
+});
+
 describe('ChallengeNodeCreatePageComponent — change challenge', () => {
   it('opens the existing challenge picker', async () => {
     await createPage({ mountStep1: true });

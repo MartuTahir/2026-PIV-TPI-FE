@@ -526,7 +526,14 @@ export class RoadmapSectionNodesComponent {
   readonly editingRuleOptions = computed<PrerequisiteOptions>(() => {
     const editing = this.editing();
     if (editing?.nodeId) {
-      return prerequisiteOptionsOf(this.store.sections(), this.store.connections(), editing.nodeId);
+      // The editor hides its rules tab while the node is a recovery one: when it shows it, the node
+      // is (or is turning into) a standard one, which may pick anything, whatever it was saved as.
+      return prerequisiteOptionsOf(
+        this.store.sections(),
+        this.store.connections(),
+        editing.nodeId,
+        true,
+      );
     }
     // A node being created has no id yet: it can require the same things, but not its own unit.
     return editing?.isNew

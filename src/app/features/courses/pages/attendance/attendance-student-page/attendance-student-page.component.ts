@@ -35,6 +35,8 @@ import {
 import { splitAttendanceStatuses } from '../../../data-access/attendance/attendance-marks';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_POLL_SLOW_MS } from '../../../data-access/courses-poll';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
 
@@ -318,6 +320,15 @@ export class AttendanceStudentPageComponent {
 
   private readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   protected readonly history = this.service.myHistory(() => this.activeCohortId());
+
+  /**
+   * A professor marking or correcting the student's attendance shows up without F5: the history is
+   * read again in the background, keeping what is on screen.
+   */
+  private readonly keepFresh = pollEvery(() => this.history.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () => this.history.isLoading(),
+  });
 
   protected readonly classes = computed(() => this.history.value()?.classes ?? []);
 

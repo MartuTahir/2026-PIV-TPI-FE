@@ -179,30 +179,32 @@
   min-width: 0;
 }
 
+/*
+ * Placed by `appHelpHintBesideTitle` right after the label text, hidden until it knows where that
+ * ends. The gap clears the required asterisk, which the kit draws after the text.
+ */
 .field-help-slot {
   position: absolute;
-  top: calc(var(--space-1) / -2);
-  right: 0;
+  visibility: hidden;
+  margin-inline-start: var(--space-4);
 }
 
-/*
- * "Qué ve el alumno" on one line: its label, then the options side by side, then the help. The
- * shared selector keeps its own look everywhere else; only inside the card it is laid out in a row.
- */
+/* "Qué ve el alumno" and its help on top, the three options one under the other below it. */
 .field-visibility {
   display: flex;
   flex: 480 1 0;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   min-width: 16rem;
-  gap: var(--space-1, 0.25rem) calc(var(--space-4, 1rem) + var(--space-1, 0.25rem));
+  gap: var(--space-2, 0.5rem);
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .field-visibility > legend {
-  float: left;
+  display: flex;
+  align-items: center;
   padding: 0;
   font-family: var(--font-ui);
   font-size: var(--fs-ui);
@@ -215,15 +217,9 @@
   min-width: 0;
 }
 
-/* ui-review: UI-004; the kit radio group is a column unless it is told to be horizontal. */
-.field-visibility ::ng-deep .tpi-radio-group {
-  flex-flow: row wrap;
-  column-gap: calc(var(--space-4, 1rem) + var(--space-1, 0.25rem));
-}
-
-/* ui-review: UI-004; the help sits over the end of the field box, so it needs room not to cover the last option. */
-.field-visibility ::ng-deep .field-with-help {
-  padding-inline-end: var(--space-6, 1.5rem);
+/* The help right after "Qué ve el alumno", with a small gap. */
+.field-visibility-help {
+  margin-inline-start: var(--space-2);
 }
 
 /* The weight of the test and its share of the grade, beside the actions of the header. */

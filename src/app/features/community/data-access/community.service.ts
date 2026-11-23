@@ -15,6 +15,7 @@ import {
   CohortStats,
   CreateAnswerRequest,
   CreateCommentRequest,
+  UpdateCommentRequest,
   CreateForumRequest,
   CreatePostRequest,
   CreateReportRequest,
@@ -771,5 +772,21 @@ export class CommunityService {
     return this.http.delete<void>(`${COMMUNITY_BASE}/comments/${commentId}`, {
       context: skipErrorToast(),
     });
+  }
+
+  /**
+   * Replaces the text of the caller's own comment (the backend refuses any other caller). The
+   * thread explains a refusal, so there is no global toast.
+   *
+   * @param commentId Comment to edit.
+   * @param contentText New Markdown text, 1 to 1000 characters.
+   * @returns The edited comment.
+   */
+  updateComment(commentId: string, contentText: string): Observable<PostComment> {
+    return this.http.patch<PostComment, UpdateCommentRequest>(
+      `${COMMUNITY_BASE}/comments/${commentId}`,
+      { contentText, contentFormat: 'MARKDOWN' },
+      { context: skipErrorToast() },
+    );
   }
 }

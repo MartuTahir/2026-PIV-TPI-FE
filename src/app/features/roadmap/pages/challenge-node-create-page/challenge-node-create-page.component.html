@@ -545,7 +545,7 @@
                         [value]="hasWindow() ? availableUntil() : ''"
                         (valueChange)="setWindowDate('until', $event)"
                       />
-                      @if (recoveryOnly() !== '1') {
+                      @if (prerequisitesAllowed()) {
                         <generic-select
                           [label]="'challengeNodeCreate.courseStep.prerequisite' | t"
                           [options]="prerequisiteChoiceOptions()"
@@ -589,62 +589,83 @@
                       </p>
                     }
                     @if (recoveryOnly() !== '1') {
-                      <!-- «Sin prerrequisitos» leaves it closed and out of reach (Figma 2.7a). -->
-                      <div
-                        class="cn-prereq-box"
-                        [class.is-off]="!prerequisitesOn()"
-                        [attr.inert]="prerequisitesOn() ? null : ''"
-                      >
-                        <generic-disclosure
-                          chevron="start"
-                          [title]="'challengeNodeCreate.courseStep.prerequisitesTitle' | t"
-                          [summary]="prerequisiteLine()"
-                          [open]="prerequisitesOn() && prerequisitesOpen()"
-                          (openChange)="prerequisitesOpen.set($event)"
+                      @if (recoveryDropsMinXp()) {
+                        <p class="cn-prereq-line" role="status">
+                          {{
+                            'challengeNodeCreate.course.recoveryDropsMinXp'
+                              | t: { xp: savedMinXp() ?? 0 }
+                          }}
+                        </p>
+                      }
+                      @if (!prerequisitesShown()) {
+                        <p class="cn-prereq-line">
+                          {{ 'challengeNodeCreate.course.recoveryNoPrerequisites' | t }}
+                        </p>
+                      } @else {
+                        @if (prerequisitesRemovable()) {
+                          <p class="cn-prereq-line" role="status">
+                            {{ 'challengeNodeCreate.course.recoveryRemovePrerequisites' | t }}
+                          </p>
+                        }
+                        <!-- «Sin prerrequisitos» leaves it closed and out of reach (Figma 2.7a). -->
+                        <div
+                          class="cn-prereq-box"
+                          [class.is-off]="!prerequisitesOn()"
+                          [attr.inert]="prerequisitesOn() ? null : ''"
                         >
-                          <div class="cn-stack">
-                            <p class="cn-prereq-line">{{ prerequisiteLine() }}</p>
-                            <app-prerequisite-finder
-                              layout="cards"
-                              [readOnly]="isReadOnly()"
-                              [sections]="prerequisiteTree()"
-                              [selected]="prerequisiteIds()"
-                              (toggled)="togglePrerequisite($event)"
-                            />
-                            @if ((nodeId() || isReadOnly()) && hasGroupedRule()) {
-                              <app-requirements-rule-panel
-                                [rows]="ruleRows()"
-                                [marked]="ruleMarked()"
-                                [mode]="ruleDraft().op"
-                                [editing]="!isReadOnly()"
-                                (mark)="markRuleOperand($event)"
-                                (group)="groupRuleOperands($event)"
-                                (remove)="removeRuleOperand($event)"
-                                (modeChange)="setPrerequisiteMode($event)"
+                          <generic-disclosure
+                            chevron="start"
+                            [title]="'challengeNodeCreate.courseStep.prerequisitesTitle' | t"
+                            [summary]="prerequisiteLine()"
+                            [open]="prerequisitesOn() && prerequisitesOpen()"
+                            (openChange)="prerequisitesOpen.set($event)"
+                          >
+                            <div class="cn-stack">
+                              <p class="cn-prereq-line">{{ prerequisiteLine() }}</p>
+                              <app-prerequisite-finder
+                                layout="cards"
+                                [readOnly]="isReadOnly()"
+                                [sections]="prerequisiteTree()"
+                                [selected]="prerequisiteIds()"
+                                (toggled)="togglePrerequisite($event)"
                               />
-                            }
-                            <!-- Figma 2.7b: «Tiene que completar Todos | Alguno» on the left,
-                                 «Modo examen» on the right. -->
-                            <div class="cn-prereq-foot">
-                              <div class="cn-prereq-mode">
-                                <!-- Visual only: the group is named by its own label. -->
-                                <span class="cn-prereq-mode-label" aria-hidden="true">
-                                  {{ 'challengeNodeCreate.courseStep.modeLabel' | t }}
-                                </span>
-                                <generic-segmented
-                                  class="cn-prereq-mode-options"
-                                  fullWidth
-                                  [disabled]="isReadOnly()"
-                                  [label]="'challengeNodeCreate.courseStep.modeLabel' | t"
-                                  [options]="modeOptions()"
-                                  [value]="prerequisiteMode()"
-                                  (valueChange)="setPrerequisiteMode($event)"
+                              @if ((nodeId() || isReadOnly()) && hasGroupedRule()) {
+                                <app-requirements-rule-panel
+                                  [rows]="ruleRows()"
+                                  [marked]="ruleMarked()"
+                                  [mode]="ruleDraft().op"
+                                  [editing]="!isReadOnly()"
+                                  (mark)="markRuleOperand($event)"
+                                  (group)="groupRuleOperands($event)"
+                                  (remove)="removeRuleOperand($event)"
+                                  (modeChange)="setPrerequisiteMode($event)"
                                 />
-                              </div>
+                              }
+                              @if (prerequisitesAllowed()) {
+                                <!-- Figma 2.7b: «Tiene que completar Todos | Alguno» on the left,
+                                 «Modo examen» on the right. -->
+                                <div class="cn-prereq-foot">
+                                  <div class="cn-prereq-mode">
+                                    <!-- Visual only: the group is named by its own label. -->
+                                    <span class="cn-prereq-mode-label" aria-hidden="true">
+                                      {{ 'challengeNodeCreate.courseStep.modeLabel' | t }}
+                                    </span>
+                                    <generic-segmented
+                                      class="cn-prereq-mode-options"
+                                      fullWidth
+                                      [disabled]="isReadOnly()"
+                                      [label]="'challengeNodeCreate.courseStep.modeLabel' | t"
+                                      [options]="modeOptions()"
+                                      [value]="prerequisiteMode()"
+                                      (valueChange)="setPrerequisiteMode($event)"
+                                    />
+                                  </div>
+                                </div>
+                              }
                             </div>
-                          </div>
-                        </generic-disclosure>
-                      </div>
+                          </generic-disclosure>
+                        </div>
+                      }
                     }
                   </div>
                 </generic-section-card>
@@ -738,75 +759,98 @@
                       stack
                     >
                       <div class="cn-stack cn-fill">
-                        <!-- The same picker as the «Prerrequisitos» step of a content node, exam or not. -->
-                        <app-prerequisite-finder
-                          [sections]="prerequisiteTree()"
-                          [selected]="prerequisiteIds()"
-                          (toggled)="togglePrerequisite($event)"
-                        />
-                        @if (nodeId()) {
-                          <app-requirements-rule-panel
-                            [rows]="ruleRows()"
-                            [marked]="ruleMarked()"
-                            [mode]="ruleDraft().op"
-                            [editing]="true"
-                            (mark)="markRuleOperand($event)"
-                            (group)="groupRuleOperands($event)"
-                            (remove)="removeRuleOperand($event)"
-                            (modeChange)="setPrerequisiteMode($event)"
-                          />
+                        @if (recoveryDropsMinXp()) {
+                          <p class="cn-rule-empty" role="status">
+                            {{
+                              'challengeNodeCreate.course.recoveryDropsMinXp'
+                                | t: { xp: savedMinXp() ?? 0 }
+                            }}
+                          </p>
                         }
-                        <!-- What the student finishes first: the rule as it will be saved. -->
-                        <div
-                          class="cn-rule"
-                          role="status"
-                          [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
-                        >
-                          @if (examTimeMissing()) {
-                            <p class="cn-rule-error" role="alert">
-                              <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
-                              <button
-                                genericButton
-                                variant="link"
-                                type="button"
-                                (click)="change('rules')"
-                              >
-                                {{ 'challengeNodeCreate.course.examGoToRules' | t }}
-                              </button>
+                        @if (!prerequisitesShown()) {
+                          <!-- A life-recovery node opens as soon as lives run out: it requires nothing. -->
+                          <p class="cn-rule-empty">
+                            {{ 'challengeNodeCreate.course.recoveryNoPrerequisites' | t }}
+                          </p>
+                        } @else {
+                          @if (prerequisitesRemovable()) {
+                            <!-- Only what it still requires is listed, to take it out. -->
+                            <p class="cn-rule-empty" role="status">
+                              {{ 'challengeNodeCreate.course.recoveryRemovePrerequisites' | t }}
                             </p>
                           }
-                          @if (prerequisiteSummary().length === 0) {
-                            <p class="cn-rule-empty">
-                              {{
-                                (publishVisible()
-                                  ? 'challengeNodeCreate.course.ruleAfterPrevious'
-                                  : 'challengeNodeCreate.course.ruleAfterPreviousDraft'
-                                ) | t
-                              }}
-                            </p>
-                          } @else {
-                            <p class="cn-rule-title">
-                              {{ 'challengeNodeCreate.course.ruleLabel' | t }}
-                            </p>
-                            <ul class="cn-rule-list">
-                              @for (item of prerequisiteSummary(); track item.id) {
-                                <li>
-                                  <span class="cn-rule-name">{{ item.name }}</span>
-                                  <span class="cn-rule-kind">{{ item.kind }}</span>
-                                </li>
-                              }
-                            </ul>
+                          <!-- The same picker as the «Prerrequisitos» step of a content node, exam or not. -->
+                          <app-prerequisite-finder
+                            [sections]="prerequisiteTree()"
+                            [selected]="prerequisiteIds()"
+                            (toggled)="togglePrerequisite($event)"
+                          />
+                          @if (nodeId()) {
+                            <app-requirements-rule-panel
+                              [rows]="ruleRows()"
+                              [marked]="ruleMarked()"
+                              [mode]="ruleDraft().op"
+                              [editing]="true"
+                              (mark)="markRuleOperand($event)"
+                              (group)="groupRuleOperands($event)"
+                              (remove)="removeRuleOperand($event)"
+                              (modeChange)="setPrerequisiteMode($event)"
+                            />
                           }
-                        </div>
+                          <!-- What the student finishes first: the rule as it will be saved. -->
+                          <div
+                            class="cn-rule"
+                            role="status"
+                            [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
+                          >
+                            @if (examTimeMissing()) {
+                              <p class="cn-rule-error" role="alert">
+                                <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
+                                <button
+                                  genericButton
+                                  variant="link"
+                                  type="button"
+                                  (click)="change('rules')"
+                                >
+                                  {{ 'challengeNodeCreate.course.examGoToRules' | t }}
+                                </button>
+                              </p>
+                            }
+                            @if (prerequisiteSummary().length === 0) {
+                              <p class="cn-rule-empty">
+                                {{
+                                  (publishVisible()
+                                    ? 'challengeNodeCreate.course.ruleAfterPrevious'
+                                    : 'challengeNodeCreate.course.ruleAfterPreviousDraft'
+                                  ) | t
+                                }}
+                              </p>
+                            } @else {
+                              <p class="cn-rule-title">
+                                {{ 'challengeNodeCreate.course.ruleLabel' | t }}
+                              </p>
+                              <ul class="cn-rule-list">
+                                @for (item of prerequisiteSummary(); track item.id) {
+                                  <li>
+                                    <span class="cn-rule-name">{{ item.name }}</span>
+                                    <span class="cn-rule-kind">{{ item.kind }}</span>
+                                  </li>
+                                }
+                              </ul>
+                            }
+                          </div>
+                        }
                         <!-- Always in place, so choosing a second prerequisite does not move the card;
                          the exam switch shares its row, so the card keeps its height. -->
                         <div class="cn-prereq-foot">
-                          <generic-segmented
-                            [label]="'challengeNodeCreate.course.modeLabel' | t"
-                            [options]="modeOptions()"
-                            [value]="prerequisiteMode()"
-                            (valueChange)="setPrerequisiteMode($event)"
-                          />
+                          @if (prerequisitesAllowed()) {
+                            <generic-segmented
+                              [label]="'challengeNodeCreate.course.modeLabel' | t"
+                              [options]="modeOptions()"
+                              [value]="prerequisiteMode()"
+                              (valueChange)="setPrerequisiteMode($event)"
+                            />
+                          }
                         </div>
                       </div>
                     </generic-section-card>

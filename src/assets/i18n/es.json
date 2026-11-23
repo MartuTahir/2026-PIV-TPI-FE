@@ -519,6 +519,8 @@
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "El mínimo de XP no puede ser negativo. Corregilo y guardá de nuevo.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Los reintentos superan el límite permitido. Revisá el valor en Editar y guardá de nuevo.",
       "ROADMAP_NODE_RECOVERY_NODE_REFERENCED": "Ese nodo todavía es prerrequisito de otro nodo: quitá esa dependencia antes de pasarlo a recuperación.",
+      "ROADMAP_NODE_RECOVERY_HAS_PREREQUISITES": "Un nodo de recuperación de vida no puede tener prerrequisitos: se ofrece apenas el alumno se queda sin vidas.",
+      "ROADMAP_NODE_RECOVERY_NODE_HAS_PREREQUISITES": "Ese nodo todavía tiene prerrequisitos: quitalos antes de pasarlo a recuperación.",
       "ROADMAP_NODE_RECOVERY_SYSTEM_MANAGED": "El nodo de recuperación de vida lo crea la plataforma automáticamente: no se puede crear ni pasar un nodo a recuperación desde el editor.",
       "ROADMAP_COURSE_ARCHIVED": "El curso está archivado: sus roadmaps son de solo lectura.",
       "ROADMAP_COURSE_NOT_OWNER": "Solo el profesor a cargo del curso puede gestionar sus roadmaps.",
@@ -12645,6 +12647,7 @@
       "selectedCountOne": "{{ count }} seleccionada",
       "approveSetHint": "Cuando no quede ninguna pendiente, aprobá el conjunto: la versión se cierra y podés añadir las preguntas aprobadas al banco.",
       "openVersion": "Abrir una versión nueva",
+      "courseAiUnconfirmed": "Por ahora la corrección con IA no está disponible. Las preguntas abiertas se importan igual y se corrigen por términos clave. Reintentá antes de importar si querés activarla.",
       "actionError": "No se pudo completar la acción",
       "approveAnyway": "Aprobar igual",
       "importTitle": "Añadir al banco",
@@ -13872,11 +13875,11 @@
           "clearSearch": "Limpiar búsqueda",
           "moreLabel": "Filtrar por valores de las métricas",
           "rangeMin": "{{ metric }}: mínimo",
-          "rangeMax": "{{ metric }}: máximo"
-        },
-        "truncated": {
-          "title": "Se muestran las primeras {{ shown }} filas de {{ total }}",
-          "body": "Acotá el período o agrupá por menos dimensiones para verlas todas. El archivo exportado sí trae todas las filas."
+          "rangeMax": "{{ metric }}: máximo",
+          "searchValues": {
+            "loading": "Cargando los valores para buscar: por ahora la búsqueda no incluye todas las columnas.",
+            "error": "No se pudieron cargar los valores de algunas columnas, así que la búsqueda no las incluye."
+          }
         }
       },
       "form": {
@@ -20700,7 +20703,6 @@
       "export": "Exportar no entregadas",
       "exportFileName": "invitaciones-no-entregadas",
       "sendToNotInvited": "Enviar pendientes",
-      "refresh": "Actualizar estados",
       "summary": {
         "label": "Resumen de invitaciones",
         "stats": {
@@ -24362,6 +24364,8 @@
       "csvSuccessTitle": "Archivo procesado",
       "dropTitle": "Arrastrá el archivo CSV acá",
       "dropHint": "o hacé clic para elegirlo. Solo se aceptan archivos .csv.",
+      "templateHint": "El archivo lleva un correo institucional por fila, bajo la columna",
+      "templateDownload": "Descargar plantilla",
       "fileErrorTitle": "Revisá el archivo",
       "processing": "Procesando...",
       "upload": "Subir padrón",
@@ -24724,6 +24728,11 @@
         "existing": {
           "title": "Ya hay una clase hoy",
           "body": "Esta comisión ya tiene una clase con la fecha de hoy. ¿Querés continuar con esa o crear otra?",
+          "bodyMany": "Esta comisión ya tiene varias clases de este tipo con la fecha de hoy. Elegí cuál continuar o creá otra.",
+          "pickLabel": "Clase a continuar",
+          "option": "Clase {{ number }} · {{ method }}",
+          "running": "En curso",
+          "closed": "Cerrada",
           "labelField": "Etiqueta de la nueva clase (opcional)",
           "labelHint": "Por ejemplo, «Antes del descanso» o «Después del descanso».",
           "continue": "Usar la existente",
@@ -24841,6 +24850,10 @@
           "menu": {
             "base": "Asistencia",
             "tags": "Etiquetas"
+          },
+          "scroll": {
+            "previous": "Clases anteriores",
+            "next": "Clases siguientes"
           }
         }
       },
@@ -24868,7 +24881,8 @@
         },
         "method": {
           "MANUAL": "Manual",
-          "QR": "QR"
+          "QR": "QR",
+          "QR_EXIT": "QR de salida"
         },
         "noun": "clases"
       },
@@ -25193,7 +25207,7 @@
         "title": "Clase de hoy · {{ day }}",
         "none": "Todavía no tomaste asistencia. Elegí cómo.",
         "done": "Ya tomaste asistencia hoy. Si necesitás otra toma, elegí cómo.",
-        "running": "Hay una clase en curso: {{ method }}.",
+        "running": "Hay una clase en curso: {{ method }}. Podés volver a ella o abrir otra.",
         "resume": "Volver a la clase",
         "loadError": "No pudimos ver si ya hay clases hoy. Podés reintentar o elegir cómo tomar asistencia igual."
       },
@@ -28414,6 +28428,9 @@
     "openHelp": "La corregís vos: el cuestionario se corrige en diferido.",
     "aiCorrectionLabel": "Corregir con IA",
     "aiCorrectionHint": "La IA propone una nota y una devolución para cada respuesta; vos decidís en la cola de corrección.",
+    "courseAiUnconfirmedTitle": "No pudimos confirmar si este curso tiene IA",
+    "courseAiUnconfirmedBody": "Por ahora la corrección con IA no está disponible. Podés guardar la pregunta igual: se corrige por términos clave. Reintentá si querés activar la corrección con IA.",
+    "courseAiRetry": "Reintentar",
     "promptLabel": "Qué tiene que hacer el alumno",
     "promptPlaceholder": "Ej.: «Explicalo con un ejemplo propio»",
     "rubricLabel": "Respuesta modelo (opcional)",
@@ -29053,6 +29070,20 @@
       "requested": "La sugerencia todavía se está preparando.",
       "unavailable": "La IA no pudo corregir esta respuesta. Corregila a mano.",
       "aiFailedTerms": "La IA no pudo corregir esta respuesta. Esta sugerencia es por términos clave: revisala antes de poner la nota.",
+      "stalled": "Está tardando más de lo esperado: podés corregirla a mano mientras tanto.",
+      "refresh": "Actualizar estado",
+      "aiUnavailable": {
+        "blankAnswer": "El alumno no respondió.",
+        "aiDisabled": "La IA no está disponible en este curso.",
+        "functionOff": "Tu institución desactivó la corrección con IA.",
+        "teacherKeyRequired": "Falta cargar tu clave de IA.",
+        "teacherKeySuspended": "Tu clave de IA está suspendida.",
+        "teacherKeyNoBalance": "Tu clave de IA no tiene crédito.",
+        "usageCap": "Se alcanzó el límite de uso de IA.",
+        "technical": "La IA no respondió.",
+        "gradeByHand": "Corregila a mano.",
+        "reviewTerms": "Revisá la sugerencia por términos clave."
+      },
       "noMaterial": "Sin material para sugerir: corregila a mano.",
       "review": "La IA no pudo decidir: revisala vos.",
       "suspectTitle": "Respuesta sospechosa",
@@ -29095,6 +29126,7 @@
       "refresh": "Actualizar estado",
       "requestedBody": "Mostramos la sugerencia anterior hasta que llegue la nueva. Mientras tanto no se puede aceptar.",
       "failed": "No se pudo hacer el nuevo análisis. Se mantiene la sugerencia anterior.",
+      "notApplied": "La IA no se aplicó. Se mantiene la sugerencia anterior.",
       "completed": "Sugerencia re-analizada ({{ count }}/{{ max }})",
       "limitReached": "Ya se usaron los {{ max }} nuevos análisis de esta respuesta.",
       "sent": "Pedimos un nuevo análisis a la IA. La sugerencia se actualiza sola cuando llegue.",
@@ -31310,6 +31342,7 @@
     "relationUpdated": "Relación actualizada",
     "relationUpdateFailed": "No se pudo actualizar la relación",
     "rulesSaved": "Reglas guardadas",
+    "recoveryRuleNotRestored": "No se pudo guardar el nodo y sus prerrequisitos ya se habían quitado: volvé a cargarlos si los necesitás.",
     "rulesFailed": "No se pudieron guardar las reglas. Revisá las condiciones y los grupos, quitá repeticiones o ciclos y volvé a guardar.",
     "availabilitySaved": "Disponibilidad guardada",
     "availabilityFailed": "No se pudo guardar la disponibilidad. Actualizá el roadmap para comprobar su estado y volvé a cambiarla si hace falta.",
@@ -34619,10 +34652,6 @@
       "csharpBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en C# (.NET 10 y MSTest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`Shipping.ShippingCostCents`, en `src/Exercise/Shipping.cs`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `ArgumentOutOfRangeException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\ndotnet test visible/VisibleTests.csproj\n```\n\nUn fallo de compilación es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "javascriptBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en JavaScript (Node 22 y Vitest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`shippingCostCents`, en `src/shipping.js`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `RangeError`.\n\n## Qué se pide\n\nEl proyecto se ejecuta y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nnpm ci\nnpm test\n```\n\nUn error de sintaxis, o un `npm` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "typescriptRefactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **refactorización**.\n\n## Qué hace\n\n`priceCents`, en `src/ticket-pricer.ts`, calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `RangeError`.\n\n## Qué se pide\n\nRefactorizá `priceCents` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
-      "unavailableNotJava": "El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#; en corrección de errores, también para JavaScript: este desafío usa otro lenguaje o tipo.",
-      "unavailableBackendExcluded": "El desafío de ejemplo es el proyecto Java y la evaluación no selecciona al backend. Agregalo a selected_components en tests/composition-evaluation.json para cargarlo.",
-      "unavailableComposed": "El desafío de ejemplo no se ofrece sobre un proyecto compuesto (carpeta components/), porque lo dejaría con dos árboles incompatibles.",
-      "unavailablePending": "Esperá a que termine de prepararse la plantilla del repositorio: después vas a poder cargar el ejemplo.",
       "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
       "tooltipRefactoring": "Reemplaza los archivos por un ejemplo de refactorización: su código inicial funciona y la política de tests/refactoring.yml mide cuánto mejora",
       "confirmMessageBugFixing": "Se reemplazará el borrador actual por un ejemplo de corrección de errores, cuyo código inicial falla un test privado a propósito. No se guarda nada hasta que presiones Guardar.",
@@ -34718,7 +34747,117 @@
       "javaOnly": "Solo se corren los tests del proyecto Java: plantá el bug en Java. El frontend acompaña al desafío pero no se corrige.",
       "eitherProject": "Se corren los tests del proyecto Java y los del frontend: el bug puede estar en cualquiera de los dos. Alcanza con que un test privado falle en uno de ellos."
     },
-    "budgetInvalid": "El presupuesto de turnos del asistente tiene un valor inválido: corregilo en «Ejecución y límites»."
+    "budgetInvalid": "El presupuesto de turnos del asistente tiene un valor inválido: corregilo en «Ejecución y límites».",
+    "risk": {
+      "confirm": {
+        "message": "{{ rule }} Modificarlo puede romper la ejecución y la corrección y dejar el ejercicio inutilizable. ¿Querés continuar?",
+        "confirm": "Abrir igual",
+        "rules": {
+          "compositionJson": {
+            "title": "Configuración del stack",
+            "description": "Describe la configuración del stack del ejercicio y se genera automáticamente."
+          },
+          "evaluationJson": {
+            "title": "Configuración de la evaluación",
+            "description": "Describe qué se evalúa y dónde, y se genera automáticamente."
+          },
+          "gradingYml": {
+            "title": "Configuración de la corrección",
+            "description": "Describe cómo se ejecuta y se corrige el ejercicio, y se genera automáticamente."
+          },
+          "hiddenDotnetRestore": {
+            "title": "Configuración de los tests ocultos",
+            "description": "Describe cómo se preparan los tests ocultos para la corrección."
+          }
+        }
+      },
+      "banner": {
+        "critical": "Archivo crítico"
+      },
+      "move": {
+        "title": "Mover un archivo protegido",
+        "message": "{{ rule }} Si lo renombrás o lo movés, la plataforma puede dejar de encontrarlo. ¿Continuar?",
+        "confirm": "Continuar"
+      },
+      "level": {
+        "critical": "Archivo crítico: cambiarlo puede romper la corrección de todas las entregas",
+        "caution": "Archivo sensible: revisá el aviso antes de cambiarlo"
+      },
+      "rules": {
+        "compositionJson": "Describe los componentes (ids, carpetas, tecnología, stack); la plataforma lo congela al publicar y de ahí sale cómo se ejecuta y se corrige, así que cambiar id, root, stack_id o technology_id rompe la ejecución y la corrección.",
+        "tpiReserved": "Es una carpeta reservada de la plataforma; los archivos que se agreguen ahí se descartan al armar el template y no llegan al alumno.",
+        "evaluationJson": "Define qué componentes se califican, dónde está el código de cada uno (source_root) y sus tests ocultos; si se cambia, el Sandbox puede no encontrar el código del alumno y la corrección falla con INFRA_FAILED recién después de las entregas.",
+        "gradingYml": "Define el entorno, los límites y las suites de la corrección; un error acá hace que el Sandbox rechace o no califique las entregas.",
+        "hiddenTests": "Cada test oculto tiene que estar en la carpeta de su componente; si se mueve fuera, la suite queda sin componente (GRADING_SUITE_WITHOUT_COMPONENT) y no se puede publicar.",
+        "hiddenJavaTests": "Los tests ocultos de Java tienen que estar en el paquete ar.edu.utn.hidden; si cambia el paquete o la ruta, los selectores de grading.yml dejan de encontrarlos.",
+        "starterTest": "Es un test que siempre pasa y suma 1 punto por cualquier código; si es el único test del componente, ese componente se aprueba sin resolver nada.",
+        "hiddenDotnetRestore": "Son el par exacto que el Sandbox restaura en modo bloqueado; si se cambia uno sin el otro, la restauración falla y no se corrige nada.",
+        "gitignore": "Excluye node_modules/, target/, dist/, .angular/, bin/ y obj/; si se quitan esas entradas, se suben carpetas generadas, la validación da error y el repo puede pasar los límites de tamaño.",
+        "pom": "La corrección no usa Maven: compila solo con los jars de la imagen, Spring Boot 4.0.9 y Java 21, sin red. Revisá las líneas marcadas antes de cambiarlas.",
+        "applicationProperties": "Configura cómo arranca el backend en el Desktop y en la corrección; revisá las líneas marcadas.",
+        "schemaSql": "Define las tablas que crea la app al iniciar; si se cambia sin actualizar entidades y tests, la app no arranca o los tests ocultos fallan.",
+        "dataSql": "Carga los datos de ejemplo, que deben ser siempre los mismos; si se cambian, los tests ocultos que esperan esas filas fallan.",
+        "testApplicationProperties": "Al corregir pisa al de src/main/resources; si se agrega o se cambia, la configuración en la corrección es distinta a la del Desktop.",
+        "applicationClass": "Es la clase principal de Spring Boot que levantan los tests ocultos; si se renombra, se mueve de paquete o se quita @SpringBootApplication, los tests no pueden iniciar la app.",
+        "visibleTests": "La corrección compila todo el componente junto; si un test visible no compila, todo el componente queda en 0.",
+        "mavenWrapper": "No se usan (no hace falta el wrapper); si se agregan con rutas fuera del componente, fallan, porque el proyecto no corre en la raíz del repo.",
+        "ngPackageJson": "El Desktop instala y levanta el frontend desde este archivo; revisá las líneas marcadas.",
+        "ngPackageLock": "Es obligatorio y fija las versiones exactas que instala npm ci; si se borra o queda desincronizado con package.json, la instalación falla y el alumno no puede levantar el frontend.",
+        "ngAngularJson": "Configura cómo compila y se sirve el frontend en el Desktop; revisá las líneas marcadas.",
+        "ngTsconfig": "Define el modo strict, el target ES2022 y la resolución bundler; es obligatorio y, si se cambia, el código puede dejar de compilar en el Desktop.",
+        "ngTsconfigApp": "Define qué archivos compila la app (src/main.ts); es obligatorio y, si se cambia, Angular no encuentra el punto de entrada.",
+        "ngProxyConf": "Reenvía /api al backend usando process.env.TPI_API_TARGET, que inyecta el Desktop; si se pone localhost o una URL fija, el frontend no llega al backend dentro de la sesión.",
+        "ngEntryFiles": "Son archivos obligatorios del layout Angular; si se renombran o se mueven, el template no valida y el frontend no levanta.",
+        "jsPackage": "La corrección los ignora y usa sus propias librerías (vitest 5.0.3, jsdom 31, TypeScript 5.9.3); si se importa un paquete que no está ahí, los tests ocultos fallan.",
+        "jsTsconfig": "La corrección los ignora y compila con tsc --strict y flags fijos; si se relaja la configuración, el código compila en el Desktop pero falla al corregir.",
+        "jsBundlerConfig": "La corrección usa su propia configuración (jsdom con globals: true); si se personaliza, puede comportarse distinto en el Desktop y en la corrección.",
+        "dotnetGlobalJson": "Fija el SDK 10.0.401; si se cambia, el proyecto no compila con el SDK de la imagen.",
+        "dotnetPackagesLock": "La restauración es en modo bloqueado y sin red; si se cambia o queda desincronizado con el .csproj, la restauración falla.",
+        "dotnetNugetConfig": "Apunta al caché local de paquetes; si se agregan fuentes externas, fallan porque no hay red.",
+        "dotnetExerciseCsproj": "Su ruta es fija y los tests la referencian; si se mueve o se le agregan Target, Exec, Import o UsingTask, falla la validación o la compilación.",
+        "dotnetBuildProps": "Se ejecutarían en la compilación del alumno, así que agregarlos es un error de validación."
+      },
+      "lines": {
+        "compositionIdentity": "El id, el stack_id y el technology_id definen cómo se ejecuta y se corrige el componente; cambiarlos rompe la ejecución y la corrección.",
+        "compositionRoot": "La carpeta de cada componente tiene que coincidir con la carpeta real y con el source_root de la evaluación (components/<id> en el backend con stack, frontend en el front); si se mueve a mano, deja de coincidir con los tests y la corrección.",
+        "compositionTests": "Indica dónde están los tests visibles; si no coincide con la carpeta real, el alumno no puede ejecutar sus tests desde el Desktop.",
+        "evaluationSourceRoot": "Indica dónde está el código del componente que se califica; si no coincide con la carpeta real, el Sandbox no encuentra el código del alumno.",
+        "gradingProfile": "Define el entorno de corrección (java21-spring, java21-junit, node22-vitest, dotnet10-mstest); si se cambia, el Sandbox rechaza todas las entregas porque no coincide con el perfil que despacha la plataforma.",
+        "gradingSuiteToComponent": "Lo genera la plataforma y asigna cada suite a un componente; si se edita a mano, puede quedar una suite sin componente y la configuración de corrección se vuelve inválida.",
+        "gradingLimits": "Define el tiempo y la memoria de cada corrección; si se pasa del máximo del perfil (60 s en Spring), la entrega se rechaza o se corta por timeout.",
+        "gradingClasses": "Nombra las clases o archivos de test que se ejecutan; si se renombra o mueve un test sin actualizarlo, la suite no ejecuta nada y ese puntaje se pierde.",
+        "hiddenJavaPackage": "Los tests ocultos de Java tienen que estar en el paquete ar.edu.utn.hidden; si cambia el paquete, los selectores de grading.yml dejan de encontrarlos.",
+        "pomDependencies": "La corrección no usa Maven sino solo los jars ya incluidos en la imagen (web, data-jpa, actuator, h2, test, springdoc 3.2.0); si se agrega otra dependencia, compila en tu máquina pero en la corrección no compila y todos sacan 0.",
+        "pomParent": "La corrección usa siempre Spring Boot 4.0.9; si se cambia la versión, el código que use APIs distintas no compila al corregir.",
+        "pomJavaVersion": "El entorno es Java 21; si se cambia, las características de otra versión fallan en el Desktop o en la corrección.",
+        "pomBootPlugin": "El botón Ejecutar del Desktop lo usa para correr mvn spring-boot:run; si se quita, el alumno no puede levantar el backend.",
+        "pomExtraBuild": "Los plugins y repositorios extra no existen en la corrección, que no tiene red, y en el Desktop necesitan descargas; si se agregan, la ejecución puede fallar o tardar.",
+        "propsServerPort": "El Desktop y el frontend esperan el backend en el puerto 8080; si se cambia, el servidor no se detecta como iniciado y el frontend no lo encuentra.",
+        "propsServerAddress": "El backend tiene que escuchar en todas las interfaces; si se pone 127.0.0.1 o localhost, el frontend y la vista de la API no pueden llegar a él.",
+        "propsDatasource": "Configura H2 en memoria (jdbc:h2:mem:...;DB_CLOSE_DELAY=-1); si se cambia a otra base o se le saca DB_CLOSE_DELAY, la app no arranca o pierde los datos, porque la corrección no tiene red ni otra base.",
+        "propsSqlInit": "El esquema y los datos de ejemplo salen de schema.sql y data.sql, con ddl-auto=none; si se cambia, la base queda vacía o duplicada y los tests ocultos fallan.",
+        "propsSpringdoc": "Define las rutas de OpenAPI y Swagger UI que usa la vista de la API del Desktop; si se cambian, esa vista deja de funcionar.",
+        "propsManagement": "/actuator/health es la verificación de arranque del stack; si se desactiva o se mueve, el backend nunca se da por iniciado.",
+        "applicationClass": "Es la clase principal de Spring Boot que levantan los tests ocultos; si se renombra, se mueve de paquete o se quita @SpringBootApplication, los tests no pueden iniciar la app.",
+        "packageStart": "El Desktop ejecuta npm start, que tiene que ser ng serve --host 0.0.0.0 --proxy-config proxy.conf.js; sin --host 0.0.0.0 el servidor no se detecta y sin el proxy /api no llega al backend.",
+        "packageInstallScripts": "Los scripts de instalación están prohibidos por seguridad; si se agregan, la validación del template da error.",
+        "packageDependencies": "Las dependencias del alumno salen del lockfile del template; si se agregan o se cambian versiones, el alumno tiene que descargarlas, y en entornos sin red la ejecución falla.",
+        "packageAngularVersions": "El template usa Angular ^22 con TypeScript ~6.0 sobre Node 22; si se cambia de versión, puede quedar incompatible con Node 22 o con el builder configurado.",
+        "packageUnsupportedSources": "Las dependencias desde git, http, file: o una ruta no están soportadas; si se usan, la validación del template da error.",
+        "angularBuilder": "Usa @angular/build:application y @angular/build:dev-server; si se cambia el builder, el ng serve del Desktop puede dejar de funcionar.",
+        "angularServe": "Un puerto o host distinto hace que el Desktop no detecte el servidor, y si se quita el proxy se cortan las llamadas a la API.",
+        "angularEntryFiles": "Apuntan a src/main.ts, src/index.html y tsconfig.app.json; si se renombran esos archivos sin actualizar estas opciones, el frontend no compila.",
+        "proxyTarget": "Reenvía /api al backend usando process.env.TPI_API_TARGET, que inyecta el Desktop; si se pone localhost o una URL fija, el frontend no llega al backend dentro de la sesión.",
+        "globalJsonVersion": "Fija el SDK 10.0.401; si se cambia, el proyecto no compila con el SDK de la imagen.",
+        "nugetSources": "Apunta al caché local de paquetes; si se agregan fuentes externas, fallan porque no hay red.",
+        "csprojTargets": "Agregar Target, Exec, Import o UsingTask al .csproj hace que falle la validación o la compilación.",
+        "csprojPackages": "Los paquetes que no están en el caché de la imagen no se pueden restaurar sin red, así que agregarlos genera una advertencia y probablemente un fallo al corregir."
+      },
+      "tag": {
+        "critical": "Crítico",
+        "caution": "Sensible"
+      }
+    }
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -36475,7 +36614,6 @@
       "methodsSkippedMany": "Se omitieron {{ count }} métodos que ya están en otra prueba: un método solo puede estar en una.",
       "actionDuplicateMax": "Duplicar (máximo de 100 alcanzado)",
       "actionsMore": "Más acciones de {{ name }}",
-      "classFqnHint": "{{ name }} · componente {{ component }}",
       "scoringHintProportional": "Suma según las pruebas que pasan.",
       "scoringHintAllOrNothing": "Suma solo si pasan todos los métodos.",
       "classFieldLabel": "Clase de test"
@@ -37864,6 +38002,7 @@
         "summary": {
           "title": "Revisa los siguientes campos:"
         },
+        "savingInProgress": "Esperá a que termine de guardarse la edición actual.",
         "unsavedWarning": "Tenés cambios sin guardar en la edición actual. Guardá o cancelá antes de editar otro contenido.",
         "successPost": "Publicación actualizada correctamente.",
         "successAnswer": "Respuesta actualizada correctamente.",
@@ -37904,6 +38043,7 @@
         "submitting": "Publicando...",
         "cancel": "Cancelar",
         "success": "Comentario publicado.",
+        "editSuccess": "Comentario actualizado correctamente.",
         "errors": {
           "required": "Escribí un comentario antes de enviarlo.",
           "tooLong": "El comentario no puede superar los 1000 caracteres.",
@@ -42135,6 +42275,7 @@
       "optional": "es opcional y el alumno puede saltearlo",
       "boundary": "es un inicio o fin de unidad que arma el sistema",
       "recovery": "es un desafío de recuperación de vida y solo se ofrece sin vidas",
+      "recoveryOwner": "no se puede exigir desde un desafío de recuperación de vida: se ofrece apenas el alumno se queda sin vidas",
       "containment": "contiene a este elemento o está dentro de él",
       "cycle": "formaría un ciclo de prerrequisitos"
     },
@@ -44725,6 +44866,9 @@
       "modeAll": "Todos",
       "modeAny": "Alguno",
       "prerequisitesHint": "Seleccioná el desafío o unidad que desbloquea este nodo.",
+      "recoveryNoPrerequisites": "Un desafío de recuperación de vida no tiene prerrequisitos: se ofrece apenas el alumno se queda sin vidas.",
+      "recoveryRemovePrerequisites": "Un desafío de recuperación de vida no puede tener prerrequisitos: quitá los que todavía tiene para poder guardarlo.",
+      "recoveryDropsMinXp": "Al guardarlo como desafío de recuperación se quita el mínimo de {{ xp }} XP que exigía: una recuperación no tiene requisitos.",
       "examMode": "Modo examen",
       "examTimeMissing": "Un examen necesita tiempo por intento.",
       "examGoToRules": "Definilo en Reglas",

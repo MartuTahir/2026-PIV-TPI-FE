@@ -104,7 +104,7 @@ import {
   isRestricted,
 } from '../../data-access/challenge-audience.models';
 import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
-import { courseAiPermission } from '../../../utils/course-ai-permission';
+import { courseAiPermission, courseAiUnreadable } from '../../../utils/course-ai-permission';
 import { descriptionToPlain, htmlToPlain } from '../../../utils/challenge-html.util';
 import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
 import {
@@ -1098,6 +1098,24 @@ export class ComposeQuizPageComponent {
   readonly editorCourseLoading = computed(
     () => this.editor()?.type === 'OPEN_ANSWER' && this.editorCourseAi() === 'checking',
   );
+  /**
+   * Whether the course was read but it is not known if it has AI (the read failed, or came back
+   * without saying it). The form says so where the AI switch goes: added now, an open question is
+   * corrected by key terms only. It is never blocked; a question already in the bank keeps its
+   * saved value.
+   */
+  readonly editorCourseAiUnconfirmed = computed(() =>
+    courseAiUnreadable(this.editorCourseId(), {
+      loading: this.editorCourse.isLoading(),
+      error: this.editorCourse.error(),
+      value: this.editorCourse.hasValue() ? this.editorCourse.value() : undefined,
+    }),
+  );
+
+  /** Reads the course of the editor again, to know whether it has AI. */
+  retryEditorCourseAi(): void {
+    this.editorCourse.reload();
+  }
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */

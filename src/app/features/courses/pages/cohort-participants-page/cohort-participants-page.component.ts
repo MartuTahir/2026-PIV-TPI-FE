@@ -39,6 +39,7 @@ import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-heade
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, persistedPageSize } from '../../../../core/pagination';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -46,6 +47,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { COURSES_POLL_FAST_MS } from '../../data-access/courses-poll';
 import { CohortGroup } from '../../data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
@@ -453,6 +455,27 @@ export class CohortParticipantsPageComponent {
     // Bumped by the cohort layout (professors assigned from its modal) and by this page.
     () => this.contextFacade.participantsRefreshTrigger(),
   );
+
+  /**
+   * Other professors and students joining change the list while it is open: it is read again in
+   * the background, keeping the rows on screen. Skipped on the invitations tab and while a modal
+   * or a change is open, so a read never moves the row being acted on.
+   */
+  private readonly keepFresh = pollEvery(() => this.participantsResource.reload(), {
+    intervalMs: COURSES_POLL_FAST_MS,
+    isBusy: () =>
+      this.participantsResource.isLoading() ||
+      this.activeViewTab() !== 'participants' ||
+      this.statusModalParticipant() !== null ||
+      this.reactivateModalParticipant() !== null ||
+      this.pendingGroupRemoval() !== null ||
+      this.isSubmittingStatus() ||
+      this.isSubmittingReactivation() ||
+      this.isImportModalOpen() ||
+      this.isExportModalOpen() ||
+      this.isCodeModalOpen() ||
+      this.regenerateConfirmOpen(),
+  });
 
   /**
    * Participants of the page from the official participants endpoint, with optimistic local
