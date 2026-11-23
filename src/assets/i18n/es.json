@@ -19193,7 +19193,7 @@
           "hs": "hs",
           "timeError": "Completá la hora (0 a 23) y los minutos (0 a 59).",
           "ownKeyCap": "Tope diario con key propia",
-          "ownKeyCapHint": "Preguntas por día de un alumno que responde con su propia key. No usa créditos ni el límite de arriba. Máximo {{ max }}.",
+          "ownKeyCapHint": "Cuenta las preguntas por día de cada alumno que responde con su propia key. No gasta créditos del curso ni cuenta para el límite de arriba. Máximo {{ max }}.",
           "perDay": "por día"
         },
         "files": {
