@@ -561,11 +561,7 @@ describe('BackofficeShellComponent', () => {
     const backToHome = (host: HTMLElement): Element | null => host.querySelector('.back-to-home');
 
     it('does not render a duplicate back-to-home link on backoffice screens (the shell provides it)', async () => {
-      for (const url of [
-        '/admin/llm/models/tutor',
-        '/admin/llm/models',
-        '/admin/llm/golden-set/launch',
-      ]) {
+      for (const url of ['/admin/llm/models/tutor', '/admin/llm/models', '/admin/llm/golden-set/launch']) {
         const { host } = await renderAt(url, [allowing('all')]);
         expect(backToHome(host)).toBeNull();
       }
