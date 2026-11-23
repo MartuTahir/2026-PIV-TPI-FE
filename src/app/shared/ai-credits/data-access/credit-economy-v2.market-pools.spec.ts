@@ -246,7 +246,8 @@ describe('CreditEconomyV2Service Market pool commands (LF7)', () => {
 
   it('has a user text for every Market pool code in es, en and pt', () => {
     for (const dictionary of [es, en, pt]) {
-      const byCode = dictionary.errors.byCode as Record<string, string>;
+      // `byCode` also nests groups (e.g. `content`): only the flat pool codes are read here.
+      const byCode = dictionary.errors.byCode as unknown as Record<string, string>;
       for (const code of POOL_CODES) expect(byCode[code], code).toBeTruthy();
     }
   });

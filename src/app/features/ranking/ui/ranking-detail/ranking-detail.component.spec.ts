@@ -377,10 +377,12 @@ describe('RankingDetailComponent', () => {
     } satisfies StreakInput);
     ownFixture.detectChanges();
 
+    // Labelled, so it does not read as the same streak repeated next to the flame.
     expect(
-      (ownFixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')
-        ?.textContent,
-    ).toBe('9');
+      (ownFixture.nativeElement as HTMLElement)
+        .querySelector('app-streak .streak-max')
+        ?.textContent?.trim(),
+    ).toBe('máx. 9');
 
     // Own row whose best streak is zero: the flame shows but the counter is omitted.
     const zeroFixture = TestBed.createComponent(RankingDetailComponent);

@@ -5,6 +5,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../core/models/problem-details.model';
+import { Capability, PermissionsService } from '../../../core/services/permissions.service';
 import { User } from '../../auth/data-access/auth.models';
 
 import { CohortContextFacade, isCohortStudent } from './cohort-context.facade';
@@ -75,6 +76,10 @@ describe('CohortContextFacade', () => {
   let coursesService: CoursesServiceStub;
   let cohortFacade: CohortFacadeStub;
   let authStub: AuthServiceStub;
+  let grantedCapabilities: WritableSignal<ReadonlySet<Capability>>;
+  /** Grants a capability through a signal, so computed permissions read it again. */
+  const grant = (capability: Capability): void =>
+    grantedCapabilities.update(granted => new Set([...granted, capability]));
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-100',
@@ -91,6 +96,7 @@ describe('CohortContextFacade', () => {
     coursesService = new CoursesServiceStub();
     cohortFacade = new CohortFacadeStub();
     authStub = new AuthServiceStub();
+    grantedCapabilities = signal<ReadonlySet<Capability>>(new Set<Capability>());
 
     TestBed.configureTestingModule({
       providers: [
@@ -99,6 +105,12 @@ describe('CohortContextFacade', () => {
         { provide: CoursesService, useValue: coursesService },
         { provide: CohortFacade, useValue: cohortFacade },
         { provide: AuthService, useValue: authStub },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: Capability): boolean => grantedCapabilities().has(capability),
+          },
+        },
       ],
     });
 
@@ -263,7 +275,7 @@ describe('CohortContextFacade', () => {
     expect(es.t(facade.roleLabel())).toBe('Profesor');
   });
 
-  it('evaluates canWrite as false when user role is ADMIN', () => {
+  it('keeps ADMIN content read-only when no effective content permission is granted', () => {
     authStub.currentUser.set({
       id: 'admin-1',
       email: 'admin@utn.edu.ar',
@@ -281,6 +293,74 @@ describe('CohortContextFacade', () => {
 
     expect(facade.canWrite()).toBe(false);
     expect(facade.isReadOnly()).toBe(true);
+  });
+
+  it('allows an unassigned ADMIN to edit course content only with the content scope', () => {
+    authStub.currentUser.set({
+      id: 'admin-1',
+      email: 'admin@utn.edu.ar',
+      firstName: 'Admin',
+      lastName: 'User',
+      role: 'ADMIN' as unknown as 'student',
+    });
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    });
+
+    expect(facade.canWrite()).toBe(false);
+    grant('writeAnyCohortContent');
+    expect(facade.canWrite()).toBe(true);
+    expect(facade.canManageGroups()).toBe(false);
+  });
+
+  it('requires separate effective grants for section settings and repository actions', () => {
+    authStub.currentUser.set({
+      id: 'admin-1',
+      email: 'admin@utn.edu.ar',
+      firstName: 'Admin',
+      lastName: 'User',
+      role: 'ADMIN' as unknown as 'student',
+    });
+    facade.setCohort(mockCohort);
+
+    expect(facade.canWriteSectionSettings()).toBe(false);
+    expect(facade.canWriteContentRepository()).toBe(false);
+
+    grant('writeSectionSettings');
+    grant('writeContentRepository');
+
+    expect(facade.canWriteSectionSettings()).toBe(true);
+    expect(facade.canWriteContentRepository()).toBe(true);
+  });
+
+  it('keeps a read-only professor read-only although its pack holds the operation codes', () => {
+    authStub.currentUser.set({
+      id: 'prof-ro',
+      email: 'prof@utn.edu.ar',
+      firstName: 'Read',
+      lastName: 'Only',
+      role: 'PROFESSOR' as unknown as 'student',
+    });
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    });
+    grant('writeCourseAttendance');
+    grant('configureCohortParameters');
+    grant('writeSectionSettings');
+    grant('writeContentRepository');
+
+    expect(facade.canWriteAttendance()).toBe(false);
+    expect(facade.canConfigureCohort()).toBe(false);
+    expect(facade.canWriteSectionSettings()).toBe(false);
+    expect(facade.canWriteContentRepository()).toBe(false);
   });
 
   describe('canViewDashboard', () => {
@@ -327,7 +407,7 @@ describe('CohortContextFacade', () => {
       expect(facade.canViewDashboard()).toBe(true);
     });
 
-    it('canViewDashboard_admin_isTrueEvenThoughAdminCannotWrite', () => {
+    it('canViewDashboard_admin_isTrueWithoutCourseWriteScope', () => {
       // GIVEN
       authStub.currentUser.set({
         id: 'admin-1',

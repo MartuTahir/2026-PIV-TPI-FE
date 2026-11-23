@@ -37,10 +37,14 @@ describe('SectionEditPageComponent', () => {
   let fixture: ComponentFixture<SectionEditPageComponent>;
   let navigateByUrl: ReturnType<typeof vi.fn>;
   const syncSections = vi.fn();
+  const ensureOpen = vi.fn();
+  const open = vi.fn();
   const roadmaps = signal<unknown[]>([]);
 
   beforeEach(async () => {
     syncSections.mockReset();
+    ensureOpen.mockReset();
+    open.mockReset();
     roadmaps.set([]);
     await TestBed.configureTestingModule({
       imports: [SectionEditPageComponent],
@@ -49,15 +53,15 @@ describe('SectionEditPageComponent', () => {
         provideRouter([]),
         {
           provide: RoadmapStore,
-          useValue: { roadmapStatus: signal('ready'), ensureOpen: vi.fn(), syncSections },
+          useValue: { roadmapStatus: signal('ready'), ensureOpen, open, syncSections },
         },
         { provide: CohortContextFacade, useValue: { canWrite: signal(true) } },
         {
           provide: SectionsService,
           useValue: {
             // No section loaded: the page shows its not-found callout and mounts no editor.
-            getSectionById: () => resourceOf(undefined),
-            listCohortSections: () =>
+            getSectionById: (): unknown => resourceOf(undefined),
+            listCohortSections: (): unknown =>
               resourceOf({
                 content: [
                   section('root', null, 0),
@@ -71,11 +75,11 @@ describe('SectionEditPageComponent', () => {
         },
         {
           provide: CohortGroupsService,
-          useValue: { listGroups: () => resourceOf([{ id: 'g1' }, { id: 'g2' }]) },
+          useValue: { listGroups: (): unknown => resourceOf([{ id: 'g1' }, { id: 'g2' }]) },
         },
         {
           provide: CourseRoadmapsService,
-          useValue: { listResource: () => resourceOf(roadmaps()) },
+          useValue: { listResource: (): unknown => resourceOf(roadmaps()) },
         },
       ],
     }).compileComponents();
@@ -100,7 +104,29 @@ describe('SectionEditPageComponent', () => {
 
     fixture.componentInstance.onSaved();
 
-    expect(syncSections).toHaveBeenCalledWith(expect.objectContaining({ quiet: true }));
+    expect(syncSections).toHaveBeenCalledWith(
+      expect.objectContaining({ quiet: true, includeSecondary: true }),
+    );
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('opens the secondary roadmap when roadmapId is provided', () => {
+    fixture.componentRef.setInput('roadmapId', 'rm-2');
+    fixture.detectChanges();
+
+    expect(open).toHaveBeenCalledWith(COHORT_ID, 'rm-2');
+  });
+
+  it('resolves initialTab from the optional stepStart query parameter', () => {
+    expect(fixture.componentInstance.initialTab()).toBe('general');
+
+    fixture.componentRef.setInput('stepStart', 'rules');
+    expect(fixture.componentInstance.initialTab()).toBe('rules');
+
+    fixture.componentRef.setInput('stepStart', 'content');
+    expect(fixture.componentInstance.initialTab()).toBe('content');
+
+    fixture.componentRef.setInput('stepStart', 'unknown');
+    expect(fixture.componentInstance.initialTab()).toBe('general');
   });
 });

@@ -19,6 +19,8 @@ export interface NodeCountedAttempt {
   maxScore?: number | null;
   verdict: string | null;
   attemptsLeft: number | null;
+  /** ISO instant when hidden results become visible (`results_visible_at`); set only for `RESULTS_HIDDEN`. */
+  resultsVisibleAt?: string | null;
 }
 
 /** One correction finding; wire keys are converted to camelCase by the shared interceptor. */

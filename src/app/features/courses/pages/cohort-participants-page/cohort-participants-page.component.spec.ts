@@ -55,7 +55,7 @@ interface FakeCohortContextFacade {
     invitationCode?: string;
   };
   membership: Signal<unknown>;
-  canWrite: Signal<boolean>;
+  canManageParticipants: Signal<boolean>;
   isStudent: WritableSignal<boolean>;
   isRegeneratingCode: Signal<boolean>;
   regenerateCodeError: Signal<string>;
@@ -429,7 +429,7 @@ describe('CohortParticipantsPageComponent', () => {
         invitationCode: 'JOIN-2026',
       }),
       membership: signal(null),
-      canWrite: signal(true),
+      canManageParticipants: signal(true),
       isStudent: signal(false),
       isRegeneratingCode: signal(false),
       regenerateCodeError: signal(''),
@@ -541,7 +541,7 @@ describe('CohortParticipantsPageComponent', () => {
     });
 
     it('hides the code actions for a read-only member', () => {
-      (facadeStub.canWrite as WritableSignal<boolean>).set(false);
+      (facadeStub.canManageParticipants as WritableSignal<boolean>).set(false);
       fixture.detectChanges();
 
       const section = (fixture.nativeElement as HTMLElement).querySelector('.invitation-section');

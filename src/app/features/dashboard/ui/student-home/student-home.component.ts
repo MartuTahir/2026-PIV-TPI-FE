@@ -169,6 +169,7 @@ export class StudentHomeComponent {
   protected readonly atEnd = signal(true);
   private pendingScrollLeft: number | null = null;
   private pendingScrollUntil = 0;
+  private tourStartHandled = false;
   /** Time stamp of the last wheel tick that scrolled the page rather than the carousel. */
   private lastPageWheelAt = Number.NEGATIVE_INFINITY;
 
@@ -184,7 +185,9 @@ export class StudentHomeComponent {
       document.addEventListener('wheel', onPageWheel, { passive: true });
       this.destroyRef.onDestroy(() => document.removeEventListener('wheel', onPageWheel));
     });
-    afterNextRender(() => {
+    afterRenderEffect(() => {
+      if (this.tourStartHandled || this.statsLoading()) return;
+      this.tourStartHandled = true;
       const hasCourses = this.cohorts().length > 0;
       if (this.tour.startIfPending(hasCourses)) return;
       // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL. It is

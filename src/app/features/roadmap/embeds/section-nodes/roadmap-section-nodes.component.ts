@@ -1,4 +1,4 @@
-import { DOCUMENT, formatDate, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ApplicationRef,
@@ -74,12 +74,15 @@ import {
   type RuleGroup,
   type RuleNode,
   type Section,
+  type BoundaryText,
+  type NodeBoundary,
 } from '../../data-access/roadmap/roadmap.models';
 import {
   activitiesOf,
   isEditableActivity,
   prerequisiteModeOf,
   sectionPath,
+  unitBoundariesOf,
   withSubsections,
   BASE_DIFFICULTIES,
 } from '../../data-access/roadmap/roadmap.models';
@@ -110,6 +113,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { RecoveryDrawerComponent } from '../../ui/recovery-drawer/recovery-drawer.component';
+import { BoundaryNodeCardComponent } from '../../ui/boundary-node-card/boundary-node-card.component';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
   ContentIndexingNoticeComponent,
@@ -121,7 +125,7 @@ import {
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
-import { NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
+import { NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -132,16 +136,15 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import {
-  emptyAvailability,
-  emptyRequirement,
   resourceRowKey,
-  type ResourceKind,
   type WizardPanelRow,
 } from '../../ui/resource-wizard/resource-wizard.state';
 import {
-  availabilityOfWindow,
-  previousNodeIn,
-  requirementOfIds,
+  buildResourceEditTarget,
+  wizardAvailabilityText,
+  wizardNodeIconOf,
+  wizardPanelRowOf,
+  wizardRequirementText,
   type ResourceEditTarget,
 } from '../../ui/resource-wizard/resource-wizard.edit';
 import type { SectionResource } from './section-resource';
@@ -270,6 +273,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   selector: 'app-roadmap-section-nodes',
   standalone: true,
   imports: [
+    BoundaryNodeCardComponent,
     ContentIndexingNoticeComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
@@ -406,6 +410,113 @@ export class RoadmapSectionNodesComponent {
     if (this.roadmapOnly()) return unitId ? this.store.sectionById(unitId) : undefined;
     return this.store.unitOfCourseSection(this.sectionTitle(), this.courseSectionId());
   });
+
+  /**
+   * Start and end nodes of the unit (HU-64): the list shows them above and below its nodes, with
+   * their text or a guide on how to add nodes. A zone has none of its own.
+   */
+  protected readonly boundaries = computed(() => {
+    const unit = this.unit();
+    return unit ? unitBoundariesOf(unit) : {};
+  });
+  /**
+   * What the unit lacks of its start and end, if the teacher deleted them: the list then offers to
+   * restore it. A zone uses its unit's, so it never lacks them.
+   */
+  protected readonly missingBoundaries = computed<'start' | 'end' | 'both' | null>(() => {
+    const unit = this.unit();
+    if (!unit || unit.parentSectionId) return null;
+    const { start, end } = this.boundaries();
+    if (!start && !end) return 'both';
+    if (!start) return 'start';
+    return end ? null : 'end';
+  });
+  /** A restore of the start and end is in flight. */
+  protected readonly boundariesRestoring = signal(false);
+  /** The start or end being deleted. */
+  protected readonly boundaryRemoving = signal<NodeBoundary | null>(null);
+  /** The start or end whose text is being saved. */
+  protected readonly boundarySaving = signal<NodeBoundary | null>(null);
+  /** Why the last save of a start or end failed, by boundary; shown next to its form. */
+  protected readonly boundaryError = signal<Partial<Record<NodeBoundary, string>>>({});
+  /**
+   * Where the focus goes once the roadmap reloads after a delete or a restore: the control that was
+   * clicked goes away with it, so keyboard users land on the restore button or the restored card.
+   */
+  private readonly pendingBoundaryFocus = signal<'restore' | NodeBoundary | null>(null);
+  private readonly startCard = viewChild<BoundaryNodeCardComponent>('startCard');
+  private readonly endCard = viewChild<BoundaryNodeCardComponent>('endCard');
+
+  /** Deletes the start or end node; the list then offers to restore it. */
+  protected removeBoundary(boundary: NodeBoundary, node: Activity): void {
+    const unit = this.unit();
+    if (!unit || this.boundaryRemoving()) return;
+    this.boundaryRemoving.set(boundary);
+    this.store.removeActivity(
+      unit.id,
+      node.id,
+      () => {
+        this.boundaryRemoving.set(null);
+        this.pendingBoundaryFocus.set('restore');
+      },
+      () => this.boundaryRemoving.set(null),
+    );
+  }
+
+  /** Creates again whatever the unit lacks of its start and end. */
+  protected restoreBoundaries(): void {
+    const unit = this.unit();
+    if (!unit || this.boundariesRestoring()) return;
+    this.boundariesRestoring.set(true);
+    // With both missing, the start card is the first of the list.
+    const focusOn: NodeBoundary = this.missingBoundaries() === 'end' ? 'end' : 'start';
+    this.store.restoreBoundaries(
+      unit.id,
+      () => {
+        this.boundariesRestoring.set(false);
+        this.pendingBoundaryFocus.set(focusOn);
+      },
+      () => this.boundariesRestoring.set(false),
+    );
+  }
+
+  private focusBoundaryTarget(target: 'restore' | NodeBoundary): void {
+    if (target === 'restore') {
+      this.host.nativeElement.querySelector<HTMLElement>('.boundary-restore button')?.focus();
+      return;
+    }
+    (target === 'start' ? this.startCard() : this.endCard())?.focusEdit();
+  }
+
+  /** Saves the name and text of the start or end node; the card closes its form once saved. */
+  protected saveBoundary(
+    boundary: NodeBoundary,
+    node: Activity,
+    text: BoundaryText,
+    card: BoundaryNodeCardComponent,
+  ): void {
+    const unit = this.unit();
+    if (!unit || this.boundarySaving()) return;
+    this.boundarySaving.set(boundary);
+    this.boundaryError.update(errors => ({ ...errors, [boundary]: '' }));
+    this.store.editBoundaryText(
+      unit.id,
+      node.id,
+      text,
+      () => {
+        this.boundarySaving.set(null);
+        card.close();
+      },
+      err => {
+        this.boundarySaving.set(null);
+        this.boundaryError.update(errors => ({
+          ...errors,
+          [boundary]: this.store.failureMessage(err, this.i18n.t('roadmapStore.nodeSaveFailed')),
+        }));
+      },
+      { inlineError: true },
+    );
+  }
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
@@ -576,13 +687,22 @@ export class RoadmapSectionNodesComponent {
 
   /** The rows of the unit as the wizard's panel «Así queda» shows them. */
   readonly wizardPanelRows = computed<WizardPanelRow[]>(() =>
-    this.rows().map(row => ({
-      id: this.rowKey(row),
-      title: this.titleOf(row),
-      icon: this.iconOf(row),
-      availability: this.availabilityText(row),
-      requirement: this.requirementText(row),
-    })),
+    this.rows().map(row =>
+      wizardPanelRowOf({
+        id: this.rowKey(row),
+        title: this.titleOf(row),
+        icon: this.iconOf(row),
+        availableFrom: row.kind === 'node' ? row.node.availableFrom : undefined,
+        availableUntil: row.kind === 'node' ? row.node.availableUntil : undefined,
+        prerequisiteNames:
+          row.kind !== 'node'
+            ? []
+            : row.node.rule
+              ? null
+              : (this.prerequisiteChips().get(row.node.id)?.chips ?? []).map(chip => chip.name),
+        i18n: this.i18n,
+      }),
+    ),
   );
 
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
@@ -616,6 +736,15 @@ export class RoadmapSectionNodesComponent {
   private dialogOutlet: DomPortalOutlet | null = null;
 
   constructor() {
+    // The focus waits until the reloaded roadmap shows the restore button or the restored card.
+    effect(() => {
+      const target = this.pendingBoundaryFocus();
+      if (!target) return;
+      const shown = target === 'restore' ? !!this.missingBoundaries() : !!this.boundaries()[target];
+      if (!shown) return;
+      untracked(() => this.pendingBoundaryFocus.set(null));
+      afterNextRender(() => this.focusBoundaryTarget(target), { injector: this.injector });
+    });
     effect(() => {
       const open = this.dialogOpen();
       untracked(() => this.attachDialogs(open));
@@ -746,10 +875,8 @@ export class RoadmapSectionNodesComponent {
   }
 
   iconOf(row: NodeRow): GenericIconName {
-    if (row.resource) return row.resource.icon;
-    if (row.kind !== 'node') return 'book';
-    // The recovery node gives lives back: the heart is the cue the student's map list uses.
-    return row.node.livesPolicy === 'RECOVERY' ? 'heart' : NODE_TYPE_LIST_ICON[row.node.type];
+    if (row.kind === 'node') return wizardNodeIconOf(row.node, row.resource?.icon);
+    return row.resource.icon;
   }
 
   /** Whether the row opens only in a window of dates; a row without node is always open. */
@@ -762,16 +889,7 @@ export class RoadmapSectionNodesComponent {
   availabilityText(row: NodeRow): string {
     const from = row.kind === 'node' ? row.node.availableFrom : undefined;
     const until = row.kind === 'node' ? row.node.availableUntil : undefined;
-    if (from && until) {
-      return this.i18n.t('roadmapNodes.availability.range', {
-        from: this.dateText(from),
-        to: this.dateText(until),
-      });
-    }
-    if (from) return this.i18n.t('roadmapNodes.availability.from', { date: this.dateText(from) });
-    if (until)
-      return this.i18n.t('roadmapNodes.availability.until', { date: this.dateText(until) });
-    return this.i18n.t('roadmapNodes.availability.always');
+    return wizardAvailabilityText(this.i18n, from, until);
   }
 
   /**
@@ -779,23 +897,18 @@ export class RoadmapSectionNodesComponent {
    * «Después de N recursos». Null when the requirement is a rule: the badges below tell those.
    */
   requirementText(row: NodeRow): string | null {
-    if (row.kind !== 'node') return this.i18n.t('roadmapNodes.requirement.none');
+    if (row.kind !== 'node') return wizardRequirementText(this.i18n, []);
     if (row.node.rule) return null;
     const chips = this.prerequisiteChips().get(row.node.id)?.chips ?? [];
-    if (chips.length === 0) return this.i18n.t('roadmapNodes.requirement.none');
-    return this.requirementWords(chips.map(chip => chip.name));
+    return wizardRequirementText(
+      this.i18n,
+      chips.map(chip => chip.name),
+    );
   }
 
   /** «Después de «X»» for one resource, «Después de N recursos» for several, as in the boceto. */
   requirementWords(names: readonly string[]): string {
-    if (names.length === 1) {
-      return this.i18n.t('roadmapNodes.requirement.after', { name: names[0] });
-    }
-    return this.i18n.t('roadmapNodes.requirement.afterMany', { count: names.length });
-  }
-
-  private dateText(value: string): string {
-    return formatDate(value, 'dd/MM/yyyy', this.i18n.locale());
+    return wizardRequirementText(this.i18n, names) ?? '';
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */
@@ -1630,25 +1743,22 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!resource || !unit) return;
     const node = row.kind === 'node' ? row.node : null;
-    const previous = node ? previousNodeIn(unit.activities, node.id, canBePrerequisite) : undefined;
-    this.goToResourceWizard(unit, {
-      rowKey: this.rowKey(row),
-      contentId: resource.id,
-      kind: wizardKindOf(resource),
-      title: resource.title,
-      // The description and the text are read from Courses when the wizard opens.
-      description: '',
-      url: resource.url ?? '',
-      textFormat: resource.richContentFormat ?? 'markdown',
-      node,
-      availability: node
-        ? availabilityOfWindow(node.availableFrom, node.availableUntil)
-        : emptyAvailability(),
-      requirement: node
-        ? requirementOfIds(this.savedPrerequisitesOf(node.id), previous?.id)
-        : emptyRequirement(),
-      indexingNotice: teacherNoticeOf(resource.indexing, resource),
-    });
+    this.goToResourceWizard(
+      unit,
+      buildResourceEditTarget({
+        rowKey: this.rowKey(row),
+        contentId: resource.id,
+        title: resource.title,
+        kind: resource.kind,
+        url: resource.url,
+        richContentFormat: resource.richContentFormat,
+        indexing: resource.indexing,
+        node,
+        unitActivities: unit.activities,
+        prerequisiteIds: node ? this.savedPrerequisitesOf(node.id) : [],
+        canPrecede: canBePrerequisite,
+      }),
+    );
   }
 
   /**
@@ -2299,13 +2409,6 @@ export class RoadmapSectionNodesComponent {
 }
 
 /** Whether a node is the reading node of a resource: by its content id, or a link by its URL. */
-/** The kind the resource wizard edits a resource of the list as: a text, a link, a video or a file. */
-function wizardKindOf(resource: SectionResource): ResourceKind {
-  if (resource.richContentFormat) return 'text';
-  if (resource.kind === 'LINK') return 'link';
-  return resource.kind === 'VIDEO' ? 'video' : 'file';
-}
-
 export function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
   // A node linked to a Courses content reads that one and no other, whatever the kind of resource

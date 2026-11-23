@@ -196,7 +196,10 @@ export class ShopCardComponent {
   protected readonly blockedLabel = computed(() => {
     this.i18n.lang();
     const key = this.blockedReason();
-    return key ? this.i18n.t(`marketplace.shop.${key}`) : '';
+    if (!key) return '';
+    // An AI credits package sold out reads like its stock line, «Agotado», not «Agotada».
+    const soldOutAi = key === 'soldOut' && this.shop().view.kind === 'ai-token';
+    return this.i18n.t(soldOutAi ? 'marketplace.shop.aiCreditsSoldOut' : `marketplace.shop.${key}`);
   });
   protected readonly blocked = computed(() => this.blockedReason() !== null);
 

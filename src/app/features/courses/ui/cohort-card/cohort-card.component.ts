@@ -60,6 +60,11 @@ export class CohortCardComponent {
   readonly opensAdventure = input(false);
   /** Whether the person may create courses, so the card offers to clone this one. */
   readonly canClone = input(false);
+  /**
+   * Whether the person may clone courses it is not assigned to (an ADMIN with a cohort scope).
+   * Courses clones a course only for someone who can write it.
+   */
+  readonly canCloneAnyCohort = input(false);
 
   readonly viewCohort = output<CourseCohortItem>();
   readonly manageCohort = output<CourseCohortItem>();
@@ -94,6 +99,11 @@ export class CohortCardComponent {
   });
 
   readonly canMutate = this.isWriteRole;
+
+  /** Clone needs both the course creation permission and write access to this course. */
+  readonly showClone = computed<boolean>(
+    () => this.canClone() && (this.canMutate() || this.canCloneAnyCohort()),
+  );
 
   onCardEnter(event: Event): void {
     if (event.target === event.currentTarget) {
@@ -130,7 +140,7 @@ export class CohortCardComponent {
 
   onCloneCohort(event?: Event): void {
     event?.stopPropagation();
-    if (this.canMutate()) {
+    if (this.showClone()) {
       this.cloneCohort.emit(this.cohort());
     }
   }

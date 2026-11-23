@@ -73,7 +73,7 @@ import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.compo
         [ariaLabel]="buyLabel()"
         (click)="onBuy()"
       >
-        {{ (blocked() ? 'marketplace.shop.' + blocked() : 'marketplace.shop.buy') | t }}
+        {{ blockedKey() | t }}
       </generic-button>
     </ng-template>
 
@@ -301,6 +301,14 @@ export class ShopOfferCardComponent {
     if (this.maxLivesReached()) return 'maxLivesBlocked';
     if (this.livesRoom() !== null) return 'livesExceedBlocked';
     return this.unavailable() ? 'notAvailable' : null;
+  });
+  /** Label of the button; an AI credits package sold out reads like its stock line, «Agotado». */
+  protected readonly blockedKey = computed(() => {
+    const reason = this.blocked();
+    if (!reason) return 'marketplace.shop.buy';
+    return reason === 'soldOut' && this.offer().kind === 'ai-token'
+      ? 'marketplace.shop.aiCreditsSoldOut'
+      : `marketplace.shop.${reason}`;
   });
   /** Coins missing only count while the offer could be bought. */
   protected readonly missing = computed(() => (this.blocked() ? 0 : this.lack()));

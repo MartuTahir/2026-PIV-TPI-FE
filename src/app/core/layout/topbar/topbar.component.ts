@@ -264,13 +264,6 @@ export class TopbarComponent {
       : this.scopePath('/profile'),
   );
 
-  /** Platform accounts have no organization prefix; their terms live beneath `/platform`. */
-  protected readonly termsPath = computed(() =>
-    this.isPlatform() || this.tokenStore.organizationId() === null
-      ? '/platform/terms'
-      : this.scopePath('/terms'),
-  );
-
   protected openCharacterModal(): void {
     this.closeMenu();
     this.characterModalOpen.set(true);
