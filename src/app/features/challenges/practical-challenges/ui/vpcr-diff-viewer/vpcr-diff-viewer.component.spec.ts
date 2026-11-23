@@ -101,7 +101,7 @@ describe('VpcrDiffViewerComponent', () => {
     const picked = vi.fn();
     component.linePicked.subscribe(picked);
 
-    call('onLineClick', 'src/Main.java', file.hunks[0].lines[0]);
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[0]);
 
     expect(picked).toHaveBeenCalledWith({
       filePath: 'src/Main.java',
@@ -118,7 +118,7 @@ describe('VpcrDiffViewerComponent', () => {
     component.lineToggled.subscribe(toggled);
     component.linePicked.subscribe(picked);
 
-    call('onLineClick', 'src/Main.java', file.hunks[0].lines[1]);
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
     expect(toggled).toHaveBeenCalledWith({
       filePath: 'src/Main.java',
@@ -155,9 +155,25 @@ describe('VpcrDiffViewerComponent', () => {
     call('beginDrag', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
     call('onDragMove', mouseEvent(0, 30));
     call('onDragEnd');
-    call('onLineClick', 'src/Main.java', file.hunks[0].lines[1]);
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
     expect(toggled).not.toHaveBeenCalled();
+  });
+
+  it('still toggles on the keyboard right after a drag, which no pointer click ends', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const toggled = vi.fn();
+    component.lineToggled.subscribe(toggled);
+
+    // The drag ends over another row, so no click reaches the pressed line: the flag it leaves
+    // behind must not swallow the next activation, which comes from the keyboard (detail 0).
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    call('beginDrag', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(0, 30));
+    call('onDragEnd');
+    call('onLineClick', mouseEvent(0, 0, undefined, 0), 'src/Main.java', file.hunks[0].lines[1]);
+
+    expect(toggled).toHaveBeenCalledTimes(1);
   });
 
   it('stays a click while the pointer barely moves', () => {
@@ -171,7 +187,7 @@ describe('VpcrDiffViewerComponent', () => {
     call('beginDrag', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
     call('onDragMove', mouseEvent(1, 1));
     call('onDragEnd');
-    call('onLineClick', 'src/Main.java', file.hunks[0].lines[1]);
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
     expect(ranges).not.toHaveBeenCalled();
     expect(toggled).toHaveBeenCalledTimes(1);
@@ -186,11 +202,20 @@ function rowAt(filePath: string, newLine: number): HTMLElement {
   return row;
 }
 
-/** The mouse event shape beginDrag and onDragMove read. */
-function mouseEvent(clientX: number, clientY: number, currentTarget?: HTMLElement): MouseEvent {
+/**
+ * The mouse event shape beginDrag, onDragMove and onLineClick read. `detail` is 1 for a pointer
+ * click and 0 for the click a keyboard activation produces.
+ */
+function mouseEvent(
+  clientX: number,
+  clientY: number,
+  currentTarget?: HTMLElement,
+  detail = 1,
+): MouseEvent {
   return {
     clientX,
     clientY,
+    detail,
     currentTarget: currentTarget ?? document.createElement('button'),
     preventDefault: () => undefined,
   } as unknown as MouseEvent;

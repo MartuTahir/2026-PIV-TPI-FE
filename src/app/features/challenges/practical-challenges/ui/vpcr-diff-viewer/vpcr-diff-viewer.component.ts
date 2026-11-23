@@ -91,7 +91,7 @@ const DRAG_THRESHOLD_PX = 4;
                   [disabled]="!interactive() || !isLinePickable(line)"
                   (focus)="rememberLine(file.path, hunkIndex, lineIndex)"
                   (mousedown)="beginDrag($event, file.path, line)"
-                  (click)="onLineClick(file.path, line)"
+                  (click)="onLineClick($event, file.path, line)"
                 >
                   @if (toggleMode()) {
                     <!-- The +/− says what a click does here; the row's aria-pressed carries it. -->
@@ -346,8 +346,9 @@ export class VpcrDiffViewerComponent {
             : event.key === 'ArrowDown'
               ? Math.min(current + 1, buttons.length - 1)
               : Math.max(current - 1, 0);
-    if (target === current) return;
+    // The keys belong to the list even at its ends: the page must not scroll instead.
     event.preventDefault();
+    if (target === current) return;
     buttons[target].focus();
   }
 
@@ -452,12 +453,13 @@ export class VpcrDiffViewerComponent {
   }
 
   /** A click toggles its line in `toggleMode`; the plain review keeps picking. */
-  protected onLineClick(filePath: string, line: VpcrDiffLine): void {
-    if (this.clickAfterDrag) {
-      this.clickAfterDrag = false;
-      this.dragMoved = false;
-      return;
-    }
+  protected onLineClick(event: MouseEvent, filePath: string, line: VpcrDiffLine): void {
+    // Only a pointer click can be the tail of a drag: a keyboard activation (detail 0) never is,
+    // and swallowing it would leave the first Enter after a drag doing nothing.
+    const endsDrag = this.clickAfterDrag && event.detail > 0;
+    this.clickAfterDrag = false;
+    this.dragMoved = false;
+    if (endsDrag) return;
     if (this.toggleMode()) {
       this.lineToggled.emit({
         filePath,
