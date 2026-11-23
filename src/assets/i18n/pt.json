@@ -21680,6 +21680,7 @@
       "withChallenge": {
         "gradeCorrection": "Correção de nota - {{ challenge }}",
         "CHALLENGE_CREDIT": "Desafio resolvido - {{ challenge }}",
+        "CHALLENGE_BONUS_CREDIT": "Bônus do desafio - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
         "xp": {
@@ -21696,6 +21697,7 @@
         "otherLives": "Outro movimento de vidas",
         "coins": {
           "CHALLENGE_CREDIT": "Desafio resolvido",
+          "CHALLENGE_BONUS_CREDIT": "Bônus do desafio",
           "DIRECT_PURCHASE_DEBIT": "Compra na loja",
           "AUCTION_WIN_DEBIT": "Leilão ganho na loja",
           "AUCTION_LOSING_BID_DEBIT": "Lance perdedor cobrado em um leilão",
