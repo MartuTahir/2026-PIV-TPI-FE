@@ -278,15 +278,17 @@ const readNumberToken = (
   if (digitCount === 0) return null;
 
   if (index < source.length && (source[index] === 'e' || source[index] === 'E')) {
-    index++;
-    if (index < source.length && (source[index] === '+' || source[index] === '-')) {
-      index++;
+    let expIndex = index + 1;
+    if (expIndex < source.length && (source[expIndex] === '+' || source[expIndex] === '-')) {
+      expIndex++;
     }
-    const expDigitsStart = index;
-    while (index < source.length && isDigit(source[index])) {
-      index++;
+    const expDigitsStart = expIndex;
+    while (expIndex < source.length && isDigit(source[expIndex])) {
+      expIndex++;
     }
-    if (index === expDigitsStart) return null;
+    if (expIndex > expDigitsStart) {
+      index = expIndex;
+    }
   }
 
   const value = Number(source.slice(start, index));
@@ -338,23 +340,53 @@ class RecursiveDescentParser {
     }
   }
 
+  private canStartImplicitFactor(token: Token): boolean {
+    return token.kind === 'number' || token.kind === 'identifier' || token.kind === 'lparen';
+  }
+
   private parseTerm(): FormulaAstNode | null {
-    let left = this.parseUnary();
+    let left = this.parsePower();
     if (!left) return null;
 
     while (true) {
       const token = this.current();
       if (
-        token.kind !== 'operator' ||
-        (token.value !== '*' && token.value !== '/' && token.value !== '%')
+        token.kind === 'operator' &&
+        (token.value === '*' || token.value === '/' || token.value === '%')
       ) {
-        return left;
+        this.advance();
+        const right = this.parsePower();
+        if (!right) return null;
+        left = { kind: 'binary', operator: token.value, left, right };
+        continue;
       }
-      this.advance();
-      const right = this.parseUnary();
-      if (!right) return null;
-      left = { kind: 'binary', operator: token.value, left, right };
+
+      // exp4j enables implicit multiplication by default (e.g. `2x`, `3(x+1)`, `2pi`, `(x+1)(x-1)`).
+      if (this.canStartImplicitFactor(token)) {
+        const right = this.parsePower();
+        if (!right) return null;
+        left = { kind: 'binary', operator: '*', left, right };
+        continue;
+      }
+
+      return left;
     }
+  }
+
+  private parsePower(): FormulaAstNode | null {
+    // In exp4j, unary `+`/`-` binds tighter than `^` (`-2^2` === `(-2)^2` === `4`).
+    const base = this.parseUnary();
+    if (!base) return null;
+
+    const token = this.current();
+    if (token.kind === 'operator' && token.value === '^') {
+      this.advance();
+      // Right-associative and allows unary exponent (e.g. `2^-3`, `2^3^2`), matching exp4j precedence.
+      const exponent = this.parsePower();
+      if (!exponent) return null;
+      return { kind: 'binary', operator: '^', left: base, right: exponent };
+    }
+    return base;
   }
 
   private parseUnary(): FormulaAstNode | null {
@@ -364,22 +396,7 @@ class RecursiveDescentParser {
       const operand = this.parseUnary();
       return operand ? { kind: 'unary', operator: token.value, operand } : null;
     }
-    return this.parsePower();
-  }
-
-  private parsePower(): FormulaAstNode | null {
-    const base = this.parsePrimary();
-    if (!base) return null;
-
-    const token = this.current();
-    if (token.kind === 'operator' && token.value === '^') {
-      this.advance();
-      // Right-associative and allows unary exponent (e.g. `2^-3`, `2^3^2`), matching exp4j precedence.
-      const exponent = this.parseUnary();
-      if (!exponent) return null;
-      return { kind: 'binary', operator: '^', left: base, right: exponent };
-    }
-    return base;
+    return this.parsePrimary();
   }
 
   private parsePrimary(): FormulaAstNode | null {
@@ -411,12 +428,11 @@ class RecursiveDescentParser {
     const ident = this.advance();
     if (ident.kind !== 'identifier') return null;
 
-    if (this.current().kind === 'lparen') {
-      return this.parseFunctionCall(ident.value);
-    }
-
     if (FORMULA_FUNCTIONS_MAP.has(ident.value)) {
-      return null;
+      if (this.current().kind !== 'lparen') {
+        return null;
+      }
+      return this.parseFunctionCall(ident.value);
     }
 
     if (FORMULA_CONSTANTS_MAP.has(ident.value)) {

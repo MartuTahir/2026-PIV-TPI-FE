@@ -47,7 +47,10 @@ describe('calculated-formula.util', () => {
         ['(2 + 3) * 4', {}, 20],
         ['2 * 3 ^ 2', {}, 18],
         ['2 ^ 3 ^ 2', {}, 512],
-        ['-3 ^ 2', {}, -9],
+        ['-2 ^ 2', {}, 4],
+        ['-3 ^ 2', {}, 9],
+        ['-x ^ 2', { x: 3 }, 9],
+        ['-(3 ^ 2)', {}, -9],
         ['(-3) ^ 2', {}, 9],
         ['2 ^ -3', {}, 0.125],
         ['--5', {}, 5],
@@ -111,9 +114,45 @@ describe('calculated-formula.util', () => {
       }
     });
 
+    it('supports exp4j implicit multiplication and distinguishes scientific notation from Euler e', () => {
+      const cases: readonly [string, Record<string, number>, number][] = [
+        ['2x', { x: 5 }, 10],
+        ['3(x+1)', { x: 4 }, 15],
+        ['2pi', {}, 2 * Math.PI],
+        ['2π', {}, 2 * Math.PI],
+        ['2e', {}, 2 * Math.E],
+        ['2e + 1', {}, 2 * Math.E + 1],
+        ['2e - 1', {}, 2 * Math.E - 1],
+        ['2e3', {}, 2000],
+        ['1.5e-2', {}, 0.015],
+        ['(x+1)(x-1)', { x: 5 }, 24],
+        ['(x+1)y', { x: 3, y: 2 }, 8],
+        ['(x+1)2', { x: 3 }, 8],
+        ['2sin(x)', { x: Math.PI / 6 }, 1],
+        ['x(y+1)', { x: 3, y: 4 }, 15],
+        ['pi(x+1)', { x: 2 }, 3 * Math.PI],
+        ['2x^2', { x: 3 }, 18],
+        ['-2x^2', { x: 3 }, -18],
+      ];
+
+      for (const [formula, values, expected] of cases) {
+        const parsed = parseCalculatedFormula(formula);
+        expect(parsed.ok, formula).toBe(true);
+        if (parsed.ok) {
+          expect(evaluateFormulaAst(parsed.ast, values), formula).toBeCloseTo(expected, 10);
+        }
+      }
+    });
+
     it('does not confuse prototype keys like toString or constructor with built-in functions', () => {
       const callParsed = parseCalculatedFormula('toString(x)');
-      expect(callParsed).toEqual({ ok: false, error: 'syntax' });
+      expect(callParsed.ok).toBe(true);
+      if (callParsed.ok) {
+        expect(callParsed.ast.kind).toBe('binary');
+        expect(callParsed.usedVariables).toEqual(['toString', 'x']);
+        expect(evaluateFormulaAst(callParsed.ast, { x: 2 })).toBeNaN();
+      }
+      expect(validateCalculatedFormula('toString(x)', [varX()], false)).toBe('undeclaredVariable');
 
       const varParsed = parseCalculatedFormula('constructor + 1');
       expect(varParsed.ok).toBe(true);
@@ -160,6 +199,7 @@ describe('calculated-formula.util', () => {
     it('rejects malformed expressions as "syntax", including QA case "pasos -"', () => {
       const invalidFormulas = [
         'pasos -',
+        '2 *',
         '+',
         '* pasos',
         'pasos + * 2',
@@ -167,20 +207,14 @@ describe('calculated-formula.util', () => {
         '()',
         '(pasos + 1',
         'pasos + 1)',
-        '2pasos',
-        '2(pasos + 1)',
-        '(pasos + 1)(pasos - 1)',
-        'pasos 2',
         '1..2 * pasos',
         '1.2.3 * pasos',
         '. + pasos',
-        '1e + pasos',
-        '1e+ + pasos',
+        '1e+',
         '1,5 * pasos',
         '1, 2',
-        'foo(pasos)',
-        'pasos(2)',
-        'pi(2)',
+        'foo()',
+        'foo(pasos, 2)',
         'sin + pasos',
         'sin()',
         'sin(pasos, 2)',
@@ -191,7 +225,6 @@ describe('calculated-formula.util', () => {
         'pasos = 1',
         'pasos!',
         'pasos & 1',
-        'π1 + pasos',
       ];
 
       for (const formula of invalidFormulas) {
@@ -206,11 +239,13 @@ describe('calculated-formula.util', () => {
     it('enforces case-sensitive declared variables and rejects undeclared or unused names', () => {
       expect(validateCalculatedFormula('X + 1', [varX()], false)).toBe('undeclaredVariable');
       expect(validateCalculatedFormula('PI * x', [varX()], false)).toBe('undeclaredVariable');
+      expect(validateCalculatedFormula('foo(x)', [varX()], false)).toBe('undeclaredVariable');
       expect(validateCalculatedFormula('b * 2', [varInt('b'), varInt('h')], false)).toBe(
         'unusedVariable',
       );
       expect(validateCalculatedFormula('2 * pi', [varX()], false)).toBe('unusedVariable');
       expect(validateCalculatedFormula('b * h + pi', [varInt('b'), varInt('h')], false)).toBeNull();
+      expect(validateCalculatedFormula('x(x + 1)', [varX()], false)).toBeNull();
     });
 
     it('validates variable name rules against reserved functions and constants', () => {
@@ -302,6 +337,8 @@ describe('calculated-formula.util', () => {
     it('accepts linear formulas matching section 6 examples and edge cases', () => {
       const linearFormulas = [
         '2 * x + 1',
+        '2x + 1',
+        '3(x + 1)',
         'x / 2',
         '2*(x+1)',
         'x/4 - 3',
@@ -335,6 +372,7 @@ describe('calculated-formula.util', () => {
       const nonLinearOnOneToTen = [
         'x * x',
         'x ^ 2',
+        '-x ^ 2',
         '1 / x',
         'sqrt(x)',
         'sin(x)',

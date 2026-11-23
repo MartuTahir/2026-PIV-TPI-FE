@@ -3554,7 +3554,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     fillTheoretical();
     let fails = true;
     const composer = fakeComposer(null, () =>
-      fails ? page.onContentFailed('unavailable') : page.onContentSaved(),
+      fails ? page.onContentFailed('unavailable') : page.onContentSaved(CREATED.id),
     );
     reachReview();
 
@@ -7463,6 +7463,7 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
 
       // Also verify clearing the date on the closing field in edit mode clears its time.
       page.availableUntil.set('2026-12-02T23:38');
+      page.hasWindow.set(true);
       fixture.detectChanges();
       clearDateInput(closesDe);
       expect(page.availableUntil()).toBe('');
@@ -7607,6 +7608,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     TestBed.inject(UiToastService).clear();
     TestBed.inject(HttpTestingController)
       .match(() => true)
@@ -7615,16 +7617,24 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
   });
 
   function mountFreshReload(): ChallengeNodeCreatePageComponent {
-    const reloaded = TestBed.createComponent(ChallengeNodeCreatePageComponent);
-    reloaded.componentRef.setInput('cohortId', COHORT_ID);
-    reloaded.componentRef.setInput('sectionId', SECTION_ID);
-    reloaded.componentRef.setInput('nodeUnitId', UNIT_ID);
-    reloaded.componentRef.setInput('returnUrl', RETURN_URL);
-    reloaded.detectChanges();
-    return reloaded.componentInstance;
+    const getEntriesSpy = vi
+      .spyOn(performance, 'getEntriesByType')
+      .mockReturnValue([{ type: 'reload' } as PerformanceNavigationTiming]);
+    try {
+      const reloaded = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+      reloaded.componentRef.setInput('cohortId', COHORT_ID);
+      reloaded.componentRef.setInput('sectionId', SECTION_ID);
+      reloaded.componentRef.setInput('nodeUnitId', UNIT_ID);
+      reloaded.componentRef.setInput('returnUrl', RETURN_URL);
+      reloaded.detectChanges();
+      return reloaded.componentInstance;
+    } finally {
+      getEntriesSpy.mockRestore();
+    }
   }
 
   it('auto-saves steps 1 to 3 in sessionStorage without leaving step 1 for the practical editor', () => {
+    vi.useFakeTimers();
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
 
     page.form.title.set('Árboles AVL');
@@ -7639,7 +7649,9 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     page.form.retries.set('2');
     page.setLivesMode('NONE');
     fixture.detectChanges();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
 
+    vi.advanceTimersByTime(300);
     const afterRules = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Record<
       string,
       unknown
@@ -7661,6 +7673,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     page.isMandatory.set(false);
     page.setPublishVisible(false);
     fixture.detectChanges();
+    vi.advanceTimersByTime(300);
 
     const afterCourse = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Record<
       string,
@@ -7673,7 +7686,21 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     expect(afterCourse['publishVisible']).toBe(false);
   });
 
+  it('flushes a pending debounced draft synchronously on beforeunload', () => {
+    vi.useFakeTimers();
+    page.form.title.set('Flush inmediato');
+    fixture.detectChanges();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+
+    const event = new Event('beforeunload', { cancelable: true });
+    page.onBeforeUnload(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Flush inmediato"');
+  });
+
   it('restores steps 1–3, metadata and active step on normal reload with a neutral «Empezar de cero» toast', () => {
+    vi.useFakeTimers();
     page.form.title.set('Grafos dirigidos');
     page.form.description.set('Recorrido BFS y DFS.');
     page.setBasicsType('PRACTICAL');
@@ -7687,6 +7714,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     page.isMandatory.set(false);
     page.setPublishVisible(false);
     fixture.detectChanges();
+    vi.advanceTimersByTime(300);
     fixture.destroy();
 
     const restored = mountFreshReload();
@@ -7716,6 +7744,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
   });
 
   it('clears sessionStorage and resets the form when activating «Empezar de cero»', () => {
+    vi.useFakeTimers();
     page.form.title.set('Borrador previo');
     page.form.description.set('Consigna guardada.');
     page.setBasicsType('THEORETICAL');
@@ -7725,6 +7754,7 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     page.next();
     page.setPrerequisitesOn('some');
     fixture.detectChanges();
+    vi.advanceTimersByTime(300);
     fixture.destroy();
 
     const restored = mountFreshReload();
@@ -7758,6 +7788,54 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(restored.practicalGeneration()).toBe('ready');
     expect(TestBed.inject(UiToastService).toasts()).toHaveLength(1);
+  });
+
+  it('discards a stale draft on a fresh non-reload entry without resume=content', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.destroy();
+
+    const freshFixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    freshFixture.componentRef.setInput('cohortId', COHORT_ID);
+    freshFixture.componentRef.setInput('sectionId', SECTION_ID);
+    freshFixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    freshFixture.componentRef.setInput('returnUrl', RETURN_URL);
+    freshFixture.detectChanges();
+    const fresh = freshFixture.componentInstance;
+
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(fresh.step()).toBe('challenge');
+    expect(fresh.form.title()).toBe('');
+    expect(fresh.basicsType()).toBe('');
+    expect(fresh.hasUnsavedChanges()).toBe(false);
+    expect(provisioningStatus).not.toHaveBeenCalled();
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+    freshFixture.destroy();
+  });
+
+  it('keeps hasUnsavedChanges false when opened with a preselected ?type= query param until edited', () => {
+    fixture.destroy();
+    const typedFixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    typedFixture.componentRef.setInput('cohortId', COHORT_ID);
+    typedFixture.componentRef.setInput('sectionId', SECTION_ID);
+    typedFixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    typedFixture.componentRef.setInput('returnUrl', RETURN_URL);
+    typedFixture.componentRef.setInput('type', 'PRACTICAL');
+    typedFixture.detectChanges();
+    const typedPage = typedFixture.componentInstance;
+
+    expect(typedPage.form.type()).toBe('PRACTICAL');
+    expect(typedPage.hasUnsavedChanges()).toBe(false);
+    expect(typedPage.canLeave('/back')).toBe(true);
+
+    typedPage.setBasicsType('THEORETICAL');
+    expect(typedPage.hasUnsavedChanges()).toBe(true);
+
+    typedPage.setBasicsType('PRACTICAL');
+    expect(typedPage.hasUnsavedChanges()).toBe(false);
+
+    typedPage.form.title.set('Primer cambio');
+    expect(typedPage.hasUnsavedChanges()).toBe(true);
+    typedFixture.destroy();
   });
 
   it('does not show the restored-draft toast when returning from the practical editor with resume=content', async () => {

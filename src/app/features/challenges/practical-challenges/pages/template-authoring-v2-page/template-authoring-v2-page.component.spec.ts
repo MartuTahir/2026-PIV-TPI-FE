@@ -2304,7 +2304,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('hands back as not saved and returns to returnUrl when discarding after a prior save', async () => {
+    it('keeps contentSaved true when discarding unsaved file edits after a prior save', async () => {
       openFromContent(RESUME_URL);
       fixture.componentInstance.editContent('class Main { int answer = 42; }');
       saveWithPrompt();
@@ -2320,6 +2320,95 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       fixture.componentInstance.cancelHeader();
       fixture.detectChanges();
+      expect(fixture.componentInstance.discardTarget()).toBe('files');
+      fixture.componentInstance.confirmDiscard();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      const [target, extras] = navigateByUrl.mock.calls[0];
+      expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+      expect(extras).toEqual({
+        state: {
+          createdChallengeForNode: {
+            nodeUnitId: 'unit-7',
+            challengeId: 'challenge-1',
+            contentSaved: true,
+          },
+        },
+      });
+      expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(true);
+    });
+
+    it('keeps contentSaved true when discarding unsaved rubric edits after a prior save', async () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: false }));
+      rubricApi.document.hasValue = (): boolean => true;
+      rubricApi.document.value = (): unknown => TEST_DOCUMENT;
+      rubricApi.catalog.hasValue = (): boolean => true;
+      rubricApi.catalog.value = (): unknown => TEST_CATALOG;
+      rubricApi.presets.hasValue = (): boolean => true;
+      rubricApi.presets.value = (): unknown => ({ language: 'JAVA', presets: [TEST_PRESET] });
+      rubricApi.current.hasValue = (): boolean => true;
+      rubricApi.current.value = (): unknown => ({ language: 'JAVA' });
+      try {
+        openFromContent(RESUME_URL);
+        fixture.componentInstance.editContent('class Main { int answer = 42; }');
+        saveWithPrompt();
+        fixture.detectChanges();
+        expect(isPracticalContentSaved('challenge-1')).toBe(true);
+
+        button('after-commit-stay')?.click();
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        const rubricEditor = fixture.debugElement.query(By.directive(RubricEditorComponent))
+          .componentInstance as RubricEditorComponent;
+        rubricEditor.changeArea('performance', 50);
+        rubricEditor.changeArea('style', 40);
+        fixture.detectChanges();
+        const navigateByUrl = vi
+          .spyOn(TestBed.inject(Router), 'navigateByUrl')
+          .mockResolvedValue(true);
+
+        fixture.componentInstance.cancelHeader();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.discardTarget()).toBe('rubric');
+        fixture.componentInstance.confirmDiscard();
+        await fixture.whenStable();
+
+        expect(navigateByUrl).toHaveBeenCalledTimes(1);
+        const [target, extras] = navigateByUrl.mock.calls[0];
+        expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+        expect(extras).toEqual({
+          state: {
+            createdChallengeForNode: {
+              nodeUnitId: 'unit-7',
+              challengeId: 'challenge-1',
+              contentSaved: true,
+            },
+          },
+        });
+        expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(true);
+      } finally {
+        rubricApi.document.hasValue = (): boolean => false;
+        rubricApi.document.value = (): unknown => undefined;
+        rubricApi.catalog.hasValue = (): boolean => false;
+        rubricApi.catalog.value = (): unknown => undefined;
+        rubricApi.current.hasValue = (): boolean => false;
+        rubricApi.current.value = (): unknown => undefined;
+        rubricApi.presets.hasValue = (): boolean => false;
+        rubricApi.presets.value = (): unknown => undefined;
+      }
+    });
+
+    it('hands back as not saved when discarding unsaved edits with no prior save', async () => {
+      openFromContent(RESUME_URL);
+      fixture.componentInstance.editContent('class Main { int discarded = 99; }');
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.discardTarget()).toBe('files');
       fixture.componentInstance.confirmDiscard();
       await fixture.whenStable();
 

@@ -903,7 +903,7 @@ describe('TheoryItemFormComponent', () => {
       unknownFn.updateCalcVariable(0, { name: 'pasos', min: '1', max: '10', type: 'INTEGER' });
       unknownFn.calcFormula.set('foo(pasos)');
       expect(unknownFn.problems()).toEqual([
-        'La fórmula tiene un error de sintaxis. Revisá operadores y paréntesis.',
+        'La fórmula usa «foo», que no es una variable declarada.',
       ]);
     });
 

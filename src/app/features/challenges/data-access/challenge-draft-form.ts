@@ -52,12 +52,158 @@ export const CREATE_SETTINGS: ChallengeSettings = {
 export const isWorkspaceType = (value: string): boolean =>
   (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
 
+const CLOSING_TAG_PATTERN = /<\/[a-z][a-z0-9-]*\s*>/i;
+const SELF_CLOSING_TAG_PATTERN = /<[a-z][a-z0-9-]*(?:\s[^>]*)?\/>/i;
+const TAG_WITH_ATTRS_PATTERN =
+  /<[a-z][a-z0-9-]*\s+[a-z_:][a-z0-9_.:-]*(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?[^>]*>/i;
+const BARE_OPENING_TAG_PATTERN = /<([a-z][a-z0-9-]*)\s*>/gi;
+const IDENTIFIER_CHAR_PATTERN = /[A-Za-z0-9_$]/;
+
+const KNOWN_HTML_TAGS: ReadonlySet<string> = new Set([
+  'a',
+  'abbr',
+  'address',
+  'area',
+  'article',
+  'aside',
+  'audio',
+  'b',
+  'base',
+  'bdi',
+  'bdo',
+  'blockquote',
+  'body',
+  'br',
+  'button',
+  'canvas',
+  'caption',
+  'cite',
+  'code',
+  'col',
+  'colgroup',
+  'data',
+  'datalist',
+  'dd',
+  'del',
+  'details',
+  'dfn',
+  'dialog',
+  'div',
+  'dl',
+  'dt',
+  'em',
+  'embed',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'head',
+  'header',
+  'hgroup',
+  'hr',
+  'html',
+  'i',
+  'iframe',
+  'img',
+  'input',
+  'ins',
+  'kbd',
+  'label',
+  'legend',
+  'li',
+  'link',
+  'main',
+  'map',
+  'mark',
+  'marquee',
+  'math',
+  'menu',
+  'meta',
+  'meter',
+  'nav',
+  'noscript',
+  'object',
+  'ol',
+  'optgroup',
+  'option',
+  'output',
+  'p',
+  'param',
+  'picture',
+  'pre',
+  'progress',
+  'q',
+  'rp',
+  'rt',
+  'ruby',
+  's',
+  'samp',
+  'script',
+  'search',
+  'section',
+  'select',
+  'slot',
+  'small',
+  'source',
+  'span',
+  'strong',
+  'style',
+  'sub',
+  'summary',
+  'sup',
+  'svg',
+  'table',
+  'tbody',
+  'td',
+  'template',
+  'textarea',
+  'tfoot',
+  'th',
+  'thead',
+  'time',
+  'title',
+  'tr',
+  'track',
+  'u',
+  'ul',
+  'var',
+  'video',
+  'wbr',
+]);
+
 /**
- * Whether a string contains HTML-like tags (`<tag>` or `</tag>`). Loose comparison symbols such
- * as `Complejidad O(n) < O(n²)` or `x < 10` are not treated as tags.
+ * Whether a string contains HTML/XML markup (closing tags like `</b>`, self-closing tags like
+ * `<br/>`, tags with attributes like `<img src=x>`, or known HTML opening tags such as `<br>` or
+ * `<div>` not immediately preceded by an identifier character). Generic type syntax such as
+ * `List<T>`, `Optional<String>`, `Map<K, V>`, `Set<S>` and mathematical comparisons like
+ * `Complejidad O(n) < O(n²)` are allowed.
  */
-export const hasHtmlTags = (value: string): boolean =>
-  /<\/?[a-z][a-z0-9-]*(?:\s[^>]*)?>/i.test(value);
+export const hasHtmlTags = (value: string): boolean => {
+  if (
+    CLOSING_TAG_PATTERN.test(value) ||
+    SELF_CLOSING_TAG_PATTERN.test(value) ||
+    TAG_WITH_ATTRS_PATTERN.test(value)
+  ) {
+    return true;
+  }
+
+  for (const match of value.matchAll(BARE_OPENING_TAG_PATTERN)) {
+    const tagName = match[1]?.toLowerCase() ?? '';
+    const prevChar = match.index > 0 ? value[match.index - 1] : '';
+    if (!IDENTIFIER_CHAR_PATTERN.test(prevChar) && KNOWN_HTML_TAGS.has(tagName)) {
+      return true;
+    }
+  }
+
+  return false;
+};
 
 const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
 

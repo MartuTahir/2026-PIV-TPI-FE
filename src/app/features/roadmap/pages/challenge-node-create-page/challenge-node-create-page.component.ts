@@ -378,6 +378,8 @@ const RESUME_CONTENT = 'content';
 const RESTORED_DRAFT_TOAST_KEY = 'challenge-node-create-draft-restored';
 /** Deduplication key for the rules-reset undo toast so repeated resets refresh in place. */
 const RULES_RESET_TOAST_KEY = 'challenge-rules-reset';
+/** Debounce delay in ms for auto-saving wizard draft changes to sessionStorage. */
+const DRAFT_AUTOSAVE_DEBOUNCE_MS = 250;
 
 /** Order of the technologies in «Contenido»: what runs on the server first, then the browser. */
 const TECHNOLOGY_KIND_ORDER: readonly TechnologyKind[] = [
@@ -3271,6 +3273,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : 'challengeForm.unsavedLeave.description',
   );
 
+  /** Challenge type pre-selected by the `?type=` query parameter, if valid. */
+  private readonly initialType = computed<ChallengeType>(() => {
+    const type = this.type();
+    return type === 'PRACTICAL' || type === 'THEORETICAL' ? type : ('' as ChallengeType);
+  });
+
   readonly hasUnsavedChanges = computed(() => {
     if (this.isReadOnly()) return false;
     if (this.progress() !== NOTHING_SAVED || this.composer()?.hasUnsavedComposition() === true) {
@@ -3288,7 +3296,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return (
       !!this.form.title().trim() ||
       !!this.form.description().trim() ||
-      this.form.type() !== ('' as ChallengeType) ||
+      this.form.type() !== this.initialType() ||
       !this.isDefaultIcon() ||
       this.examMode() ||
       this.existingId() !== ''
@@ -3301,6 +3309,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private restoredToastId: string | null = null;
   /** Toast id of the rules-reset undo notice, dismissed on undo, clear or page destroy. */
   private rulesResetToastId: string | null = null;
+  /** Pending debounce timer for auto-saving the wizard draft to sessionStorage. */
+  private draftSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Latest draft snapshot queued for debounced persistence to sessionStorage. */
+  private pendingDraft: PageDraft | null = null;
 
   constructor() {
     // A challenge added to a course starts with one attempt: retries are a choice, not a default.
@@ -3516,6 +3528,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       });
     });
     this.destroyRef.onDestroy(() => {
+      this.cancelScheduledDraftSave();
       this.dismissRestoredToast();
       this.dismissRulesResetToast();
     });
@@ -3530,7 +3543,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       ) {
         return;
       }
-      this.writeDraft();
+      const draft = this.buildDraft();
+      untracked(() => this.scheduleDraftSave(draft));
     });
   }
 
@@ -3572,8 +3586,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.step.set('content');
       }
     }
-    const type = this.type();
-    if (type === 'PRACTICAL' || type === 'THEORETICAL') this.form.type.set(type);
+    const initialType = this.initialType();
+    if (initialType) this.form.type.set(initialType);
     const prerequisiteId = this.prerequisiteId();
     if (prerequisiteId) this.prerequisiteIds.set([prerequisiteId]);
     if (this.nodeId() && this.resume() === RESUME_CONTENT) {
@@ -3611,6 +3625,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.finishOnReturn.set(handBackSaved);
       }
       this.checkPracticalGeneration();
+      this.draftHydrated.set(true);
+      return;
+    }
+    if (!this.isReloadNavigation()) {
+      this.clearDraft();
       this.draftHydrated.set(true);
       return;
     }
@@ -3759,9 +3778,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     return `challenge-node-create:${this.cohortId()}:${this.nodeUnitId() ?? ''}:${flow}`;
   }
 
-  /** Keeps the whole page in the browser session; false when the browser refuses to. */
-  private writeDraft(): boolean {
-    const draft: PageDraft = {
+  /** Whether the current document load came from a browser reload rather than a fresh entry. */
+  protected isReloadNavigation(): boolean {
+    if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') {
+      return false;
+    }
+    const entries = performance.getEntriesByType('navigation');
+    const navEntry = entries[0] as PerformanceNavigationTiming | undefined;
+    return navEntry?.type === 'reload';
+  }
+
+  /** Captures the current wizard state into a serializable draft snapshot. */
+  private buildDraft(): PageDraft {
+    return {
       title: this.form.title(),
       description: this.form.description(),
       type: this.form.type(),
@@ -3779,7 +3808,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       hasWindow: this.hasWindow(),
       availableFrom: this.availableFrom(),
       availableUntil: this.availableUntil(),
-      isMandatory: this.mandatoryEffective(),
+      isMandatory: this.isMandatory(),
       publishVisible: this.publishVisible(),
       livesMode: this.livesMode(),
       prerequisiteIds: this.prerequisiteIds(),
@@ -3794,12 +3823,50 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       source: this.source(),
       existingId: this.existingId(),
     };
+  }
+
+  private persistDraft(draft: PageDraft): boolean {
     try {
       sessionStorage.setItem(this.draftKey(), JSON.stringify(draft));
       return true;
     } catch {
       return false;
     }
+  }
+
+  private scheduleDraftSave(draft: PageDraft): void {
+    this.pendingDraft = draft;
+    if (this.draftSaveTimer !== null) {
+      clearTimeout(this.draftSaveTimer);
+    }
+    this.draftSaveTimer = setTimeout(() => {
+      this.draftSaveTimer = null;
+      const toSave = this.pendingDraft;
+      this.pendingDraft = null;
+      if (!toSave || this.leaveConfirmed) return;
+      this.persistDraft(toSave);
+    }, DRAFT_AUTOSAVE_DEBOUNCE_MS);
+  }
+
+  private flushPendingDraft(): void {
+    if (this.draftSaveTimer === null || !this.pendingDraft) return;
+    const toSave = this.pendingDraft;
+    this.cancelScheduledDraftSave();
+    if (!this.leaveConfirmed) this.persistDraft(toSave);
+  }
+
+  private cancelScheduledDraftSave(): void {
+    if (this.draftSaveTimer !== null) {
+      clearTimeout(this.draftSaveTimer);
+      this.draftSaveTimer = null;
+    }
+    this.pendingDraft = null;
+  }
+
+  /** Keeps the whole page in the browser session; false when the browser refuses to. */
+  private writeDraft(): boolean {
+    this.cancelScheduledDraftSave();
+    return this.persistDraft(this.buildDraft());
   }
 
   private readDraft(): PageDraft | null {
@@ -3816,6 +3883,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   private clearDraft(): void {
+    this.cancelScheduledDraftSave();
     this.dismissRestoredToast();
     this.dismissRulesResetToast();
     try {
@@ -3932,7 +4000,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.generalEdited.set(false);
     this.form.title.set('');
     this.form.description.set('');
-    this.form.type.set('' as ChallengeType);
+    this.form.type.set(this.initialType());
     this.form.difficulty.set(NEW_CHALLENGE_DEFAULTS.difficulty);
     this.form.retries.set(NEW_CHALLENGE_DEFAULTS.retries);
     this.form.approvalThreshold.set(NEW_CHALLENGE_DEFAULTS.approvalThreshold);
@@ -4443,6 +4511,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.hasWindow.set(true);
     }
     this.setWindowBound(end, value, end === 'from' ? this.opensField() : this.closesField());
+    if (!this.availableFrom() && !this.availableUntil()) this.hasWindow.set(false);
   }
 
   /** Updates one availability bound in the non-wizard course view (edit mode or reused challenge). */
@@ -4464,7 +4533,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (value === '' && field?.date() === '' && field.time() !== '') {
       field.clear();
     }
-    if (!this.availableFrom() && !this.availableUntil()) this.hasWindow.set(false);
   }
 
   setIconKey(value: string): void {
@@ -5389,7 +5457,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.fail(
       this.nodeId()
         ? this.i18n.t('challengeNodeCreate.errors.editContentPartial', { reason: detail })
-        : this.i18n.t('challengeNodeCreate.errors.contentFailed'),
+        : (composerError ?? this.i18n.t('challengeNodeCreate.errors.contentFailed')),
     );
     this.show('content');
   }
@@ -6131,6 +6199,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
+    this.flushPendingDraft();
     if (!this.hasUnsavedChanges() && !this.saving()) return;
     event.preventDefault();
     event.returnValue = '';

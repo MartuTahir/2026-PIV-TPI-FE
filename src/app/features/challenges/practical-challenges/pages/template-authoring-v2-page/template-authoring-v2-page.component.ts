@@ -5096,7 +5096,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (target === 'files' || target === 'both') this.cancelChanges();
     // An unsaved turn budget is dropped with whatever else the confirmation named.
     this.autoGradingPage()?.cancelBudgetChange();
-    this.leaveToBackTarget(true);
+    this.leaveToBackTarget();
   }
 
   /** Keeps every unsaved change; focus goes back to the exit button. */
@@ -5122,14 +5122,10 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /**
    * Leaves with the same destination and history state the header back link used, without the
    * leave guard asking again after the page already confirmed the departure.
-   * @param discarded whether unsaved edits were just discarded; sends the challenge back as not
-   *   saved so the wizard returns to «Contenido» instead of treating the exit as a completed save
    */
-  private leaveToBackTarget(discarded = false): void {
+  private leaveToBackTarget(): void {
     const target = this.backTarget();
-    const state = discarded
-      ? nodeHandBackState(this.authoringContext(), this.challengeId(), false)
-      : this.backState();
+    const state = this.backState();
     void this.runUnguarded(() =>
       target instanceof UrlTree
         ? this.router.navigateByUrl(this.markEdited(target), { state })

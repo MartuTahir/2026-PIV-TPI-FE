@@ -810,6 +810,11 @@ describe('createChallengeDraftForm title validation', () => {
       '<img src=x onerror=alert(1)><b>Saga</b>',
       '<b>Saga</b>',
       '  <script>alert(1)</script>  ',
+      'Texto con <br> salto',
+      '<div>Hola</div>',
+      '<custom-tag attr=1>',
+      'Hola </foo>',
+      'Salto <br/> de línea',
     ]) {
       const form = build();
       form.title.set(invalidTitle);
@@ -823,7 +828,27 @@ describe('createChallengeDraftForm title validation', () => {
   });
 
   it('allows valid mathematical comparisons using < in the title', () => {
-    for (const validTitle of ['Complejidad O(n) < O(n²)', 'x < 10', 'A < B']) {
+    for (const validTitle of ['Complejidad O(n) < O(n²)', 'x < 10', 'x < 10 y y > 5', 'A < B']) {
+      const form = build();
+      form.title.set(validTitle);
+      form.hasSubmitted.set(true);
+
+      expect(form.definitionValid()).toBe(true);
+      expect(form.titleError()).toBe('');
+    }
+  });
+
+  it('allows generic type syntax in the title', () => {
+    for (const validTitle of [
+      'List<T>',
+      'Optional<String>',
+      'Pila<T> genérica',
+      'Map<K, V>',
+      'Set<S>',
+      'List<A>',
+      'Array<number>',
+      'Optional<Option>',
+    ]) {
       const form = build();
       form.title.set(validTitle);
       form.hasSubmitted.set(true);
