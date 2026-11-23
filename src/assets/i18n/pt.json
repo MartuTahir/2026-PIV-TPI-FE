@@ -22479,7 +22479,8 @@
             "material": "Não foi possível criar o material da unidade.",
             "unplaced": "Não há uma seção do mapa onde colocá-lo.",
             "node": "Não foi possível criar o nó no mapa.",
-            "link": "O nó foi criado, mas não foi possível vincular o recurso."
+            "link": "O nó foi criado, mas não foi possível vincular o recurso.",
+            "enable": "O nó foi criado e o recurso vinculado, mas não foi possível habilitá-lo."
           }
         },
         "files": {
