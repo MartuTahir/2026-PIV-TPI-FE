@@ -18514,6 +18514,7 @@
           "coursesMissing": "No encontramos estos cursos: {{ courses }}. Se recargó la lista.",
           "selectionLimit": "Seleccioná como máximo {{ count }} cursos por operación.",
           "modelFailed": "No se pudo guardar el modelo. Las credenciales y límites no se guardaron.",
+          "modelCannotSave": "No se pudo guardar el modelo en este momento. Probá de nuevo.",
           "policyAfterModel": "Se guardó el modelo, pero no las credenciales y límites. Revisalos y probá de nuevo.",
           "noTargets": "Ese curso ya no tiene una personalización. Actualizamos la lista."
         },
@@ -18666,7 +18667,9 @@
           "noChanges": "Elegí un cambio para aplicar"
         },
         "impact": {
+          "noCoursesOff": "Ningún curso se queda sin {{ function }}",
           "oneCourseOff": "{{ course }} se queda sin {{ function }}",
+          "singleCourseOff": "1 curso se queda sin {{ function }}",
           "manyCoursesOff": "{{ count }} cursos se quedan sin {{ function }}",
           "summary": {
             "coursesOne": "1 curso afectado",
@@ -18698,6 +18701,7 @@
             "author": "Autor"
           },
           "system": "Sistema",
+          "unknownUser": "Usuario desconocido",
           "noun": "cambios",
           "emptyTitle": "Todavía no hay cambios",
           "emptyDescription": "Acá vas a ver cada cambio de credencial, con quién lo hizo y cuándo.",

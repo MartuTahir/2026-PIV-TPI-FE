@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  InjectionToken,
+  input,
+  output,
+} from '@angular/core';
 import {
   GenericButton,
   GenericCallout,
@@ -13,6 +21,7 @@ import {
   fallbackCapOf,
   FunctionMode,
   FunctionPolicy,
+  LlmFunction,
   modesOf,
 } from '../../data-access/function-models.models';
 
@@ -21,6 +30,13 @@ const MODE_ICONS: Record<FunctionMode, GenericIconName> = {
   TEACHER_KEY_ONLY: 'key',
   OFF: 'lock',
 };
+
+/** Resolves the credential modes offered by a function; overridable in tests via TestBed. */
+export const POLICY_SUMMARY_MODES_OF = new InjectionToken<
+  (fn: LlmFunction) => readonly FunctionMode[]
+>('POLICY_SUMMARY_MODES_OF', {
+  factory: (): ((fn: LlmFunction) => readonly FunctionMode[]) => modesOf,
+});
 
 /**
  * Read-only summary of the general credential policy of a function: who pays, the organization
@@ -35,9 +51,12 @@ const MODE_ICONS: Record<FunctionMode, GenericIconName> = {
 })
 export class GeneralPolicySummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly resolveModes = inject(POLICY_SUMMARY_MODES_OF);
 
   /** General credential policy to summarize, or `null` when default or unavailable. */
   readonly policy = input<FunctionPolicy | null>(null);
+  /** AI function summarized; used when `policy` is `null` so org-only functions omit teacher keys. */
+  readonly fn = input<LlmFunction | null>(null);
   /** Whether the general policy is currently loading; renders a skeleton while true. */
   readonly loading = input(false);
   /** Whether the policy failed to load; renders "—" and hides mode details, fallback, and pending changes. */
@@ -61,8 +80,9 @@ export class GeneralPolicySummaryComponent {
       return '';
     }
     const mode = this.mode();
-    const fn = this.policy()?.function;
-    const orgOnly = mode === 'ORGANIZATION' && !!fn && !modesOf(fn).includes('TEACHER_KEY_ONLY');
+    const fn = this.fn() ?? this.policy()?.function;
+    const orgOnly =
+      mode === 'ORGANIZATION' && !!fn && !this.resolveModes(fn).includes('TEACHER_KEY_ONLY');
     return this.i18n.t(
       orgOnly
         ? 'admin.llm.policy.who.ORGANIZATION.descriptionOrgOnly'

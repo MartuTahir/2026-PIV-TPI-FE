@@ -295,7 +295,7 @@ export class LlmFunctionPolicyComponent {
     const stored = this.stored();
     if (this.dialogMode()) {
       return (
-        (this.current() === null && this.baseline() !== null) ||
+        (this.current() === null && (!!this.courseId() || (this.courseIds()?.length ?? 0) > 0)) ||
         this.mode() !== stored.mode ||
         this.limitDirty() ||
         (this.holdApplies() &&

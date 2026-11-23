@@ -2,8 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { FunctionPolicy } from '../../data-access/function-models.models';
-import { GeneralPolicySummaryComponent } from './general-policy-summary.component';
+import {
+  FunctionMode,
+  FunctionPolicy,
+  LlmFunction,
+  modesOf,
+} from '../../data-access/function-models.models';
+import {
+  GeneralPolicySummaryComponent,
+  POLICY_SUMMARY_MODES_OF,
+} from './general-policy-summary.component';
 
 const policy = (overrides: Partial<FunctionPolicy> = {}): FunctionPolicy => ({
   function: 'TUTOR',
@@ -50,6 +58,33 @@ describe('GeneralPolicySummaryComponent', () => {
   it('defaultsToOrganizationWithoutPolicy', () => {
     render({ policy: null });
     expect(text()).toContain('Organización');
+  });
+
+  it('showsOrganizationOnlyDescriptionWhenPolicyIsNullAndFnIsOrgOnly', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: POLICY_SUMMARY_MODES_OF,
+          useValue: (fn: LlmFunction): readonly FunctionMode[] =>
+            fn === 'EMBEDDING' ? ['ORGANIZATION', 'OFF'] : modesOf(fn),
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(GeneralPolicySummaryComponent);
+    host = fixture.nativeElement as HTMLElement;
+
+    render({ policy: null, fn: 'EMBEDDING' });
+    expect(text()).toContain('Organización');
+    expect(host.querySelector('.mode-description')?.textContent?.trim()).toBe(
+      'Usa la key de la organización.',
+    );
+
+    render({ policy: null, fn: 'TUTOR' });
+    expect(host.querySelector('.mode-description')?.textContent?.trim()).toBe(
+      'Usa la key de la organización, o la del docente si tiene.',
+    );
   });
 
   it('showsTheFallbackLineInThreeVariantsForTeacherKey', () => {

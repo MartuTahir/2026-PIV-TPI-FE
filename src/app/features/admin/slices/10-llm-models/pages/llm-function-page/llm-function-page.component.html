@@ -57,6 +57,7 @@
             <p role="status" aria-live="polite">{{ notice() }}</p>
           }
           <app-general-policy-summary
+            [fn]="functionKey()"
             [policy]="policyOfFunction()"
             [loading]="policy.isLoading()"
             [unreadable]="policyUnreadable()"
@@ -167,9 +168,7 @@
         [courseId]="historyCourseId()"
         [loading]="historyLoading()"
         [error]="historyError()"
-        [emptyDescription]="
-          courseHistoryMissing() ? ('admin.llm.functionPage.historyNoException' | t) : ''
-        "
+        [notice]="courseHistoryMissing() ? ('admin.llm.functionPage.historyNoException' | t) : ''"
         (courseIdChange)="historyCourseId.set($event)"
         (retry)="retryHistory()"
       />

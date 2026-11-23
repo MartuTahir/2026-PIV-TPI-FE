@@ -360,19 +360,27 @@ describe('functionHistoryRows', () => {
     ).toEqual([]);
   });
 
-  it('resolves system actors, named authors, and raw ids when unresolved', () => {
+  it('resolves system actors, named authors, and the unknown-user fallback when unresolved', () => {
     const rows = functionHistoryRows({
       general: [
-        entry({ changedBy: null, changedAt: '2026-11-14T10:00:00Z' }),
-        entry({ changedBy: 'SYSTEM', changedAt: '2026-11-13T10:00:00Z' }),
-        entry({ changedBy: 'SYSTEM_SEED', changedAt: '2026-11-12T10:00:00Z' }),
-        entry({ changedBy: 'user-1', changedAt: '2026-11-11T10:00:00Z' }),
-        entry({ changedBy: 'user-pending', changedAt: '2026-11-10T10:00:00Z' }),
+        entry({ changedBy: null, changedAt: '2026-11-15T10:00:00Z' }),
+        entry({ changedBy: 'SYSTEM', changedAt: '2026-11-14T10:00:00Z' }),
+        entry({ changedBy: 'SYSTEM_SEED', changedAt: '2026-11-13T10:00:00Z' }),
+        entry({ changedBy: 'user-1', changedAt: '2026-11-12T10:00:00Z' }),
+        entry({ changedBy: 'user-blank', changedAt: '2026-11-11T10:00:00Z' }),
+        entry({
+          changedBy: '550e8400-e29b-41d4-a716-446655440000',
+          changedAt: '2026-11-10T10:00:00Z',
+        }),
       ],
       course: null,
       t,
       modeLabel,
-      authorName: id => (id === 'user-1' ? 'Ada Lovelace' : null),
+      authorName: id => {
+        if (id === 'user-1') return 'Ada Lovelace';
+        if (id === 'user-blank') return '   ';
+        return null;
+      },
     });
 
     expect(rows.map(row => row.author)).toEqual([
@@ -380,8 +388,10 @@ describe('functionHistoryRows', () => {
       'admin.llm.functionPage.historyTable.system',
       'admin.llm.functionPage.historyTable.system',
       'Ada Lovelace',
-      'user-pending',
+      'admin.llm.functionPage.historyTable.unknownUser',
+      'admin.llm.functionPage.historyTable.unknownUser',
     ]);
+    expect(rows.some(row => row.author.includes('550e8400'))).toBe(false);
   });
 
   it('sorts newest first by changedAt and keeps input order on timestamp ties with stable ids', () => {

@@ -79,7 +79,11 @@ function translateAuthor(
   if (!id || isSystemActor(id)) {
     return t(`${HISTORY_TABLE_KEY}.system`);
   }
-  return authorName(id) ?? id;
+  const resolved = authorName(id)?.trim();
+  if (resolved) {
+    return resolved;
+  }
+  return t(`${HISTORY_TABLE_KEY}.unknownUser`);
 }
 
 function formatFallback(entry: FunctionPolicyHistoryEntry, t: HistoryTranslate): string | null {

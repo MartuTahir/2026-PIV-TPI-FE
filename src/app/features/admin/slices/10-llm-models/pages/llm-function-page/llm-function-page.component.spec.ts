@@ -248,6 +248,8 @@ describe('LlmFunctionPageComponent', () => {
         provideFakeI18n({
           'admin.llm.functionPage.historyTable.reason': 'Motivo: {{ reason }}',
           'admin.llm.functionPage.errors.coursesMissing': 'Courses missing: {{ courses }}',
+          'admin.llm.functionPage.errors.modelCannotSave':
+            'The model could not be saved right now.',
           'admin.llm.functionPage.errors.noTargets':
             'That course no longer has a customization. List refreshed.',
           'admin.llm.functionPage.selectCourse': 'Select {{ course }}',
@@ -264,7 +266,9 @@ describe('LlmFunctionPageComponent', () => {
           'admin.llm.functionPage.historyTable.transition': '{{ before }} → {{ after }}',
           'admin.llm.policy.history.effective': 'Rige desde el {{ date }}',
           'admin.llm.policy.impact.body': 'Impact {{ function }} -> {{ mode }}',
+          'admin.llm.functionPage.impact.noCoursesOff': 'No courses off for {{ function }}',
           'admin.llm.functionPage.impact.oneCourseOff': '{{ course }} off for {{ function }}',
+          'admin.llm.functionPage.impact.singleCourseOff': '1 course off for {{ function }}',
           'admin.llm.functionPage.impact.manyCoursesOff':
             '{{ count }} courses off for {{ function }}',
           'admin.llm.functionPage.impact.summary.coursesOne': '1 course affected',
@@ -525,7 +529,12 @@ describe('LlmFunctionPageComponent', () => {
     expect(page.courseHistoryMissing()).toBe(true);
     expect(page.historyError()).toBe(false);
     expect(root.querySelector('app-function-history-table app-error-state')).toBeNull();
-    expect(root.querySelector('app-function-history-table generic-callout')).toBeNull();
+    expect(
+      root.querySelector('app-function-history-table generic-callout[tone="danger"]'),
+    ).toBeNull();
+    expect(
+      root.querySelector('app-function-history-table generic-callout[tone="info"]')?.textContent,
+    ).toContain('admin.llm.functionPage.historyNoException');
     expect(root.textContent).not.toContain('admin.llm.functionPage.historyError');
 
     const rows = Array.from(root.querySelectorAll('app-function-history-table tbody tr'));
@@ -533,7 +542,7 @@ describe('LlmFunctionPageComponent', () => {
     expect(rows[0].textContent).toContain('Org rule only');
   });
 
-  it('passes historyNoException as emptyDescription when the selected course has no exception', async () => {
+  it('passes historyNoException as notice when the selected course has no exception', async () => {
     const missing = failedResource();
     missing.error.set(
       new ApiError(
@@ -549,21 +558,27 @@ describe('LlmFunctionPageComponent', () => {
     const page = harness.routeDebugElement?.componentInstance as LlmFunctionPageComponent;
     const table = harness.routeDebugElement!.query(By.directive(FunctionHistoryTableComponent))
       .componentInstance as FunctionHistoryTableComponent;
-    expect(table.emptyDescription()).toBe('');
+    expect(table.notice()).toBe('');
 
     page.historyCourseId.set('c1');
     harness.detectChanges();
 
     expect(page.courseHistoryMissing()).toBe(true);
-    expect(table.emptyDescription()).toBe('admin.llm.functionPage.historyNoException');
+    expect(table.notice()).toBe('admin.llm.functionPage.historyNoException');
     expect(
-      harness.routeNativeElement?.querySelector('app-function-history-table generic-empty-state')
-        ?.textContent,
+      harness.routeNativeElement?.querySelector(
+        'app-function-history-table generic-callout[tone="info"]',
+      )?.textContent,
     ).toContain('admin.llm.functionPage.historyNoException');
 
     page.historyCourseId.set('');
     harness.detectChanges();
-    expect(table.emptyDescription()).toBe('');
+    expect(table.notice()).toBe('');
+    expect(
+      harness.routeNativeElement?.querySelector(
+        'app-function-history-table generic-callout[tone="info"]',
+      ),
+    ).toBeNull();
   });
 
   it('an error shows retry, and retry reloads the failed resource', async () => {
@@ -665,7 +680,10 @@ describe('LlmFunctionPageComponent', () => {
     const root = harness.routeNativeElement!;
 
     expect(userLookup.request).toHaveBeenCalledWith(['user-1', 'user-2']);
-    expect(root.querySelector('app-function-history-table tbody')?.textContent).toContain('user-1');
+    const unresolvedBody =
+      root.querySelector('app-function-history-table tbody')?.textContent ?? '';
+    expect(unresolvedBody).toContain('admin.llm.functionPage.historyTable.unknownUser');
+    expect(unresolvedBody).not.toContain('user-1');
 
     userLookup.users.set(
       new Map([
@@ -1316,6 +1334,39 @@ describe('LlmFunctionPageComponent', () => {
     expect(page.reviewSaving()).toBe(false);
     page.closeReview();
     expect(page.reviewOpen()).toBe(false);
+  });
+  it('closesTheReviewWithoutNoticeOrErrorWhenNothingIsDirtyAndSaveModelReturnsFalse', async () => {
+    const { harness, page, stub } = await settings();
+    stub.modelDirty.set(true);
+    page.openReview();
+    harness.detectChanges();
+    stub.modelDirty.set(false);
+    stub.saveModel.mockReturnValueOnce(false);
+
+    page.confirmReview();
+    harness.detectChanges();
+
+    expect(page.reviewSaving()).toBe(false);
+    expect(page.reviewOpen()).toBe(false);
+    expect(page.reviewError()).toBe('');
+    expect(page.notice()).toBe('');
+  });
+  it('setsReviewErrorAndKeepsTheReviewOpenWhenModelSaveCannotStartWhileDirty', async () => {
+    const { harness, page, root, stub } = await settings();
+    stub.modelDirty.set(true);
+    stub.saveModel.mockReturnValueOnce(false);
+    page.openReview();
+    harness.detectChanges();
+
+    page.confirmReview();
+    harness.detectChanges();
+
+    expect(page.reviewSaving()).toBe(false);
+    expect(page.reviewOpen()).toBe(true);
+    expect(page.reviewError()).toBe('The model could not be saved right now.');
+    expect(
+      root.querySelector('generic-modal generic-callout[tone="danger"]')?.textContent,
+    ).toContain('The model could not be saved right now.');
   });
   it('namesOnlyTheFirstThreeCoursesInTheBulkSubtitleAndCountsTheRest', async () => {
     const { page } = await settings();
@@ -2659,6 +2710,57 @@ describe('LlmFunctionPageComponent', () => {
       expect(root.querySelector('generic-drawer generic-checkbox')?.textContent).toContain(
         'Acknowledge Tutor in 0 courses',
       );
+    });
+
+    it('uses distinct OFF impact titles for 0, 1, and many affected courses', async () => {
+      generalInOrganization();
+      models.policyImpact
+        .mockReturnValueOnce(
+          of({ function: 'TUTOR', mode: 'OFF', coursesAffected: 0, teacherKeysAffected: 0 }),
+        )
+        .mockReturnValueOnce(
+          of({ function: 'TUTOR', mode: 'OFF', coursesAffected: 1, teacherKeysAffected: 0 }),
+        )
+        .mockReturnValueOnce(
+          of({ function: 'TUTOR', mode: 'OFF', coursesAffected: 3, teacherKeysAffected: 1 }),
+        );
+      const { harness, page } = await settings();
+
+      page.openGeneralEdit();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      editorOf(page).onMode('OFF');
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(drawerImpactCallout(harness).element.textContent).toContain(
+        'No courses off for Tutor',
+      );
+
+      page.closeApply();
+      harness.detectChanges();
+      page.openGeneralEdit();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      editorOf(page).onMode('OFF');
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(drawerImpactCallout(harness).element.textContent).toContain('1 course off for Tutor');
+
+      page.closeApply();
+      harness.detectChanges();
+      page.openGeneralEdit();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      editorOf(page).onMode('OFF');
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      expect(drawerImpactCallout(harness).element.textContent).toContain('3 courses off for Tutor');
     });
 
     it('shows loadError warning when inline impact fails without blocking single-course save', async () => {

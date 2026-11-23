@@ -1013,6 +1013,38 @@ describe('LlmFunctionPolicyComponent', () => {
       expect(cmp.dirty()).toBe(true);
     });
 
+    it('is true on open for a course without an exception when baseline is null', () => {
+      render('TUTOR', null);
+      fixture.componentRef.setInput('courseId', 'course-2');
+      fixture.componentRef.setInput('baseline', null);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.mode()).toBe('ORGANIZATION');
+      expect(cmp.dirty()).toBe(true);
+    });
+
+    it('is true on open for a bulk selection when baseline is null', () => {
+      render('TUTOR', null);
+      fixture.componentRef.setInput('courseIds', ['course-2', 'course-3']);
+      fixture.componentRef.setInput('baseline', null);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.mode()).toBe('ORGANIZATION');
+      expect(cmp.dirty()).toBe(true);
+    });
+
+    it('is false on open for the general policy when both policy and baseline are null', () => {
+      render('TUTOR', null);
+      fixture.componentRef.setInput('baseline', null);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.mode()).toBe('ORGANIZATION');
+      expect(cmp.dirty()).toBe(false);
+    });
+
     it('stays false after typing only a reason or changing only the effective choice', () => {
       const host = render('TUTOR', policy({ mode: 'TEACHER_KEY_ONLY', fallbackCapUsd: 10 }));
       fixture.componentRef.setInput('dialogMode', true);

@@ -18514,6 +18514,7 @@
           "coursesMissing": "We could not find these courses: {{ courses }}. The list was reloaded.",
           "selectionLimit": "Select no more than {{ count }} courses per operation.",
           "modelFailed": "The model could not be saved. The credentials and limits were not saved.",
+          "modelCannotSave": "The model could not be saved right now. Try again.",
           "policyAfterModel": "The model was saved, but the credentials and limits were not. Review them and try again.",
           "noTargets": "That course no longer has a customization. We updated the list."
         },
@@ -18666,7 +18667,9 @@
           "noChanges": "Choose a change to apply"
         },
         "impact": {
+          "noCoursesOff": "No courses are left without {{ function }}",
           "oneCourseOff": "{{ course }} is left without {{ function }}",
+          "singleCourseOff": "1 course is left without {{ function }}",
           "manyCoursesOff": "{{ count }} courses are left without {{ function }}",
           "summary": {
             "coursesOne": "1 course affected",
@@ -18698,6 +18701,7 @@
             "author": "Author"
           },
           "system": "System",
+          "unknownUser": "Unknown user",
           "noun": "changes",
           "emptyTitle": "No changes yet",
           "emptyDescription": "Here you will see every credential change, along with who made it and when.",

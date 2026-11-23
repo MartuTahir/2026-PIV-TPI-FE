@@ -123,6 +123,46 @@ describe('FunctionHistoryTableComponent', () => {
     expect(text()).toContain('admin.llm.functionPage.historyTable.emptyDescription');
   });
 
+  it('renders an info callout above the table when notice is non-empty and rows are present', () => {
+    const noticeText =
+      'Este curso no tiene una excepción propia: sigue la configuración de la organización.';
+    setup({
+      rows: [row(1)],
+      notice: noticeText,
+    });
+
+    const callout = host.querySelector('generic-callout[tone="info"]');
+    const table = host.querySelector('generic-table');
+    expect(callout).not.toBeNull();
+    expect(table).not.toBeNull();
+    expect(callout?.textContent?.trim()).toContain(noticeText);
+    expect(
+      Boolean(callout!.compareDocumentPosition(table!) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+
+    fixture.componentRef.setInput('notice', '   ');
+    fixture.detectChanges();
+    expect(host.querySelector('generic-callout[tone="info"]')).toBeNull();
+  });
+
+  it('renders the info notice with an empty state, and hides it while loading or on full error', () => {
+    const noticeText = 'Este curso no tiene una excepción propia.';
+    setup({ rows: [], notice: noticeText });
+
+    expect(host.querySelector('generic-callout[tone="info"]')?.textContent).toContain(noticeText);
+    expect(host.querySelector('generic-empty-state')).not.toBeNull();
+
+    fixture.componentRef.setInput('loading', true);
+    fixture.detectChanges();
+    expect(host.querySelector('generic-callout[tone="info"]')).toBeNull();
+
+    fixture.componentRef.setInput('loading', false);
+    fixture.componentRef.setInput('error', true);
+    fixture.detectChanges();
+    expect(host.querySelector('app-error-state')).not.toBeNull();
+    expect(host.querySelector('generic-callout[tone="info"]')).toBeNull();
+  });
+
   it('renders a skeleton while loading', () => {
     setup({ loading: true, rows: [row(1)] });
 

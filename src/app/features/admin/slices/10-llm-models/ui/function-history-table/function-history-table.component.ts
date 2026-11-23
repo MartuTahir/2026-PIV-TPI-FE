@@ -91,6 +91,9 @@ export class FunctionHistoryTableComponent {
   /** Optional empty-state description; uses the default empty history message when blank. */
   readonly emptyDescription = input<string>('');
 
+  /** Optional informational notice shown above the table when non-empty. */
+  readonly notice = input<string>('');
+
   /** Initial number of rows shown per page; the user can change it with the page-size picker. */
   readonly pageSize = input<number>(PAGE_SIZE.list);
 
@@ -123,6 +126,8 @@ export class FunctionHistoryTableComponent {
   });
 
   protected readonly effectivePageSize = computed<number>(() => Math.max(1, this.size()));
+
+  protected readonly noticeText = computed<string>(() => this.notice().trim());
 
   protected readonly skeletonLines = computed<number>(() =>
     Math.min(MAX_SKELETON_LINES, this.effectivePageSize()),

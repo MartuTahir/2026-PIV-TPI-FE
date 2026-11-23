@@ -849,6 +849,11 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     // The save did not start, so no `modelSaved` will come: the dialog must not stay saving.
     this.awaitingModelSave = false;
     this.reviewSaving.set(false);
+    if (this.modelPanel() && !this.modelDirty()) {
+      this.reviewOpen.set(false);
+      return;
+    }
+    this.reviewError.set(this.i18n.t('admin.llm.functionPage.errors.modelCannotSave'));
   }
   onModelSaved(saved: boolean): void {
     if (!this.awaitingModelSave) {
@@ -923,11 +928,17 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     }
     const ids = this.applyIds() ?? [];
     const fn = this.functionName();
-    return ids.length === 1
-      ? this.i18n.t('admin.llm.functionPage.impact.oneCourseOff', {
-          course: this.courseName(ids[0]),
-          function: fn,
-        })
+    if (impact.coursesAffected === 0) {
+      return this.i18n.t('admin.llm.functionPage.impact.noCoursesOff', { function: fn });
+    }
+    if (ids.length === 1) {
+      return this.i18n.t('admin.llm.functionPage.impact.oneCourseOff', {
+        course: this.courseName(ids[0]),
+        function: fn,
+      });
+    }
+    return impact.coursesAffected === 1
+      ? this.i18n.t('admin.llm.functionPage.impact.singleCourseOff', { function: fn })
       : this.i18n.t('admin.llm.functionPage.impact.manyCoursesOff', {
           count: impact.coursesAffected,
           function: fn,
