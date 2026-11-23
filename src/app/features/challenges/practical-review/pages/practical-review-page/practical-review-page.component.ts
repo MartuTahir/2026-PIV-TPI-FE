@@ -1454,6 +1454,10 @@ export class PracticalReviewPageComponent {
     const error = this.aiUsageFeedback.error();
     return error ? readFailure(error) : null;
   });
+  /** The student's feedback is on its way: the card holds its place with a skeleton meanwhile. */
+  readonly aiUsageFeedbackPending = computed(
+    () => !this.isTeacher && this.aiUsageFeedback.isLoading(),
+  );
   /** Whether the section is shown: the feedback, or a failure worth a retry (not a 404). */
   readonly aiUsageFeedbackShown = computed(() => {
     if (this.isTeacher || this.aiUsageFeedback.isLoading()) return false;

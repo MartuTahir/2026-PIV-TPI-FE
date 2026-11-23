@@ -1401,6 +1401,30 @@ describe('PracticalReviewPageComponent', () => {
       expect(section?.closest('section[aria-labelledby="ai-evaluation-title"]')).toBeNull();
     });
 
+    it('holds the card in place with a skeleton while the feedback loads', async () => {
+      await openDetails();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const loading = root.querySelector('[data-testid="ai-usage-feedback"]');
+      expect(loading?.getAttribute('aria-busy')).toBe('true');
+      expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
+      expect(loading?.querySelector('[role="status"]')?.textContent).toContain(
+        'Cargando cómo usaste la IA',
+      );
+      expect(
+        loading!.compareDocumentPosition(root.querySelector('#ai-evaluation-section')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      http.expectOne(PRACTICAL('a1', 'ai-usage-feedback')).flush(feedbackBody());
+      await tick();
+
+      const loaded = root.querySelector('[data-testid="ai-usage-feedback"]');
+      expect(loaded?.hasAttribute('aria-busy')).toBe(false);
+      expect(loaded?.querySelector('generic-skeleton')).toBeNull();
+      expect(loaded?.querySelector('app-ai-usage-feedback')).not.toBeNull();
+    });
+
     it('puts how the AI was used right after the result, before the AI-use evaluation', async () => {
       await openDetails();
       http.expectOne(PRACTICAL('a1', 'ai-usage-feedback')).flush(feedbackBody());
@@ -1562,6 +1586,11 @@ describe('PracticalReviewPageComponent', () => {
     fixture.componentInstance.detailsOpen.set(true);
     await tick();
     http.expectOne(PRACTICAL('a1', 'ai-evaluation')).flush(null, {
+      status: 404,
+      statusText: 'Not Found',
+    });
+    // No AI-use feedback for this attempt: its card, laid out while loading, goes away with its hint.
+    http.expectOne(PRACTICAL('a1', 'ai-usage-feedback')).flush(null, {
       status: 404,
       statusText: 'Not Found',
     });

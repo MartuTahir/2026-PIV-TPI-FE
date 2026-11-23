@@ -2457,7 +2457,8 @@
         "ANSWERS_NOT_USED": "{{ count }} AI answers were not used in your work afterwards. If an answer did not help, it is worth asking what was missing.",
         "HIT_LIMITS": "You ran into the assistant limits {{ count }} times. Check what this exercise allows to get more out of it.",
         "NO_AI_USED": "You did not use the assistant in this attempt."
-      }
+      },
+      "loading": "Loading how you used the AI…"
     },
     "package": {
       "title": "Delivery package",

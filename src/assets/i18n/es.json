@@ -2457,7 +2457,8 @@
         "ANSWERS_NOT_USED": "{{ count }} respuestas de la IA no se usaron después en tu trabajo. Si una respuesta no te sirvió, vale la pena preguntar qué le faltaba.",
         "HIT_LIMITS": "Tropezaste {{ count }} veces con los límites del asistente. Revisá qué permite este ejercicio para sacarle más provecho.",
         "NO_AI_USED": "No usaste el asistente en este intento."
-      }
+      },
+      "loading": "Cargando cómo usaste la IA…"
     },
     "package": {
       "title": "Paquete de entrega",
