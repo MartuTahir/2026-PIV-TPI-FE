@@ -23,7 +23,8 @@ export interface CourseImportTemplateBase {
 /**
  * Files of a practical repository once the import has loaded its template: the base files, with the
  * files of the document written over them (same path replaces, new path is added) and the grading
- * descriptor generated from the hidden tests, which always replaces the base one. Nothing is deleted.
+ * descriptor generated from the hidden tests, which always replaces the base one. The example tests of the
+ * base that the document does not replace are left out (the sync deletes them).
  * @param baseFiles the files of the base template
  * @param template the code and tests of the document
  * @returns one entry per path, the base order first
@@ -41,6 +42,8 @@ export function composeTemplateFiles(
   const byPath = new Map<string, WorkspaceFileDto>();
   for (const file of baseFiles) byPath.set(file.path, { path: file.path, content: file.content });
   for (const file of incoming) byPath.set(file.path, { path: file.path, content: file.content });
+  // The example tests the sync deletes must not travel in `files`: the repository would keep them.
+  for (const path of staleTestPaths(baseFiles, template)) byPath.delete(path);
   return [...byPath.values()];
 }
 
@@ -103,6 +106,8 @@ export function buildGradingYml(hiddenTests: readonly ImportTemplateFile[]): str
  * @param commitMessage the message of the commit
  * @param importId the import the practical belongs to
  * @param ref the challenge ref in the document
+ * @param retryToken set on a second attempt after a 409: a new operation id, because the backend keeps an
+ *   operation that FAILED as failed and answers 409 to every replay of it
  * @returns the body of `POST template/sync`
  */
 export function buildTemplateSyncRequest(
@@ -111,6 +116,7 @@ export function buildTemplateSyncRequest(
   commitMessage: string,
   importId: string,
   ref: string,
+  retryToken?: string,
 ): TemplateSyncRequest {
   return {
     files: composeTemplateFiles(base.files, template),
@@ -121,7 +127,7 @@ export function buildTemplateSyncRequest(
     ],
     commitMessage,
     operationId: templateOperationId(
-      `${importId}:${ref}:template:${base.mainSha}:${base.testsSha}`,
+      `${importId}:${ref}:template:${base.mainSha}:${base.testsSha}${retryToken ? `:retry:${retryToken}` : ''}`,
     ),
   };
 }

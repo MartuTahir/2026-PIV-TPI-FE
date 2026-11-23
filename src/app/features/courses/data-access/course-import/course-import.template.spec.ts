@@ -69,6 +69,18 @@ describe('composeTemplateFiles', () => {
     expect(new Set(paths).size).toBe(paths.length);
   });
 
+  it('leaves out the example tests of the base the document does not replace', () => {
+    const withExample = [
+      ...BASE_FILES,
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/MainTest.java', content: 'x' },
+    ];
+
+    const paths = composeTemplateFiles(withExample, TEMPLATE).map(file => file.path);
+
+    expect(paths).not.toContain('tests/src/test/java/ar/edu/utn/hidden/MainTest.java');
+    expect(paths).toContain(HIDDEN_A.path);
+  });
+
   it('keeps the base order, with the new files at the end', () => {
     const files = composeTemplateFiles(BASE_FILES, TEMPLATE).map(file => file.path);
 
@@ -187,6 +199,13 @@ describe('buildTemplateSyncRequest', () => {
     const again = buildTemplateSyncRequest(base, TEMPLATE, 'msg', 'imp-1', 'p1');
 
     expect(again.operationId).toBe(first.operationId);
+  });
+
+  it('asks for a new operation id on a retry token', () => {
+    const first = buildTemplateSyncRequest(base, TEMPLATE, 'msg', 'imp-1', 'p1');
+    const retried = buildTemplateSyncRequest(base, TEMPLATE, 'msg', 'imp-1', 'p1', 'token-1');
+
+    expect(retried.operationId).not.toBe(first.operationId);
   });
 
   it('asks for a new operation id when the commits moved', () => {

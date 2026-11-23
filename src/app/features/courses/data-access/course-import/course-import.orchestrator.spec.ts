@@ -1887,6 +1887,17 @@ describe('CourseImportOrchestrator', () => {
       expect(lastOf(states).phase).toBe('completed');
     });
 
+    it('sends the second attempt after a 409 with a new operation id', () => {
+      collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ sync: [refused(409, { code: 'STALE_REFS' }), ok({})] }));
+
+      const ids = log
+        .filter(entry => entry.line === `POST ${BASE}/template/sync`)
+        .map(entry => (entry.body as { operationId: string }).operationId);
+      expect(ids).toHaveLength(2);
+      expect(ids[1]).not.toBe(ids[0]);
+    });
+
     it('fails the template when the repository refuses its content, and keeps the publication pending', () => {
       const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
       serve(withTemplate({ sync: [refused(422, { detail: 'El paquete no coincide' })] }));

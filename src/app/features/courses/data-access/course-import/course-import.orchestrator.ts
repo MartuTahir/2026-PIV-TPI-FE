@@ -1183,7 +1183,7 @@ export class CourseImportOrchestrator {
     challengeId: string,
     template: ImportPracticalTemplate,
   ): Observable<ChallengeContentStatus> {
-    const sendOnce = (): Observable<ChallengeContentStatus> =>
+    const sendOnce = (retryToken?: string): Observable<ChallengeContentStatus> =>
       this.client.getTemplateFiles(challengeId).pipe(
         switchMap(base =>
           this.client.syncTemplate(
@@ -1194,14 +1194,17 @@ export class CourseImportOrchestrator {
               `Import del curso: contenido de ${challenge.title}`,
               ctx.importId,
               challenge.ref,
+              retryToken,
             ),
           ),
         ),
         switchMap(() => this.client.contentStatus(challengeId)),
       );
+    // The second attempt carries a new operation id: the first may have FAILED in the backend, which
+    // answers 409 to every replay of a failed operation.
     return sendOnce().pipe(
       catchError((error: unknown) =>
-        errorStatus(error) === 409 ? sendOnce() : throwError(() => error),
+        errorStatus(error) === 409 ? sendOnce(crypto.randomUUID()) : throwError(() => error),
       ),
     );
   }
