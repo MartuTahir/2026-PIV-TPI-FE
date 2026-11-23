@@ -7,6 +7,7 @@ import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-t
 import {
   AttemptFacts,
   AttemptSettlementDetails,
+  AttemptSettlementSettled,
   AttemptSettlementStep,
 } from '../../data-access/attempt-settlement.service';
 import { AttemptItemsView } from '../../data-access/attempt-summary';
@@ -329,6 +330,66 @@ describe('AttemptSummaryComponent', () => {
       expect(host.querySelector('.earned-coins')?.textContent).toContain('+50');
       expect(host.querySelector('.earned-coins')?.textContent).toContain('monedas');
       expect(earned(host)).toContain('Recompensas');
+    });
+
+    describe('daily goal and streak bonuses', () => {
+      const withBonus = (
+        modifiers: NonNullable<AttemptSettlementSettled['experienceBreakdown']>['modifiers'],
+        overrides: Partial<AttemptSettlementSettled> = {},
+      ): AttemptSettlementStep => ({
+        ...PASSED,
+        xp: 251,
+        coins: 237,
+        experienceBreakdown: { totalAwarded: 251, rows: [], modifiers },
+        ...overrides,
+      });
+      const DAILY_GOAL = {
+        type: 'DAILY_GOAL',
+        bonusXp: 1,
+        streakLength: 1,
+        bonusCoins: 137,
+      } as const;
+      const bonusOf = (host: HTMLElement, cell: string): string =>
+        text(host.querySelector(`${cell} .earned-bonus`));
+
+      it('shows the bonus apart from what the challenge gave, with its tag', () => {
+        const host = render(GRADED, withBonus([DAILY_GOAL]));
+
+        expect(text(host.querySelector('.earned-xp > .earned-value'))).toBe('+250 XP');
+        expect(bonusOf(host, '.earned-xp')).toBe('+1 XP Bono');
+        expect(text(host.querySelector('.earned-coins > .earned-value'))).toBe('+100');
+        expect(bonusOf(host, '.earned-coins')).toBe('+137 Bono');
+      });
+
+      it('adds up every daily goal and streak bonus, and leaves the streak boosts out', () => {
+        const host = render(
+          GRADED,
+          withBonus([
+            DAILY_GOAL,
+            { type: 'CHALLENGE_STREAK', bonusXp: 4, streakLength: 3, bonusCoins: 10 },
+            { type: 'DAILY_STREAK_BOOST', bonusXp: 20, streakLength: 2, boostPercent: 10 },
+          ]),
+        );
+
+        expect(text(host.querySelector('.earned-xp > .earned-value'))).toBe('+246 XP');
+        expect(bonusOf(host, '.earned-xp')).toBe('+5 XP Bono');
+        expect(text(host.querySelector('.earned-coins > .earned-value'))).toBe('+90');
+        expect(bonusOf(host, '.earned-coins')).toBe('+147 Bono');
+      });
+
+      it('shows the amounts whole without a breakdown, or with a bonus that does not fit', () => {
+        const steps: AttemptSettlementStep[] = [
+          { ...PASSED, xp: 251, coins: 237 },
+          withBonus([{ ...DAILY_GOAL, bonusXp: 251, bonusCoins: 300 }]),
+        ];
+        for (const step of steps) {
+          const host = render(GRADED, step);
+
+          expect(text(host.querySelector('.earned-xp > .earned-value'))).toBe('+251 XP');
+          expect(text(host.querySelector('.earned-coins > .earned-value'))).toBe('+237');
+          expect(host.querySelector('.earned-bonus')).toBeNull();
+        }
+      });
     });
 
     it('says in words that no XP or coins were gained, dimmed', () => {

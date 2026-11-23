@@ -178,13 +178,28 @@ export function joinTransactions<T>(
  */
 const PART_RANK: Readonly<Record<string, number>> = { xp: 0, coins: 1, lives: 3, items: 4 };
 
+/** `kind` of the part of an XP movement that is a daily goal or streak bonus (tpi-roadmap#518). */
+export const XP_BONUS_KIND = 'XP_BONUS';
+
+/** Parts that are the daily goal or streak bonus of a challenge, coins or XP. */
+const BONUS_KINDS: ReadonlySet<string> = new Set(['CHALLENGE_BONUS_CREDIT', XP_BONUS_KIND]);
+
+/** True when the part is the daily goal or streak bonus of a challenge, coins or XP. */
+export function isBonusPart(type?: string | null): boolean {
+  return !!type && BONUS_KINDS.has(type);
+}
+
 /**
  * Rank of a part by its resource and ledger type; lower goes first. What a chest gave, coins or
- * XP, goes after its debit, so the row is read from the debit and named after the chest.
+ * XP, goes after its debit, so the row is read from the debit and named after the chest. A bonus
+ * goes right after what the challenge gave of the same resource, and never heads the row when
+ * that is there.
  */
 export function partRank(resource: string, type?: string | null): number {
   if (type === MARKET_CHEST_XP_KIND) return PART_RANK['coins'] + 1;
-  return (PART_RANK[resource] ?? PART_RANK['items']) + (type === 'CHEST_COIN_PRIZE_CREDIT' ? 1 : 0);
+  const base = PART_RANK[resource] ?? PART_RANK['items'];
+  if (isBonusPart(type)) return base + 0.5;
+  return base + (type === 'CHEST_COIN_PRIZE_CREDIT' ? 1 : 0);
 }
 
 /**

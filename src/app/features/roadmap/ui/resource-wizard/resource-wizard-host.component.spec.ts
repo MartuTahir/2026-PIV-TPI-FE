@@ -70,9 +70,12 @@ describe('ResourceWizardHostComponent', () => {
   let deleteContent: ReturnType<typeof vi.fn>;
   let publishPage: ReturnType<typeof vi.fn>;
   let updateContent: ReturnType<typeof vi.fn>;
+  let saveNodeEdit: ReturnType<typeof vi.fn>;
   let show: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    // The unit is shared by the suite: every test starts from the same two nodes.
+    unit.activities.splice(0, unit.activities.length, node('a'), node('b'));
     // The store answers as the roadmap does: the node is created and the reload is awaited.
     addActivityAt = vi.fn((_sectionId: string, _dto: unknown, _pos: unknown, ok: AddCallback) =>
       ok({ id: 'new-node' }),
@@ -81,6 +84,10 @@ describe('ResourceWizardHostComponent', () => {
     deleteContent = vi.fn(() => of(undefined));
     publishPage = vi.fn((): Observable<{ id: string }> => of({ id: 'page-1' }));
     updateContent = vi.fn((): Observable<{ id: string }> => of({ id: 'up-1' }));
+    saveNodeEdit = vi.fn(
+      (_unit: string, _node: Activity, _dto: unknown, _changes: unknown, ok: () => void): void =>
+        ok(),
+    );
     show = vi.fn();
 
     const store = {
@@ -88,6 +95,7 @@ describe('ResourceWizardHostComponent', () => {
       sectionById: (id: string): Section | undefined => (id === UNIT_ID ? unit : undefined),
       courseCohortId: (): string => 'cohort-1',
       addActivityAt,
+      saveNodeEdit,
       failureMessage: (error: unknown, fallback: string): string =>
         error instanceof Error ? error.message : fallback,
     };
@@ -512,6 +520,33 @@ describe('ResourceWizardHostComponent', () => {
     });
   });
 
+  it('refuses a link with the name and address of a node that was already there, and writes nothing', () => {
+    const existing = {
+      ...node('c'),
+      name: 'Guía de SQL',
+      resourceUrl: 'https://example.com/sql',
+      contentId: 'content-of-another-node',
+    } as Activity;
+    const before = unit.activities;
+    unit.activities = [...before, existing];
+    try {
+      const fixture = create();
+
+      submitOne(fixture, submission({ id: 1, draft: linkDraft() }));
+
+      expect(addActivityAt).not.toHaveBeenCalled();
+      expect(saveNodeEdit).not.toHaveBeenCalled();
+      const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
+        .componentInstance as ResourceWizardComponent;
+      expect(wizard.state.serverError()).toEqual({
+        field: 'title',
+        message: 'resourceWizard.errors.duplicateName',
+      });
+    } finally {
+      unit.activities = before;
+    }
+  });
+
   it('lets the teacher pick prerequisites from earlier units when adding a resource to a subsection', () => {
     const sub3: Section = {
       id: 'sub-3',
@@ -581,5 +616,75 @@ describe('ResourceWizardHostComponent', () => {
 
     expect(wizard.state.requirement().kind).toBe('pick');
     expect(wizard.state.requirement().picked.length).toBe(1);
+  });
+
+  it('updates the node a failed try already created instead of creating another one', () => {
+    // The create reached the roadmap and the answer was lost: the unit now has the node.
+    const created: Activity = {
+      id: 'node-created',
+      name: 'Guía de SQL',
+      type: 'theory',
+      isMandatory: true,
+      contentId: 'content-1',
+    } as Activity;
+    addActivityAt.mockImplementationOnce(() => {
+      unit.activities.push(created);
+      throw new Error('timeout');
+    });
+
+    const fixture = create();
+    // The first try stores the content and fails on the node; the retry finds the node.
+    expect(() => submitOne(fixture, submission())).not.toThrow();
+    addActivityAt.mockClear();
+    submitOne(fixture, submission());
+
+    expect(addActivityAt).not.toHaveBeenCalled();
+    expect(saveNodeEdit).toHaveBeenCalledTimes(1);
+    expect(callArgs(saveNodeEdit, 0)[1]).toBe(created);
+  });
+
+  it('refuses a title another resource of the unit already uses, before publishing it', () => {
+    unit.activities.push({
+      id: 'node-taken',
+      name: 'Guía de SQL',
+      type: 'theory',
+      isMandatory: true,
+      contentId: 'other-content',
+    } as Activity);
+    const showServerError = vi.spyOn(ResourceWizardComponent.prototype, 'showServerError');
+
+    const fixture = create();
+    submitOne(fixture, submission());
+
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(addActivityAt).not.toHaveBeenCalled();
+    expect(showServerError).toHaveBeenCalledWith(1, expect.objectContaining({ field: 'title' }));
+  });
+
+  it('refuses two resources of the same batch with the same name', () => {
+    const showServerError = vi.spyOn(ResourceWizardComponent.prototype, 'showServerError');
+
+    const fixture = create();
+    host(fixture).onSubmitted([
+      submission({ id: 1 }),
+      submission({ id: 2, draft: linkDraft({ linkUrl: 'https://example.com/otra' }) }),
+    ]);
+
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(addActivityAt).not.toHaveBeenCalled();
+    expect(showServerError).toHaveBeenCalledWith(2, expect.objectContaining({ field: 'title' }));
+  });
+
+  it('marks the title when the roadmap refuses the name as duplicate', () => {
+    addActivityAt.mockImplementationOnce((_s, _d, _p, _ok, error: AddError) =>
+      error({ code: 'ROADMAP_NODE_DUPLICATE_NAME' }),
+    );
+    const showServerError = vi.spyOn(ResourceWizardComponent.prototype, 'showServerError');
+
+    const fixture = create();
+    submitOne(fixture, submission());
+
+    expect(showServerError).toHaveBeenCalledWith(1, expect.objectContaining({ field: 'title' }));
+    expect(host(fixture).errorMessage()).not.toBe('');
   });
 });

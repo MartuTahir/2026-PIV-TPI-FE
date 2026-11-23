@@ -255,7 +255,6 @@ interface IssuedCode {
             [selectedOs]="selectedOs()"
             [shell]="shell()"
             [shells]="shells()"
-            [pullCommand]="pullCommand()"
             [macosInstallCommand]="macosInstallCommand()"
             [runCommand]="runCommand()"
             [code]="visibleCode()"
@@ -359,13 +358,14 @@ export class AttemptLaunchPageComponent {
   private terminalWatched = false;
   private workspaceWatched = false;
   /**
-   * The selected system, the pull and the macOS installer. The pick of this page wins over the one
+   * The selected system and the macOS installer. The pick of this page wins over the one
    * made on the screen that created the attempt; the wizard only displays them.
    */
   private readonly launchEnvironment = createLaunchEnvironment({
-    challengeId: () => this.challengeIdOfAttempt(),
-    shell: () => this.shell(),
-    codeImageRef: () => this.visibleCode()?.desktopImageRef,
+    // The preparing screen keeps the pick under the id of the opening navigation, which is not
+    // always the practical challenge id (variants): read it from the same place the stage is.
+    challengeId: () =>
+      this.handoff.launchedChallengeOf(this.attemptId()) ?? this.challengeIdOfAttempt(),
   });
   protected readonly selectedOs = this.launchEnvironment.selectedOs;
   /** The runtime a code is issued for: the VM on macOS, the container anywhere else. */
@@ -954,7 +954,6 @@ export class AttemptLaunchPageComponent {
     return command.ok ? { ok: true, value: command.value.singleLine } : command;
   });
   /** The `docker pull` of the image, or null for a local image or no image. */
-  readonly pullCommand = this.launchEnvironment.pullCommand;
   readonly canRequest = computed(
     () =>
       !this.starting() &&

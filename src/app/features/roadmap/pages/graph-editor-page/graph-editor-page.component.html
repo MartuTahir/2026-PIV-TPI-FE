@@ -795,6 +795,19 @@
   />
 }
 
+@if (recoveryDeleteOpen()) {
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'roadmapNodes.removeConfirmTitle' | t: { name: nodesByIdForDeletion()?.name ?? '' }"
+    [message]="recoveryDeleteLead() | t"
+    [confirmLabel]="'roadmapNodes.removeConfirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    [destructive]="true"
+    (confirmed)="recoveryDeleteOpen.set(false); deleteNode()"
+    (cancelled)="cancelNodeDelete()"
+  />
+}
+
 @if (repositoryDrawerUnitId(); as repoUnitId) {
   <app-repository-selection-drawer
     [cohortId]="courseCohortId()"

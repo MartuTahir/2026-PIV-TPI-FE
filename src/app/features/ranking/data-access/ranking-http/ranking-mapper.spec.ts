@@ -316,6 +316,7 @@ describe('toRankingView — student view', () => {
     const tied = row(1, {
       stats: {
         level: 4,
+        levelProgressPct: 0,
         badges: 5,
         lostLives: null,
         completedExercises: 9,
@@ -327,6 +328,7 @@ describe('toRankingView — student view', () => {
 
     expect(view.list[0]).toMatchObject({
       nodeLevel: 4,
+      levelProgressPct: 0,
       badges: 5,
       completedExercises: 9,
       mandatoryPassedPct: 80,
@@ -357,6 +359,7 @@ describe('toRankingView — student view', () => {
 
     expect(view.list[0]).toMatchObject({
       nodeLevel: null,
+      levelProgressPct: null,
       lostLives: null,
       lives: null,
       coins: null,

@@ -8,12 +8,20 @@ export interface LaunchOsRequirement {
   readonly key: string;
 }
 
-/** What the computer, download and link stages show for one operating system. */
+/** Official external documentation link shown inside the requirements drawer. */
+export interface LaunchOsDocLink {
+  readonly labelKey: string;
+  readonly href: string;
+}
+
+/** What the requirements drawer and launch stage show for one operating system. */
 export interface LaunchOsGuide {
   /** Requirements of the computer, in order. */
   readonly requirements: readonly LaunchOsRequirement[];
   /** Commands that tell whether the computer is ready. */
   readonly diagnostics: string;
+  /** Official download/setup URLs for this operating system. */
+  readonly links: readonly LaunchOsDocLink[];
   /** Name of the terminal, as the code block header shows it. */
   readonly terminal: string;
   /** Prompt the sample of the terminal ends with. */
@@ -42,6 +50,16 @@ export const LAUNCH_OS_GUIDE: Readonly<Record<LaunchOs, LaunchOsGuide>> = {
       { icon: 'sliders', key: 'requirementResources' },
     ],
     diagnostics: 'docker version\nwsl --version',
+    links: [
+      {
+        labelKey: 'wizard.os.windows.links.docker',
+        href: 'https://docs.docker.com/desktop/setup/install/windows-install/',
+      },
+      {
+        labelKey: 'wizard.os.windows.links.wsl',
+        href: 'https://learn.microsoft.com/windows/wsl/install',
+      },
+    ],
     terminal: 'PowerShell',
     prompt: 'PS C:\\>',
     launch: 'command',
@@ -55,6 +73,16 @@ export const LAUNCH_OS_GUIDE: Readonly<Record<LaunchOs, LaunchOsGuide>> = {
       { icon: 'sliders', key: 'wizard.os.linux.reqs.3' },
     ],
     diagnostics: 'docker version\necho $DISPLAY',
+    links: [
+      {
+        labelKey: 'wizard.os.linux.links.docker',
+        href: 'https://docs.docker.com/engine/install/',
+      },
+      {
+        labelKey: 'wizard.os.linux.links.group',
+        href: 'https://docs.docker.com/engine/install/linux-postinstall/',
+      },
+    ],
     terminal: 'Terminal',
     prompt: '$',
     launch: 'command',
@@ -68,6 +96,12 @@ export const LAUNCH_OS_GUIDE: Readonly<Record<LaunchOs, LaunchOsGuide>> = {
       { icon: 'link', key: 'wizard.os.macos.reqs.3' },
     ],
     diagnostics: 'sw_vers -productVersion\nuname -m\ndf -h ~ | tail -1',
+    links: [
+      {
+        labelKey: 'wizard.os.macos.links.apple',
+        href: 'https://support.apple.com/es-lamr/109033',
+      },
+    ],
     terminal: 'Terminal',
     prompt: '$',
     launch: 'app',

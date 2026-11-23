@@ -17,6 +17,7 @@ import {
   EconomicItemSummary,
   spentBreakdownItems,
 } from '../../../data-access/attempt-economic-breakdown.models';
+import { isStreakBonus } from '../../../practical-review/data-access/attempt-feedback.models';
 import {
   AttemptSettlementStep,
   AttemptVerdict,
@@ -155,6 +156,15 @@ const BLANK = ' ';
                 <generic-item-icon kind="xp" [size]="28" aria-hidden="true" />
                 @if (earnedXp(); as xp) {
                   <strong class="earned-value">{{ xp }}</strong>
+                  <!-- The daily goal or streak bonus, apart from what the challenge gave. -->
+                  @if (xpBonus(); as bonus) {
+                    <span class="earned-bonus">
+                      <strong class="earned-value">{{ bonus }}</strong>
+                      <generic-badge tone="gold" appearance="soft" size="sm">
+                        {{ 'attemptResult.attempt.earned.bonus' | t }}
+                      </generic-badge>
+                    </span>
+                  }
                 } @else if (step.xp === 0) {
                   <span>{{ 'attemptResult.attempt.earned.noXp' | t }}</span>
                 } @else {
@@ -168,6 +178,15 @@ const BLANK = ' ';
                   <span class="earned-unit">
                     {{ 'attemptResult.attempt.earned.coinsUnit' | t }}
                   </span>
+                  <!-- The daily goal or streak bonus, apart from what the challenge gave. -->
+                  @if (coinsBonus(); as bonus) {
+                    <span class="earned-bonus">
+                      <strong class="earned-value">{{ bonus }}</strong>
+                      <generic-badge tone="gold" appearance="soft" size="sm">
+                        {{ 'attemptResult.attempt.earned.bonus' | t }}
+                      </generic-badge>
+                    </span>
+                  }
                 } @else if (coinsNote(); as note) {
                   <span>{{ note | t }}</span>
                 } @else {
@@ -366,10 +385,19 @@ const BLANK = ' ';
 
       .earned-item {
         display: inline-flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: var(--space-3);
         min-width: 0;
         font-size: var(--fs-h2);
+      }
+
+      /* The bonus beside what the challenge gave: smaller, with its "Bono" tag. */
+      .earned-bonus {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-size: var(--fs-lead);
       }
 
       .earned-value {
@@ -777,20 +805,76 @@ export class AttemptSummaryComponent {
     );
   }
 
-  /** The XP the attempt gave, signed and with its unit; null when there is none (or none confirmed). */
+  /**
+   * XP and coins of the daily goal and streak bonuses, as Motor broke them down; zero without a
+   * breakdown (a hidden score, or an attempt closed before Motor kept one). The streak boosts are
+   * left out: they are a percentage of the challenge's own XP.
+   */
+  private readonly streakBonus = computed(() => {
+    const step = this.settled();
+    const modifiers = step?.kind === 'settled' ? (step.experienceBreakdown?.modifiers ?? []) : [];
+    return modifiers.filter(isStreakBonus).reduce(
+      (sum, bonus) => ({
+        xp: sum.xp + Math.max(0, bonus.bonusXp),
+        coins: sum.coins + Math.max(0, bonus.bonusCoins),
+      }),
+      { xp: 0, coins: 0 },
+    );
+  });
+
+  /**
+   * The bonus inside the XP the attempt gave, when it is a part of it: some, and less than the
+   * whole. Otherwise zero, and the XP shows whole, as before.
+   */
+  private readonly xpBonusPart = computed(() => {
+    const xp = this.settled()?.xp;
+    const bonus = this.streakBonus().xp;
+    return typeof xp === 'number' && bonus > 0 && bonus < xp ? bonus : 0;
+  });
+
+  /** The same for the coins the ledgers settled, which already include the bonus. */
+  private readonly coinsBonusPart = computed(() => {
+    const coins = this.coinsDelta();
+    const bonus = this.streakBonus().coins;
+    return coins !== null && bonus > 0 && bonus < coins ? bonus : 0;
+  });
+
+  /**
+   * The XP the attempt gave, signed and with its unit, without its bonus; null when there is none
+   * (or none confirmed).
+   */
   protected readonly earnedXp = computed(() => {
     this.i18n.lang();
     const xp = this.settled()?.xp;
-    return typeof xp === 'number' && xp > 0 ? `+${this.regional.number(xp, '1.0-2')} XP` : null;
+    if (typeof xp !== 'number' || xp <= 0) return null;
+    return `+${this.regional.number(xp - this.xpBonusPart(), '1.0-2')} XP`;
   });
 
-  /** The coins the attempt moved, signed; null when there are none or they are not confirmed. */
+  /** The XP of the daily goal or streak bonus, apart; null when there is none to tell apart. */
+  protected readonly xpBonus = computed(() => {
+    this.i18n.lang();
+    const bonus = this.xpBonusPart();
+    return bonus > 0 ? `+${this.regional.number(bonus, '1.0-2')} XP` : null;
+  });
+
+  /**
+   * The coins the attempt moved, signed, without its bonus; null when there are none or they are
+   * not confirmed.
+   */
   protected readonly earnedCoins = computed(() => {
     this.i18n.lang();
-    const coins = this.coinsDelta();
-    if (coins === null || coins === 0) return null;
+    const total = this.coinsDelta();
+    if (total === null || total === 0) return null;
+    const coins = total - this.coinsBonusPart();
     const formatted = this.regional.number(Math.abs(coins), '1.0-2');
     return coins > 0 ? `+${formatted}` : `−${formatted}`;
+  });
+
+  /** The coins of the daily goal or streak bonus, apart; null when there are none to tell apart. */
+  protected readonly coinsBonus = computed(() => {
+    this.i18n.lang();
+    const bonus = this.coinsBonusPart();
+    return bonus > 0 ? `+${this.regional.number(bonus, '1.0-2')}` : null;
   });
 
   /** The coins as the ledgers settled them; null while they are unknown or not yet confirmed. */

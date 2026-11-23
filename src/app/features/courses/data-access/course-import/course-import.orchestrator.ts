@@ -69,6 +69,7 @@ import {
   CoursePracticalTemplateStaleError,
   CoursePublishNotReadyError,
   CoursePublishRefusedError,
+  type CourseImportRecoveryReconcileResponse,
 } from './course-import.steps.client';
 import type { CourseImportTemplateBase } from './course-import.template';
 import {
@@ -129,7 +130,21 @@ export interface CourseImportRunState {
   readonly fatalError?: CourseImportFatalError;
   /** Step keys Courses still misses after a refused `complete` (its 409 `missing` param). */
   readonly missingSteps?: readonly string[];
+  /** Outcome of the recovery reconcile; absent when it did not run (nothing was published). */
+  readonly recovery?: CourseImportRecoveryOutcome;
 }
+
+/**
+ * Outcome of the best-effort recovery reconcile. It is not a Courses step (an unknown step key is
+ * refused with COURSE_IMPORT_UNKNOWN_STEP), so it lives only in the run report. A failure never
+ * fails the import: it comes as `warningCode`.
+ */
+export type CourseImportRecoveryOutcome =
+  | ({ readonly ok: true } & CourseImportRecoveryReconcileResponse)
+  | { readonly ok: false; readonly warningCode: string };
+
+/** Warning code of a reconcile that could not be done. */
+export const COURSE_IMPORT_RECOVERY_RECONCILE_FAILED = 'COURSE_IMPORT_RECOVERY_RECONCILE_FAILED';
 
 /** One change of the run; the reducer turns it into the next state. */
 export type CourseImportChange =
@@ -152,6 +167,7 @@ export type CourseImportChange =
       readonly phase: CourseImportRunPhase;
       readonly missingSteps?: readonly string[];
     }
+  | { readonly kind: 'recovery'; readonly outcome: CourseImportRecoveryOutcome }
   | { readonly kind: 'fatal'; readonly code: string; readonly status?: number };
 
 /** What the teacher chose for a run. */
@@ -289,6 +305,8 @@ export function reduceCourseImportState(
         phase: change.phase,
         ...(change.missingSteps !== undefined ? { missingSteps: change.missingSteps } : {}),
       };
+    case 'recovery':
+      return { ...state, recovery: change.outcome };
     case 'fatal':
       return {
         ...state,
@@ -683,6 +701,7 @@ export class CourseImportOrchestrator {
       this.roadmapChanges(ctx),
       this.challengeChanges(ctx),
       this.practicalPublishChanges(ctx),
+      this.recoveryChanges(ctx),
       this.completeChange(ctx),
     );
   }
@@ -1329,6 +1348,30 @@ export class CourseImportOrchestrator {
     );
     return from(dependents).pipe(
       concatMap(step => this.settle(ctx, step, 'blocked', BLOCKED_CODE)),
+    );
+  }
+
+  /* ---------------------------------------------------------------- Recovery */
+
+  /**
+   * Asks the roadmap to create the recovery nodes its asynchronous provisioning missed. It runs on
+   * every run (a resume repeats it, the call is idempotent) and only when challenges were published.
+   * It never fails or stalls the import: any error becomes a warning in the report. It is not
+   * recorded in Courses, which would refuse the unknown step key.
+   */
+  private recoveryChanges(ctx: RunContext): Observable<CourseImportChange> {
+    if (!ctx.publish) return EMPTY;
+    return defer(() => this.client.reconcileRecovery(ctx.cohortId)).pipe(
+      map((summary): CourseImportChange => ({
+        kind: 'recovery',
+        outcome: { ok: true, ...summary },
+      })),
+      catchError(() =>
+        of<CourseImportChange>({
+          kind: 'recovery',
+          outcome: { ok: false, warningCode: COURSE_IMPORT_RECOVERY_RECONCILE_FAILED },
+        }),
+      ),
     );
   }
 

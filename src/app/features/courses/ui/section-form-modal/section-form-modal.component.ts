@@ -15,14 +15,18 @@ import {
   GenericCallout,
   GenericInput,
   GenericDrawer,
+  GenericSelect,
   GenericSwitch,
   GenericTabs,
   GenericTextarea,
+  type GenericSelectOption,
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 import { PrerequisitePickerComponent } from '../../../roadmap/ui/prerequisite-picker/prerequisite-picker.component';
 import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
 import { isValidMinXp, parseMinXp } from '../../../roadmap/domain/rule-tree';
+import type { Biome } from '../../../roadmap/data-access/roadmap/biomes';
+import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
 
 import { SectionResponse } from '../../data-access/section.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -41,17 +45,24 @@ export interface SectionFormValue {
   prerequisiteIds?: string[];
   /** Optional minimum XP required to unlock the section or subsection. */
   minXp?: number;
+  /** Look of the roadmap unit on the map; only when the form shows the map fields. */
+  biome?: Biome;
 }
 
 type SectionFormTab = 'information' | 'prerequisites';
 
 const TITLE_MAX_LENGTH = 200;
+/** A roadmap unit's name, as the roadmap service accepts it. */
+const MAP_TITLE_MIN_LENGTH = 3;
+const MAP_TITLE_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 1000;
+const DEFAULT_BIOME: Biome = 'Forest';
 
 /**
  * Presentational modal to create or edit a cohort section (US #2197 — T2).
  *
- * Validates the title locally (required, trimmed, up to 200 chars), keeps the
+ * Validates the title locally (required, trimmed, up to 200 chars; 3 to 80 with the map fields,
+ * which add the roadmap unit's biome), keeps the
  * entered data on server errors, and blocks the submit button while a request
  * is in flight. The parent owns the API call, submitting and requestError state.
  * Focus handling (first field on open, return to opener on close) is provided by
@@ -66,6 +77,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     GenericCallout,
     GenericInput,
     GenericDrawer,
+    GenericSelect,
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
@@ -140,7 +152,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             cdkFocusInitial
             [label]="'courses.sectionForm.title' | t"
             [placeholder]="'courses.sectionForm.titlePlaceholder' | t"
-            [maxlength]="titleMaxLength"
+            [maxlength]="titleMaxLength()"
             [hint]="titleHint()"
             [error]="titleError()"
             [disabled]="submitting()"
@@ -157,6 +169,15 @@ const DESCRIPTION_MAX_LENGTH = 1000;
               [error]="descriptionError()"
               [disabled]="submitting()"
               [(value)]="description"
+            />
+          }
+
+          @if (showMapFields()) {
+            <generic-select
+              [label]="'nodeWizard.sectionBiome' | t"
+              [options]="biomeOptions()"
+              [disabled]="submitting()"
+              [(value)]="biomeValue"
             />
           }
 
@@ -246,6 +267,31 @@ export class SectionFormModalComponent {
   readonly prerequisiteOptions = input<readonly PrerequisiteSection[]>([]);
   /** Initial minimum XP to prefill when editing with prerequisites enabled. */
   readonly initialMinXp = input<number | undefined>(undefined);
+  /**
+   * Adds the roadmap unit's map field (biome) and asks for the name the roadmap accepts (3 to 80
+   * characters). Creating a section from the roadmap map turns it on; the Courses views do not.
+   */
+  readonly showMapFields = input(false);
+  readonly biome = signal<Biome>(DEFAULT_BIOME);
+
+  /** Biomes a unit can have (the ones the backend stores), by their translated name. */
+  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return SELECTABLE_BIOMES.map(biome => ({
+      value: biome,
+      label: this.i18n.t(BIOME_LABEL[biome].label),
+    }));
+  });
+
+  /** String bridge of the biome selector with the union. */
+  get biomeValue(): string {
+    return this.biome();
+  }
+  set biomeValue(value: string | undefined) {
+    if (value && (SELECTABLE_BIOMES as readonly string[]).includes(value)) {
+      this.biome.set(value as Biome);
+    }
+  }
 
   readonly activeTab = signal<SectionFormTab>('information');
   /** Units picked as prerequisites, in course order. */
@@ -304,8 +350,11 @@ export class SectionFormModalComponent {
   readonly isVisible = linkedSignal(() => this.section()?.isVisible ?? this.defaultVisible());
   readonly hasSubmitted = signal(false);
 
-  readonly titleMaxLength = TITLE_MAX_LENGTH;
-  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
+  readonly titleMinLength = computed(() => (this.showMapFields() ? MAP_TITLE_MIN_LENGTH : 1));
+  readonly titleMaxLength = computed(() =>
+    this.showMapFields() ? MAP_TITLE_MAX_LENGTH : TITLE_MAX_LENGTH,
+  );
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength()}`);
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
 
   readonly modalTitle = computed(() => {
@@ -363,9 +412,16 @@ export class SectionFormModalComponent {
     this.i18n.lang();
     const title = this.title().trim();
     if (!title) return this.i18n.t('courses.sectionForm.errors.titleRequired');
-    return title.length <= TITLE_MAX_LENGTH
+    const min = this.titleMinLength();
+    const max = this.titleMaxLength();
+    if (this.showMapFields()) {
+      return title.length >= min && title.length <= max
+        ? ''
+        : this.i18n.t('nodeWizard.nameRange', { min, max });
+    }
+    return title.length <= max
       ? ''
-      : this.i18n.t('courses.sectionForm.errors.titleLength', { max: TITLE_MAX_LENGTH });
+      : this.i18n.t('courses.sectionForm.errors.titleLength', { max });
   });
 
   readonly descriptionError = computed(() => {
@@ -388,8 +444,8 @@ export class SectionFormModalComponent {
   readonly canAdvance = computed(() => {
     const title = this.title().trim();
     return (
-      !!title &&
-      title.length <= TITLE_MAX_LENGTH &&
+      title.length >= this.titleMinLength() &&
+      title.length <= this.titleMaxLength() &&
       this.description().length <= DESCRIPTION_MAX_LENGTH
     );
   });
@@ -443,6 +499,7 @@ export class SectionFormModalComponent {
         ? { prerequisiteIds: [...this.prerequisiteIds()] }
         : {}),
       ...(minXp !== undefined ? { minXp } : {}),
+      ...(this.showMapFields() ? { biome: this.biome() } : {}),
     });
   }
 }

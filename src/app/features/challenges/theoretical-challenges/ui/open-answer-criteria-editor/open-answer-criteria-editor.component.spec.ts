@@ -53,6 +53,15 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(text(fixture)).toContain('Suma: 100 / 100');
   });
 
+  it('keeps the note about optional criteria with no rows, as when the last one is removed', () => {
+    const fixture = render();
+
+    expect(element(fixture).querySelector('.optional-note')?.textContent).toContain(
+      'Los criterios son opcionales, pero te sugerimos agregarlos',
+    );
+    expect(text(fixture)).not.toContain('Opcional: repartí la nota');
+  });
+
   it('makes the key from the name without repeating it', () => {
     const fixture = render();
     const editor = fixture.componentInstance;
@@ -225,6 +234,14 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(hint?.getAttribute('aria-label')).toBe('Ayuda: Criterios con peso');
     expect(element(fixture).querySelector('.criteria-title app-help-hint')).toBeNull();
     expect(text(fixture)).not.toContain('Repartí la nota en criterios.');
+  });
+
+  it('says the criteria are optional but suggested, since they give the AI more context', () => {
+    const fixture = render([row('a', 100)]);
+
+    expect(element(fixture).querySelector('.optional-note')?.textContent).toContain(
+      'Los criterios son opcionales, pero te sugerimos agregarlos',
+    );
   });
 
   it('labels the name and weight columns with visible headers above the rows', () => {
@@ -434,6 +451,14 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
         { key: '', name: '', description: '', weight: 10 },
       ]);
       expect(text(fixture)).toContain('Descuenta hasta 10 % de la pregunta');
+    });
+
+    it('says the penalties are optional but suggested, in their own words', () => {
+      const fixture = renderPenalties([{ key: '', name: '', description: '', weight: 10 }]);
+      const note = element(fixture).querySelector('.optional-note')?.textContent;
+
+      expect(note).toContain('Las penalizaciones son opcionales, pero te sugerimos agregarlas');
+      expect(note).not.toContain('Los criterios');
     });
 
     it('accepts weights under 100 and offers no even split', () => {

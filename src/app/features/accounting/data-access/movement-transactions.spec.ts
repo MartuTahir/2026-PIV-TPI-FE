@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   RECTIFICATION_GAP_MS,
+  XP_BONUS_KIND,
+  isBonusPart,
   isOrderRef,
   joinTransactions,
   mergeParts,
@@ -187,6 +189,28 @@ describe('partRank', () => {
     ];
     expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
     expect(new Set(ranks).size).toBe(ranks.length);
+  });
+
+  it('puts a bonus right after what the challenge gave of its resource, before the rest', () => {
+    const ranks = [
+      partRank('xp', 'XP'),
+      partRank('xp', XP_BONUS_KIND),
+      partRank('coins', 'CHALLENGE_CREDIT'),
+      partRank('coins', 'CHALLENGE_BONUS_CREDIT'),
+      partRank('lives', 'CHALLENGE_DEDUCT'),
+    ];
+    expect([...ranks].sort((a, b) => a - b)).toEqual(ranks);
+    expect(new Set(ranks).size).toBe(ranks.length);
+  });
+});
+
+describe('isBonusPart', () => {
+  it('tells the daily goal or streak bonus of a challenge, coins or XP', () => {
+    expect(isBonusPart('CHALLENGE_BONUS_CREDIT')).toBe(true);
+    expect(isBonusPart(XP_BONUS_KIND)).toBe(true);
+    expect(isBonusPart('CHALLENGE_CREDIT')).toBe(false);
+    expect(isBonusPart('XP')).toBe(false);
+    expect(isBonusPart(undefined)).toBe(false);
   });
 });
 

@@ -38,7 +38,6 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { withFragment } from '../../../../core/utils/with-fragment';
 import {
@@ -93,6 +92,7 @@ import {
   isRuleGroup,
   ruleLeavesTyped,
 } from '../../domain/rule-tree';
+import { isRecoveryNode } from '../../domain/lives-recovery';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { dependentsOf as nodeDependentsOf, type NodeDependent } from '../../domain/node-requirers';
 import {
@@ -112,6 +112,7 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
+import { ExistingChallengeDrawerComponent } from '../../ui/existing-challenge-drawer/existing-challenge-drawer.component';
 import { RecoveryDrawerComponent } from '../../ui/recovery-drawer/recovery-drawer.component';
 import { BoundaryNodeCardComponent } from '../../ui/boundary-node-card/boundary-node-card.component';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
@@ -119,7 +120,7 @@ import {
   ContentIndexingNoticeComponent,
   type IndexingRepositoryLink,
 } from '../../ui/content-indexing-notice/content-indexing-notice.component';
-import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
+import { editedNodeWith, newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
   type EditorResult,
   type PendingLink,
@@ -288,6 +289,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     NgTemplateOutlet,
     TPipe,
     RecoveryDrawerComponent,
+    ExistingChallengeDrawerComponent,
   ],
   providers: [DragAutoScrollService],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -310,7 +312,6 @@ export class RoadmapSectionNodesComponent {
   readonly recovery = inject(RecoveryStore);
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
-  private readonly permissions = inject(PermissionsService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   /** Viewer identity for the node dialog: only the author of a challenge edits its quiz questions. */
@@ -352,7 +353,6 @@ export class RoadmapSectionNodesComponent {
   readonly canWrite = input(true);
   /** Whether the course has the platform AI on: with it off the node editor locks the AI switch. */
   readonly aiEnabled = input(true);
-  /** Whether the dialog may start the challenge authoring flow this page cannot complete for GESTOR. */
   /** Emitted when a challenge node is clicked (typically by a student). */
   readonly openChallenge = output<Activity>();
 
@@ -535,12 +535,57 @@ export class RoadmapSectionNodesComponent {
   /** Drawer de recuperación abierto. */
   readonly recoveryOpen = signal(false);
 
-  /** Nodo de recuperación de la sección, si ya existe. */
-  readonly recoveryNode = computed(() =>
-    this.unit()?.activities.find(
-      activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId,
-    ),
+  /** Nodo de recuperación de la sección, si ya existe (aunque todavía no tenga desafío). */
+  readonly recoveryNode = computed(() => this.unit()?.activities.find(isRecoveryNode));
+
+  /** Choosing a challenge of the section for its recovery node by hand. */
+  readonly recoveryPickOpen = signal(false);
+
+  /** The section's recovery node even when it has no challenge yet (a failed or empty rotation). */
+  readonly recoveryEmptyNode = computed(() =>
+    this.unit()?.activities.find(activity => activity.livesPolicy === 'RECOVERY'),
   );
+
+  /**
+   * Challenges the teacher can choose for the recovery node: the ones of this course's cohort. The picker
+   * links the challenge as it is and does not copy it, so one of another cohort would be shared by both.
+   */
+  readonly recoveryPoolItems = computed(() => {
+    const catalog = this.challengePoolStore.catalog();
+    const cohortId = this.store.courseCohortId();
+    return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges].filter(
+      item => !!cohortId && item.courseCohortId === cohortId,
+    );
+  });
+
+  readonly recoveryPoolStatus = computed(() => {
+    const { THEORETICAL, PRACTICAL } = this.challengePoolStore.catalog();
+    if (THEORETICAL.status === 'loading' || PRACTICAL.status === 'loading') return 'loading';
+    if (THEORETICAL.status === 'error' || PRACTICAL.status === 'error') return 'error';
+    return this.recoveryPoolItems().length > 0 ? 'ready' : 'empty';
+  });
+
+  /** Points the recovery node at the chosen challenge (PUT of its node), keeping everything else. */
+  pickRecoveryChallenge(challengeId: string): void {
+    const node = this.recoveryEmptyNode();
+    const unit = this.unit();
+    const item = this.recoveryPoolItems().find(entry => entry.challengeId === challengeId);
+    if (!node || !unit || !item) return;
+    if (!isEditableActivity(node)) return;
+    // From the node as it is saved: the full PUT would otherwise clear its description, icon,
+    // window, limits and availability.
+    this.store.editActivity(
+      unit.id,
+      node.id,
+      {
+        ...editedNodeWith(node, { name: node.name, isMandatory: node.isMandatory }),
+        type: item.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+        challengeId,
+        livesPolicy: 'RECOVERY',
+      },
+      () => this.recoveryPickOpen.set(false),
+    );
+  }
 
   /** Job pendiente de la sección, si hay uno. */
   readonly recoveryJob = computed(() => {
@@ -615,8 +660,19 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     const nodes = (unit?.activities ?? []).filter(isEditableActivity);
     const used = new Set<string>();
+    // By content id first, for every node: two links to the same address are two resources, and a
+    // node must keep its own. Only a node with no content id falls back to the address, and only
+    // onto a resource that no other node already reads.
+    const byId = new Map(
+      nodes.map(node => [node.id, resources.find(r => node.contentId === r.id)] as const),
+    );
+    byId.forEach(resource => resource && used.add(resource.id));
     const rows: NodeRow[] = nodes.map(node => {
-      const resource = resources.find(r => readsResource(node, r));
+      const resource =
+        byId.get(node.id) ??
+        (node.contentId
+          ? undefined
+          : resources.find(r => !used.has(r.id) && readsResource(node, r)));
       if (resource) used.add(resource.id);
       return resource ? { kind: 'node', node, resource } : { kind: 'node', node };
     });
@@ -764,6 +820,10 @@ export class RoadmapSectionNodesComponent {
     // ask the Motor for the catalogues of a course nobody is editing.
     effect(() => {
       if (this.dialogOpen()) untracked(() => this.challengePoolStore.enable());
+    });
+    // The catalog is read when the teacher chooses a challenge for the recovery node.
+    effect(() => {
+      if (this.recoveryPickOpen()) untracked(() => this.challengePoolStore.enable());
     });
     // Solo el docente abre el SSE de recuperación.
     effect(() => {
@@ -1680,9 +1740,13 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node'
       ? {
           title: 'roadmapNodes.removeConfirmTitle',
-          lead: this.shouldDeleteAttachedResource(row)
-            ? 'roadmapNodes.removeNodeWithResourceConfirmLead'
-            : 'roadmapNodes.removeConfirmLead',
+          lead: isRecoveryNode(row.node)
+            ? this.store.isLastRecoveryNode(row.node.id)
+              ? 'roadmapNodes.removeLastRecoveryConfirmLead'
+              : 'roadmapNodes.removeRecoveryConfirmLead'
+            : this.shouldDeleteAttachedResource(row)
+              ? 'roadmapNodes.removeNodeWithResourceConfirmLead'
+              : 'roadmapNodes.removeConfirmLead',
           aria: this.shouldDeleteAttachedResource(row)
             ? 'roadmapNodes.removeNodeWithResourceConfirmAria'
             : 'roadmapNodes.removeConfirmAria',
@@ -1715,8 +1779,11 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!unit) return;
     const resourceId = this.shouldDeleteAttachedResource(row) ? row.resource?.id : undefined;
+    const wasRecovery = isRecoveryNode(row.node);
     this.store.removeActivity(unit.id, row.node.id, () => {
       if (resourceId) this.removeResource.emit(resourceId);
+      // The backend cancels the unit's pending recovery jobs: read the pool again.
+      if (wasRecovery) this.recovery.loadPool(unit.id);
     });
   }
 
@@ -1822,7 +1889,7 @@ export class RoadmapSectionNodesComponent {
     this.store.addActivityAfterPrevious(unit.id, readingNodeOf(resource), () => {
       const created = this.store
         .sectionById(unit.id)
-        ?.activities.find(node => readsResource(node, resource));
+        ?.activities.find(node => node.contentId === resource.id);
       if (created) this.openRules(created.id);
     });
   }

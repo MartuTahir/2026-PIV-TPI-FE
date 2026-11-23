@@ -242,6 +242,32 @@ describe('StudentKeysAdminFacade', () => {
     expect(toast.success).toHaveBeenCalledWith('studentKeys.toast.saved');
   });
 
+  it('A6b turns off and back on a provider the courses use but with no organization model', () => {
+    // The backend counts only organization models for the admin, so a course-only provider is 0 of 0.
+    const courseOnly = (enabled: boolean): StudentKeysProviderEntry =>
+      provider('course-llm', enabled, 0, 0);
+    service.settings.mockReturnValue(of(settings));
+    service.providers.mockReturnValue(of([courseOnly(true)]));
+    service.models.mockReturnValue(of([]));
+    facade.load();
+
+    service.saveProvider.mockReturnValueOnce(of(courseOnly(false)));
+    service.providers.mockReturnValue(of([courseOnly(false)]));
+    facade.providerToggled({ provider: 'course-llm', enabled: false });
+    expect(facade.view()?.providers[0]).toMatchObject({ id: 'course-llm', enabled: false });
+
+    service.saveProvider.mockReturnValueOnce(of(courseOnly(true)));
+    service.providers.mockReturnValue(of([courseOnly(true)]));
+    facade.providerToggled({ provider: 'course-llm', enabled: true });
+
+    expect(service.saveProvider.mock.calls).toEqual([
+      ['course-llm', false],
+      ['course-llm', true],
+    ]);
+    expect(facade.view()?.providers[0]).toMatchObject({ id: 'course-llm', enabled: true });
+    expect(facade.error()).toBeNull();
+  });
+
   it('A7 sends every enabled mark of every provider, without the toggled-off one, and the tutor off', () => {
     load();
     service.saveModels.mockReturnValue(of([]));
@@ -646,6 +672,39 @@ describe('StudentKeysAdminFacade', () => {
       );
       facade.modelAdded({ provider: 'nope', modelId: 'm', acceptRetention: true });
       expect(facade.addError()).toBe('studentKeys.catalog.error.modelProvider');
+    });
+
+    it('D5: a repeated model 409 says where it is loaded from params.scope (tpi-llm 4.133.0)', () => {
+      load();
+      service.addProviderModel.mockReturnValueOnce(
+        throwError(() => problem(409, 'CONFLICT', '', { scope: 'ORGANIZATION' })),
+      );
+      facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelDuplicateOrganization');
+
+      service.addProviderModel.mockReturnValueOnce(
+        throwError(() => problem(409, 'CONFLICT', '', { scope: 'COURSE' })),
+      );
+      facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelDuplicateCourse');
+
+      service.addProviderModel.mockReturnValueOnce(
+        throwError(() => problem(409, 'CONFLICT', '', { scope: 'ELSEWHERE' })),
+      );
+      facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelDuplicate');
+    });
+
+    it('D5: saving the marks with a deployment outside the catalog (422) shows the error on screen', () => {
+      load();
+      service.saveModels.mockReturnValueOnce(
+        throwError(() => problem(422, 'VALIDATION_ERROR', 'models')),
+      );
+
+      facade.modelToggled({ deploymentId: 'dep-2', enabled: false });
+
+      expect(facade.error()).toBe('generic');
+      expect(facade.addError()).toBeNull();
     });
 
     it('F5/F6: the catalog providers carry their model count and known id', () => {

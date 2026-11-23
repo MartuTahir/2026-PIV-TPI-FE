@@ -1,14 +1,18 @@
-/* The wizard sizes and folds this strip and centers the levels in it; here only the levels. */
 :host {
+  --wz-ink: color-mix(in srgb, var(--bg-app) 15%, black);
+
   display: block;
+  flex: none;
 }
 
-.levels {
+/* ---------- 2-stage stepper: pixel hexagons with a dotted track between them ---------- */
+.wz-steps {
+  flex: none;
   display: flex;
-  flex: 1;
-  min-width: 0;
   align-items: center;
   gap: 8px;
+  padding: 12px 24px 8px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .ws {
@@ -34,18 +38,6 @@
 .ws:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 4px;
-}
-
-.levels.entered .ws {
-  animation: unlock 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both 0.08s;
-}
-
-.levels.entered .ws:nth-child(2) {
-  animation-delay: 0.16s;
-}
-
-.levels.entered .ws:nth-child(3) {
-  animation-delay: 0.24s;
 }
 
 .hexw {
@@ -327,20 +319,6 @@
   }
 }
 
-@keyframes unlock {
-  0% {
-    opacity: 0;
-    transform: translateY(-16px) scale(0.8);
-    filter: brightness(2.2);
-  }
-
-  100% {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
 @media (width <= 760px) {
   .st,
   .nm {
@@ -357,8 +335,7 @@
   .ws.spin .hexw::before,
   .ws.cur .hexw,
   .ws.cur .hexw::after,
-  .ws.cur .ws-seg-fill,
-  .levels.entered .ws {
+  .ws.cur .ws-seg-fill {
     animation: none;
   }
 }

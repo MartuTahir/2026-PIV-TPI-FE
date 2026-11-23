@@ -57,6 +57,7 @@ export interface RankingRow {
    * null when the level is not available (the level curve could not be read).
    */
   nodeLevel: number | null;
+  levelProgressPct: number | null;
   percentile: number;
   zone: Zone;
   /** First tiebreaker criterion (RF-RNK-11). */

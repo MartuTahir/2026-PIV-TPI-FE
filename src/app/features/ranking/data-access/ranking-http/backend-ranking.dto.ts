@@ -14,6 +14,7 @@ export type BackendTiebreak =
 export interface BackendRankingStats {
   /** null when Backoffice (level curve) did not answer. */
   level: number | null;
+  levelProgressPct?: number | null;
   badges: number;
   /** null = not available yet (P-28). It never means zero. */
   lostLives: number | null;

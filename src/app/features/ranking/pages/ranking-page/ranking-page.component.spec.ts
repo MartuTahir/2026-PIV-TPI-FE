@@ -117,6 +117,7 @@ function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
     fileNumber: '1',
     avatar: {} as RankingRow['avatar'],
     xpTotal: 1000 - position,
+    levelProgressPct: null,
     nodeLevel: 2,
     percentile: 50,
     zone: 'none',
@@ -1381,7 +1382,9 @@ describe('RankingPageComponent', () => {
     });
 
     it('exports the ranking by position, readable by a Spanish Excel (; and 66,7)', async () => {
-      const el = create(zoned());
+      const view = zoned();
+      view.rows[2] = { ...view.rows[2], position: 2, displayPosition: 3, tiebreak: 'shared' };
+      const el = create(view);
       const save = vi
         .spyOn(TestBed.inject(ExportService), 'saveBlob')
         .mockImplementation(() => undefined);
@@ -1396,9 +1399,12 @@ describe('RankingPageComponent', () => {
       expect(bytes).toEqual([0xef, 0xbb, 0xbf]);
       const lines = (await blob.text()).split('\r\n');
       expect(lines[0]).toBe(
-        '"Puesto";"Legajo";"Apellido";"Nombre";"Nivel";"XP";"Nota";"Insignias";"Obligatorios";"Vidas perdidas";"Estado"',
+        '"Posición en la tabla";"Puesto oficial";"Legajo";"Apellido";"Nombre";"Nivel";"XP";"Nota";"Insignias";"Obligatorios";"Vidas perdidas";"Estado"',
       );
-      expect(lines[1]).toBe('"1";"501";"Núñez";"Íñigo";"2";"999";"66,7";"0";"100";"0";"Candidato"');
+      expect(lines[1]).toBe(
+        '"1";"1";"501";"Núñez";"Íñigo";"2";"999";"66,7";"0";"100";"0";"Candidato"',
+      );
+      expect(lines[3]).toMatch(/^"3";"2";/);
       expect(lines).toHaveLength(5);
     });
 
@@ -1416,7 +1422,7 @@ describe('RankingPageComponent', () => {
 
         const lines = (await save.mock.calls[0][0].text()).split('\r\n');
         // A saved local order preference no longer changes course positions.
-        expect(lines[1]).toMatch(/^"1";"501";"Núñez";"Íñigo";/);
+        expect(lines[1]).toMatch(/^"1";"1";"501";"Núñez";"Íñigo";/);
         expect(lines[1]).toMatch(/"Candidato"$/);
         expect(lines[2]).toMatch(/^"2";/);
       } finally {
@@ -2489,7 +2495,8 @@ describe('RankingPageComponent — row detail (RF-RNK-07)', () => {
     expect(detail?.querySelector('.rk-detail-closing generic-card')).not.toBeNull();
     expect(detail?.querySelector('.rk-detail-metrics generic-data-list')).not.toBeNull();
     expect(detail?.textContent).toContain('Nivel');
-    expect(detail?.textContent).toContain('Puesto 01 / 2');
+    expect(detail?.textContent).toMatch(/Posición en la tabla\s+01\s*\/\s*2/);
+    expect(detail?.textContent).not.toContain('Puesto oficial compartido');
     // Lives come from the student's progress, out of the course's PAR-12 (5 here, not a fixed 3).
     const lives = detail?.querySelector('generic-data-list');
     expect(lives?.textContent).toContain('Vidas');

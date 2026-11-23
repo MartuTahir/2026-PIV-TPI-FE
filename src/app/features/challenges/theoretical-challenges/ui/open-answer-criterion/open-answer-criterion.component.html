@@ -1,7 +1,15 @@
 <!-- What the AI looks at; a form in steps shows it apart from the criteria. -->
 <div class="part" [hidden]="view() === 'criteria'">
   <div class="section-head">
-    <h3 class="section-title">{{ 'theoretical.rubric.status.title' | t }}</h3>
+    <!-- The help sits beside the heading, never inside it, so the heading keeps its own name. -->
+    <div class="title-row">
+      <h3 class="section-title">{{ 'theoretical.rubric.status.title' | t }}</h3>
+      <app-help-hint
+        [iconSize]="18"
+        [title]="'theoretical.rubric.status.title' | t"
+        [steps]="['theoretical.rubric.status.help' | t]"
+      />
+    </div>
     <!-- Not a live region: typing a weight would announce it on every key, and the sum of the
          criteria is already announced by the criteria editor. -->
     <p class="state">
@@ -70,9 +78,21 @@
         {{ 'theoretical.rubric.cancel' | t }}
       </generic-button>
     } @else {
-      <generic-button variant="secondary" size="sm" [disabled]="!canSuggest()" (click)="suggest()">
-        {{ 'theoretical.rubric.improve' | t }}
-      </generic-button>
+      <div class="title-row improve-row">
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="!canSuggest()"
+          (click)="suggest()"
+        >
+          {{ 'theoretical.rubric.improve' | t }}
+        </generic-button>
+        <app-help-hint
+          [iconSize]="18"
+          [title]="'theoretical.rubric.improve' | t"
+          [steps]="['theoretical.rubric.improveHelp' | t]"
+        />
+      </div>
       @if (suggestHint(); as hint) {
         <p class="muted">{{ hint | t }}</p>
       }

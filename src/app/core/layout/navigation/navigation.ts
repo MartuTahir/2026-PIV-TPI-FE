@@ -241,6 +241,7 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
           '/platform/permissions',
           '/platform/base-packs',
           '/platform/legal/terms',
+          '/platform/help-manuals',
           '/platform/access-denied',
         ],
       },

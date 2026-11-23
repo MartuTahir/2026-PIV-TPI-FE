@@ -92,6 +92,42 @@ describe('RecoveryDrawerComponent — a failed read or action is told', () => {
     expect(text()).toContain('No se pudo completar la recuperación.');
   });
 
+  describe('an empty rotation', () => {
+    it('says why instead of showing a blank list, and offers retry and picking a challenge', () => {
+      fixture.componentRef.setInput('canPick', true);
+      pools.set(new Map([[SECTION_ID, POOL]]));
+      fixture.detectChanges();
+
+      expect(query('generic-callout')).not.toBeNull();
+      expect(text()).toContain('no tiene desafíos');
+      const picked = vi.fn();
+      fixture.componentInstance.pickChallenge.subscribe(picked);
+      fixture.componentInstance.pick();
+      expect(picked).toHaveBeenCalled();
+    });
+
+    it('names the state of a recovery job that has no challenge yet', () => {
+      const job = {
+        id: 'j',
+        sectionId: SECTION_ID,
+        status: 'READY_FOR_REVIEW',
+        modality: 'THEORETICAL',
+      };
+      pools.set(new Map([[SECTION_ID, { ...POOL, jobs: [job] } as unknown as RecoveryPool]]));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.emptyReason()).toContain('Hay una recuperación en estado');
+    });
+
+    it('offers to pick a challenge when the pool read failed', () => {
+      fixture.componentRef.setInput('canPick', true);
+      error.set('No se pudo leer.');
+      fixture.detectChanges();
+
+      expect(text()).toContain('Elegir un desafío de la sección');
+    });
+  });
+
   describe('reviewing a draft', () => {
     function job(id: string, status: RecoveryJob['status']): RecoveryJob {
       return { id, sectionId: SECTION_ID, status, modality: 'THEORETICAL' } as RecoveryJob;

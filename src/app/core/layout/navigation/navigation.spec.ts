@@ -285,6 +285,30 @@ describe('shell navigation', () => {
     expect(without.map(item => item.path)).not.toContain('/platform/legal/terms');
   });
 
+  it('lights up only the owning platform item on every platform destination', () => {
+    const items = platformNavigation(() => true).primary;
+
+    for (const owner of items) {
+      const matched = (owner.match ?? []).filter(
+        (base): base is string => typeof base === 'string',
+      );
+      for (const path of [owner.path, ...matched]) {
+        const active = items.filter(item => isNavItemActive(item, path));
+        expect(active.map(item => item.path)).toEqual([owner.path]);
+      }
+    }
+  });
+
+  it('keeps the owning platform item lit on the subpages of its destination', () => {
+    const items = platformNavigation(() => true).primary;
+    const activeOn = (url: string): string[] =>
+      items.filter(item => isNavItemActive(item, url)).map(item => item.path);
+
+    expect(activeOn('/platform/accounts/7/access')).toEqual(['/platform/accounts']);
+    expect(activeOn('/platform/organizations/3')).toEqual(['/platform']);
+    expect(activeOn('/platform/help-manuals/anything')).toEqual(['/platform/help-manuals']);
+  });
+
   it('never offers the legal terms entry in the organization Backoffice', () => {
     expect(SECTIONS.map(section => section.route)).not.toContain('/admin/legal/terms');
   });

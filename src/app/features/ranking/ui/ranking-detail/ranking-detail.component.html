@@ -106,11 +106,20 @@
         } @else {
           <generic-title class="rk-detail-name" [level]="3">{{ anon().pseudonym }}</generic-title>
         }
+        @let tablePosition = row().displayPosition ?? row().position;
         <p class="rk-detail-position">
-          {{ 'ranking.detail.position' | t }}
-          <strong class="tabular">{{ pad(row().position) }}</strong>
+          {{ (isStaff() ? 'ranking.detail.tablePosition' : 'ranking.detail.position') | t }}
+          <strong class="tabular">
+            {{ pad(isStaff() ? tablePosition : row().position) }}
+          </strong>
           / {{ total() }}
         </p>
+        @if (isStaff() && (row().tiebreak === 'shared' || tablePosition !== row().position)) {
+          <p class="rk-detail-position">
+            {{ 'ranking.detail.officialTiedPosition' | t }}
+            <strong class="tabular">{{ pad(row().position) }}</strong>
+          </p>
+        }
         @if (gap(); as nextGap) {
           @if (nextGap.kind !== 'top') {
             <p class="rk-detail-next">
@@ -235,6 +244,7 @@
             {{ hidden('XP') ? '—' : order() === 'SCORE' ? scoreValue() : row().xpTotal }}
           </strong>
         </div>
+        @let progressPct = xpPct();
         @if (hidden('XP')) {
           <small>{{ 'ranking.page.hidden.data' | t }}</small>
         } @else if (order() === 'SCORE') {
@@ -247,15 +257,15 @@
             />
           }
           <small>{{ scoreHint() }}</small>
-        } @else {
+        } @else if (progressPct !== null) {
           <generic-progress
-            [value]="xpPct()"
+            [value]="progressPct"
             [max]="100"
             tone="gold"
             size="sm"
-            [ariaLabel]="'ranking.detail.xpHint' | t: { pct: xpPct() }"
+            [ariaLabel]="'ranking.detail.xpHint' | t: { pct: progressPct }"
           />
-          <small>{{ 'ranking.detail.xpHint' | t: { pct: xpPct() } }}</small>
+          <small>{{ 'ranking.detail.xpHint' | t: { pct: progressPct } }}</small>
         }
       </div>
 

@@ -130,7 +130,7 @@
             <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
           </generic-callout>
         }
-        @if (!selection.singleTechnology() && selection.offeredStacks().length) {
+        @if (!selection.singleTechnology() && selection.stackSelectorVisible()) {
           <app-web-stack-selector
             [stacks]="selection.offeredStacks()"
             [value]="selection.chosenStackId()"

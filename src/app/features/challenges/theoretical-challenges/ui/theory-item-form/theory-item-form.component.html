@@ -459,6 +459,14 @@
             (valueChange)="openRubric.set($event)"
             [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
           />
+          <div class="check-help-row lexical-note">
+            <p class="open-hint">{{ 'theoryForm.rubricLexicalNote' | t }}</p>
+            <app-help-hint
+              [iconSize]="18"
+              [title]="'theoryForm.lexicalCorrectorTitle' | t"
+              [steps]="['theoryForm.lexicalCorrectorHelp' | t]"
+            />
+          </div>
           <!-- Only a course with AI has a corrector to ask; a new question starts with it off. -->
           @if (courseHasAi()) {
             <generic-switch

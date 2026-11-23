@@ -57,6 +57,7 @@ const rankingRow = (studentId: string, position: number): RankingRow => ({
   fileNumber: '1',
   avatar: {} as RankingRow['avatar'],
   xpTotal: 100 - position,
+  levelProgressPct: null,
   nodeLevel: 2,
   percentile: 90,
   zone: 'p90',

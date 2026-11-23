@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router, provideRouter, type Event as RouterEvent } from '@angular/router';
@@ -1088,6 +1089,98 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).not.toContain(node.id);
   });
 
+  it('keeps the rest of the recovery node when a challenge is picked for it', () => {
+    const { fixture, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+    const recovery = {
+      ...node,
+      livesPolicy: 'RECOVERY' as const,
+      description: 'Texto del nodo',
+      iconKey: 'generic_star' as const,
+      allowedRetries: 2,
+    };
+    vi.spyOn(component, 'recoveryEmptyNode').mockReturnValue(recovery);
+    vi.spyOn(component, 'recoveryPoolItems').mockReturnValue([
+      { challengeId: 'pick-1', type: 'THEORETICAL' },
+    ] as never);
+    const edit = vi.spyOn(store(), 'editActivity').mockImplementation(() => undefined);
+
+    component.pickRecoveryChallenge('pick-1');
+
+    expect(edit).toHaveBeenCalledOnce();
+    expect(edit.mock.calls[0][2]).toMatchObject({
+      challengeId: 'pick-1',
+      livesPolicy: 'RECOVERY',
+      type: 'theoretical-challenge',
+      description: 'Texto del nodo',
+      iconKey: 'generic_star',
+      allowedRetries: 2,
+    });
+  });
+
+  it('offers for the recovery node only the challenges of this cohort', () => {
+    // Before the component exists: its computed reads the catalog and the cohort the first time it renders.
+    vi.spyOn(store(), 'courseCohortId').mockReturnValue('cohort-1');
+    const item = (challengeId: string, courseCohortId?: string) =>
+      ({
+        challengeId,
+        type: 'THEORETICAL',
+        title: challengeId,
+        difficulty: 'MEDIUM',
+        authorId: 'a',
+        courseCohortId,
+      }) as never;
+    vi.spyOn(TestBed.inject(ChallengePoolStore), 'catalog').mockReturnValue({
+      THEORETICAL: {
+        status: 'ready',
+        challenges: [item('own', 'cohort-1'), item('other', 'cohort-2'), item('personal')],
+      },
+      PRACTICAL: { status: 'ready', challenges: [] },
+    });
+    const { fixture } = nodeWithDependents(false);
+
+    expect(fixture.componentInstance.recoveryPoolItems().map(entry => entry.challengeId)).toEqual([
+      'own',
+    ]);
+  });
+
+  it('warns that lives cannot be recovered when the node removed is a recovery one', () => {
+    const { fixture, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+
+    expect(component.removalTexts({ kind: 'node', node: recovery }).lead).toBe(
+      'roadmapNodes.removeRecoveryConfirmLead',
+    );
+    expect(component.removalTexts({ kind: 'node', node }).lead).not.toContain('Recovery');
+  });
+
+  it('says so when the recovery node removed is the last one of the course', () => {
+    const { fixture, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+    vi.spyOn(component.store, 'isLastRecoveryNode').mockReturnValue(true);
+
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+
+    expect(component.removalTexts({ kind: 'node', node: recovery }).lead).toBe(
+      'roadmapNodes.removeLastRecoveryConfirmLead',
+    );
+  });
+
+  it('reads the recovery pool again after removing a recovery node', () => {
+    const { fixture, section, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+    const loadPool = vi.spyOn(component.recovery, 'loadPool').mockReturnValue();
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+    vi.spyOn(component.store, 'removeActivity').mockImplementation((_unit, _id, ok) => ok?.());
+    component.pendingRemoval.set({ kind: 'node', node: recovery });
+
+    component.confirmRemoval();
+
+    expect(loadPool).toHaveBeenCalledWith(section.id);
+  });
+
   it('keeps a required node when the removal is cancelled', () => {
     const { fixture, section, node } = nodeWithDependents(true);
     const component = fixture.componentInstance;
@@ -1856,6 +1949,33 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       if (!row) throw new Error(`no row for ${title}`);
       return row;
     }
+
+    it('keeps one node per link when two links share the same address', () => {
+      const first: SectionResource = { ...LINK, id: 'link-a', title: 'yt1' };
+      const second: SectionResource = { ...LINK, id: 'link-b', title: 'yt2' };
+      const section = store().sections()[0];
+      for (const resource of [first, second]) {
+        store().addActivityAfterPrevious(section.id, {
+          name: resource.title,
+          type: 'theory',
+          isMandatory: true,
+          resourceUrl: resource.url ?? undefined,
+          contentId: resource.id,
+        });
+      }
+      const { fixture } = mountWith([first, second]);
+
+      const rows = fixture.componentInstance.rows();
+
+      expect(rows.filter(row => row.kind === 'resource')).toEqual([]);
+      const linked = rows.flatMap(row =>
+        row.kind === 'node' && row.resource ? [[row.node.contentId, row.resource.id]] : [],
+      );
+      expect(linked).toEqual([
+        ['link-a', 'link-a'],
+        ['link-b', 'link-b'],
+      ]);
+    });
 
     it('opens the wizard of a file in edit mode, with the resource and no node yet', () => {
       const { fixture } = mountWith([FILE]);

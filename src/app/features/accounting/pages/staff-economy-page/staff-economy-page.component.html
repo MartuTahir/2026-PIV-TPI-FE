@@ -21,7 +21,7 @@
       [movements]="totalsMovements()"
       [earned]="totalsEarned()"
       [spent]="totalsSpent()"
-      [failed]="!!summary.error()"
+      [failed]="summaryFailed()"
       (retry)="summary.reload()"
     />
 
@@ -185,9 +185,9 @@
           />
         }
 
-        <div class="list" [attr.aria-busy]="loading()">
+        <div class="list" [attr.aria-busy]="busy()">
           <p class="tpi-sr-only" role="status">
-            @if (loading()) {
+            @if (busy()) {
               {{ 'accounting.movements.loading' | t }}
             } @else if (exporting()) {
               {{ 'accounting.staffEconomy.export.busy' | t }}
@@ -197,7 +197,7 @@
             <!-- The "to" field of the panel, or the notice above when it is closed, says what to fix. -->
           } @else if (searchUnavailable()) {
             <!-- The notice of the roster above says why the search cannot run. -->
-          } @else if (movements.error()) {
+          } @else if (listFailed()) {
             <!-- ui-review: `title` here is the input of app-error-state, not the native attribute. -->
             <app-error-state
               [title]="'accounting.staffEconomy.loadErrorTitle' | t"
@@ -224,13 +224,13 @@
             <!-- The rows shown stay, at full contrast and out of reach, until the next read
                  arrives: the status above says it to a screen reader, the spinner to the eye. -->
             <div class="table-wrap">
-              @if (loading()) {
+              @if (busy()) {
                 <div class="busy" aria-hidden="true">
                   <generic-spinner size="sm" [label]="'accounting.movements.loading' | t" />
                 </div>
               }
               <app-staff-movements-table
-                [inert]="loading()"
+                [inert]="busy()"
                 [movements]="view().rows"
                 [challengeTitles]="challengeTitles()"
                 (opened)="onOpened($event)"
@@ -264,7 +264,7 @@
 
       <app-staff-economy-summary
         [summary]="summaryValue()"
-        [summaryFailed]="!!summary.error()"
+        [summaryFailed]="summaryFailed()"
         [catalog]="catalogFigures()"
         [catalogFailed]="catalogFailed()"
         (filterPicked)="pickFromCard($event)"
@@ -286,7 +286,7 @@
     (closed)="closeHistory()"
   >
     @if (historyStudent()) {
-      <div class="history" [attr.aria-busy]="historyLoading()">
+      <div class="history" [attr.aria-busy]="historyBusy()">
         @if (canAdjust()) {
           <!-- Straight to the adjustment, for this student only. -->
           <div class="history-actions">
@@ -297,7 +297,7 @@
           </div>
         }
         <p class="tpi-sr-only" role="status">
-          @if (historyLoading()) {
+          @if (historyBusy()) {
             {{ 'accounting.movements.loading' | t }}
           } @else if (historyView().ready) {
             {{ 'accounting.staffEconomy.history.count' | t: { count: historyView().total } }}
@@ -316,7 +316,7 @@
           </generic-callout>
         }
 
-        @if (history.error()) {
+        @if (historyFailed()) {
           <!-- ui-review: `title` here is the input of app-error-state, not the native attribute. -->
           <app-error-state
             [title]="'accounting.staffEconomy.loadErrorTitle' | t"
@@ -342,17 +342,17 @@
             [movements]="historyView().total"
             [earned]="historyFigures().earned"
             [spent]="historyFigures().spent"
-            [failed]="!!historySummary.error()"
+            [failed]="historySummaryFailed()"
             (retry)="historySummary.reload()"
           />
           <div class="table-wrap">
-            @if (historyLoading()) {
+            @if (historyBusy()) {
               <div class="busy" aria-hidden="true">
                 <generic-spinner size="sm" [label]="'accounting.movements.loading' | t" />
               </div>
             }
             <app-staff-movements-table
-              [inert]="historyLoading()"
+              [inert]="historyBusy()"
               idPrefix="history-"
               [showStudent]="false"
               [movements]="historyView().rows"
