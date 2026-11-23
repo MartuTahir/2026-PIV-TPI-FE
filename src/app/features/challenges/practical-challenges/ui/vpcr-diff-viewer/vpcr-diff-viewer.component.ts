@@ -146,7 +146,7 @@ const DRAG_THRESHOLD_PX = 4;
     }
     .file-path {
       font-family: var(--font-mono);
-      font-size: var(--fs-sm);
+      font-size: var(--fs-small);
       color: var(--text-primary);
       overflow-wrap: anywhere;
       flex: 1;
@@ -155,7 +155,7 @@ const DRAG_THRESHOLD_PX = 4;
       display: inline-flex;
       gap: 0.5rem;
       font-family: var(--font-mono);
-      font-size: var(--fs-xs);
+      font-size: var(--fs-micro);
     }
     .additions {
       color: var(--accent-success);
@@ -171,7 +171,7 @@ const DRAG_THRESHOLD_PX = 4;
       background: var(--bg-surface-alt);
       color: var(--text-secondary);
       font-family: var(--font-mono);
-      font-size: var(--fs-xs);
+      font-size: var(--fs-micro);
       border-top: 1px solid var(--border-subtle);
     }
     .line {
@@ -188,7 +188,7 @@ const DRAG_THRESHOLD_PX = 4;
       background: transparent;
       color: var(--text-primary);
       font-family: var(--font-mono);
-      font-size: var(--fs-sm);
+      font-size: var(--fs-small);
       text-align: left;
       white-space: pre;
       /* A row of code, not a button: the kit metrics would draw it 32px tall and bold. */
@@ -242,7 +242,7 @@ const DRAG_THRESHOLD_PX = 4;
     .line-eof {
       padding: 0 0.5rem;
       color: var(--text-secondary);
-      font-size: var(--fs-xs);
+      font-size: var(--fs-micro);
       white-space: nowrap;
     }
     /* Out of the grid columns: the words a screen reader reads, invisible on screen. */

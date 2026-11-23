@@ -43,7 +43,7 @@
 
 .warning {
   color: var(--tpi-warning);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-small);
 }
 
 .problem-list {
@@ -64,7 +64,7 @@
   background: var(--bg-surface-alt);
   padding: var(--space-1) var(--space-2);
   font-family: var(--font-mono);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-small);
 }
 
 .anchor-builder {

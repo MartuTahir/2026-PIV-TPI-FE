@@ -39,5 +39,5 @@
 .meta,
 .muted {
   color: var(--text-secondary);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-small);
 }
