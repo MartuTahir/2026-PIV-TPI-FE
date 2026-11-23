@@ -1,4 +1,3 @@
-import { HttpResourceRef } from '@angular/common/http';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,8 +10,8 @@ import { CourseLookupService } from '../../../../data-access/course-lookup.servi
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
-import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
-import { fakeCourseKpiPageBackend } from '../../testing/fake-course-kpi-page.testing';
+import { CsatKpiReadService } from '../../data-access/csat-kpi-read.service';
+import { fakeCourseKpiPageBackend, fakeKpiRead } from '../../testing/fake-course-kpi-page.testing';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
 /** Regression coverage: KPI endpoints have no period, so the page must not imply date filtering. */
@@ -43,17 +42,12 @@ describe('KpiDashboardPageComponent unsupported period regression', () => {
           useValue: systemSettingsStub,
         },
         {
-          provide: KpiDashboardService,
+          provide: CsatKpiReadService,
           useValue: {
             coursePageResource: fakeCourseKpiPageBackend(() => [COURSE_KPI]).coursePageResource,
-            kpi: signal<CsatKpi | null>(PLATFORM_KPI),
-            courseKpis: signal<CsatKpi[]>([COURSE_KPI]),
-            platformKpis: {
-              value: signal([PLATFORM_KPI, COURSE_KPI]),
-              isLoading: signal(false),
-              error: signal<unknown>(undefined),
-              reload: vi.fn(),
-            } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
+            consolidatedResource: (): ReturnType<typeof fakeKpiRead> =>
+              fakeKpiRead(() => PLATFORM_KPI),
+            courseResource: (): ReturnType<typeof fakeKpiRead> => fakeKpiRead(() => COURSE_KPI),
             downloadKpisExport: vi.fn(),
           },
         },
