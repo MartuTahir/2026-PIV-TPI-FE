@@ -1,4 +1,7 @@
-import type { NotebookCourseSettings } from '../../data-access/notebook-course-settings.models';
+import type {
+  NotebookCoursePdfSettings,
+  NotebookCourseSettings,
+} from '../../data-access/notebook-course-settings.models';
 
 const INSTITUTION = {
   maxFileMb: 20,
@@ -46,9 +49,40 @@ export function settingsFixture(
   };
 }
 
+/**
+ * The same course from a backend with the daily cap of the own key: the institution sets 300 and
+ * the course follows it unless `course` says its own.
+ */
+export function withOwnCap(
+  settings: NotebookCourseSettings,
+  course: number | null = null,
+): NotebookCourseSettings {
+  return {
+    ...settings,
+    studentKeyDailyLimit: course,
+    effective: { ...settings.effective, studentKeyDailyLimit: course ?? 300 },
+    defaults: { ...settings.defaults, studentKeyDailyLimit: 300 },
+  };
+}
+
 /** A course that answers with the teacher's own key: the teacher can change it. */
 export function ownKeyFixture(
   overrides: Partial<NotebookCourseSettings> = {},
 ): NotebookCourseSettings {
   return settingsFixture({ answersWith: 'TEACHER', editable: true, ...overrides });
+}
+
+/** PDF limits of a course that set nothing and answers with the institution key (SDD 22). */
+export function pdfSettingsFixture(
+  overrides: Partial<NotebookCoursePdfSettings> = {},
+): NotebookCoursePdfSettings {
+  return {
+    stored: { pdfEnabled: null, pdfMaxPages: null, maxFiles: null },
+    effective: { pdfEnabled: true, pdfMaxPages: 10, maxFiles: 10 },
+    organization: { pdfEnabled: true, pdfMaxPages: 10, maxFiles: 10 },
+    answersWith: 'INSTITUTION',
+    editable: true,
+    restrictOnly: true,
+    ...overrides,
+  };
 }

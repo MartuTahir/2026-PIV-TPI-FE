@@ -53,6 +53,26 @@ export type RetestAiState = 'AWAITING_AUTHORIZATION' | 'RUNNING' | 'READY' | 'UN
 /** State of the re-correction run of an attempt. */
 export type RetestRunStatus = 'PENDING' | 'COMPLETED' | 'NO_COMPILE' | 'ERROR';
 
+/**
+ * Where an attempt of a batch stands for the professor who watches it (backend `stage`). It is the classification
+ * the summary counts, so a row and the counts above it never disagree.
+ */
+export type RetestItemStage =
+  | 'WAITING'
+  | 'RUNNING'
+  | 'AWAITING_AI'
+  | 'READY'
+  | 'FIRST_GRADED'
+  | 'FAILED'
+  | 'SKIPPED'
+  | 'SETTLED';
+
+/**
+ * Where a whole batch stands, in the order the professor lives it: the attempts run, the AI scores the ones that need
+ * it (it starts by itself), the grades are reviewed and confirmed.
+ */
+export type RetestBatchPhase = 'RUNNING' | 'AWAITING_AI' | 'AI_RUNNING' | 'READY' | 'CONFIRMED';
+
 /** One submitted attempt of the challenge, with what decides whether it can run again. */
 export interface RetestCandidate {
   readonly attemptId: string;
@@ -90,9 +110,27 @@ export interface RetestBatchesResponse {
 /** Body that asks for a batch. Without `attemptIds` the batch takes every eligible outdated attempt. */
 export interface CreateRetestRequest {
   readonly attemptIds?: readonly string[];
-  readonly reason: string;
-  readonly llmPolicy: RetestLlmPolicy;
-  readonly rubricMode: RetestRubricMode;
+  /** Optional: when it is empty the backend writes "Revision N published". */
+  readonly reason?: string;
+}
+
+/**
+ * What a retest of the challenge would do, decided by the system before the professor asks for it. Asking for the
+ * batch authorizes the AI spend up to `maxAiCalls`.
+ */
+export interface RetestPlan {
+  /** The revision the challenge has published now, or null when it has none. */
+  readonly publishedRevision: number | null;
+  /** Submitted attempts graded with a revision older than the published one. */
+  readonly outdated: number;
+  /** Attempts that run again only in the sandbox. */
+  readonly sandboxOnly: number;
+  /** Attempts whose AI criteria may need to be scored again if the test results change. */
+  readonly mayNeedAi: number;
+  /** The most calls to the AI evaluator the batch can make. */
+  readonly maxAiCalls: number;
+  /** Attempts left out, by the reason code, as the backend counts them. */
+  readonly skippedByReason: Readonly<Record<string, number>>;
 }
 
 /** What the batch counts, so the professor sees the effect before anything changes. */
@@ -140,6 +178,8 @@ export interface RetestItem {
   readonly attemptId: string;
   readonly gradingKind: RetestGradingKind;
   readonly status: RetestItemStatus;
+  /** Where the attempt stands; absent from a backend that predates it, then derived by `stageOf`. */
+  readonly stage?: RetestItemStage | null;
   readonly reasonCode: RetestReasonCode | null;
   readonly previousQuality: number | null;
   readonly previousRevision: number | null;
@@ -226,9 +266,10 @@ export const canRetry = (item: RetestItem): boolean =>
     item.reasonCode === 'AI_UNAVAILABLE');
 
 /**
- * Tells whether the batch is waiting for the professor to authorize the spend of the AI evaluator.
+ * Tells whether some attempt of the batch still waits for the AI evaluator to score it. Nothing is asked of the
+ * professor: asking for the batch already authorized the spend, the AI starts by itself.
  * @param batch the batch
- * @returns true when at least one attempt waits for that authorization
+ * @returns true when at least one attempt waits for the AI
  */
 export const awaitsAiAuthorization = (batch: RetestBatch): boolean =>
   (batch.summary?.awaitingAi ?? 0) > 0;
@@ -242,10 +283,14 @@ export const awaitsAiAuthorization = (batch: RetestBatch): boolean =>
  * @returns true when it finished, nothing waits for the AI and it was not confirmed yet
  */
 export const canConfirm = (batch: RetestBatch): boolean =>
-  batch.confirmedAt == null && batch.summary?.finished === true && !awaitsAiAuthorization(batch);
+  batch.confirmedAt == null &&
+  batch.summary?.finished === true &&
+  !awaitsAiAuthorization(batch) &&
+  phaseOf(batch) === 'READY';
 
 /**
- * Tells whether the screen has to keep reading the batch: attempts are still running, or the AI reinference is.
+ * Tells whether the screen has to keep reading the batch: attempts are still running, or the AI is about to score
+ * or is scoring them.
  *
  * `confirmed_at` can arrive absent instead of null (the backend omits null header fields), so the check is
  * loose on purpose.
@@ -253,14 +298,100 @@ export const canConfirm = (batch: RetestBatch): boolean =>
  * @returns true while something can still change by itself
  */
 export const isInProgress = (batch: RetestBatch): boolean => {
+  const phase = phaseOf(batch);
+  return phase === 'RUNNING' || phase === 'AWAITING_AI' || phase === 'AI_RUNNING';
+};
+
+/**
+ * Tells where an attempt of a batch stands. The backend sends it (`stage`); an older backend does not, so the same
+ * classification is derived from the status, the run and the reinference.
+ * @param item the attempt of the batch
+ * @returns its stage
+ */
+export const stageOf = (item: RetestItem): RetestItemStage => {
+  if (item.stage != null) {
+    return item.stage;
+  }
+  switch (item.status) {
+    case 'QUEUED':
+    case 'CLAIMED':
+      return 'WAITING';
+    case 'SKIPPED':
+      return 'SKIPPED';
+    case 'FAILED':
+      return 'FAILED';
+    case 'GRADED':
+      return 'FIRST_GRADED';
+    case 'DISPATCHED':
+      return dispatchedStage(item);
+    default:
+      return 'SETTLED';
+  }
+};
+
+const dispatchedStage = (item: RetestItem): RetestItemStage => {
+  if (item.aiState === 'AWAITING_AUTHORIZATION') {
+    return 'AWAITING_AI';
+  }
+  if (item.aiState === 'RUNNING') {
+    return 'RUNNING';
+  }
+  if (
+    item.aiState === 'UNAVAILABLE' ||
+    item.runStatus === 'ERROR' ||
+    item.runStatus === 'NO_COMPILE'
+  ) {
+    return 'FAILED';
+  }
+  if (item.proposedQuality != null) {
+    return item.gradingKind === 'FIRST' ? 'FIRST_GRADED' : 'READY';
+  }
+  return item.runStatus === 'COMPLETED' ? 'FAILED' : 'RUNNING';
+};
+
+/**
+ * Tells where the whole batch stands. Without a summary yet (the answer to the request) it is still running.
+ * @param batch the batch
+ * @returns its phase
+ */
+export const phaseOf = (batch: RetestBatch): RetestBatchPhase => {
   if (batch.confirmedAt != null) {
-    return false;
+    return 'CONFIRMED';
   }
   const summary = batch.summary;
-  if (summary == null || summary.waiting > 0 || summary.running > 0) {
-    return true;
+  if (summary == null) {
+    return 'RUNNING';
   }
-  return (batch.items ?? []).some(item => item.aiState === 'RUNNING');
+  const aiRunning = (batch.items ?? []).some(item => item.aiState === 'RUNNING');
+  if (summary.waiting > 0 || summary.running > 0) {
+    return aiRunning && summary.waiting === 0 ? 'AI_RUNNING' : 'RUNNING';
+  }
+  if (summary.awaitingAi > 0) {
+    return 'AWAITING_AI';
+  }
+  return aiRunning ? 'AI_RUNNING' : 'READY';
+};
+
+/** How far the attempts of a batch got: the ones that no longer wait for a runner or a result, out of all. */
+export interface RetestProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
+/**
+ * Counts how many attempts of a batch already have an outcome, for the progress the professor watches.
+ * @param batch the batch
+ * @returns the attempts with an outcome and the total, both zero while the batch has no summary
+ */
+export const progressOf = (batch: RetestBatch): RetestProgress => {
+  const summary = batch.summary;
+  if (summary == null) {
+    return { done: 0, total: 0 };
+  }
+  return {
+    done: Math.max(0, summary.total - summary.waiting - summary.running),
+    total: summary.total,
+  };
 };
 
 /**
@@ -328,6 +459,7 @@ export const outcomesOf = (batch: RetestBatch): RetestOutcomes => {
  */
 export const normalizeRetestItem = (item: RetestItem): RetestItem => ({
   ...item,
+  stage: item.stage ?? null,
   reasonCode: item.reasonCode ?? null,
   previousQuality: item.previousQuality ?? null,
   previousRevision: item.previousRevision ?? null,
@@ -372,4 +504,56 @@ export const normalizeRetestCandidate = (candidate: RetestCandidate): RetestCand
   attemptOrdinal: candidate.attemptOrdinal ?? null,
   submittedAt: candidate.submittedAt ?? null,
   countsForGrade: candidate.countsForGrade ?? null,
+});
+
+/**
+ * Fills the fields of a retest plan that the backend omits when they are null or empty.
+ * @param plan the plan as it arrived
+ * @returns the same plan with `null`, zero or an empty map in every missing field
+ */
+export const normalizeRetestPlan = (plan: RetestPlan): RetestPlan => ({
+  publishedRevision: plan.publishedRevision ?? null,
+  outdated: plan.outdated ?? 0,
+  sandboxOnly: plan.sandboxOnly ?? 0,
+  mayNeedAi: plan.mayNeedAi ?? 0,
+  maxAiCalls: plan.maxAiCalls ?? 0,
+  skippedByReason: plan.skippedByReason ?? {},
+});
+
+/** Where the open batch of a challenge stands, as the course overview reads it. */
+export type CohortRetestPhase = 'RUNNING' | 'AWAITING_AI' | 'READY';
+
+/** What the retest of one challenge looks like from the list of the course. */
+export interface CohortRetestEntry {
+  readonly challengeId: string;
+  /** The revision the challenge has published, or null when it has none. */
+  readonly publishedRevision: number | null;
+  /** Submitted attempts of the course graded with an older revision. */
+  readonly outdated: number;
+  /** The batch that was not confirmed yet, if any. */
+  readonly openBatchId: string | null;
+  readonly openBatchPhase: CohortRetestPhase | null;
+  /** Attempts of the open batch that already have an outcome, out of `total`. */
+  readonly done: number;
+  readonly total: number;
+}
+
+/** Answer of the retest overview of a course: one entry per challenge that has something to say. */
+export interface CohortRetestOverview {
+  readonly challenges: readonly CohortRetestEntry[];
+}
+
+/**
+ * Fills the fields of an overview entry that the backend omits when they are null.
+ * @param entry the entry as it arrived
+ * @returns the same entry with `null` or zero in every missing field
+ */
+export const normalizeCohortRetestEntry = (entry: CohortRetestEntry): CohortRetestEntry => ({
+  ...entry,
+  publishedRevision: entry.publishedRevision ?? null,
+  outdated: entry.outdated ?? 0,
+  openBatchId: entry.openBatchId ?? null,
+  openBatchPhase: entry.openBatchPhase ?? null,
+  done: entry.done ?? 0,
+  total: entry.total ?? 0,
 });

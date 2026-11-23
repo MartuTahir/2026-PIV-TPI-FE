@@ -291,6 +291,25 @@ export function worldSectionOf(section: Section, input: WorldSectionInput = {}):
 }
 
 /**
+ * First and last node of a unit's route as its world draws it (HU-64), the nodes its start and end
+ * signs are tied to. The route is the towers in their order, each with its chests before it, so it
+ * already respects the prerequisites. The recovery tower is a utility, not a step of the route, and
+ * the tower-less stretch of a unit without challenges is no node: only its chests count.
+ * @param section the unit as the world draws it
+ * @returns the ids of both ends; absent when the unit draws no node
+ */
+export function routeEndsOf(section: Pick<WorldSection, 'modules'>): {
+  first?: string;
+  last?: string;
+} {
+  const route = section.modules.flatMap(module => [
+    ...module.attachments.map(attachment => attachment.id),
+    ...(module.recovery || isContentStretch(module.id) ? [] : [module.id]),
+  ]);
+  return route.length > 0 ? { first: route[0], last: route[route.length - 1] } : {};
+}
+
+/**
  * Nodes of a unit in an order that respects their internal prerequisites (Kahn's algorithm, stable
  * by section order). Edges to another unit are not internal order: a unit does not wait for the
  * layout of another one. A cycle (never valid in the roadmap, which keeps a DAG) leaves the

@@ -490,6 +490,49 @@ describe('PracticalAuthoringService', () => {
     expect(first).toContain('never translate them');
   });
 
+  // The copilot wrote a hidden test of a stack challenge at tests/src/ because the rules told it to, and the
+  // publication refused the template with HIDDEN_TEST_OUTSIDE_COMPONENT (2026-11-22).
+  it('tells the copilot the component layout of a stack challenge, read from the frozen draft', async () => {
+    const draftFiles = [
+      { path: 'components/api/pom.xml', content: '<project/>' },
+      {
+        path: 'tests/components/api/src/test/java/ar/edu/utn/hidden/ApiStarterTest.java',
+        content: '',
+      },
+    ];
+    const guided = withPracticalAuthoringLayoutRules('Agregá un test privado.', 'es', draftFiles);
+
+    expect(guided).toBe(
+      withPracticalAuthoringLayoutRules('Agregá un test privado.', 'es', draftFiles),
+    );
+    expect(guided).toContain(
+      'tests/components/api/src/test/java/ar/edu/utn/hidden/<Name>Test.java',
+    );
+    expect(guided).toContain('components/api/src/test/java/ar/edu/utn/visible/');
+    expect(guided).not.toContain('go at tests/src/test/java/ar/edu/utn/hidden/');
+    expect(guided).toContain('A hidden test found under tests/src/ is misplaced');
+    expect(guided.endsWith('Agregá un test privado.')).toBe(true);
+    expect(withPracticalAuthoringLayoutRules('Agregá un test privado.', 'es', [])).toContain(
+      'go at tests/src/test/java/ar/edu/utn/hidden/',
+    );
+
+    const pending = firstValueFrom(
+      service.createOperation({
+        challengeId: 'challenge-1',
+        instruction: 'Agregá un test privado.',
+        baseRevision: 'abc123',
+        idempotencyKey: 'intent-stack',
+        draftFiles,
+      }),
+    );
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/authoring/operations',
+    );
+    expect((request.request.body as { instruction: string }).instruction).toBe(guided);
+    request.flush(operationWire(), { status: 202, statusText: 'Accepted' });
+    await pending;
+  });
+
   it('rejects an instruction over the enriched LLM limit without sending it or truncating it', async () => {
     // The exported max fits every language; only the longest rule (pt) exceeds at max + 1.
     const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS + 1);
@@ -513,15 +556,20 @@ describe('PracticalAuthoringService', () => {
   for (const lang of ['es', 'en', 'pt'] as const) {
     it(`keeps the whole enriched ${lang} request within the 4000-character contract at the boundary`, () => {
       const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS);
+      const stackDraft = [{ path: 'components/api/pom.xml', content: '<project/>' }];
 
-      const guided = withPracticalAuthoringLayoutRules(instruction, lang);
+      const classic = withPracticalAuthoringLayoutRules(instruction, lang);
+      const stack = withPracticalAuthoringLayoutRules(instruction, lang, stackDraft);
 
-      expect(guided.length).toBeLessThanOrEqual(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
-      // Portuguese has the longest rule, so it is the worst case at the exact boundary.
+      // The reserve is made for the longest layout (the stack one), so the classic one always fits with room to spare.
+      expect(classic.length).toBeLessThan(stack.length);
+      expect(stack.length).toBeLessThanOrEqual(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+      // Portuguese has the longest language rule: with the stack layout it is the worst case at the exact boundary.
       if (lang === 'pt') {
-        expect(guided.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+        expect(stack.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
       }
-      expect(guided.endsWith(instruction)).toBe(true);
+      expect(classic.endsWith(instruction)).toBe(true);
+      expect(stack.endsWith(instruction)).toBe(true);
     });
   }
 

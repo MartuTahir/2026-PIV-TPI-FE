@@ -21,7 +21,11 @@ const URL = `${environment.apiUrl}/roadmap/courses/${COURSE}/ranking`;
 const STUDENTS_URL = `${environment.apiUrl}/course/course-cohorts/${COURSE}/participants?role=STUDENT&page=0&size=100`;
 
 /** A row exactly as tpi-roadmap serialises it: snake_case, nulls of the row omitted. */
-function wireRow(position: number, identity: Record<string, string>): Record<string, unknown> {
+function wireRow(
+  position: number,
+  identity: Record<string, string>,
+  tiebreak = position === 1 ? 'lost_lives' : null,
+): Record<string, unknown> {
   return {
     ...identity,
     xp_total: 900 - position,
@@ -34,7 +38,7 @@ function wireRow(position: number, identity: Record<string, string>): Record<str
       lost_lives: null,
       completed_exercises: 4,
       mandatory_passed_pct: 50,
-      tiebreak: position === 1 ? 'lost_lives' : null,
+      tiebreak,
     },
   };
 }
@@ -161,6 +165,72 @@ describe('HttpRankingAdapter', () => {
     const view = (await pending) as StaffRankingView;
     expect(view.rows.map(row => row.studentId)).toEqual(['u1', 'u2']);
     expect(view.rows[1]).toMatchObject({ cut: 'p90', gapBefore: true });
+  });
+
+  it('keeps the official row numbers across a page break in a legacy staff tie', async () => {
+    const pending = firstValueFrom(
+      adapter.getRanking(COURSE, null, { page: 1, size: 20, sort: 'pos,asc' }),
+    );
+    http.expectOne(`${URL}?page=1&size=20&sort=pos%2Casc`).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [
+          { ...wireRow(16, { student_id: 'u1' }, 'shared'), percentile: 35 },
+          { ...wireRow(16, { student_id: 'u2' }, 'shared'), percentile: 35 },
+          { ...wireRow(16, { student_id: 'u3' }, 'shared'), display_position: 23, percentile: 35 },
+        ],
+        cutoffs: null,
+        total_enrolled: 23,
+        page: 1,
+        size: 20,
+        total_elements: 23,
+        total_pages: 2,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush({ content: [] });
+    for (const id of ['u1', 'u2', 'u3']) {
+      http.expectOne(req => req.url.endsWith(`/users/profile/${id}`)).flush(null);
+    }
+
+    const view = (await pending) as StaffRankingView;
+    expect(
+      view.rows.map(row => [row.position, row.displayPosition, row.percentile, row.zone]),
+    ).toEqual([
+      [16, 21, 35, 'none'],
+      [16, 22, 35, 'none'],
+      [16, 23, 35, 'none'],
+    ]);
+  });
+
+  it('uses the official roadmap and commission order to number ties in a sorted legacy response', async () => {
+    const roadmapUrl = `${environment.apiUrl}/roadmap/roadmaps/roadmap-123/ranking`;
+    const first = wireRow(2, { student_id: 'u2' }, 'shared');
+    const second = wireRow(2, { student_id: 'u3' }, 'shared');
+    const ranking = { role: 'STAFF', cutoffs: null, total_enrolled: 3 };
+    const pending = firstValueFrom(
+      adapter.getRoadmapRanking('roadmap-123', 'group-7', {
+        query: { page: 0, size: 20, sort: 'name,asc', q: 'Ana' },
+      }),
+    );
+    http.expectOne(`${roadmapUrl}?group_id=group-7&page=0&size=20&sort=name%2Casc&q=Ana`).flush(
+      envelope({
+        ...ranking,
+        rows: [second, first],
+        page: 0,
+        size: 20,
+        total_elements: 2,
+        total_pages: 1,
+      }),
+    );
+    http
+      .expectOne(`${roadmapUrl}?group_id=group-7`)
+      .flush(envelope({ ...ranking, rows: [wireRow(1, { student_id: 'u1' }), first, second] }));
+
+    const view = (await pending) as StaffRankingView;
+    expect(view.rows.map(row => [row.studentId, row.position, row.displayPosition])).toEqual([
+      ['u3', 2, 3],
+      ['u2', 2, 2],
+    ]);
   });
 
   it('reads the new XP and SCORE cutoff payloads through the HTTP case converter', async () => {

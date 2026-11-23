@@ -15,7 +15,7 @@
     [retryLabel]="'requirementsPicker.retry' | t"
     (retry)="store.reload()"
   >
-    <a stateAction genericButton variant="quiet" size="sm" [routerLink]="returnUrl()">
+    <a stateAction genericButton variant="quiet" size="sm" [routerLink]="returnLink()">
       {{ 'requirementsPicker.back' | t }}
     </a>
   </app-error-state>
@@ -24,7 +24,7 @@
     [title]="'requirementsPicker.notFoundTitle' | t"
     [description]="'requirementsPicker.notFoundBody' | t"
   >
-    <a stateAction genericButton variant="quiet" size="sm" [routerLink]="returnUrl()">
+    <a stateAction genericButton variant="quiet" size="sm" [routerLink]="returnLink()">
       {{ 'requirementsPicker.back' | t }}
     </a>
   </app-error-state>

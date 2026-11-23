@@ -12,6 +12,7 @@ import student from '../testing/credits/professor-student.json';
 import history from '../testing/credits/professor-history.json';
 import type { CourseCreditQuery } from './course-ai-credit.models';
 import { CourseAiCreditsService } from './course-ai-credits.service';
+import { createCourseCreditRoster } from './course-credit-roster';
 
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
 describe('CourseAiCreditsService', () => {
@@ -118,49 +119,39 @@ describe('CourseAiCreditsService', () => {
     tick();
     http.expectNone(() => true);
   });
-  it('rejects a repeated cursor without publishing a partial refresh', async () => {
-    const query: CourseCreditQuery = {
+  it('retains the current roster page when an equivalent course query is emitted', async () => {
+    const query = signal<CourseCreditQuery>({
       subjectId: 'teacher',
       cohortId: summary.course_cohort_id,
       granularity: 'day',
-    };
-    const snapshot = TestBed.runInInjectionContext(() =>
-      service.studentsSnapshotResource(() => ({ query, pageCount: 3, revision: 1 })),
+    });
+    const roster = TestBed.runInInjectionContext(() =>
+      createCourseCreditRoster(query, { key: 'name', direction: 'asc' }),
     );
     tick();
     http
-      .expectOne(req => req.url === BASE + '/students')
-      .flush({ ...students, next_cursor: 'loop' });
-    await Promise.resolve();
-    tick();
-    http
-      .expectOne(req => req.url === BASE + '/students')
-      .flush({ ...students, next_cursor: 'loop' });
+      .expectOne(req => req.url === BASE + '/roster')
+      .flush({
+        items: [],
+        page: { number: 0, size: 20, total_items: 21, total_pages: 2 },
+      });
     await TestBed.inject(ApplicationRef).whenStable();
+
+    roster.page.set(1);
     tick();
-    expect(snapshot.status()).toBe('error');
-    expect(snapshot.hasValue()).toBe(false);
-  });
-  it('cancels an obsolete snapshot without exposing its abort as a current error', async () => {
-    const query = signal({
-      query: {
-        subjectId: 'teacher',
-        cohortId: summary.course_cohort_id,
-        granularity: 'day' as const,
-      },
-      pageCount: 1,
-      revision: 1,
+    const next = http.expectOne(req => req.url === BASE + '/roster');
+    expect(next.request.params.get('page')).toBe('1');
+    next.flush({
+      items: [{ student_id: student.student_id, record: null }],
+      page: { number: 1, size: 20, total_items: 21, total_pages: 2 },
     });
-    const snapshot = TestBed.runInInjectionContext(() => service.studentsSnapshotResource(query));
-    tick();
-    const old = http.expectOne(req => req.url === BASE + '/students');
-    query.update(value => ({ ...value, revision: 2 }));
-    tick();
-    expect(old.cancelled).toBe(true);
-    http.expectOne(req => req.url === BASE + '/students').flush(students);
     await TestBed.inject(ApplicationRef).whenStable();
+
+    query.update(current => ({ ...current }));
     tick();
-    expect(snapshot.status()).toBe('resolved');
-    expect(snapshot.error()).toBeUndefined();
+
+    expect(roster.page()).toBe(1);
+    expect(roster.result()?.items.map(item => item.studentId)).toEqual([student.student_id]);
+    http.expectNone(req => req.url === BASE + '/roster');
   });
 });

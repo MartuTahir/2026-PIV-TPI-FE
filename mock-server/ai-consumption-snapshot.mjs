@@ -32,6 +32,7 @@ const responses = {
   timeseries_month: api.timeseries({ granularity: 'month' }),
   users_students: api.users({ role: 'STUDENT' }),
   users_professors: api.users({ role: 'PROFESSOR' }),
+  courses: api.courses({}),
 };
 const text = `${JSON.stringify(responses, null, 2)}\n`;
 

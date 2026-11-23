@@ -5,18 +5,25 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidencePanelService } from '../../evidence-panel.service';
+import { TimelineItem } from '../../evidence-panel.models';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
+import { EvidenceProcessExplorerComponent } from '../../ui/evidence-process-explorer/evidence-process-explorer.component';
 import { EvidenceTimelineComponent } from '../../ui/evidence-timeline/evidence-timeline.component';
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
 import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-query';
 
 /**
- * Flag-to-evidence linking (#6443): clicking a flag in the summary header makes
- * the timeline highlight and scroll to the first evidence event of that flag.
+ * Flag-to-evidence linking (#6443): clicking a flag in the summary header shows, in the process
+ * explorer, the moment of the first evidence event of that flag; when no moment stands for it, the
+ * legacy chronology highlights and scrolls to it.
  */
 describe('EvidencePanelPageComponent flag linking', () => {
+  const explorer = (): EvidenceProcessExplorerComponent | null => {
+    const debug = fixture.debugElement.query(By.directive(EvidenceProcessExplorerComponent));
+    return debug ? (debug.componentInstance as EvidenceProcessExplorerComponent) : null;
+  };
   const timeline = (): EvidenceTimelineComponent | null => {
     const debug = fixture.debugElement.query(By.directive(EvidenceTimelineComponent));
     return debug ? (debug.componentInstance as EvidenceTimelineComponent) : null;
@@ -42,6 +49,21 @@ describe('EvidencePanelPageComponent flag linking', () => {
     confidenceCounts: { ATTESTED: 2, CORROBORATED: 0, CLIENT_REPORTED: 1 },
     anchors: [],
   };
+  const fileChange = (eventId: string, serverTs: string): TimelineItem => ({
+    eventId,
+    sessionId: 's-1',
+    type: 'FILE_CHANGED',
+    serverTs,
+    clientTs: null,
+    summary: `evento ${eventId}`,
+    confidence: 'ATTESTED',
+    confidenceExplanation: 'El servidor lo observó directamente.',
+    confidenceReferences: [],
+    source: 'SERVER',
+    payloadAvailable: false,
+    payloadErased: false,
+    flagCodes: [],
+  });
 
   const serviceStub = {
     summaryValue: undefined as unknown,
@@ -63,16 +85,18 @@ describe('EvidencePanelPageComponent flag linking', () => {
 
   let fixture: ComponentFixture<EvidencePanelPageComponent>;
   let component: EvidencePanelPageComponent;
+  let snapshot: EvidenceTimelineSnapshotStub;
 
   beforeEach(() => {
     vi.clearAllMocks();
     serviceStub.summaryValue = undefined;
     serviceStub.summaryError = undefined;
+    snapshot = new EvidenceTimelineSnapshotStub();
     TestBed.overrideComponent(EvidencePanelPageComponent, {
       set: {
         providers: [
           EvidenceAttemptInfoService,
-          { provide: EvidenceTimelineSnapshot, useValue: new EvidenceTimelineSnapshotStub() },
+          { provide: EvidenceTimelineSnapshot, useValue: snapshot },
         ],
       },
     });
@@ -90,12 +114,26 @@ describe('EvidencePanelPageComponent flag linking', () => {
     serviceStub.summaryValue = summary;
   });
 
-  it('sets highlightEventId when a flag is clicked', () => {
+  it('asks the explorer to show the first evidence event of the clicked flag', () => {
+    // The first pass selects the attempt, which empties the snapshot stub: load it afterwards.
+    fixture.detectChanges();
+    snapshot.items.set([fileChange('evt-1', '2026-01-01T00:00:10Z')]);
+    snapshot.complete.set(true);
     fixture.detectChanges();
 
     component.onFlagClicked(summary.flags[0]);
 
-    expect(component.highlightEventId()).toBe('evt-1');
+    expect(component.activeTab()).toBe('summary');
+    expect(component.explorerReveal()).toBe('evt-1');
+    fixture.detectChanges();
+    // The explorer found it: the request is spent, the legacy chronology stays out.
+    expect(component.explorerReveal()).toBeNull();
+    expect(component.legacyTrail()).toBe(false);
+    expect(
+      explorer()
+        ?.selected()
+        ?.events.some(event => event.eventId === 'evt-1'),
+    ).toBe(true);
   });
 
   it('does nothing when a flag has no evidence events', () => {
@@ -108,51 +146,45 @@ describe('EvidencePanelPageComponent flag linking', () => {
       detail: null,
     });
 
+    expect(component.explorerReveal()).toBeNull();
     expect(component.highlightEventId()).toBeNull();
+    expect(component.legacyTrail()).toBe(false);
   });
 
-  it('highlights the event row when it is already loaded', () => {
+  it('highlights the event in the legacy chronology when the explorer has no moment for it', () => {
+    // The first pass selects the attempt, which empties the snapshot stub: load it afterwards.
     fixture.detectChanges();
-
-    // Simulate that evt-1 is already in the loaded items.
-    component.items.set([
-      {
-        eventId: 'evt-1',
-        sessionId: 's-1',
-        type: 'FILE_CHANGED',
-        serverTs: '2026-01-01T00:00:00Z',
-        clientTs: null,
-        summary: 'evento evt-1',
-        confidence: 'ATTESTED',
-        confidenceExplanation: 'El servidor lo observó directamente.',
-        confidenceReferences: [],
-        source: 'SERVER',
-        payloadAvailable: false,
-        payloadErased: false,
-        flagCodes: [],
-      },
-    ]);
-
-    component.onFlagClicked(summary.flags[0]);
+    snapshot.items.set([fileChange('evt-1', '2026-01-01T00:00:10Z')]);
+    snapshot.complete.set(true);
     fixture.detectChanges();
-
-    expect(component.highlightEventId()).toBe('evt-1');
-    expect(timeline()?.isRowHighlighted('evt-1')).toBe(true);
-  });
-
-  it('does not highlight an event that is not loaded', () => {
-    fixture.detectChanges();
-
-    // Simulate an empty timeline: the event of the flag lives on a later page.
-    component.items.set([]);
 
     component.onFlagClicked(summary.flags[1]);
+    fixture.detectChanges();
 
-    // The signal is armed for the search, but no row can be highlighted yet.
+    expect(component.legacyTrail()).toBe(true);
+    expect(component.chartSelection()).toEqual({ type: null, eventId: 'evt-2' });
     expect(component.highlightEventId()).toBe('evt-2');
+    expect(explorer()).toBeNull();
+    // Nothing in the snapshot is the event, so no row of the legacy list is marked.
     const rows = timeline()?.rows() ?? [];
     expect(
       rows.every(row => row.kind !== 'item' || !timeline()?.isRowHighlighted(row.item.eventId)),
     ).toBe(true);
+  });
+
+  it('waits for the snapshot before giving up on an event it does not hold yet', () => {
+    fixture.detectChanges();
+
+    component.onFlagClicked(summary.flags[0]);
+    fixture.detectChanges();
+    expect(component.explorerReveal()).toBe('evt-1');
+    expect(component.legacyTrail()).toBe(false);
+
+    // The first pass selects the attempt, which empties the snapshot stub: load it afterwards.
+    fixture.detectChanges();
+    snapshot.items.set([fileChange('evt-1', '2026-01-01T00:00:10Z')]);
+    fixture.detectChanges();
+    expect(component.explorerReveal()).toBeNull();
+    expect(component.legacyTrail()).toBe(false);
   });
 });

@@ -55,7 +55,7 @@ interface FakeCohortContextFacade {
     invitationCode?: string;
   };
   membership: Signal<unknown>;
-  canWrite: Signal<boolean>;
+  canManageParticipants: Signal<boolean>;
   isStudent: WritableSignal<boolean>;
   isRegeneratingCode: Signal<boolean>;
   regenerateCodeError: Signal<string>;
@@ -269,6 +269,7 @@ class MockCohortParticipantsService {
   });
 
   readonly loading = signal(false);
+  readonly hasValue = signal(true);
   readonly error = signal<unknown>(null);
   reloaded = false;
 
@@ -301,7 +302,7 @@ class MockCohortParticipantsService {
     this.request = { query, page, size };
     return {
       value: this.mockData,
-      hasValue: () => this.mockData() !== undefined,
+      hasValue: this.hasValue,
       isLoading: this.loading,
       error: this.error,
       status: () => (this.loading() ? 'loading' : this.error() ? 'error' : 'resolved'),
@@ -428,7 +429,7 @@ describe('CohortParticipantsPageComponent', () => {
         invitationCode: 'JOIN-2026',
       }),
       membership: signal(null),
-      canWrite: signal(true),
+      canManageParticipants: signal(true),
       isStudent: signal(false),
       isRegeneratingCode: signal(false),
       regenerateCodeError: signal(''),
@@ -540,7 +541,7 @@ describe('CohortParticipantsPageComponent', () => {
     });
 
     it('hides the code actions for a read-only member', () => {
-      (facadeStub.canWrite as WritableSignal<boolean>).set(false);
+      (facadeStub.canManageParticipants as WritableSignal<boolean>).set(false);
       fixture.detectChanges();
 
       const section = (fixture.nativeElement as HTMLElement).querySelector('.invitation-section');
@@ -876,20 +877,13 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
-    participantsService.mockData.set({
-      content: [],
-      page: 0,
-      size: 10,
-      pageSize: 10,
-      total: 0,
-      totalElements: 0,
-      totalPages: 0,
-    });
+    participantsService.hasValue.set(false);
     participantsService.loading.set(true);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     const loading = host.querySelector<HTMLElement>('.loading-skeleton');
+    expect(loading).not.toBeNull();
     expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
     expect(loading?.querySelector('[aria-busy]')).toBeNull();
     expect(host.querySelector('[role="status"].tpi-sr-only')?.textContent).toContain(
@@ -899,15 +893,7 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('keeps the loading status region mounted, empties it once loaded, and stays silent on reload with visible rows (CA-4)', () => {
     const initialRows = participantsService.mockData();
-    participantsService.mockData.set({
-      content: [],
-      page: 0,
-      size: 10,
-      pageSize: 10,
-      total: 0,
-      totalElements: 0,
-      totalPages: 0,
-    });
+    participantsService.hasValue.set(false);
     participantsService.loading.set(true);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
@@ -915,6 +901,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(status?.textContent?.trim()).not.toBe('');
 
     participantsService.mockData.set(initialRows);
+    participantsService.hasValue.set(true);
     participantsService.loading.set(false);
     fixture.detectChanges();
 

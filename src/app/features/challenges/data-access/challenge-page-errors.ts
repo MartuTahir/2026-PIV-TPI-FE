@@ -62,6 +62,9 @@ export function challengeMutationErrorKey(error: unknown, fallback: string): str
   const status = challengeErrorStatus(error);
   if (status === 401) return 'challengeForm.errors.sessionExpired';
   if (status === 403) return 'challengeForm.errors.forbidden';
+  // The engine answers an archived challenge with the same 409 `edit-conflict` as a stale edit:
+  // only the code tells them apart, and reloading never helps an archived one.
+  if (contractCode(error) === 'ENGINE_CHALLENGE_ARCHIVED') return 'challengeForm.errors.archived';
   if (status === 409 && fallback !== 'challengeForm.errors.create') {
     return 'challengeForm.errors.conflict';
   }
@@ -86,6 +89,9 @@ export function challengeLoadErrorKey(error: unknown, namespace: string): string
  */
 const FREEZE_DIAGNOSTIC_KEYS: readonly (readonly [string, string])[] = [
   ['COMPOSITION_NOT_PUBLISHABLE', 'teacherCatalog.publication.compositionNotPublishable'],
+  ['HIDDEN_TEST_OUTSIDE_COMPONENT', 'teacherCatalog.publication.hiddenTestOutsideComponent'],
+  ['HIDDEN_TEST_SYNTAX_ERROR', 'teacherCatalog.publication.hiddenTestSyntaxError'],
+  ['POOL_VARIANTS_NOT_PUBLISHABLE', 'teacherCatalog.publication.poolVariantsNotPublishable'],
   ['STATEMENT_EMPTY', 'teacherCatalog.publication.statementEmpty'],
   ['BASELINE_STALE', 'teacherCatalog.publication.baselineStale'],
   ['BASELINE_NOT_READY', 'teacherCatalog.publication.baselineNotReady'],

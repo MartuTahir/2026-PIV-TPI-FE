@@ -78,11 +78,7 @@
         </generic-button>
       </generic-callout>
     }
-    <app-course-ai-activity
-      [range]="range()"
-      [names]="rosterNames()"
-      [rosterStudents]="rosterStudents()"
-    />
+    <app-course-ai-activity [range]="range()" [names]="rosterNames()" />
     @if (!analyticsError() && !analyticsLoading()) {
       <generic-section-card [title]="t('providers')">
         <generic-table

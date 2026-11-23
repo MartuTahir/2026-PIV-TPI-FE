@@ -252,7 +252,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
       >
         <ng-container ngProjectAs="[actions]">
           <!-- HU111: the bank is always that of a course, read from the route. -->
-          @if (cohortId()) {
+          @if (cohortId() && canWriteBank()) {
             <!-- HU110: the categories are the course's; the bank without a course has none. -->
             <button
               genericButton
@@ -392,7 +392,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
           </generic-callout>
         }
         <!-- The questions ticked in the list, and what can be done with them together. -->
-        @if (viewMode() === 'list' && selectedCount() > 0) {
+        @if (canWriteBank() && viewMode() === 'list' && selectedCount() > 0) {
           <app-theory-bank-bulk-bar
             class="bulk-bar"
             [count]="selectedCount()"
@@ -450,7 +450,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
                 {{ 'common.actions.clearFilters' | t }}
               </generic-button>
-            } @else if (cohortId()) {
+            } @else if (cohortId() && canWriteBank()) {
               @if (offersGenerator()) {
                 <generic-dropdown
                   action
@@ -495,7 +495,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
                 [sort]="service.sort()"
-                [selectable]="true"
+                [selectable]="canWriteBank()"
                 [checkedIds]="pageCheckedIds()"
                 [selectionLocked]="bulkBusy()"
                 (selectionChange)="onSelectionChange($event)"
@@ -578,7 +578,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </div>
       }
       <div footer class="preview-actions">
-        @if (previewing(); as item) {
+        @if (canWriteBank() && previewing(); as item) {
           <a genericButton variant="primary" [routerLink]="editLink(item)">
             {{ 'theoryBankUi.actions.edit' | t }}
           </a>
@@ -587,23 +587,25 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     </generic-drawer>
 
     <!-- HU110: the categories of the course, created, renamed and deleted without leaving the bank. -->
-    <app-item-categories-drawer
-      [(open)]="managerOpen"
-      (renamed)="service.reload()"
-      (deleted)="onCategoryDeleted($event)"
-    />
+    @if (canWriteBank()) {
+      <app-item-categories-drawer
+        [(open)]="managerOpen"
+        (renamed)="service.reload()"
+        (deleted)="onCategoryDeleted($event)"
+      />
+    }
 
     <!-- HU110: the categories of one question, from its row; saving them creates no version. -->
     <generic-drawer
       side="right"
       size="md"
-      [open]="assigning() !== null"
+      [open]="canWriteBank() && assigning() !== null"
       [title]="'theoryBankUi.categories.assignTitle' | t"
       [subtitle]="assigning()?.statement ?? ''"
       [closeLabel]="'theoryBankUi.close' | t"
       (closed)="assigning.set(null)"
     >
-      @if (assigning()) {
+      @if (canWriteBank() && assigning()) {
         <div class="assign-body">
           @if (assignError()) {
             <generic-callout tone="danger" [title]="'theoryBankUi.categories.assignFailed' | t">
@@ -634,7 +636,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     <!-- Logical deletion (HU59 #3023) from the list, without opening the editor. -->
     <generic-confirm-modal
       destructive
-      [open]="discarding() !== null"
+      [open]="canWriteBank() && discarding() !== null"
       [title]="'theoryBankUi.editor.discardConfirm.title' | t"
       [message]="'theoryBankUi.editor.discardConfirm.message' | t"
       [confirmLabel]="'theoryBankUi.editor.discardConfirm.confirm' | t"
@@ -650,7 +652,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     <!-- The same, for every selected question at once: it says how many are in use in quizzes. -->
     <generic-confirm-modal
       destructive
-      [open]="bulkConfirmingDelete()"
+      [open]="canWriteBank() && bulkConfirmingDelete()"
       [title]="'theoryBankUi.bulk.deleteTitle' | t"
       [message]="bulkDeleteMessage()"
       [confirmLabel]="'theoryBankUi.bulk.deleteConfirm' | t"
@@ -701,6 +703,8 @@ export class TheoryBankPageComponent implements OnInit {
   );
 
   private readonly permissions = inject(PermissionsService);
+  /** Item writing is separate from the read permission that opens the course bank. */
+  protected readonly canWriteBank = computed(() => this.permissions.can('writeTheoreticalBank'));
 
   /**
    * The generator is offered only where its route would let the session in: enabled, in a course
@@ -713,6 +717,7 @@ export class TheoryBankPageComponent implements OnInit {
   /** HU120: how a new question can be made in a course with AI. */
   protected readonly newQuestionMenu = computed((): GenericMenuItem[] => {
     this.i18n.lang();
+    if (!this.canWriteBank()) return [];
     return [
       { id: NEW_QUESTION_BY_HAND, label: this.i18n.t('theoryBankUi.newQuestionByHand') },
       { id: NEW_QUESTION_WITH_AI, label: this.i18n.t('theoryBankUi.generate') },
@@ -724,6 +729,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param item the option picked in the "Nueva pregunta" menu
    */
   protected createQuestion(item: GenericMenuItem): void {
+    if (!this.canWriteBank()) return;
     if (item.id === NEW_QUESTION_WITH_AI) {
       this.openGenerator();
       return;
@@ -1207,8 +1213,10 @@ export class TheoryBankPageComponent implements OnInit {
   readonly rowActions = computed((): GenericTableAction[] => {
     this.i18n.lang();
     const label = (key: string): string => this.i18n.t(`theoryBankUi.actions.${key}`);
+    const actions: GenericTableAction[] = [{ id: ROW_ACTIONS.view, label: label('view') }];
+    if (!this.canWriteBank()) return actions;
     return [
-      { id: ROW_ACTIONS.view, label: label('view') },
+      ...actions,
       { id: ROW_ACTIONS.edit, label: label('edit') },
       { id: ROW_ACTIONS.duplicate, label: label('duplicate') },
       // The categories belong to a course: the bank without one has none to assign.
@@ -1468,6 +1476,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param removedIds the category deleted and its subcategories
    */
   onCategoryDeleted(removedIds: readonly number[]): void {
+    if (!this.canWriteBank()) return;
     const selected = this.service.selectedCategory();
     if (selected !== undefined && removedIds.includes(Number(selected))) {
       this.service.filterByCategory(undefined);
@@ -1480,6 +1489,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param action the action and the question of its row
    */
   onRowAction({ id, item }: BankRowAction): void {
+    if (id !== ROW_ACTIONS.view && !this.canWriteBank()) return;
     switch (id) {
       case ROW_ACTIONS.view:
         this.openPreview(item);
@@ -1586,7 +1596,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param mode whether to add the questions to it or take them out
    */
   bulkCategory(categoryId: number, mode: BulkCategoryMode): void {
-    if (this.bulkBusy()) return;
+    if (!this.canWriteBank() || this.bulkBusy()) return;
     const name = this.categories().find(category => category.id === categoryId)?.name ?? '';
     const changes = new Map<number, number[]>();
     for (const item of this.selectedItems()) {
@@ -1612,13 +1622,13 @@ export class TheoryBankPageComponent implements OnInit {
 
   /** Asks before deleting the selected questions. */
   askBulkDelete(): void {
-    if (!this.bulkBusy()) this.bulkConfirmingDelete.set(true);
+    if (this.canWriteBank() && !this.bulkBusy()) this.bulkConfirmingDelete.set(true);
   }
 
   /** The professor confirmed: every selected question leaves the bank. */
   confirmBulkDelete(): void {
     this.bulkConfirmingDelete.set(false);
-    if (this.bulkBusy()) return;
+    if (!this.canWriteBank() || this.bulkBusy()) return;
     this.runBulkAction(
       [...this.selection().keys()],
       id => this.service.deleteItem(id, false),
@@ -1717,6 +1727,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param item the question to copy
    */
   duplicate(item: TheoryItemSummary): void {
+    if (!this.canWriteBank()) return;
     const cohortId = this.cohortId();
     if (!cohortId) {
       // The bank lives in a course (HU111): without one there is nowhere to create the copy.
@@ -1733,6 +1744,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param item the question
    */
   openCategories(item: TheoryItemSummary): void {
+    if (!this.canWriteBank()) return;
     this.closePreview();
     this.assignError.set('');
     this.assignedIds.set((item.categories ?? []).map(category => category.id));
@@ -1744,7 +1756,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param item the question
    */
   askDiscard(item: TheoryItemSummary): void {
-    if (!this.discardBusy()) {
+    if (this.canWriteBank() && !this.discardBusy()) {
       this.discarding.set(item);
     }
   }
@@ -1753,7 +1765,7 @@ export class TheoryBankPageComponent implements OnInit {
   confirmDiscard(): void {
     const item = this.discarding();
     this.discarding.set(null);
-    if (!item) return;
+    if (!this.canWriteBank() || !item) return;
     this.discardBusy.set(true);
     this.service.deleteItem(item.itemId).subscribe({
       next: () => {
@@ -1777,7 +1789,7 @@ export class TheoryBankPageComponent implements OnInit {
   /** HU110: saves the categories of the question; its version does not change. */
   saveAssignment(): void {
     const item = this.assigning();
-    if (!item) return;
+    if (!this.canWriteBank() || !item) return;
     this.assignError.set('');
     this.categoryBusy.set(true);
     this.categoryService.assign(item.itemId, this.assignedIds()).subscribe({

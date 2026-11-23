@@ -55,6 +55,8 @@ const DECIMALS = 10;
   selector: 'app-evidence-ai-profile',
   imports: [EvidenceAiBreakdownComponent, GenericIcon, GenericStat, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The strengths and improvements columns are shared with the student's AI-use feedback.
+  styleUrls: ['../../../../../../shared/ui/feedback-columns.css'],
   template: `
     @if (part() === 'usage') {
       <app-evidence-ai-breakdown
@@ -63,18 +65,16 @@ const DECIMALS = 10;
         [parts]="intents()"
       />
       @if (strengths().length > 0 || improvements().length > 0) {
-        <div class="feedback">
+        <div class="feedback-columns">
           @if (strengths().length > 0) {
-            <section class="feedback__col" data-testid="ai-strengths">
-              <h5 class="profile__label">{{ 'evidencePanel.aiProfile.feedback.strengths' | t }}</h5>
-              <ul>
+            <section class="feedback-column" data-testid="ai-strengths">
+              <h5 class="feedback-heading">
+                {{ 'evidencePanel.aiProfile.feedback.strengths' | t }}
+              </h5>
+              <ul role="list">
                 @for (item of strengths(); track item.code) {
                   <li>
-                    <generic-icon
-                      class="feedback__icon feedback__icon--good"
-                      name="check"
-                      [size]="16"
-                    />
+                    <generic-icon class="feedback-good" name="check" [size]="16" />
                     <span>{{ feedbackText(item) }}</span>
                   </li>
                 }
@@ -82,18 +82,14 @@ const DECIMALS = 10;
             </section>
           }
           @if (improvements().length > 0) {
-            <section class="feedback__col" data-testid="ai-improvements">
-              <h5 class="profile__label">
+            <section class="feedback-column" data-testid="ai-improvements">
+              <h5 class="feedback-heading">
                 {{ 'evidencePanel.aiProfile.feedback.improvements' | t }}
               </h5>
-              <ul>
+              <ul role="list">
                 @for (item of improvements(); track item.code) {
                   <li>
-                    <generic-icon
-                      class="feedback__icon feedback__icon--warn"
-                      name="alert"
-                      [size]="16"
-                    />
+                    <generic-icon class="feedback-warn" name="alert" [size]="16" />
                     <span>{{ feedbackText(item) }}</span>
                   </li>
                 }
@@ -134,19 +130,6 @@ const DECIMALS = 10;
       gap: var(--space-4);
       min-width: 0;
     }
-    h5 {
-      margin: 0;
-    }
-    .profile__label {
-      color: var(--tpi-text-secondary);
-      font-size: var(--fs-small);
-      font-weight: 600;
-    }
-    .feedback ul {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
     .metrics {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
@@ -168,32 +151,6 @@ const DECIMALS = 10;
     .stat[class*='stat--'] {
       --border-subtle: color-mix(in srgb, var(--stat-color) 70%, var(--tpi-text));
       --bg-surface: color-mix(in srgb, var(--stat-color) 9%, var(--tpi-surface));
-    }
-    .feedback {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-      gap: var(--space-4);
-    }
-    .feedback__col {
-      display: grid;
-      align-content: start;
-      gap: var(--space-2);
-    }
-    .feedback ul {
-      display: grid;
-      gap: var(--space-2);
-    }
-    .feedback li {
-      display: grid;
-      grid-template-columns: auto 1fr;
-      align-items: start;
-      gap: var(--space-2);
-    }
-    .feedback__icon--good {
-      color: var(--tpi-success);
-    }
-    .feedback__icon--warn {
-      color: var(--tpi-warning);
     }
   `,
 })

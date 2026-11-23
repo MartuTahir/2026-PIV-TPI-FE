@@ -84,7 +84,8 @@
       (cdkDropListDropped)="drop($event)"
     >
       @for (item of items(); track item.id; let index = $index) {
-        @if (item.spec; as fn) {
+        @if (item.kind === 'function') {
+          @let fn = item.spec;
           <app-llm-function-card
             cdkDrag
             cdkDragPreviewContainer="parent"
@@ -94,6 +95,7 @@
             [spec]="fn"
             [linkToFunctionPage]="!functionFilter()"
             [inlineModelEditor]="inlineModelEditor() && editable(fn.key)"
+            [modelSummary]="modelSummary()"
             [scopeKind]="scope().kind"
             [choices]="choices()"
             [saved]="savedDrafts()[fn.key]"
@@ -128,6 +130,27 @@
             (goToCalibration)="goToCalibration.emit()"
             (policyChanged)="onPolicyChanged()"
           />
+        } @else if (item.kind === 'evaluationTeam') {
+          <app-evaluation-team-card
+            cdkDrag
+            cdkDragPreviewContainer="parent"
+            [attr.data-item]="item.id"
+            [layout]="view() === 'list' ? 'row' : 'card'"
+            [sortable]="!functionFilter()"
+            [fn]="item.teamFn"
+            [member]="evaluationTeamMember(item.teamFn)"
+            [principalModel]="principalEvaluatorModel()"
+            [sameFamilySavedWarning]="evaluationTeamSameFamilyWarning()"
+            [cards]="platformCards()"
+            [choices]="choices()"
+            [loading]="evaluationTeamLoading()"
+            [failed]="evaluationTeamFailed()"
+            [busy]="evaluationTeamBusy()[item.teamFn] ?? false"
+            [canWrite]="canWriteEvaluationTeam()"
+            (moveRequested)="moveCard(index, $event)"
+            (saveRequested)="saveEvaluationTeamMember(item.teamFn, $event)"
+            (retry)="retryEvaluationTeam()"
+          />
         } @else {
           <app-chat-moderation-card
             cdkDrag
@@ -149,14 +172,6 @@
         }
       }
     </div>
-
-    @if (showsEvaluationTeam()) {
-      <app-evaluation-team-section [choices]="choices()" />
-    }
-
-    @if (showsPracticalGraderModels()) {
-      <app-practical-grader-models-section />
-    }
   }
 </section>
 

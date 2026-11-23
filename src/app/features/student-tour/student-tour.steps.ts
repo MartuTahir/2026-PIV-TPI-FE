@@ -17,8 +17,6 @@ export interface StudentTourStep {
   side?: Side;
   align?: Alignment;
   courses?: boolean;
-  /** Opens the account menu while the step is shown. */
-  opensMenu?: boolean;
   /** The student clicks the element itself to go on, instead of the next button. */
   clickToContinue?: boolean;
   /**
@@ -56,29 +54,35 @@ export const STUDENT_TOUR_STEPS: readonly StudentTourStep[] = [
     align: 'start',
     courses: false,
   },
+  {
+    id: 'summary',
+    page: 'home',
+    element: 'app-student-home [aria-labelledby="student-summary-title"]',
+    side: 'top',
+    align: 'start',
+  },
   { id: 'inbox', page: 'home', element: 'app-topbar .inbox', side: 'bottom', align: 'end' },
   {
     id: 'account',
     page: 'home',
-    element: '#account-menu',
+    element: 'app-topbar .me-chip',
     side: 'left',
     align: 'start',
-    opensMenu: true,
   },
   {
     id: 'courses',
     page: 'home',
-    // The home lists the courses itself: its first card is the way into the course.
-    element: 'app-student-home .track > li:first-child',
+    // Pending enrollment cards have no link: point to the first course that can be opened.
+    element: 'app-student-home .track > li:has(generic-course-card a[href])',
     side: 'bottom',
     align: 'start',
     courses: true,
     clickToContinue: true,
   },
   {
-    id: 'hud',
+    id: 'courseNav',
     page: 'course',
-    element: 'app-cohort-student-panel .student-hud-panel',
+    element: 'generic-course-header',
     side: 'bottom',
     align: 'start',
     courses: true,
@@ -92,22 +96,6 @@ export const STUDENT_TOUR_STEPS: readonly StudentTourStep[] = [
     element:
       'app-cohort-general-page .section-list generic-disclosure .head, app-cohort-general-page .section-list .section-summary',
     side: 'top',
-    align: 'start',
-    courses: true,
-  },
-  {
-    id: 'adventure',
-    page: 'course',
-    element: '.top-nav-bar generic-button[variant="gold"]',
-    side: 'bottom',
-    align: 'end',
-    courses: true,
-  },
-  {
-    id: 'courseNav',
-    page: 'course',
-    element: 'app-cohort-professor-nav nav.cohort-nav',
-    side: 'bottom',
     align: 'start',
     courses: true,
   },
@@ -152,7 +140,7 @@ export const STUDENT_TOUR_STEPS: readonly StudentTourStep[] = [
   {
     id: 'shop',
     page: 'market',
-    element: 'app-catalog-page .offers, app-market-dashboard-page .shop-widget',
+    element: 'app-market-dashboard-page .section-title',
     side: 'top',
     align: 'start',
     courses: true,

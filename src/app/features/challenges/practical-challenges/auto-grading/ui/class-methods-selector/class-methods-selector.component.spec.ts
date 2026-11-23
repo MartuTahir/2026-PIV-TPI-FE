@@ -329,6 +329,55 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(latestMethods).toEqual([]);
   });
 
+  it('also clears the methods the class no longer has when Ninguno is clicked', () => {
+    render({ className: BASIC, methods: ['testPesoCero', 'testBorrado'] });
+    expect(host.textContent).toContain('testBorrado (ya no está en la clase)');
+
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="select-none-methods"] button, [data-testid="select-none-methods"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+
+    expect(methodChanges[methodChanges.length - 1]).toEqual([]);
+    expect(host.textContent).not.toContain('testBorrado');
+  });
+
+  it('keeps the chosen methods hidden by the search when Ninguno is clicked', () => {
+    const many = [
+      'testGrafoVacio',
+      'testGrafoLineaSimple',
+      'testNodoAislado',
+      'testPesoCero',
+      'testPesosIguales',
+      'testCaminoDirecto',
+      'testCicloSimple',
+      'testCicloDoble',
+      'testComponentes',
+    ];
+    render({ className: BASIC, methods: ['testGrafoVacio', 'testNodoAislado', 'testBorrado'] });
+    fixture.componentRef.setInput('classes', [{ name: BASIC, methods: many }]);
+    fixture.detectChanges();
+
+    const searchInput = host.querySelector<HTMLInputElement>('[data-testid="method-search"] input');
+    if (!searchInput) {
+      throw new Error('search input not found');
+    }
+    searchInput.value = 'Grafo';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="select-none-methods"] button, [data-testid="select-none-methods"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+
+    expect(methodChanges[methodChanges.length - 1]).toEqual(['testNodoAislado', 'testBorrado']);
+  });
+
   it('renders only class in class-only mode and only methods in methods-only mode', () => {
     render({ mode: 'class-only', className: BASIC });
     expect(host.querySelector('generic-combobox')).not.toBeNull();

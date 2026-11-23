@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 
-import { GenericButtonStyle, GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
+import { GenericNavTabItem, GenericNavTabs } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -44,23 +44,9 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
 @Component({
   selector: 'app-backoffice-shell',
   standalone: true,
-  imports: [
-    GenericButtonStyle,
-    GenericNavTabs,
-    RouterLink,
-    RouterOutlet,
-    TPipe,
-    AdminNotificationCenterComponent,
-  ],
+  imports: [GenericNavTabs, RouterOutlet, TPipe, AdminNotificationCenterComponent],
   providers: [BackofficeStatusService, CourseLookupService],
   template: `
-    @if (showBackToHome()) {
-      <div class="back-to-home">
-        <a genericButton variant="secondary" size="sm" [routerLink]="homeLink()">
-          {{ 'admin.backoffice.nav.backToHome' | t }}
-        </a>
-      </div>
-    }
     @if (groupTitleKey(); as titleKey) {
       <p class="shell-page-title" aria-hidden="true">{{ titleKey | t }}</p>
     }
@@ -100,10 +86,6 @@ export class BackofficeShellComponent {
   readonly isHome = computed(
     () => this.featurePath() === '/admin' || this.featurePath() === '/admin/',
   );
-  readonly showBackToHome = computed(
-    () => !this.isHome() && this.permissions.can('openBackoffice'),
-  );
-  readonly homeLink = computed(() => this.scopeRoute('/admin'));
   readonly groupTitleKey = computed<string | null>(() => {
     const group = this.activeGroup();
     if (!group || this.isHome() || this.onDetail()) {

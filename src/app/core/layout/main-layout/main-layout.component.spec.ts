@@ -161,6 +161,20 @@ describe('MainLayoutComponent', () => {
     },
   );
 
+  it('drops "Volver al inicio" when the market was opened from the roadmap', async () => {
+    create();
+    const backHome = (): boolean => host.querySelector('app-back-link') !== null;
+
+    await router.navigateByUrl('/courses/c1/market');
+    fixture.detectChanges();
+    expect(backHome()).toBe(true);
+
+    const world = encodeURIComponent('/roadmap/play/c1');
+    await router.navigateByUrl(`/courses/c1/market?returnTo=${world}`);
+    fixture.detectChanges();
+    expect(backHome()).toBe(false);
+  });
+
   it('makes the main content programmatically focusable only', () => {
     create();
 

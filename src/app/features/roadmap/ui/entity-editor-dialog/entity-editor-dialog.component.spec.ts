@@ -179,6 +179,11 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     ).toBeNull();
     component.saveHtmlEditor();
 
+    // Nothing is published yet: the page waits for the node.
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(component.pendingResource()).not.toBeNull();
+    component.commitPendingResource().subscribe();
+
     expect(publishContent).toHaveBeenCalledWith(
       'cohort-1',
       expect.objectContaining({ type: 'FILE', title: 'Lectura propia' }),
@@ -208,6 +213,9 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
     ).toBeNull();
     component.saveHtmlEditor();
 
+    expect(publishHtml).not.toHaveBeenCalled();
+    component.commitPendingResource().subscribe();
+
     expect(publishHtml).toHaveBeenCalledWith(
       'cohort-1',
       undefined,
@@ -232,6 +240,13 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
 
     component.saveHtmlEditor();
 
+    // The old page stays until the node is saved with the new one.
+    expect(publishHtml).not.toHaveBeenCalled();
+    expect(deleteContent).not.toHaveBeenCalled();
+    expect(component.htmlEditorOpen()).toBe(false);
+    expect(component.contentId()).toBe('mat-1');
+    component.commitPendingResource().subscribe();
+
     expect(publishHtml).toHaveBeenCalledWith(
       'cohort-1',
       undefined,
@@ -239,8 +254,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       '<p>Nueva página</p>',
     );
     expect(replaceHtml).not.toHaveBeenCalled();
-    expect(deleteContent).toHaveBeenCalledWith('mat-1');
-    expect(component.htmlEditorOpen()).toBe(false);
+    expect(deleteContent).toHaveBeenCalledWith('mat-1', { quiet: true });
     expect(component.contentId()).toBe('content-1');
   });
 
@@ -3530,6 +3544,118 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
     expect(component.nodeType()).toBe('practical-challenge');
     expect(component.challengeId()).toBe(challengeId);
   });
+
+  it('makes an exam mandatory and keeps items out of it', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput('initialIsMandatory', false);
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+    expect(component.isMandatory()).toBe(false);
+
+    component.setExam(true);
+    expect(component.isMandatory()).toBe(false);
+    expect(component.nodeOptionsSummary()).toContain('Obligatorio');
+
+    component.setExam(false);
+    expect(component.isMandatory()).toBe(false);
+    expect(component.dirty()).toBe(false);
+
+    // The node inherits the whole catalogue: turning the exam on must empty it, not just hide the picker.
+    expect(component.itemEffectsInherited()).toBe(true);
+    component.setExam(true);
+    expect(component.itemEffects()).toEqual([]);
+    expect(component.snapshot().allowedItemEffects).toEqual([]);
+
+    component.setItemEffects(['XP_MULTIPLIER']);
+    expect(component.itemEffects()).toEqual([]);
+
+    // Back to a plain challenge, the items the node had come back.
+    component.setExam(false);
+    expect(component.itemEffectsInherited()).toBe(true);
+    expect(component.snapshot().allowedItemEffects).toBeUndefined();
+  });
+
+  it('empties the items of a node that opens as an exam, or becomes one through the type selector', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Examen');
+    fixture.componentRef.setInput('initialNodeType', 'boss');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+
+    // Saved without an item list: it must not open (and save) with the whole catalogue.
+    expect(component.isExam()).toBe(true);
+    expect(component.itemEffects()).toEqual([]);
+    // The empty list is the one thing an exam accepts.
+    component.setItemEffects([]);
+    expect(component.itemEffects()).toEqual([]);
+
+    // Leaving the exam through the type selector gives the earlier items back, once.
+    component.changeNodeType('practical-challenge');
+    expect(component.itemEffects().length).toBeGreaterThan(0);
+    component.changeNodeType('boss');
+    expect(component.itemEffects()).toEqual([]);
+    component.changeNodeType('practical-challenge');
+    expect(component.itemEffects().length).toBeGreaterThan(0);
+  });
+
+  it('keeps exam items empty through item reset actions and makes the picker inert', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Nodo 1');
+    fixture.componentRef.setInput('initialNodeType', 'practical-challenge');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+
+    component.setExam(true);
+    component.resetGroup('items');
+    component.inheritEverything();
+
+    expect(component.itemEffects()).toEqual([]);
+    expect(component.snapshot().allowedItemEffects).toEqual([]);
+    expect(component.ownGroups()).not.toContain('items');
+
+    component.activeTab.set('availability');
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const picker = root.querySelector('app-allowed-items-picker');
+    expect(picker?.hasAttribute('inert')).toBe(true);
+    expect(picker?.classList.contains('is-off')).toBe(true);
+    expect(root.querySelector('.group-reset')).toBeNull();
+  });
 });
 
 describe('EntityEditorDialogComponent — icon of the node', () => {
@@ -4116,11 +4242,12 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
   beforeEach(() => {
     publishContent.mockClear();
     publishHtml.mockClear();
+    deleteContent.mockClear();
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
       providers: [
         provideSpanishI18n(),
-        { provide: CourseContentService, useValue: { publish: publishContent } },
+        { provide: CourseContentService, useValue: { publish: publishContent, deleteContent } },
         { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
       ],
     });
@@ -4138,12 +4265,126 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     expect(text()).toContain('Detectamos un enlace de YouTube');
 
     component.submitExternalResource();
+    expect(publishContent).not.toHaveBeenCalled();
+    component.commitPendingResource().subscribe();
 
     expect(publishContent).toHaveBeenCalledWith(
       'cohort-1',
       { type: 'VIDEO_EXTERNAL', title: 'Lectura de prueba', url: 'https://youtu.be/dQw4w9WgXcQ' },
       undefined,
     );
+  });
+
+  describe('a resource added to the node is published with it, not before', () => {
+    async function addLink(): Promise<void> {
+      await open();
+      component.setMaterialSource('link');
+      component.onExternalUrlChange('https://example.com/guide');
+      component.submitExternalResource();
+      fixture.detectChanges();
+    }
+
+    it('keeps it as a draft: nothing is created until the node is saved', async () => {
+      await addLink();
+
+      expect(publishContent).not.toHaveBeenCalled();
+      expect(component.pendingResource()).toMatchObject({ title: 'Lectura de prueba' });
+      expect(component.hasMaterial()).toBe(true);
+      expect(component.visibleResources().map(resource => resource.id)).toEqual([
+        component.pendingResourceId,
+      ]);
+      expect(text()).toContain('Se publica al guardar el nodo');
+    });
+
+    it('publishes it first when the node is saved, and the node carries its id', async () => {
+      await addLink();
+      const saved: { contentId?: string | null }[] = [];
+      component.saveResult.subscribe(result => saved.push(result));
+
+      component.save();
+
+      expect(publishContent).toHaveBeenCalledTimes(1);
+      expect(saved).toHaveLength(1);
+      expect(saved[0]?.contentId).toBe('content-1');
+      expect(component.pendingResource()).toBeNull();
+    });
+
+    it('does not save the node when publishing fails, and tries again on the next save', async () => {
+      await addLink();
+      const saved: unknown[] = [];
+      component.saveResult.subscribe(result => saved.push(result));
+      publishContent.mockReturnValueOnce(throwError(() => new Error('down')));
+
+      component.save();
+
+      expect(saved).toHaveLength(0);
+      expect(component.pendingResource()).not.toBeNull();
+      expect(component.commitError()).toContain('No pudimos publicar el recurso');
+      expect(component.uploadingResource()).toBe(false);
+
+      component.save();
+
+      expect(publishContent).toHaveBeenCalledTimes(2);
+      expect(saved).toHaveLength(1);
+      expect(component.commitError()).toBe('');
+    });
+
+    it('drops it without touching Courses when the teacher removes it', async () => {
+      await addLink();
+      const [card] = component.visibleResources();
+
+      component.askRemovePublishedResource(card);
+      component.confirmRemovePublishedResource();
+
+      expect(component.pendingResource()).toBeNull();
+      expect(component.hasMaterial()).toBe(false);
+      expect(deleteContent).not.toHaveBeenCalled();
+      expect(publishContent).not.toHaveBeenCalled();
+    });
+
+    it('changes the draft in place when the teacher edits it', async () => {
+      await addLink();
+      const [card] = component.visibleResources();
+
+      component.editResource(card);
+      component.onExternalUrlChange('https://example.com/other');
+      component.submitExternalResource();
+
+      expect(publishContent).not.toHaveBeenCalled();
+      expect(component.pendingResource()?.source).toMatchObject({
+        kind: 'external',
+        url: 'https://example.com/other',
+      });
+      component.commitPendingResource().subscribe();
+      expect(publishContent).toHaveBeenCalledTimes(1);
+      expect(publishContent).toHaveBeenCalledWith(
+        'cohort-1',
+        { type: 'LINK', title: 'Lectura de prueba', url: 'https://example.com/other' },
+        undefined,
+      );
+    });
+
+    it('counts as something typed, so leaving asks first', async () => {
+      await addLink();
+
+      expect(component.formDirty()).toBe(true);
+    });
+
+    it('waits too when it is a file', async () => {
+      await open();
+      component.selectUploadFiles([new File(['x'], 'guia.pdf', { type: 'application/pdf' })]);
+      component.submitUpload();
+
+      expect(publishContent).not.toHaveBeenCalled();
+      expect(component.pendingResource()?.source.kind).toBe('file');
+      expect(component.uploadModalOpen()).toBe(false);
+      component.commitPendingResource().subscribe();
+      expect(publishContent).toHaveBeenCalledWith(
+        'cohort-1',
+        expect.objectContaining({ type: 'FILE' }),
+        undefined,
+      );
+    });
   });
 
   it('blocks a YouTube page that is not a video', async () => {
@@ -4175,6 +4416,8 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     expect(component.externalUrlNotice()).toEqual({ kind: 'switched', normalized: true });
 
     component.submitExternalResource();
+    expect(publishContent).not.toHaveBeenCalled();
+    component.commitPendingResource().subscribe();
 
     expect(publishContent).toHaveBeenCalledWith(
       'cohort-1',
@@ -4195,6 +4438,7 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     expect(component.externalResourceType()).toBe('LINK');
     expect(component.materialSource()).toBe('link');
     component.submitExternalResource();
+    component.commitPendingResource().subscribe();
     expect(publishContent).toHaveBeenCalledWith(
       'cohort-1',
       { type: 'LINK', title: 'Lectura de prueba', url: 'https://example.com/guide' },

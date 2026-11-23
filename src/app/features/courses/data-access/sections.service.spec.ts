@@ -166,6 +166,12 @@ describe('SectionsService', () => {
     expect(http.lastPut?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('reads one section by its id, for the visibility an import applies', () => {
+    service.readSection('sec-1').subscribe();
+
+    expect(http.getEndpoint).toBe('/course/course-sections/sec-1');
+  });
+
   it('replaces settings with the quoted If-Match revision', () => {
     service.replaceSectionSettings('sec-1', 4, DEFAULT_SECTION_SETTINGS).subscribe();
 

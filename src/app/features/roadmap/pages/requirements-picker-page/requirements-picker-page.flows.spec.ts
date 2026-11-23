@@ -1429,7 +1429,7 @@ describe('RequirementsPickerPage flows: dirty, discard and leaving', () => {
   });
 
   // «Cancelar» returns to the editor that opened the screen (screen doc, `returnUrl`), and the
-  // back link names the map when it came from the graph editor.
+  // back link names the map when it came from the graph editor (including `/map` with query params).
   // Given «Redes» opened with `returnUrl` on the graph editor
   // When the teacher leaves
   // Then the screen navigates to that URL without `requirementsUpdated`
@@ -1443,18 +1443,27 @@ describe('RequirementsPickerPage flows: dirty, discard and leaving', () => {
     expect(navigate).toHaveBeenCalledWith(GRAPH_URL);
   });
 
+  it('recognizes /map with query parameters as the graph editor and preserves them in returnLink', () => {
+    const { page, query } = unitOwner();
+    const mapWithQuery = `${MAP_URL}?roadmap=rm-2&group=g1`;
+    query.next(convertToParamMap({ owner: 'section', id: 'u5', returnUrl: mapWithQuery }));
+
+    expect(page.backLabel()).toBe('Volver al mapa');
+    expect(page.returnLink().queryParams).toEqual({ roadmap: 'rm-2', group: 'g1' });
+  });
+
   // A `returnUrl` to another site is ignored and the screen falls back to the course map (screen
   // doc «Casos borde»; `isInternalUrl` blocks open redirects, protocol-relative ones included).
   // Given «Redes» opened with `returnUrl` set to an absolute and to a protocol-relative address
   // When the teacher leaves each time
-  // Then both go to the course map, and the back link reads «Volver»
+  // Then both go to the course map, and the back link reads «Volver al mapa»
   it('ignores a returnUrl to another site and falls back to the course map', () => {
     const { page, query, navigate } = unitOwner();
 
     for (const returnUrl of ['https://evil.test/phish', '//evil.test/phish']) {
       query.next(convertToParamMap({ owner: 'section', id: 'u5', returnUrl }));
       expect(page.returnUrl()).toBe(MAP_URL);
-      expect(page.backLabel()).toBe('Volver');
+      expect(page.backLabel()).toBe('Volver al mapa');
 
       page.leave();
 

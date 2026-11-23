@@ -27,6 +27,7 @@ describe('personal celebrations', () => {
     expect(sanitizeModularConfig({ danceId: 'thriller' }).danceId).toBe('thriller');
     expect(sanitizeModularConfig(null).danceId).toBe('thriller');
     expect(sanitizeModularConfig({ danceId: 'six-seven' }).danceId).toBe('thriller');
+    expect(sanitizeModularConfig({ danceId: 'twerk' }).danceId).toBe('thriller');
     expect(sanitizeModularConfig({ danceId: '../../unknown' }).danceId).toBe('thriller');
   });
 

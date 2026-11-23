@@ -46,7 +46,6 @@ import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-functio
 import { EvaluationTeamService } from '../../data-access/evaluation-team.service';
 import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
-import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
 /** What the interceptor throws for a ProblemDetail with that status. */
@@ -79,6 +78,10 @@ describe('LlmFunctionsPanelComponent', () => {
   let panel: LlmFunctionsPanelComponent;
   let providers: Record<string, ReturnType<typeof vi.fn>>;
   let models: Record<string, ReturnType<typeof vi.fn>>;
+  let evaluationTeamApi: {
+    resource: ReturnType<typeof vi.fn>;
+    assign: ReturnType<typeof vi.fn>;
+  };
   let toast: {
     success: ReturnType<typeof vi.fn>;
     warning: ReturnType<typeof vi.fn>;
@@ -140,6 +143,11 @@ describe('LlmFunctionsPanelComponent', () => {
           codeAgentEnabled: false,
         },
       ]),
+      evaluationTeam: fakeHttpResource<unknown>(undefined),
+    };
+    evaluationTeamApi = {
+      resource: vi.fn(() => resources['evaluationTeam']),
+      assign: vi.fn(() => of({})),
     };
     providers = {
       cardsResource: vi.fn(() => resources['cards']),
@@ -220,10 +228,7 @@ describe('LlmFunctionsPanelComponent', () => {
         },
         {
           provide: EvaluationTeamService,
-          useValue: {
-            resource: () => fakeHttpResource<unknown>(undefined),
-            assign: vi.fn(() => of({})),
-          },
+          useValue: evaluationTeamApi,
         },
         {
           provide: PracticalGraderModelsService,
@@ -457,6 +462,9 @@ describe('LlmFunctionsPanelComponent', () => {
         'CODE_AGENT',
         'MODERATOR',
         'EVALUATOR',
+        'EVALUATOR_B',
+        'EVALUATOR_ARBITER',
+        'CALIBRATION_COPILOT',
         'OPEN_ANSWER_GRADER',
         'GENERATOR',
         'AUTHORING',
@@ -469,7 +477,7 @@ describe('LlmFunctionsPanelComponent', () => {
     it('draggingACard_changesTheOrder_andTheNextVisitFindsItThere', () => {
       const host = render();
 
-      panel.drop({ previousIndex: 8, currentIndex: 0 } as never);
+      panel.drop({ previousIndex: ids().indexOf('CHAT_MODERATION'), currentIndex: 0 } as never);
       fixture.detectChanges();
 
       expect(ids().slice(0, 3)).toEqual(['CHAT_MODERATION', 'TUTOR', 'AGENT']);
@@ -491,7 +499,7 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(ids().slice(0, 2)).toEqual(['AGENT', 'TUTOR']);
       panel.moveCard(0, -1);
       expect(ids().slice(0, 2)).toEqual(['AGENT', 'TUTOR']);
-      panel.moveCard(10, 1);
+      panel.moveCard(ids().length - 1, 1);
       expect(ids().at(-1)).toBe('EMBEDDING');
     });
 
@@ -503,7 +511,7 @@ describe('LlmFunctionsPanelComponent', () => {
       fixture.detectChanges();
 
       expect(host.querySelector('.grid')?.classList.contains('is-list')).toBe(true);
-      expect(host.querySelectorAll('.function.is-row').length).toBe(11);
+      expect(host.querySelectorAll('.function.is-row').length).toBe(14);
       expect(localStorage.getItem('tpi.view.admin.llmModels')).toBe('list');
     });
   });
@@ -1096,22 +1104,6 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
     expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
-  });
-
-  it('aModelRegisteredHereShowsUpInThePracticalGraderList', () => {
-    render();
-    fixture.detectChanges();
-    const section = fixture.debugElement.query(By.directive(PracticalGraderModelsSectionComponent))
-      .componentInstance as PracticalGraderModelsSectionComponent;
-    const reloadCards = vi.spyOn(section, 'reloadCards');
-
-    // Already registered: nothing new for the list.
-    panel.save('TUTOR', { principal: 'p2|claude-haiku-5-5', backups: [] });
-    expect(reloadCards).not.toHaveBeenCalled();
-
-    panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
-    expect(providers['registerModel']).toHaveBeenCalled();
-    expect(reloadCards).toHaveBeenCalledTimes(1);
   });
 
   it('savingADiscoveredModelRegistersItFirst', () => {
@@ -2437,6 +2429,146 @@ describe('LlmFunctionsPanelComponent', () => {
     it('theByokSectionIsNotShownInACourse', () => {
       const host = render(COURSE);
       expect(host.textContent).not.toContain('Modelos habilitados para keys de alumnos');
+    });
+  });
+
+  describe('evaluationTeamCardsInGrid', () => {
+    it('renders Model B, arbiter and calibration copilot as cards inside the grid right after EVALUATOR', () => {
+      const host = render();
+
+      const ids = Array.from(host.querySelectorAll('.grid > [data-item]')).map(el =>
+        el.getAttribute('data-item'),
+      );
+      const evaluatorIndex = ids.indexOf('EVALUATOR');
+      expect(evaluatorIndex).toBeGreaterThanOrEqual(0);
+      expect(ids.slice(evaluatorIndex + 1, evaluatorIndex + 4)).toEqual([
+        'EVALUATOR_B',
+        'EVALUATOR_ARBITER',
+        'CALIBRATION_COPILOT',
+      ]);
+      expect(host.querySelector('app-evaluation-team-section')).toBeNull();
+      expect(host.querySelectorAll('app-evaluation-team-card').length).toBe(3);
+      expect(host.textContent).toContain('Segundo evaluador (Modelo B)');
+      expect(host.textContent).toContain('Árbitro de evaluación');
+      expect(host.textContent).toContain('Copiloto de calibración');
+    });
+
+    it('hides evaluation team cards in course scope and function-filtered screens', () => {
+      const courseHost = render(COURSE);
+      expect(courseHost.querySelectorAll('app-evaluation-team-card').length).toBe(0);
+
+      TestBed.resetTestingModule();
+      const filteredHost = render();
+      fixture.componentRef.setInput('functionFilter', 'EVALUATOR');
+      fixture.detectChanges();
+      expect(filteredHost.querySelectorAll('app-evaluation-team-card').length).toBe(0);
+    });
+
+    it('registers a discovered chat model before assigning a team card and reloads on success', () => {
+      render();
+      panel.saveEvaluationTeamMember('calibration_copilot', {
+        credentialId: 'p1',
+        deploymentId: 'p1|llama-3.1-8b-instant',
+      });
+
+      expect(providers['registerModel']).toHaveBeenCalledWith(
+        GLOBAL_SCOPE,
+        'p1',
+        'llama-3.1-8b-instant',
+        'chat',
+      );
+      expect(evaluationTeamApi.assign.mock.calls[0].slice(0, 2)).toEqual([
+        'calibration_copilot',
+        'd9',
+      ]);
+      expect(resources['evaluationTeam'].reload).toHaveBeenCalled();
+      expect(toast.success).toHaveBeenCalled();
+    });
+
+    it('explains the provider model limit when registering a discovered team model fails with 409', () => {
+      render();
+      providers['registerModel'].mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: { error: 'model_limit' },
+            }),
+        ),
+      );
+
+      panel.saveEvaluationTeamMember('evaluator_b', {
+        credentialId: 'p1',
+        deploymentId: 'p1|llama-3.1-8b-instant',
+      });
+
+      expect(evaluationTeamApi.assign).not.toHaveBeenCalled();
+      expect(toast.error.mock.calls[0][1]).toContain('3 modelos registrados');
+    });
+
+    it('tells a failed team save once and keeps the card drawer open with what was picked', () => {
+      render();
+      evaluationTeamApi.assign.mockReturnValueOnce(throwError(() => new Error('boom')));
+      const copilotCard = fixture.debugElement
+        .queryAll(By.css('app-evaluation-team-card'))
+        .find(el => el.attributes['data-item'] === 'CALIBRATION_COPILOT')?.componentInstance as {
+        openDrawer: () => void;
+        pickCredential: (id: string) => void;
+        pickModel: (id: string) => void;
+        requestSave: () => void;
+        drawerOpen: () => boolean;
+        dirty: () => boolean;
+        deploymentId: () => string;
+      };
+
+      copilotCard.openDrawer();
+      copilotCard.pickCredential('p1');
+      copilotCard.pickModel('d1');
+      copilotCard.requestSave();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(resources['evaluationTeam'].reload).not.toHaveBeenCalled();
+      expect(panel.evaluationTeamBusy().calibration_copilot).toBe(false);
+      expect(copilotCard.drawerOpen()).toBe(true);
+      expect(copilotCard.dirty()).toBe(true);
+      expect(copilotCard.deploymentId()).toBe('d1');
+    });
+
+    it('does not assign a team model when registration fails and keeps the drawer open with the selection', () => {
+      render();
+      providers['registerModel'].mockReturnValueOnce(throwError(() => new Error('network')));
+      const copilotCard = fixture.debugElement
+        .queryAll(By.css('app-evaluation-team-card'))
+        .find(el => el.attributes['data-item'] === 'CALIBRATION_COPILOT')?.componentInstance as {
+        openDrawer: () => void;
+        pickCredential: (id: string) => void;
+        pickModel: (id: string) => void;
+        requestSave: () => void;
+        drawerOpen: () => boolean;
+        deploymentId: () => string;
+      };
+
+      copilotCard.openDrawer();
+      copilotCard.pickCredential('p1');
+      copilotCard.pickModel('p1|llama-3.1-8b-instant');
+      copilotCard.requestSave();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(evaluationTeamApi.assign).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(copilotCard.drawerOpen()).toBe(true);
+      expect(copilotCard.deploymentId()).toBe('p1|llama-3.1-8b-instant');
+    });
+
+    it('treats a provider credentials read error as an evaluation team load failure', () => {
+      render();
+      resources['cards'].error.set(new Error('cards boom'));
+      fixture.detectChanges();
+
+      expect(panel.evaluationTeamFailed()).toBe(true);
     });
   });
 });

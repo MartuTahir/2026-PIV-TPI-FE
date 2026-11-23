@@ -3,22 +3,30 @@
   min-width: 0;
 }
 
+/* Level one rhythm: picker bar, stepper and steps are separate bands. */
 .connect {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-6);
   min-width: 0;
 }
 
-.step-body,
 .steps-region,
 .steps-column {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-5);
   min-width: 0;
 }
 
+/* Level two rhythm: tight inside a step. */
 .step-body {
+  display: grid;
   gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Only prose keeps a comfortable line length; code blocks and example cards use the full width. */
+.step-body > :where(generic-text, .facts, generic-callout) {
+  max-inline-size: 70ch;
 }
 
 .step-body > *,
@@ -35,18 +43,9 @@
   list-style: none;
 }
 
-/* The brief: the three facts on the left, the security notice on the right. */
-.brief {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 24rem);
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
-}
-
 .facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  display: grid;
+  gap: var(--space-2);
   font-size: var(--fs-small);
 }
 
@@ -60,25 +59,6 @@
   flex: none;
   margin-top: var(--space-1);
   color: var(--accent-primary-text);
-}
-
-/* Wide screens: the picker column stays in view (under the app bar) while the steps scroll. */
-.tutorial {
-  display: grid;
-  grid-template-columns: 18.5rem minmax(0, 1fr);
-  align-items: start;
-  gap: var(--space-5);
-}
-
-.side {
-  position: sticky;
-  top: calc(var(--shell-header-height) + var(--space-4));
-  min-width: 0;
-}
-
-.side-body {
-  display: grid;
-  gap: var(--space-4);
 }
 
 .picker {
@@ -99,20 +79,35 @@
   margin-top: var(--space-2);
 }
 
-/* Narrow screens: one bar above the steps. */
+/*
+ * "Your setup": two form rows (tool first, it defines the recipe; then system) sharing one
+ * label column, so both controls start on the same axis.
+ */
 .pick-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--space-3) var(--space-5);
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--tpi-surface);
+}
+
+.pick-bar .picker {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
 }
 
 .pick-os {
-  flex: 1 1 16rem;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--tpi-border);
 }
 
-.pick-client {
-  flex: 2 1 22rem;
+/* The system picker takes its content width so it does not compete with the tool cards. */
+.pick-os generic-segmented {
+  justify-self: start;
 }
 
 .steps-head {
@@ -124,7 +119,12 @@
 
 .steps {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
+}
+
+/* The anchor of the scroll: leaves room for the app bar. */
+.steps > li {
+  scroll-margin-block-start: calc(var(--shell-header-height) + var(--space-4));
 }
 
 .step-actions {
@@ -133,7 +133,8 @@
 
 .prompts {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--space-2) var(--space-3);
 }
 
 .trouble {
@@ -151,15 +152,14 @@
   color: var(--tpi-text-secondary);
 }
 
-@media (width <= 60rem) {
-  .brief {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
+/* Narrow: each label sits above its control; same structure, no reflow surprises. */
 @media (width <= 40rem) {
-  .pick-os,
-  .pick-client {
-    flex-basis: 100%;
+  .pick-bar {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+
+  .pick-bar .picker {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

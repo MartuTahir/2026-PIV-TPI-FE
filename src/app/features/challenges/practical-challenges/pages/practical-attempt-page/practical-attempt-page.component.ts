@@ -216,7 +216,7 @@ const activationRetryMs = (error: unknown): number => {
       </generic-callout>
     } @else if (isSql()) {
       <!-- An SQL attempt reads its statement, schema and script from /sql, not from /inline. -->
-      <app-sql-attempt #sql [attemptId]="attemptId()" />
+      <app-sql-attempt #sql [attemptId]="attemptId()" [summaryLink]="summaryLink()" />
     } @else if (view(); as attempt) {
       <app-inline-attempt-workbench
         [type]="attempt.challengeType"
@@ -232,6 +232,7 @@ const activationRetryMs = (error: unknown): number => {
         [result]="result()"
         [deadline]="attempt.deadline"
         [backLink]="backLink"
+        [summaryLink]="summaryLink()"
         (answerChange)="updateAnswer($event)"
         (submitRequest)="submit()"
         (timeUp)="onTimeUp()"
@@ -696,6 +697,16 @@ export class PracticalAttemptPageComponent {
   get backLink(): UrlTree | readonly string[] {
     return this.returnLink?.target ?? ['/courses'];
   }
+
+  /** The practical review of the graded attempt: its summary, with the recap of its items first. */
+  protected readonly summaryLink = computed<UrlTree | null>(() => {
+    const id = this.realAttemptId();
+    return id
+      ? this.router.createUrlTree(['/attempts', id, 'review'], {
+          queryParams: this.entryCourseId ? { courseId: this.entryCourseId } : {},
+        })
+      : null;
+  });
 
   /**
    * Whether the page offers the way back to its origin: while an inline attempt is solved (once

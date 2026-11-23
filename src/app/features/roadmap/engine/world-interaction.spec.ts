@@ -12,10 +12,13 @@ interface InteractionState {
   scene: THREE.Scene;
   layout: unknown;
   controlsBlocked: boolean;
+  reducedMotion: boolean;
   walk: Set<string>;
   colliders: [];
   npcs: { spot: { moduleId: string }; ctl: { root: THREE.Group } }[];
   nodeSpots: Map<string, { model: THREE.Object3D }>;
+  interactionBuildings: Map<string, THREE.Object3D>;
+  interactionSymbols: Map<THREE.Object3D, readonly THREE.Object3D[]>;
   setInteractionTarget?: (target: WorldInteractionTarget | null) => void;
   interactionMarker?: {
     group: THREE.Group;
@@ -67,6 +70,7 @@ function setup(): { world: World3dService; state: InteractionState } {
     hasTarget: (): boolean => true,
   };
   state.layout = { city: false };
+  state.reducedMotion = true;
   state.walk = new Set(['0,0']);
   state.colliders = [];
   return { world, state };
@@ -74,6 +78,25 @@ function setup(): { world: World3dService; state: InteractionState } {
 
 describe('world click feedback and NPC priority', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('replaces the selected market symbol with the interaction triangle', () => {
+    const { state, world } = setup();
+    const market = new THREE.Group();
+    const symbol = new THREE.Group();
+    state.scene.add(market, symbol);
+    state.interactionBuildings.set('__market', market);
+    // Mirrors the symbols registered when the world places the market model.
+    state.interactionSymbols ??= new Map();
+    state.interactionSymbols.set(market, [symbol]);
+
+    world.setInteractionTarget({ kind: 'market', id: '__market' });
+
+    expect(state.interactionMarker?.group.visible).toBe(true);
+    expect(symbol.visible).toBe(false);
+    world.setInteractionTarget(null);
+    expect(symbol.visible).toBe(true);
+    state.interactionMarker?.dispose();
+  });
 
   it('shows the selected interaction above the NPC independently of the red movement marker', () => {
     const { state } = setup();

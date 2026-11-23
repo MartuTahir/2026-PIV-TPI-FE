@@ -1,11 +1,46 @@
 <!-- No back link: «Cancelar» leads out to where the teacher came from, and the breadcrumb stays
      the way up, so the step keeps that height for its work. -->
 <app-page [title]="pageTitle()" backHidden>
+  <!-- The steps sit beside the title, centered, like the other pages that create something: each
+       number is a button that goes to its step, and a step still out of reach is locked. -->
+  @if (showSteps()) {
+    <nav actions class="cn-steps" [attr.aria-label]="'challengeNodeCreate.steps.label' | t">
+      <ol>
+        @for (item of steps(); track item.id; let i = $index; let last = $last) {
+          <li
+            class="cn-step-item"
+            [class.is-active]="i === stepIndex()"
+            [class.is-done]="i < stepIndex()"
+          >
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              [iconOnly]="true"
+              [variant]="i === stepIndex() ? 'primary' : i < stepIndex() ? 'secondary' : 'ghost'"
+              [disabled]="item.locked || saving()"
+              [attr.aria-current]="i === stepIndex() ? 'step' : null"
+              [attr.aria-label]="
+                'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
+              "
+              (click)="goTo(i)"
+            >
+              {{ i + 1 }}
+            </button>
+            <span class="cn-step-label" aria-hidden="true">{{ item.label }}</span>
+          </li>
+          @if (!last) {
+            <li class="cn-step-line" aria-hidden="true"></li>
+          }
+        }
+      </ol>
+    </nav>
+  }
   <!-- While it loads, the placeholder draws the step strip and the two cards of the first step. -->
   @if (loading()) {
+    <app-form-steps-skeleton actions [count]="5" />
     <app-form-skeleton
       layout="split"
-      showSteps
       [steps]="5"
       showActions
       [label]="'challengeNodeCreate.loading' | t"
@@ -64,39 +99,6 @@
           {{ 'challengeNodeCreate.review.alreadyLinked' | t: { name: linked.name } }}
         </generic-callout>
       }
-      <!-- Full-width stepper bar: each number is a button that goes to its step; the name is its
-           caption. GenericStepper makes the whole step one button, number and name together. -->
-      <nav class="cn-steps" [attr.aria-label]="'challengeNodeCreate.steps.label' | t">
-        <ol>
-          @for (item of steps(); track item.id; let i = $index; let last = $last) {
-            <li
-              class="cn-step-item"
-              [class.is-active]="i === stepIndex()"
-              [class.is-done]="i < stepIndex()"
-            >
-              <button
-                type="button"
-                genericButton
-                size="sm"
-                [iconOnly]="true"
-                [variant]="i === stepIndex() ? 'primary' : i < stepIndex() ? 'secondary' : 'ghost'"
-                [disabled]="item.locked || saving()"
-                [attr.aria-current]="i === stepIndex() ? 'step' : null"
-                [attr.aria-label]="
-                  'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
-                "
-                (click)="goTo(i)"
-              >
-                {{ i + 1 }}
-              </button>
-              <span class="cn-step-label" aria-hidden="true">{{ item.label }}</span>
-            </li>
-            @if (!last) {
-              <li class="cn-step-line" aria-hidden="true"></li>
-            }
-          }
-        </ol>
-      </nav>
       <div #wizard class="cn-wizard" [style.min-height.px]="wizardHeight()">
         <!-- The wizard's review tells a failed save inside its own card (Figma 2.9d). -->
         @if (errorMessage() && !(wizardLayout() && step() === 'review')) {
@@ -300,6 +302,7 @@
                   <generic-switch
                     class="cn-exam-switch"
                     [label]="'challengeNodeCreate.course.examMode' | t"
+                    [hint]="'challengeNodeCreate.course.examModeHint' | t"
                     [checked]="examOn()"
                     [disabled]="isReadOnly() || saving()"
                     (checkedChange)="setExamMode($event)"
@@ -364,6 +367,8 @@
                   (retriesChange)="setNodeRetries($event)"
                   [retryChoices]="retryChoices()"
                   [timeLimitMax]="timeLimitMax"
+                  [timeLimitRequired]="!isReadOnly() && examOn()"
+                  [timeLimitError]="isReadOnly() ? '' : rulesTimeLimitError()"
                   [livesLabel]="livesLabel()"
                   [showLives]="true"
                   [retriesShown]="livesShown() !== 'NONE'"
@@ -437,6 +442,8 @@
                   [retryChoices]="retryChoices()"
                   [retriesError]="isReadOnly() ? '' : form.retriesError()"
                   [timeLimitMax]="timeLimitMax"
+                  [timeLimitRequired]="!isReadOnly() && examOn()"
+                  [timeLimitError]="isReadOnly() ? '' : rulesTimeLimitError()"
                   [livesLabel]="!isReadOnly() || hasNodeContext() ? livesLabel() : ''"
                   [showLives]="!isReadOnly() || hasNodeContext()"
                   [retriesShown]="(isReadOnly() && !hasNodeContext()) || livesShown() !== 'NONE'"
@@ -525,6 +532,7 @@
                     <div class="cn-course-row">
                       <!-- No dates switch: an empty end is sent as no bound, as before. -->
                       <generic-date-time-field
+                        #opensField
                         [label]="'challengeNodeCreate.courseStep.opens' | t"
                         [dateLabel]="'entityEditor.date' | t"
                         [hint]="'challengeNodeCreate.courseStep.opensHint' | t"
@@ -536,6 +544,7 @@
                         (valueChange)="setWindowDate('from', $event)"
                       />
                       <generic-date-time-field
+                        #closesField
                         [label]="'challengeNodeCreate.courseStep.closes' | t"
                         [dateLabel]="'entityEditor.date' | t"
                         [hint]="'challengeNodeCreate.courseStep.closesHint' | t"
@@ -558,8 +567,9 @@
                         <generic-checkbox
                           [label]="'challengeNodeCreate.courseStep.mandatory' | t"
                           [description]="'challengeNodeCreate.courseStep.mandatoryHint' | t"
-                          [disabled]="isReadOnly() || saving()"
-                          [(checked)]="isMandatory"
+                          [disabled]="isReadOnly() || saving() || examOn()"
+                          [checked]="mandatoryEffective()"
+                          (checkedChange)="isMandatory.set($event)"
                         />
                         <generic-checkbox
                           [label]="'challengeNodeCreate.course.visible' | t"
@@ -694,21 +704,25 @@
                       />
                       <div class="cn-pair" [class.is-off]="!hasWindow()">
                         <generic-date-time-field
+                          #editOpensField
                           [label]="'entityEditor.availableFrom' | t"
                           [dateLabel]="'entityEditor.date' | t"
                           [min]="openedAt()"
                           [max]="availableUntil()"
                           [error]="fromError()"
                           [disabled]="saving() || !hasWindow()"
-                          [(value)]="availableFrom"
+                          [value]="availableFrom()"
+                          (valueChange)="setEditWindowDate('from', $event)"
                         />
                         <generic-date-time-field
+                          #editClosesField
                           [label]="'entityEditor.availableUntil' | t"
                           [dateLabel]="'entityEditor.date' | t"
                           [min]="availableFrom()"
                           [error]="windowError()"
                           [disabled]="saving() || !hasWindow()"
-                          [(value)]="availableUntil"
+                          [value]="availableUntil()"
+                          (valueChange)="setEditWindowDate('until', $event)"
                         />
                       </div>
                       <!-- The new challenge wizard asks for the lives in «Reglas» (Figma 2.4b). -->
@@ -732,8 +746,9 @@
                       <generic-checkbox
                         [label]="'entityEditor.challengeMandatory' | t"
                         [description]="'entityEditor.challengeMandatoryHint' | t"
-                        [disabled]="saving()"
-                        [(checked)]="isMandatory"
+                        [disabled]="saving() || examOn()"
+                        [checked]="mandatoryEffective()"
+                        (checkedChange)="isMandatory.set($event)"
                       />
                       <generic-checkbox
                         [label]="'challengeNodeCreate.course.visible' | t"
@@ -860,6 +875,55 @@
             }
 
             @case ('content') {
+              <!-- The agentic tutor solves a bug-fixing or refactoring exercise when a student asks it to: recommend another tutor,
+                   change it here without leaving the step, or keep it. It sits in the modality's
+                   column, and its three choices share one row under the text. Shared by both layouts. -->
+              <ng-template #agenticTutorNotice>
+                @if (agenticTutorTexts(); as texts) {
+                  <generic-callout
+                    class="cn-tutor-warning"
+                    tone="warning"
+                    density="compact"
+                    [title]="texts.title"
+                    data-testid="agentic-tutor-warning"
+                  >
+                    <p>{{ texts.body }}</p>
+                    <div class="cn-tutor-actions" role="group" [attr.aria-label]="texts.title">
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        data-testid="agentic-tutor-socratic"
+                        [disabled]="saving()"
+                        (click)="useRecommendedTutor('SOCRATIC_TUTOR')"
+                      >
+                        {{ 'challengeNodeCreate.content.agenticTutor.useSocratic' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        data-testid="agentic-tutor-assisted"
+                        [disabled]="saving()"
+                        (click)="useRecommendedTutor('ASSISTED')"
+                      >
+                        {{ 'challengeNodeCreate.content.agenticTutor.useAssisted' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        data-testid="agentic-tutor-keep"
+                        [disabled]="saving()"
+                        (click)="keepAgenticTutor()"
+                      >
+                        {{ 'challengeNodeCreate.content.agenticTutor.keepAgent' | t }}
+                      </generic-button>
+                    </div>
+                  </generic-callout>
+                }
+              </ng-template>
+
               <!-- What the technology pick says about itself, shared by both layouts of the step. -->
               <ng-template #technologyNotices>
                 <!-- The SQL row also stands for the project's H2 database: unticking Java
@@ -1067,11 +1131,12 @@
                           [label]="'challengeCreate.ui.definition.modality' | t"
                           [hint]="modalityHint()"
                           [value]="form.practicalType()"
-                          (valueChange)="form.chooseModality($event)"
+                          (valueChange)="chooseModality($event)"
                           [options]="practicalTypeOptions()"
                           [disabled]="saving()"
                           [required]="true"
                         />
+                        <ng-container [ngTemplateOutlet]="agenticTutorNotice" />
                       </div>
                       @if (wizardStackShown()) {
                         <app-web-stack-selector
@@ -1208,7 +1273,7 @@
                             [label]="'challengeCreate.ui.definition.modality' | t"
                             [labelHidden]="true"
                             [value]="form.practicalType()"
-                            (valueChange)="form.chooseModality($event)"
+                            (valueChange)="chooseModality($event)"
                             [options]="practicalTypeOptions()"
                             [disabled]="saving() || (challengeLocked() && !nodeId())"
                             [required]="true"
@@ -1217,6 +1282,7 @@
                             <p class="cn-field-hint">{{ modalityHint() }}</p>
                           }
                         </div>
+                        <ng-container [ngTemplateOutlet]="agenticTutorNotice" />
                       </div>
 
                       <!-- IDE tutorial: only when creating a practical workspace challenge; no experience or coins. -->
@@ -2069,7 +2135,8 @@
                 "
                 (aiRetryExhausted)="onRecoveryGenerationExhausted()"
                 (saved)="onContentSaved($event)"
-                (saveFailed)="onContentFailed()"
+                (saveFailed)="onContentFailed($event)"
+                (saveHeld)="onContentHeld()"
               />
             </div>
           }
@@ -2127,6 +2194,11 @@
                 {{ 'recovery.actions.reviewBlocked' | t }}
               </p>
             }
+            @if (agenticTutorPending()) {
+              <p class="cn-next-hint" role="status" data-testid="agentic-tutor-pending-hint">
+                {{ 'challengeNodeCreate.content.agenticTutor.blocked' | t }}
+              </p>
+            }
           }
           @if (stepIndex() > 0) {
             <generic-button class="cn-back" variant="ghost" [disabled]="saving()" (click)="back()">
@@ -2168,7 +2240,8 @@
                 (nextGenerates()
                   ? !practicalInWizard() && !challengeLocked() && !canGenerate()
                   : nextBlocked()) ||
-                (recoveryIsGuided() && step() === 'content' && !contentReady())
+                (recoveryIsGuided() && step() === 'content' && !contentReady()) ||
+                agenticTutorPending()
               "
               (click)="advance()"
             >
@@ -2277,4 +2350,12 @@
     </ul>
     <p>{{ 'roadmapNodes.turnOff.note' | t }}</p>
   </generic-confirm-modal>
+}
+
+@if (publishingRevisionOf(); as challengeId) {
+  <tpi-revision-publication
+    [challengeId]="challengeId"
+    (frozen)="markRevisionFrozen(challengeId)"
+    (finished)="leaveEditedNode()"
+  />
 }

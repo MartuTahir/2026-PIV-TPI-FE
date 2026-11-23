@@ -35,6 +35,7 @@ import { CourseAuctionsStudentService } from '../../data-access/course-auctions-
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { isMarketplaceOfferSoldOut } from '../../data-access/marketplace.models';
 import { goalDeadlineState } from '../../data-access/goal-deadline';
 import {
   formatGoalDate,
@@ -400,7 +401,8 @@ export class MarketDashboardPageComponent {
   private readonly featuredOffer = computed<MarketFeaturedItem | null>(() => {
     // An errored resource throws when read: the card teases instead, like the other three.
     if (this.storefront.error()) return null;
-    const offer = this.storefront.value()?.content?.[0];
+    // A sold-out offer is not promoted: the slot takes the first one that can still be bought.
+    const offer = this.storefront.value()?.content?.find(o => !isMarketplaceOfferSoldOut(o));
     if (!offer) return null;
     const icon = itemIconOf(offer.itemType, offer, offer.configuration);
     return {

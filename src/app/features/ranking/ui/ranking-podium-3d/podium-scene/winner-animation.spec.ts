@@ -18,6 +18,6 @@ it('keeps the three podium dances separate and caches each one', async () => {
   expect(load.mock.calls.map(call => call[0])).toEqual([
     'assets/ranking/animations/winner-samba.json?v=contact-3',
     'assets/ranking/animations/silver-thriller.json?v=contact-3',
-    'assets/ranking/animations/bronze-dance.json?v=contact-3',
+    'assets/ranking/animations/winner-breakdance.json?v=contact-3',
   ]);
 });

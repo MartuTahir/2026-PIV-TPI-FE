@@ -95,7 +95,18 @@
     />
   }
 
-  @if (current()) {
+  @if (current() && showItemRecap()) {
+    <!-- The first opening of a graded attempt shows the recap of its items, as a theoretical attempt
+         does once handed in; "Ver resumen" goes on to the tabs. -->
+    <div class="item-recap-stage">
+      <app-attempt-item-recap [items]="itemRecapItems()" />
+      <div class="item-recap-actions">
+        <generic-button variant="primary" (click)="openSummaryFromRecap()">
+          {{ 'theoretical.attempt.result.viewSummary' | t }}
+        </generic-button>
+      </div>
+    </div>
+  } @else if (current()) {
     <generic-tabs
       idPrefix="student-review"
       [tabs]="tabs()"
@@ -250,13 +261,9 @@
           />
         }
         @if (view() === 'lifePending' && tab.id !== 'telemetry') {
-          <section
-            role="status"
-            aria-live="polite"
-            [attr.aria-label]="'practicalReview.states.lifePending.title' | t"
-          >
+          <section role="status" aria-live="polite" [attr.aria-label]="lifePendingTitleKey() | t">
             <generic-empty-state
-              [title]="'practicalReview.states.lifePending.title' | t"
+              [title]="lifePendingTitleKey() | t"
               [description]="lifePendingBodyKey() | t"
             />
           </section>
@@ -353,7 +360,7 @@
         >
           <span class="summary-earned-label">{{ 'attemptResult.attempt.earned.label' | t }}</span>
           <span class="earned-item earned-xp" [class.is-empty]="!earnedXp()">
-            <generic-item-icon kind="xp" [size]="22" aria-hidden="true" />
+            <generic-item-icon kind="xp" [size]="28" aria-hidden="true" />
             @if (earnedXp(); as xp) {
               <strong class="earned-value">{{ xp }}</strong>
             } @else if (current()?.experience === 0) {
@@ -363,7 +370,7 @@
             }
           </span>
           <span class="earned-item earned-coins" [class.is-empty]="!earnedCoins()">
-            <generic-item-icon kind="coin" [size]="22" aria-hidden="true" />
+            <generic-item-icon kind="coin" [size]="28" aria-hidden="true" />
             @if (earnedCoins(); as amount) {
               <strong class="earned-value">{{ amount }}</strong>
               <span class="earned-unit">{{ 'attemptResult.attempt.earned.coinsUnit' | t }}</span>
@@ -400,7 +407,7 @@
             @if (summaryConsumedItems(); as items) {
               @if (items.length === 0) {
                 <span class="earned-item is-empty">
-                  <generic-icon name="inbox" [size]="18" aria-hidden="true" />
+                  <generic-icon name="inbox" [size]="24" aria-hidden="true" />
                   {{ 'attemptResult.attempt.earned.noItems' | t }}
                 </span>
               } @else {
@@ -419,7 +426,7 @@
                         [kind]="item.art.kind"
                         [tier]="item.art.tier"
                         [variant]="item.art.variant ?? 'default'"
-                        [size]="22"
+                        [size]="26"
                         aria-hidden="true"
                       />
                       {{ item.name ?? (item.nameKey | t) }}
@@ -917,6 +924,56 @@
           />
         }
       </app-result-outcome>
+      <!-- How the AI was used, right after the result and before its evaluation: formative, it never changes the grade.
+           The card is laid out while its request runs, so the evaluation below does not jump when it answers. -->
+      @if (aiUsageFeedbackShown() || aiUsageFeedbackPending()) {
+        <section
+          id="ai-usage-feedback-section"
+          aria-labelledby="ai-usage-feedback-title"
+          data-testid="ai-usage-feedback"
+          [attr.aria-busy]="aiUsageFeedbackPending() ? 'true' : null"
+        >
+          <generic-card padding="md">
+            <div class="ai-usage-panel">
+              <div class="title-row">
+                <generic-title id="ai-usage-feedback-title" [level]="2" tabindex="-1">
+                  {{ 'practicalReview.aiUsageFeedback.title' | t }}
+                </generic-title>
+                <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
+                <app-help-hint
+                  [title]="'practicalReview.aiUsageFeedback.title' | t"
+                  [steps]="['practicalReview.aiUsageFeedback.subtitle' | t]"
+                />
+              </div>
+              <div class="card-body">
+                @if (aiUsageFeedbackPending()) {
+                  <p class="visually-hidden" role="status">
+                    {{ 'practicalReview.aiUsageFeedback.loading' | t }}
+                  </p>
+                  <generic-skeleton variant="text" [lines]="3" />
+                } @else if (aiUsageFeedbackData(); as usage) {
+                  <app-ai-usage-feedback [feedback]="usage" />
+                } @else {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'practicalReview.aiUsageFeedback.failed' | t"
+                  >
+                    {{ 'practicalReview.aiUsageFeedback.failedBody' | t }}
+                    <generic-button
+                      action
+                      variant="secondary"
+                      size="sm"
+                      (click)="aiUsageFeedback.reload()"
+                    >
+                      {{ 'practicalReview.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+              </div>
+            </div>
+          </generic-card>
+        </section>
+      }
       <div class="ai-disclosure">
         <generic-disclosure
           id="ai-evaluation-section"
@@ -980,46 +1037,6 @@
           [topic]="help.aiEvaluation"
         />
       </div>
-      <!-- Formative and separate from the grade and from the AI-use evaluation above. -->
-      @if (aiUsageFeedbackShown()) {
-        <section
-          id="ai-usage-feedback-section"
-          class="block subsection"
-          aria-labelledby="ai-usage-feedback-title"
-          data-testid="ai-usage-feedback"
-        >
-          <div class="title-row">
-            <generic-title id="ai-usage-feedback-title" [level]="2" tabindex="-1">
-              {{ 'practicalReview.aiUsageFeedback.title' | t }}
-            </generic-title>
-            <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
-            <app-help-hint
-              [title]="'practicalReview.aiUsageFeedback.title' | t"
-              [steps]="['practicalReview.aiUsageFeedback.subtitle' | t]"
-            />
-          </div>
-          <div class="card-body">
-            @if (aiUsageFeedbackData(); as usage) {
-              <app-ai-usage-feedback [feedback]="usage" />
-            } @else {
-              <generic-callout
-                tone="warning"
-                [title]="'practicalReview.aiUsageFeedback.failed' | t"
-              >
-                {{ 'practicalReview.aiUsageFeedback.failedBody' | t }}
-                <generic-button
-                  action
-                  variant="secondary"
-                  size="sm"
-                  (click)="aiUsageFeedback.reload()"
-                >
-                  {{ 'practicalReview.retry' | t }}
-                </generic-button>
-              </generic-callout>
-            }
-          </div>
-        </section>
-      }
     </div>
   </ng-template>
   <ng-template #runContent>

@@ -5,6 +5,8 @@ import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { RewardChestAura } from './reward-chest-aura';
 import { ClickDestinationMarker } from './click-destination-marker';
 import { InteractionMarker } from './interaction-marker';
+import { BoundarySign, type BoundarySignSpec } from './boundary-sign';
+import type { NodeBoundary } from '../data-access/roadmap/roadmap.models';
 import type { WorldInteractionTarget } from '../domain/world-interaction';
 import type { MinimapPoint, WorldMinimapSnapshot } from '../domain/world-minimap';
 import { findDesertDuelSite } from './desert-duel-site';
@@ -90,7 +92,6 @@ import {
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { EnvironmentTheme } from '../data-access/theme/theme.service';
 import {
-  ATTACHMENT_EMOJI,
   type AttachmentMarker,
   type Avatar,
   type Biome,
@@ -158,7 +159,10 @@ import {
 import { CYBER, CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { colorizePanda } from './panda-color';
+import { buildContentIconObject } from '../ui/icon-3d/content-icons-3d';
+import { iconAnchorOf } from './content-icon-anchor';
 import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
+import { type ContentKind, defaultContentKindOf } from '../domain/world-gen/content-kind';
 import {
   UNLOCK_PULSE_SECONDS,
   UNLOCK_TRAVEL_SECONDS,
@@ -226,6 +230,10 @@ interface Disposable {
 
 /** The procedural wreck is 1.25 long: this scale brings it to the 1.9 of the "Broken Car" model. */
 const PROCEDURAL_CAR_SCALE = 1.5;
+/** Scale of the icon floating above a content node (the towers' icons use 0.5). */
+const CONTENT_ICON_SCALE = 0.55;
+/** Height of the icon's centre over the top of its building: half the icon, its bob and some air. */
+const CONTENT_ICON_CLEARANCE = 0.75;
 /** Wasteland wrecks are drawn about 13% larger than the decor ones (as they were before the model). */
 const WASTELAND_CAR_SCALE = 1.7 / 1.5;
 
@@ -659,6 +667,8 @@ export interface WorldCallbacks {
   onNearTower: (tower: ModulePlaced | null) => void;
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
+  /** The student came close to, or left, the sign of the unit's start or end (HU-64); null = none. */
+  onNearBoundary?: (boundary: NodeBoundary | null) => void;
   /** The student came close to, or left, the portal to a zone of the unit (HU-58); null = none. */
   onNearPortal?: (portal: PortalPlaced | null) => void;
   /** The student entered/left the talking range of a character (space only); null = none. */
@@ -790,6 +800,10 @@ export class World3dService {
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
   // flat sprite — bobs and spins slowly so a small shape still reads as 3D from any angle.
   private iconFloaters: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
+  // Icon of each content node by id, so its kind can change once Courses says what the node holds.
+  private contentIcons = new Map<string, { holder: THREE.Group; kind: ContentKind }>();
+  // What each content node holds, by node id, as Courses reports it: read when an icon is built.
+  private contentKinds: ReadonlyMap<string, ContentKind> = new Map();
   // Recovery node (livesPolicy RECOVERY): a red ring around its tower that breathes. It is a
   // marker, not decoration: it stays when effects are off, and only stops moving with reduced
   // motion.
@@ -969,6 +983,8 @@ export class World3dService {
   private interactionMarker: InteractionMarker | null = null;
   private interactionTarget: WorldInteractionTarget | null = null;
   private readonly interactionBuildings = new Map<string, THREE.Object3D>();
+  /** Floating icons are scene siblings of their models; keep explicit ownership for replacement. */
+  private readonly interactionSymbols = new Map<THREE.Object3D, readonly THREE.Object3D[]>();
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -1059,6 +1075,10 @@ export class World3dService {
   private readonly portals = new Map<string, PlacedPortal>();
   private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
+  /** Signs of the unit's start and end (HU-64), with the name each one shows. */
+  private readonly boundarySigns = new Map<NodeBoundary, BoundarySign>();
+  private boundarySpecs: Partial<Record<NodeBoundary, BoundarySignSpec>> = {};
+  private lastNearBoundary: NodeBoundary | null = null;
 
   // Navigation ring around character's legs/feet pointing to the next section/tower/annex
   private guideIndicator: {
@@ -1318,6 +1338,125 @@ export class World3dService {
   /** Resets the reward chest animation state between game rounds. */
   resetRewardChest(): void {
     this.rewardChest?.reset();
+  }
+
+  /**
+   * Start and end nodes of the unit (HU-64): each one present gets a sign with its name, tied to a
+   * node of the route (`anchorId`: the first one for the start, the last one for the end). Without
+   * an anchor, or when the anchor is not drawn, the start stands by the spawn and the end in front
+   * of the final castle. An absent one (a zone uses its unit's) gets none. Safe to call before or
+   * after the world is built.
+   */
+  setBoundarySigns(signs: Partial<Record<NodeBoundary, BoundarySignSpec>>): void {
+    this.boundarySpecs = { ...signs };
+    if (this.layout && this.charController?.char && !this.isDestroyed) this.placeBoundarySigns();
+  }
+
+  private disposeBoundarySigns(): void {
+    for (const sign of this.boundarySigns.values()) sign.dispose();
+    this.boundarySigns.clear();
+    this.lastNearBoundary = null;
+  }
+
+  /** Builds the signs for the current specs where the student can walk up to them. */
+  private placeBoundarySigns(): void {
+    this.disposeBoundarySigns();
+    const layout = this.layout;
+    if (!layout || !this.charController?.char) return;
+    const [spawnX, spawnZ] = this.ax(layout.spawn.q, layout.spawn.r);
+    for (const boundary of ['start', 'end'] as const) {
+      const spec = this.boundarySpecs[boundary];
+      const label = spec?.label.trim();
+      if (!spec || !label) continue;
+      const spot =
+        this.boundaryAnchorSpot(spec.anchorId, spawnX, spawnZ) ??
+        this.boundaryFallbackSpot(boundary, spawnX, spawnZ);
+      if (spot) this.addBoundarySign(boundary, label, spot, spawnX, spawnZ);
+    }
+  }
+
+  /**
+   * Beside the node the sign is tied to, on the side the student comes from (the spawn), far
+   * enough that walking up to the node still selects the node and not the sign.
+   */
+  private boundaryAnchorSpot(
+    anchorId: string | undefined,
+    spawnX: number,
+    spawnZ: number,
+  ): { x: number; z: number } | null {
+    const anchor = anchorId ? this.nodeSpots.get(anchorId) : undefined;
+    if (!anchor) return null;
+    return this.boundarySignSpot(anchor.x, anchor.z, spawnX, spawnZ, anchor.half + this.sx * 1.5);
+  }
+
+  /** Without a drawn anchor: the start by the spawn, the end in front of the final castle. */
+  private boundaryFallbackSpot(
+    boundary: NodeBoundary,
+    spawnX: number,
+    spawnZ: number,
+  ): { x: number; z: number } | null {
+    const { x: castleX, z: castleZ } = this.castleXZ;
+    if (boundary === 'start') {
+      return this.boundarySignSpot(spawnX, spawnZ, castleX, castleZ, this.sx * 1.3);
+    }
+    const castle = this.colliders.find(c => Math.hypot(c.x - castleX, c.z - castleZ) < 0.01);
+    const reach = (castle?.r ?? this.sx) + this.sx * 1.1;
+    return this.boundarySignSpot(castleX, castleZ, spawnX, spawnZ, reach);
+  }
+
+  /**
+   * A free, walkable point at `reach` world units from (x, z), trying first the direction of (towardX,
+   * towardZ) and then turning around it; null when the island has no room.
+   */
+  private boundarySignSpot(
+    x: number,
+    z: number,
+    towardX: number,
+    towardZ: number,
+    reach: number,
+  ): { x: number; z: number } | null {
+    const base = Math.atan2(towardZ - z, towardX - x);
+    const clearance = this.sx * 0.45;
+    const ctl = this.charController;
+    for (const turn of [0.6, -0.6, 1.2, -1.2, 0, 1.8, -1.8, Math.PI]) {
+      const angle = base + turn;
+      const px = x + Math.cos(angle) * reach;
+      const pz = z + Math.sin(angle) * reach;
+      const free = this.colliders.every(c => Math.hypot(px - c.x, pz - c.z) > c.r + clearance);
+      const walkable = this.layout?.city === true || !ctl || this.walk.has(ctl.hexAt(px, pz));
+      if (free && walkable) return { x: px, z: pz };
+    }
+    return null;
+  }
+
+  private addBoundarySign(
+    boundary: NodeBoundary,
+    label: string,
+    spot: { x: number; z: number },
+    faceX: number,
+    faceZ: number,
+  ): void {
+    const sign = new BoundarySign(boundary, label);
+    const ground = this.groundY(spot.x, spot.z) + (this.layout?.city ? 0 : this.tileTop);
+    sign.group.position.set(spot.x, ground, spot.z);
+    // The board faces the way the student comes from.
+    sign.group.rotation.y = Math.atan2(faceX - spot.x, faceZ - spot.z);
+    this.scene.add(sign.group);
+    this.boundarySigns.set(boundary, sign);
+  }
+
+  /** The sign the student stands next to, if any. */
+  private nearestBoundarySign(from: GroundPoint): NodeBoundary | null {
+    let nearest: NodeBoundary | null = null;
+    let best = this.sx * 0.8;
+    for (const [boundary, sign] of this.boundarySigns) {
+      const d = Math.hypot(from.x - sign.group.position.x, from.z - sign.group.position.z);
+      if (d < best) {
+        best = d;
+        nearest = boundary;
+      }
+    }
+    return nearest;
   }
 
   /** Cached even before the GLB loads; proximity never controls readiness. */
@@ -2587,6 +2726,7 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.disposeRewardChest();
+    this.disposeBoundarySigns();
     this.disposeCityTerrain();
     this.layout = layout;
     this.nodeBarriers.dispose();
@@ -3092,6 +3232,7 @@ export class World3dService {
         this.scene.add(icon);
         this.groupAdd(m.moduleId, icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
+        this.interactionSymbols.set(g, [icon]);
         const target = this.barrierTargets.get(`module:${m.moduleId}`);
         if (target) this.barrierTargets.set(target.id, { ...target, adornments: [icon] });
       }
@@ -3106,6 +3247,7 @@ export class World3dService {
         icon.position.set(x, iy, z);
         this.scene.add(icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
+        this.interactionSymbols.set(g, [...(this.interactionSymbols.get(g) ?? []), icon]);
       }
       tick();
     }
@@ -3167,24 +3309,24 @@ export class World3dService {
       );
       this.groupAdd(x.moduleId, g);
 
-      const spr = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: this.textures.emojiTexture(ATTACHMENT_EMOJI[x.type]),
-          depthTest: false,
-        }),
-      );
-      spr.scale.set(0.55, 0.55, 1);
-      const iconY =
-        isDesertBuilding(x.model) ||
-        isLavaBuilding(x.model) ||
-        isSnowBuilding(x.model) ||
-        isPirateBuilding(x.model)
-          ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
-          : this.groundY(px, pz) + 1.6;
-      spr.position.set(px, iconY, pz);
-      this.scene.add(spr);
-      this.groupAdd(x.moduleId, spr);
-      this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
+      // Over the roof of the building, whatever its height or what hangs at its side, like the
+      // towers' icons: it bobs and turns without sinking into the roof or hanging beside it. Never
+      // lower than the old fixed height above the ground.
+      const roof = iconAnchorOf(g);
+      const iconY = Math.max(this.groundY(px, pz) + 1.6, roof.y + CONTENT_ICON_CLEARANCE);
+      // Floats above the building and turns like the towers' icons: a real 3D toy per kind of
+      // content, not a flat emoji. The kind is the node's own until Courses says what it holds.
+      const iconHolder = new THREE.Group();
+      iconHolder.position.set(roof.x, iconY, roof.z);
+      iconHolder.scale.setScalar(CONTENT_ICON_SCALE);
+      const iconKind = this.contentKinds.get(x.attachmentId) ?? defaultContentKindOf(x.type);
+      iconHolder.add(buildContentIconObject(iconKind));
+      this.scene.add(iconHolder);
+      this.groupAdd(x.moduleId, iconHolder);
+      this.iconFloaters.push({ obj: iconHolder, baseY: iconY, phase: Math.random() * 6 });
+      this.contentIcons.set(x.attachmentId, { holder: iconHolder, kind: iconKind });
+      // The interaction arrow reads where the icon is from here (see interactionSymbols).
+      this.interactionSymbols.set(g, [iconHolder]);
       // A read content node gets the same mark as a passed tower, smaller (see setNodeStates)
       const annexBox = new THREE.Box3().setFromObject(g);
       const annexSize = annexBox.getSize(new THREE.Vector3());
@@ -3202,7 +3344,7 @@ export class World3dService {
         id: `attachment:${x.attachmentId}`,
         nodeId: fogNodeOf(x, x.moduleId),
         model: g,
-        adornments: [spr],
+        adornments: [iconHolder],
       });
     }
 
@@ -3477,6 +3619,7 @@ export class World3dService {
       }
     }
     this.charController.char?.position.set(sx0, this.groundY(sx0, sz0), sz0);
+    this.placeBoundarySigns();
     this.initGuideIndicator();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
@@ -4195,7 +4338,7 @@ export class World3dService {
   /** Select the same nearby destination that the page offers in its interaction prompt. */
   setInteractionTarget(target: WorldInteractionTarget | null): void {
     this.interactionTarget = target;
-    this.updateInteractionMarker(0);
+    this.updateInteractionMarker(this.clock.elapsedTime);
   }
 
   private updateInteractionMarker(t: number): void {
@@ -4216,6 +4359,9 @@ export class World3dService {
         case 'castle':
           object = this.interactionBuildings.get('castle') ?? null;
           break;
+        case 'boundary':
+          object = this.boundarySigns.get(target.id as NodeBoundary)?.group ?? null;
+          break;
         case 'portal':
           object = this.portals.get(target.id)?.group ?? null;
           break;
@@ -4226,7 +4372,11 @@ export class World3dService {
     }
     if (!object && !this.interactionMarker) return;
     this.interactionMarker ??= new InteractionMarker(this.scene);
-    this.interactionMarker.setTarget(object);
+    this.interactionMarker.setTarget(
+      object,
+      object ? this.interactionSymbols.get(object) : undefined,
+      this.effectsOn && !this.reducedMotion,
+    );
     this.interactionMarker.update(t, this.effectsOn && !this.reducedMotion);
   }
 
@@ -5305,6 +5455,13 @@ export class World3dService {
         this.ngZone.run(() => this.callbacks?.onAtCastle(isAtCastle));
       }
 
+      // Signs of the unit's start and end
+      const nearBoundary = this.nearestBoundarySign(char.position);
+      if (nearBoundary !== this.lastNearBoundary) {
+        this.lastNearBoundary = nearBoundary;
+        this.ngZone.run(() => this.callbacks?.onNearBoundary?.(nearBoundary));
+      }
+
       // Unlock celebration ring (magenta pulse over a just-unlocked node)
       this.updateUnlockCelebration(dt);
 
@@ -5717,6 +5874,24 @@ export class World3dService {
       if (!state || state === portal.state) continue;
       portal.dispose();
       this.portals.set(zoneId, this.buildPortalAt(portal.spot, state));
+    }
+  }
+
+  /**
+   * Tells the world what each content node holds (a video, a file, a link or an HTML page), so the
+   * icon above its building says it. Icons already drawn change in place; the ones drawn later read
+   * the map from here. A node that is not in the map keeps the icon its own type gives it.
+   * @param kinds what each content node holds, by node id
+   */
+  setContentKinds(kinds: ReadonlyMap<string, ContentKind>): void {
+    this.contentKinds = kinds;
+    for (const [nodeId, icon] of this.contentIcons) {
+      const kind = kinds.get(nodeId);
+      if (!kind || kind === icon.kind) continue;
+      // Its pieces are shared with the other icons of that kind: only the holder's child changes.
+      icon.holder.clear();
+      icon.holder.add(buildContentIconObject(kind));
+      icon.kind = kind;
     }
   }
 
@@ -7791,6 +7966,7 @@ export class World3dService {
     this.setSelectedNode(null);
     this.isDestroyed = true;
     this.disposeRewardChest();
+    this.disposeBoundarySigns();
     this.motionPreference = null;
     this.rewardChestAvailable = false;
     this.lastNearRewardChest = false;
@@ -7912,6 +8088,7 @@ export class World3dService {
     this.interactionMarker = null;
     this.interactionTarget = null;
     this.interactionBuildings.clear();
+    this.interactionSymbols.clear();
 
     this.scene.clear();
     this.tabletopBg?.dispose();
@@ -7966,6 +8143,7 @@ export class World3dService {
     this.spinners = [];
     this.floaters = [];
     this.iconFloaters = [];
+    this.contentIcons.clear();
     for (const r of this.recoveryRings) {
       r.ring.geometry.dispose();
       (r.ring.material as THREE.Material).dispose();
