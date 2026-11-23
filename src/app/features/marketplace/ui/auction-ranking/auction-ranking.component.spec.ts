@@ -126,6 +126,51 @@ describe('AuctionRankingComponent', () => {
     expect(host().querySelector('.is-leader')).toBeNull();
   });
 
+  describe('once the auction is closed', () => {
+    const closed: StudentAuctionItem = { ...visible, status: 'CLOSED' };
+    const banner = (): string => host().querySelector('.banner')?.textContent ?? '';
+
+    it('tells the leader they won, not that they are winning for now', () => {
+      show(closed, mine(1000));
+
+      expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.WON');
+      expect(banner()).toContain('marketplace.studentAuctions.ranking.wonDetail');
+      expect(banner()).not.toContain('leadingDetail');
+    });
+
+    it('tells the outbid student they did not win, without what was missing to lead', () => {
+      show(closed, mine(700));
+
+      expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.LOST');
+      expect(host().querySelector('.banner .detail')).toBeNull();
+    });
+
+    it('trusts the final status of the bid over the leading amount', () => {
+      fixture.componentRef.setInput('result', 'LOST');
+      show(closed, mine(1000));
+
+      expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.LOST');
+    });
+
+    it('shows the final place from the ranking of the server', () => {
+      fixture.componentRef.setInput('auction', closed);
+      fixture.componentRef.setInput('myBid', mine(700));
+      fixture.componentRef.setInput('ranking', {
+        mode: 'VISIBLE',
+        totalBidders: 2,
+        myPosition: 2,
+        myAmount: 700,
+        myPlacedAt: '2026-11-05T11:00:00',
+        missingToLead: 350,
+        entries: [],
+      });
+      fixture.detectChanges();
+
+      expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.finalPosition');
+      expect(banner()).not.toContain('marketplace.studentAuctions.ranking.missing');
+    });
+  });
+
   describe('with the ranking of the server', () => {
     const entry = (position: number, amount: number, isMe = false): AuctionRankingEntry => ({
       position,

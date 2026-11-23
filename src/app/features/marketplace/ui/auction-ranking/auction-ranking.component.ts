@@ -21,6 +21,9 @@ import {
 } from '../../data-access/course-auctions-student.models';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
 
+/** How a closed auction went for the student. */
+export type AuctionResult = 'WON' | 'LOST';
+
 /** The student's own bid in an auction. */
 export interface OwnBidSummary {
   readonly amount: number;
@@ -261,6 +264,11 @@ export class AuctionRankingComponent {
    * row and `leader` the leading bid shown without the ranking.
    */
   readonly flash = input<ReadonlySet<string>>(new Set());
+  /**
+   * How a closed auction went for the student, from the final status of their bid (WINNING or
+   * RELEASED). Without it the banner infers the result from the leading amount.
+   */
+  readonly result = input<AuctionResult | null>(null);
 
   protected readonly view = computed(() => auctionView(this.auction(), this.now()));
   protected readonly state = computed(() =>
@@ -280,6 +288,9 @@ export class AuctionRankingComponent {
   protected readonly bannerKey = computed(() => {
     const state = this.state();
     if (!this.closed()) return state;
+    // The final status of the bid wins over the leading amount (a tie reads as leading).
+    const result = this.result();
+    if (result) return result;
     if (state === 'LEADING') return 'WON';
     return state === 'OUTBID' ? 'LOST' : state;
   });
@@ -334,11 +345,15 @@ export class AuctionRankingComponent {
   protected readonly bannerDetail = computed(() => {
     this.i18n.lang();
     const own = this.myBid()?.amount;
-    if (this.state() === 'LEADING') {
-      return this.i18n.t(`marketplace.studentAuctions.ranking.${this.firstPlaceDetail()}`);
+    if (this.closed()) {
+      // A closed auction can no longer be won: no "missing to lead".
+      return this.bannerKey() === 'WON'
+        ? this.i18n.t('marketplace.studentAuctions.ranking.wonDetail')
+        : '';
     }
-    // A closed auction can no longer be won: no "missing to lead".
-    if (this.closed()) return '';
+    if (this.state() === 'LEADING') {
+      return this.i18n.t('marketplace.studentAuctions.ranking.leadingDetail');
+    }
     const missing = minBid(this.auction(), own) - (own ?? 0);
     return this.i18n.t('marketplace.studentAuctions.ranking.missing', {
       n: this.format(missing),

@@ -216,6 +216,12 @@ describe('ChestsViewComponent', () => {
       expect(opened).toHaveBeenCalledWith(CHEST);
     });
 
+    it('prices a 1-coin chest in the singular', () => {
+      render({ selected: { ...CHEST, coinPrice: 1 }, canOpen: true });
+
+      expect(buttonWith('Abrir por 1 moneda')?.textContent?.trim()).toBe('Abrir por 1 moneda');
+    });
+
     it('disables the open button while the page says it cannot be opened', () => {
       render({ selected: CHEST, canOpen: false });
 

@@ -325,6 +325,35 @@ describe('AuctionDetailStudentPageComponent', () => {
       );
     });
 
+    it('gives the ranking card the result from the final status of the own bid', async () => {
+      vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
+        of(ownBid({ amount: 80, status: 'RELEASED' })),
+      );
+      await openClosed();
+
+      const ranking = fixture.debugElement.query(By.directive(AuctionRankingComponent))
+        .componentInstance as AuctionRankingComponent;
+      expect(ranking.result()).toBe('LOST');
+    });
+
+    it('dates an auction that ran to its end by that end', async () => {
+      await openClosed();
+
+      expect(host().querySelector('.clock-card .span')?.textContent).toContain(
+        'marketplace.studentAuctions.detail.closedOn',
+      );
+    });
+
+    it('says an auction closed before its planned end closed early', async () => {
+      await open('11111111-1111-4111-8111-111111111111');
+      auctionResource.value.set({ ...auctions[0], status: 'CLOSED' });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.clock-card .span')?.textContent).toContain(
+        'marketplace.studentAuctions.detail.closedEarly',
+      );
+    });
+
     it('tells nothing of a result while the auction is open', async () => {
       vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
         of(ownBid({ amount: 80, status: 'WINNING' })),
