@@ -281,7 +281,7 @@ describe('MainLayoutComponent', () => {
 
     const back = host.querySelector<HTMLAnchorElement>('.shell-back-link a');
     expect(back?.getAttribute('href')).toBe(course);
-    expect(back?.textContent).toContain('Volver al curso');
+    expect(back?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Volver al Curso');
     expect(back?.textContent).not.toContain('Edit challenge');
     const returned = firstValueFrom(
       router.events.pipe(

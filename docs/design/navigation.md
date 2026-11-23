@@ -98,7 +98,7 @@ than to a previously visited sibling tab. Course crumbs always link to
 page), and any crumb or back link targeting a different `returnUrl` names that
 actual destination. Shared `<app-back-link>` targets are scoped to the active
 `/o/:slug` organization prefix. Query-only changes do not create another screen;
-cancelled navigation does not change the stack, and changing organization clears it.
+cancelled navigation does not change the stack, and changing organization or language clears it.
 
 This applies to challenge creation, editing, tracking, theory and practical content,
 attempt reviews, and question-bank sub-screens / manual correction screens. Shared

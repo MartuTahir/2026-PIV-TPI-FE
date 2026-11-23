@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   NavigationCancel,
@@ -9,6 +9,7 @@ import {
   Router,
 } from '@angular/router';
 
+import { I18nPort } from '../../i18n';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
@@ -30,6 +31,7 @@ function pathOf(url: string): string {
 @Injectable({ providedIn: 'root' })
 export class NavigationHistoryService {
   private readonly router = inject(Router);
+  private readonly i18n = inject(I18nPort, { optional: true });
   private readonly currentUrl = signal(this.router.url);
   readonly entries = signal<readonly NavigationOrigin[]>([]);
   private currentLabel = '';
@@ -78,6 +80,18 @@ export class NavigationHistoryService {
   });
 
   constructor() {
+    if (this.i18n) {
+      let lastLang = this.i18n.lang();
+      effect(() => {
+        const lang = this.i18n!.lang();
+        if (lang !== lastLang) {
+          lastLang = lang;
+          this.entries.set([]);
+          this.currentLabel = '';
+          this.currentTrail = undefined;
+        }
+      });
+    }
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (event instanceof NavigationStart) {
         this.pending = {

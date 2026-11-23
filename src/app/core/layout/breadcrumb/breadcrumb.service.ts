@@ -153,9 +153,10 @@ export class BreadcrumbService {
           ? { ...crumb, path: scopeOrganizationPath(prefix, crumb.path) }
           : crumb,
       );
+    const isChallenge = this.history.isChallengeScreen();
     // A grouping route can have the current screen's URL under a different title.
     // It is not a parent: linking to it would reopen the editor instead of leaving it.
-    const resolved = this.history.isChallengeScreen()
+    const resolved = isChallenge
       ? named.filter(
           (crumb, index) =>
             index === named.length - 1 ||
@@ -165,13 +166,13 @@ export class BreadcrumbService {
       : named;
     const origin = this.history.challengeOrigin();
     if (!origin || resolved.length === 0) {
-      if (resolved.length === 0) return resolved;
+      if (resolved.length === 0 || !isChallenge) return resolved;
       const collapsed = this.collapseLocationTrail(
         resolved.slice(0, -1),
         resolved[resolved.length - 1],
         url,
       );
-      const returnUrl = this.history.isChallengeScreen() ? this.history.explicitReturnUrl() : null;
+      const returnUrl = this.history.explicitReturnUrl();
       if (!returnUrl || collapsed.length < 2) return collapsed;
       const returnClean = stripOrganizationRoutePrefix(returnUrl);
       return collapsed.map((crumb, index) =>

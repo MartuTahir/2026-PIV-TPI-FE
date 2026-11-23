@@ -2,6 +2,7 @@ import { DefaultUrlSerializer, ParamMap } from '@angular/router';
 
 import type { I18nPort } from '../../../core/i18n';
 import type { PageCrumb } from '../../../core/layout/breadcrumb/breadcrumb.service';
+import { returnDestinationLabelKey } from '../../../core/layout/navigation/return-destination.util';
 import { stripOrganizationRoutePrefix } from '../../../core/organization/organization-route.util';
 import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 
@@ -224,26 +225,9 @@ export function authoringParentCrumbs(
     });
   }
   if (returnUrl && returnClean && !returnsToGeneral) {
-    let destinationLabel: string | null = null;
-    if (
-      /^\/courses\/[^/]+\/general\/(?:sections\/[^/]+\/)?challenge\/[^/]+\/edit\/?$/.test(
-        returnClean,
-      )
-    ) {
-      destinationLabel = i18n.t('challengeNodeCreate.editTitle');
-    } else if (
-      /^\/courses\/[^/]+\/general\/(?:sections\/[^/]+\/)?challenge\/new\/?$/.test(returnClean)
-    ) {
-      destinationLabel = i18n.t('challengeNodeCreate.title');
-    } else if (/^\/roadmap\/teacher\/course\/[^/]+\/(?:map|graph)\/?$/.test(returnClean)) {
-      destinationLabel = i18n.t('graphEditor.title');
-    } else if (/^\/roadmap\/teacher\/course\/[^/]+\/roadmaps\/?$/.test(returnClean)) {
-      destinationLabel = i18n.t('courseEditor.tabRoadmaps');
-    } else if (/^\/roadmap\/teacher\/course\/[^/]+\/badges\/?$/.test(returnClean)) {
-      destinationLabel = i18n.t('breadcrumb.badge');
-    }
-    if (destinationLabel) {
-      crumbs.push({ label: destinationLabel, path: returnUrl });
+    const destinationKey = returnDestinationLabelKey(returnClean);
+    if (destinationKey) {
+      crumbs.push({ label: i18n.t(destinationKey), path: returnUrl });
     }
   }
   return crumbs;

@@ -63,6 +63,7 @@ import {
 import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 import { NavigationHistoryService } from '../navigation/navigation-history.service';
+import { returnDestinationLabelKey } from '../navigation/return-destination.util';
 import { ShellCrumbsComponent } from '../shell-crumbs/shell-crumbs.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -609,33 +610,8 @@ export class MainLayoutComponent {
   }
 
   private labelForReturnPath(cleanPath: string): string | null {
-    if (
-      /^\/courses\/[^/]+\/general\/(?:sections\/[^/]+\/)?challenge\/[^/]+\/edit\/?$/.test(cleanPath)
-    ) {
-      return this.i18n.t('challengeNodeCreate.editTitle');
-    }
-    if (/^\/courses\/[^/]+\/general\/(?:sections\/[^/]+\/)?challenge\/new\/?$/.test(cleanPath)) {
-      return this.i18n.t('challengeNodeCreate.title');
-    }
-    if (/^\/roadmap\/teacher\/course\/[^/]+\/(?:map|graph)\/?$/.test(cleanPath)) {
-      return this.i18n.t('graphEditor.title');
-    }
-    if (/^\/roadmap\/teacher\/course\/[^/]+\/roadmaps\/?$/.test(cleanPath)) {
-      return this.i18n.t('courseEditor.tabRoadmaps');
-    }
-    if (/^\/roadmap\/teacher\/course\/[^/]+\/badges\/?$/.test(cleanPath)) {
-      return this.i18n.t('breadcrumb.badge');
-    }
-    if (/^\/courses\/[^/]+\/submissions\/?$/.test(cleanPath)) {
-      return this.i18n.t('courses.routes.gradesSubmissions.title');
-    }
-    if (/^\/courses\/[^/]+\/grades\/?$/.test(cleanPath)) {
-      return this.i18n.t('courses.routes.grades.title');
-    }
-    if (/^\/courses\/[^/]+\/question-bank\/?$/.test(cleanPath)) {
-      return this.i18n.t('theoryBankUi.title');
-    }
-    return null;
+    const key = returnDestinationLabelKey(cleanPath);
+    return key ? this.i18n.t(key) : null;
   }
 
   private toBackOrigin(
