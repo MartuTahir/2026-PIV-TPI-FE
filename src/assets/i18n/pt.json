@@ -48255,6 +48255,7 @@
       "orgDisabled": "A organização o desabilitou; você não pode alterá-lo.",
       "orgDisabledDetail": "A organização deixou de habilitar este modelo. Seus alunos não o usam; ele volta sozinho se a organização o habilitar de novo.",
       "removeFromCourse": "Remover do curso",
+      "providerNeedsModel": "Adicione um modelo a este provedor para habilitá-lo.",
       "orphan": {
         "title": "Modelos desabilitados pela organização",
         "hint": "A organização deixou de habilitar estes modelos. Seus alunos não os usam; voltam sozinhos se a organização os habilitar de novo."

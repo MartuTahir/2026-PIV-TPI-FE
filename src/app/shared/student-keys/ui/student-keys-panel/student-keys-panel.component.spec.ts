@@ -1181,6 +1181,49 @@ describe('StudentKeysPanelComponent', () => {
           ...overrides,
         });
 
+      it('M3a: the provider switch waits for a first model and is hidden with no provider', () => {
+        const empty = provider({
+          id: 'acme-1',
+          label: 'Acme',
+          enabled: false,
+          modelsTotal: 0,
+          modelsEnabled: 0,
+        });
+        render(
+          teacher({
+            main: 'off',
+            notice: 'off',
+            providers: [empty],
+            models: [],
+            catalog: catalog(),
+          }),
+        );
+
+        const card = host.querySelector('#student-keys-models-title')!;
+        const toggle = card.querySelector<HTMLInputElement>('generic-switch input[role="switch"]')!;
+        expect(toggle.disabled).toBe(true);
+        expect(card.textContent).toContain('Agregá un modelo a este proveedor para habilitarlo.');
+        expect(
+          Array.from(card.querySelectorAll<HTMLButtonElement>('button')).some(b =>
+            b.textContent?.includes('Agregar modelo'),
+          ),
+        ).toBe(true);
+
+        update(
+          teacher({
+            main: 'off',
+            notice: 'off',
+            providers: [],
+            selectedProvider: null,
+            models: [],
+            catalog: catalog(),
+          }),
+        );
+        expect(
+          host.querySelector('#student-keys-models-title generic-switch input[role="switch"]'),
+        ).toBeNull();
+      });
+
       it('M3: with the course off and no models, the teacher adds the first model of a catalog provider', () => {
         const models: StudentKeysModelDraft[] = [];
         render(

@@ -48255,6 +48255,7 @@
       "orgDisabled": "Disabled by the organization; you cannot change it.",
       "orgDisabledDetail": "The organization stopped enabling this model. Your students do not use it; it comes back on its own if the organization enables it again.",
       "removeFromCourse": "Remove from course",
+      "providerNeedsModel": "Add a model to this provider to enable it.",
       "orphan": {
         "title": "Models disabled by the organization",
         "hint": "The organization stopped enabling these models. Your students do not use them; they come back on their own if the organization enables them again."

@@ -248,11 +248,23 @@ export class StudentKeysPanelComponent {
   protected readonly totalCourseModels = computed(() =>
     this.view().providers.reduce((sum, provider) => sum + provider.modelsEnabled, 0),
   );
+  /** Turning on a provider with no model would save the policy unchanged: it waits for a first model. */
+  protected readonly providerNeedsModel = computed(() => {
+    const selected = this.selectedProvider();
+    return !!selected && !selected.enabled && selected.modelsTotal === 0;
+  });
   protected readonly providerToggleDisabled = computed(() => {
-    if (this.view().busy) return true;
+    if (this.view().busy || this.providerNeedsModel()) return true;
     if (!this.isTeacher() || this.view().main !== 'on') return false;
     const selected = this.selectedProvider();
     return !!selected && this.totalCourseModels() - selected.modelsEnabled === 0;
+  });
+  protected readonly providerSwitchHint = computed(() => {
+    this.i18n.lang();
+    if (this.providerNeedsModel()) return this.i18n.t('studentKeys.models.providerNeedsModel');
+    return this.i18n.t(
+      `studentKeys.models.state.${this.selectedProvider()?.enabled ? 'on' : 'off'}`,
+    );
   });
 
   /** The selected provider's models plus the ones the organization disabled for the course. */

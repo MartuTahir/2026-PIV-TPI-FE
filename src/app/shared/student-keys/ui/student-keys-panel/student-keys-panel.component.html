@@ -300,15 +300,17 @@
     [headingLevel]="2"
     [description]="modelsHintKey() | t: { provider: selectedProviderLabel() }"
   >
-    <generic-switch
-      headerEnd
-      class="label-hidden"
-      [label]="selectedProviderLabel()"
-      [hint]="'studentKeys.models.state.' + (selectedProvider()?.enabled ? 'on' : 'off') | t"
-      [checked]="selectedProvider()?.enabled ?? false"
-      [disabled]="providerToggleDisabled()"
-      (checkedChange)="toggleProvider($event)"
-    />
+    @if (selectedProvider(); as provider) {
+      <generic-switch
+        headerEnd
+        class="label-hidden"
+        [label]="provider.label"
+        [hint]="providerSwitchHint()"
+        [checked]="provider.enabled"
+        [disabled]="providerToggleDisabled()"
+        (checkedChange)="toggleProvider($event)"
+      />
+    }
 
     @if (!selectedProvider()?.enabled) {
       <generic-callout tone="info">

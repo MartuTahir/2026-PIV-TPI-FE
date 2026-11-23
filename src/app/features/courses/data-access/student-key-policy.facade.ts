@@ -263,8 +263,13 @@ export class StudentKeyPolicyFacade {
 
   providerToggled(toggle: StudentKeysProviderToggle): void {
     const policy = this.policy();
-    if (!policy || this.busy()) return;
+    if (!policy || this.busy() || !toggle.provider) return;
     if (toggle.enabled) {
+      // Turning on a provider with no model to pin would save the same policy and say "saved".
+      if (!this.available().some(model => model.provider === toggle.provider)) {
+        this.error.set(this.i18n.t('studentKeys.models.providerNeedsModel'));
+        return;
+      }
       this.saveProvider(toggle.provider, true);
       return;
     }

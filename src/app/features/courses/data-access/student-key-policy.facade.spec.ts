@@ -262,6 +262,18 @@ describe('StudentKeyPolicyFacade', () => {
     });
   });
 
+  it('T1c: turning on a provider with no model, or none at all, saves nothing and says why', () => {
+    setup(policy({ practiceMode: 'SYSTEM_ONLY', models: [], availableModels: [] }));
+
+    facade.providerToggled({ provider: 'groq', enabled: true });
+    expect(service.save).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(facade.view().error).toBe('Agregá un modelo a este proveedor para habilitarlo.');
+
+    facade.providerToggled({ provider: '', enabled: true });
+    expect(service.save).not.toHaveBeenCalled();
+  });
+
   it('T2: locked by the code agent or by the organization', () => {
     setup(
       policy({
