@@ -48319,10 +48319,6 @@
     "cancel": "Cancelar",
     "providers": {
       "title": "Provedores",
-      "hint": {
-        "admin": "Escolha um para ver e habilitar os modelos.",
-        "teacher": "Os que a organização habilitou. Escolha um para ver e habilitar os modelos no seu curso."
-      },
       "filter": {
         "enabled": "Só habilitados",
         "all": "Todos"
@@ -48352,14 +48348,17 @@
         "state": "Status"
       },
       "select": "Ver modelos",
-      "selected": "Selecionado"
+      "selected": "Selecionado",
+      "scope": {
+        "ORGANIZATION": "Organização",
+        "COURSE": "Curso"
+      }
     },
     "models": {
       "title": "Modelos de {{ provider }}",
       "hint": {
-        "admin": "Modelos que vêm das credenciais de {{ provider }} da organização.",
-        "adminCodex": "Catálogo próprio: estes modelos não têm credencial da organização, são adicionados à mão.",
-        "adminCatalog": "Catálogo próprio: estes modelos não têm credencial da organização, são adicionados à mão e ficam habilitados.",
+        "admin": "Modelos de {{ provider }} no catálogo da organização.",
+        "adminCodex": "Modelos do ChatGPT Codex do catálogo da organização. São adicionados à mão e começam desabilitados.",
         "teacher": "Seus alunos começam pelo primeiro modelo habilitado; se a chave não puder usá-lo, tentam o próximo. Mude a ordem com as setas."
       },
       "providerState": {
@@ -48380,7 +48379,6 @@
         "label": "Buscar modelo",
         "placeholder": "Buscar em {{ provider }}"
       },
-      "addFromProviders": "Adicionar modelos em Provedores",
       "add": "Adicionar modelo",
       "count": "{{ count }} modelos",
       "columns": {
@@ -48404,7 +48402,15 @@
       "moveUp": "Subir {{ model }}",
       "moveDown": "Descer {{ model }}",
       "noResults": "Nenhum modelo corresponde a \"{{ query }}\"",
-      "clearSearch": "Limpar busca"
+      "clearSearch": "Limpar busca",
+      "orgDisabled": "A organização o desabilitou; você não pode alterá-lo.",
+      "orgDisabledDetail": "A organização deixou de habilitar este modelo. Seus alunos não o usam; ele volta sozinho se a organização o habilitar de novo.",
+      "removeFromCourse": "Remover do curso",
+      "providerNeedsModel": "Adicione um modelo a este provedor para habilitá-lo.",
+      "orphan": {
+        "title": "Modelos desabilitados pela organização",
+        "hint": "A organização deixou de habilitar estes modelos. Seus alunos não os usam; voltam sozinhos se a organização os habilitar de novo."
+      }
     },
     "view": {
       "group": "Visualização",
@@ -48418,7 +48424,8 @@
       "badge": {
         "none": "Sem retenção",
         "accepted": "Aceita",
-        "pending": "Falta aceitar"
+        "pending": "Falta aceitar",
+        "orgDisabled": "Desabilitado pela organização"
       },
       "text": {
         "FORCED_NO_STORE": "Não guarda nem usa para treinar o que recebe, segundo a política de dados.",
@@ -48441,11 +48448,6 @@
         "hint": "Enviamos a este modelo uma mensagem de uma palavra e vemos se responde. Para provedores que não listam os modelos; gasta uma fração de centavo da chave do aluno."
       }
     },
-    "stale": {
-      "title": "Modelos desabilitados pela organização",
-      "hint": "A organização deixou de habilitar estes modelos. Seus alunos não os usam; voltam sozinhos se a organização os habilitar de novo.",
-      "remove": "Remover do curso"
-    },
     "drawer": {
       "subtitle": "Detalhes do modelo",
       "provider": "Provedor",
@@ -48458,7 +48460,6 @@
       "addTitle": "Adicionar modelo do Codex",
       "addSubtitle": "Catálogo da organização",
       "addSubtitleCourse": "Catálogo do curso",
-      "modelCount": "Modelos: {{ count }}",
       "error": {
         "providerUrl": "A URL não é aceita: deve ser https pública e compatível com OpenAI, sem IP privado, credenciais, parâmetros nem hosts reservados.",
         "providerHost": "Esse host já está carregado com outra URL.",
@@ -48466,6 +48467,8 @@
         "providerKnown": "Esse provedor conhecido não é válido.",
         "limit": "O limite de {{ max }} do catálogo foi atingido.",
         "modelDuplicate": "Esse modelo já está no catálogo desse provedor.",
+        "modelDuplicateOrganization": "Esse modelo já está carregado neste provedor no catálogo da organização.",
+        "modelDuplicateCourse": "Esse modelo já está carregado neste provedor no catálogo do curso.",
         "modelRetention": "Você precisa aceitar a retenção para adicionar este modelo.",
         "modelProvider": "O provedor escolhido não é válido."
       },
@@ -48491,7 +48494,7 @@
       "labelInvalid": "Digite um nome de até 80 caracteres.",
       "urlInvalid": "A URL deve começar com https://.",
       "hint": {
-        "admin": "Provedores compatíveis com OpenAI que não precisam de uma credencial da organização.",
+        "admin": "Provedores compatíveis com OpenAI, Google Gemini e Anthropic.",
         "teacher": "Provedores e modelos do catálogo da organização e do seu curso."
       },
       "removeProviderConfirm": {

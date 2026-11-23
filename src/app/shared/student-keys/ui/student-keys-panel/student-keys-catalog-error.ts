@@ -21,7 +21,12 @@ export function catalogErrorMessage(
     i18n.t(`studentKeys.catalog.error.${key}`, params);
 
   if (status === 409 && error.code === 'CONFLICT') {
-    return t(kind === 'provider' ? 'providerHost' : 'modelDuplicate');
+    if (kind === 'provider') return t('providerHost');
+    // tpi-llm 4.133.0: `params.scope` says where the repeated model already lives.
+    const scope = error.params['scope'];
+    if (scope === 'ORGANIZATION') return t('modelDuplicateOrganization');
+    if (scope === 'COURSE') return t('modelDuplicateCourse');
+    return t('modelDuplicate');
   }
   if (status !== 422) return null;
   const max = error.params['max'];

@@ -29,6 +29,7 @@ export interface StudentKeysModelView {
   readonly position: number | null; // profesor: 1..n entre los habilitados; deshabilitados y admin: null
   readonly removable?: boolean; // profesor: el modelo es del catálogo del curso (se puede quitar)
   readonly lastEnabled: boolean; // profesor con el curso prendido: es el único modelo habilitado del curso
+  readonly orgDisabled?: boolean; // profesor: el curso lo tenía y la organización lo deshabilitó
 }
 
 /** Teacher: removing a provider that students use as primary or backup key waits for a yes. */
