@@ -310,6 +310,7 @@ interface GroupExportRow extends Record<string, unknown> {
 
 /** One line of the staff export, with the columns of the table. */
 interface ExportRow extends Record<string, unknown> {
+  displayPosition: number;
   position: number;
   lastName: string;
   name: string;
@@ -697,9 +698,10 @@ export class RankingPageComponent {
 
     const exportRows: ExportRow[] = [...rows]
       .sort((a, b) => a.position - b.position)
-      .map(row => {
+      .map((row, index) => {
         const line = this.toLine(row, `${row.name} ${row.lastName}`, false);
         return {
+          displayPosition: row.displayPosition ?? index + 1,
           position: line.position,
           lastName: row.lastName,
           name: row.name,
@@ -714,7 +716,8 @@ export class RankingPageComponent {
         };
       });
     const columns: CsvColumn<ExportRow>[] = [
-      { key: 'position', header: t('ranking.page.export.position') },
+      { key: 'displayPosition', header: t('ranking.detail.tablePosition') },
+      { key: 'position', header: t('ranking.detail.officialPosition') },
       { key: 'fileNumber', header: t('ranking.page.col.fileNumber') },
       { key: 'lastName', header: t('ranking.page.export.lastName') },
       { key: 'name', header: t('ranking.page.export.firstName') },

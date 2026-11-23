@@ -73,6 +73,7 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     displayPosition: row.displayPosition,
     avatar,
     xpTotal: row.xpTotal ?? 0,
+    levelProgressPct: row.stats.levelProgressPct ?? null,
     nodeLevel: row.stats.level ?? null,
     percentile: row.percentile ?? 0,
     zone: row.zone ?? 'none',
