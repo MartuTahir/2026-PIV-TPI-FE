@@ -35255,6 +35255,7 @@
       "previewSuiteSpansComponents": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml tem classes em mais de um componente. Mova essas classes ou divida a suíte em uma por componente e teste o rascunho novamente.",
       "previewSuiteWithoutComponent": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml seleciona classes que não estão na pasta de nenhum componente. Mova-as para a pasta de testes ocultos do componente e teste o rascunho novamente.",
       "previewSuiteInSupportComponent": "Não foi possível testar o rascunho porque uma suíte de tests/grading.yml tem as classes em um componente que não está selecionado para avaliação. Selecione esse componente ou mova as classes e teste o rascunho novamente.",
+      "previewSuiteMapUnwritable": "Não foi possível testar o rascunho porque o mapa de suítes para componentes em tests/grading.yml não pôde ser escrito com segurança. Deixe-o como um bloco simples de primeiro nível, remova qualquer outra forma e teste o rascunho novamente.",
       "hiddenTestsUnselected": "Há testes privados do componente {{component}}, que a avaliação não seleciona: selecione-o novamente ou remova esses testes e a suíte deles.",
       "hiddenTestsUnselectedUnnamed": "Há testes privados de um componente que a avaliação não seleciona: selecione-o novamente ou remova esses testes e a suíte deles.",
       "previewInvalidVisibleOnly": "Só falham testes públicos: nenhum teste privado detecta o bug no rascunho. Adicione ou corrija um teste privado e valide novamente."
