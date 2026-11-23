@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -76,6 +77,16 @@ const MOVEMENTS = {
   size: 10,
   totalElements: 1,
   totalPages: 1,
+};
+
+/** What the page watched on the push channel; the specs fire the change themselves. */
+let watched: { resource: string; scope: () => unknown; onChange: () => void } | undefined;
+/** The push channel, stubbed: jsdom has no `EventSource`. */
+const invalidation = {
+  watch: (resource: string, scope: () => unknown, onChange: () => void): (() => void) => {
+    watched = { resource, scope, onChange };
+    return () => undefined;
+  },
 };
 
 describe('StaffEconomyPageComponent', () => {
@@ -187,6 +198,7 @@ describe('StaffEconomyPageComponent', () => {
         }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         { provide: ExportService, useValue: exporter },
+        { provide: ResourceInvalidationService, useValue: invalidation },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -454,6 +466,33 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
   }
 
+  it('reads the open history again on a push without blocking it, and keeps it when that fails', async () => {
+    await openHistory();
+    await answer(backend);
+    const drawer = (): Element | null => host().querySelector('generic-drawer');
+    const historyRows = (): number =>
+      drawer()?.querySelectorAll('app-staff-movements-table tbody tr').length ?? 0;
+    const before = historyRows();
+    expect(before).toBeGreaterThan(0);
+
+    watched?.onChange();
+    await settle();
+    const studentReads = http.match(
+      request => request.params.get('student_id') === 's1' || request.url.includes('/students/s1/'),
+    );
+    expect(studentReads.length).toBeGreaterThan(0);
+    expect(drawer()?.querySelector('.history')?.getAttribute('aria-busy')).toBe('false');
+    expect(drawer()?.querySelector('app-staff-movements-table')?.hasAttribute('inert')).toBe(false);
+
+    for (const request of studentReads) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await answer(backend);
+    expect(drawer()?.querySelector('app-error-state')).toBeNull();
+    expect(drawer()?.querySelector('.history-totals generic-callout')).toBeNull();
+    expect(historyRows()).toBe(before);
+  });
+
   it('reads the history of a student one page at a time, counted by the server', async () => {
     await openHistory();
     const reads = (): TestRequest[] =>
@@ -646,6 +685,58 @@ describe('StaffEconomyPageComponent', () => {
         `${tomorrow.toISOString().slice(0, 10)}T00:00:00-03:00`,
       );
     }
+  });
+
+  it('reads the movements and the totals again, keeping the rows, when the attempts of the course change', async () => {
+    await answer(backend);
+    expect(watched?.resource).toBe('course-attempts');
+    expect(watched?.scope()).toEqual({ courseId: 'c1' });
+    const rowsBefore = host().querySelectorAll('app-staff-movements-table tbody tr').length;
+    expect(rowsBefore).toBeGreaterThan(0);
+
+    watched?.onChange();
+    await settle();
+    const pending = http.match(() => true);
+    const urls = pending.map(request => request.request.url);
+    expect(urls.some(url => url.endsWith('/economy/movements'))).toBe(true);
+    expect(urls.some(url => url.endsWith('/economy/summary'))).toBe(true);
+    // Nobody asked for this read: the rows stay, reachable, with no spinner and nothing announced.
+    expect(host().querySelectorAll('app-staff-movements-table tbody tr').length).toBe(rowsBefore);
+    expect(host().querySelector('app-staff-movements-table')?.hasAttribute('inert')).toBe(false);
+    expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('false');
+    expect(host().querySelector('.list .busy')).toBeNull();
+    expect(host().querySelector('.list [role="status"]')?.textContent?.trim()).toBe('');
+
+    // It fails: the rows and the totals stay as they were, with no error state instead.
+    for (const request of pending) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+    expect(host().querySelector('app-error-state')).toBeNull();
+    expect(host().querySelectorAll('app-staff-movements-table tbody tr').length).toBe(rowsBefore);
+    expect(totals()?.querySelector('generic-callout')).toBeNull();
+    expect(totalsText()).toContain(String(SUMMARY.coins.earned));
+  });
+
+  it('marks busy and tells the failure of a read the teacher asks for, as before', async () => {
+    await answer(backend);
+    watched?.onChange();
+    await settle();
+    for (const request of http.match(() => true)) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+
+    // The teacher reads the list again (another page, a filter, a retry): that read is theirs, so
+    // its spinner and its error show again.
+    (fixture.componentInstance as unknown as { movements: { reload(): void } }).movements.reload();
+    await settle();
+    expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('true');
+    for (const request of http.match(r => r.url.endsWith('/economy/movements'))) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+    expect(host().querySelector('app-error-state')).not.toBeNull();
   });
 
   describe('filters', () => {
@@ -1365,6 +1456,7 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
         provideRouter([]),
         provideFakeI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: ResourceInvalidationService, useValue: invalidation },
         {
           provide: CohortContextFacade,
           useValue: { cohort: signal({ id: 'c1' }), isArchived: archived },

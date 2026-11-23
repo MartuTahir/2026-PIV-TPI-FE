@@ -21914,6 +21914,7 @@
       "balanceNone": "Sem saldo de coins",
       "amountNone": {
         "in": "Não entrou nada",
+        "all": "Nada se moveu",
         "out": "Não saiu nada"
       },
       "totals": {

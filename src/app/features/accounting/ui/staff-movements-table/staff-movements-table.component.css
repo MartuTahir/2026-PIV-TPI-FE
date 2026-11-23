@@ -1,6 +1,9 @@
+/* The widths below follow the table, not the window (`cqi`): the page has a sidebar, and the
+   history of a student opens in a narrow drawer. */
 :host {
   display: block;
   min-width: 0;
+  container-type: inline-size;
 }
 
 .date,
@@ -8,6 +11,17 @@
 .balance {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+/* The day over the time, so the date takes little width and the name keeps its room. */
+.date {
+  display: grid;
+}
+
+.time,
+.summary-date {
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
 }
 
 /* One line per cell, cut with an ellipsis, so every row has the same height. The widths keep the
@@ -25,9 +39,18 @@
   align-items: center;
 }
 
+/* A width of its own, so the table never squeezes the name to its longest word: the name is what
+   tells one row from another. It grows with the table up to a long name. */
 .who-text {
   display: grid;
+  width: clamp(6.5rem, 16cqi, 14rem);
   min-width: 0;
+}
+
+/* The avatar only repeats the name: it goes first, so "Entrada" and "Salida" stay apart beside the
+   column of the cards. The class comes from the same width the columns follow (`AVATAR_MIN`). */
+:host(.no-avatar) .who generic-avatar {
+  display: none;
 }
 
 /* Two lines for the name, cut with an ellipsis after the second one. */
@@ -37,10 +60,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-}
-
-.student {
-  max-width: 10rem;
 }
 
 /* The chip on the first line and the title on the second, so the column stays narrow. */
@@ -57,8 +76,24 @@
   flex: none;
 }
 
+/* The title gives way first: it reads whole in the detail. */
 .title {
-  max-width: 16rem;
+  max-width: clamp(5rem, 14cqi, 16rem);
+}
+
+/* A phone: the name over the day, in one cell. */
+.summary {
+  display: grid;
+  min-width: 0;
+}
+
+/* On a phone (the `narrow` layout of the columns, the same decision) the name and the title share,
+   in halves, the room the amount and the chevron leave (about 11rem with the padding of the cells),
+   so nothing scrolls sideways. */
+:host(.narrow) .summary,
+:host(.narrow) .title {
+  width: max(4.5rem, calc((100cqi - 11rem) / 2));
+  max-width: none;
 }
 
 .file-number {

@@ -21915,6 +21915,7 @@
       "balanceNone": "No coins balance",
       "amountNone": {
         "in": "Nothing came in",
+        "all": "Nothing moved",
         "out": "Nothing went out"
       },
       "totals": {
