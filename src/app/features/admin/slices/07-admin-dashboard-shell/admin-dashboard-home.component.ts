@@ -4,6 +4,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   Injector,
   inject,
@@ -90,7 +91,7 @@ import { BackofficeStatusService } from './data-access/backoffice-status.service
 import { platformRiskCounts } from './data-access/platform-overview.models';
 import { PlatformOverviewService } from './data-access/platform-overview.service';
 import { lastLoaded, serviceWhenAllowed, sessionScope } from './data-access/when-allowed';
-import { CoursePickerComponent } from '../../ui/course-picker/course-picker.component';
+import { AdminHomeCourseScopeService } from '../../../../core/layout/topbar/admin-home-course-scope.service';
 import { AttentionQueueComponent } from './ui/attention-queue/attention-queue.component';
 import { ManagerHomeComponent } from '../../../dashboard/ui/manager-home/manager-home.component';
 import { ADMIN_DASHBOARD_HELP_TOPICS } from './help-topics';
@@ -236,7 +237,6 @@ const EMPTY_AUDIT_FILTERS = { resource: '', actorId: '', eventType: '', from: ''
     GenericIcon,
     GenericProgress,
     GenericSegmented,
-    CoursePickerComponent,
     GenericSkeleton,
     GenericStat,
     GenericStatusLabel,
@@ -1271,7 +1271,22 @@ export class AdminDashboardHomeComponent {
       this.audit.isLoading(),
   );
 
+  private readonly adminHomeCourseScope = inject(AdminHomeCourseScopeService);
+  private readonly destroyRef = inject(DestroyRef);
+
   constructor() {
+    effect(() => {
+      if (this.isAdmin()) {
+        this.adminHomeCourseScope.register(courseId => this.selectCourse(courseId));
+        this.adminHomeCourseScope.allowAll.set(this.canReadPlatformOverview());
+        this.adminHomeCourseScope.value.set(this.selectedCourse() ?? '');
+        this.adminHomeCourseScope.extraIds.set(this.seenCourseIds());
+      } else {
+        this.adminHomeCourseScope.unregister();
+      }
+    });
+    this.destroyRef.onDestroy(() => this.adminHomeCourseScope.unregister());
+
     // The courses the admin can pick, and the ones the satisfaction rows list, are shown by name.
     effect(() => {
       const ids = new Set(this.courseChoice().ids);

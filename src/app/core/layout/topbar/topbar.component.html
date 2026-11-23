@@ -4,6 +4,20 @@
   }
   @if (hasOrganizationContext()) {
     <app-course-pill-menu [routePrefix]="routePrefix()" />
+    @if (adminHomeCourseScope.active()) {
+      <app-course-picker
+        class="admin-home-course-picker"
+        appearance="pill"
+        [inline]="true"
+        [selectOnTab]="true"
+        [label]="'admin.backoffice.home.course.label' | t"
+        [allLabel]="'admin.courseCatalog.allCourses' | t"
+        [allowAll]="adminHomeCourseScope.allowAll()"
+        [value]="adminHomeCourseScope.value()"
+        [extraIds]="adminHomeCourseScope.extraIds()"
+        (valueChange)="adminHomeCourseScope.select($event)"
+      />
+    }
     <!-- Messages and notifications go together: the student tour points at both at once. -->
     <div class="inbox">
       @if (hasChat()) {

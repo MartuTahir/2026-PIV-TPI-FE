@@ -67,6 +67,9 @@ interface PickerCourse {
       [error]="error()"
       [required]="required()"
       [requiredLabel]="texts().required"
+      [selectOnTab]="selectOnTab()"
+      [appearance]="appearance()"
+      [inline]="inline()"
       (valueChange)="valueChange.emit($event)"
     />
   `,
@@ -109,6 +112,9 @@ export class CoursePickerComponent {
   readonly error = input('');
   readonly disabled = input(false);
   readonly disabledHint = input('');
+  readonly selectOnTab = input(false);
+  readonly appearance = input<'default' | 'pill'>('default');
+  readonly inline = input(false);
 
   /** Emits the id of the course the user picks, or an empty value for all courses. */
   readonly valueChange = output<string>();
