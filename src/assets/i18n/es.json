@@ -43092,28 +43092,21 @@
     },
     "dialogs": {
       "biome": "Cambiar bioma de la sección",
-      "rename": "Renombrar sección",
-      "newZone": "Crear subsección",
       "moveNode": "Mover nodo"
     },
     "sectionActions": {
       "biome": "Tema / bioma",
-      "rule": "Regla de sección",
+      "edit": "Editar sección",
       "menu": "Acciones de {{ name }}",
       "add": "Agregar subsección",
-      "rename": "Cambiar nombre",
       "show": "Mostrar",
       "hide": "Ocultar",
-      "up": "Subir",
-      "down": "Bajar",
       "delete": "Eliminar",
       "save": "Guardar",
       "saved": "Cambio de sección guardado.",
       "failed": "No se pudo guardar el cambio de sección.",
       "confirmDelete": "¿Eliminar esta sección y sus subsecciones?",
-      "new": "Nueva sección",
-      "created": "Sección «{{ name }}» creada y seleccionada.",
-      "createdPending": "Sección creada en el curso. Aparece en el mapa cuando el roadmap termine de sincronizar."
+      "new": "Nueva sección"
     },
     "mobile": {
       "new": "Nuevo",
@@ -43150,8 +43143,6 @@
     },
     "save": {
       "sectionTooDeep": "La sección ya alcanzó el nivel máximo de cinco. Elegí una sección menos profunda.",
-      "sectionPartial": "La sección se creó, pero el requisito no se guardó: {{ reason }}",
-      "nodePartial": "El nodo se creó, pero el requisito no se guardó: {{ reason }}",
       "unsaved": "Guardá o descartá los cambios de la regla antes de agregar un requisito.",
       "refreshFailed": "El servidor aceptó el cambio, pero no pudimos actualizar el mapa. Reintentá la lectura.",
       "saving": "Guardando el requisito…",
@@ -43188,9 +43179,10 @@
       "nodeWithoutRules": "Nodo sin reglas:",
       "nothingToReview": "No hay elementos para revisar.",
       "shortcuts": "Atajos de teclado",
-      "connect": "Conectar",
-      "newNode": "Nuevo nodo",
-      "panels": "Abrir o cerrar paneles",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "fitView": "Ajustar a la vista",
+      "deselect": "Cancelar o deseleccionar",
       "cancel": "Cancelar",
       "confirm": "Confirmar",
       "nodes": "Nodos",
@@ -43457,7 +43449,6 @@
       "collapseAria": "Colapsar «{{ unit }}»",
       "addFirstNode": "+ Agregar primer nodo",
       "showMore": "+{{ n }} más",
-      "summarise": "Resumir",
       "onPath": "Forma parte del recorrido del nodo seleccionado",
       "fit": "Ajustar",
       "zoomTools": "Zoom del mapa",
@@ -43483,8 +43474,7 @@
       "noBiome": "Sin bioma",
       "order": "Orden",
       "nodes": "Nodos",
-      "orderShort": "Orden {{ n }}",
-      "rulesShort": "Prerrequisitos"
+      "orderShort": "Orden {{ n }}"
     },
     "connections": {
       "title": "Conexiones ({{ n }})",
@@ -43580,17 +43570,11 @@
       "clearPrerequisite": "Quitar requisito",
       "contextSection": "Nuevo nodo en {{ section }}.",
       "contextPrerequisite": "Nuevo nodo en {{ section }}, con {{ prerequisite }} como requisito.",
-      "openGeneral": "Crear unidades en General",
       "noLinkedSection": "Esta sección no está vinculada a Courses; elegí un material existente.",
       "uploadFailed": "No se pudo subir el contenido. Revisá los datos y volvé a intentar.",
-      "newZone": "+ Subsección",
-      "newZoneOf": "Nueva zona de {{ name }}",
-      "zoneName": "Nombre de la zona",
-      "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
-      "createZone": "Crear zona"
+      "newZone": "+ Subsección"
     },
     "ownership": {
-      "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
       "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
       "renameZoneOf": "Editar el nombre de {{ name }}",
       "zoneDeleteTitle": "¿Borrar la subsección?",
@@ -43600,20 +43584,16 @@
       "title": "¿Qué querés crear?",
       "where": "¿Dónde va?",
       "kind": {
-        "theory": {
-          "title": "Contenido teórico",
-          "hint": "Un archivo de la sección o un link"
+        "resource": {
+          "hint": "Archivo, enlace, video o texto para la sección"
         },
-        "practical-challenge": {
-          "title": "Desafío práctico",
-          "hint": "Del banco de desafíos, con XP y dificultad"
+        "repository": {
+          "hint": "Elegí los archivos de un repositorio de GitHub para mostrar"
         },
-        "theoretical-challenge": {
-          "title": "Desafío teórico",
-          "hint": "Preguntas o cuestionario del banco"
+        "challenge": {
+          "hint": "Desafío práctico o teórico, nuevo o del banco"
         },
         "subsection": {
-          "title": "Subsección",
           "hint": "Un grupo dentro de una unidad, con sus propias reglas"
         },
         "section": {

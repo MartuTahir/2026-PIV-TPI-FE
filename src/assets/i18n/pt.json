@@ -42100,22 +42100,17 @@
     },
     "sectionActions": {
       "biome": "Tema / bioma",
-      "rule": "Regra da seção",
+      "edit": "Editar seção",
       "menu": "Ações de {{ name }}",
       "add": "Adicionar subseção",
-      "rename": "Renomear",
       "show": "Mostrar",
       "hide": "Ocultar",
-      "up": "Subir",
-      "down": "Descer",
       "delete": "Excluir",
       "save": "Salvar",
       "saved": "Alteração da seção salva.",
       "failed": "Não foi possível salvar a alteração da seção.",
       "confirmDelete": "Excluir esta seção e suas subseções?",
-      "new": "Nova seção",
-      "created": "Seção “{{ name }}” criada e selecionada.",
-      "createdPending": "Seção criada no curso. Ela aparece no mapa quando o roadmap terminar de sincronizar."
+      "new": "Nova seção"
     },
     "mobile": {
       "new": "Novo",
@@ -42152,8 +42147,6 @@
     },
     "save": {
       "sectionTooDeep": "A seção atingiu a profundidade máxima de cinco níveis. Escolha uma seção menos profunda.",
-      "sectionPartial": "A seção foi criada, mas o requisito não foi salvo: {{ reason }}",
-      "nodePartial": "O nó foi criado, mas o requisito não foi salvo: {{ reason }}",
       "unsaved": "Salve ou descarte as alterações da regra antes de adicionar um requisito.",
       "refreshFailed": "O servidor aceitou a alteração, mas não foi possível atualizar o mapa. Tente ler novamente.",
       "saving": "Salvando o requisito…",
@@ -42190,9 +42183,10 @@
       "nodeWithoutRules": "Nó sem regras:",
       "nothingToReview": "Não há itens para revisar.",
       "shortcuts": "Atalhos de teclado",
-      "connect": "Conectar",
-      "newNode": "Novo nó",
-      "panels": "Abrir ou fechar painéis",
+      "zoomIn": "Aproximar",
+      "zoomOut": "Afastar",
+      "fitView": "Ajustar à vista",
+      "deselect": "Cancelar ou desmarcar",
       "cancel": "Cancelar",
       "confirm": "Confirmar",
       "nodes": "Nós",
@@ -42459,7 +42453,6 @@
       "collapseAria": "Recolher «{{ unit }}»",
       "addFirstNode": "+ Adicionar primeiro nó",
       "showMore": "+{{ n }} mais",
-      "summarise": "Resumir",
       "onPath": "Faz parte do percurso do nó selecionado",
       "fit": "Ajustar",
       "zoomTools": "Zoom do mapa",
@@ -42485,8 +42478,7 @@
       "noBiome": "Sem bioma",
       "order": "Ordem",
       "nodes": "Nós",
-      "orderShort": "Ordem {{ n }}",
-      "rulesShort": "Pré-requisitos"
+      "orderShort": "Ordem {{ n }}"
     },
     "connections": {
       "title": "Conexões ({{ n }})",
@@ -42582,17 +42574,11 @@
       "clearPrerequisite": "Remover requisito",
       "contextSection": "Novo nó em {{ section }}.",
       "contextPrerequisite": "Novo nó em {{ section }}, com {{ prerequisite }} como requisito.",
-      "openGeneral": "Criar unidades em Geral",
       "noLinkedSection": "Esta seção não está vinculada a Courses; selecione um material existente.",
       "uploadFailed": "Não foi possível enviar o conteúdo. Confira os dados e tente novamente.",
-      "newZone": "+ Subseção",
-      "newZoneOf": "Nova zona de {{ name }}",
-      "zoneName": "Nome da zona",
-      "zoneNameHint": "Entre {{ min }} e {{ max }} caracteres",
-      "createZone": "Criar zona"
+      "newZone": "+ Subseção"
     },
     "ownership": {
-      "zoneInCourses": "Esta subseção vem de Geral: o nome dela é editado e excluído lá.",
       "zoneDeleteInnerFirst": "Para excluí-la, primeiro exclua as subseções que ela contém.",
       "renameZoneOf": "Editar o nome de {{ name }}",
       "zoneDeleteTitle": "Excluir a subseção?",
@@ -42602,20 +42588,16 @@
       "title": "O que você quer criar?",
       "where": "Onde vai?",
       "kind": {
-        "theory": {
-          "title": "Conteúdo teórico",
-          "hint": "Um arquivo da seção ou um link"
+        "resource": {
+          "hint": "Arquivo, link, vídeo ou texto para a seção"
         },
-        "practical-challenge": {
-          "title": "Desafio prático",
-          "hint": "Do banco de desafios, com XP e dificuldade"
+        "repository": {
+          "hint": "Escolha os arquivos de um repositório do GitHub para mostrar"
         },
-        "theoretical-challenge": {
-          "title": "Desafio teórico",
-          "hint": "Perguntas ou questionário do banco"
+        "challenge": {
+          "hint": "Desafio prático ou teórico, novo ou do banco"
         },
         "subsection": {
-          "title": "Subseção",
           "hint": "Um grupo dentro de uma unidade, com suas próprias regras"
         },
         "section": {
@@ -42648,9 +42630,7 @@
     },
     "dialogs": {
       "biome": "Alterar bioma da seção",
-      "moveNode": "Mover nó",
-      "newZone": "Criar subseção",
-      "rename": "Renomear seção"
+      "moveNode": "Mover nó"
     }
   },
   "organization": {
