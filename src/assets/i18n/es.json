@@ -16,6 +16,7 @@
     },
     "eyebrow": "Unidad · Recursos",
     "title": "Agregar recursos",
+    "newTitle": "Nuevo recurso",
     "lead": "Creá el contenido que verán tus estudiantes",
     "stepsLabel": "Pasos",
     "stepOf": "Paso {{ step }} de {{ total }}",
