@@ -147,7 +147,7 @@ describe('InventoryItemPopupComponent', () => {
   it('shows activated TTL text with formatted expiration date when expiresAt is set', () => {
     open({
       from: 'slot',
-      item: { ...SHIELD, durationMinutes: 30, expiresAt: '2026-11-22T18:00:00Z' },
+      item: { ...SHIELD, durationMinutes: 30, expiresAt: '2099-11-22T18:00:00Z' },
     });
     expect(host.textContent).toContain('Vence');
   });

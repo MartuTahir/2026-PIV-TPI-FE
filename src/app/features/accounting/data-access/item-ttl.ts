@@ -5,7 +5,7 @@ import type { AccountingItem } from './accounting.models';
 /**
  * Formats the time-to-live or expiration display text for an inventory item:
  * - not activated (`expiresAt == null`, `durationMinutes != null`): "Se activa al equiparlo · dura {{ n }} min" (pluralized 1 minuto / N minutos)
- * - activated (`expiresAt != null`): "Vence {{ date }}" in Buenos Aires time
+ * - activated (`expiresAt != null`): "Vence {{ date }}" in Buenos Aires time, "Venció {{ date }}" once past
  * - items with charges or non-TTL items: null
  */
 export function formatItemTtl(
@@ -15,7 +15,13 @@ export function formatItemTtl(
 ): string | null {
   if (item.expiresAt != null) {
     const date = regionalFormat.dateTime(item.expiresAt);
-    return i18n.t('accounting.inventory.ttlActivated', { date });
+    const expired = Date.parse(item.expiresAt) < Date.now();
+    return i18n.t(
+      expired ? 'accounting.inventory.ttlExpired' : 'accounting.inventory.ttlActivated',
+      {
+        date,
+      },
+    );
   }
   if (item.durationMinutes != null && item.expiresAt == null) {
     const n = item.durationMinutes;

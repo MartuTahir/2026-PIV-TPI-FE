@@ -68,16 +68,17 @@ describe('SlotItemMenuComponent', () => {
     fixture.componentRef.setInput('choices', [
       { item: item('Poción de XP', { durationMinutes: 15, expiresAt: null }), free: 1 },
       {
-        item: item('Poción Activa', { durationMinutes: 15, expiresAt: '2026-11-22T18:00:00Z' }),
+        item: item('Poción Activa', { durationMinutes: 15, expiresAt: '2099-11-22T18:00:00Z' }),
         free: 1,
       },
     ]);
     fixture.detectChanges();
 
     expect(buttons()[0].querySelector('.uses')?.textContent?.trim()).toBe(
-      'Se activa al equiparlo · dura 15 minutos',
+      'Se activa al equiparlo · dura 15 minutos · 1 libres',
     );
     expect(buttons()[1].querySelector('.uses')?.textContent?.trim()).toContain('Vence');
+    expect(buttons()[1].querySelector('.uses')?.textContent?.trim()).toContain('· 1 libres');
   });
 
   it('reports the item pressed', () => {

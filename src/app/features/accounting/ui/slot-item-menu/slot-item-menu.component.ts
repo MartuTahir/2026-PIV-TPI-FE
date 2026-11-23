@@ -58,14 +58,17 @@ export class SlotItemMenuComponent {
       const ttl = formatItemTtl(item, this.i18n, this.regionalFormat);
       return {
         item,
-        uses:
-          ttl ??
-          (item.maxCharges !== undefined && item.remainingUses !== undefined
+        uses: [
+          ttl,
+          item.maxCharges !== undefined && item.remainingUses !== undefined
             ? this.i18n.t('accounting.slot.usesShort', {
                 left: item.remainingUses,
                 max: item.maxCharges,
               })
-            : this.i18n.t('accounting.inventory.freeUnits', { count: free })),
+            : this.i18n.t('accounting.inventory.freeUnits', { count: free }),
+        ]
+          .filter(Boolean)
+          .join(' · '),
       };
     });
   });

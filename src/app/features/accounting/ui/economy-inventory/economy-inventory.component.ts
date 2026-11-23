@@ -333,15 +333,21 @@ export class EconomyInventoryComponent {
     itemId: string;
     slot: BagSlot;
     item: AccountingItem;
+    /** The slot the unit was chosen from in the menu: let go and refocused when the modal closes. */
+    anchor?: HTMLElement | null;
   } | null>(null);
   protected readonly confirmTtlOpen = signal(false);
+  /** Units whose countdown started in this session: the inventory still lists them as not started. */
+  private readonly activatedTtlUnits = signal<ReadonlySet<string>>(new Set());
   protected readonly confirmTtlTitle = computed(() => {
+    this.i18n.lang();
     const pending = this.pendingTtlEquip();
     return pending
       ? this.i18n.t('accounting.inventory.ttlConfirm.title', { name: pending.item.name })
       : '';
   });
   protected readonly confirmTtlMessage = computed(() => {
+    this.i18n.lang();
     const pending = this.pendingTtlEquip();
     return pending
       ? this.i18n.t('accounting.inventory.ttlConfirm.message', {
@@ -354,14 +360,21 @@ export class EconomyInventoryComponent {
     const pending = this.pendingTtlEquip();
     this.confirmTtlOpen.set(false);
     this.pendingTtlEquip.set(null);
-    if (pending) {
-      this.equipInto(pending.itemId, pending.slot, true);
+    // Not while the page saves: a second save in flight could answer out of order.
+    if (pending && !this.saving()) {
+      const unit = this.stock().get(pending.itemId)?.free[0];
+      if (this.equipInto(pending.itemId, pending.slot, true) && unit) {
+        this.activatedTtlUnits.update(units => new Set(units).add(unit));
+      }
     }
+    if (pending?.anchor !== undefined) this.leaveSlot(pending.anchor);
   }
 
   protected cancelTtlEquip(): void {
+    const pending = this.pendingTtlEquip();
     this.confirmTtlOpen.set(false);
     this.pendingTtlEquip.set(null);
+    if (pending?.anchor !== undefined) this.leaveSlot(pending.anchor);
   }
 
   /** Last unit equipped or removed, by any means; the 3D backpack takes it in or gives it back. */
@@ -473,6 +486,11 @@ export class EconomyInventoryComponent {
     }
     for (const item of this.course().reservedItems) {
       for (const id of unitIds(item)) byUnit.set(id, item);
+    }
+    // A unit started this session shows no "activates when equipped" until the inventory reloads.
+    for (const id of this.activatedTtlUnits()) {
+      const item = byUnit.get(id);
+      if (item && isNotActivatedTtl(item)) byUnit.set(id, { ...item, durationMinutes: null });
     }
     return byUnit;
   });
@@ -654,9 +672,19 @@ export class EconomyInventoryComponent {
     const target = this.targetInfo();
     if (!target || this.saving()) return;
     const anchor = this.slotAnchor();
+    const placed = this.equipInto(itemId, target);
+    if (this.confirmTtlOpen()) {
+      // The confirm modal owns the focus: the slot is let go once it closes.
+      this.pendingTtlEquip.update(pending => pending && { ...pending, anchor });
+      return;
+    }
     // A unit that was taken in the meantime (a challenge spent it) leaves nothing to place: say so.
-    if (!this.equipInto(itemId, target) && !this.confirmTtlOpen())
-      this.notice.set(this.i18n.t('accounting.inventory.noFreeSlot'));
+    if (!placed) this.notice.set(this.i18n.t('accounting.inventory.noFreeSlot'));
+    this.leaveSlot(anchor);
+  }
+
+  /** The chosen slot is let go and the focus goes to the slot once it draws what it was given. */
+  private leaveSlot(anchor: HTMLElement | null): void {
     this.target.set(null);
     afterNextRender(() => anchor?.querySelector<HTMLElement>('button')?.focus(), {
       injector: this.injector,
@@ -1161,7 +1189,7 @@ export class EconomyInventoryComponent {
       );
       return false;
     }
-    if (!confirmed && isNotActivatedTtl(entry.item)) {
+    if (!confirmed && isNotActivatedTtl(entry.item) && !this.activatedTtlUnits().has(unit)) {
       this.pendingTtlEquip.set({ itemId, slot, item: entry.item });
       this.confirmTtlOpen.set(true);
       return false;

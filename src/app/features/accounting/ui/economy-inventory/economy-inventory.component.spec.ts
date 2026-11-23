@@ -1440,8 +1440,10 @@ describe('EconomyInventoryComponent', () => {
     const confirmModal = (): HTMLElement | null =>
       host.querySelector('generic-confirm-modal [role="alertdialog"]');
 
-    const modalButtons = (): HTMLButtonElement[] =>
-      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
+    const modalButton = (label: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button')).find(
+        button => button.textContent?.trim() === label,
+      );
 
     it('shows not-activated text in popup for a TTL item without expiresAt', () => {
       show({
@@ -1458,7 +1460,7 @@ describe('EconomyInventoryComponent', () => {
       show({
         ...course,
         equippedItems: [],
-        unlockedItems: [ttlItem({ expiresAt: '2026-11-22T20:00:00Z' })],
+        unlockedItems: [ttlItem({ expiresAt: '2099-11-22T20:00:00Z' })],
       });
 
       click(poolTile('Poción de XP'));
@@ -1493,8 +1495,7 @@ describe('EconomyInventoryComponent', () => {
       doubleClick(poolTile('Poción de XP'));
       expect(confirmModal()).not.toBeNull();
 
-      const buttons = modalButtons();
-      buttons[0].click();
+      modalButton('Cancelar')?.click();
       fixture.detectChanges();
 
       expect(confirmModal()).toBeNull();
@@ -1512,8 +1513,7 @@ describe('EconomyInventoryComponent', () => {
       doubleClick(poolTile('Poción de XP'));
       expect(confirmModal()).not.toBeNull();
 
-      const buttons = modalButtons();
-      buttons[buttons.length - 1].click();
+      modalButton('Equipar')?.click();
       fixture.detectChanges();
 
       expect(confirmModal()).toBeNull();
@@ -1523,11 +1523,56 @@ describe('EconomyInventoryComponent', () => {
       expect(selection).toHaveBeenCalledTimes(1);
     });
 
+    it('does not equip a confirmed TTL item while the page is saving', () => {
+      show({ ...course, equippedItems: [], unlockedItems: [ttlItem()] });
+
+      doubleClick(poolTile('Poción de XP'));
+      fixture.componentRef.setInput('saving', true);
+      fixture.detectChanges();
+      modalButton('Equipar')?.click();
+      fixture.detectChanges();
+
+      expect(confirmModal()).toBeNull();
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('does not ask again for a TTL unit whose countdown already started', () => {
+      show({ ...course, equippedItems: [], unlockedItems: [ttlItem()] });
+
+      doubleClick(poolTile('Poción de XP'));
+      modalButton('Equipar')?.click();
+      fixture.detectChanges();
+      expect(selection).toHaveBeenCalledTimes(1);
+
+      // Back to the list, then equipped again: the countdown is already running.
+      doubleClick(
+        host.querySelector<HTMLElement>(
+          '.compartment:nth-child(3) app-accounting-item-slot button',
+        ),
+      );
+      expect(titles('.compartment:nth-child(3)')).toEqual([]);
+      doubleClick(poolTile('Poción de XP'));
+
+      expect(confirmModal()).toBeNull();
+      expect(titles('.compartment:nth-child(3)').length).toBe(1);
+    });
+
+    it('shows an expired TTL item as expired', () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [ttlItem({ expiresAt: '2020-01-01T00:00:00Z' })],
+      });
+
+      click(poolTile('Poción de XP'));
+      expect(popupText()).toContain('Venció');
+    });
+
     it('equips directly without modal for already activated TTL item', () => {
       show({
         ...course,
         equippedItems: [],
-        unlockedItems: [ttlItem({ expiresAt: '2026-11-22T20:00:00Z' })],
+        unlockedItems: [ttlItem({ expiresAt: '2099-11-22T20:00:00Z' })],
       });
 
       doubleClick(poolTile('Poción de XP'));

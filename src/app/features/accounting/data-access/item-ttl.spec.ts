@@ -9,16 +9,17 @@ describe('formatItemTtl and isNotActivatedTtl', () => {
     'accounting.inventory.ttlNotActivatedOne': 'Se activa al equiparlo · dura {{ n }} minuto',
     'accounting.inventory.ttlNotActivatedMany': 'Se activa al equiparlo · dura {{ n }} minutos',
     'accounting.inventory.ttlActivated': 'Vence {{ date }}',
+    'accounting.inventory.ttlExpired': 'Venció {{ date }}',
   };
   const i18n = new FakeI18nPort(dictionary);
   const regionalFormat = {
-    dateTime: (val: unknown) => (val === '2026-10-20T14:30:00Z' ? '20/10/2026 11:30' : String(val)),
+    dateTime: (val: unknown) => (val === '2099-10-20T14:30:00Z' ? '20/10/2099 11:30' : String(val)),
   } as unknown as RegionalFormatService;
 
   it('recognizes a not-activated TTL item', () => {
     expect(isNotActivatedTtl({ durationMinutes: 30, expiresAt: null })).toBe(true);
     expect(isNotActivatedTtl({ durationMinutes: 1, expiresAt: undefined })).toBe(true);
-    expect(isNotActivatedTtl({ durationMinutes: 30, expiresAt: '2026-10-20T14:30:00Z' })).toBe(
+    expect(isNotActivatedTtl({ durationMinutes: 30, expiresAt: '2099-10-20T14:30:00Z' })).toBe(
       false,
     );
     expect(isNotActivatedTtl({ durationMinutes: null, expiresAt: null })).toBe(false);
@@ -37,11 +38,24 @@ describe('formatItemTtl and isNotActivatedTtl', () => {
 
   it('formats activated TTL items with expiration date and time in Buenos Aires', () => {
     const text = formatItemTtl(
-      { durationMinutes: 60, expiresAt: '2026-10-20T14:30:00Z' },
+      { durationMinutes: 60, expiresAt: '2099-10-20T14:30:00Z' },
       i18n,
       regionalFormat,
     );
-    expect(text).toBe('Vence 20/10/2026 11:30');
+    expect(text).toBe('Vence 20/10/2099 11:30');
+  });
+
+  it('formats a TTL item whose expiration is in the past as expired', () => {
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    const past = new Date(Date.now() - 3_600_000).toISOString();
+    const fmt = { dateTime: (val: unknown) => String(val) } as unknown as RegionalFormatService;
+
+    expect(formatItemTtl({ durationMinutes: 60, expiresAt: future }, i18n, fmt)).toBe(
+      `Vence ${future}`,
+    );
+    expect(formatItemTtl({ durationMinutes: 60, expiresAt: past }, i18n, fmt)).toBe(
+      `Venció ${past}`,
+    );
   });
 
   it('returns null for items with charges (no durationMinutes or expiresAt)', () => {

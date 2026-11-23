@@ -21026,6 +21026,7 @@
       "ttlNotActivatedOne": "Activates when equipped · lasts {{ n }} minute",
       "ttlNotActivatedMany": "Activates when equipped · lasts {{ n }} minutes",
       "ttlActivated": "Expires {{ date }}",
+      "ttlExpired": "Expired {{ date }}",
       "ttlConfirm": {
         "title": "Equip {{ name }}?",
         "message": "It starts running now and lasts {{ n }} min; it does not pause even if you unequip it."

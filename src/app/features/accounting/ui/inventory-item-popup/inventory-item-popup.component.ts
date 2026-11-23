@@ -83,7 +83,10 @@ export class InventoryItemPopupComponent {
   protected readonly usableInExams = computed(() => goesIntoExams(this.item()));
 
   /** TTL status (not activated / activated) for time-based items. */
-  readonly ttlText = computed(() => formatItemTtl(this.item(), this.i18n, this.regionalFormat));
+  readonly ttlText = computed(() => {
+    this.i18n.lang();
+    return formatItemTtl(this.item(), this.i18n, this.regionalFormat);
+  });
 
   /** Moves the focus into the popup, so its title is read. */
   focus(): void {

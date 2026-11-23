@@ -21026,6 +21026,7 @@
       "ttlNotActivatedOne": "Se activa al equiparlo · dura {{ n }} minuto",
       "ttlNotActivatedMany": "Se activa al equiparlo · dura {{ n }} minutos",
       "ttlActivated": "Vence {{ date }}",
+      "ttlExpired": "Venció {{ date }}",
       "ttlConfirm": {
         "title": "¿Equipar {{ name }}?",
         "message": "Empieza a correr ahora y dura {{ n }} min; no se pausa aunque lo desequipes."

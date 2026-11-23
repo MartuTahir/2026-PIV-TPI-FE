@@ -115,7 +115,10 @@ export class AccountingItemSlotComponent {
   });
 
   /** TTL status (not activated / activated) for time-based items; null for items with charges. */
-  readonly ttlText = computed(() => formatItemTtl(this.item(), this.i18n, this.regionalFormat));
+  readonly ttlText = computed(() => {
+    this.i18n.lang();
+    return formatItemTtl(this.item(), this.i18n, this.regionalFormat);
+  });
 
   /**
    * Name, description, whether it goes into exams, for multi-use items the charges left, and
