@@ -34230,8 +34230,6 @@
         "simulate": "Try it with a sample student",
         "advanced": "Show advanced options",
         "advancedHint": "Priority of each evaluation.",
-        "recalculate": "Recalculate grades of earlier attempts",
-        "recalculateHint": "Recalculates the published grades with the version in use. It does not run the code or the AI again, nor create new feedback.",
         "checks": {
           "what": "What is checked",
           "whatOne": "1 thing to grade",
