@@ -55,6 +55,7 @@ class EntryStub {
 @Component({ selector: 'app-sql-attempt', template: 'sql workspace' })
 class SqlStub {
   readonly attemptId = input<string>();
+  readonly summaryLink = input<unknown>(null);
   readonly result = signal<unknown>(undefined);
   readonly saveThen = vi.fn((leave: () => void) => leave());
 }

@@ -254,15 +254,33 @@ export interface Activity {
   aiLocked?: boolean;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
-  // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
-  // for every front flow: it is never created, edited, moved, deleted or connected here. Absent on
-  // every editable node.
+  // Start or end node the system creates per unit (HU-64), with no `type`. It is never created,
+  // moved, deleted or connected here; only its name and its text (`description`) are the teacher's.
+  // Absent on every editable node.
   boundary?: NodeBoundary;
 }
 
 /** Whether a node is a start/end boundary the system owns (HU-64), never an editable activity. */
 export function isBoundaryNode(node: Pick<Activity, 'boundary'>): boolean {
   return node.boundary === 'start' || node.boundary === 'end';
+}
+
+/** What the teacher may change of a start or end node (HU-64): its name and its text. */
+export interface BoundaryText {
+  readonly name: string;
+  /** Empty clears it: the screens then show their own guide text. */
+  readonly description: string;
+}
+
+/** Start and end nodes of a unit (HU-64), by boundary; a zone has none of its own. */
+export function unitBoundariesOf(
+  section: Pick<Section, 'activities'>,
+): Partial<Record<NodeBoundary, Activity>> {
+  const found: Partial<Record<NodeBoundary, Activity>> = {};
+  for (const activity of section.activities) {
+    if (activity.boundary && !found[activity.boundary]) found[activity.boundary] = activity;
+  }
+  return found;
 }
 
 /**

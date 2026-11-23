@@ -303,7 +303,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     const scroll = save.scrollIntoView;
     host.querySelector<HTMLButtonElement>('.save-hint button')!.click();
 
-    expect(scroll).toHaveBeenCalled();
+    // `nearest`: centering the last block of the page would scroll the shell and leave the screen half empty.
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
   });
 
   it('keeps the review on screen while it reloads after a save, so the scroll does not jump', async () => {

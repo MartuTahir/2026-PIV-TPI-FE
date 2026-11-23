@@ -1,5 +1,6 @@
 import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY, Observable, of, throwError } from 'rxjs';
 
@@ -321,6 +322,22 @@ describe('course calibration services (wire contract)', () => {
     const active = http.expectOne('/api/llm/courses/c1/active-calibration');
     expect(active.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
     active.flush({});
+  });
+
+  it('keeps the course history page and its total from the server', async () => {
+    const runs = TestBed.inject(CourseCalibrationRunsService);
+    const page = TestBed.runInInjectionContext(() =>
+      runs.historyResource(() => ({ courseId: COURSE, page: 2, size: 10 })),
+    );
+    TestBed.tick();
+
+    const request = http.expectOne(req => req.url === '/api/llm/courses/c1/calibration-history');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('size')).toBe('10');
+    const answer = { items: [], page: 2, size: 10, total_elements: 1 };
+    request.flush(answer);
+    await TestBed.inject(ApplicationRef).whenStable();
+    expect(page.value()).toEqual(answer);
   });
 
   it('starts a calibration without the global toast: the tab explains its own failures', () => {

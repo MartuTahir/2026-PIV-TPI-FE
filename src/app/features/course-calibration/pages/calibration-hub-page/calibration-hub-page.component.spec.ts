@@ -84,6 +84,10 @@ function fakeScope(options: ScopeOptions = {}): CalibrationScope {
     casesFor: () => [],
     runs: {
       groups: signal([]),
+      total: signal(0),
+      shouldPoll: signal(false),
+      setPage: vi.fn(),
+      groupFor: () => resource<null>(null),
       isLoading: signal(false),
       error: signal(undefined),
       reload: vi.fn(),

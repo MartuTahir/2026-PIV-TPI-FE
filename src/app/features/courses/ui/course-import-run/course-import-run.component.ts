@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, catchError, of, switchMap, take } from 'rxjs';
+import { Observable, catchError, concatMap, from, map, of, switchMap, take, toArray } from 'rxjs';
 
 import {
   GenericButton,
@@ -33,7 +33,11 @@ import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
-import type { CourseImportElementKind } from '../../data-access/course-import/course-import.api.models';
+import type {
+  CourseImportElementKind,
+  CourseImportResponse,
+} from '../../data-access/course-import/course-import.api.models';
+import { SectionsService } from '../../data-access/sections.service';
 import {
   ImportFileContent,
   ImportFileMatch,
@@ -252,6 +256,7 @@ export class CourseImportRunComponent implements OnInit {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly sections = inject(SectionsService);
   private readonly contents = inject(CourseContentService);
   private readonly steps = inject(CourseImportStepsClient);
 
@@ -259,6 +264,11 @@ export class CourseImportRunComponent implements OnInit {
   readonly submission = input<CourseImportSubmission | null>(null);
   /** The import to continue, when the run is a resume of an open import. */
   readonly resumeImportId = input<string | null>(null);
+  /**
+   * The publication switch the teacher chose for the resume (the banner of an import an agent
+   * prepared asks it next to its button). Null keeps the choice this browser remembers.
+   */
+  readonly resumePublish = input<boolean | null>(null);
 
   /** Emits once the run reaches its last state (completed, incomplete or interrupted). */
   readonly finished = output<CourseImportRunState>();
@@ -606,6 +616,27 @@ export class CourseImportRunComponent implements OnInit {
     });
   });
 
+  /** Steps Courses recorded as SKIPPED once the run stopped: left out on purpose, not failed. */
+  readonly skippedCount = signal(0);
+  /** Units and sections whose visibility the document asked for and Courses did not take. */
+  readonly visibilityFailures = signal(0);
+
+  readonly skippedText = computed(() => {
+    this.i18n.lang();
+    const count = this.skippedCount();
+    if (count === 0) return '';
+    return this.i18n.t(`${RUN_KEYS}.${count === 1 ? 'skippedOne' : 'skipped'}`, { count });
+  });
+
+  readonly visibilityText = computed(() => {
+    this.i18n.lang();
+    const count = this.visibilityFailures();
+    if (count === 0) return '';
+    return this.i18n.t(`${RUN_KEYS}.${count === 1 ? 'visibilityFailedOne' : 'visibilityFailed'}`, {
+      count,
+    });
+  });
+
   readonly fatalMessage = computed(() => {
     this.i18n.lang();
     const code = this.state().fatalError?.code ?? '';
@@ -631,7 +662,7 @@ export class CourseImportRunComponent implements OnInit {
     if (submission) {
       this.start(submission);
     } else if (resumeId) {
-      this.resume(resumeId);
+      this.resume(resumeId, this.resumePublish());
     }
   }
 
@@ -736,10 +767,14 @@ export class CourseImportRunComponent implements OnInit {
     this.run(this.orchestrator.start(request, { publish: submission.publishChallenges ?? true }));
   }
 
-  private resume(importId: string): void {
+  private resume(importId: string, publish: boolean | null): void {
     this.importId = importId;
     this.loadDocument(importId);
-    this.run(this.orchestrator.resume(importId));
+    this.run(
+      publish === null
+        ? this.orchestrator.resume(importId)
+        : this.orchestrator.resume(importId, { publish }),
+    );
   }
 
   /** Reads the stored payload, for the titles and the pending files, when the run does not carry it. */
@@ -873,7 +908,78 @@ export class CourseImportRunComponent implements OnInit {
 
   private endResources(): void {
     this.resourceNodesRunning.set(false);
-    this.finished.emit(this.state());
+    this.settleRun();
+  }
+
+  /**
+   * Reads the import once the run stopped: the SKIPPED steps for the summary, and for an import an
+   * agent prepared that completed, the visibility its document asks for. The run is reported finished
+   * after that.
+   */
+  private settleRun(): void {
+    const phase = this.state().phase;
+    if (!this.importId || (phase !== 'completed' && phase !== 'incomplete')) {
+      this.finished.emit(this.state());
+      return;
+    }
+    this.api
+      .get(this.importId)
+      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => this.applyStoppedImport(response),
+        error: () => this.finished.emit(this.state()),
+      });
+  }
+
+  private applyStoppedImport(response: CourseImportResponse): void {
+    this.skippedCount.set(response.steps.filter(step => step.status === 'SKIPPED').length);
+    // Only a completed run shows what the agent prepared: a run that stopped halfway keeps it hidden.
+    if (!response.createdByAgent || !response.payload || this.state().phase !== 'completed') {
+      this.finished.emit(this.state());
+      return;
+    }
+    this.applyDocumentVisibility(response, documentOfPayload(response.payload));
+  }
+
+  /**
+   * Applies the `isVisible` of the document to each unit and section, with the Courses section
+   * endpoints. Idempotent: a section already in that state is only read. The import is hidden by the
+   * backend until the teacher finishes it, so this is the step that shows what the document asks for.
+   */
+  private applyDocumentVisibility(response: CourseImportResponse, doc: CourseImportDocument): void {
+    // A unit or section that was not created has nothing to show: it is skipped, not a failure.
+    const targets = doc.units
+      .flatMap(unit => [unit, ...unit.sections])
+      .filter(target => !!response.sectionIds[target.ref]);
+    from(targets)
+      .pipe(
+        concatMap(target => {
+          const courseSectionId = response.sectionIds[target.ref];
+          return this.sections.readSection(courseSectionId).pipe(
+            switchMap(section =>
+              section.isVisible === target.isVisible
+                ? of(true)
+                : this.sections
+                    .updateSection(courseSectionId, {
+                      title: section.title,
+                      description: section.description,
+                      isVisible: target.isVisible,
+                    })
+                    .pipe(map(() => true)),
+            ),
+            catchError(() => of(false)),
+          );
+        }),
+        toArray(),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: results => {
+          this.visibilityFailures.set(results.filter(applied => !applied).length);
+          this.finished.emit(this.state());
+        },
+        error: () => this.finished.emit(this.state()),
+      });
   }
 
   private viewOf(element: CourseImportElementState): ElementView {

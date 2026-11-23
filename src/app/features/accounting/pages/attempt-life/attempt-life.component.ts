@@ -40,7 +40,7 @@ interface OutcomeQuery {
       @if (inline()) {
         <!-- One line for the summary: the balance after the attempt and what happened to it. -->
         <span class="life-inline">
-          <generic-item-icon kind="heart" [size]="22" aria-hidden="true" />
+          <generic-item-icon kind="heart" [size]="28" aria-hidden="true" />
           <strong class="life-inline-value">
             {{
               inlineBalance()

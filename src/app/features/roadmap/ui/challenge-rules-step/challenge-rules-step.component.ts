@@ -3,10 +3,13 @@ import {
   Component,
   booleanAttribute,
   computed,
+  effect,
   inject,
   input,
   model,
   output,
+  signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -88,6 +91,12 @@ export class ChallengeRulesStepComponent {
   readonly retriesError = input('');
   /** Most minutes per attempt; null leaves every time choice. */
   readonly timeLimitMax = input<number | null>(null);
+  /** An exam requires a time per attempt: marks the select required and opens its disclosure when unset. */
+  readonly timeLimitRequired = input(false);
+  /** Validation error shown on the time limit select (marks aria-invalid and opens the disclosure). */
+  readonly timeLimitError = input('');
+  /** Open state of the «Intentos y tiempo» disclosure; unfolds when exam time is needed or invalid. */
+  readonly attemptsOpen = signal(false);
   /** The lives option the page shows, for the attempts summary. */
   readonly livesLabel = input('');
   readonly showLives = input(true);
@@ -119,6 +128,19 @@ export class ChallengeRulesStepComponent {
   readonly itemsAllowedChange = output<boolean>();
   /** «Volver a los valores por defecto». */
   readonly resetDefaults = output<void>();
+
+  constructor() {
+    effect(() => {
+      if (this.timeLimitError() || (this.timeLimitRequired() && this.timeLimit() === null)) {
+        untracked(() => this.attemptsOpen.set(true));
+      }
+    });
+  }
+
+  /** Unfolds «Intentos y tiempo», e.g. when re-submitting an invalid step after collapsing it. */
+  openAttempts(): void {
+    this.attemptsOpen.set(true);
+  }
 
   readonly difficultyOptions = computed<GenericCarouselOption[]>(() => {
     this.i18n.lang();

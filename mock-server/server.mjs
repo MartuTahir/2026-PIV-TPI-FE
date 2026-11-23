@@ -1203,7 +1203,15 @@ registerTheoryAttemptResultMock(app, { requireSession });
 // The calibration demo cohort goes first: the community mock answers any cohort id as a student.
 if (CALIBRATION_MOCK) registerCourseCohortMock(app, { requireSession });
 registerCommunityMock(app, { requireSession });
-registerAiConsumptionMock(app, { requireSession });
+registerAiConsumptionMock(app, {
+  requireSession,
+  userName: id => {
+    const user = db.users.find(candidate => candidate.id === id);
+    return user
+      ? [user.first_names, user.last_names].filter(Boolean).join(' ') || undefined
+      : undefined;
+  },
+});
 registerCsatKpiMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });

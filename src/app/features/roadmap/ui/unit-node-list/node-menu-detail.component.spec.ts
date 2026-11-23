@@ -85,4 +85,41 @@ describe('NodeMenuDetailComponent', () => {
       .click();
     expect(dismissed).toBe(1);
   });
+
+  it('offers «Leer» on a readable node and says «Releer» once it was read', () => {
+    const open: NodeRow = {
+      ...lockedRow,
+      id: 'link',
+      title: 'Soy un link',
+      locked: false,
+      group: 'open',
+      notes: [],
+      action: { targetId: 'link', label: 'Ir al nodo', ariaLabel: 'Ir a link', button: false },
+      readable: { reread: false },
+    };
+    const fixture = TestBed.createComponent(NodeMenuDetailComponent);
+    fixture.componentRef.setInput('row', open);
+    const asked: string[] = [];
+    fixture.componentInstance.read.subscribe(id => asked.push(id));
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const button = (label: string): HTMLButtonElement | undefined =>
+      [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === label);
+    button('Leer')!.click();
+    expect(asked).toEqual(['link']);
+    expect(button('Releer')).toBeUndefined();
+
+    fixture.componentRef.setInput('row', { ...open, readable: { reread: true } });
+    fixture.detectChanges();
+    expect(button('Releer')).toBeDefined();
+    expect(button('Leer')).toBeUndefined();
+  });
+
+  it('never offers reading on a locked node', () => {
+    const fixture = TestBed.createComponent(NodeMenuDetailComponent);
+    fixture.componentRef.setInput('row', lockedRow);
+    fixture.detectChanges();
+    const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+    expect(buttons.some(b => ['Leer', 'Releer'].includes(b.textContent?.trim() ?? ''))).toBe(false);
+  });
 });

@@ -17,6 +17,7 @@ import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
   Activity,
+  type BoundaryText,
   activitiesOf,
   CONTENT_LINK_FAILED,
   type CreatedActivity,
@@ -48,7 +49,6 @@ import {
   SectionSyncState,
   sortOrderOf,
   withSubsections,
-  zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
@@ -1030,36 +1030,6 @@ export class RoadmapStore {
     });
   }
 
-  /**
-   * Creates a zone (subsection) inside a unit, after its last zone (HU-58). Zones are made here,
-   * by hand: the Courses sync only brings units. The created zone goes to `onOk`.
-   */
-  addZone(
-    unitId: string,
-    name: string,
-    onOk: (zone: Section) => void = noop,
-    callbacks: { onCreated?: (zone: Section) => void; onError?: (error: unknown) => void } = {},
-  ): void {
-    const courseCohortId = this.courseCohortId();
-    const unit = this.sectionById(unitId);
-    if (!courseCohortId || !unit) return;
-    const zones = zonesOf(unit);
-    const sortOrder = zones.length ? zones[zones.length - 1].order + 1 : 1;
-    const dto = { name, xpThreshold: 0, parentSectionId: unitId };
-    this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
-      next: created => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.zoneAdded', { name: created.name }));
-        onOk(created);
-        callbacks.onCreated?.(created);
-      },
-      error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed')));
-        callbacks.onError?.(err);
-      },
-    });
-  }
-
   /** `sort_order` a new unit lands at, from the chosen position (`sort_order` may have gaps). */
   private sectionSortOrder(sections: Section[], position: string): number {
     const lastOrder = (): number =>
@@ -1579,6 +1549,60 @@ export class RoadmapStore {
     this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
       inlineError: options.inlineError,
       silent: options.silent,
+    });
+  }
+
+  /**
+   * Saves the name and the text of a unit's start or end node (HU-64). With `inlineError` a failure
+   * is left to the screen, which shows it next to its form.
+   */
+  editBoundaryText(
+    sectionId: string,
+    activityId: string,
+    text: BoundaryText,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    this.port.updateBoundaryText(courseCohortId, sectionId, activityId, text).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+        onOk();
+      },
+      error: err => {
+        this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
+        onError(err);
+      },
+    });
+  }
+
+  /** Creates again the start and the end the teacher deleted from a unit (HU-64). */
+  restoreBoundaries(
+    sectionId: string,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    this.port.restoreBoundaries(courseCohortId, sectionId).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.boundariesRestored'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.boundariesRestoreFailed')));
+        onError(err);
+      },
     });
   }
 

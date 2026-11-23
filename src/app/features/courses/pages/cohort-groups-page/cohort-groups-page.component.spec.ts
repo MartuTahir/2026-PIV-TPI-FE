@@ -28,7 +28,7 @@ describe('CohortGroupsPageComponent', () => {
   };
   let facadeMock: {
     cohort: ReturnType<typeof vi.fn>;
-    canWrite: ReturnType<typeof vi.fn>;
+    canManageGroups: ReturnType<typeof vi.fn>;
   };
   let roadmapsResource: {
     value: ReturnType<typeof signal<CourseRoadmap[]>>;
@@ -74,7 +74,7 @@ describe('CohortGroupsPageComponent', () => {
 
     facadeMock = {
       cohort: vi.fn().mockReturnValue({ id: 'cohort-1' }),
-      canWrite: vi.fn().mockReturnValue(true),
+      canManageGroups: vi.fn().mockReturnValue(true),
     };
     roadmapsResource = {
       value: signal<CourseRoadmap[]>([
@@ -235,7 +235,7 @@ describe('CohortGroupsPageComponent', () => {
     expect(component.selectedGroupId()).toBe('group-3');
   });
 
-  it('shows the member count of each group next to its name', () => {
+  it('counts the members of each group but lists only the names, without counters', () => {
     serviceMock.listStudents.mockReturnValue({
       hasValue: () => true,
       value: () => ({
@@ -269,7 +269,8 @@ describe('CohortGroupsPageComponent', () => {
         'app-cohort-groups-navigator .group-count [aria-hidden="true"]',
       ),
     ].map(count => count.textContent?.trim());
-    expect(counts).toEqual(['0', '1']);
+    // The list stays a plain list of names; the counts still serve the rest of the page.
+    expect(counts).toEqual([]);
   });
 
   it('opens the delete confirmation from the group actions menu', () => {
@@ -566,7 +567,7 @@ describe('CohortGroupsPageComponent', () => {
     });
 
     it('does not change memberships without write access', () => {
-      facadeMock.canWrite.mockReturnValue(false);
+      facadeMock.canManageGroups.mockReturnValue(false);
       renderWithStudents([ada, grace]);
 
       component.removeParticipants(['enrollment-grace']);

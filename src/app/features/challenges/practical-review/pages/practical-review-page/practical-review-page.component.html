@@ -95,7 +95,18 @@
     />
   }
 
-  @if (current()) {
+  @if (current() && showItemRecap()) {
+    <!-- The first opening of a graded attempt shows the recap of its items, as a theoretical attempt
+         does once handed in; "Ver resumen" goes on to the tabs. -->
+    <div class="item-recap-stage">
+      <app-attempt-item-recap [items]="itemRecapItems()" />
+      <div class="item-recap-actions">
+        <generic-button variant="primary" (click)="openSummaryFromRecap()">
+          {{ 'theoretical.attempt.result.viewSummary' | t }}
+        </generic-button>
+      </div>
+    </div>
+  } @else if (current()) {
     <generic-tabs
       idPrefix="student-review"
       [tabs]="tabs()"
@@ -250,13 +261,9 @@
           />
         }
         @if (view() === 'lifePending' && tab.id !== 'telemetry') {
-          <section
-            role="status"
-            aria-live="polite"
-            [attr.aria-label]="'practicalReview.states.lifePending.title' | t"
-          >
+          <section role="status" aria-live="polite" [attr.aria-label]="lifePendingTitleKey() | t">
             <generic-empty-state
-              [title]="'practicalReview.states.lifePending.title' | t"
+              [title]="lifePendingTitleKey() | t"
               [description]="lifePendingBodyKey() | t"
             />
           </section>
@@ -353,7 +360,7 @@
         >
           <span class="summary-earned-label">{{ 'attemptResult.attempt.earned.label' | t }}</span>
           <span class="earned-item earned-xp" [class.is-empty]="!earnedXp()">
-            <generic-item-icon kind="xp" [size]="22" aria-hidden="true" />
+            <generic-item-icon kind="xp" [size]="28" aria-hidden="true" />
             @if (earnedXp(); as xp) {
               <strong class="earned-value">{{ xp }}</strong>
             } @else if (current()?.experience === 0) {
@@ -363,7 +370,7 @@
             }
           </span>
           <span class="earned-item earned-coins" [class.is-empty]="!earnedCoins()">
-            <generic-item-icon kind="coin" [size]="22" aria-hidden="true" />
+            <generic-item-icon kind="coin" [size]="28" aria-hidden="true" />
             @if (earnedCoins(); as amount) {
               <strong class="earned-value">{{ amount }}</strong>
               <span class="earned-unit">{{ 'attemptResult.attempt.earned.coinsUnit' | t }}</span>
@@ -400,7 +407,7 @@
             @if (summaryConsumedItems(); as items) {
               @if (items.length === 0) {
                 <span class="earned-item is-empty">
-                  <generic-icon name="inbox" [size]="18" aria-hidden="true" />
+                  <generic-icon name="inbox" [size]="24" aria-hidden="true" />
                   {{ 'attemptResult.attempt.earned.noItems' | t }}
                 </span>
               } @else {
@@ -419,7 +426,7 @@
                         [kind]="item.art.kind"
                         [tier]="item.art.tier"
                         [variant]="item.art.variant ?? 'default'"
-                        [size]="22"
+                        [size]="26"
                         aria-hidden="true"
                       />
                       {{ item.name ?? (item.nameKey | t) }}

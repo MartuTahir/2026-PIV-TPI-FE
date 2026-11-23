@@ -26,7 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { persistedPageSize } from '../../../../core/pagination';
+import { PAGE_SIZE, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -39,10 +39,7 @@ import {
   cohortParticipantName,
   participantBelongsToGroup,
 } from '../../data-access/cohort-groups.models';
-import {
-  CohortGroupsService,
-  PARTICIPANTS_PAGE_SIZE,
-} from '../../data-access/cohort-groups.service';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   courseCodeMessage,
   errorStatus,
@@ -190,7 +187,6 @@ const DELETE_GROUP_ACTION = 'delete';
             class="groups-navigator"
             [groups]="groups()"
             [selectedGroupId]="selectedGroupId()"
-            [memberCounts]="groupMemberCounts()"
             (groupSelect)="selectGroup($event)"
           />
 
@@ -396,7 +392,7 @@ export class CohortGroupsPageComponent {
 
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = this.facade.canManageGroups;
   /** A draft course can't have groups yet: the backend only accepts them once it is active. */
   readonly isDraft = computed(() => this.facade.cohort()?.status === 'DRAFT');
 
@@ -411,7 +407,7 @@ export class CohortGroupsPageComponent {
     clearTimeout(this.searchTimer),
   );
   readonly page = signal(0);
-  readonly pageSize = persistedPageSize(PARTICIPANTS_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense, 'courses.groups.students');
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
 
   readonly groupsResource = this.service.listGroups(() => this.activeCohortId(), { quiet: true });

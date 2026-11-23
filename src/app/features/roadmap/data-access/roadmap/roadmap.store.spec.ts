@@ -486,21 +486,53 @@ describe('RoadmapStore', () => {
     expect(feedback).not.toHaveBeenCalled();
   });
 
-  describe('subsection creation callbacks', () => {
-    it('reports the created section on success', () => {
+  describe('editBoundaryText (HU-64)', () => {
+    it('sends only the name and the text of the start or end node, then confirms', () => {
       store.open(COURSE_SEED_ID);
-      const created = vi.fn();
-      store.addZone(store.sections()[0].id, 'New zone', () => undefined, { onCreated: created });
-      expect(created).toHaveBeenCalledOnce();
+      const sent = vi
+        .spyOn(port, 'updateBoundaryText')
+        .mockReturnValue(of({ id: 'start', name: 'Arranque', boundary: 'start' } as Activity));
+      const onOk = vi.fn();
+
+      store.editBoundaryText('unit', 'start', { name: 'Arranque', description: 'Hola' }, onOk);
+
+      expect(sent).toHaveBeenCalledWith(COURSE_SEED_ID, 'unit', 'start', {
+        name: 'Arranque',
+        description: 'Hola',
+      });
+      expect(onOk).toHaveBeenCalledOnce();
     });
 
-    it('reports an error so the caller can unlock retry', () => {
+    it('leaves the failure to the screen that shows it inline', () => {
       store.open(COURSE_SEED_ID);
-      const error = new Error('failed');
-      vi.spyOn(port, 'addSection').mockReturnValue(throwError(() => error));
-      const failed = vi.fn();
-      store.addZone(store.sections()[0].id, 'New zone', () => undefined, { onError: failed });
-      expect(failed).toHaveBeenCalledWith(error);
+      vi.spyOn(port, 'updateBoundaryText').mockReturnValue(throwError(() => new Error('refused')));
+      const toast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.editBoundaryText(
+        'unit',
+        'start',
+        { name: 'Arranque', description: '' },
+        vi.fn(),
+        onError,
+        { inlineError: true },
+      );
+
+      expect(onError).toHaveBeenCalledOnce();
+      expect(toast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('restoreBoundaries (HU-64)', () => {
+    it('asks the backend for the missing start and end of the unit, then confirms', () => {
+      store.open(COURSE_SEED_ID);
+      const restore = vi.spyOn(port, 'restoreBoundaries').mockReturnValue(of([]));
+      const onOk = vi.fn();
+
+      store.restoreBoundaries('unit', onOk);
+
+      expect(restore).toHaveBeenCalledWith(COURSE_SEED_ID, 'unit');
+      expect(onOk).toHaveBeenCalledOnce();
     });
   });
 

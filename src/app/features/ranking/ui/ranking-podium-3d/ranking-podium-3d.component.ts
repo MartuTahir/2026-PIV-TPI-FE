@@ -35,7 +35,11 @@ import {
 } from './podium-scene.loader';
 import type { PodiumAvatar } from './podium-scene/podium-avatar';
 import type { PodiumSceneContent } from './podium-scene/scene';
-import type { RankingPodiumListRow, RankingPodiumStageStep } from './ranking-podium-3d.models';
+import type {
+  RankingPodiumCutoff,
+  RankingPodiumListRow,
+  RankingPodiumStageStep,
+} from './ranking-podium-3d.models';
 
 /** The longest the stage waits for its figures before it shows what it has. */
 const STAGE_SETTLE_LIMIT_MS = 15000;
@@ -79,6 +83,7 @@ export class RankingPodium3dComponent {
   readonly steps = input.required<readonly RankingPodiumStageStep[]>();
   /** The places after the podium, for the list beside it. */
   readonly rows = input<readonly RankingPodiumListRow[]>([]);
+  readonly cutoffs = input<readonly RankingPodiumCutoff[]>([]);
   readonly inspectedTier = input<RankingPodiumStageStep['tier'] | null>(null);
   readonly courseName = input<string | null>(null);
   readonly presentationKey = input<string | null>(null);
@@ -171,6 +176,7 @@ export class RankingPodium3dComponent {
     this.i18n.lang();
     return {
       rows: this.rows(),
+      cutoffs: this.cutoffs(),
       courseName: this.courseName(),
       texts: {
         title: this.i18n.t('ranking.page.title'),
@@ -178,8 +184,6 @@ export class RankingPodium3dComponent {
         xp: this.i18n.t('ranking.page.col.xp'),
         score: this.i18n.t('ranking.page.col.score'),
         empty: this.i18n.t('ranking.podium3d.emptyStep'),
-        cutP90: this.i18n.t('ranking.page.cut.p90'),
-        cutP10: this.i18n.t('ranking.page.cut.p10'),
         level: this.i18n.t('ranking.page.col.level'),
         badges: this.i18n.t('ranking.page.col.badges'),
         mandatory: this.i18n.t('ranking.page.col.mandatory'),

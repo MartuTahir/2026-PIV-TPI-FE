@@ -111,4 +111,28 @@ describe('community notification visuals', () => {
     expect(notificationVisual('COMUNIDAD', null)).toEqual({ icon: 'users', tone: 'info' });
     expect(notificationVisual('', '')).toEqual({ icon: 'bell', tone: 'neutral' });
   });
+
+  it('never picks an icon the kit hides in the sober appearance', () => {
+    // trophy, chest, coin, fire, medal and scroll are decorative: the tile would be left empty.
+    const decorative = ['trophy', 'chest', 'coin', 'fire', 'medal', 'scroll'];
+    const categories = [
+      'GRADES',
+      'CHALLENGES',
+      'COURSES',
+      'CHAT',
+      'MARKET',
+      'SUBASTAS',
+      'AUCTIONS',
+      'COMMUNITY',
+      'BIENESTAR',
+      'WELLBEING',
+      'ACCOUNT',
+      'ALERTS',
+      'SYSTEM',
+      'UNKNOWN',
+    ];
+    for (const category of categories) {
+      expect(decorative).not.toContain(notificationVisual(category).icon);
+    }
+  });
 });
