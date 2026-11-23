@@ -39,9 +39,14 @@ generic-nav-tabs {
   overflow-x: auto;
 }
 
-/* Soften the full-width bottom track of sub-section tabs inside Backoffice pages without affecting
-   the primary blue active indicator or the top section-header navigation bar. */
+/* Left-align sub-section tabs inside Backoffice pages and make their full-width bottom track
+   very subtle, without affecting the centered primary section-header bar or active blue indicator. */
 :host ::ng-deep router-outlet ~ * generic-tabs,
 :host ::ng-deep router-outlet ~ * generic-nav-tabs {
-  --border-subtle: color-mix(in srgb, var(--text-secondary) 16%, transparent);
+  --border-subtle: color-mix(in srgb, var(--text-secondary) 6%, transparent);
+}
+
+:host ::ng-deep router-outlet ~ * generic-tabs .tpi-tabs,
+:host ::ng-deep router-outlet ~ * generic-nav-tabs .tpi-tabs {
+  justify-content: flex-start;
 }
