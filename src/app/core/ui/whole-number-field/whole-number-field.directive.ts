@@ -10,8 +10,9 @@ import { Directive, input } from '@angular/core';
  * Put it on a `generic-input`: `<generic-input inputmode="numeric" [appWholeNumber]="300" />`.
  * A `type="number"` field (the one with the − and + stepper) works too, with one difference: the
  * browser hides its caret and selection, so the change cannot be judged before it happens. There
- * the directive lets the browser apply it and, when the result passes the maximum, puts back the
- * value the field had just before that keystroke. A change that comes without a `beforeinput` (the
+ * the directive lets the browser apply it and, when the result is not a whole number within the
+ * maximum (`1.5`, `-1`, `1e2`, a half-typed `1e`, or too big), puts back the value the field had
+ * just before that keystroke. A change that comes without a `beforeinput` (the
  * native stepper, the arrow keys, the wheel) has no such value, so it is limited to the maximum
  * instead. A `null` maximum leaves the field alone.
  */
@@ -52,14 +53,15 @@ export class WholeNumberFieldDirective {
     control.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
-  /** On a number field, undoes a change that left it past the maximum. */
+  /** On a number field, undoes a change that left it without a whole number within the maximum. */
   protected enforce(event: Event): void {
     const control = event.target;
     if (!(control instanceof HTMLInputElement) || control.type !== 'number') return;
     const before = this.before;
     this.before = null;
     const max = this.max();
-    if (max === null || this.fits(control.value)) return;
+    // `badInput` is text the browser cannot read as a number (`1e`); its value is then empty.
+    if (max === null || (!control.validity.badInput && this.fits(control.value))) return;
 
     // Without a value from this keystroke, or with one that was already too big (set by code),
     // the field falls back to the maximum. Either way the input event sent below ends here with a
@@ -68,11 +70,16 @@ export class WholeNumberFieldDirective {
     control.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
-  /** Leading zeros count too: a field of up to 300 takes three characters, never `0000005`. */
+  /**
+   * Only digits fit: no sign, decimal mark or exponent. Leading zeros count too: a field of up to
+   * 300 takes three characters, never `0000005`.
+   */
   private fits(value: string): boolean {
     const max = this.max();
     return (
-      value === '' || max === null || (Number(value) <= max && value.length <= String(max).length)
+      value === '' ||
+      max === null ||
+      (/^\d+$/.test(value) && Number(value) <= max && value.length <= String(max).length)
     );
   }
 }

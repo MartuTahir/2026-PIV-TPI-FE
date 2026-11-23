@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { GenericInput } from '@2026-p4-fe/ui';
 
@@ -189,6 +189,26 @@ describe('WholeNumberFieldDirective', () => {
 
       expect(field.value).toBe('300');
       expect(numberFixture.componentInstance.value()).toBe('300');
+    });
+
+    it('puts back the previous value on decimals, signs and exponents', () => {
+      for (const typed of ['1.5', '-1', '1e2']) {
+        createNumber('5');
+        type(typed);
+
+        expect(field.value).toBe('5');
+        expect(numberFixture.componentInstance.value()).toBe('5');
+      }
+    });
+
+    it('puts back the previous value when the browser cannot read the text as a number', () => {
+      createNumber('1');
+      vi.spyOn(field, 'validity', 'get').mockReturnValueOnce({ badInput: true } as ValidityState);
+      type('');
+      vi.restoreAllMocks();
+
+      expect(field.value).toBe('1');
+      expect(numberFixture.componentInstance.value()).toBe('1');
     });
 
     it('leaves the field alone without a maximum', () => {
