@@ -31371,6 +31371,8 @@
     "replaceResourceConfirmBody": "You are about to replace {{ name }}. When you publish the new one, the current one is removed from the course and cannot be recovered.",
     "replaceResourceConfirmLabel": "Choose replacement",
     "uploadedResourceStatus": "File published",
+    "pendingResourceStatus": "Published when the node is saved",
+    "publishOnSaveError": "We could not publish the resource, so the node was not saved. Check the connection and save again.",
     "resourcePublishedTitle": "Resource published successfully",
     "resourcePublishedBody": "The resource is linked to this reading. You can remove it and upload another before saving.",
     "removePublishedResourceAria": "Remove published resource {{ name }}",
