@@ -111,6 +111,18 @@ describe('SubsectionCreatePageComponent', () => {
     }
   });
 
+  it('shows the form, not the skeletons, for a course that has no roadmap yet', () => {
+    store.roadmapStatus.set('missing');
+    try {
+      mount();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-form-skeleton')).toBeNull();
+    } finally {
+      store.roadmapStatus.set('ready');
+    }
+  });
+
   it('opens the course on its own store and names the section it goes into', () => {
     mount();
 

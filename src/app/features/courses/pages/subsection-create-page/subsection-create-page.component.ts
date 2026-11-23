@@ -186,7 +186,8 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   );
   readonly loading = computed(
     () =>
-      (this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error') ||
+      // 'missing' (a new course: 404, expected) is settled too; the first section creates the roadmap.
+      !['ready', 'error', 'missing'].includes(this.store.roadmapStatus()) ||
       (!this.roadmapOnly() && this.parentResource.isLoading()),
   );
   readonly parentMissing = computed(
