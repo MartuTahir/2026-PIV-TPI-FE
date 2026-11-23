@@ -465,8 +465,8 @@ type ChallengeSource = 'new' | 'existing' | 'replacement';
 const NODE_NAME_MIN_LENGTH = 2;
 /** Retries a course challenge offers at most; the engine's PAR-13 can lower it. */
 const MAX_RETRY_CHOICE = 3;
-/** Most time per attempt a course challenge allows: 24 h (the engine accepts more). */
-const TIME_LIMIT_MAX = 24 * 60;
+/** Most time per attempt a challenge allows: 7 days, the engine maximum (`SettingsValidation`). */
+const TIME_LIMIT_MAX = 7 * 24 * 60;
 /**
  * What a failed attempt does to the student's lives. «None» saves the LLM policy (the historic name
  * of the profile that takes no life) and «recovery» saves RECOVERY. How many lives a node takes or
@@ -1765,11 +1765,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   };
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
+  /** The rules step holds the typed time: one it cannot save must not be left behind. */
   private readonly rulesStep = viewChild(ChallengeRulesStepComponent);
   readonly rulesStepValid = computed(
     () =>
       this.form.rulesValid() &&
       !this.rulesCard()?.hasErrors() &&
+      !this.rulesStep()?.timeError() &&
       (!this.ownsChallenge() || !this.itemsMissing()) &&
       !this.examTimeMissing(),
   );
@@ -4956,6 +4958,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return this.i18n.t('challengeNodeCreate.rulesStep.missing.threshold');
     }
     if (this.itemsMissing()) return this.i18n.t('challengeNodeCreate.rulesStep.missing.items');
+    if (this.rulesStep()?.timeError()) {
+      return this.i18n.t('challengeNodeCreate.rulesStep.missing.time');
+    }
     if (this.examTimeMissing())
       return this.i18n.t('challengeNodeCreate.rulesStep.missing.examTime');
     return this.i18n.t('challengeNodeCreate.rulesStep.missing.other');
@@ -6697,7 +6702,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       );
       return;
     }
-    if (this.step() === 'rules' && this.examTimeMissing()) {
+    if (this.step() === 'rules' && (this.examTimeMissing() || this.rulesStep()?.timeError())) {
       this.rulesStep()?.openAttempts();
     }
     afterNextRender(

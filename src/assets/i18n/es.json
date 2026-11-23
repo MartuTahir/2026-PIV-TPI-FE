@@ -46457,7 +46457,23 @@
         "minutes": "{{ minutes }} minutos",
         "hour": "1 hora",
         "hours": "{{ hours }} horas",
-        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min",
+        "day": "1 día",
+        "days": "{{ days }} días",
+        "unitLabel": "Unidad",
+        "units": {
+          "MINUTES": "Minutos",
+          "HOURS": "Horas",
+          "DAYS": "Días"
+        },
+        "unitsOne": {
+          "MINUTES": "Minuto",
+          "HOURS": "Hora",
+          "DAYS": "Día"
+        },
+        "hint": "Vacío: sin límite.",
+        "invalid": "Escribí un número entero mayor a 0.",
+        "max": "El máximo es {{ time }}."
       },
       "timeActionHint": "Solo cuenta si ponés un tiempo.",
       "summary": {
@@ -46471,6 +46487,7 @@
       "missing": {
         "threshold": "Revisá la nota para aprobar.",
         "items": "Elegí al menos un ítem permitido.",
+        "time": "Revisá el tiempo por intento.",
         "examTime": "Definí el tiempo por intento en Intentos y tiempo.",
         "other": "Revisá las reglas."
       }

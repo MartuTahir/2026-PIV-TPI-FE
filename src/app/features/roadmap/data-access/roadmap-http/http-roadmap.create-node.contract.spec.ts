@@ -145,6 +145,41 @@ describe('HttpRoadmapAdapter wire contract (create a node with its availability)
     });
   });
 
+  describe('a content node created with its material', () => {
+    const CONTENT_NODE: NewActivity = {
+      name: 'Lectura',
+      type: 'theory',
+      isMandatory: false,
+      contentId: 'mat-1',
+      available: true,
+    };
+    const WIRE_CONTENT = { ...WIRE_CREATED, id: 'n-9', type: 'CONTENT' };
+
+    it('creates it not startable, links the material, then enables it, in that order', () => {
+      let created: Activity | undefined;
+      adapter.addActivity('c-1', 's-1', CONTENT_NODE, 4).subscribe(node => (created = node));
+      http
+        .expectOne({ method: 'GET', url: `${API_ROADMAP}/courses/c-1` })
+        .flush(envelope(WIRE_ROADMAP));
+      const post = http.expectOne({ method: 'POST', url: `${API_ROADMAP}/sections/s-1/nodes` });
+      expect(sentJson(post)).toMatchObject({ available: false });
+      post.flush(envelope({ ...WIRE_CONTENT, available: false }));
+
+      const content = http.expectOne({ method: 'PATCH', url: `${API_ROADMAP}/nodes/n-9/content` });
+      expect(sentJson(content)).toEqual({ content_id: 'mat-1' });
+      content.flush(envelope({ ...WIRE_CONTENT, available: false }));
+
+      const availability = http.expectOne({
+        method: 'PATCH',
+        url: `${API_ROADMAP}/nodes/n-9/availability`,
+      });
+      expect(sentJson(availability)).toEqual({ available: true });
+      availability.flush(envelope({ ...WIRE_CONTENT, available: true }));
+
+      expect(created).toMatchObject({ id: 'n-9', available: true, sectionId: 's-1' });
+    });
+  });
+
   it('sends source course and source node when cloning a challenge', () => {
     let created: Activity | undefined;
     adapter
