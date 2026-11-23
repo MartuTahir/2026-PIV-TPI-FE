@@ -55,10 +55,10 @@ describe('RetestBatchesComponent', () => {
     });
   });
 
-  function render(batches: readonly RetestBatch[], currentBatchId: string | null): HTMLElement {
+  function render(batches: readonly RetestBatch[], current: RetestBatch | null): HTMLElement {
     fixture = TestBed.createComponent(RetestBatchesComponent);
     fixture.componentRef.setInput('batches', batches);
-    fixture.componentRef.setInput('currentBatchId', currentBatchId);
+    fixture.componentRef.setInput('currentBatch', current);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -69,11 +69,11 @@ describe('RetestBatchesComponent', () => {
         batch({ batchId: 'batch-2', requestedAt: '2026-10-31T12:00:00Z' }),
         batch({ batchId: 'batch-1', confirmedAt: '2026-10-30T13:00:00Z' }),
       ],
-      'batch-2',
+      batch({ batchId: 'batch-2', requestedAt: '2026-10-31T12:00:00Z' }),
     );
     const text = element.textContent ?? '';
 
-    expect(text).toContain('Abierto');
+    expect(text).toContain('Listo para confirmar');
     expect(text).toContain('Confirmado');
     expect(text).toContain('30/10/2026 09:00');
     expect(text).toContain('Fixed case 3');
@@ -94,5 +94,34 @@ describe('RetestBatchesComponent', () => {
     button?.click();
 
     expect(opened).toEqual(['batch-1']);
+  });
+
+  it('tells how far the batch being seen got while it runs', () => {
+    const running = batch({
+      batchId: 'batch-2',
+      summary: {
+        total: 10,
+        waiting: 2,
+        running: 5,
+        ready: 3,
+        rising: 1,
+        falling: 1,
+        unchanged: 1,
+        noLongerCompiling: 0,
+        failed: 0,
+        skipped: 0,
+        firstGraded: 0,
+        awaitingAi: 0,
+        aiCalls: 0,
+        finished: false,
+      },
+    });
+    const text = render(
+      [batch({ batchId: 'batch-2' }), batch({ batchId: 'batch-1' })],
+      running,
+    ).textContent;
+
+    expect(text).toContain('En curso (3/10)');
+    expect(text).toContain('Abierto');
   });
 });

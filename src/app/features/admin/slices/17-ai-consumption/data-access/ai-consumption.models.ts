@@ -362,8 +362,8 @@ export interface UsersQuery {
   size: number;
 }
 
-/** Query of every row of a role: the screen asks for all the pages and sorts and pages them. */
-export type AllUsersQuery = Omit<UsersQuery, 'page' | 'size'>;
+/** Query for the course breakdown of a single professor. */
+export type AllUsersQuery = Omit<UsersQuery, 'page' | 'size'> & { userId?: string };
 
 /** Highest page size the users endpoint accepts. */
 export const USERS_MAX_PAGE_SIZE = 100;
@@ -389,7 +389,7 @@ export interface CoursePool {
 
 /**
  * Pagination of the users screen, as llm-service answers it (`total_items`, not `total_elements`).
- * The screen only reads `totalPages`, to ask for the rest of the pages; it counts the rows itself.
+ * The total counts the rows in the backend after applying the filters.
  */
 export interface UsersPage {
   number: number;

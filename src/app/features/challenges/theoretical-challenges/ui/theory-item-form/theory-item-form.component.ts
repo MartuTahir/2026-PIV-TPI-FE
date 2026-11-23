@@ -13,6 +13,13 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import {
+  CALCULATED_MAX_VARIABLE_BOUND,
+  FormulaVariable,
+  isValidCalculatedVariableName,
+  parseCalculatedFormula,
+  validateCalculatedFormula,
+} from './calculated-formula.util';
 import { draftIdsFor, newDraftId } from './draft-ids';
 import { MAX_CRITERION_DESCRIPTION, RubricRef } from '../../data-access/open-answer-rubric.models';
 import {
@@ -143,11 +150,70 @@ const CALCULATED_TYPES: readonly TheoryItemType[] = [
 /** A variable name the formula can read: a letter or underscore, then letters, digits or underscores. */
 const VARIABLE_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
-/** An identifier of a formula, as the service reads them. */
-const FORMULA_IDENTIFIER = /\b[a-zA-Z_][a-zA-Z0-9_]*\b/g;
-
 /** A `{name}` marker of a statement, where the value of a variable goes. */
 const STATEMENT_MARKER = /\{([^{}]*)\}/g;
+
+/**
+ * Normalizes a list entry for duplicate detection in matching and ordering questions:
+ * trims edges, collapses internal whitespace runs, and lowercases.
+ * @param value raw text typed by the author
+ * @returns normalized string for comparison
+ */
+const normalizeListValue = (value: string): string =>
+  value.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/**
+ * Whether a list contains two or more non-empty entries that collide after trimming,
+ * collapsing internal whitespace, and ignoring case.
+ * @param values entries to compare
+ * @returns true when a duplicate is present
+ */
+export const hasNormalizedDuplicates = (values: readonly string[]): boolean => {
+  const seen = new Set<string>();
+  for (const value of values) {
+    const normalized = normalizeListValue(value);
+    if (normalized === '') continue;
+    if (seen.has(normalized)) return true;
+    seen.add(normalized);
+  }
+  return false;
+};
+
+/**
+ * Normalizes a short-answer entry using the backend grading rules: trims edges, lowercases,
+ * and strips diacritical marks via NFD decomposition without collapsing internal whitespace.
+ * By default `ñ` folds to `n`, unless `preserveEnye` is true.
+ * @param value        raw answer text
+ * @param preserveEnye whether `ñ` stays distinct from `n`
+ * @returns normalized answer string
+ */
+const normalizeShortAnswer = (value: string, preserveEnye = false): string => {
+  const base = value.trim().toLowerCase().normalize('NFD');
+  return preserveEnye
+    ? base.replace(/(n)\u0303|\p{M}/gu, (_, enye: string | undefined) => (enye ? '\u00f1' : ''))
+    : base.replace(/\p{M}/gu, '');
+};
+
+/**
+ * Whether an accepted-answers list contains duplicates under short-answer grading rules.
+ * @param values       accepted answers as typed
+ * @param preserveEnye whether the saved criterion sets `preserve_enye: true`
+ * @returns true when two non-empty answers normalize to the same string
+ */
+export const hasShortAnswerDuplicates = (
+  values: readonly string[],
+  preserveEnye = false,
+): boolean => {
+  const seen = new Set<string>();
+  for (const value of values) {
+    if (value.trim() === '') continue;
+    const normalized = normalizeShortAnswer(value, preserveEnye);
+    if (normalized === '') continue;
+    if (seen.has(normalized)) return true;
+    seen.add(normalized);
+  }
+  return false;
+};
 
 /**
  * One variable of a calculated question as the form holds it. The numbers
@@ -228,6 +294,11 @@ const calculatedVariableProblems = (
     found.push(i18n.t('theoryForm.problem.varBoundsNumbers', { n }));
   } else if (min >= max) {
     found.push(i18n.t('theoryForm.problem.varMinMax', { n }));
+  } else if (
+    Math.abs(min) > CALCULATED_MAX_VARIABLE_BOUND ||
+    Math.abs(max) > CALCULATED_MAX_VARIABLE_BOUND
+  ) {
+    found.push(i18n.t('theoryForm.problem.varBoundsLimit', { n }));
   } else if (variable.type === 'INTEGER' && !(Number.isInteger(min) && Number.isInteger(max))) {
     found.push(i18n.t('theoryForm.problem.varIntegerBounds', { n }));
   } else if (
@@ -267,6 +338,8 @@ export interface ClozeBlankDraft {
   optionIds: string[];
   /** Client-only ids of `answers`, same order and length. */
   answerIds: string[];
+  /** Set when an edited short-answer blank carries `preserve_enye: true` on the backend. */
+  preserveEnye?: boolean;
 }
 
 /**
@@ -337,12 +410,20 @@ const clozeDraftFrom = (
     case 'TRUE_FALSE':
       draft.correctValue = keyBlank.criterion?.correctValue ?? true;
       break;
-    case 'SHORT_ANSWER':
+    case 'SHORT_ANSWER': {
       if (keyBlank.criterion?.answers?.length) {
         draft.answers = [...keyBlank.criterion.answers];
         draft.answerIds = draftIdsFor(draft.answers);
       }
+      const rawCriterion = keyBlank.criterion as {
+        preserve_enye?: boolean;
+        preserveEnye?: boolean;
+      };
+      if (rawCriterion?.preserve_enye === true || rawCriterion?.preserveEnye === true) {
+        draft.preserveEnye = true;
+      }
       break;
+    }
     case 'NUMERIC':
       draft.expectedValue = String(keyBlank.criterion?.expectedValue ?? 0);
       draft.tolerance = String(keyBlank.criterion?.tolerance ?? 0);
@@ -424,6 +505,14 @@ const clozeBlankProblems = (i18n: I18nPort, blank: ClozeBlankDraft, n: number): 
     case 'SHORT_ANSWER':
       if (blank.answers.every(answer => answer.trim() === '')) {
         found.push(i18n.t('theoryForm.problem.blankNeedsAnswer', { n }));
+      }
+      if (hasShortAnswerDuplicates(blank.answers, blank.preserveEnye)) {
+        found.push(
+          i18n.t('theoryForm.problem.blankPrefix', {
+            n,
+            message: i18n.t('theoryForm.problem.saDuplicateAnswers'),
+          }),
+        );
       }
       break;
     case 'NUMERIC': {
@@ -1304,43 +1393,84 @@ export class TheoryItemFormComponent {
   readonly calcDistractorRange = { min: CALCULATED_DISTRACTOR_MIN, max: CALCULATED_DISTRACTOR_MAX };
 
   /**
-   * What is still missing or wrong in a calculated question: its variables,
-   * the formula against them, the `{name}` markers of the statement, and the
-   * tolerance or the distractors. The service checks the rest, such as a
-   * formula that divides by zero or a simple one that is not linear.
+   * What is still missing or wrong in a calculated question: its variables and their ranges,
+   * the formula syntax, braced-variable misuse, finite domain evaluation, linearity on simple
+   * calculated items, the `{name}` markers of the statement, and the tolerance or distractors.
    */
   readonly calculatedProblems = computed((): string[] => {
     const i18n = this.i18n;
     i18n.lang();
-    const found: string[] = [];
+    const varProblems: string[] = [];
     const rows = this.calcVariables();
     const names = rows.map(row => row.name.trim());
     if (this.isCalculatedSimple() && rows.length !== 1) {
-      found.push(i18n.t('theoryForm.problem.calcSimpleOneVar'));
+      varProblems.push(i18n.t('theoryForm.problem.calcSimpleOneVar'));
     } else if (rows.length === 0) {
-      found.push(i18n.t('theoryForm.problem.calcNeedVariable'));
+      varProblems.push(i18n.t('theoryForm.problem.calcNeedVariable'));
     }
     if (rows.length > CALCULATED_MAX_VARIABLES) {
-      found.push(i18n.t('theoryForm.problem.calcMaxVars', { max: CALCULATED_MAX_VARIABLES }));
+      varProblems.push(i18n.t('theoryForm.problem.calcMaxVars', { max: CALCULATED_MAX_VARIABLES }));
     }
-    rows.forEach((row, i) => found.push(...calculatedVariableProblems(i18n, row, i + 1, names)));
+    rows.forEach((row, i) =>
+      varProblems.push(...calculatedVariableProblems(i18n, row, i + 1, names)),
+    );
 
-    const declared = names.filter(name => VARIABLE_NAME.test(name));
+    const found: string[] = [...varProblems];
+    const declared = names.filter(name => isValidCalculatedVariableName(name));
     const formula = this.calcFormula().trim();
-    if (formula === '') {
-      found.push(i18n.t('theoryForm.problem.calcNoFormula'));
-    } else {
-      if (formula.length > CALCULATED_MAX_FORMULA_LENGTH) {
+    const formulaVariables: FormulaVariable[] = rows.map(row => ({
+      name: row.name.trim(),
+      min: parseNumber(row.min) ?? Number.NaN,
+      max: parseNumber(row.max) ?? Number.NaN,
+      type: row.type,
+    }));
+    const formulaError = validateCalculatedFormula(
+      formula,
+      formulaVariables,
+      this.isCalculatedSimple(),
+    );
+
+    switch (formulaError) {
+      case 'empty':
+        found.push(i18n.t('theoryForm.problem.calcNoFormula'));
+        break;
+      case 'tooLong':
         found.push(
           i18n.t('theoryForm.problem.calcFormulaLong', { max: CALCULATED_MAX_FORMULA_LENGTH }),
         );
-      }
-      const used: string[] = formula.match(FORMULA_IDENTIFIER) ?? [];
-      [...new Set(used)]
-        .filter(id => !declared.includes(id) && !CALCULATED_RESERVED_NAMES.includes(id))
+        break;
+      case 'braces':
+        found.push(i18n.t('theoryForm.problem.calcFormulaBraces'));
+        break;
+      case 'syntax':
+        found.push(i18n.t('theoryForm.problem.calcFormulaSyntax'));
+        break;
+      case 'invalidVariables':
+        if (varProblems.length === 0) {
+          found.push(i18n.t('theoryForm.problem.calcVariablesInvalid'));
+        }
+        break;
+      case 'notFinite':
+        found.push(i18n.t('theoryForm.problem.calcFormulaNotFinite'));
+        break;
+      case 'notLinear':
+        found.push(i18n.t('theoryForm.problem.calcFormulaNotLinear'));
+        break;
+      case 'undeclaredVariable':
+      case 'unusedVariable':
+      case null:
+        break;
+    }
+
+    const parsed = parseCalculatedFormula(formula);
+    if (parsed.ok) {
+      const declaredSet = new Set(declared);
+      const usedSet = new Set(parsed.usedVariables);
+      [...usedSet]
+        .filter(id => !declaredSet.has(id))
         .forEach(id => found.push(i18n.t('theoryForm.problem.calcFormulaUnknown', { name: id })));
-      [...new Set(declared)]
-        .filter(name => !used.includes(name))
+      [...declaredSet]
+        .filter(name => !usedSet.has(name))
         .forEach(name => found.push(i18n.t('theoryForm.problem.calcVarUnused', { name })));
     }
 
@@ -1379,6 +1509,13 @@ export class TheoryItemFormComponent {
   readonly saAnswers = linkedSignal(() => this.seed().saAnswers);
   /** Client-only row ids of `saAnswers`, same order; they track the rows and are never sent. */
   readonly saAnswerIds = linkedSignal(() => draftIdsFor(this.seed().saAnswers));
+  /** Whether the saved short-answer criterion enables `preserve_enye` on the backend. */
+  private readonly saPreserveEnye = computed((): boolean => {
+    if (this.type() !== 'SHORT_ANSWER') return false;
+    const criterion = this.item()?.criterion as
+      { preserve_enye?: boolean; preserveEnye?: boolean } | null | undefined;
+    return criterion?.preserve_enye === true || criterion?.preserveEnye === true;
+  });
 
   // 7. NUMERIC
   readonly numExpectedValue = linkedSignal(() => this.seed().numExpectedValue);
@@ -1473,18 +1610,27 @@ export class TheoryItemFormComponent {
             'definition',
           ),
         );
+        if (hasNormalizedDuplicates(this.matchingLeft())) {
+          found.push(i18n.t('theoryForm.problem.matchingDuplicateLeft'));
+        }
         break;
       case 'ORDERING':
         if (this.orderingItems().length < 2) {
           found.push(i18n.t('theoryForm.problem.needTwoItems'));
         }
         found.push(...blankMessages(i18n, this.orderingItems(), 'item'));
+        if (hasNormalizedDuplicates(this.orderingItems())) {
+          found.push(i18n.t('theoryForm.problem.orderingDuplicateItems'));
+        }
         break;
       case 'SHORT_ANSWER':
         if (this.saAnswers().length === 0 || this.saAnswers().every(a => a.trim() === '')) {
           found.push(i18n.t('theoryForm.problem.saNeedAnswer'));
         } else {
           found.push(...blankMessages(i18n, this.saAnswers(), 'answer'));
+        }
+        if (hasShortAnswerDuplicates(this.saAnswers(), this.saPreserveEnye())) {
+          found.push(i18n.t('theoryForm.problem.saDuplicateAnswers'));
         }
         break;
       case 'NUMERIC': {
@@ -1986,8 +2132,9 @@ export class TheoryItemFormComponent {
    */
   getClozeBlankError(index: number): string {
     const marker = `blanks[${index}].`;
-    const field = Object.keys(this.fieldErrors()).find(key => key.includes(marker));
-    return field ? (this.fieldErrors()[field] ?? '') : '';
+    const errors = this.activeFieldErrors();
+    const field = Object.keys(errors).find(key => key.includes(marker));
+    return field ? (errors[field] ?? '') : '';
   }
 
   // --- Handlers for CALCULATED (HU38) ---
@@ -2027,8 +2174,9 @@ export class TheoryItemFormComponent {
    */
   getCalcVariableError(index: number): string {
     const marker = `variables[${index}]`;
-    const field = Object.keys(this.fieldErrors()).find(key => key.includes(marker));
-    return field ? (this.fieldErrors()[field] ?? '') : '';
+    const errors = this.activeFieldErrors();
+    const field = Object.keys(errors).find(key => key.includes(marker));
+    return field ? (errors[field] ?? '') : '';
   }
 
   // --- Handlers for SHORT_ANSWER ---
@@ -2108,14 +2256,247 @@ export class TheoryItemFormComponent {
     );
   }
 
-  // --- Error helper for #3022 ---
+  // --- Error helper for #3022 (hides a field's server error as soon as that field changes) ---
+
+  /**
+   * Snapshot of each errored field captured when `fieldErrors` arrives (`untracked` so field edits
+   * never re-capture the baseline until a new `fieldErrors` object arrives).
+   */
+  private readonly errorSnapshots = linkedSignal<FieldErrors, Record<string, string>>({
+    source: this.fieldErrors,
+    computation: errors =>
+      untracked(() => {
+        const snapshots: Record<string, string> = {};
+        for (const key of Object.keys(errors)) {
+          const snapshot = this.fieldSnapshot(key);
+          if (snapshot !== null) {
+            snapshots[key] = snapshot;
+          }
+        }
+        return snapshots;
+      }),
+  });
+
+  /** Server field errors still matching the value they were reported against. */
+  readonly activeFieldErrors = computed((): FieldErrors => {
+    const errors = this.fieldErrors();
+    const snapshots = this.errorSnapshots();
+    const active: FieldErrors = {};
+    for (const [key, message] of Object.entries(errors)) {
+      const snapshot = snapshots[key];
+      if (snapshot === undefined || this.fieldSnapshot(key) === snapshot) {
+        active[key] = message;
+      }
+    }
+    return active;
+  });
+
   getFieldError(fieldKey: string): string {
-    return this.fieldErrors()[fieldKey] ?? '';
+    return this.activeFieldErrors()[fieldKey] ?? '';
   }
 
   /**
-   * Checks what the backend cannot tell before sending: how a multiple-choice
-   * question is graded (HU69, HU70).
+   * Fingerprint of the form state backing a server `fieldErrors` key, or `null` for unrecognized
+   * keys (which remain visible until the next submission).
+   * @param fieldKey backend field path (e.g. `criterion.formula`, `payload.variables[0].name`)
+   * @returns serialized snapshot prefixed by question type, or `null`
+   */
+  private fieldSnapshot(fieldKey: string): string | null {
+    const type = this.type();
+    const raw = this.rawFieldSnapshot(fieldKey, type);
+    return raw === null ? null : `${type}:${raw}`;
+  }
+
+  private rawFieldSnapshot(fieldKey: string, type: TheoryItemType): string | null {
+    const varMatch = /variables\[(\d+)\]/.exec(fieldKey);
+    if (varMatch) {
+      return JSON.stringify(this.calcVariables()[Number(varMatch[1])] ?? null);
+    }
+    const blankMatch = /blanks\[(\d+)\]/.exec(fieldKey);
+    if (blankMatch) {
+      return JSON.stringify(this.clozeBlanks()[Number(blankMatch[1])] ?? null);
+    }
+    const criteriaMatch = /^criterion\.(criteria|penalties)\[(\d+)\](?:\.(\w+))?$/.exec(fieldKey);
+    if (criteriaMatch) {
+      const rows = criteriaMatch[1] === 'criteria' ? this.openCriteria() : this.openPenalties();
+      return this.weightedRowSnapshot(rows, Number(criteriaMatch[2]), criteriaMatch[3]);
+    }
+
+    switch (fieldKey) {
+      case 'statement':
+        return JSON.stringify([
+          this.statement(),
+          this.hasCode(),
+          this.codeLanguage(),
+          this.codeSource(),
+        ]);
+      case 'type':
+        return type;
+      case 'payload':
+        return JSON.stringify(this.payloadSnapshot(type));
+      case 'criterion':
+        return JSON.stringify(this.criterionSnapshot(type));
+      case 'payload.options':
+        return JSON.stringify(this.mcOptions());
+      case 'criterion.scoring.mode':
+        return this.mcMode();
+      case 'criterion.scoring.floor':
+        return String(this.penalty());
+      case 'criterion.weights':
+        return JSON.stringify(this.mcWeights());
+      case 'criterion.correct_indexes':
+        return JSON.stringify(this.mcCorrectSet());
+      case 'criterion.correct_index':
+        return String(this.mcCorrectIndex());
+      case 'criterion.correct_value':
+        return String(this.tfCorrectValue());
+      case 'payload.left':
+        return JSON.stringify(this.matchingLeft());
+      case 'payload.right':
+        return JSON.stringify(this.matchingRight());
+      case 'criterion.pairs':
+        return JSON.stringify([this.matchingLeft(), this.matchingRight()]);
+      case 'payload.items':
+      case 'criterion.order':
+        return JSON.stringify(this.orderingItems());
+      case 'criterion.answers':
+        return JSON.stringify(this.saAnswers());
+      case 'criterion.expected_value':
+        return this.numExpectedValue();
+      case 'criterion.tolerance':
+        return type === 'NUMERIC' ? this.numTolerance() : this.calcTolerance();
+      case 'payload.text':
+        return type === 'MISSING_WORD' ? this.mwText() : this.clozeText();
+      case 'payload.gaps':
+      case 'criterion.gaps':
+        return JSON.stringify(this.mwGaps());
+      case 'payload.instructions':
+        return this.openInstructions();
+      case 'criterion.rubric':
+        return this.openRubric();
+      case 'criterion.rubric_ref':
+        return JSON.stringify(this.openRubricRef());
+      case 'criterion.grading_instructions':
+        return this.openGradingInstructions();
+      case 'criterion.criteria':
+        return JSON.stringify(this.openCriteria());
+      case 'criterion.penalties':
+        return JSON.stringify(this.openPenalties());
+      case 'criterion.saved_penalty_set_ref':
+        return JSON.stringify(this.openSavedPenaltySetRef());
+      case 'payload.blanks':
+      case 'criterion.blanks':
+        return JSON.stringify(this.clozeBlanks());
+      case 'criterion.total_points':
+        return JSON.stringify(this.clozeBlanks().map(blank => blank.points));
+      case 'payload.variables':
+        return JSON.stringify(this.calcVariables());
+      case 'criterion.formula':
+        return this.calcFormula();
+      case 'criterion.distractor_count':
+        return this.calcDistractors();
+      default:
+        return null;
+    }
+  }
+
+  private weightedRowSnapshot(
+    rows: readonly (OpenAnswerGradingCriterion | OpenAnswerPenalty)[],
+    index: number,
+    prop: string | undefined,
+  ): string {
+    const row = rows[index];
+    if (!row) return 'null';
+    switch (prop) {
+      case 'name':
+      case 'key':
+      case 'saved_criterion_ref':
+      case 'saved_penalty_ref':
+        return JSON.stringify([
+          row.name,
+          row.key,
+          'savedCriterionRef' in row ? (row.savedCriterionRef ?? null) : null,
+          'savedPenaltyRef' in row ? (row.savedPenaltyRef ?? null) : null,
+        ]);
+      case 'weight':
+        return String(row.weight);
+      case 'description':
+        return row.description;
+      default:
+        return JSON.stringify(row);
+    }
+  }
+
+  private payloadSnapshot(type: TheoryItemType): unknown {
+    switch (type) {
+      case 'MULTIPLE_CHOICE':
+        return [this.mcOptions(), this.mcMode()];
+      case 'MATCHING':
+        return [this.matchingLeft(), this.matchingRight()];
+      case 'ORDERING':
+        return this.orderingItems();
+      case 'MISSING_WORD':
+        return [this.mwText(), this.mwGaps()];
+      case 'OPEN_ANSWER':
+        return this.openInstructions();
+      case 'CLOZE':
+        return [this.clozeText(), this.clozeBlanks()];
+      case 'CALCULATED':
+      case 'CALCULATED_SIMPLE':
+      case 'CALCULATED_MULTIPLE_CHOICE':
+        return this.calcVariables();
+      default:
+        return null;
+    }
+  }
+
+  private criterionSnapshot(type: TheoryItemType): unknown {
+    switch (type) {
+      case 'MULTIPLE_CHOICE':
+        return [
+          this.mcMode(),
+          this.mcCorrectIndex(),
+          this.mcCorrectSet(),
+          this.mcWeights(),
+          this.penalty(),
+        ];
+      case 'TRUE_FALSE':
+        return [this.tfCorrectValue(), this.penalty()];
+      case 'MATCHING':
+        return [this.matchingLeft(), this.matchingRight()];
+      case 'ORDERING':
+        return this.orderingItems();
+      case 'SHORT_ANSWER':
+        return this.saAnswers();
+      case 'NUMERIC':
+        return [this.numExpectedValue(), this.numTolerance()];
+      case 'MISSING_WORD':
+        return this.mwGaps();
+      case 'OPEN_ANSWER':
+        return [
+          this.openRubric(),
+          this.openGradingInstructions(),
+          this.openRubricRef(),
+          this.openCriteria(),
+          this.openSavedRubricRef(),
+          this.openPenalties(),
+          this.openSavedPenaltySetRef(),
+          this.aiCorrection(),
+        ];
+      case 'CLOZE':
+        return this.clozeBlanks();
+      case 'CALCULATED':
+      case 'CALCULATED_SIMPLE':
+        return [this.calcFormula(), this.calcTolerance(), this.calcVariables()];
+      case 'CALCULATED_MULTIPLE_CHOICE':
+        return [this.calcFormula(), this.calcDistractors(), this.calcVariables()];
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Checks what the backend cannot tell before sending or would reject with 400 (HU69, HU70, R2-3).
    * @returns the message to show, or null when the question can be sent
    */
   validationError(): string | null {
@@ -2126,6 +2507,18 @@ export class TheoryItemFormComponent {
           return this.i18n.t('theoryForm.problem.optionsEmpty');
         }
         return this.scoringProblems().join(' ') || null;
+      case 'MATCHING':
+        return hasNormalizedDuplicates(this.matchingLeft())
+          ? this.i18n.t('theoryForm.problem.matchingDuplicateLeft')
+          : null;
+      case 'ORDERING':
+        return hasNormalizedDuplicates(this.orderingItems())
+          ? this.i18n.t('theoryForm.problem.orderingDuplicateItems')
+          : null;
+      case 'SHORT_ANSWER':
+        return hasShortAnswerDuplicates(this.saAnswers(), this.saPreserveEnye())
+          ? this.i18n.t('theoryForm.problem.saDuplicateAnswers')
+          : null;
       case 'MISSING_WORD':
         return this.mwGaps().some(gap => gap.options.some(option => option.trim() === ''))
           ? this.i18n.t('theoryForm.problem.mwOptionsEmpty')

@@ -15,11 +15,13 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { RouterLink, UrlTree } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
@@ -101,6 +103,7 @@ let nextId = 0;
   imports: [
     GenericBadge,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
@@ -116,6 +119,7 @@ let nextId = 0;
     SqlReferenceComponent,
     SqlResultTableComponent,
     SqlVerdictPanelComponent,
+    RouterLink,
     TPipe,
   ],
   host: {
@@ -130,6 +134,8 @@ let nextId = 0;
 export class SqlAttemptComponent {
   /** Attempt id from the route. */
   readonly attemptId = input<string>();
+  /** The summary of the graded attempt (the practical review); null hides the link. */
+  readonly summaryLink = input<UrlTree | null>(null);
 
   private readonly sqlApi = inject(SqlAttemptService);
   private readonly inlineApi = inject(InlineAttemptService);

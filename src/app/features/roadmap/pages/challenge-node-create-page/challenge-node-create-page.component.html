@@ -584,6 +584,7 @@
                     <div class="cn-course-row">
                       <!-- No dates switch: an empty end is sent as no bound, as before. -->
                       <generic-date-time-field
+                        #opensField
                         [label]="'challengeNodeCreate.courseStep.opens' | t"
                         [dateLabel]="'entityEditor.date' | t"
                         [hint]="'challengeNodeCreate.courseStep.opensHint' | t"
@@ -595,6 +596,7 @@
                         (valueChange)="setWindowDate('from', $event)"
                       />
                       <generic-date-time-field
+                        #closesField
                         [label]="'challengeNodeCreate.courseStep.closes' | t"
                         [dateLabel]="'entityEditor.date' | t"
                         [hint]="'challengeNodeCreate.courseStep.closesHint' | t"
@@ -754,21 +756,25 @@
                       />
                       <div class="cn-pair" [class.is-off]="!hasWindow()">
                         <generic-date-time-field
+                          #editOpensField
                           [label]="'entityEditor.availableFrom' | t"
                           [dateLabel]="'entityEditor.date' | t"
                           [min]="openedAt()"
                           [max]="availableUntil()"
                           [error]="fromError()"
                           [disabled]="saving() || !hasWindow()"
-                          [(value)]="availableFrom"
+                          [value]="availableFrom()"
+                          (valueChange)="setEditWindowDate('from', $event)"
                         />
                         <generic-date-time-field
+                          #editClosesField
                           [label]="'entityEditor.availableUntil' | t"
                           [dateLabel]="'entityEditor.date' | t"
                           [min]="availableFrom()"
                           [error]="windowError()"
                           [disabled]="saving() || !hasWindow()"
-                          [(value)]="availableUntil"
+                          [value]="availableUntil()"
+                          (valueChange)="setEditWindowDate('until', $event)"
                         />
                       </div>
                       <!-- The new challenge wizard asks for the lives in «Reglas» (Figma 2.4b). -->
@@ -2186,7 +2192,7 @@
                 "
                 (aiRetryExhausted)="onRecoveryGenerationExhausted()"
                 (saved)="onContentSaved($event)"
-                (saveFailed)="onContentFailed()"
+                (saveFailed)="onContentFailed($event)"
                 (saveHeld)="onContentHeld()"
               />
             </div>
@@ -2401,4 +2407,12 @@
     </ul>
     <p>{{ 'roadmapNodes.turnOff.note' | t }}</p>
   </generic-confirm-modal>
+}
+
+@if (publishingRevisionOf(); as challengeId) {
+  <tpi-revision-publication
+    [challengeId]="challengeId"
+    (frozen)="markRevisionFrozen(challengeId)"
+    (finished)="leaveEditedNode()"
+  />
 }
