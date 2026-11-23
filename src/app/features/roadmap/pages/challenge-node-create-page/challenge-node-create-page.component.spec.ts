@@ -4722,7 +4722,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
       SPRING_PLAIN,
       { ...SPRING, id: 'java-down', available: false, reasonCode: 'STACK_NOT_ENABLED' },
     ]);
-    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'CHALLENGE_TYPE_UNSUPPORTED' });
     fixture.detectChanges();
 
     expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id]);
@@ -4751,14 +4751,14 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     showGeneratedRows();
     selection().stackOptions.set([SPRING, SPRING_PLAIN]);
     selection().chosenStackId.set(SPRING_PLAIN.id);
-    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'CHALLENGE_TYPE_UNSUPPORTED' });
     fixture.detectChanges();
 
     const notice = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-testid="cn-chosen-stack-unavailable"]',
     );
     expect(notice?.textContent?.trim()).toBe(
-      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Este stack no incluye la base de datos que ya elegiste. Elegí otro stack o quitalo.',
+      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Refactorización no admite un stack con H2 en memoria. Elegí otro stack o quitalo.',
     );
   });
 
@@ -5798,6 +5798,29 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
 
     expect(page.audienceReadFailed()).toBe(true);
     expect(page.audienceReady()).toBe(true);
+  });
+
+  it('goes back to «Contenido» when the composer waits for an answer, instead of hanging on «Guardando…»', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.saving.set(true);
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentHeld();
+
+    expect(page.saving()).toBe(false);
+    expect(page.step()).toBe('content');
+  });
+
+  it('ignores a held save it was not waiting for', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.saving.set(true);
+
+    page.onContentHeld();
+
+    expect(page.saving()).toBe(true);
+    expect(page.step()).toBe('review');
   });
 
   it('offers the grading mode a grading plan needs beside the retry, only for that refusal', () => {

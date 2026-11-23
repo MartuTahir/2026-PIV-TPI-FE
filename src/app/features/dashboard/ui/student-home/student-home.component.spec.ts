@@ -2,17 +2,37 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
+import { GenericTitle } from '@2026-p4-fe/ui';
+import { EMPTY, Observable } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { StudentTourService } from '../../../student-tour/student-tour.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { StudentCourseStats } from '../../../courses/data-access/student-courses.models';
 import { PendingSurvey } from '../../../courses/data-access/survey.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { HomeBentoComponent } from '../home-bento/home-bento.component';
 import { StudentHomeComponent } from './student-home.component';
+
+/**
+ * "Mi resumen" without the kit's grid, which loads gridstack, whose ESM build Node cannot
+ * resolve. The home is tested here; the grid has its own tests in the kit.
+ */
+const BENTO_WITHOUT_GRID = {
+  imports: [GenericTitle],
+  template: `
+    <section aria-labelledby="student-summary-title">
+      <generic-title id="student-summary-title" [level]="2">Mi resumen</generic-title>
+    </section>
+  `,
+  templateUrl: undefined,
+  styleUrl: undefined,
+};
 
 const cohort = (id: string, name: string): CourseCohortItem =>
   ({
@@ -80,6 +100,7 @@ describe('StudentHomeComponent', () => {
           },
         },
         { provide: StudentTourService, useValue: { startIfPending, start: startTour } },
+        { provide: RoadmapDataPort, useValue: { getRoadmap: (): Observable<never> => EMPTY } },
         {
           provide: CourseStudentStatsService,
           useValue: { statsByCourse: signal(stats), isLoading: statsLoading, pendingCourseIds },
@@ -88,8 +109,15 @@ describe('StudentHomeComponent', () => {
           provide: SurveysService,
           useValue: { pendingSurveysResource: (): object => resourceOf(pendingSurveys) },
         },
+        // An empty board: the widgets read real endpoints that never answer here, and the home
+        // keeps every skeleton until they do.
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: signal('test'), getItem: (): string => '[]', setItem: vi.fn() },
+        },
       ],
     });
+    TestBed.overrideComponent(HomeBentoComponent, { set: BENTO_WITHOUT_GRID });
     // Before the first render: the tour hook runs right after it.
     navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(StudentHomeComponent);
@@ -219,10 +247,21 @@ describe('StudentHomeComponent', () => {
     expect(cards[0].querySelector('a')?.getAttribute('href')).toBe('/courses/cohort-1');
   });
 
-  it('keeps a loaded course card while the stats reload and skeletons only the unloaded ones', () => {
+  it('shows every course as a skeleton on the first load, even one with its stats in', () => {
     stats.set('cohort-1', stat(5, 450, 1000, 2));
     statsLoading.set(true);
     render([cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')]);
+
+    expect(element().querySelectorAll('generic-course-card')).toHaveLength(0);
+    expect(element().querySelectorAll('generic-skeleton')).toHaveLength(2);
+  });
+
+  it('keeps a loaded course card while the stats reload and skeletons only the unloaded ones', () => {
+    stats.set('cohort-1', stat(5, 450, 1000, 2));
+    render([cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')]);
+
+    statsLoading.set(true);
+    fixture.detectChanges();
 
     expect(element().querySelectorAll('generic-course-card')).toHaveLength(1);
     expect(element().querySelectorAll('generic-skeleton')).toHaveLength(1);
@@ -294,7 +333,7 @@ describe('StudentHomeComponent', () => {
     }
   });
 
-  it('shows a welcome greeting as h1 and the courses title as h2, with no widget summary', () => {
+  it('shows a welcome greeting as h1, then the courses and "Mi resumen" as h2', () => {
     render([cohort('cohort-1', 'Programación 5')]);
 
     const h1 = element().querySelector('[role="heading"][aria-level="1"]');
@@ -303,7 +342,7 @@ describe('StudentHomeComponent', () => {
     );
 
     expect(h1?.textContent?.trim()).toBe('¡Bienvenido, Gabriel!');
-    expect(h2s).toEqual(['Mis cursos']);
-    expect(element().querySelector('generic-widget-grid')).toBeNull();
+    expect(h2s).toEqual(['Mis cursos', 'Mi resumen']);
+    expect(element().querySelector('[aria-labelledby="student-summary-title"]')).not.toBeNull();
   });
 });

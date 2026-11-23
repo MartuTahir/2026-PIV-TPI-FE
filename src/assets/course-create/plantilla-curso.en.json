@@ -43,6 +43,21 @@
       "name": "Unidad 1: Fundamentos de Angular",
       "description": "Componentes, plantillas y comunicación entre componentes.",
       "isVisible": true,
+      "materials": [
+        {
+          "ref": "m0",
+          "type": "LINK",
+          "title": "Programa de la unidad",
+          "url": "https://angular.dev/overview",
+          "description": "Material general de la unidad, no de un tema puntual."
+        }
+      ],
+      "pendingFiles": [
+        {
+          "name": "programa-unidad-1.pdf",
+          "description": "Programa completo de la unidad. Se sube aparte."
+        }
+      ],
       "sections": [
         {
           "ref": "u1s1",

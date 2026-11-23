@@ -276,6 +276,7 @@ const GRADE_CORRECTION_CHALLENGE_KEY = 'accounting.movements.withChallenge.grade
  */
 export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'], string>> = {
   CHALLENGE_CREDIT: 'accounting.movements.kinds.coins.CHALLENGE_CREDIT',
+  CHALLENGE_BONUS_CREDIT: 'accounting.movements.kinds.coins.CHALLENGE_BONUS_CREDIT',
   DIRECT_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.DIRECT_PURCHASE_DEBIT',
   AUCTION_WIN_DEBIT: 'accounting.movements.kinds.coins.AUCTION_WIN_DEBIT',
   AUCTION_LOSING_BID_DEBIT: 'accounting.movements.kinds.coins.AUCTION_LOSING_BID_DEBIT',
@@ -435,6 +436,7 @@ const CHALLENGE_COIN_KINDS: Readonly<
   Partial<Record<BackendCoinsMovement['movementType'], string>>
 > = {
   CHALLENGE_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_CREDIT',
+  CHALLENGE_BONUS_CREDIT: 'accounting.movements.withChallenge.CHALLENGE_BONUS_CREDIT',
   CHALLENGE_ADJUSTMENT_CREDIT: GRADE_CORRECTION_CHALLENGE_KEY,
   CHALLENGE_ADJUSTMENT_DEBIT: GRADE_CORRECTION_CHALLENGE_KEY,
 };

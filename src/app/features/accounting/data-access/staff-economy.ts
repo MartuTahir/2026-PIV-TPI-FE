@@ -117,6 +117,8 @@ export const MOVEMENT_FILTERS = {
   challenge: {
     movement_type: [
       'CHALLENGE_CREDIT',
+      // An attempt whose whole amount is bonus has no `CHALLENGE_CREDIT` to match.
+      'CHALLENGE_BONUS_CREDIT',
       'CHALLENGE_ADJUSTMENT_CREDIT',
       'CHALLENGE_ADJUSTMENT_DEBIT',
       // The items the challenge spent, or gave back when its grade changed.
@@ -229,6 +231,7 @@ const CHIPS = {
 
 const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
   CHALLENGE_CREDIT: CHIPS.challenge,
+  CHALLENGE_BONUS_CREDIT: CHIPS.challenge,
   CHALLENGE_ADJUSTMENT_CREDIT: CHIPS.adjustment,
   CHALLENGE_ADJUSTMENT_DEBIT: CHIPS.adjustment,
   DIRECT_PURCHASE_DEBIT: CHIPS.purchase,
@@ -260,6 +263,7 @@ function withCasinoSessionTitle(movement: StaffMovement): StaffMovement {
 /** Movements of a challenge: their `sourceReferenceId` can be a Motor attempt. */
 const CHALLENGE_TYPES: ReadonlySet<string> = new Set([
   'CHALLENGE_CREDIT',
+  'CHALLENGE_BONUS_CREDIT',
   'COINS_REVERSAL',
   'CHALLENGE_DEDUCT',
   'CHALLENGE_RECOVERY_CREDIT',
@@ -270,6 +274,8 @@ const CHALLENGE_TYPES: ReadonlySet<string> = new Set([
 /** The result a challenge movement states by its own type. */
 const OUTCOMES: Readonly<Record<string, 'approved' | 'disapproved'>> = {
   CHALLENGE_CREDIT: 'approved',
+  // Only an approved attempt credits coins, so its bonus too.
+  CHALLENGE_BONUS_CREDIT: 'approved',
   CHALLENGE_RECOVERY_CREDIT: 'approved',
   CHALLENGE_DEDUCT: 'disapproved',
 };

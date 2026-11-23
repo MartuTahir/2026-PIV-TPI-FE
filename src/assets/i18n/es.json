@@ -13618,7 +13618,8 @@
     },
     "blocks": {
       "STANDS_ALONE": "No se combina con la tecnología elegida.",
-      "STACK_WITHOUT_DATABASE": "El stack elegido no usa base de datos. Elegí un stack que la incluya o quitá la base del proyecto."
+      "STACK_WITHOUT_DATABASE": "El stack elegido no usa base de datos. Elegí un stack que la incluya o quitá la base del proyecto.",
+      "CHALLENGE_TYPE_UNSUPPORTED": "Refactorización no admite la base H2 con Spring Boot: usá el stack sin base de datos."
     }
   },
   "webStackChips": {
@@ -13665,8 +13666,7 @@
     },
     "compatibility": {
       "TECHNOLOGY_REQUIRED": "Requiere {{ technology }}: el desafío ya está armado con otra tecnología.",
-      "PERSISTENCE_CONFLICT": "Este stack no incluye la base de datos que ya elegiste.",
-      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING no admite un stack con H2 en memoria."
+      "CHALLENGE_TYPE_UNSUPPORTED": "Refactorización no admite un stack con H2 en memoria."
     }
   },
   "teachingDestination": {
@@ -21680,6 +21680,7 @@
       "withChallenge": {
         "gradeCorrection": "Corrección de nota - {{ challenge }}",
         "CHALLENGE_CREDIT": "Desafío resuelto - {{ challenge }}",
+        "CHALLENGE_BONUS_CREDIT": "Bono del desafío - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
         "xp": {
@@ -21696,6 +21697,7 @@
         "otherLives": "Otro movimiento de vidas",
         "coins": {
           "CHALLENGE_CREDIT": "Desafío resuelto",
+          "CHALLENGE_BONUS_CREDIT": "Bono del desafío",
           "DIRECT_PURCHASE_DEBIT": "Compra en la tienda",
           "AUCTION_WIN_DEBIT": "Subasta ganada en la tienda",
           "AUCTION_LOSING_BID_DEBIT": "Oferta perdedora cobrada en una subasta",
@@ -22409,6 +22411,34 @@
         "interruptedHint": "Lo que ya se creó se conserva. Reintentá para continuar desde ahí sin duplicar nada.",
         "retry": "Reintentar",
         "documentError": "No pudimos cargar los archivos pendientes del documento. Igual podés revisar el resto del reporte.",
+        "resources": {
+          "title": "Recursos con nodo",
+          "summary": "Recursos con nodo: {{ created }} de {{ total }}",
+          "running": "Creando los nodos de los recursos en el mapa...",
+          "failedHint": "Estos recursos siguen en la lista de su sección, pero no quedaron en el mapa. Podés crear su nodo desde el mapa del curso.",
+          "errors": {
+            "material": "No se pudo crear el material de la unidad.",
+            "unplaced": "No hay una sección del mapa donde ubicarlo.",
+            "node": "No se pudo crear el nodo en el mapa.",
+            "link": "Se creó el nodo, pero no se pudo vincular el recurso."
+          }
+        },
+        "files": {
+          "title": "Archivos",
+          "progressLabel": "Avance de la subida de archivos",
+          "uploading": "Subiendo archivo {{ position }} de {{ total }}: {{ name }}",
+          "uploadingCount": "Subidos {{ done }} de {{ total }} archivos",
+          "summary": "{{ done }} de {{ total }} archivos subidos",
+          "failedHint": "Los que no se subieron siguen en Archivos por subir: subilos desde la sección correspondiente del curso.",
+          "place": {
+            "unit": "{{ unit }} · Contenido de la unidad",
+            "section": "{{ unit }} · Subsección {{ section }}"
+          },
+          "errors": {
+            "section": "La sección del archivo no existe en el curso",
+            "upload": "No se pudo subir"
+          }
+        },
         "summaryTitle": "Resumen",
         "summary": {
           "line": "{{ label }}: {{ done }} de {{ total }} creados",
@@ -22517,20 +22547,18 @@
           "subtitle": "Completa el formulario con el contenido del archivo. Nada se crea hasta que confirmes el curso."
         },
         "steps": {
-          "prompt": "1. Prompt",
-          "template": "2. Plantilla",
-          "load": "3. Cargar JSON",
           "previous": "Atrás",
           "next": "Siguiente",
-          "finish": "Finalizar importación"
+          "finish": "Finalizar importación",
+          "guide": "1. Prompt y plantilla",
+          "json": "2. Cargar JSON",
+          "files": "3. Archivos"
         },
         "prompt": {
-          "description": "Un asistente de IA puede convertir tu programa al formato del curso. Copiá este prompt y pegalo en el asistente (ChatGPT, Claude, Gemini…), junto con tu programa.",
           "editTitle": "¿Está seguro de que desea modificar el prompt?",
           "editWarning": "Modificar el prompt puede provocar que la IA devuelva un resultado erróneo o un JSON que la plataforma no acepte. Podrá restaurar el original en cualquier momento."
         },
         "template": {
-          "description": "Descargá o copiá la plantilla y dásela al asistente como modelo, o completala a mano. Después seguí al paso 3 para cargar el JSON resultante.",
           "editTitle": "¿Está seguro de que desea modificar la plantilla?",
           "editWarning": "Modificar la plantilla puede provocar que la IA devuelva un resultado erróneo o un JSON que la plataforma no acepte. Podrá restaurar el original en cualquier momento."
         },
@@ -22569,7 +22597,9 @@
           "copied": "Copiado al portapapeles",
           "copyFailed": "No se pudo copiar. Seleccioná el texto a mano.",
           "downloaded": "Descargado",
-          "assetError": "No se pudo obtener el archivo. Probá de nuevo."
+          "assetError": "No se pudo obtener el archivo. Probá de nuevo.",
+          "copyGuide": "Copiar prompt y plantilla",
+          "downloadGuide": "Descargar todo"
         },
         "modal": {
           "importButton": "Importar JSON",
@@ -22621,6 +22651,7 @@
           "quiz": "Cuestionario",
           "questionCount": "{{ count }} preguntas",
           "pendingFile": "Archivo pendiente",
+          "unitContent": "Contenido de la unidad",
           "challengeKind": {
             "THEORETICAL": "Teórico",
             "PRACTICAL": "Práctico"
@@ -22636,6 +22667,31 @@
           "publishTitle": "Publicación",
           "publishSwitch": "Publicar los desafíos al importar",
           "publishHint": "Con el switch apagado los desafíos quedan sin publicar: sus nodos se crean, pero no se abren para los alumnos hasta que los publiques desde el editor."
+        },
+        "guide": {
+          "description": "Copiá el prompt y la plantilla y pegalos en un asistente de IA (ChatGPT, Claude, Gemini…) junto con tu programa. La plantilla le sirve de modelo del formato. Cuando tengas el JSON, pasá al paso 2."
+        },
+        "files": {
+          "description": "Si el JSON declara archivos pendientes (por ejemplo, un PDF de apunte), arrastrá o elegí esos mismos archivos acá. Al terminar la importación se suben a su sección. Es opcional: podés finalizar sin archivos.",
+          "dropTitle": "Arrastrá los archivos acá",
+          "dropOr": "o",
+          "chooseFiles": "Elegir archivos",
+          "listLabel": "Archivos elegidos",
+          "remove": "Quitar {{ name }}",
+          "needJsonTitle": "Primero hace falta un JSON válido",
+          "needJson": "Este paso compara los archivos con los pendientes del JSON. Cargá y revisá el JSON en el paso 2.",
+          "goToJson": "Ir al paso 2",
+          "noneDeclared": "El JSON no declara archivos pendientes. Podés finalizar sin archivos.",
+          "hint": "Se comparan por nombre. Los que coinciden se suben; los demás quedan en Archivos por subir, en la sección del curso, para subirlos después.",
+          "matched": "Coinciden ({{ count }})",
+          "missing": "Faltan ({{ count }})",
+          "extra": "Sobran ({{ count }})",
+          "rejected": "Rechazados ({{ count }})",
+          "reason": {
+            "TOO_LARGE": "Supera el tamaño máximo",
+            "TYPE_NOT_ALLOWED": "Tipo de archivo no admitido",
+            "EMPTY": "Está vacío"
+          }
         }
       }
     },
@@ -29632,9 +29688,7 @@
       "days": "en {{ days }} días"
     },
     "group": {
-      "untitled": "Desafío sin nombre ({{ position }})",
-      "progressLabel": "Avance de la corrección",
-      "progress": "{{ done }} de {{ total }} corregidas"
+      "untitled": "Desafío sin nombre ({{ position }})"
     },
     "focus": {
       "backToTracking": "Volver al seguimiento de entregas",
@@ -29643,23 +29697,15 @@
       "studentAnswer": "Respuesta del estudiante",
       "completedAnswers": "Respuestas corregidas",
       "criteriaColumn": "Cómo corregirla",
-      "rubric": "Tu rúbrica",
-      "position": "Respuesta {{ position }} de {{ total }}",
       "gradedBadge": "Corregida",
       "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
       "nextChallenge": "Seguir con {{ title }}",
       "stripLabel": "Respuestas de este desafío",
-      "previous": "Anterior",
-      "previousLabel": "Respuesta anterior",
-      "next": "Siguiente",
-      "nextLabel": "Respuesta siguiente",
       "chipScore": "{{ points }}/{{ scale }}",
       "savedNext": "Guardada: {{ points }} de {{ max }}. Ahora respuesta {{ position }} de {{ total }}.",
       "savedLast": "Guardada: {{ points }} de {{ max }}. No quedan respuestas pendientes.",
       "savedChange": "Cambio guardado: {{ points }} de {{ max }}.",
       "barTitle": "{{ title }} · Corregir pendientes",
-      "teacherDueBadge": "Tu plazo vence {{ timeLeft }} · después corrige la IA",
-      "flaggedCount": "{{ count }} para revisar",
       "railTitle": "Respuestas",
       "filterLabel": "Filtrar respuestas",
       "filterPending": "Pendientes",
@@ -29677,12 +29723,10 @@
       "rowReviewLabel": "{{ name }}, pendiente, para revisar",
       "showStatement": "Ver enunciado completo",
       "hideStatement": "Ver menos",
-      "teacherDueExplanation": "Si no la corregís antes, la corrige la IA ({{ when }}).",
       "closesBadge": "Cierra {{ timeLeft }}",
       "closesExplanation": "La corrección cierra el {{ when }}.",
-      "questionEyebrow": "Pregunta {{ position }}",
-      "maxPoints": "Máx. {{ max }} pts",
-      "gradedCount": "{{ done }}/{{ total }} corregidas",
+      "questionNumber": "{{ position }}.",
+      "modelAnswer": "Respuesta modelo",
       "filterAllCount": "Todas · {{ count }}",
       "filterPendingCount": "Pendientes · {{ count }}",
       "filterGradedCount": "Corregidas · {{ count }}",
@@ -29751,6 +29795,7 @@
       },
       "breakdown": "Ver desglose de evaluación",
       "queueTitle": "Sugerencia de la IA",
+      "queueTitleTerms": "Sugerencia por términos clave",
       "privateShort": "Solo la ves vos",
       "scoreLabel": "Puntaje sugerido",
       "why": "Por qué",
@@ -29808,6 +29853,7 @@
       "placeholder": "Opcional",
       "acceptPoints": "Aceptar {{ points }} / {{ scale }}",
       "acceptShort": "Aceptar {{ points }}",
+      "acceptSuggestion": "Aceptar sugerencia",
       "copyToFeedback": "Copiar a la devolución"
     },
     "validation": {
@@ -35017,6 +35063,7 @@
       },
       "previewFailedTitle": "No se pudo completar la validación",
       "retryStored": "Reintentar validación guardada",
+      "retryStoredHint": "Vuelve a correr la validación guardada, la que habilita los intentos, sobre la versión guardada del desafío; por ejemplo, después de una falla del Sandbox. No usa los cambios sin guardar del editor: para eso está «Probar el borrador».",
       "status": {
         "NOT_RUN": "Sin ejecutar",
         "UNAVAILABLE": "Estado no disponible",
@@ -35106,6 +35153,7 @@
       "previewRunning": "Probando el borrador…",
       "previewHint": "Probar el borrador corre los tests (visibles y privados) y calcula las métricas con el contenido completo del editor, guardado o no: no cambia la línea base ni habilita los intentos.",
       "retryStored": "Volver a validar",
+      "retryStoredHint": "Vuelve a calcular la línea base guardada, la que habilita los intentos, sobre la versión guardada del desafío; por ejemplo, después de una falla del Sandbox. No usa los cambios sin guardar del editor: para eso está «Probar el borrador».",
       "retryRead": "Reintentar lectura",
       "status": {
         "NOT_RUN": "Sin ejecutar",
@@ -38988,7 +39036,6 @@
     },
     "student": {
       "coursesTitle": "Mis cursos",
-      "summaryTitle": "Mi resumen",
       "view": {
         "group": "Vista de los cursos",
         "cards": "Tarjeta",
@@ -39007,66 +39054,57 @@
         "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },
       "widgets": {
-        "grid": "Widgets de mi resumen",
-        "empty": "Hacé clic acá para agregar widgets",
-        "add": "Agregar widgets",
-        "menu": "Opciones de {{ title }}",
-        "resize": "Cambiar tamaño",
-        "remove": "Quitar widget",
-        "loading": "Cargando {{ title }}",
-        "sizeGroup": "Tamaño de {{ title }}",
-        "sizes": {
-          "mini": "Chico",
-          "medium": "Mediano",
-          "large": "Grande"
-        },
-        "addOne": "Agregar",
-        "addFor": "Agregar {{ title }} en tamaño {{ size }}",
-        "allAdded": "Ya agregaste todos los widgets.",
-        "move": "Mover {{ title }}, posición {{ position }} de {{ total }}. Arrastralo o usá las flechas.",
-        "moved": "{{ title }} quedó en la posición {{ position }} de {{ total }}.",
-        "removed": "Quitaste {{ title }}.",
-        "preview": {
-          "course": "Programación IV",
-          "grade1": "Parcial de normalización",
-          "grade2": "Trabajo práctico 2",
-          "survey": "Encuesta de cursada",
-          "item1": "Poción de vida",
-          "item2": "Pergamino de pista"
+        "calendar": {
+          "title": "Calendario",
+          "description": "Cierres de desafíos y encuestas de tus cursos",
+          "surveyCloses": "Cierra la encuesta"
         },
         "grades": {
           "title": "Calificaciones",
           "description": "Las notas de tus últimos desafíos",
           "action": "Ver intentos",
-          "delivered": "Entregado",
-          "empty": "Todavía no tenés desafíos calificados.",
-          "untitled": "Desafío sin título"
+          "untitled": "Sin título"
         },
         "attendance": {
           "title": "Asistencia",
-          "description": "Tu asistencia en cada curso",
-          "detail": "{{ absences }} faltas de {{ classes }} clases",
-          "barFor": "Asistencia en {{ course }}",
-          "empty": "Todavía no se tomó asistencia en tus cursos."
+          "description": "Tu asistencia en cada curso"
         },
         "surveys": {
           "title": "Encuestas pendientes",
-          "description": "Las encuestas que te faltan responder",
-          "action": "Ver encuestas",
-          "pending": "Pendiente",
-          "subtitle": "Encuestas por responder",
-          "empty": "No tenés encuestas por responder."
+          "description": "Las encuestas que te faltan responder"
         },
         "backpack": {
           "title": "Mochila",
-          "description": "Los ítems que tenés en cada curso",
-          "action": "Ver inventario",
-          "total": "{{ count }} ítems",
-          "more": "+ {{ count }} cursos más",
-          "itemsOf": "Ítems de {{ course }}",
-          "empty": "Tu mochila está vacía."
+          "description": "Los ítems que tenés en cada curso"
         }
       }
+    },
+    "widgets": {
+      "title": "Mi resumen",
+      "grid": "Widgets de mi resumen",
+      "empty": "Hacé clic acá para agregar widgets",
+      "add": "Agregar widgets",
+      "resize": "Cambiar tamaños",
+      "resizeDone": "Listo",
+      "pickerHint": "Arrastrá la vista previa a tu resumen o tocá Agregar.",
+      "sizeGroup": "Tamaño de {{ title }}",
+      "sizes": {
+        "1x1": "Chico",
+        "2x1": "Ancho",
+        "1x2": "Alto",
+        "2x2": "Grande",
+        "4x1": "Panorámico",
+        "4x2": "Panel completo"
+      },
+      "addOne": "Agregar",
+      "addFor": "Agregar {{ title }} en tamaño {{ size }}",
+      "allAdded": "Ya agregaste todos los widgets.",
+      "added": "Agregaste {{ title }}.",
+      "removed": "Quitaste {{ title }}.",
+      "removeTitle": "¿Quitar {{ title }} de tu resumen?",
+      "removeMessage": "Lo podés volver a agregar cuando quieras desde Agregar widgets.",
+      "remove": "Quitar",
+      "cancel": "Cancelar"
     },
     "professor": {
       "retry": "Reintentar",
@@ -39086,29 +39124,6 @@
         "attendanceHint": "Cuando empiecen las clases",
         "attendanceAction": "Ver asistencia"
       },
-      "tasks": {
-        "title": "Para atender",
-        "doneBody": "No hay nada para corregir ni responder.",
-        "answers": "Desafíos sin corregir: {{ count }}",
-        "appeals": "Desafíos con apelaciones: {{ count }}",
-        "alerts": "Desafíos con alertas: {{ count }}",
-        "requests": "Solicitudes de inscripción: {{ count }}",
-        "answersAction": "Corregir",
-        "appealsAction": "Revisar",
-        "alertsAction": "Revisar",
-        "requestsAction": "Ver",
-        "due": "Vence {{ when }}",
-        "overdue": "Venció el {{ date }}",
-        "more": "Y {{ count }} más."
-      },
-      "dashboard": {
-        "title": "Tus cursos",
-        "panel": "Panel docente",
-        "active": "{{ active }} de {{ enrolled }} activos",
-        "noStudents": "Sin alumnos inscriptos",
-        "noActivity": "Sin actividad esta semana",
-        "more": "Y {{ count }} más en Mis cursos"
-      },
       "activeCourses": "Cursos activos",
       "flagged": "Alumnos con alerta",
       "pending": "Solicitudes pendientes",
@@ -39123,29 +39138,49 @@
       "reviewAttendance": "Ver asistencias",
       "reviewGrades": "Ver calificaciones",
       "summary": {
-        "title": "Resumen del día",
-        "youHave": "Tenés",
-        "challengesOne": "1 desafío sin corregir",
-        "challengesOther": "{{ count }} desafíos sin corregir",
-        "firstDue": "el primero vence",
-        "otherPending": "Tenés pendientes en tus cursos.",
-        "clear": "Estás al día en tus {{ count }} cursos.",
-        "active": "Esta semana participaron {{ active }} de {{ enrolled }} alumnos."
+        "title": "Resumen del día"
       },
-      "stats": {
-        "challenges": "Desafíos sin corregir",
-        "appeals": "Desafíos con apelaciones",
-        "alerts": "Desafíos con alertas",
-        "requests": "Solicitudes de inscripción",
+      "widgets": {
+        "today-class": {
+          "title": "Clase de hoy",
+          "description": "Tu clase de hoy, presentes y QR de asistencia"
+        },
+        "to-grade": {
+          "title": "Para corregir",
+          "description": "Entregas pendientes y cuándo corrige la IA",
+          "action": "Ir a corregir",
+          "untitled": "Desafío sin nombre"
+        },
+        "calendar": {
+          "title": "Calendario",
+          "description": "Clases, cierres de desafíos y fechas de corrección de la IA",
+          "classOf": "Clase · {{ course }}",
+          "aiGrades": "La IA corrige · {{ title }}"
+        },
+        "at-risk": {
+          "title": "Alumnos en riesgo",
+          "description": "Riesgo alto y medio, vidas y última actividad",
+          "action": "Ver panel docente",
+          "unnamed": "Alumno sin nombre"
+        },
+        "to-resolve": {
+          "title": "Por resolver",
+          "description": "Apelaciones y solicitudes de inscripción",
+          "action": "Ver apelaciones"
+        }
+      },
+      "kpis": {
+        "ungraded": "Entregas a corregir",
+        "ungradedIn": "en {{ count }} desafíos",
+        "closing": "Cierran esta semana",
         "active": "Alumnos activos esta semana",
-        "firstDue": "el primero vence {{ when }}",
-        "none": "nada pendiente"
+        "appeals": "Apelaciones",
+        "oldestAppeal": "la más antigua espera desde hace {{ days }} días",
+        "activeShare": "{{ percent }} % de los inscriptos",
+        "oldestAppealOneDay": "la más antigua espera desde hace 1 día",
+        "oldestAppealToday": "la más antigua es de hoy"
       },
-      "when": {
-        "today": "hoy",
-        "tomorrow": "mañana",
-        "date": "el {{ date }}"
-      }
+      "allCourses": "Todos los cursos"
     },
     "manager": {
       "pendingAccess": "Solicitudes de acceso",

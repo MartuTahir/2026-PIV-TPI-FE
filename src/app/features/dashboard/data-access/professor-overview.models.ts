@@ -1,5 +1,8 @@
 import type { CourseCohortItem } from '../../courses/data-access/course-cohort.models';
 
+import type { PendingAppeal } from '../../challenges/theoretical-challenges/data-access/appeal.models';
+import type { PendingByContent } from '../../challenges/theoretical-challenges/data-access/manual-correction.models';
+
 /** What the professor home shows of one course. `null` means the value could not be read. */
 export interface ProfessorCourseOverview {
   readonly id: string;
@@ -14,108 +17,11 @@ export interface ProfessorCourseOverview {
   /** Closest deadline of the pending answers (ISO-8601 UTC). */
   readonly nextDueAt: string | null;
   readonly appeals: number | null;
-  /** Challenges with integrity alerts (theoretical signals or practical similarity). */
-  readonly alerts: number | null;
   readonly requests: number | null;
-}
-
-export type ProfessorTaskKind = 'answers' | 'appeals' | 'alerts' | 'requests';
-
-/** One line of "Para atender". */
-export interface ProfessorTask {
-  readonly kind: ProfessorTaskKind;
-  readonly courseId: string;
-  readonly courseName: string;
-  readonly count: number;
-  readonly dueAt: string | null;
-  readonly link: readonly string[];
-  /** Query of the link (the content the queue opens on, the filter of Entregas), or `null`. */
-  readonly queryParams: Readonly<Record<string, string>> | null;
-}
-
-/** The queue of each task inside the course; the alerts have none (see {@link taskLink}). */
-const TASK_PATHS: Record<Exclude<ProfessorTaskKind, 'alerts'>, readonly string[]> = {
-  answers: ['grades', 'corrections'],
-  appeals: ['grades', 'appeals'],
-  requests: ['pending-requests'],
-};
-
-const TASK_ORDER: readonly ProfessorTaskKind[] = ['answers', 'appeals', 'alerts', 'requests'];
-
-/** What the account can open, which changes where a task leads. */
-export interface ProfessorTaskAccess {
-  /** Entregas of a course, which asks for the capability to author challenges. */
-  readonly submissions: boolean;
-}
-
-/**
- * Where a task leads. With Entregas, the answers open it (its challenges with pending corrections
- * come first) and the appeals open it narrowed to the challenges with appeals, as its "Ver desafíos
- * con apelaciones" button does. Without it, the queues of the course.
- */
-function taskLink(
-  kind: ProfessorTaskKind,
-  course: ProfessorCourseOverview,
-  access: ProfessorTaskAccess,
-): Pick<ProfessorTask, 'link' | 'queryParams'> {
-  if (kind === 'answers' && access.submissions) {
-    return { link: ['/courses', course.id, 'submissions'], queryParams: null };
-  }
-  if (kind === 'appeals' && access.submissions) {
-    return { link: ['/courses', course.id, 'submissions'], queryParams: { show: 'appeals' } };
-  }
-  if (kind === 'alerts') {
-    // Without Entregas, the integrity review of the course is the one place that lists them.
-    return access.submissions
-      ? { link: ['/courses', course.id, 'submissions'], queryParams: { show: 'integrity' } }
-      : { link: ['/challenges/theoretical/integrity'], queryParams: { cohortId: course.id } };
-  }
-  const content = kind === 'answers' ? course.answersContentId : null;
-  return {
-    link: ['/courses', course.id, ...TASK_PATHS[kind]],
-    queryParams: content ? { content } : null,
-  };
-}
-
-/**
- * Turns the courses into the to-do list: deadlines first, the closest one on top, then the rest in
- * the order of {@link TASK_ORDER} and by size. Courses with nothing to do add no line.
- *
- * @param courses overview of each course
- * @param access what the account can open, which decides where the answers and appeals lead
- * @returns the tasks, most urgent first
- */
-export function professorTasks(
-  courses: readonly ProfessorCourseOverview[],
-  access: ProfessorTaskAccess = { submissions: false },
-): ProfessorTask[] {
-  const tasks = courses.flatMap(course =>
-    TASK_ORDER.flatMap((kind): ProfessorTask[] => {
-      const count = {
-        answers: course.pendingChallenges,
-        appeals: course.appeals,
-        alerts: course.alerts,
-        requests: course.requests,
-      }[kind];
-      if (!count) return [];
-      return [
-        {
-          kind,
-          count,
-          courseId: course.id,
-          courseName: course.name,
-          dueAt: kind === 'answers' ? course.nextDueAt : null,
-          ...taskLink(kind, course, access),
-        },
-      ];
-    }),
-  );
-  return tasks.sort(
-    (a, b) =>
-      (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9') ||
-      TASK_ORDER.indexOf(a.kind) - TASK_ORDER.indexOf(b.kind) ||
-      b.count - a.count,
-  );
+  /** Pending answers by content, as read; the home widgets list them. `null` when unread. */
+  readonly pendingByContent?: readonly PendingByContent[] | null;
+  /** Pending appeals, as read (anonymous by design). `null` when unread. */
+  readonly pendingAppeals?: readonly PendingAppeal[] | null;
 }
 
 /** What the home sums over every course it read. `null` means no course could tell. */
@@ -124,7 +30,6 @@ export interface ProfessorTotals {
   /** Closest deadline of the pending challenges (ISO-8601 UTC). */
   readonly firstDue: string | null;
   readonly appeals: number | null;
-  readonly alerts: number | null;
   readonly requests: number | null;
   /** Students active in the last seven days, over the courses that report both numbers. */
   readonly active: number | null;
@@ -154,14 +59,12 @@ export function professorTotals(courses: readonly ProfessorCourseOverview[]): Pr
     challenges: sum(courses.map(course => course.pendingChallenges)),
     firstDue: dues[0] ?? null,
     appeals: sum(courses.map(course => course.appeals)),
-    alerts: sum(courses.map(course => course.alerts)),
     requests: sum(courses.map(course => course.requests)),
     active: reporting.length > 0 ? sum(reporting.map(course => course.active)) : null,
     enrolled: reporting.length > 0 ? sum(reporting.map(course => course.enrolled)) : null,
   };
 }
 
-/** The day of an ISO date or date-time (`2026-11-14`), comparable as text. */
 const dayOf = (iso: string): string => iso.slice(0, 10);
 
 /**
