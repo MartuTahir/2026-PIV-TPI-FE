@@ -126,6 +126,10 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     fixture = TestBed.createComponent(ReviewAuthoringWorkbenchComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('challengeId', 'challenge-1');
+    // The challenge identity arrives with the aggregate from the creation screen; these specs
+    // never adopt a real one, so they seed what that screen would have set.
+    component.title.set('Review');
+    component.statement.set('Find the bug');
     fixture.detectChanges();
   });
 
@@ -140,7 +144,8 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
   it('loads the example into the form', () => {
     call<void>('loadExample');
 
-    expect(component.title()).toBe('Revisión de código: descuentos');
+    // The example fills the authoring content, never the challenge identity.
+    expect(component.title()).toBe('Review');
     expect(component.prTitle()).toBe('Aplicar descuentos a los totales');
     expect(component.files()).toHaveLength(3);
     expect(component.findings()).toHaveLength(2);
@@ -224,10 +229,10 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     call<void>('loadExample');
     fixture.detectChanges();
     call<void>('preview');
-    call<void>('setTitle', 'Another review');
+    call<void>('setPrTitle', 'Another review');
     fixture.detectChanges();
 
-    // The title does not move a line: the diff stays current and is not fetched again.
+    // The PR title does not move a line: the diff stays current and is not fetched again.
     expect(component.hasCurrentPreview()).toBe(true);
     expect(service.preview).toHaveBeenCalledTimes(1);
 
@@ -343,8 +348,8 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
 
   it('blocks READY without the title and the statement the service requires', () => {
     call<void>('loadExample');
-    call<void>('setTitle', '   ');
-    call<void>('setStatement', '');
+    component.title.set('   ');
+    component.statement.set('');
     call<void>('markReady');
 
     expect(component.problemKeys()).toContain('vpcr.validation.titleRequired');

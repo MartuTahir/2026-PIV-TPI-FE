@@ -47931,8 +47931,6 @@
     "authoring": {
       "title": "Criar revisão de código por pares",
       "basicInfo": "Informações básicas",
-      "titleLabel": "Título",
-      "statementLabel": "Enunciado",
       "unsupportedLanguageTitle": "Linguagem de programação não compatível",
       "unsupportedLanguageMessage": "Esta revisão usa uma linguagem que esta versão não suporta. Volte e escolha uma disponível para editá-la.",
       "draftSaved": "Rascunho salvo com sucesso",
@@ -47964,8 +47962,6 @@
       "anchorHint": "Escolha um achado e um intervalo do diff.",
       "attachAnchor": "Adicionar âncora",
       "anchorAdded": "Âncora adicionada ao achado.",
-      "exampleTitle": "Revisão de código: descontos",
-      "exampleStatement": "Revise a mudança no serviço de descontos. Identifique os problemas de negócio, deixe comentários ancorados no diff e escolha uma decisão.",
       "exampleConventions": "Os descontos devem respeitar o valor mínimo definido.\nUm comentário deve explicar o impacto e propor uma correção.",
       "examplePrTitle": "Aplicar descontos aos totais",
       "examplePrDescription": "São adicionadas regras de desconto para clientes padrão e membros ao serviço de totais.",

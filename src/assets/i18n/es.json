@@ -47931,8 +47931,6 @@
     "authoring": {
       "title": "Crear Revisión de Código entre Pares",
       "basicInfo": "Información básica",
-      "titleLabel": "Título",
-      "statementLabel": "Enunciado",
       "unsupportedLanguageTitle": "Lenguaje de programación no compatible",
       "unsupportedLanguageMessage": "Esta revisión usa un lenguaje que esta versión no admite. Volvé y elegí uno disponible para poder editarla.",
       "draftSaved": "Borrador guardado correctamente",
@@ -47965,8 +47963,6 @@
       "attachAnchor": "Agregar ancla",
       "anchorAdded": "Ancla agregada al hallazgo.",
       "fixProblems": "Corregí los puntos indicados y volvé a intentar.",
-      "exampleTitle": "Revisión de código: descuentos",
-      "exampleStatement": "Revisá el cambio del servicio de descuentos. Identificá los problemas de negocio, dejá comentarios anclados en el diff y elegí una decisión.",
       "exampleConventions": "Los descuentos deben respetar el monto mínimo definido.\nUn comentario debe explicar el impacto y proponer una corrección.",
       "examplePrTitle": "Aplicar descuentos a los totales",
       "examplePrDescription": "Se agregan reglas de descuento para clientes estándar y miembros al servicio de totales.",

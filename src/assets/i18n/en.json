@@ -47931,8 +47931,6 @@
     "authoring": {
       "title": "Create Virtual Peer Code Review",
       "basicInfo": "Basic information",
-      "titleLabel": "Title",
-      "statementLabel": "Statement",
       "unsupportedLanguageTitle": "Unsupported programming language",
       "unsupportedLanguageMessage": "This review uses a language this version does not support. Go back and choose an available one to edit it.",
       "draftSaved": "Draft saved successfully",
@@ -47965,8 +47963,6 @@
       "attachAnchor": "Add anchor",
       "anchorAdded": "Anchor added to the finding.",
       "fixProblems": "Fix the listed points and try again.",
-      "exampleTitle": "Code review: discounts",
-      "exampleStatement": "Review the discount service change. Identify business problems, leave anchored comments on the diff, and choose a decision.",
       "exampleConventions": "Discounts must respect the defined minimum amount.\nA comment must explain the impact and propose a fix.",
       "examplePrTitle": "Apply discounts to totals",
       "examplePrDescription": "Discount rules are added for standard and member customers to the totals service.",

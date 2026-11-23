@@ -524,19 +524,8 @@ HAVING SUM(subtotal) >= 100;
         >
           <section class="section">
             <h2>{{ 'vpcr.authoring.basicInfo' | t }}</h2>
-            <generic-input
-              [label]="'vpcr.authoring.titleLabel' | t"
-              [value]="title()"
-              (valueChange)="setTitle($event)"
-              [disabled]="!canWrite()"
-            />
-            <generic-textarea
-              [label]="'vpcr.authoring.statementLabel' | t"
-              [value]="statement()"
-              (valueChange)="setStatement($event)"
-              [rows]="6"
-              [disabled]="!canWrite()"
-            />
+            <!-- The challenge identity (title, statement, language) is authored on the creation
+                 screen and only arrives with the aggregate: this screen edits its content. -->
             <generic-textarea
               [label]="'vpcr.authoring.conventionsLabel' | t"
               [hint]="'vpcr.authoring.conventionsHint' | t"
@@ -1645,16 +1634,6 @@ export class ReviewAuthoringWorkbenchComponent {
     });
   }
 
-  protected setTitle(value: string): void {
-    this.title.set(value);
-    this.touch();
-  }
-
-  protected setStatement(value: string): void {
-    this.statement.set(value);
-    this.touch();
-  }
-
   protected setConventions(value: string): void {
     this.conventionsText.set(value);
     this.touch();
@@ -1809,8 +1788,8 @@ export class ReviewAuthoringWorkbenchComponent {
 
   protected loadExample(): void {
     const sampleFiles = SAMPLE_FILES_BY_LANGUAGE[this.language()];
-    this.title.set(this.i18n.t('vpcr.authoring.exampleTitle'));
-    this.statement.set(this.i18n.t('vpcr.authoring.exampleStatement'));
+    // Never the challenge identity (title, statement): it belongs to the creation screen, and
+    // the example only fills the content this screen authors.
     this.conventionsText.set(this.i18n.t('vpcr.authoring.exampleConventions'));
     this.prTitle.set(this.i18n.t('vpcr.authoring.examplePrTitle'));
     this.prDescription.set(this.i18n.t('vpcr.authoring.examplePrDescription'));
@@ -2024,9 +2003,10 @@ export class ReviewAuthoringWorkbenchComponent {
       this.showProblems(['vpcr.validation.prNumberInvalid']);
       return;
     }
-    // The service refuses a publication without a title or a statement: say it here, where the
-    // author still has both fields in front of them. The PR title and its two distinct branches
-    // are the data of the review itself; the author and the number stay optional.
+    // The service refuses a publication without a title or a statement. They are not edited
+    // here — they arrive from the creation screen — so this only guards an aggregate that came
+    // in empty, and the author fixes it back on that screen. The PR title and its two distinct
+    // branches are the data of the review itself; the author and the number stay optional.
     const required: string[] = [];
     if (!this.title().trim()) required.push('vpcr.validation.titleRequired');
     if (!this.statement().trim()) required.push('vpcr.validation.statementRequired');
