@@ -1,10 +1,11 @@
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { skipErrorToast } from '../../../core/interceptors/auth.interceptor';
+import { httpStatusOf } from '../../../core/models/problem-details.model';
 import { CohortGradesService } from './cohort-grades.service';
 import { GradebookColumn } from './cohort-grades.models';
 import { gradebookRows, gradebookScope } from './cohort-grades.view';
@@ -30,6 +31,15 @@ export interface CohortSubmissionsData {
 
 const summaryEndpoint = (cohortId: string): string =>
   `/engine-challenge/courses/${encodeURIComponent(cohortId)}/grades/summary`;
+
+/**
+ * Scope of the summary in the body of Motor's POST form (at most 200 ids per list). The case
+ * converter turns the keys into snake_case.
+ */
+interface SummaryScopeBody {
+  challengeIds: string[];
+  mandatoryChallengeIds?: string[];
+}
 
 /**
  * Reads the grades summary of a cohort from Motor's aggregate (`grades/summary`): Motor adds up the
@@ -107,20 +117,53 @@ export class CohortGradesSummaryService {
         if (!columns.length) {
           return of({ summary: emptySummary(cohortId, enrolled), columns });
         }
-        const scope = gradebookScope(columns);
-        return this.http
-          .get<EngineGradesSummaryDto>(summaryEndpoint(cohortId), {
-            params: {
-              challenge_ids: scope.challengeIds.join(','),
-              ...(scope.mandatoryChallengeIds.length
-                ? { mandatory_challenge_ids: scope.mandatoryChallengeIds.join(',') }
-                : {}),
-              enrolled_count: enrolled,
-            },
-            context: skipErrorToast(),
-          })
-          .pipe(map(dto => ({ summary: summaryFromEngine(cohortId, dto), columns })));
+        return this.readEngineSummary(cohortId, columns, enrolled).pipe(
+          map(dto => ({ summary: summaryFromEngine(cohortId, dto), columns })),
+        );
       }),
     );
+  }
+
+  /**
+   * Motor's aggregate with the scope in the body of its read-only POST form. In the query string
+   * every challenge adds an id of 36 characters (twice when it is mandatory), so a course with a few
+   * dozen challenges built a URL the Gateway rejects with 414. `enrolled_count` stays in the URL,
+   * where Motor reads it in both forms.
+   *
+   * A Motor older than the POST form (before 3.1.0) answers 405: then the GET form is asked, which
+   * still serves a course small enough for the URL. Drop the fallback once every Motor has the form.
+   */
+  private readEngineSummary(
+    cohortId: string,
+    columns: GradebookColumn[],
+    enrolled: number,
+  ): Observable<EngineGradesSummaryDto> {
+    const scope = gradebookScope(columns);
+    const mandatory = scope.mandatoryChallengeIds.length > 0;
+    const body: SummaryScopeBody = {
+      challengeIds: scope.challengeIds,
+      ...(mandatory ? { mandatoryChallengeIds: scope.mandatoryChallengeIds } : {}),
+    };
+    return this.http
+      .post<EngineGradesSummaryDto, SummaryScopeBody>(summaryEndpoint(cohortId), body, {
+        params: { enrolled_count: enrolled },
+        context: skipErrorToast(),
+      })
+      .pipe(
+        catchError((error: unknown) =>
+          httpStatusOf(error) === 405
+            ? this.http.get<EngineGradesSummaryDto>(summaryEndpoint(cohortId), {
+                params: {
+                  challenge_ids: scope.challengeIds.join(','),
+                  ...(mandatory
+                    ? { mandatory_challenge_ids: scope.mandatoryChallengeIds.join(',') }
+                    : {}),
+                  enrolled_count: enrolled,
+                },
+                context: skipErrorToast(),
+              })
+            : throwError(() => error),
+        ),
+      );
   }
 }
