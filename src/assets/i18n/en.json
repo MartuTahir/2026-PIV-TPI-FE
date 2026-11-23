@@ -34289,6 +34289,7 @@
         "multiServiceUnavailable": "This composition already has the maximum of HTTP services, and the component you are adding would be one too. Remove one of those services or change its function, then try again.",
         "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
         "rootMoved": "The original project was moved to its own folder so the new component can sit next to it. Review the moved files and save to apply the change.",
+        "weightsShared": "The test weights were shared so they add up to 100 %.",
         "rootMoveUnsaved": "Some files of the original project have no saved content yet, so the project cannot be moved. Save your draft first and add the component again.",
         "rootPathConflict": "The original project cannot move to its own folder because that folder already exists. Rename or remove it and try again.",
         "gradingStackRequired": "A component selected for grading has no stack, so it would run a different language than the challenge. Your draft was not changed; choose a stack for that component and try again.",
