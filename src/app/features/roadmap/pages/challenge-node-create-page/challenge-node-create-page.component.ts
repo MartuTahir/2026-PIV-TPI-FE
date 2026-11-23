@@ -3517,8 +3517,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.hydratedNodeId = node.id;
         // A node that links a challenge is link-only on every entry (edit, change, resume): the
         // challenge is read from its preview, never mounted in the composer. Only the read-only
-        // detail view loads the challenge itself.
-        this.source.set(node.challengeId && !this.isReadOnly() ? 'existing' : 'new');
+        // detail view loads the challenge itself. An exam node keeps its rules step when it is edited
+        // as a whole (its time per attempt is configured there); «Cambiar desafío» stays link-only.
+        const keepsExamRules = node.type === 'boss' && this.stepStart() !== 'challenge';
+        this.source.set(
+          node.challengeId && !this.isReadOnly() && !keepsExamRules ? 'existing' : 'new',
+        );
         this.existingId.set(node.challengeId ?? this.challengeId() ?? '');
         this.form.type.set(node.type === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL');
         this.examMode.set(node.type === 'boss');
