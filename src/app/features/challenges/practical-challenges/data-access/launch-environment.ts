@@ -6,9 +6,7 @@ import {
   detectLaunchOs,
 } from '../ui/launch-short-command/launch-short-command.component';
 import { LaunchWizardProgressService } from './launch-wizard-progress.service';
-import { PracticalEnvironmentService } from './practical-environment.service';
 import { PracticalInstallCommandService } from './practical-install-command.service';
-import { RunCommandShell, buildPullCommand } from './run-command';
 
 /** What the launch screens need to know about the computer the student runs the app on. */
 export interface LaunchEnvironment {
@@ -17,8 +15,6 @@ export interface LaunchEnvironment {
    * before it, else the guess from the browser.
    */
   readonly selectedOs: Signal<LaunchOs>;
-  /** The `docker pull` of the image, or null for a local image or no image. */
-  readonly pullCommand: Signal<string | null>;
   /** One-line macOS installer, read only while macOS is the selected system. */
   readonly macosInstallCommand: Signal<string | null>;
   /** The student picked a system in the wizard: it is remembered for the next screen. */
@@ -29,17 +25,10 @@ export interface LaunchEnvironment {
 export interface LaunchEnvironmentOptions {
   /** Challenge the wizard progress is kept under. */
   readonly challengeId: () => string | null | undefined;
-  /** Shell the `docker pull` is quoted for. */
-  readonly shell: () => RunCommandShell;
-  /**
-   * Image the pairing code carries, used when the platform environment has none to offer (the
-   * public read failed or the team has not published it), so Windows and Linux keep their pull.
-   */
-  readonly codeImageRef?: () => string | null | undefined;
 }
 
 /**
- * Selected system, `docker pull` and macOS installer shared by the preparing and attempt screens.
+ * Selected system and macOS installer shared by the preparing and attempt screens.
  * Must run in an injection context.
  * @param options what each screen supplies
  * @returns the signals and the pick handler the wizard displays
@@ -47,27 +36,17 @@ export interface LaunchEnvironmentOptions {
 export function createLaunchEnvironment(options: LaunchEnvironmentOptions): LaunchEnvironment {
   const document = inject(DOCUMENT);
   const progress = inject(LaunchWizardProgressService);
-  const environment = inject(PracticalEnvironmentService);
   const installCommands = inject(PracticalInstallCommandService);
   const detectedOs = detectLaunchOs(document.defaultView?.navigator);
   const pickedOs = signal<LaunchOs | null>(null);
 
   const selectedOs = computed(() => pickedOs() ?? progress.os(options.challengeId()) ?? detectedOs);
-  const pullCommand = computed(() => {
-    const platformImage = environment.environment.hasValue()
-      ? environment.environment.value().imageRef
-      : null;
-    const imageRef = platformImage ?? options.codeImageRef?.() ?? null;
-    return imageRef ? (buildPullCommand(imageRef, options.shell()) ?? null) : null;
-  });
-
   effect(() => {
     if (selectedOs() === 'macos') installCommands.enable();
   });
 
   return {
     selectedOs,
-    pullCommand,
     macosInstallCommand: installCommands.command,
     pickOs: (os: LaunchOs): void => {
       pickedOs.set(os);
