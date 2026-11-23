@@ -47,6 +47,9 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
 /** The functions a course may override. */
 export const COURSE_FUNCTIONS: readonly FunctionSpec[] = FUNCTIONS.filter(fn => !fn.platformOnly);
 
+/** Functions configured as a failover chain (principal + backups) rather than a single model. */
+export const CHAIN_FUNCTIONS: readonly LlmFunction[] = ['TUTOR', 'CODE_AGENT'];
+
 /**
  * A platform function without a model answers 409 on `GET /llm/model-assignments/{function}`: its
  * card shows it empty. Any other failure (403, 5xx, network) is a real load error.
@@ -644,6 +647,24 @@ export const DEFAULT_AI_HOLD_HOURS = 72;
 export type FallbackCapPeriod = 'MONTH' | 'WEEK' | 'COURSE';
 
 export const FALLBACK_CAP_PERIODS: readonly FallbackCapPeriod[] = ['MONTH', 'WEEK', 'COURSE'];
+
+/**
+ * Normalizes a fallback spending cap using the policy editor rule: a cap is active only when
+ * `cap` is a finite number greater than zero and `period` is set.
+ *
+ * @param cap fallback cap amount in USD, if any
+ * @param period period the cap is counted over, if any
+ * @returns `{ amount, period }` when capped, or `null` when it reads as no cap
+ */
+export function fallbackCapOf(
+  cap: number | null | undefined,
+  period: FallbackCapPeriod | null | undefined,
+): { amount: number; period: FallbackCapPeriod } | null {
+  if (typeof cap !== 'number' || !Number.isFinite(cap) || cap <= 0 || !period) {
+    return null;
+  }
+  return { amount: cap, period };
+}
 
 /**
  * `GET /llm/function-policies` item.

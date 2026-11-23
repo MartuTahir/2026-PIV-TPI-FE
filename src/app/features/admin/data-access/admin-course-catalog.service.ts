@@ -64,6 +64,8 @@ export interface CourseCatalogEntry {
   id: string;
   /** Display name of the cohort; empty when T02 has none to give. */
   name: string;
+  /** Course base name (subject); empty when T02 sends none. */
+  subject?: string;
   status: CohortStatus;
   startDate: string;
   endDate: string;
@@ -123,6 +125,7 @@ export class AdminCourseCatalogService {
           courseBaseName: cohort.courseBaseName ?? '',
           settings: cohort.settings,
         }).trim(),
+        subject: (cohort.courseBaseName ?? '').trim(),
         status: cohort.status,
         startDate: cohort.startDate,
         endDate: cohort.endDate,
