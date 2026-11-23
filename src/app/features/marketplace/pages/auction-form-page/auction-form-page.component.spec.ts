@@ -397,13 +397,43 @@ describe('AuctionFormPageComponent', () => {
     expect(error.mock.calls[0]?.[1]).toBe('La plantilla no existe.');
   });
 
-  it('keeps the source of a saved draft: the form does not offer to change it', async () => {
+  it('lets a saved draft move its lot to a shop offer, clearing the template', async () => {
     await render('a1');
     http.expectOne(`${BASE}/a1`).flush({
       id: 'a1',
       status: 'DRAFT',
       mode: 'VISIBLE',
       version: 3,
+      lot: { template_id: 'shield', item_type: 'SHIELD', configuration: { charges: 2 } },
+      duration_minutes: 1440,
+    });
+    await settle();
+    expect(form().sourceLocked()).toBe(false);
+
+    form().submitted.emit({
+      ...form().value(),
+      source: 'OFFER',
+      offerId: 120,
+      templateId: '',
+      itemType: 'BOOST_COINS',
+    });
+    const patch = http.expectOne(`${BASE}/a1`);
+    const body = patch.request.body as { lot: Record<string, unknown>; source_offer_id: unknown };
+    expect(body.lot['source_offer_id']).toBe(120);
+    expect(body.lot['template_id']).toBeNull();
+    expect(body.lot['configuration']).toBeNull();
+    expect(body.source_offer_id).toBeNull();
+    patch.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 4 });
+  });
+
+  it('keeps the source of a scheduled auction: the form does not offer to change it', async () => {
+    await render('a1');
+    http.expectOne(`${BASE}/a1`).flush({
+      id: 'a1',
+      status: 'SCHEDULED',
+      mode: 'VISIBLE',
+      version: 3,
+      scheduled_start_at: '2030-10-28T12:00:00',
       lot: { template_id: 'shield', item_type: 'SHIELD', configuration: { charges: 2 } },
       duration_minutes: 1440,
     });

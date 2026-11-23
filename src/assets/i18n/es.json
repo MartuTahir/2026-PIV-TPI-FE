@@ -11197,7 +11197,7 @@
           "sourceLabel": "Origen del ítem",
           "sourceTemplate": "Plantilla base",
           "sourceOffer": "Oferta de la tienda",
-          "sourceLockedNote": "Origen del ítem: {{ source }}. No se puede cambiar en una subasta guardada.",
+          "sourceLockedNote": "Origen del ítem: {{ source }}. No se puede cambiar en una subasta programada.",
           "offerLabel": "Oferta de la tienda a subastar",
           "offerSearchLabel": "Buscar oferta",
           "offerSearchPlaceholder": "Buscá por nombre o descripción",

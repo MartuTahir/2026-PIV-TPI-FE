@@ -156,7 +156,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             (offersRetry)="shopOffers.reload()"
             [initial]="initial()"
             [editing]="editing()"
-            [sourceLocked]="editing()"
+            [sourceLocked]="sourceLocked()"
             [saving]="saving()"
             (submitted)="save($event)"
             (cancelled)="backToSection()"
@@ -253,6 +253,13 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   readonly saved = this.service.auction(
     () => (this.canEdit() ? this.courseId() : undefined),
     () => this.auctionId(),
+  );
+  /**
+   * A draft can move its lot between a template and a shop offer; a scheduled auction keeps the
+   * source it has (tpi-market#450).
+   */
+  readonly sourceLocked = computed(
+    () => this.editing() && this.saved.value()?.status === 'SCHEDULED',
   );
 
   private readonly form = viewChild(AuctionFormComponent);

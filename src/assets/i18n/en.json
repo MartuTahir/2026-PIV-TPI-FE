@@ -11197,7 +11197,7 @@
           "sourceLabel": "Item source",
           "sourceTemplate": "Base template",
           "sourceOffer": "Shop offer",
-          "sourceLockedNote": "Item source: {{ source }}. It cannot be changed on a saved auction.",
+          "sourceLockedNote": "Item source: {{ source }}. It cannot be changed on a scheduled auction.",
           "offerLabel": "Shop offer to auction",
           "offerSearchLabel": "Search offer",
           "offerSearchPlaceholder": "Search by name or description",
