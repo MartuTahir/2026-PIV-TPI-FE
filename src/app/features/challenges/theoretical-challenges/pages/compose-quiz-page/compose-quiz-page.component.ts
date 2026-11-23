@@ -858,7 +858,11 @@ export class ComposeQuizPageComponent {
   /** The questions written in «Escribir» and added to the quiz during this opening of the panel. */
   readonly writtenAdded = signal(0);
 
-  /** 1 while the form of «Escribir» holds a complete question that «Añadir al desafío» would take. */
+  /**
+   * 1 while the form of «Escribir» holds a complete question that «Añadir al desafío» would take. A
+   * question written in steps counts before its last step too; the button then waits for it
+   * ({@link writtenBeforeLastStep}) and says why.
+   */
   readonly pendingWritten = computed(() => {
     const form = this.editor()?.staged ? this.editorForm() : undefined;
     return form?.dirty() && form.isComplete() && !this.editorCourseLoading() ? 1 : 0;
@@ -954,6 +958,11 @@ export class ComposeQuizPageComponent {
     const state = this.editor();
     const form = this.editorForm();
     if (state?.staged && state.type && form?.dirty()) {
+      // A question written in steps is added only from its last one, as «Agregar esta pregunta».
+      if (!form.onLastStep()) {
+        this.addTab.set('write');
+        return;
+      }
       if (!form.isComplete()) {
         this.externalEditorProblems.set([]);
         this.showEditorProblems.set(true);
@@ -1358,9 +1367,10 @@ export class ComposeQuizPageComponent {
    * not on its last step yet: «Añadir al desafío» waits until the professor has gone through them all.
    */
   readonly writtenBeforeLastStep = computed(() => {
-    const steps = this.editorSteps();
+    // The form's own step, not the one it announces through an effect: that one lags behind when
+    // turning the AI on adds the steps.
     const form = this.editor()?.staged ? this.editorForm() : undefined;
-    return !!form?.dirty() && steps !== null && steps.index < steps.count - 1;
+    return !!form?.dirty() && !form.onLastStep();
   });
 
   protected recordEditorSteps(type: TheoryItemType, steps: FormSteps): void {

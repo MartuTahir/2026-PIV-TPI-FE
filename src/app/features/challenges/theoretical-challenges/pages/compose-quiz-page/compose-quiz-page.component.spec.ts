@@ -1359,12 +1359,50 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       expect(page.writtenBeforeLastStep()).toBe(false);
+      expect(footerConfirm()?.disabled).toBe(false);
 
       form.goToStep(1);
       fixture.detectChanges();
       await fixture.whenStable();
       expect(page.writtenBeforeLastStep()).toBe(true);
       expect(footerConfirm()?.disabled).toBe(true);
+    });
+
+    it('waits for the last step the moment the AI turns on, without the steps announced yet', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse(true);
+      const form = editorForm();
+      form.statement.set('Explicá la inversión de dependencias.');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(page.writtenBeforeLastStep()).toBe(false);
+
+      // No change detection in between: the form's effect has not told the page the four steps.
+      form.aiCorrection.set(true);
+      expect(page.writtenBeforeLastStep()).toBe(true);
+    });
+
+    it('does not add an open question before its last step, even if «Añadir al desafío» is reached', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse(true);
+      const form = editorForm();
+      form.aiCorrection.set(true);
+      form.statement.set('Explicá la inversión de dependencias.');
+      form.goToStep(1);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      page.addTab.set('bank');
+
+      page.confirmPicked();
+      fixture.detectChanges();
+
+      expect(page.selected()).toEqual([]);
+      expect(page.addOpen()).toBe(true);
+      expect(page.addTab()).toBe('write');
     });
 
     /** Types into a real control of the open form, the way a person does. */

@@ -55,6 +55,18 @@ describe('QuizAddPanelComponent', () => {
     expect(button('Añadir al desafío (1)')?.disabled).toBe(false);
   });
 
+  it('says why «Añadir al desafío» waits, beside it and tied to it, on any tab', () => {
+    const hint = (): HTMLElement | null => root().querySelector('.add-foot-hint');
+    set('written', 1);
+    expect(hint()).toBeNull();
+    expect(button('Añadir al desafío (1)')?.getAttribute('aria-describedby')).toBeNull();
+
+    set('tab', 'bank');
+    set('confirmBlocked', true);
+    expect(hint()?.textContent).toContain('Recorré todos los pasos de la pregunta de «Escribir»');
+    expect(button('Añadir al desafío (1)')?.getAttribute('aria-describedby')).toBe(hint()?.id);
+  });
+
   it('is a subscreen in place, not a drawer, with the way back at the top left', () => {
     expect(root().querySelector('generic-drawer')).toBeNull();
     const back = root().querySelector<HTMLButtonElement>('.add-back')!;

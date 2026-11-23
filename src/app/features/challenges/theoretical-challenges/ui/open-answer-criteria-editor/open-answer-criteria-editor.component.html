@@ -70,11 +70,12 @@
     </div>
   </div>
 
-  @if (!hasCriteria) {
-    <p class="muted">{{ labels() + '.addHint' | t }}</p>
-  } @else {
-    <!-- Criteria and penalties are optional: a blank row is dropped. Each list words it its own way. -->
-    <p class="muted optional-note">{{ labels() + '.optionalNote' | t }}</p>
+  <!--
+    Criteria and penalties are optional: a blank row is dropped. Each list words it its own way, and
+    the note stays when the last row is removed.
+  -->
+  <p class="muted optional-note">{{ labels() + '.optionalNote' | t }}</p>
+  @if (hasCriteria) {
     <!-- Visible column labels; each input keeps its own accessible name with the row number. -->
     <div class="criteria-columns" aria-hidden="true">
       <span></span>

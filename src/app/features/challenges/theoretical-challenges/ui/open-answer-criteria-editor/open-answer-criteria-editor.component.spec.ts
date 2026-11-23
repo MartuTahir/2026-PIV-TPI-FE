@@ -53,6 +53,15 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(text(fixture)).toContain('Suma: 100 / 100');
   });
 
+  it('keeps the note about optional criteria with no rows, as when the last one is removed', () => {
+    const fixture = render();
+
+    expect(element(fixture).querySelector('.optional-note')?.textContent).toContain(
+      'Los criterios son opcionales, pero te sugerimos agregarlos',
+    );
+    expect(text(fixture)).not.toContain('Opcional: repartí la nota');
+  });
+
   it('makes the key from the name without repeating it', () => {
     const fixture = render();
     const editor = fixture.componentInstance;

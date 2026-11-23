@@ -147,12 +147,19 @@ const ADD_PANEL_TABS: readonly AddPanelTab[] = ['write', 'bank', 'ai'];
         }
       </div>
       <footer class="add-foot">
+        <!-- Why «Añadir al desafío» waits, beside it and on any tab: the question is in «Escribir». -->
+        @if (confirmBlocked()) {
+          <p class="add-foot-hint" id="add-confirm-blocked">
+            {{ 'myQuiz.wizard.panel.finishSteps' | t }}
+          </p>
+        }
         <generic-button variant="quiet" [disabled]="adding()" (click)="closed.emit()">
           {{ 'myQuiz.wizard.panel.cancel' | t }}
         </generic-button>
         <generic-button
           variant="primary"
           [disabled]="count() === 0 || adding() || confirmBlocked()"
+          [ariaDescribedBy]="confirmBlocked() ? 'add-confirm-blocked' : null"
           (click)="confirm.emit()"
         >
           {{ 'myQuiz.wizard.panel.confirm' | t: { count: count() } }}
