@@ -180,6 +180,10 @@
             />
           } @else if (movements().length > 0) {
             <app-credit-movement-list [movements]="movements()" audience="teacher" />
+          }
+          @if (
+            page() > 0 || historyWindow()?.nextCursor || movements().length > pageSizeOptions[0]
+          ) {
             <div class="pagination">
               <generic-pagination
                 appAnnouncePagination

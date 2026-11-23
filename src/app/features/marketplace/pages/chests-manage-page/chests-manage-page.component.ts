@@ -61,7 +61,7 @@ import { ChestManageCardComponent } from '../../ui/chest-manage-card/chest-manag
 import { ChestManageRowComponent } from '../../ui/chest-manage-row/chest-manage-row.component';
 import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 
-const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chests';
+const VIEW_STORAGE_KEY = 'tpi.view.marketplace';
 const STATUS_OPTIONS: (ChestStatus | 'ALL')[] = ['ALL', 'DRAFT', 'PUBLISHED', 'DEACTIVATED'];
 
 /** tpi-market answers a longer term with 400 VALIDATION_TOO_LONG (`ChestLimits.MAX_SEARCH_LENGTH`). */

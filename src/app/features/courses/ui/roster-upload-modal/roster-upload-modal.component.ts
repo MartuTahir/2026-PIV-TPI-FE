@@ -21,11 +21,15 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ExportService } from '../../../../core/services/export.service';
 
 import {
+  buildRosterTemplateCsv,
   CSV_FILE_EXTENSION,
   CSV_MAX_SIZE_BYTES,
   CSV_MIME_TYPES,
+  CSV_TEMPLATE_FILE_NAME,
+  CSV_TEMPLATE_HEADER,
   CsvImportResult,
 } from '../../data-access/csv-import.models';
 import { csvRowErrorKey } from '../../data-access/csv-row-error';
@@ -151,6 +155,22 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
                 </generic-callout>
               }
 
+              <div class="template-row">
+                <p class="template-hint">
+                  {{ 'courses.rosterUpload.templateHint' | t }}
+                  <code>{{ templateHeader }}</code>
+                </p>
+                <generic-button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="csvSubmitting()"
+                  (click)="downloadTemplate()"
+                >
+                  {{ 'courses.rosterUpload.templateDownload' | t }}
+                </generic-button>
+              </div>
+
               <label
                 class="dropzone"
                 [class.dragging]="isDragging()"
@@ -228,6 +248,18 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
       display: grid;
       gap: 1rem;
     }
+    .template-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+    }
+    .template-hint {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: 0.85rem;
+    }
     .dropzone {
       position: relative;
       display: grid;
@@ -286,6 +318,10 @@ import { CsvImportSummaryComponent } from '../csv-import-summary/csv-import-summ
 })
 export class RosterUploadModalComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly exportService = inject(ExportService);
+
+  /** Column the roster file must carry, shown next to the template download. */
+  protected readonly templateHeader = CSV_TEMPLATE_HEADER;
 
   /**
    * Whether the professor may write in this cohort.
@@ -477,6 +513,11 @@ export class RosterUploadModalComponent {
 
     this.csvBlocked.set(false);
     this.csvSubmitted.emit(file);
+  }
+
+  /** Saves the one-column roster template, built in the browser with no request. */
+  downloadTemplate(): void {
+    this.exportService.saveBlob(buildRosterTemplateCsv(), CSV_TEMPLATE_FILE_NAME);
   }
 
   fileSizeLabel(file: File): string {

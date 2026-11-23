@@ -1,5 +1,6 @@
 import { GradeScale, formatInScale, toScaleCents } from './grade-scale';
 import {
+  AiUnavailableReason,
   CorrectionSuggestion,
   CriterionScore,
   PenaltyScore,
@@ -74,12 +75,15 @@ export interface PenaltiesView {
  * - `terms`: the suggestion comes from the key terms: the AI was not used (`NOT_APPLIED`),
  *   or it failed (`UNAVAILABLE`) and the key terms gave a verdict (`aiFailed`).
  *
+ * `unavailable` and a `terms` with `aiFailed` carry why the AI could not grade it, or null when
+ * the service did not say.
+ *
  * Points are already on the content's scale, as text.
  */
 export type SuggestionView =
   | { readonly kind: 'none' }
   | { readonly kind: 'requested' }
-  | { readonly kind: 'unavailable' }
+  | { readonly kind: 'unavailable'; readonly reason: AiUnavailableReason | null }
   | { readonly kind: 'noMaterial' }
   | { readonly kind: 'review' }
   | {
@@ -102,7 +106,75 @@ export type SuggestionView =
       readonly missingTerms: readonly string[];
       /** True when the AI failed and this is the fallback by key terms: the professor checks it. */
       readonly aiFailed: boolean;
+      /** Why the AI failed, with `aiFailed`; null without it or when the service did not say. */
+      readonly aiFailedReason: AiUnavailableReason | null;
     };
+
+/** The reasons this front knows; any other one reads as `TECHNICAL`. */
+const KNOWN_UNAVAILABLE_REASONS: ReadonlySet<string> = new Set<AiUnavailableReason>([
+  'BLANK_ANSWER',
+  'AI_DISABLED',
+  'FUNCTION_OFF',
+  'TEACHER_KEY_REQUIRED',
+  'TEACHER_KEY_SUSPENDED',
+  'TEACHER_KEY_NO_BALANCE',
+  'USAGE_CAP',
+  'TECHNICAL',
+]);
+
+/**
+ * Why the AI could not grade the answer, as this front shows it.
+ * @param suggestion the suggestion of the answer
+ * @returns the known reason, `TECHNICAL` for one this front does not know, or null when absent
+ */
+const unavailableReasonOf = (suggestion: CorrectionSuggestion): AiUnavailableReason | null => {
+  const reason = suggestion.unavailableReason;
+  if (reason == null) {
+    return null;
+  }
+  return KNOWN_UNAVAILABLE_REASONS.has(reason) ? (reason as AiUnavailableReason) : 'TECHNICAL';
+};
+
+/** The text of each reason, under `manualCorrection.suggestion.aiUnavailable`. */
+const UNAVAILABLE_REASON_KEYS: Record<AiUnavailableReason, string> = {
+  BLANK_ANSWER: 'blankAnswer',
+  AI_DISABLED: 'aiDisabled',
+  FUNCTION_OFF: 'functionOff',
+  TEACHER_KEY_REQUIRED: 'teacherKeyRequired',
+  TEACHER_KEY_SUSPENDED: 'teacherKeySuspended',
+  TEACHER_KEY_NO_BALANCE: 'teacherKeyNoBalance',
+  USAGE_CAP: 'usageCap',
+  TECHNICAL: 'technical',
+};
+
+const AI_UNAVAILABLE = 'manualCorrection.suggestion.aiUnavailable';
+
+/**
+ * The text keys of the notice the professor reads when the AI could not grade an answer: why,
+ * then what to do (grade it by hand, or check the suggestion by key terms). A blank answer needs
+ * no next step. Without a reason from the service, the generic text of before.
+ * @param view what the professor sees of the suggestion
+ * @returns the keys to show in order, or null when the case has no such notice
+ */
+export const aiUnavailableNoticeKeys = (view: SuggestionView): readonly string[] | null => {
+  if (view.kind === 'unavailable') {
+    if (view.reason == null) {
+      return ['manualCorrection.suggestion.unavailable'];
+    }
+    const reason = `${AI_UNAVAILABLE}.${UNAVAILABLE_REASON_KEYS[view.reason]}`;
+    return view.reason === 'BLANK_ANSWER' ? [reason] : [reason, `${AI_UNAVAILABLE}.gradeByHand`];
+  }
+  if (view.kind === 'terms' && view.aiFailed) {
+    if (view.aiFailedReason == null) {
+      return ['manualCorrection.suggestion.aiFailedTerms'];
+    }
+    return [
+      `${AI_UNAVAILABLE}.${UNAVAILABLE_REASON_KEYS[view.aiFailedReason]}`,
+      `${AI_UNAVAILABLE}.reviewTerms`,
+    ];
+  }
+  return null;
+};
 
 /** The reasons this front knows: any other one reads as "review it". */
 const KNOWN_REASONS: ReadonlySet<string> = new Set<ReviewReason>([
@@ -159,7 +231,7 @@ export const suggestionView = (
     case 'REQUESTED':
       return { kind: 'requested' };
     case 'UNAVAILABLE':
-      return { kind: 'unavailable' };
+      return { kind: 'unavailable', reason: unavailableReasonOf(suggestion) };
     case 'NO_ORIGIN':
       return { kind: 'noMaterial' };
     case 'SUGGESTED':
@@ -209,7 +281,7 @@ const suggestedView = (
     // A suggestion saved before D19 has no outcome: it comes from the terms.
     case 'NOT_APPLIED':
     case null:
-      return termsView(suggestion, correct, points, false);
+      return termsView(suggestion, correct, points, null);
     default:
       return REVIEW;
   }
@@ -229,29 +301,41 @@ const termsFallbackView = (
   locale?: string,
 ): SuggestionView => {
   const { reviewReason, correct, suggestedPoints } = suggestion;
+  const reason = unavailableReasonOf(suggestion);
   if (
     reviewReason === 'NO_SUPPORT' ||
     isUnclearReason(reviewReason) ||
     correct == null ||
     suggestedPoints == null
   ) {
-    return { kind: 'unavailable' };
+    return { kind: 'unavailable', reason };
   }
-  return termsView(suggestion, correct, formatInScale(suggestedPoints, scale, locale), true);
+  return termsView(suggestion, correct, formatInScale(suggestedPoints, scale, locale), {
+    reason,
+  });
 };
 
+/**
+ * The suggestion by key terms.
+ * @param suggestion the suggestion of the answer
+ * @param correct whether it suggests the answer is correct
+ * @param points the suggested points, as text
+ * @param aiFailure null when the AI was not used; when it failed, why (null if not said)
+ * @returns the `terms` case
+ */
 const termsView = (
   suggestion: CorrectionSuggestion,
   correct: boolean,
   points: string,
-  aiFailed: boolean,
+  aiFailure: { readonly reason: AiUnavailableReason | null } | null,
 ): SuggestionView => ({
   kind: 'terms',
   correct,
   points,
   matchedTerms: suggestion.matchedTerms ?? [],
   missingTerms: suggestion.missingTerms ?? [],
-  aiFailed,
+  aiFailed: aiFailure !== null,
+  aiFailedReason: aiFailure?.reason ?? null,
 });
 
 /**

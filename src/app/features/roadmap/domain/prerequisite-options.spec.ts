@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Activity, Connection, Section } from '../data-access/roadmap/roadmap.models';
 import {
+  onlySelectedPrerequisites,
   optionIdsOf,
   optionNameOf,
   prerequisiteOptionsForNewNode,
@@ -55,6 +56,26 @@ const SECTIONS: Section[] = [
   ),
   section('u2', [node('d'), node('e')], { order: 2 }),
 ];
+
+describe('onlySelectedPrerequisites', () => {
+  it('keeps only the selected elements, blocking a section kept just to hold one of them', () => {
+    const tree = onlySelectedPrerequisites(
+      prerequisiteOptionsOf(SECTIONS, [], '').sections,
+      new Set(['c', 'u2']),
+    );
+
+    expect(tree.map(section => [section.element.id, section.element.blocked])).toEqual([
+      ['u1', true],
+      ['u2', false],
+    ]);
+    expect(tree[0].nodes).toEqual([]);
+    expect(tree[0].sections.map(section => section.nodes.map(node => node.id))).toEqual([['c']]);
+    expect(tree[1].nodes).toEqual([]);
+    expect(
+      onlySelectedPrerequisites(prerequisiteOptionsOf(SECTIONS, [], 'd').sections, new Set()),
+    ).toEqual([]);
+  });
+});
 
 describe('prerequisiteOptionsForNewNode', () => {
   it('offers the same nodes as for a saved node, since the new one has nothing to exclude', () => {
@@ -118,6 +139,96 @@ describe('prerequisiteOptionsOf', () => {
     expect(ids.has('d')).toBe(false);
     expect(ids.has('o')).toBe(false);
     expect(ids.has('start')).toBe(false);
+  });
+
+  it('never offers a life-recovery node, not even to a node that does not exist yet', () => {
+    const withRecovery: Section[] = [
+      section('u1', [
+        node('a'),
+        node('r', { type: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+      ]),
+      section('u2', [node('d')], { order: 2 }),
+    ];
+    const nodeIds = (options: ReturnType<typeof prerequisiteOptionsOf>): string[] =>
+      options.elements.filter(element => element.kind === 'node').map(element => element.id);
+
+    expect(nodeIds(prerequisiteOptionsOf(withRecovery, [], 'd'))).toEqual(['a']);
+    expect(nodeIds(prerequisiteOptionsForNewNode(withRecovery, [], 'u2'))).toEqual(['a', 'd']);
+  });
+
+  it('offers a life-recovery node nothing new, only what it has saved to take it out', () => {
+    const recovery = node('r', {
+      type: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+    });
+    const options = prerequisiteOptionsOf(
+      [section('u1', [node('a'), node('b'), recovery]), section('u2', [node('d')])],
+      [],
+      'r',
+    );
+
+    expect(options.elements.map(element => [element.kind, element.id])).toEqual([
+      ['section', 'u1'],
+      ['node', 'a'],
+    ]);
+    expect(
+      prerequisiteOptionsOf(
+        [section('u1', [node('a'), node('r', { livesPolicy: 'RECOVERY' })])],
+        [],
+        'r',
+      ).elements,
+    ).toEqual([]);
+  });
+
+  it('lets the caller say whether the owner may require, whatever its saved policy', () => {
+    const recovery = node('r', {
+      type: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+    });
+    const sections = [section('u1', [node('a'), node('b'), recovery]), section('u2', [node('d')])];
+    const nodeIds = (options: ReturnType<typeof prerequisiteOptionsOf>): [string, boolean][] =>
+      options.elements
+        .filter(element => element.kind === 'node')
+        .map(element => [element.id, element.blocked]);
+
+    // Switched back to a standard node: everything is offered again, nothing blocked.
+    expect(nodeIds(prerequisiteOptionsOf(sections, [], 'r', true))).toEqual([
+      ['a', false],
+      ['b', false],
+      ['d', false],
+    ]);
+    // A standard node being turned into a recovery one: only what it has saved (here, nothing).
+    expect(
+      nodeIds(prerequisiteOptionsOf([section('u1', [node('a'), node('s')])], [], 's', false)),
+    ).toEqual([]);
+  });
+
+  it('lists the saved-only offer in course order: a section, its nodes, then its subsections', () => {
+    const recovery = node('r', {
+      type: 'practical-challenge',
+      livesPolicy: 'RECOVERY',
+      rule: {
+        op: 'AND',
+        operands: [
+          { elementId: 'a', elementType: 'NODE' },
+          { elementId: 'c', elementType: 'NODE' },
+        ],
+      },
+    });
+    const sections = [
+      section('u1', [node('a'), recovery], {
+        subsections: [section('z1', [node('c')], { parentSectionId: 'u1' })],
+      }),
+    ];
+
+    expect(prerequisiteOptionsOf(sections, [], 'r').elements.map(element => element.id)).toEqual([
+      'u1',
+      'a',
+      'z1',
+      'c',
+    ]);
   });
 
   it('offers units and subsections as elements of their own, with the path of a subsection', () => {

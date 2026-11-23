@@ -2256,6 +2256,56 @@ describe('ComposeQuizPageComponent', () => {
       expect(draft.kind === 'draft' && 'aiCorrection' in draft.request).toBe(false);
     });
 
+    describe('a course whose AI cannot be confirmed', () => {
+      /** Answers the course without telling whether it has AI, as the fallback read does. */
+      async function answerCourseWithoutAi(): Promise<void> {
+        TestBed.tick();
+        for (const request of courseRequests()) {
+          request.flush({ id: courseCohortId });
+        }
+        await fixture.whenStable();
+        TestBed.tick();
+        fixture.detectChanges();
+      }
+
+      const notice = (): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-course-ai-unconfirmed]');
+
+      it('says so where "Correct with AI" goes and still adds the question, by key terms only', async () => {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourseWithoutAi();
+        const form = editorForm();
+        form.statement.set('HTTP no guarda estado.');
+        form.openInstructions.set('Justificá tu respuesta.');
+
+        expect(page.editorCourseAiUnconfirmed()).toBe(true);
+        expect(form.courseAiUnconfirmed()).toBe(true);
+        expect(notice()).not.toBeNull();
+
+        page.confirmEditor();
+
+        const [draft] = page.selected();
+        expect(draft.kind === 'draft' && draft.request).toBeTruthy();
+        expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBeFalsy();
+      });
+
+      it('reads the course again on retry and offers the AI correction once it is confirmed', async () => {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourseWithoutAi();
+
+        editorForm().courseAiRetry.emit();
+
+        expect(await answerCourse(true)).toHaveLength(1);
+        expect(page.editorCourseAiUnconfirmed()).toBe(false);
+        expect(page.courseHasAi()).toBe(true);
+        expect(notice()).toBeNull();
+      });
+    });
+
     it('lists what is missing instead of adding an incomplete question', async () => {
       await start();
       page.openNewQuestion();
@@ -2687,7 +2737,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(questions).toEqual(['Pregunta 1: ¿Complejidad de la búsqueda binaria? 3 entregas']);
       expect(
         element.querySelector('app-recalculation-confirm [role="dialog"]')?.textContent,
-      ).toContain('Esto recalcula 3 entregas; algunas notas pueden bajar.');
+      ).toContain('Esto recalcula 3 entregas; algunas notas pueden cambiar.');
     });
 
     it('a late impact after the professor opened the bank opens no dialog over it (FE-07)', async () => {
@@ -2808,7 +2858,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain(
-        'Esto recalcula 3 entregas; algunas notas pueden bajar.',
+        'Esto recalcula 3 entregas; algunas notas pueden cambiar.',
       );
       expect(updateItem).not.toHaveBeenCalled();
       expect(createItem).not.toHaveBeenCalled();
@@ -3153,7 +3203,7 @@ describe('ComposeQuizPageComponent', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain(
-        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden bajar.',
+        'Estos cambios recalculan entregas de 2 preguntas; algunas notas pueden cambiar.',
       );
       const questions = Array.from(dialog()!.querySelectorAll('.impact-question')).map(item =>
         item.textContent?.replace(/\s+/g, ' ').trim(),

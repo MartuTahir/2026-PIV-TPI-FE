@@ -486,11 +486,8 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (
-      !this.permissions.can('configureCohortParameters') ||
-      this.isStudent() ||
-      !this.facade.hasWriteRole()
-    ) {
+    // A read-only professor also sees the parameters: the page shows them without editing.
+    if (!this.permissions.can('configureCohortParameters') || this.isStudent()) {
       hidden.push('parameters');
     }
     // The sections the shell sidebar already offers for the role (it links straight to this

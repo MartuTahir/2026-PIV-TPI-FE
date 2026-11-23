@@ -1933,6 +1933,74 @@ describe('PlayComponent', () => {
     expect(panelHeadings.every(h => h.getAttribute('aria-level') === '2')).toBe(true);
   });
 
+  it('keeps the character and the camera free while the unit node list is open', async () => {
+    const mockWorld3d = {
+      refreshAvatar: vi.fn().mockResolvedValue(undefined),
+      setControlsBlocked: vi.fn(),
+      setRewardChestAvailable: vi.fn(),
+      focusNode: vi.fn(),
+      setSelectedNode: vi.fn(),
+      init: vi.fn().mockResolvedValue(undefined),
+      setView: vi.fn(),
+      applyTheme: vi.fn(),
+      setEffectsEnabled: vi.fn(),
+      refreshVisibility: vi.fn(),
+      destroy: vi.fn(),
+      dispose: vi.fn(),
+      celebrateUnlockNode: vi.fn().mockReturnValue(false),
+      cancelUnlockCelebration: vi.fn(),
+      unlockBannerAnchor: vi.fn().mockReturnValue(null),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [HexWorldPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
+        {
+          provide: AuthService,
+          useValue: {
+            currentUser: signal({ id: 'student-1', role: 'student' }),
+            roles: computed(() => 'student'),
+          },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: {
+              queryParamMap: { get: (): string | null => null },
+              paramMap: {
+                get: (key: string): string | null =>
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
+              },
+            },
+          },
+        },
+      ],
+    })
+      .overrideComponent(HexWorldPageComponent, {
+        set: {
+          providers: [{ provide: World3dService, useValue: mockWorld3d }],
+        },
+      })
+      .compileComponents();
+
+    const fixture = TestBed.createComponent(HexWorldPageComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.contentsOpen.set(true);
+    fixture.detectChanges();
+    expect(mockWorld3d.setControlsBlocked).toHaveBeenLastCalledWith(false);
+
+    // A click on the map (outside the panel) leaves the list open: it drags the camera instead.
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component.contentsOpen()).toBe(true);
+    expect(document.querySelector('#unit-contents-panel')).not.toBeNull();
+  });
+
   it('toggles the visual effects when clicking the FX button', async () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),

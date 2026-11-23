@@ -31,7 +31,12 @@
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
 @if (isStudent()) {
-  <app-student-badges [courseCohortId]="courseCohortId()" [nodes]="nodes()" [view]="mineView()" />
+  <app-student-badges
+    [courseCohortId]="courseCohortId()"
+    [nodes]="nodes()"
+    [view]="mineView()"
+    [refreshTrigger]="studentBadgeRefresh()"
+  />
 } @else {
   @if (roles.role() === 'TEACHER') {
     <div class="badge-actions">

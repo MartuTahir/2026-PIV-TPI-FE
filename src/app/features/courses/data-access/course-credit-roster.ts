@@ -13,7 +13,7 @@ import { debounceTime, distinctUntilChanged, map } from 'rxjs';
 
 import { PAGE_SIZE, persistedPageSize } from '../../../core/pagination';
 import { CourseAiCreditsService } from './course-ai-credits.service';
-import { canRetryCourseCredits } from './course-ai-credit-context';
+import { canRetryCourseCredits, sameCreditQuery } from './course-ai-credit-context';
 import type { CourseCreditQuery, CreditRosterSort } from './course-ai-credit.models';
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -35,9 +35,10 @@ export function createCourseCreditRoster(
     { initialValue: '' },
   );
   const sort = signal<CreditRosterSort>(initialSort);
+  const scope = computed(query, { equal: sameCreditQuery });
   const generation = signal(0);
   const filters = computed(() => ({
-    query: query(),
+    query: scope(),
     size: pageSize(),
     search: appliedSearch(),
     sort: sort(),
@@ -58,7 +59,7 @@ export function createCourseCreditRoster(
   });
   const response = computed(() => (students.hasValue() ? students.value() : undefined));
   const snapshot = () => ({
-    query: query(),
+    query: scope(),
     answer: response(),
     allowed: canRetryCourseCredits(students.error()),
   });
@@ -74,7 +75,7 @@ export function createCourseCreditRoster(
   const total = computed(() => result()?.page.totalItems ?? 0);
 
   effect(() => {
-    if (!query()) {
+    if (!scope()) {
       // An idle request does not cancel a pending HTTP read in Angular.
       students.set(undefined);
       return;

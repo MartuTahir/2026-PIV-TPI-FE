@@ -65,6 +65,11 @@ export class RosterFacade {
   });
 
   /** Error state if the roster request fails. */
+  /** Nothing to show yet: a background read keeps the roster on screen instead. */
+  readonly isFirstLoad = computed<boolean>(
+    () => this.rosterResource.isLoading() && !this.rosterResource.hasValue(),
+  );
+
   readonly error = computed<unknown>(() => {
     return this.rosterResource.error();
   });

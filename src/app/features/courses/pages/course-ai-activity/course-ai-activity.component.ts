@@ -33,7 +33,6 @@ import {
   courseCreditCost,
   courseCreditDomain,
   courseCreditDomainsByCost,
-  sameCreditQuery,
 } from '../../data-access/course-ai-credit-context';
 import { createCourseCreditRoster } from '../../data-access/course-credit-roster';
 import type {
@@ -114,13 +113,10 @@ export class CourseAiActivityComponent {
   );
 
   /** The per-student list does not depend on the chart granularity: changing it keeps the rows. */
-  private readonly studentsQuery = computed<CourseCreditQuery | undefined>(
-    () => {
-      const query = this.query();
-      return query ? { ...query, granularity: 'day' } : undefined;
-    },
-    { equal: sameCreditQuery },
-  );
+  private readonly studentsQuery = computed<CourseCreditQuery | undefined>(() => {
+    const query = this.query();
+    return query ? { ...query, granularity: 'day' } : undefined;
+  });
   readonly rosterTable = createCourseCreditRoster(this.studentsQuery, {
     key: 'cost',
     direction: 'desc',

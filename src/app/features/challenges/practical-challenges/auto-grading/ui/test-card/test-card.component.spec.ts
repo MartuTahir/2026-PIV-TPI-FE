@@ -254,12 +254,25 @@ describe('TestCardComponent', () => {
     expect(header).not.toContain('≈');
   });
 
-  it('reveals the weight errors for a weight above 100 and for more than 2 decimals', () => {
+  it('rounds the collapsed weight to 2 decimals: 33.33333 shows as 33,33 %', () => {
+    render({ card: { collapsed: true, points: 33.33333 } });
+    expect(host.querySelector('.test-card-header')?.textContent).toContain('Peso 33,33 %');
+  });
+
+  it('keeps validity.stepMismatch false when points has 5 decimals', () => {
+    render({ card: { points: 33.33333 } });
+    const input = inputByLabel('Peso (%)');
+    expect(input).not.toBeNull();
+    expect(input?.checkValidity()).toBe(true);
+    expect(input?.validity.stepMismatch).toBe(false);
+  });
+
+  it('reveals the weight errors for a weight above 100 and for more than 5 decimals', () => {
     render({ card: { points: 150 }, errors: { points: 'max' }, allTouched: true });
     expect(host.textContent).toContain('El peso máximo es 100 %.');
 
-    render({ card: { points: 33.333 }, errors: { points: 'decimals' }, allTouched: true });
-    expect(host.textContent).toContain('Usá hasta 2 decimales.');
+    render({ card: { points: 33.333333 }, errors: { points: 'decimals' }, allTouched: true });
+    expect(host.textContent).toContain('Usá hasta 5 decimales.');
 
     render({ card: { points: 0.5 }, errors: { points: 'min' }, allTouched: true });
     expect(host.textContent).toContain('El peso mínimo es 1 %.');
@@ -360,7 +373,7 @@ describe('TestCardComponent', () => {
     expect(triggers.map(trigger => trigger.getAttribute('aria-label'))).toContain(
       'Ayuda: Modo de puntaje',
     );
-    for (const trigger of triggers) {
+    for (const trigger of triggers.filter(trigger => !trigger.closest('legend'))) {
       expect(trigger.closest('label, h1, h2, h3, h4, h5, h6')).toBeNull();
       expect(trigger.closest('app-help-hint')?.classList).toContain('field-help-slot');
     }
@@ -368,6 +381,15 @@ describe('TestCardComponent', () => {
       label.textContent?.trim(),
     );
     expect(scoringLabel).toContain('Modo de puntaje');
+  });
+
+  it('puts the visibility help right after "Qué ve el alumno"', () => {
+    render();
+
+    const legend = host.querySelector('.field-visibility > legend');
+    const trigger = legend?.querySelector<HTMLButtonElement>('app-help-hint button');
+    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Qué ve el alumno');
+    expect(legend?.textContent).toContain('Qué ve el alumno');
   });
 
   it('lays the fields out in one flat row, with the visibility group named, and the methods below', () => {

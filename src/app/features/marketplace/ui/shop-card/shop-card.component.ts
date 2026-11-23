@@ -9,6 +9,7 @@ import { lackWords } from '../catalog-offer/catalog-offer-view';
 import { ShopOffer } from '../catalog-offer/shop-offer-view';
 import { ItemIcon3dComponent, MARKET_ART_3D } from '../item-icon-3d/item-icon-3d.component';
 import { ItemArtComponent } from '../item-art/item-art.component';
+import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.component';
 
 /**
  * Offer of the student's shop as a whole-card action: icon, type and name, effect, the notes that
@@ -31,6 +32,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
     GenericIcon,
     GenericItemIcon,
     ItemIcon3dComponent,
+    RobotSkinIconComponent,
     NgTemplateOutlet,
     TPipe,
   ],
@@ -60,7 +62,9 @@ import { ItemArtComponent } from '../item-art/item-art.component';
       }
       <div class="head" [class.head-manage]="manage()">
         <span [class]="'icon-box tone-' + shop().view.tone">
-          @if (art3d) {
+          @if (shop().view.robotSkinId; as skin) {
+            <app-robot-skin-icon [skin]="skin" [size]="44" />
+          } @else if (art3d) {
             <app-item-icon-3d
               [kind]="shop().view.kind"
               [tier]="shop().view.tier"
@@ -153,7 +157,9 @@ export class ShopCardComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The offer with what decides how it is bought: sold out, off sale, coins missing. */
-  readonly shop = input.required<Pick<ShopOffer, 'view' | 'lack' | 'soldOut' | 'unavailable'>>();
+  readonly shop = input.required<
+    Pick<ShopOffer, 'view' | 'lack' | 'soldOut' | 'unavailable'> & Partial<Pick<ShopOffer, 'owned'>>
+  >();
   /** The professor's catalog: no purchase, with status, sales and the projected actions. */
   readonly manage = input(false);
   /** The course is archived, so nothing can be bought. */
@@ -165,13 +171,20 @@ export class ShopCardComponent {
   readonly buy = output();
 
   /**
-   * Single blocking reason by precedence: course closed, sold out, off sale, lives cap, coins
-   * missing. Only this blocking reason is shown in both the notes and the disabled CTA.
+   * Single blocking reason by precedence: already owned (a skin), course closed, sold out, off
+   * sale, lives cap, coins missing. Only this blocking reason is shown in both the notes and the disabled CTA.
    */
   protected readonly blockedReason = computed<
-    'courseClosed' | 'soldOut' | 'notAvailable' | 'maxLivesBlocked' | 'insufficientBalance' | null
+    | 'alreadyOwned'
+    | 'courseClosed'
+    | 'soldOut'
+    | 'notAvailable'
+    | 'maxLivesBlocked'
+    | 'insufficientBalance'
+    | null
   >(() => {
-    const { soldOut, unavailable, lack } = this.shop();
+    const { soldOut, unavailable, lack, owned } = this.shop();
+    if (owned) return 'alreadyOwned';
     if (this.courseClosed()) return 'courseClosed';
     if (soldOut) return 'soldOut';
     if (unavailable) return 'notAvailable';

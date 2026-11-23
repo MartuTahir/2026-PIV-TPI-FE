@@ -32,11 +32,13 @@ describe('GradingYamlPanelComponent', () => {
     cardsCount?: number;
     cardErrors?: { name: string; error: string }[];
     targetChange?: { from: string; to: string } | null;
+    blockedReason?: string | null;
   }): void {
     fixture.componentRef.setInput('compiledYaml', config.compiled ?? COMPILED);
     fixture.componentRef.setInput('publishedYaml', config.published);
     fixture.componentRef.setInput('cardsCount', config.cardsCount ?? 2);
     fixture.componentRef.setInput('cardErrors', config.cardErrors ?? []);
+    fixture.componentRef.setInput('blockedReason', config.blockedReason ?? null);
     fixture.componentRef.setInput(
       'targetChange',
       config.targetChange !== undefined ? config.targetChange : null,
@@ -73,7 +75,38 @@ describe('GradingYamlPanelComponent', () => {
       compiled: `${COMPILED}  memoryMb: 512\n`,
     });
 
-    expect(text()).toContain('1 líneas agregadas y 0 líneas eliminadas');
+    expect(text()).toContain('1 línea agregada y 0 líneas eliminadas');
+  });
+
+  it('does not call the YAML ready to save while the page names a reason it cannot be saved', () => {
+    render({
+      published: COMPILED,
+      compiled: `${COMPILED}  memoryMb: 512
+`,
+      blockedReason: 'Corregí los errores marcados en las pruebas.',
+    });
+
+    expect(fixture.componentInstance.bannerState()).toBe('danger');
+    expect(host().querySelector('generic-callout[tone="danger"]')).not.toBeNull();
+    expect(host().querySelector('ul.diff-extra')).toBeNull();
+    expect(text()).toContain('Corregí los errores marcados en las pruebas.');
+    expect(text()).not.toContain('Listo para guardar');
+  });
+
+  it('agrees each count with its noun and uses the same verb in both summaries', () => {
+    render({
+      published: `${COMPILED}  memoryMb: 256
+`,
+      compiled: `${COMPILED}  memoryMb: 512
+`,
+      cardsCount: 2,
+    });
+
+    expect(text()).toContain('1 línea agregada y 1 línea eliminada');
+    expect(text()).toContain(
+      'Listo para guardar: 1 línea agregada y 1 línea eliminada en el YAML.',
+    );
+    expect(text()).not.toContain('quitada');
   });
 
   it('says there are no changes when the committed YAML matches the compiled one', () => {
@@ -175,7 +208,9 @@ describe('GradingYamlPanelComponent', () => {
     });
 
     expect(fixture.componentInstance.bannerState()).toBe('success');
-    expect(text()).toContain('Listo para guardar: 1 líneas agregadas y 0 quitadas en el YAML.');
+    expect(text()).toContain(
+      'Listo para guardar: 1 línea agregada y 0 líneas eliminadas en el YAML.',
+    );
   });
 
   it('shows target change notice in the changes section', () => {

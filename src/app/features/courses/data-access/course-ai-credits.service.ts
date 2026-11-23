@@ -1,14 +1,7 @@
 import { HttpContext, type HttpResourceRef } from '@angular/common/http';
-import {
-  Injectable,
-  inject,
-  resource,
-  untracked,
-  type ResourceRef,
-  type Signal,
-} from '@angular/core';
+import { Injectable, inject, untracked, type Signal } from '@angular/core';
 
-import { firstValueFrom, fromEvent, map, takeUntil } from 'rxjs';
+import { map } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -39,10 +32,7 @@ import {
   type CreditHistoryRequest,
 } from './course-credit-history';
 
-/**
- * Students per credit page: the contract maximum, so a course of about 150 students loads in two
- * reads and the pages can search, sort and paginate every student on the client.
- */
+/** Maximum page size of the legacy /students endpoint. */
 const STUDENTS_PAGE_LIMIT = '100';
 
 /** The query of the movement history of the signed-in student: the course and an optional range. */
@@ -192,46 +182,6 @@ export class CourseAiCreditsService {
         return page;
       },
     );
-  }
-  /** Re-read the loaded window using fresh opaque cursors; publish it atomically. */
-  studentsSnapshotResource(
-    query: () => { query: CourseCreditQuery; pageCount: number; revision: number } | undefined,
-  ): ResourceRef<{ page: ProfessorCreditStudentPage; cursor?: string }[] | undefined> {
-    return resource({
-      params: query,
-      loader: async ({ params: request, abortSignal }) => {
-        const pages: { page: ProfessorCreditStudentPage; cursor?: string }[] = [];
-        const visited = new Set<string>();
-        let cursor: string | undefined;
-        for (let index = 0; index < request.pageCount; index++) {
-          abortSignal.throwIfAborted();
-          const page = await firstValueFrom(
-            this.http
-              .get<ProfessorCreditStudentPage>(this.base(request.query.cohortId) + '/students', {
-                params: {
-                  ...this.dates(request.query),
-                  granularity: request.query.granularity,
-                  limit: STUDENTS_PAGE_LIMIT,
-                  ...(cursor === undefined ? {} : { cursor }),
-                },
-                context: this.quiet(),
-              })
-              .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
-            { defaultValue: undefined },
-          );
-          abortSignal.throwIfAborted();
-          if (!page) throw new Error('Missing student credit report');
-          if (page.courseCohortId !== request.query.cohortId)
-            throw new Error('Unexpected cohort in credit report');
-          pages.push({ page, cursor });
-          if (page.nextCursor === null) break;
-          if (visited.has(page.nextCursor)) throw new Error('Repeated student credit cursor');
-          visited.add(page.nextCursor);
-          cursor = page.nextCursor;
-        }
-        return pages;
-      },
-    });
   }
   studentResource(
     query: () => CourseCreditStudentQuery | undefined,

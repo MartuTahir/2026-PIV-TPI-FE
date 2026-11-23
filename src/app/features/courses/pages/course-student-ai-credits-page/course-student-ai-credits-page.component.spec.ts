@@ -250,6 +250,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
 
   it('does not revisit pages when there is no continuation', async () => {
     await load(student, [movement('end', 'DEBIT', '10')]);
+    expect(host().querySelector('generic-pagination')).toBeNull();
     const page = fixture.componentInstance;
     page.goToPage(1);
     await flushMicrotasks();

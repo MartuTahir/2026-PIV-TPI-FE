@@ -316,6 +316,12 @@
             (deleteRequested)="requestDeleteComment($event)"
             (deleteCancelled)="cancelDeleteComment()"
             (deleteConfirmed)="confirmDeleteComment($event)"
+            [editingCommentId]="editingCommentId()"
+            [(editDraft)]="commentEditDraft"
+            [updating]="isUpdatingComment()"
+            (editRequested)="startEditComment($event)"
+            (editSubmitted)="submitEditComment()"
+            (editCancelled)="cancelEditComment()"
           />
         }
       </article>
@@ -733,6 +739,12 @@
                       (deleteRequested)="requestDeleteComment($event)"
                       (deleteCancelled)="cancelDeleteComment()"
                       (deleteConfirmed)="confirmDeleteComment($event)"
+                      [editingCommentId]="editingCommentId()"
+                      [(editDraft)]="commentEditDraft"
+                      [updating]="isUpdatingComment()"
+                      (editRequested)="startEditComment($event)"
+                      (editSubmitted)="submitEditComment()"
+                      (editCancelled)="cancelEditComment()"
                     />
                   }
                 </div>

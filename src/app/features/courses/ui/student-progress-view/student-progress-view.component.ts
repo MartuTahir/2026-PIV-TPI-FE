@@ -18,6 +18,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 /** One number of a summary line: its name and its value, already formatted. */
 export interface ProgressFact {
@@ -47,6 +48,7 @@ const KEYS = 'dashboard.studentProgress';
   imports: [
     NgTemplateOutlet,
     RouterLink,
+    ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
