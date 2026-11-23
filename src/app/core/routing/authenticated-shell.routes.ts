@@ -151,14 +151,6 @@ export const AUTHENTICATED_SHELL_ROUTE: Route = {
             import('../../features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
         },
         {
-          // "Términos y condiciones" of the sidebar footer: a placeholder page until legal lands.
-          path: 'terms',
-          title: () => inject(I18nPort).t('navbar.sidebar.terms'),
-          data: { preload: true },
-          loadComponent: () =>
-            import('../ui/terms-page/terms-page.component').then(m => m.TermsPageComponent),
-        },
-        {
           // "Preparar mi equipo": outside /onboarding on purpose, so the onboarding guard never
           // sees it; gatesGuard (parent) keeps it closed until the onboarding is done.
           path: 'desktop-setup',

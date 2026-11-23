@@ -99,6 +99,15 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
           };
     }
 
+    if (attempt.state === 'RESULTS_HIDDEN') {
+      return {
+        kind: 'toGrade',
+        labelKey: 'studentNodeStatus.resultPending',
+        tone: 'gold',
+        icon: 'clock',
+      };
+    }
+
     const isPending =
       attempt.verdict === 'PENDING' ||
       attempt.state === 'PENDING_CORRECTION' ||

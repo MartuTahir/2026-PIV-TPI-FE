@@ -325,7 +325,7 @@ let nextLegendGroup = 0;
                       #nameInput
                       class="name-input"
                       [label]="'marketplace.offerForm.nameLabel' | t"
-                      [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
+                      [placeholder]="namePlaceholder()"
                       [required]="true"
                       [maxlength]="maxNameLength"
                       [value]="customName()"
@@ -627,7 +627,9 @@ let nextLegendGroup = 0;
                           >
                             {{ aiCreditsPoolText() }}
                           </generic-callout>
-                          <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
+                          @if (!single()) {
+                            <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
+                          }
                         }
                       }
                       @default {
@@ -1070,6 +1072,11 @@ export class OfferFormComponent {
    */
   readonly aiCreditsSimulated = input(false);
   /**
+   * Item type the single layout opens on when it can be sold, e.g. AI credits when the teacher
+   * comes from Créditos. Falls back to the first type on offer; ignored when editing.
+   */
+  readonly preferredType = input<ItemType | null>(null);
+  /**
    * What the course pool allows an AI credits package: the credits left to reserve and whether the
    * course may sell them. `null` while unknown, which blocks nothing.
    */
@@ -1251,6 +1258,15 @@ export class OfferFormComponent {
   );
 
   readonly templateId = signal('');
+  /** Example name of the offer: the one of AI credits packages once that type is chosen. */
+  protected readonly namePlaceholder = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.itemType() === 'AI_CREDITS'
+        ? 'marketplace.offerForm.namePlaceholderAiCredits'
+        : 'marketplace.offerForm.namePlaceholder',
+    );
+  });
   readonly itemType = signal<ItemType>('SHIELD');
   /** Kit sprite of the item type, whose shapes and colours the icon picker offers. */
   readonly itemKind = computed(() => TYPE_KINDS[this.itemType()]);
@@ -2104,7 +2120,14 @@ export class OfferFormComponent {
     // is there from the start. It is the form's own starting point, not an edit: the form stays clean.
     effect(() => {
       if (!this.single() || this.isEdit() || this.templateId()) return;
-      const first = this.cards().find(card => !card.unavailableReason);
+      const available = this.cards().filter(card => !card.unavailableReason);
+      const preferred = this.preferredType();
+      const first =
+        available.find(
+          card =>
+            preferred !== null &&
+            this.templates().find(t => t.templateId === card.id)?.itemType === preferred,
+        ) ?? available[0];
       if (!first) return;
       untracked(() => {
         const template = this.templates().find(t => t.templateId === first.id);

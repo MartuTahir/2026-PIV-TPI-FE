@@ -32,6 +32,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   NotebookAnswerLength,
   NotebookDepth,
+  NotebookKeyModel,
   NotebookKeyReason,
   NotebookKeySource,
   NotebookProfile,
@@ -63,10 +64,17 @@ export interface NotebookProfileRestore {
 export interface NotebookSettingsChanges {
   /** The key chosen, when it is not the one that was chosen. */
   readonly key?: NotebookKeySource;
+  /** The model of the own key picked, when it changed; `null` goes back to the default one. */
+  readonly model?: NotebookKeyModelChange;
   /** The profile to save (`PUT .../profile`). */
   readonly profile?: NotebookProfileInput;
   /** "Restablecer de cero": the saved profiles to drop instead of saving a blank one. */
   readonly restore?: NotebookProfileRestore;
+}
+
+/** The model the own key answers with (`PUT .../key/model`). */
+export interface NotebookKeyModelChange {
+  readonly deploymentId: string | null;
 }
 
 /** Reasons that keep the own key from answering at all in the course: it cannot be chosen. */
@@ -221,7 +229,9 @@ export class NotebookSettingsDrawerComponent {
   /** Choosing the key needs a backend that can save it; with the flag off it only shows. */
   readonly keyChoiceEnabled = input(false);
   /** Models the teacher enabled for the student keys; empty until the backend sends them. */
-  readonly studentModels = input<readonly string[]>([]);
+  readonly studentModels = input<readonly NotebookKeyModel[]>([]);
+  /** The model the student chose for the own key; `null` for the default one. */
+  readonly chosenModelId = input<string | null>(null);
 
   /**
    * "Guardar" with something changed: the key chosen, the profile, or what "Restablecer de cero"
@@ -242,7 +252,21 @@ export class NotebookSettingsDrawerComponent {
   protected readonly keyChanged = computed(
     () => this.keyChoiceEnabled() && this.keyDraft() !== this.keyStart(),
   );
+  /** The model picked; '' stands for the default one. */
   protected readonly modelDraft = signal('');
+  /** The student picked a model since opening; until then the draft follows the saved one. */
+  private modelPicked = false;
+  /**
+   * Another model was picked for the own key than the one the student chose. Only while the list
+   * shows: without models there is nothing to pick, and nothing is sent.
+   */
+  protected readonly modelChanged = computed(
+    () =>
+      this.keyChoiceEnabled() &&
+      this.keyDraft() === 'student' &&
+      this.studentModels().length > 0 &&
+      this.modelDraft() !== (this.chosenModelId() ?? ''),
+  );
   protected readonly resetOpen = signal(false);
   protected readonly leaveOpen = signal(false);
   private wasOpen = false;
@@ -326,9 +350,18 @@ export class NotebookSettingsDrawerComponent {
     ];
   });
 
-  protected readonly modelOptions = computed<GenericSelectOption[]>(() =>
-    this.studentModels().map(name => ({ value: name, label: name })),
-  );
+  /** "Predeterminado" first, then each model; the provider only shows when there is more than one. */
+  protected readonly modelOptions = computed<GenericSelectOption[]>(() => {
+    const models = this.studentModels();
+    const mixed = new Set(models.map(model => model.provider)).size > 1;
+    return [
+      { value: '', label: this.i18n.t('courses.notebook.settings.key.modelDefault') },
+      ...models.map(model => ({
+        value: model.deploymentId,
+        label: mixed ? `${model.providerLabel} · ${model.displayName}` : model.displayName,
+      })),
+    ];
+  });
 
   constructor() {
     // Each opening copies what is saved; closing in any way but "Guardar" drops the draft.
@@ -351,11 +384,20 @@ export class NotebookSettingsDrawerComponent {
           const start = this.ownBlocked() ? 'course' : this.keySource();
           this.keyStart.set(start);
           this.keyDraft.set(start);
-          this.modelDraft.set(this.studentModels()[0] ?? '');
+          this.modelPicked = false;
+          this.modelDraft.set(this.chosenModelId() ?? '');
         }
         if (this.draft() === null && profile) {
           this.draft.set(draftFromProfile(profile, this.inConversation()));
         }
+      });
+    });
+    // The saved model can arrive (or change) after opening: the draft follows it until the student
+    // picks one, so "Guardar" never sends "Predeterminado" in place of a model nobody touched.
+    effect(() => {
+      const chosen = this.chosenModelId();
+      untracked(() => {
+        if (!this.modelPicked) this.modelDraft.set(chosen ?? '');
       });
     });
   }
@@ -430,6 +472,12 @@ export class NotebookSettingsDrawerComponent {
     }
   }
 
+  /** The model of the own key picked in the list; '' is "Predeterminado". */
+  protected pickModel(value: string): void {
+    this.modelPicked = true;
+    this.modelDraft.set(value);
+  }
+
   /** Confirmed "Restablecer de cero": only the draft changes, until "Guardar". */
   protected resetDraft(): void {
     const draft = this.draft();
@@ -448,14 +496,18 @@ export class NotebookSettingsDrawerComponent {
     const draft = this.draft();
     const profile = this.profile();
     if (this.nameInvalid() || this.saving()) return;
-    const keyChange = this.keyChanged() ? { key: this.keyDraft() } : {};
-    // A profile that could not be read leaves the key alone to save.
+    const keyChange: NotebookSettingsChanges = {
+      ...(this.keyChanged() ? { key: this.keyDraft() } : {}),
+      ...(this.modelChanged() ? { model: { deploymentId: this.modelDraft() || null } } : {}),
+    };
+    const keyChanges = Object.keys(keyChange).length > 0;
+    // A profile that could not be read leaves the key and its model alone to save.
     if (!draft || !profile) {
-      if ('key' in keyChange) this.save.emit(keyChange);
+      if (keyChanges) this.save.emit(keyChange);
       return;
     }
     if (sameDraft(draft, draftFromProfile(profile, this.inConversation()))) {
-      if ('key' in keyChange) this.save.emit(keyChange);
+      if (keyChanges) this.save.emit(keyChange);
       else this.open.set(false);
       return;
     }

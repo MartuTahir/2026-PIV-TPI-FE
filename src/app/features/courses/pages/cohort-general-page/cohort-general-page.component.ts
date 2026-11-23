@@ -89,6 +89,7 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
 import { SectionLoadTracker } from './section-load-tracker';
 import {
   isEditableActivity,
+  withSubsections,
   type MaterialChoices,
   type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
@@ -97,10 +98,20 @@ import {
   CreateTypeChooserComponent,
   type CreateChoice,
 } from '../../../roadmap/ui/create-type-chooser/create-type-chooser.component';
+import {
+  ResourceWizardHandoffService,
+  type ResourceWizardHandoff,
+} from '../../../roadmap/ui/resource-wizard/resource-wizard-handoff.service';
+import {
+  wizardContentDescriptorOf,
+  wizardNodeIconOf,
+  wizardPanelRowOf,
+} from '../../../roadmap/ui/resource-wizard/resource-wizard.edit';
+import type { WizardPanelRow } from '../../../roadmap/ui/resource-wizard/resource-wizard.state';
 import { RegionalFormatService } from '../../../../core/format';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
-import { sectionLockState } from '../../../roadmap/domain/unlock-rules';
+import { prerequisitesOf, sectionLockState } from '../../../roadmap/domain/unlock-rules';
 import { GeneralSectionCardComponent } from './general-section-card.component';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
 import type { CourseImportResponse } from '../../data-access/course-import/course-import.api.models';
@@ -611,6 +622,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   protected readonly roadmapStore = inject(RoadmapStore);
   private readonly recoveryStore = inject(RecoveryStore);
   private readonly sectionLoads = inject(SectionLoadTracker);
+  private readonly wizardHandoff = inject(ResourceWizardHandoffService);
   /** Una importación terminó: se ofrece la revisión secuencial de las recuperaciones pendientes. */
   private readonly recoveryQueuePending = signal(false);
 
@@ -1675,18 +1687,36 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     const cohortId = this.cohortId();
     const unit = this.roadmapStore.sectionById(choice.sectionId);
     if (!cohortId || !unit) return;
-    const kind =
-      choice.kind === 'theory'
-        ? 'content'
-        : choice.kind === 'subsection'
-          ? 'subsection'
-          : 'challenge';
-    const type =
-      choice.kind === 'practical-challenge'
-        ? 'PRACTICAL'
-        : choice.kind === 'theoretical-challenge'
-          ? 'THEORETICAL'
-          : undefined;
+    this.closeAssistant();
+    if (choice.kind === 'resource') {
+      this.goToResourceWizard(cohortId, unit);
+      return;
+    }
+    if (choice.kind === 'repository') {
+      if (unit.courseSectionId) {
+        void this.router.navigate(
+          ['/courses', cohortId, 'general', 'sections', unit.courseSectionId, 'repository'],
+          {
+            queryParams: {
+              returnUrl: this.router.url,
+              ...(this.isNonPrimaryRoadmap()
+                ? { roadmapId: this.roadmapStore.roadmapId(), nodeUnitId: unit.id }
+                : {}),
+            },
+          },
+        );
+        return;
+      }
+      void this.router.navigate(['/courses', cohortId, 'general', 'repository'], {
+        queryParams: {
+          returnUrl: this.router.url,
+          roadmapId: this.roadmapStore.roadmapId(),
+          nodeUnitId: unit.id,
+        },
+      });
+      return;
+    }
+    const kind = choice.kind === 'subsection' ? 'subsection' : 'challenge';
     void this.router.navigate(
       [
         '/courses',
@@ -1703,9 +1733,71 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
           nodeUnitId: unit.id,
           roadmapId: this.roadmapStore.roadmapId(),
           group: this.roadmapStore.selectedGroupId(),
-          type,
           returnUrl: this.router.url,
         },
+      },
+    );
+  }
+
+  /** Current rows of `unit`, for the resource wizard's «Así queda» preview panel. */
+  private wizardPanelRowsFor(unit: RoadmapSection): WizardPanelRow[] {
+    const sectionContents = unit.courseSectionId
+      ? (this.contentsBySection()?.get(unit.courseSectionId) ?? [])
+      : [];
+    const contentsById = new Map(sectionContents.map(content => [content.id, content]));
+    const namesById = new Map<string, string>();
+    for (const section of withSubsections(this.roadmapStore.sections())) {
+      namesById.set(section.id, section.name);
+      for (const activity of section.activities) namesById.set(activity.id, activity.name);
+    }
+    return unit.activities.filter(isEditableActivity).map(node => {
+      const content = node.contentId ? contentsById.get(node.contentId) : undefined;
+      const resourceIcon = content ? wizardContentDescriptorOf(content).icon : undefined;
+      const prerequisiteNames = node.rule
+        ? null
+        : prerequisitesOf(this.roadmapStore.connections(), node.id).map(
+            id => namesById.get(id) ?? id,
+          );
+      return wizardPanelRowOf({
+        id: node.id,
+        title: node.name,
+        icon: wizardNodeIconOf(node, resourceIcon),
+        availableFrom: node.availableFrom,
+        availableUntil: node.availableUntil,
+        prerequisiteNames,
+        i18n: this.i18n,
+      });
+    });
+  }
+
+  /**
+   * Navigates to the shared resource wizard page for `unit`, matching `RoadmapSectionNodesComponent`:
+   * carries the unit's preview rows in `ResourceWizardHandoffService` and router state, includes
+   * `sections/:sectionId` only when the unit has a Courses section, and returns to the unit anchor.
+   */
+  private goToResourceWizard(cohortId: string, unit: RoadmapSection): void {
+    const courseSectionId = unit.courseSectionId ?? '';
+    const handoff: ResourceWizardHandoff = {
+      unitRows: this.wizardPanelRowsFor(unit),
+      edit: null,
+    };
+    this.wizardHandoff.put(handoff);
+    void this.router.navigate(
+      [
+        '/courses',
+        cohortId,
+        'general',
+        ...(courseSectionId ? ['sections', courseSectionId] : []),
+        'resource-wizard',
+      ],
+      {
+        queryParams: {
+          nodeUnitId: unit.id,
+          roadmapId: this.roadmapStore.roadmapId(),
+          group: this.roadmapStore.selectedGroupId(),
+          returnUrl: withFragment(this.router.url, `section-${courseSectionId || unit.id}`),
+        },
+        state: handoff,
       },
     );
   }

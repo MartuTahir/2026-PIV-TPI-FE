@@ -21,8 +21,10 @@ describe('GraphOverviewPanelComponent', () => {
   const buttons = (fixture: ComponentFixture<unknown>): HTMLButtonElement[] =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
 
-  it('renders the context, counts, review items and keyboard shortcuts', () => {
-    const text = (render().nativeElement as HTMLElement).textContent ?? '';
+  it('renders the context, counts, review items and working keyboard shortcuts', () => {
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const text = host.textContent ?? '';
     for (const value of [
       'Roadmap principal · Todas las comisiones',
       'Base de Datos',
@@ -31,11 +33,19 @@ describe('GraphOverviewPanelComponent', () => {
       '6',
       'Unidad vacía',
       'Nodo inicial',
-      'Esc',
-      'Enter',
+      'Acercar',
+      'Alejar',
+      'Ajustar a la vista',
+      'Cancelar o deseleccionar',
     ]) {
       expect(text).toContain(value);
     }
+    const keys = Array.from(host.querySelectorAll('.shortcuts kbd')).map(el =>
+      el.textContent?.trim(),
+    );
+    expect(keys).toEqual(['+', '-', '0', 'Esc']);
+    expect(text).not.toContain('Nuevo nodo');
+    expect(text).not.toContain('Enter');
   });
 
   it('offers «Agregar» on an empty section and «Ver» on an unconnected node', () => {

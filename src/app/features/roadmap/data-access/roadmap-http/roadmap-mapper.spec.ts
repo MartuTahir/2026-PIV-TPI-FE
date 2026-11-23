@@ -116,6 +116,27 @@ describe('roadmap-mapper', () => {
     expect(start.challengeId).toBeUndefined();
   });
 
+  it('keeps the text of a unit boundary, its only content (HU-64)', () => {
+    const start = backendNodeToActivity({
+      id: 'start-1',
+      type: 'START',
+      name: 'Bienvenidos',
+      description: 'En esta unidad vas a ver amenazas.',
+      sortOrder: 0,
+      mandatory: false,
+    });
+    const end = backendNodeToActivity({
+      id: 'end-1',
+      type: 'END',
+      name: 'Felicitaciones',
+      sortOrder: 0,
+      mandatory: false,
+    });
+
+    expect(start.description).toBe('En esta unidad vas a ver amenazas.');
+    expect(end).not.toHaveProperty('description');
+  });
+
   it('keeps the editable types free of boundaries in both directions', () => {
     for (const type of NODE_TYPES) {
       expect(frontNodeTypeToBackend(type)).not.toBe('START');

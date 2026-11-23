@@ -277,6 +277,13 @@ export function isLifeOutcomeConfirmed(
   return state?.kind === 'confirmed';
 }
 
+/** Whether Motor withholds the outcome because the challenge hides results until close. */
+export function isLifeOutcomeResultsHidden(
+  state: AttemptLifeOutcomeState | null | undefined,
+): boolean {
+  return state?.kind === 'pending' && state.pendingReason === 'RESULTS_HIDDEN';
+}
+
 export function canRetryLifeOutcome(state: AttemptLifeOutcomeState | null | undefined): boolean {
   if (!state || state.kind === 'confirmed') {
     return false;
@@ -285,6 +292,16 @@ export function canRetryLifeOutcome(state: AttemptLifeOutcomeState | null | unde
     return true;
   }
   return state.retryable;
+}
+
+/** Action label for re-checking a pending or unconfirmed outcome. */
+export function lifeOutcomeRetryLabelKey(
+  state: AttemptLifeOutcomeState | null | undefined,
+): string {
+  if (isLifeOutcomeResultsHidden(state)) {
+    return 'attemptResult.refreshResult';
+  }
+  return 'common.actions.retry';
 }
 
 /** What {@link awaitsManualCorrection} reads of an attempt result. */
@@ -311,13 +328,30 @@ export function awaitsManualCorrection(
 }
 
 /**
- * Returns the i18n key for the pending life-outcome explanation, using Motor's `pending_reason`
- * when present (`AWAITING_MANUAL_CORRECTION`, `RESULTS_HIDDEN`, `NOT_SETTLED`) and falling back to
- * the generic pending body otherwise.
+ * Returns the i18n key for the pending life-outcome title. When results are hidden until close
+ * (`RESULTS_HIDDEN`), uses the hidden-results title instead of mentioning lives.
+ */
+export function lifeOutcomePendingTitleKey(
+  state: AttemptLifeOutcomeState | null | undefined,
+): string {
+  if (isLifeOutcomeResultsHidden(state)) {
+    return 'practicalReview.states.hidden.title';
+  }
+  return 'practicalReview.states.lifePending.title';
+}
+
+/**
+ * Returns the i18n key for the pending life-outcome explanation, using the hidden-results copy for
+ * `RESULTS_HIDDEN` (which avoids mentioning lives on exams), Motor's `pending_reason` for other
+ * reasons (`AWAITING_MANUAL_CORRECTION`, `NOT_SETTLED`), and falling back to the generic pending
+ * body otherwise.
  */
 export function lifeOutcomePendingBodyKey(
   state: AttemptLifeOutcomeState | null | undefined,
 ): string {
+  if (isLifeOutcomeResultsHidden(state)) {
+    return 'practicalReview.states.hidden.body';
+  }
   if (state?.kind === 'pending' && state.pendingReason) {
     return `practicalReview.states.lifePending.reasons.${state.pendingReason}`;
   }

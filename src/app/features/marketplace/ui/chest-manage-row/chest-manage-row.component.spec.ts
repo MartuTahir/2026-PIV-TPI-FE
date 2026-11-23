@@ -56,6 +56,13 @@ describe('ChestManageRowComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
+  it('wears the kit card frame with its studs', () => {
+    const row = host().querySelector('.chest-row');
+
+    expect(row?.classList).toContain('tpi-card');
+    expect(row?.classList).toContain('tpi-studs');
+  });
+
   it('draws the chest with the icon the professor picked', () => {
     const art = (): string => host().querySelector('.art svg')?.innerHTML ?? '';
     const classic = art();

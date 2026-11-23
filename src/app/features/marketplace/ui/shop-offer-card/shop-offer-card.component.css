@@ -181,6 +181,10 @@ app-market-item-card.is-buyable,
   min-height: 5.75rem;
   overflow: hidden;
   border-color: var(--border-subtle);
+}
+
+/* Arcade keeps the kit's depth shadow (`tpi-card`); the sober appearance keeps the row flat. */
+:host-context([data-appearance='sober']) .is-row.tpi-offer-card {
   box-shadow: none;
 }
 
@@ -191,7 +195,7 @@ app-market-item-card.is-buyable,
 
 .is-row:has(.open-buy):hover,
 .is-row:has(.open-buy):focus-within {
-  background: var(--bg-surface-alt);
+  background-color: var(--bg-surface-alt);
   border-color: var(--border-highlight);
 }
 

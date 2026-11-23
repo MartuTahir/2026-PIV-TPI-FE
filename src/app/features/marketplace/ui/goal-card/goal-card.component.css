@@ -32,23 +32,35 @@ generic-card:is(
   opacity: 0.9;
 }
 
-/* Keyboard focus: the kit's listing-card ring (GenericContentCard). */
+/* Keyboard focus: the kit's listing-card ring (GenericContentCard). The kit's inner card already
+   draws the depth shadow in arcade, so the host adds only the ring there (repeating the shadow
+   would darken it); sober keeps its shadow in the host box too. */
 :host(:focus-within) generic-card {
+  box-shadow: 0 0 0 3px var(--focus-glow);
+}
+
+:host-context([data-appearance='sober']):focus-within generic-card {
   box-shadow:
     var(--shadow-card),
     0 0 0 3px var(--focus-glow);
 }
 
-/* With a real pointer the card rises, rounds its corners and lights its edge. */
+/* With a real pointer the card rises and lights its edge with a ring (the depth shadow is the inner
+   kit card's). Corners stay square in arcade (the studs sit on them) and nothing clips the shadow;
+   only sober rounds them and repeats its shadow. */
 @media (hover: hover) and (pointer: fine) {
   :host(:hover) generic-card {
     z-index: 1;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--tpi-primary) 70%, transparent);
+    transform: translateY(-3px);
+  }
+
+  :host-context([data-appearance='sober']):hover generic-card {
     overflow: hidden;
     border-radius: var(--tpi-radius-lg);
     box-shadow:
       var(--shadow-card),
       0 0 0 2px color-mix(in srgb, var(--tpi-primary) 70%, transparent);
-    transform: translateY(-3px);
   }
 }
 

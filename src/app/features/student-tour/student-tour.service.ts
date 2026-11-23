@@ -29,7 +29,8 @@ const ROBOT_KEY = 'robot';
 const WAIT_MS = 10000;
 const FLIGHT_MS = 700;
 /** What can take the focus inside the spot a step asks to click. */
-const FOCUSABLE = 'a[href], button, [tabindex="0"]';
+const FOCUSABLE =
+  'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [tabindex="0"]';
 /** Space kept between the robot's head and the top of the screen. */
 const HEAD_MARGIN_PX = 8;
 /** Frames after a card shows before it is placed again: just past the 400 ms animation. */
@@ -84,7 +85,8 @@ export class StudentTourService {
   private frame = 0;
   private handoff: RobotHandoff | null = null;
   private popover: PopoverDOM | null = null;
-  private menuOpened = false;
+  private transitioning = false;
+  private navigationPending = false;
   private clickWatch: AbortController | null = null;
   private marked: Element | null = null;
   private keys: AbortController | null = null;
@@ -153,16 +155,22 @@ export class StudentTourService {
    */
   start(hasCourses: boolean, from?: string, only?: readonly StudentTourStep[]): void {
     this.tour?.destroy();
+    this.navigationPending = false;
+    const courseEntry = STUDENT_TOUR_STEPS.find(step => step.id === 'courses')?.element;
+    const canEnterCourse =
+      hasCourses &&
+      (from !== undefined ||
+        !document.querySelector('app-student-home') ||
+        (courseEntry !== undefined && this.find(courseEntry) !== null));
     const steps = (only ?? STUDENT_TOUR_STEPS).filter(
       step =>
         !(step.standalone && !only) &&
-        (step.courses === undefined || step.courses === hasCourses) &&
+        (step.courses === undefined || step.courses === canEnterCourse) &&
         // Home steps are known now; the others are looked for once their page is open. Coming back
         // to a course they are not on screen: they stay only to count and to go back to.
         (from !== undefined ||
           step.page !== 'home' ||
           !step.element ||
-          step.opensMenu === true ||
           this.find(step.element) !== null),
     );
     this.steps = steps;
@@ -189,6 +197,11 @@ export class StudentTourService {
       stagePadding: 6,
       stageRadius: 10,
       skipMissingElement: true,
+      // Driver.js keeps its close button visible while waiting. A failed load or a vanished target
+      // must never leave a blocking overlay behind after the wait expires.
+      onElementMissing: (_element, _step, { cause, driver }) => {
+        if (cause === 'timeout' || cause === 'removed') driver.destroy();
+      },
       onPopoverRender: popover => {
         this.placeRobot(popover);
         this.addSkip(popover);
@@ -232,19 +245,19 @@ export class StudentTourService {
     const clicksIn = step.clickToContinue === true || step.node !== undefined;
     return {
       // ponytail: driver.js types a function element as non-null, but it waits until one renders.
-      element:
-        selector && (() => (step.opensMenu ? this.openMenu(selector) : this.find(selector))!),
+      element: selector && (() => this.find(selector)!),
       // Coming back from another page, the home takes a moment to draw its parts again.
       waitForElement: selector ? WAIT_MS : undefined,
       // The first step of a page is not there yet when driver.js looks ahead: it must not count as
       // missing (driver.js would turn the previous step's button into "done").
-      // Home steps were all found at the start, so none is skippable: from the course, driver.js
-      // would otherwise look back past the course card to the account step and open its menu.
+      // Home steps were all found at the start, so none is skippable: going back from the course
+      // must stop at its entry card rather than jump past it.
       skipMissingElement: step.page !== 'home' && previous?.page === step.page,
-      onHighlighted: clicksIn ? element => this.continueOnClick(element, !!step.node) : undefined,
-      // Only the account step closes the menu: driver.js deselects a step after it has already
-      // highlighted the next one, so a shared close would shut the menu the next step just opened.
-      onDeselected: step.opensMenu ? () => this.closeMenu() : () => this.stopClickWatch(),
+      onHighlighted: element => {
+        this.transitioning = false;
+        if (clicksIn) this.continueOnClick(element, !!step.node);
+      },
+      onDeselected: () => this.stopClickWatch(),
       popover: {
         ...(clicksIn && { showButtons: ['previous', 'close'] }),
         // The welcome names the organization; without one it says the product's own name.
@@ -293,7 +306,9 @@ export class StudentTourService {
     const skip = document.createElement('button');
     skip.type = 'button';
     // The footer button class is what the tour's stylesheet themes; without it the button is native.
-    skip.className = 'driver-popover-footer-btn driver-popover-prev-btn student-tour-skip';
+    // Never `driver-popover-prev-btn`: driver.js routes popover clicks by class, so it would also go
+    // back a step and undo the skip.
+    skip.className = 'driver-popover-footer-btn student-tour-skip';
     skip.textContent = this.i18n.t('studentTour.skip');
     skip.addEventListener('click', () => this.advance());
     popover.footerButtons.insertBefore(skip, popover.nextButton);
@@ -309,14 +324,28 @@ export class StudentTourService {
   }
 
   private goTo(page: TourPage, direction: 'next' | 'previous'): void {
-    // The other page can take a few seconds: hide the old step at once, as driver.js does while it
-    // waits for an element, so it neither looks stuck nor takes a second click.
-    if (this.popover) this.popover.wrapper.style.display = 'none';
+    if (this.navigationPending) return;
+    this.navigationPending = true;
+    const currentTour = this.tour;
+    // Keep the current card and its close button visible until navigation finishes. Driver.js
+    // then shows its waiting card while the next page renders.
+    this.transitioning = true;
     void this.router
       .navigateByUrl(TOUR_PAGE_URL[page].replace(':course', this.openCourse()))
-      .then(() => {
+      .then(navigated => {
+        if (this.tour !== currentTour) return;
+        this.navigationPending = false;
+        if (!navigated) {
+          this.tour?.destroy();
+          return;
+        }
         if (direction === 'next') this.tour?.moveNext();
         else this.tour?.movePrevious();
+      })
+      .catch(() => {
+        if (this.tour !== currentTour) return;
+        this.navigationPending = false;
+        this.tour?.destroy();
       });
   }
 
@@ -341,22 +370,8 @@ export class StudentTourService {
   }
 
   /**
-   * The account menu is the topbar's own: its button opens it. driver.js asks for the element
-   * until it renders, so the button is clicked only once per visit to the step.
-   */
-  private openMenu(selector: string): Element | null {
-    if (!this.menuOpened) {
-      this.menuOpened = true;
-      // Next turn: opened inside the "next" click, the menu would take that same click for one
-      // outside it and close at once.
-      setTimeout(() => document.querySelector<HTMLElement>('.me-chip')?.click());
-    }
-    return this.find(selector);
-  }
-
-  /**
-   * The link navigates on its own (it is the app's real link); the tour hides the step and moves
-   * on, and the next step waits for its page to draw.
+   * The link navigates on its own (it is the app's real link); the tour moves on and the next
+   * step waits for its page to draw while keeping its close button visible.
    */
   private continueOnClick(element: Element | undefined, leaves = false): void {
     this.clickWatch = new AbortController();
@@ -366,7 +381,7 @@ export class StudentTourService {
       // Read before the link navigates: the next page may not name the course.
       this.openCourse();
       this.stopClickWatch();
-      if (this.popover) this.popover.wrapper.style.display = 'none';
+      this.transitioning = true;
       // A practice node takes the student to its own screen, and the tour ends with that
       // navigation: it does not go on to the next step meanwhile.
       if (!leaves) this.tour?.moveNext();
@@ -394,13 +409,6 @@ export class StudentTourService {
     this.clickWatch = null;
     this.marked?.classList.remove('student-tour-click-here');
     this.marked = null;
-  }
-
-  private closeMenu(): void {
-    if (this.menuOpened && document.querySelector('#account-menu')) {
-      document.querySelector<HTMLElement>('.me-chip')?.click();
-    }
-    this.menuOpened = false;
   }
 
   /**
@@ -433,11 +441,11 @@ export class StudentTourService {
       if (++frames === SETTLE_FRAMES) this.tour?.refresh();
       // driver.js measures the element once. Pages that load in parts resize it, or Angular draws
       // it again: measure again then, or look for the new one.
-      // Only while the step is on screen: a hidden card means driver.js is already waiting for the
-      // next step (on another page, where the old element is gone for good).
+      // An element replaced on the same page can be re-highlighted; an element removed during
+      // navigation belongs to the previous page and must not restart that step.
       const showing = popover.wrapper.isConnected && popover.wrapper.style.display !== 'none';
       const active = this.tour?.getActiveElement();
-      if (showing && active && !active.isConnected) {
+      if (showing && active && !active.isConnected && !this.transitioning) {
         this.tour?.moveTo(this.tour.getActiveIndex() ?? 0);
         return;
       }
@@ -525,6 +533,8 @@ export class StudentTourService {
   /** Enter does what clicking "next" (or "¡A jugar!" on the last step) does. */
   private onEnter(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.repeat) return;
+    const focusedControl = event.target instanceof Element && event.target.closest(FOCUSABLE);
+    if (focusedControl) return;
     const next = this.popover?.nextButton;
     if (!next || next.style.display === 'none' || this.popover?.wrapper.style.display === 'none') {
       return;
@@ -555,8 +565,9 @@ export class StudentTourService {
     this.keys = null;
     cancelAnimationFrame(this.frame);
     this.popover = null;
+    this.transitioning = false;
+    this.navigationPending = false;
     this.stopClickWatch();
-    this.closeMenu();
     if (this.robot) {
       this.appRef.detachView(this.robot.hostView);
       this.robot.destroy();
