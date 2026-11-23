@@ -28,6 +28,7 @@ describe('SubsectionCreatePageComponent', () => {
   const syncSections = vi.fn();
   const unitOfCourseSection = vi.fn();
   const saveUnitRules = vi.fn();
+  const editSection = vi.fn();
 
   const store = {
     roadmapStatus: signal('ready'),
@@ -41,6 +42,7 @@ describe('SubsectionCreatePageComponent', () => {
     syncSections,
     unitOfCourseSection,
     saveUnitRules,
+    editSection,
   };
 
   function mount(inputs: Record<string, string> = {}): void {
@@ -62,6 +64,7 @@ describe('SubsectionCreatePageComponent', () => {
       syncSections,
       unitOfCourseSection,
       saveUnitRules,
+      editSection,
     ]) {
       fn.mockReset();
     }
@@ -166,6 +169,107 @@ describe('SubsectionCreatePageComponent', () => {
       expect.any(Function),
       expect.any(Function),
     );
+  });
+
+  describe('a section created from the roadmap map', () => {
+    const MAP_URL = `/teacher/course/${COHORT_ID}/map`;
+    const unit = { id: 'unit-new', name: 'Unidad 2', xpThreshold: 0 };
+
+    it('asks for the biome only for a section made from the map', () => {
+      const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+      mount({ kind: 'section', sectionId: '', returnUrl: MAP_URL });
+      expect(fixture.componentInstance.mapSection()).toBe(true);
+      expect(text()).toContain('Bioma');
+
+      mount({ kind: 'section', sectionId: '' });
+      expect(fixture.componentInstance.mapSection()).toBe(false);
+      expect(text()).not.toContain('Bioma');
+
+      mount({ returnUrl: MAP_URL });
+      expect(fixture.componentInstance.mapSection()).toBe(false);
+    });
+
+    it('saves the chosen biome on the synced unit, then goes back to the map', () => {
+      mount({ kind: 'section', sectionId: '', returnUrl: MAP_URL });
+      syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+      unitOfCourseSection.mockReturnValue(unit);
+      editSection.mockImplementation((_id: string, _dto: unknown, done: () => void): void =>
+        done(),
+      );
+
+      fixture.componentInstance.create({
+        title: 'Unidad 2',
+        description: '',
+        isVisible: true,
+        biome: 'Desert',
+      });
+
+      // Courses keeps title, description and visibility; the biome is the roadmap unit's.
+      expect(createSection).toHaveBeenCalledWith(COHORT_ID, {
+        title: 'Unidad 2',
+        description: '',
+        isVisible: true,
+      });
+      expect(editSection).toHaveBeenCalledWith(
+        'unit-new',
+        { name: 'Unidad 2', xpThreshold: 0, biome: 'Desert' },
+        expect.any(Function),
+        expect.any(Function),
+      );
+      expect(navigateByUrl).toHaveBeenCalledWith(`${MAP_URL}?select=unit-new`);
+    });
+
+    it('does not touch the synced unit when the default biome is kept', () => {
+      mount({ kind: 'section', sectionId: '', returnUrl: MAP_URL });
+      syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+      unitOfCourseSection.mockReturnValue(unit);
+
+      fixture.componentInstance.create({
+        title: 'Unidad 2',
+        description: '',
+        isVisible: true,
+        biome: 'Forest',
+      });
+
+      expect(editSection).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledWith(`${MAP_URL}?select=unit-new`);
+    });
+
+    it('creates the unit of a secondary roadmap with its biome', () => {
+      mount({ kind: 'section', sectionId: '', roadmapId: 'rm-2', returnUrl: MAP_URL });
+
+      fixture.componentInstance.create({
+        title: 'Unidad propia',
+        description: '',
+        isVisible: true,
+        biome: 'Snow',
+      });
+
+      expect(createSection).not.toHaveBeenCalled();
+      expect(addSection).toHaveBeenCalledWith(
+        { name: 'Unidad propia', description: '', xpThreshold: 0, biome: 'Snow' },
+        '__end',
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('says the biome is pending when the map has not got the unit yet', () => {
+      mount({ kind: 'section', sectionId: '', returnUrl: MAP_URL });
+      syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+      unitOfCourseSection.mockReturnValue(undefined);
+
+      fixture.componentInstance.create({
+        title: 'Unidad 2',
+        description: '',
+        isVisible: true,
+        biome: 'Desert',
+      });
+
+      expect(editSection).not.toHaveBeenCalled();
+      expect(JSON.stringify(toast.mock.calls)).toContain('el bioma y los prerrequisitos');
+      expect(navigateByUrl).toHaveBeenCalledWith(MAP_URL);
+    });
   });
 
   it('attaches the prerequisites once the roadmap knows the new subsection', () => {
