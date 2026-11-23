@@ -1,7 +1,10 @@
 @if (filter.courses(); as courses) {
   <div class="course-pill">
     <button
+      genericButton
       type="button"
+      variant="ghost"
+      size="sm"
       class="pill"
       aria-controls="home-course-pill-menu"
       [attr.aria-expanded]="open()"
