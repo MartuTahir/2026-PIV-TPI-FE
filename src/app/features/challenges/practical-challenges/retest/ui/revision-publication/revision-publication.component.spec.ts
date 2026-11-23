@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ChallengesService } from '../../../../data-access/challenges.service';
+import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
 import { RevisionPublicationComponent } from './revision-publication.component';
 
 describe('RevisionPublicationComponent', () => {
@@ -39,6 +40,7 @@ describe('RevisionPublicationComponent', () => {
       providers: [
         provideSpanishI18n(),
         { provide: ChallengesService, useValue: { freezePublication } },
+        { provide: ChallengeRetestService, useValue: { plan } },
       ],
     });
   });

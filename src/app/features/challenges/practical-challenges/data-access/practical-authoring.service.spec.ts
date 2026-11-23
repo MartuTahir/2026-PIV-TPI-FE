@@ -556,15 +556,20 @@ describe('PracticalAuthoringService', () => {
   for (const lang of ['es', 'en', 'pt'] as const) {
     it(`keeps the whole enriched ${lang} request within the 4000-character contract at the boundary`, () => {
       const instruction = 'x'.repeat(PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS);
+      const stackDraft = [{ path: 'components/api/pom.xml', content: '<project/>' }];
 
-      const guided = withPracticalAuthoringLayoutRules(instruction, lang);
+      const classic = withPracticalAuthoringLayoutRules(instruction, lang);
+      const stack = withPracticalAuthoringLayoutRules(instruction, lang, stackDraft);
 
-      expect(guided.length).toBeLessThanOrEqual(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
-      // Portuguese has the longest rule, so it is the worst case at the exact boundary.
+      // The reserve is made for the longest layout (the stack one), so the classic one always fits with room to spare.
+      expect(classic.length).toBeLessThan(stack.length);
+      expect(stack.length).toBeLessThanOrEqual(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+      // Portuguese has the longest language rule: with the stack layout it is the worst case at the exact boundary.
       if (lang === 'pt') {
-        expect(guided.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
+        expect(stack.length).toBe(PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS);
       }
-      expect(guided.endsWith(instruction)).toBe(true);
+      expect(classic.endsWith(instruction)).toBe(true);
+      expect(stack.endsWith(instruction)).toBe(true);
     });
   }
 
