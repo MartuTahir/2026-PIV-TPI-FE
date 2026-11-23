@@ -260,20 +260,13 @@
   gap: var(--space-1);
 }
 
-/* The written notice takes a line of its own under the row, aligned with the icons, so the date is never squeezed. */
-.compact-node > .availability-chip {
-  flex: 0 0 auto;
-  order: 1;
-}
-
 /* Icons and buttons keep their size: only the copy gives way. */
 .compact-node > :not(.compact-node-copy) {
   flex-shrink: 0;
 }
 
 /* The exam cloud starts at the same edge as the 16px icons; it is wider, so it spills into the gap. */
-.compact-node > generic-tooltip > .exam-cloud,
-.compact-node > .exam-cloud {
+.compact-node > generic-tooltip > .exam-cloud {
   width: 16px;
   margin-top: 0;
   justify-content: flex-start;
@@ -315,6 +308,12 @@
   font-weight: 700;
   line-height: 1.4;
   white-space: normal;
+}
+
+/* The written notice takes a line of its own under the row, aligned with the icons, so the date is never squeezed. */
+.compact-node > .availability-chip {
+  flex: 0 0 auto;
+  order: 1;
 }
 
 /* The date stays in one piece; only if the panel is really narrow does it break, at a space. */
