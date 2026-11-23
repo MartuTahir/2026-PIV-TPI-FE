@@ -159,7 +159,6 @@ import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementFitHeight } from '../../../../core/ui/window-fit/window-fit';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
-import { ChallengeDefinitionCardComponent } from '../../../challenges/ui/challenge-definition-card/challenge-definition-card.component';
 import { ChallengeRulesCardComponent } from '../../../challenges/ui/challenge-rules-card/challenge-rules-card.component';
 import { ComposeQuizPageComponent } from '../../../challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component';
 import { ChallengeAudiencePickerComponent } from '../../../challenges/theoretical-challenges/ui/challenge-audience-picker/challenge-audience-picker.component';
