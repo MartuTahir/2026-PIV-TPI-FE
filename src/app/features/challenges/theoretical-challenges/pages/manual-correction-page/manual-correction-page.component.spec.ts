@@ -1456,6 +1456,14 @@ describe('ManualCorrectionPageComponent', () => {
       expect(bar.textContent).toContain('1 para revisar');
     });
 
+    it('centres the filter over the rail', () => {
+      pendingValue.set(mixed());
+
+      const filter = host(render('content-1')).querySelector<HTMLElement>('.rail-filter')!;
+
+      expect(getComputedStyle(filter).justifySelf).toBe('center');
+    });
+
     it('shows the answer of the row that is pressed', () => {
       pendingValue.set(mixed());
 

@@ -1150,9 +1150,11 @@ interface GroupDeadline {
         color: var(--tpi-warning);
       }
 
+      /* 20rem: the filter (Todas · Pendientes · Corregidas, with three-digit counts) fits the rail
+         without a sideways scroll; 15rem cut it. */
       .focus-layout {
         display: grid;
-        grid-template-columns: 15rem minmax(0, 1fr);
+        grid-template-columns: 20rem minmax(0, 1fr);
         align-items: start;
         gap: var(--space-4);
         min-width: 0;
@@ -1169,6 +1171,11 @@ interface GroupDeadline {
         padding-inline-end: var(--space-3);
         overflow-y: auto;
         border-inline-end: 1px solid var(--tpi-border);
+      }
+
+      /* The filter sits centred over the rail. */
+      .rail-filter {
+        justify-self: center;
       }
 
       .rail-count {
