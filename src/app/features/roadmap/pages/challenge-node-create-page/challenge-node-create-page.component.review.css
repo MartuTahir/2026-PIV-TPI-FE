@@ -224,7 +224,7 @@ app-challenge-node-create-page {
 
   .cn-course-row {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     gap: var(--space-3) var(--space-4);
     align-items: start;
   }
@@ -237,8 +237,13 @@ app-challenge-node-create-page {
   }
 
   @media (width >= 80rem) {
+    /* Each date column takes the width of its date + hour + minute, so the time never drops below the date. */
     .cn-course-row {
-      grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 2.4fr);
+      grid-template-columns: max-content max-content minmax(10rem, 1fr) minmax(0, 2fr);
+    }
+
+    .cn-course-row generic-date-time-field .parts {
+      flex-wrap: nowrap;
     }
   }
 

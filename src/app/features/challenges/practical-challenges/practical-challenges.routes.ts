@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { Router, Routes, UrlTree } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
@@ -97,14 +97,12 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
       ),
   },
   {
+    // The rubric is edited in the "rubric" tab of the challenge editor. Kept so old links still land there.
     path: 'rubric/:challengeId',
-    title: () => inject(I18nPort).t('challengeRubricPage.title'),
-    canMatch: [permissionGuard('authorChallenges')],
-    canDeactivate: [unsavedChangesGuard],
-    loadComponent: () =>
-      import('./pages/challenge-rubric-page/challenge-rubric-page.component').then(
-        m => m.ChallengeRubricPageComponent,
-      ),
+    redirectTo: ({ params, queryParams }): UrlTree =>
+      inject(Router).createUrlTree(['/challenges/practical/edit', params['challengeId']], {
+        queryParams: { ...queryParams, tab: 'rubric' },
+      }),
   },
   {
     // Recalculates the grades of a row (the base or a variant) after its grading plan changed. Lazy, like the editor.

@@ -78,7 +78,8 @@ test('a draft of the copilot is reviewed, calibrated, followed, corrected and ju
   const field = first.getByLabel(/^Nota de referencia de /).first();
   const corrected = String(Number(before) + 5);
   await field.fill(corrected);
-  await first.getByRole('button', { name: 'Guardar nota' }).click();
+  // The edited scores wait on the page until the teacher applies them all in one call.
+  await page.getByRole('button', { name: 'Aplicar cambios' }).click();
 
   await expect(page.getByText('Corrida derivada')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Se calculó al instante, sin llamar al modelo.')).toBeVisible();
@@ -135,7 +136,7 @@ test('a change of more than 20 points waits for the explicit yes of the teacher'
     .getByLabel(/^Nota de referencia de /)
     .first()
     .fill('5');
-  await first.getByRole('button', { name: 'Guardar nota' }).click();
+  await page.getByRole('button', { name: 'Aplicar cambios' }).click();
 
   // Nothing changed yet: the page lists the difference and asks.
   await expect(page.getByText('Confirmá estos cambios grandes')).toBeVisible();
@@ -143,12 +144,9 @@ test('a change of more than 20 points waits for the explicit yes of the teacher'
   await page.getByRole('button', { name: 'Cancelar' }).first().click();
   await expect(page.getByText('Confirmá estos cambios grandes')).toHaveCount(0);
 
-  await first.getByRole('button', { name: 'Corregir notas' }).click();
-  await first
-    .getByLabel(/^Nota de referencia de /)
-    .first()
-    .fill('5');
-  await first.getByRole('button', { name: 'Guardar nota' }).click();
+  // Cancelling keeps what was typed: applying again asks again, and the yes applies it.
+  await expect(first.getByLabel(/^Nota de referencia de /).first()).toHaveValue('5');
+  await page.getByRole('button', { name: 'Aplicar cambios' }).click();
   await page.getByRole('button', { name: 'Confirmar y aplicar' }).click();
   await expect(page.getByText('Corrida derivada')).toBeVisible({ timeout: 60_000 });
   expect(runIdOf(page)).not.toBe(original);

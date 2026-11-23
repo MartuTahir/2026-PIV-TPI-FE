@@ -8,6 +8,7 @@ import {
 import { Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -103,7 +104,7 @@ import {
   isRestricted,
 } from '../../data-access/challenge-audience.models';
 import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
-import { courseAiPermission } from '../../../utils/course-ai-permission';
+import { courseAiPermission, courseAiUnreadable } from '../../../utils/course-ai-permission';
 import { descriptionToPlain, htmlToPlain } from '../../../utils/challenge-html.util';
 import { readChallengeFromState } from '../../../utils/challenge-navigation.util';
 import {
@@ -546,6 +547,8 @@ export class ComposeQuizPageComponent {
    * a ⋮ menu, the score on its own line and «Cómo se responde» as selects. What is saved is the same.
    */
   readonly wizard = input(false);
+  /** Read-only inspection: shows the loaded quiz while disabling every write action. */
+  readonly readOnly = input(false, { transform: booleanAttribute });
   /** The wizard tried to go on without the questions a published challenge needs (Figma 2.8d). */
   readonly contentMissing = input(false);
   /** The course new questions belong to, when the URL has none (an embedding page passes it). */
@@ -684,7 +687,9 @@ export class ComposeQuizPageComponent {
   readonly editAttempts = signal<EditAttempts | null>(null);
   /** Whether the composer shows its workspace: always when creating, once loaded when editing. */
   readonly showComposer = computed(
-    () => this.canWriteQuiz() && (!this.isEditing() || this.editLoad() === 'ready'),
+    () =>
+      (this.canWriteQuiz() || this.readOnly()) &&
+      (!this.isEditing() || this.editLoad() === 'ready'),
   );
   /** The quiz as it was loaded to edit; null when composing a new one. */
   private editSeed: QuizEditSeed | null = null;
@@ -834,6 +839,7 @@ export class ComposeQuizPageComponent {
 
   /** Opens the panel on «Escribir», with a blank question of the type Figma starts with. */
   openAddPanel(): void {
+    if (this.readOnly()) return;
     this.addTab.set('write');
     this.addOpen.set(true);
     this.openStagedEditor();
@@ -1092,6 +1098,24 @@ export class ComposeQuizPageComponent {
   readonly editorCourseLoading = computed(
     () => this.editor()?.type === 'OPEN_ANSWER' && this.editorCourseAi() === 'checking',
   );
+  /**
+   * Whether the course was read but it is not known if it has AI (the read failed, or came back
+   * without saying it). The form says so where the AI switch goes: added now, an open question is
+   * corrected by key terms only. It is never blocked; a question already in the bank keeps its
+   * saved value.
+   */
+  readonly editorCourseAiUnconfirmed = computed(() =>
+    courseAiUnreadable(this.editorCourseId(), {
+      loading: this.editorCourse.isLoading(),
+      error: this.editorCourse.error(),
+      value: this.editorCourse.hasValue() ? this.editorCourse.value() : undefined,
+    }),
+  );
+
+  /** Reads the course of the editor again, to know whether it has AI. */
+  retryEditorCourseAi(): void {
+    this.editorCourse.reload();
+  }
   /** What still blocks the question in the editor, shown once the professor tried to confirm it. */
   readonly editorProblems = signal<string[]>([]);
   /** How the quiz list shows: one line per question, or compact cards in a grid. */
@@ -1794,22 +1818,21 @@ export class ComposeQuizPageComponent {
   }
 
   /**
-   * Goes back to the previous step of the flow: the basic data of the challenge, keeping the course
-   * context. Without a challenge it returns to the course that opened the composer.
+   * Leaves the composer for the page that opened it: the safe return URL, else the course, else the
+   * course list. The challenge is edited from its course node, so there is no basic-data page to go to.
    */
   leaveEdit(): void {
-    const context = this.savingContext();
-    const challengeId = this.challengeId()?.trim();
-    if (challengeId) {
-      void this.router.navigate(['/challenges', challengeId, 'edit'], { queryParams: context });
-      return;
-    }
-    void this.router.navigateByUrl(
-      context.returnUrl ??
-        (context.courseCohortId
-          ? `/courses/${encodeURIComponent(context.courseCohortId)}/general`
-          : '/courses'),
-    );
+    void this.router.navigateByUrl(this.exitUrl(this.savingContext()));
+  }
+
+  /**
+   * Where the composer goes when nothing hands the quiz back to a node: the safe return URL, else
+   * the course of the challenge (the authoring context or the quiz's own cohort), else the courses.
+   */
+  private exitUrl(context: ChallengeAuthoringContext): string {
+    if (context.returnUrl) return context.returnUrl;
+    const cohortId = context.courseCohortId ?? this.editCohortId;
+    return cohortId ? `/courses/${encodeURIComponent(cohortId)}/general` : '/courses';
   }
 
   /** Opens the read-only page of the challenge whose quiz the composer was refused. */
@@ -2041,11 +2064,13 @@ export class ComposeQuizPageComponent {
   // ── Quiz list and points ────────────────────────────────────────────
 
   removeSelection(key: string): void {
+    if (this.readOnly()) return;
     this.updateSelections(list => list.filter(selection => selection.key !== key));
   }
 
   /** The professor typed the points of a question: they stay fixed while the rest adjusts. */
   setSelectionPoints(key: string, value: string): void {
+    if (this.readOnly()) return;
     // A text that is not a value yet ("40,", "") fixes nothing: the others keep the split of the
     // last value instead of jumping on every keystroke.
     this.updateSelections(
@@ -2059,6 +2084,7 @@ export class ComposeQuizPageComponent {
 
   /** Fixes the points of a question, or gives them back to the automatic split. */
   toggleLock(key: string): void {
+    if (this.readOnly()) return;
     this.updateSelections(list =>
       list.map(selection =>
         selection.key === key ? { ...selection, locked: !selection.locked } : selection,
@@ -2068,6 +2094,7 @@ export class ComposeQuizPageComponent {
 
   /** Gives every question the same points again, dropping the values fixed by hand. */
   splitPointsEvenly(): void {
+    if (this.readOnly()) return;
     this.updateSelections(list => list.map(selection => ({ ...selection, locked: false })));
   }
 
@@ -2077,6 +2104,7 @@ export class ComposeQuizPageComponent {
    * logic stays for a later use.
    */
   shuffleQuestions(): void {
+    if (this.readOnly()) return;
     const next = [...this.selected()];
     for (let index = next.length - 1; index > 0; index--) {
       const other = Math.floor(Math.random() * (index + 1));
@@ -2092,6 +2120,7 @@ export class ComposeQuizPageComponent {
   }
 
   dropQuestion(event: CdkDragDrop<QuizSelection[]>): void {
+    if (this.readOnly()) return;
     if (event.previousIndex === event.currentIndex) return;
     const next = [...this.selected()];
     moveItemInArray(next, event.previousIndex, event.currentIndex);
@@ -2110,6 +2139,7 @@ export class ComposeQuizPageComponent {
 
   /** Swaps a question with its neighbour; false when there is none that way. */
   moveQuestion(index: number, offset: -1 | 1): boolean {
+    if (this.readOnly()) return false;
     const target = index + offset;
     if (target < 0 || target >= this.selected().length) return false;
     const next = [...this.selected()];
@@ -2131,11 +2161,13 @@ export class ComposeQuizPageComponent {
 
   /** Chooses how the student can move between questions (HU74). */
   onNavigationChange(value: string): void {
+    if (this.readOnly()) return;
     this.navigation.set(value === 'FORWARD_ONLY' ? 'FORWARD_ONLY' : 'FREE');
   }
 
   /** Turns the random question order on or off (HU100). */
   onRandomOrderChange(value: boolean): void {
+    if (this.readOnly()) return;
     this.randomOrder.set(value);
   }
 
@@ -2144,6 +2176,7 @@ export class ComposeQuizPageComponent {
    * off, they go back to the automatic split.
    */
   onRandomDrawChange(value: boolean): void {
+    if (this.readOnly()) return;
     // The switch saying what it already is changes nothing: re-setting the draw would reset its amount.
     if (this.drawBlocked() !== null || value === this.randomDraw()) return;
     this.randomDraw.set(value);
@@ -2164,6 +2197,7 @@ export class ComposeQuizPageComponent {
    * @param count the new amount; it stays between 1 and the questions of the quiz
    */
   onDrawCountChange(count: number): void {
+    if (this.readOnly()) return;
     this.drawCount.set(clampDrawCount(count, this.selected().length));
     this.selected.update(list => this.withDrawPoints(list));
   }
@@ -2173,6 +2207,7 @@ export class ComposeQuizPageComponent {
    * @param direction -1 for fewer, 1 for more
    */
   onDrawStep(direction: -1 | 1): void {
+    if (this.readOnly()) return;
     const next = direction < 0 ? this.drawLess() : this.drawMore();
     if (next !== null) this.onDrawCountChange(next);
   }
@@ -2181,6 +2216,7 @@ export class ComposeQuizPageComponent {
 
   /** Opens the editor for a new question; the professor picks its type first. */
   openNewQuestion(): void {
+    if (this.readOnly()) return;
     this.openEditor({ key: null, type: null, visited: [], fieldErrors: {} });
   }
 
@@ -2189,6 +2225,7 @@ export class ComposeQuizPageComponent {
    * open, so going to another type and back keeps what the professor wrote in it.
    */
   chooseNewType(value: string | undefined): void {
+    if (this.readOnly()) return;
     const state = this.editor();
     const type = QUIZ_QUESTION_TYPES.find(candidate => candidate === value);
     if (state?.key !== null || !type || NOT_AUTHORED_TYPES.has(type)) return;
@@ -2202,6 +2239,7 @@ export class ComposeQuizPageComponent {
 
   /** Opens the editor on a question of the quiz, without leaving the page. */
   editQuestion(key: string): void {
+    if (this.readOnly()) return;
     const selection = this.selected().find(candidate => candidate.key === key);
     if (!selection) return;
     if (selection.kind === 'bank' && !selection.request) this.loadPreview(selection.item);
@@ -2547,6 +2585,7 @@ export class ComposeQuizPageComponent {
 
   /** Whether the loaded composition differs from the one being edited. */
   hasUnsavedComposition(): boolean {
+    if (this.readOnly()) return false;
     const seed = this.editSeed;
     if (!seed) return this.editorHasEdits() || this.selected().length > 0;
     return this.editorHasEdits() || this.compositionChanged(seed);
@@ -2587,6 +2626,7 @@ export class ComposeQuizPageComponent {
    * it for the challenge it has just created.
    */
   save(challengeId?: string): void {
+    if (this.readOnly()) return;
     const id = (challengeId ?? this.challengeId())?.trim();
     if (!id || !UUID_PATTERN.test(id)) {
       this.stopSave(this.i18n.t('myQuiz.validation.missingChallenge'));
@@ -2849,15 +2889,14 @@ export class ComposeQuizPageComponent {
       next: () => {
         this.submitting.set(false);
         if (this.challengeId()?.trim() !== challengeId) return;
-        this.leaveWith(
-          this.router.navigateByUrl(context.returnUrl ?? '/challenges/theoretical/quizzes'),
-        );
+        this.leaveWith(this.router.navigateByUrl(this.exitUrl(context)));
       },
       error: (error: unknown) => this.showSaveError(error),
     });
   }
 
   checkDeactivation(): void {
+    if (this.readOnly()) return;
     const id = this.challengeId()?.trim();
     if (!id || !this.canDeactivate() || this.checkingDeactivation()) return;
     this.checkingDeactivation.set(true);
@@ -2893,6 +2932,7 @@ export class ComposeQuizPageComponent {
   }
 
   deactivate(): void {
+    if (this.readOnly()) return;
     const id = this.challengeId()?.trim();
     this.confirmDeactivationOpen.set(false);
     if (!id || !this.canDeactivate() || this.deactivating()) return;
@@ -2923,7 +2963,7 @@ export class ComposeQuizPageComponent {
   }
 
   rectifyConflict(item: RecalculationConflict): void {
-    if (!this.canCorrect() || this.correctingConflict() !== null) return;
+    if (this.readOnly() || !this.canCorrect() || this.correctingConflict() !== null) return;
     const points = /^\d+(?:[.,]\d{1,2})?$/.test(this.conflictPoints())
       ? toStoredCents(typedCents(this.conflictPoints()), gradeScaleOf(item.gradeScale)) / 100
       : NaN;
@@ -3123,7 +3163,7 @@ export class ComposeQuizPageComponent {
           this.leaveWith(
             handBack && context.returnUrl
               ? this.router.navigateByUrl(context.returnUrl, { state: handBack })
-              : this.router.navigate(['/challenges/theoretical/quizzes']),
+              : this.router.navigateByUrl(this.exitUrl(context)),
           );
         },
         error: (error: unknown) => this.showSaveError(error),
@@ -3449,7 +3489,7 @@ export class ComposeQuizPageComponent {
     this.leaveWith(
       handBack && context.returnUrl
         ? this.router.navigateByUrl(context.returnUrl, { state: handBack })
-        : this.router.navigate(['/challenges/theoretical/quizzes']),
+        : this.router.navigateByUrl(this.exitUrl(context)),
     );
   }
 

@@ -19,6 +19,7 @@ describe('KeyTermsAdjustment', () => {
     matchedTerms: ['herencia'],
     missingTerms: ['polimorfismo', 'herencia'],
     aiFailed: false,
+    aiFailedReason: null,
   });
 
   const kept = signal<KeyTermsResponse | undefined>(undefined);

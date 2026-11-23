@@ -227,7 +227,16 @@ describe('GoalCardComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('makes the whole card a link to the goal detail', () => {
+  it('makes the whole card open the editor while the goal can be edited', () => {
+    fixture.componentRef.setInput('goal', { ...mockGoal, status: 'OPEN' });
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a.goal-title-link');
+    expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/goals/42/edit');
+  });
+
+  it('makes the whole card a link to the goal detail once it can no longer be edited', () => {
+    fixture.componentRef.setInput('goal', { ...mockGoal, status: 'CANCELLED' });
+    fixture.detectChanges();
     const link = (fixture.nativeElement as HTMLElement).querySelector('a.goal-title-link');
     expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/goals/42');
   });

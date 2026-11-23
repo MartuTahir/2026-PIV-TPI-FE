@@ -40,6 +40,8 @@ export interface LineMark {
   readonly label: string;
   /** Color of the range and its tag; `warning` when absent. */
   readonly tone?: LineMarkTone;
+  /** Longer explanation, shown on hover over the marked lines and the tag; keeps the tag short. */
+  readonly detail?: string;
 }
 
 /** A range of whole lines, from 1. */
@@ -70,6 +72,19 @@ const ERROR_MARKER_OWNER = 'app.error-marker';
 
 /** Prefix of the overlay widgets that tag the marked lines. */
 const LINE_MARK_TAG_ID = 'app.line-mark-tag.';
+
+/** Id of Monaco's content hover controller (`ContentHoverController.ID`). */
+const CONTENT_HOVER_ID = 'editor.contrib.contentHover';
+/** `HoverStartMode.Immediate`: no delay. */
+const HOVER_IMMEDIATE = 1;
+/** `HoverStartSource.Keyboard`: the hover stays while the pointer is off the code, on the tag. */
+const HOVER_FROM_KEYBOARD = 2;
+
+/** The part of Monaco's content hover controller the line-mark tags use. */
+interface ContentHover extends Monaco.editor.IEditorContribution {
+  showContentHover(range: Monaco.Range, mode: number, source: number, focus: boolean): void;
+  hideContentHover?(): void;
+}
 
 /** Pixels between a tag and the right edge of the code area. */
 const TAG_GAP = 8;
@@ -668,6 +683,7 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
           isWholeLine: true,
           className: `monaco-line-mark tone-${mark.tone ?? 'warning'}`,
           linesDecorationsClassName: `monaco-line-mark-gutter tone-${mark.tone ?? 'warning'}`,
+          hoverMessage: mark.detail ? { value: mark.detail, isTrusted: false } : undefined,
           stickiness: monaco.editor.TrackedRangeStickiness.AlwaysGrowsWhenTypingAtEdges,
         },
       })),
@@ -699,6 +715,11 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       const tag = document.createElement('span');
       tag.className = `monaco-line-mark-label tone-${mark.tone ?? 'warning'}`;
       tag.textContent = mark.label;
+      if (mark.detail) {
+        // The tag explains itself on hover too, with the same hover as its lines.
+        tag.classList.add('has-detail');
+        this.wireTagHover(editor, tag, mark);
+      }
       const widget: Monaco.editor.IOverlayWidget = {
         getId: () => LINE_MARK_TAG_ID + index,
         getDomNode: () => tag,
@@ -713,6 +734,35 @@ export class MonacoEditorComponent implements AfterViewInit, OnDestroy {
       return widget;
     });
     this.layoutTags();
+  }
+
+  /**
+   * Opens the editor's own hover of the mark's first line while the pointer is on its tag, so the
+   * tag and the code explain the same thing the same way. The hover controller is not public API:
+   * without it the tag falls back to a plain tooltip with the same text.
+   * @param editor the editor
+   * @param tag the tag of the mark
+   * @param mark the marked range, with its `detail`
+   */
+  private wireTagHover(
+    editor: Monaco.editor.IStandaloneCodeEditor,
+    tag: HTMLElement,
+    mark: LineMark,
+  ): void {
+    const hover = editor.getContribution<ContentHover>(CONTENT_HOVER_ID);
+    if (typeof hover?.showContentHover !== 'function') {
+      tag.title = mark.detail ?? '';
+      return;
+    }
+    tag.addEventListener('mouseenter', () =>
+      hover.showContentHover(
+        new monaco.Range(mark.from, 1, mark.from, 1),
+        HOVER_IMMEDIATE,
+        HOVER_FROM_KEYBOARD,
+        false,
+      ),
+    );
+    tag.addEventListener('mouseleave', () => hover.hideContentHover?.());
   }
 
   /**

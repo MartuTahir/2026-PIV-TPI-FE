@@ -23,6 +23,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { GradingProfile } from '../../data-access/auto-grading.models';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
@@ -86,6 +87,7 @@ function describedBy(hintId: string, hasHint: boolean, errorId: string, hasError
     GenericSelect,
     GenericSegmented,
     GenericStatusLabel,
+    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
   ],

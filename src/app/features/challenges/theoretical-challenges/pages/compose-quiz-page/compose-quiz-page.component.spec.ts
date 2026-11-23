@@ -2256,6 +2256,56 @@ describe('ComposeQuizPageComponent', () => {
       expect(draft.kind === 'draft' && 'aiCorrection' in draft.request).toBe(false);
     });
 
+    describe('a course whose AI cannot be confirmed', () => {
+      /** Answers the course without telling whether it has AI, as the fallback read does. */
+      async function answerCourseWithoutAi(): Promise<void> {
+        TestBed.tick();
+        for (const request of courseRequests()) {
+          request.flush({ id: courseCohortId });
+        }
+        await fixture.whenStable();
+        TestBed.tick();
+        fixture.detectChanges();
+      }
+
+      const notice = (): HTMLElement | null =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-course-ai-unconfirmed]');
+
+      it('says so where "Correct with AI" goes and still adds the question, by key terms only', async () => {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourseWithoutAi();
+        const form = editorForm();
+        form.statement.set('HTTP no guarda estado.');
+        form.openInstructions.set('Justificá tu respuesta.');
+
+        expect(page.editorCourseAiUnconfirmed()).toBe(true);
+        expect(form.courseAiUnconfirmed()).toBe(true);
+        expect(notice()).not.toBeNull();
+
+        page.confirmEditor();
+
+        const [draft] = page.selected();
+        expect(draft.kind === 'draft' && draft.request).toBeTruthy();
+        expect(draft.kind === 'draft' && draft.request?.aiCorrection).toBeFalsy();
+      });
+
+      it('reads the course again on retry and offers the AI correction once it is confirmed', async () => {
+        await start();
+        page.openNewQuestion();
+        page.chooseNewType('OPEN_ANSWER');
+        await answerCourseWithoutAi();
+
+        editorForm().courseAiRetry.emit();
+
+        expect(await answerCourse(true)).toHaveLength(1);
+        expect(page.editorCourseAiUnconfirmed()).toBe(false);
+        expect(page.courseHasAi()).toBe(true);
+        expect(notice()).toBeNull();
+      });
+    });
+
     it('lists what is missing instead of adding an incomplete question', async () => {
       await start();
       page.openNewQuestion();
@@ -3137,7 +3187,7 @@ describe('ComposeQuizPageComponent', () => {
         '/courses/786b5411-3abe-42a7-a49d-f42f64d6d001/roadmap',
         { state: { createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId } } },
       );
-      expect(navigate).not.toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('with several recalculating questions shows each one with its own count (F2b)', async () => {
@@ -3169,7 +3219,7 @@ describe('ComposeQuizPageComponent', () => {
   describe('saving', () => {
     it('composes through the existing contract and goes to the quiz list', async () => {
       await start();
-      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
 
@@ -3189,8 +3239,8 @@ describe('ComposeQuizPageComponent', () => {
         courseCohortId,
         undefined,
       );
-      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
-      expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
+      expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${courseCohortId}/general`);
+      expect(page.canLeave('/courses')).toBe(true);
     });
 
     it('creates a new question in the bank before composing the quiz', async () => {

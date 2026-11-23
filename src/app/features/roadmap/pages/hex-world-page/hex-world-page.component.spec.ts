@@ -266,6 +266,56 @@ describe('PlayComponent', () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
+  it('shows what a locked tower is missing, without its name', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    Object.defineProperty(comp, 'unitEntries', {
+      value: () => [
+        {
+          id: tower.moduleId,
+          type: 'theoretical-challenge',
+          status: 'locked',
+          isMandatory: true,
+          blockReason: 'prerequisite_pending',
+          missing: { op: 'AND', missingElements: [], missingGroups: [], missingXp: 50 },
+        },
+      ],
+    });
+
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('.hud-panel-center');
+
+    expect(panel?.textContent).toContain('Desafío bloqueado');
+    expect(panel?.textContent).toContain('50');
+    expect(panel?.textContent).not.toContain(tower.title);
+  });
+
+  it('does not name a locked tower that has no challenge to open', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    Object.defineProperty(comp, 'unitEntries', {
+      value: () => [
+        {
+          id: tower.moduleId,
+          type: 'theoretical-challenge',
+          status: 'locked',
+          isMandatory: true,
+          blockReason: 'prerequisite_pending',
+        },
+      ],
+    });
+
+    comp.challenge.set(tower);
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('.hud-panel-center');
+
+    expect(panel?.textContent).toContain('Desafío bloqueado');
+    expect(panel?.textContent).not.toContain(tower.title);
+  });
+
   it('opens an exam with the modality the Motor reports, never a guessed one', async () => {
     const fixture = await mountWorldForFeedback();
     const comp = fixture.componentInstance;
