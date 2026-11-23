@@ -1,13 +1,7 @@
 :host {
   --wz-side: 270px;
-
-  /* Black of the hard pixel shadows and the tracks: the kit's ink follows the text color, which is
-     white in the dark theme and turns the connectors white. */
   --wz-ink: color-mix(in srgb, var(--bg-app) 15%, black);
-
-  /* Sizes of the mock that the kit has no step for: the title and the pixel-font steps of the
-     level badges. */
-  --wz-fs-title: 30px;
+  --wz-fs-title: 26px;
   --wz-fs-tiny: 11px;
   --wz-retro-10: 10px;
   --wz-retro-9: 9px;
@@ -53,7 +47,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
 }
 
 .wz-h1 {
@@ -73,6 +67,14 @@
   gap: 8px;
 }
 
+.wz-head-btns.has-sound {
+  grid-template-columns: 1fr 1fr auto;
+}
+
+.sound-muted {
+  opacity: 0.65;
+}
+
 .wz-main {
   position: relative;
   grid-column: 1;
@@ -85,8 +87,6 @@
   view-transition-name: challenge-main;
 }
 
-/* The card draws the frame; its content is laid over it at exactly its size, so the stage body
-   scrolls inside instead of stretching the card. */
 .wz-inner {
   position: absolute;
   inset: 0;
@@ -130,27 +130,14 @@
   color: var(--accent-primary);
 }
 
-/* ---------- Levels: hexagons with a segment between them ---------- */
+/* ---------- 2-stage stepper: pixel hexagons with a dotted track between them ---------- */
 .wz-steps {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 26px 8px;
-  overflow: hidden;
-  max-height: 72px;
-  transition:
-    max-height 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-    padding 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.25s ease-out;
-}
-
-/* The statement opens at full size; the levels appear when the student enters. */
-.wz[data-step='0'] .wz-steps {
-  max-height: 0;
-  padding-block: 0;
-  opacity: 0;
-  pointer-events: none;
+  padding: 12px 24px 8px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .ws {
@@ -176,18 +163,6 @@
 .ws:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 4px;
-}
-
-.wz:not([data-step='0']) .ws {
-  animation: unlock 0.28s cubic-bezier(0.2, 0.9, 0.3, 1) both 0.08s;
-}
-
-.wz:not([data-step='0']) .ws:nth-child(2) {
-  animation-delay: 0.16s;
-}
-
-.wz:not([data-step='0']) .ws:nth-child(3) {
-  animation-delay: 0.24s;
 }
 
 .hexw {
@@ -469,29 +444,11 @@
   }
 }
 
-@keyframes unlock {
-  0% {
-    opacity: 0;
-    transform: translateY(-16px) scale(0.8);
-    filter: brightness(2.2);
-  }
-
-  100% {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-
-/* ---------- Thin bar of the repository, glued to the levels ---------- */
+/* ---------- Thin bar of the repository ---------- */
 .forge {
   display: block;
   flex: none;
-  padding: 0 26px;
-}
-
-.wz[data-step='0'] .forge {
-  display: none;
+  padding: 0 24px;
 }
 
 /* ---------- Stage ---------- */
@@ -505,13 +462,29 @@
 .wp-head {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 10px 26px 2px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 24px 2px;
 }
 
-/* The levels already say where the student is: the title stays for screen readers only. */
+.wp-kicker {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+}
+
+.wp-head-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .wp-title {
   position: absolute;
   width: 1px;
@@ -527,7 +500,13 @@
   min-height: 0;
   min-width: 0;
   overflow: hidden auto;
-  padding: 16px 26px;
+  padding: 12px 24px 16px;
+}
+
+.wp-body.s2 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .statement-loading {
@@ -537,7 +516,6 @@
   min-height: 8rem;
 }
 
-/* A styled statement of the professor fills the whole panel: no padding of ours around it. */
 .wp.framed .wp-head {
   padding: 0;
 }
@@ -547,7 +525,6 @@
   flex-direction: column;
   padding: 0;
 
-  /* The edges dissolve into the panel, so the professor's background is not a box inside a box. */
   --feather: 1.75rem;
 
   mask-image:
@@ -580,167 +557,109 @@
   flex: 1 0 auto;
 }
 
-.s3c {
-  display: grid;
-  gap: 14px;
-  width: 100%;
+/* ---------- Stage 2: Band 1 (full-width single-line command strip) ---------- */
+.cmd-band {
+  flex: none;
   min-width: 0;
-  max-width: 860px;
-  margin: 0 auto auto;
 }
 
-.s3c-cmd,
-.s3c-cols {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.s2-sec {
-  display: grid;
-  gap: 10px;
-}
-
-.s2-sec h3 {
-  margin: 0;
-  font-family: var(--font-ui);
-  font-size: var(--fs-h3);
-  color: var(--text-primary);
-}
-
-.req {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.req li {
+.cmd-pending {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 76px;
   padding: 10px 14px;
-  border: 1px solid var(--border-subtle);
+  border: 2px dashed var(--border-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-surface-alt);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  color: var(--text-secondary);
 }
 
-.req generic-icon {
-  margin-top: 3px;
+.cmd-pending-title {
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--accent-primary);
 }
 
-.s3c-cmd {
+/* ---------- Stage 2: Band 2 (symmetrical 50/50 equal-height cards) ---------- */
+.sym-grid {
   display: grid;
-  gap: 8px;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: stretch;
 }
 
-.s3c-cols {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.s3c-steps {
+.sym-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.s3c-steps li {
-  display: flex;
-  align-items: flex-start;
   gap: 10px;
-  padding: 9px 12px;
+  min-width: 0;
+  min-height: 176px;
+  padding: 14px 16px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-surface-alt);
 }
 
-.s3c-steps b {
-  display: block;
-  font-family: var(--font-ui);
-  font-size: var(--fs-body);
-  color: var(--text-primary);
+.sym-card.code-accent {
+  border-left: 3px solid var(--accent-gold);
+  background: var(--bg-app);
 }
 
-.s3c-steps small {
-  display: block;
-  margin-top: 2px;
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
+.sym-card.code-accent-empty {
+  border-left-color: var(--border-subtle);
+}
+
+.codebox-inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.cb-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.cb-code {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  color: var(--accent-gold);
+}
+
+.cb-code-empty {
   color: var(--text-muted);
 }
 
-.n {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--accent-primary);
-  font-family: var(--font-retro);
-  font-size: var(--wz-retro-8);
-  color: var(--accent-primary);
-}
-
-/* ---------- Link stage ---------- */
-.wp-body.s3 {
-  display: grid;
-  grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
-  gap: 20px;
-  align-content: start;
-}
-
-.s3-left {
+.card-foot {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.s3-right {
-  min-width: 0;
-}
-
-/* While the attempt is being created the link stage is one column: the wait or the refusal. */
-.s3-pending {
-  display: flex;
-  flex-direction: column;
-  grid-column: 1 / -1;
-  gap: 10px;
-  min-width: 0;
-}
-
-.genrow {
-  display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
 }
 
-.genrow.linked {
-  align-items: flex-start;
-}
-
-.genrow p {
+.gen-wait,
+.gen-only {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 0;
-  font-size: var(--fs-micro);
-  line-height: 1.35;
-}
-
-.pre-gen {
-  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 
 .gen-wait {
@@ -751,72 +670,27 @@
   color: var(--badge-success-text);
 }
 
-.cmdslot {
-  min-height: 108px;
+.pre-gen {
+  overflow-wrap: anywhere;
 }
 
-.codebox {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  height: 100%;
-  padding: 8px 12px;
-  border: var(--border-width) solid var(--border-subtle);
-  border-left: 3px solid var(--accent-gold);
-  border-radius: var(--radius-card);
-  background: var(--code-terminal-bg);
-}
-
-.cb-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
-.cb-code {
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-size: var(--fs-h2);
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-  color: var(--accent-gold);
-}
-
-.cb-row2 {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
-.launch-cmd {
-  align-self: stretch;
-}
-
-.cmd-empty {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 100%;
-  min-height: 108px;
-  padding: 0 14px;
-  border: 2px dashed var(--border-subtle);
-  font-family: var(--font-body);
-  font-size: var(--fs-small);
-  line-height: 1.4;
-  color: var(--text-muted);
+.n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--accent-primary);
+  font-family: var(--font-retro);
+  font-size: var(--wz-retro-8);
+  color: var(--accent-primary);
 }
 
 .s3-steps {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin: 6px 0 0;
+  gap: 6px;
+  margin: 0;
   padding: 0;
   list-style: none;
   font-family: var(--font-body);
@@ -827,19 +701,29 @@
 .s3-steps li {
   display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Stage 2: Band 3 (full-width panoramic Bug Guard) ---------- */
+.s3-pending {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .waiting {
-  grid-template-columns: minmax(0, 1fr) minmax(0, min(100%, 420px));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   align-items: center;
-  display: grid;
-  place-content: center;
+  justify-content: center;
   gap: 10px;
-  height: 100%;
-  min-height: 240px;
-  padding: 22px;
+  min-height: 170px;
+  padding: 12px 16px;
   border: 2px dashed var(--border-subtle);
+  border-radius: var(--radius-card);
   background: repeating-linear-gradient(
     45deg,
     transparent 0 10px,
@@ -848,59 +732,31 @@
   text-align: center;
 }
 
-.waiting-copy {
-  min-width: 0;
-}
-
-.waiting .small {
-  max-width: 34ch;
-  margin: 0 auto;
-}
-
-/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
-.waiting--game {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, auto) auto;
-  justify-items: center;
-  padding-block: 14px;
+.waiting-game {
+  min-height: 12rem;
 }
 
 .waiting-head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-width: 0;
   width: 100%;
+  min-width: 0;
 }
 
-/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
-.waiting--game .retro {
-  white-space: nowrap;
-}
-
-/* stylelint-disable-next-line selector-class-pattern -- Existing BEM modifier. */
-.waiting--game .small {
-  max-width: 60ch;
-}
-
-.waiting-head .pix {
-  flex: none;
-  margin: 0;
-}
-
-/* stylelint-disable-next-line no-descending-specificity -- Preserve waiting header margin cascade. */
 .pix {
   display: grid;
-  grid-template-columns: repeat(8, 10px);
+  flex: none;
+  grid-template-columns: repeat(8, 8px);
   gap: 2px;
   width: max-content;
-  margin: 0 auto 2px;
 }
 
 .pix-cell {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   background: var(--accent-primary);
   opacity: 0.15;
   animation: pix 1.2s infinite;
@@ -945,50 +801,175 @@
   }
 }
 
-.linked-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.bug-guard {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 140px;
 }
 
-.mini3 {
+/* ---------- Stage 2: Connected state ---------- */
+.conn-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.conn-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--tpi-success) 45%, var(--border-subtle));
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--tpi-success) 8%, var(--bg-surface-alt));
+}
+
+.conn-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.conn-check {
   display: grid;
-  gap: 10px;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 2px solid var(--tpi-success);
+  border-radius: var(--radius-control);
+  color: var(--tpi-success);
+}
+
+.conn-title {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-h3);
+  color: var(--text-primary);
+}
+
+.next-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.mini3 li {
-  display: grid;
-  grid-template-columns: 26px 1fr;
-  column-gap: 10px;
-  align-content: start;
-  padding: 9px 14px;
+.next-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-surface-alt);
 }
 
-.mini3 .n {
-  grid-row: span 2;
-  width: 24px;
-  height: 24px;
-  font-size: var(--wz-retro-9);
+.next-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.mini3 b {
+.next-card b {
   font-size: var(--fs-ui);
+  color: var(--text-primary);
 }
 
-.mini3 small {
+.next-card small {
   font-family: var(--font-body);
   font-size: var(--fs-micro);
   line-height: 1.45;
   color: var(--text-muted);
 }
 
-/* ---------- Summary ---------- */
+.conn-recover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding: 13px 16px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+}
+
+.conn-recover-title {
+  display: block;
+  font-size: var(--fs-small);
+  color: var(--text-primary);
+}
+
+/* ---------- Requirements & Help drawers ---------- */
+.drawer-reqs,
+.drawer-help {
+  display: grid;
+  gap: 16px;
+}
+
+.s2-sec {
+  display: grid;
+  gap: 10px;
+}
+
+.s2-sec h3 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-h3);
+  color: var(--text-primary);
+}
+
+.req {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.req li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface-alt);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+.req generic-icon {
+  margin-top: 2px;
+  color: var(--accent-primary);
+}
+
+.req-links {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: var(--fs-small);
+}
+
+.req-links a {
+  color: var(--accent-primary);
+}
+
+/* ---------- Summary sidebar ---------- */
 .side {
   position: absolute;
   inset: 0;
@@ -1053,8 +1034,9 @@
 }
 
 .facts dt {
-  flex: none;
-  padding-top: 3px;
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
   font-family: var(--font-body);
   font-size: var(--fs-small);
   color: var(--text-muted);
@@ -1062,13 +1044,14 @@
 
 .facts dd {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 4px;
-  min-width: 0;
   margin: 0;
   font-size: var(--fs-ui);
   font-weight: 600;
+  white-space: nowrap;
   text-align: right;
 }
 
@@ -1076,7 +1059,9 @@
   flex: none;
   min-height: 34px;
   margin: -2px 0 0;
-  font: 13px/1.3 var(--font-body);
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  line-height: 1.3;
   color: var(--accent-gold);
 }
 
@@ -1139,16 +1124,6 @@
   gap: 8px;
 }
 
-.side-foot > generic-button {
-  align-self: center;
-}
-
-.drawer-help {
-  display: grid;
-  gap: 16px;
-}
-
-/* Waiting messages live in the summary column, never over the stages. */
 .side-wait {
   display: flex;
   align-items: center;
@@ -1159,14 +1134,25 @@
   color: var(--text-secondary);
 }
 
-/* While the attempt opens on another screen there are no levels to walk. */
 .wz.opening .wz-steps,
-.wz.opening .wz-nav,
-.wz.opening [data-testid='wizard-skip'] {
+.wz.opening .wz-nav {
   display: none;
 }
 
-/* ---------- Narrow screens: the summary goes under the stages ---------- */
+/* Single-line scrollable command bar in Stage 2 Band 1 */
+.wp-body generic-code-block {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cmd-single-line ::ng-deep .tpi-code-block pre {
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+/* ---------- Narrow screens ---------- */
 @media (width <= 960px) {
   .wz,
   .wz-head {
@@ -1183,9 +1169,8 @@
     grid-row: 3;
   }
 
-  .wp-body.s3,
-  .s3c-cols,
-  .req {
+  .sym-grid,
+  .next-3 {
     grid-template-columns: 1fr;
   }
 }
@@ -1208,8 +1193,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ws-seg-fill,
-  .wz-steps {
+  .ws-seg-fill {
     transition: none;
   }
 
@@ -1218,36 +1202,7 @@
   .ws.cur .hexw,
   .ws.cur .hexw::after,
   .ws.cur .ws-seg-fill,
-  .wz:not([data-step='0']) .ws,
   .pix-cell {
     animation: none;
-  }
-}
-
-/* Terminal commands in the download stage must wrap inside the card instead of creating a
-   horizontal scrollbar (notably the long Docker pull commands on Windows and Linux). */
-.wp-body generic-code-block {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.wp-body generic-code-block ::ng-deep .tpi-code-block pre {
-  overflow-x: hidden;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.bug-guard {
-  width: 100%;
-  max-width: 420px;
-  min-width: 0;
-  justify-self: center;
-}
-
-@media (width <= 760px) {
-  .waiting {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

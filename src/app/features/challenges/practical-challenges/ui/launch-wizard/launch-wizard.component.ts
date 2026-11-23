@@ -15,6 +15,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 
 import {
+  AppearanceService,
   GenericBadge,
   GenericButton,
   GenericCallout,
@@ -50,28 +51,26 @@ import { hasOwnBackground } from '../../../utils/challenge-html.util';
 import { ChallengeDescriptionComponent } from '../../../ui/challenge-description/challenge-description.component';
 import { AttemptLaunchBriefComponent } from '../attempt-launch-brief/attempt-launch-brief.component';
 import { IntroFact } from '../../../../courses/data-access/challenge-intro-facts';
-import { LaunchBriefChip } from '../../data-access/launch-brief';
-import { LaunchShellOption } from '../../data-access/launch-brief';
+import { LaunchBriefChip, LaunchShellOption } from '../../data-access/launch-brief';
 import { LaunchHelpComponent } from '../launch-help/launch-help.component';
 import { BugGuardComponent } from '../bug-guard/bug-guard.component';
 import { LaunchOs } from '../launch-short-command/launch-short-command.component';
 
-const LEVELS = [1, 2, 3] as const;
-const LAST_STAGE = 3;
+const LEVELS = [1, 2] as const;
+const LAST_STAGE = 2;
 const OS_IDS: readonly LaunchOs[] = ['windows', 'macos', 'linux'];
 const TICK_MS = 250;
 const SLOW_MS = 25_000;
 const SPIN_MS = 900;
+const COPY_FEEDBACK_MS = 1_500;
 
 /**
- * Presentational wizard of the practical challenge. It opens on the statement at full size; from
- * there the student enters three levels (the computer, the download of the app and the link with
- * the app) drawn as game levels, with the summary of the attempt beside them. It overlaps the
- * creation of the repository with reading: while it is being created a thin bar under the levels
- * and a rotating phrase in the summary keep the student company, and only the code waits for it.
- * It owns no data: the container decides the state, and the code request goes up as an output.
- * Every button the student presses plays a short click, and the ones that open the app play the
- * ready sound.
+ * Presentational 2-stage wizard of the practical challenge:
+ * - Stage 1 ("Plan de batalla"): the challenge statement.
+ * - Stage 2 ("Entrar en acción"): full-width command strip, symmetrical 50/50 connect + pairing
+ *   code cards, and panoramic Bug Guard below. Computer requirements and verification live in a
+ *   slide-over drawer opened next to the OS switcher; the full Docker command lives in Help.
+ * It owns no data: the container decides the state, and code requests go up as an output.
  */
 @Component({
   selector: 'app-launch-wizard',
@@ -132,7 +131,7 @@ const SPIN_MS = 900;
             }
           </div>
         </div>
-        <div class="wz-head-btns">
+        <div class="wz-head-btns" [class.has-sound]="showSoundToggle()">
           <generic-button variant="ghost" size="sm" block (click)="openDrawer('readme')">
             <generic-icon name="book" [size]="16" />
             {{ 'attemptLaunch.wizard.readme' | t }}
@@ -147,6 +146,32 @@ const SPIN_MS = 900;
             <generic-icon name="chat" [size]="16" />
             {{ 'attemptLaunch.wizard.help' | t }}
           </generic-button>
+          @if (showSoundToggle()) {
+            <generic-button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              [destructive]="!sounds.enabled()"
+              [class.sound-muted]="!sounds.enabled()"
+              [ariaLabel]="
+                (sounds.enabled()
+                  ? 'attemptLaunch.wizard.soundMute'
+                  : 'attemptLaunch.wizard.soundUnmute'
+                ) | t
+              "
+              [attr.title]="
+                (sounds.enabled()
+                  ? 'attemptLaunch.wizard.soundMute'
+                  : 'attemptLaunch.wizard.soundUnmute'
+                ) | t
+              "
+              [attr.aria-pressed]="!sounds.enabled()"
+              (click)="toggleSound()"
+              data-testid="wizard-sound"
+            >
+              <generic-icon name="audio" [size]="16" />
+            </generic-button>
+          }
         </div>
       </header>
 
@@ -163,7 +188,6 @@ const SPIN_MS = 900;
                 [class.spin]="level === spinning()"
                 [attr.aria-current]="level === stage() ? 'step' : null"
                 [attr.title]="'attemptLaunch.wizard.levelHint.' + level | t"
-                [attr.tabindex]="stage() === 0 ? -1 : null"
                 (click)="goTo(level)"
                 [attr.data-testid]="'level-' + level"
               >
@@ -213,444 +237,414 @@ const SPIN_MS = 900;
               <h2 id="wizard-title" class="wp-title" tabindex="-1">
                 {{ 'attemptLaunch.wizard.titles.' + stage() | t }}
               </h2>
-              @if (stage() > 0) {
-                <generic-segmented
-                  size="sm"
-                  [options]="osOptions()"
-                  [value]="os()"
-                  (valueChange)="onOs($event)"
-                  [label]="'attemptLaunch.wizard.computer.osLabel' | t"
-                  data-testid="wizard-os"
-                />
+              @if (stage() === lastStage) {
+                <span class="wp-kicker">
+                  {{ 'attemptLaunch.wizard.level' | t: { n: stage() } }} ·
+                  {{ 'attemptLaunch.wizard.computer.os.' + os() | t }}
+                </span>
+                <div class="wp-head-right">
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    (click)="openDrawer('requirements')"
+                    data-testid="wizard-requirements"
+                  >
+                    <generic-icon name="check" [size]="14" />
+                    {{ 'attemptLaunch.wizard.requirementsBtn' | t }}
+                  </generic-button>
+                  <generic-segmented
+                    size="sm"
+                    [options]="osOptions()"
+                    [value]="os()"
+                    (valueChange)="onOs($event)"
+                    [label]="'attemptLaunch.wizard.computer.osLabel' | t"
+                    data-testid="wizard-os"
+                  />
+                </div>
               }
             </header>
 
             <div
               class="wp-body"
-              [class.s3]="stage() === lastStage"
+              [class.s2]="stage() === lastStage"
               [class.framed]="framedStatement()"
             >
-              @switch (stage()) {
-                @case (0) {
-                  @if (introStatement(); as assignment) {
-                    <div
-                      class="assignment"
-                      data-testid="wizard-assignment"
-                      [class.framed]="framedStatement()"
-                    >
-                      <app-challenge-description [description]="assignment" />
-                    </div>
-                  } @else if (loading()) {
-                    <div class="statement-loading" role="status" data-testid="wizard-loading">
-                      <generic-spinner size="sm" label="" />
-                      <span>{{ 'attemptPreparing.statusTitle' | t }}</span>
-                    </div>
-                  } @else if (failed()) {
-                    <generic-callout tone="danger" data-testid="wizard-detail-failed">
-                      <p>{{ 'attemptLaunch.wizard.detailUnavailable' | t }}</p>
-                    </generic-callout>
-                  } @else {
-                    <ng-content select="[wizardStatement]">
-                      @if (introStatement(); as assignment) {
-                        <!-- The professor's statement, as the introduction showed it. -->
-                        <div
-                          class="assignment"
-                          data-testid="wizard-assignment"
-                          [class.framed]="framedStatement()"
-                        >
-                          <app-challenge-description [description]="assignment" />
-                        </div>
-                      } @else {
-                        <app-attempt-launch-brief
-                          [deadlineText]="null"
-                          [statement]="statement()"
-                          [markdown]="markdown()"
-                          [loading]="statementLoading()"
-                          [failed]="statementFailed()"
-                          [mandatoryKind]="mandatoryKind()"
-                        />
-                      }
-                    </ng-content>
-                  }
-                }
-                @case (1) {
-                  <div class="s3c" data-testid="stage-computer">
-                    <section class="s2-sec">
-                      <h3>{{ 'attemptLaunch.wizard.computer.need' | t }}</h3>
-                      <ul class="req">
-                        @for (req of guide().requirements; track req.key) {
-                          <li>
-                            <generic-icon [name]="req.icon" [size]="16" />
-                            <span>{{ 'attemptLaunch.' + req.key | t }}</span>
-                          </li>
-                        }
-                      </ul>
-                    </section>
-                    <section class="s2-sec">
-                      <h3>{{ 'attemptLaunch.wizard.computer.verify' | t }}</h3>
-                      <p class="small">{{ 'attemptLaunch.wizard.computer.verifyIntro' | t }}</p>
-                      <generic-code-block
-                        appearance="terminal"
-                        [code]="guide().diagnostics"
-                        [filename]="guide().terminal"
-                        [showCopyButton]="true"
-                        data-testid="diagnostics"
-                      />
-                      <p class="small">
-                        {{ 'attemptLaunch.wizard.computer.errorLead' | t }}
-                        <generic-button variant="link" size="sm" (click)="openDrawer('help')">
-                          {{ 'attemptLaunch.wizard.computer.errorLink' | t }}
-                        </generic-button>
-                      </p>
-                    </section>
-                    <generic-disclosure
-                      class="s2-rec"
-                      density="compact"
-                      [title]="'attemptLaunch.wizard.computer.recordTitle' | t"
-                    >
-                      <p class="small">{{ 'attemptLaunch.wizard.computer.recordBody' | t }}</p>
-                    </generic-disclosure>
+              @if (stage() === 1) {
+                @if (introStatement(); as assignment) {
+                  <div
+                    class="assignment"
+                    data-testid="wizard-assignment"
+                    [class.framed]="framedStatement()"
+                  >
+                    <app-challenge-description [description]="assignment" />
                   </div>
+                } @else if (loading()) {
+                  <div class="statement-loading" role="status" data-testid="wizard-loading">
+                    <generic-spinner size="sm" label="" />
+                    <span>{{ 'attemptPreparing.statusTitle' | t }}</span>
+                  </div>
+                } @else if (failed()) {
+                  <generic-callout tone="danger" data-testid="wizard-detail-failed">
+                    <p>{{ 'attemptLaunch.wizard.detailUnavailable' | t }}</p>
+                  </generic-callout>
+                } @else {
+                  <ng-content select="[wizardStatement]">
+                    <app-attempt-launch-brief
+                      [deadlineText]="null"
+                      [statement]="statement()"
+                      [markdown]="markdown()"
+                      [loading]="statementLoading()"
+                      [failed]="statementFailed()"
+                      [mandatoryKind]="mandatoryKind()"
+                    />
+                  </ng-content>
                 }
-                @case (2) {
-                  <div class="s3c" data-testid="stage-download">
-                    @if (guide().note) {
-                      <generic-callout tone="warning" density="compact">
-                        <p>{{ osText('note') }}</p>
-                      </generic-callout>
+              } @else {
+                @if (phase() === 'preparing') {
+                  <div class="s3-pending">
+                    @if (pendingFailed()) {
+                      <ng-content select="[wizardPending]" />
+                    } @else {
+                      <div class="waiting" role="status" data-testid="link-pending">
+                        <div class="pix" aria-hidden="true">
+                          @for (cell of pixels; track cell) {
+                            <i class="pix-cell"></i>
+                          }
+                        </div>
+                        <p class="retro">{{ 'attemptPreparing.statusTitle' | t }}</p>
+                        <p class="small">{{ 'attemptPreparing.statusBody' | t }}</p>
+                      </div>
                     }
-                    <div class="s3c-cmd">
-                      <p class="small">{{ 'attemptLaunch.wizard.download.lead' | t }}</p>
-                      @if (downloadCommand(); as command) {
+                  </div>
+                } @else if (state() === 'closed') {
+                  <generic-callout
+                    tone="danger"
+                    [title]="'attemptLaunch.closedTitle' | t"
+                    data-testid="launch-closed"
+                  >
+                    <p>{{ 'attemptLaunch.closedBody' | t }}</p>
+                  </generic-callout>
+                } @else if (state() === 'connected') {
+                  <div class="conn-view" data-testid="app-linked">
+                    <div class="conn-hero" role="status">
+                      <div class="conn-hero-left">
+                        <span class="conn-check" aria-hidden="true">
+                          <generic-icon name="check" [size]="18" />
+                        </span>
+                        <div>
+                          <h3 class="conn-title">
+                            {{ 'attemptLaunch.wizard.link.connectedTitle' | t }}
+                          </h3>
+                          <p class="small">
+                            {{ 'attemptLaunch.wizard.link.linkedBody' | t }}
+                          </p>
+                        </div>
+                      </div>
+                      <generic-badge tone="success">
+                        {{ 'attemptLaunch.wizard.link.linkedBadge' | t }}
+                      </generic-badge>
+                    </div>
+
+                    <ol class="next-3">
+                      @for (index of [0, 1, 2]; track index) {
+                        <li class="next-card">
+                          <div class="next-card-top">
+                            <span class="n" aria-hidden="true">{{ index + 1 }}</span>
+                            <b>
+                              {{ 'attemptLaunch.wizard.link.next.' + index + '.title' | t }}
+                            </b>
+                          </div>
+                          <small>
+                            {{ 'attemptLaunch.wizard.link.next.' + index + '.body' | t }}
+                          </small>
+                        </li>
+                      }
+                    </ol>
+
+                    <div class="conn-recover">
+                      <div>
+                        <strong class="conn-recover-title">
+                          {{ 'attemptLaunch.wizard.link.recoverTitle' | t }}
+                        </strong>
+                        <p class="small">{{ 'attemptLaunch.wizard.link.reopen' | t }}</p>
+                      </div>
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [disabled]="!canRequest()"
+                        (click)="requestCode.emit()"
+                        data-testid="request-command"
+                      >
+                        {{ 'attemptLaunch.wizard.link.closedApp' | t }}
+                      </generic-button>
+                    </div>
+                  </div>
+                } @else {
+                  <!-- Band 1: Full-width single-line command strip (fixed height across OSes) -->
+                  <div class="cmd-band">
+                    @if (guide().launch === 'app') {
+                      @if (macosInstallCommand(); as installCmd) {
                         <generic-code-block
+                          class="cmd-single-line"
                           appearance="terminal"
-                          [code]="command"
-                          [filename]="guide().terminal"
+                          [code]="installCmd"
+                          [filename]="'attemptLaunch.wizard.link.cmdTitle.macos' | t"
                           [showCopyButton]="true"
                           data-testid="pull-command"
                         />
-                      } @else if (guide().launch === 'command') {
-                        <generic-callout tone="info" density="compact" data-testid="download-later">
-                          <p>{{ 'attemptLaunch.wizard.download.afterCode' | t }}</p>
-                        </generic-callout>
                       } @else {
                         <generic-callout tone="info" density="compact" data-testid="no-download">
                           <p>{{ 'attemptLaunch.wizard.download.unavailable' | t }}</p>
                         </generic-callout>
                       }
-                    </div>
-                    <div class="s3c-cols">
-                      <ol class="s3c-steps">
-                        @for (step of downloadSteps; track step; let index = $index) {
-                          <li>
-                            <span class="n" aria-hidden="true">{{ index + 1 }}</span>
-                            <div>
-                              <b>{{ 'attemptLaunch.wizard.download.' + step | t }}</b>
-                              <small>{{ osText(step) }}</small>
-                            </div>
-                          </li>
+                    } @else if (liveCode()) {
+                      @if (shortCommand(); as command) {
+                        <generic-code-block
+                          class="cmd-single-line"
+                          appearance="terminal"
+                          data-sound="ready"
+                          [code]="command"
+                          [filename]="'attemptLaunch.wizard.link.cmdTitle.' + os() | t"
+                          [showCopyButton]="true"
+                          data-testid="launch-command"
+                        />
+                        @if (shortCommandIsFallback()) {
+                          <p class="small" data-testid="short-fallback-note">
+                            {{ 'attemptLaunch.shortCommand.shown' | t: { os: fallbackOsLabel() } }}
+                          </p>
                         }
-                      </ol>
-                      <generic-code-block
-                        class="term-sample"
-                        appearance="terminal"
-                        [code]="terminalSample()"
-                        [filename]="'attemptLaunch.wizard.download.sample' | t"
-                      />
-                    </div>
-                    <generic-callout tone="info" density="compact">
-                      <p>{{ osText('dlAlert') }}</p>
-                    </generic-callout>
-                  </div>
-                }
-                @default {
-                  @if (phase() === 'preparing') {
-                    <div class="s3-pending">
-                      @if (pendingFailed()) {
-                        <ng-content select="[wizardPending]" />
-                      } @else {
-                        <div class="waiting" role="status" data-testid="link-pending">
-                          <div class="pix" aria-hidden="true">
-                            @for (cell of pixels; track cell) {
-                              <i class="pix-cell"></i>
-                            }
-                          </div>
-                          <p class="retro">{{ 'attemptPreparing.statusTitle' | t }}</p>
-                          <p class="small">{{ 'attemptPreparing.statusBody' | t }}</p>
-                        </div>
-                      }
-                    </div>
-                  } @else {
-                    <div class="s3-left">
-                      @if (guide().note) {
-                        <generic-callout tone="warning" density="compact">
-                          <p>{{ osText('note') }}</p>
-                        </generic-callout>
-                      }
-                      @if (state() === 'closed') {
-                        <generic-callout
-                          tone="danger"
-                          [title]="'attemptLaunch.closedTitle' | t"
-                          data-testid="launch-closed"
-                        >
-                          <p>{{ 'attemptLaunch.closedBody' | t }}</p>
-                        </generic-callout>
-                      } @else if (state() === 'connected') {
-                        <div class="genrow linked">
-                          <generic-badge tone="success">
-                            {{ 'attemptLaunch.wizard.link.linkedBadge' | t }}
-                          </generic-badge>
-                          <generic-button
-                            variant="ghost"
-                            size="sm"
-                            [disabled]="!canRequest()"
-                            (click)="requestCode.emit()"
-                            data-testid="request-command"
+                      } @else if (runCommand(); as command) {
+                        @if (command.ok) {
+                          <generic-code-block
+                            class="cmd-single-line"
+                            appearance="terminal"
+                            data-sound="ready"
+                            [code]="command.value"
+                            [filename]="shellLabel()"
+                            [showCopyButton]="true"
+                            data-testid="run-command"
+                          />
+                        } @else {
+                          <generic-callout
+                            tone="danger"
+                            density="compact"
+                            [title]="'attemptLaunch.commandErrorTitle' | t"
                           >
-                            {{ 'attemptLaunch.wizard.link.closedApp' | t }}
+                            <p>
+                              {{ 'attemptLaunch.commandError.' + command.error.code | t }}
+                              {{ 'attemptLaunch.contactTeacher' | t }}
+                            </p>
+                          </generic-callout>
+                        }
+                      } @else {
+                        <generic-callout
+                          tone="warning"
+                          density="compact"
+                          [title]="'attemptLaunch.imageMissingTitle' | t"
+                        >
+                          <p>{{ 'attemptLaunch.imageMissingBody' | t }}</p>
+                        </generic-callout>
+                      }
+                    } @else {
+                      <div class="cmd-pending" data-testid="download-later">
+                        <span class="cmd-pending-title">
+                          {{ 'attemptLaunch.wizard.link.cmdTitle.' + os() | t }}
+                        </span>
+                        <p class="small">{{ 'attemptLaunch.wizard.link.cmdPending' | t }}</p>
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Band 2: Strictly symmetrical 50/50 equal-height cards -->
+                  <div class="sym-grid">
+                    <div class="sym-card">
+                      @if (liveCode(); as code) {
+                        <p class="small gen-only">
+                          <generic-icon name="check" [size]="14" />
+                          {{ 'attemptLaunch.wizard.link.generated.' + guide().launch | t }}
+                        </p>
+                        <ol class="s3-steps">
+                          <li>
+                            <span class="n" aria-hidden="true">1</span>
+                            @if (guide().launch === 'app') {
+                              {{ 'attemptLaunch.wizard.link.steps.0' | t }}
+                            } @else {
+                              {{
+                                'attemptLaunch.wizard.link.stepCommand'
+                                  | t: { terminal: guide().terminal }
+                              }}
+                            }
+                          </li>
+                          <li>
+                            <span class="n" aria-hidden="true">2</span>
+                            {{ 'attemptLaunch.wizard.link.steps.1' | t }}
+                          </li>
+                        </ol>
+                        <div class="card-foot">
+                          @if (guide().launch === 'app') {
+                            <generic-button
+                              variant="primary"
+                              size="sm"
+                              data-sound="ready"
+                              (click)="openApp(code.launchUri)"
+                              data-testid="open-app"
+                            >
+                              <generic-icon name="arrow-right" [size]="14" />
+                              {{ 'attemptLaunch.wizard.link.openApp' | t }}
+                            </generic-button>
+                          } @else {
+                            <generic-button
+                              variant="primary"
+                              size="sm"
+                              data-sound="ready"
+                              [disabled]="!primaryCommand()"
+                              (click)="copyText(primaryCommand()!, 'command')"
+                              data-testid="copy-launch-command"
+                            >
+                              {{
+                                (copiedTarget() === 'command'
+                                  ? 'attemptLaunch.wizard.link.copied'
+                                  : 'attemptLaunch.wizard.link.copyCommand'
+                                ) | t
+                              }}
+                            </generic-button>
+                          }
+                          <generic-button
+                            variant="link"
+                            size="sm"
+                            (click)="openDrawer('help')"
+                            data-testid="cant-open-help"
+                          >
+                            {{ 'attemptLaunch.wizard.link.cantOpen' | t }}
                           </generic-button>
                         </div>
                       } @else {
-                        <div class="genrow">
+                        @if (creating()) {
+                          <p class="small gen-wait">
+                            <generic-icon name="clock" [size]="14" />
+                            {{ 'attemptLaunch.wizard.link.waitRepo' | t }}
+                          </p>
+                        } @else if (state() === 'expired') {
+                          <generic-callout
+                            tone="warning"
+                            density="compact"
+                            [title]="'attemptLaunch.codeExpiredTitle' | t"
+                          >
+                            <p>{{ 'attemptLaunch.codeExpiredBody' | t }}</p>
+                          </generic-callout>
+                        } @else {
+                          <p class="small pre-gen">
+                            {{ 'attemptLaunch.wizard.link.preGen' | t }}
+                          </p>
+                        }
+                        <ol class="s3-steps">
+                          @for (index of [0, 1]; track index) {
+                            <li>
+                              <span class="n" aria-hidden="true">{{ index + 1 }}</span>
+                              {{ 'attemptLaunch.wizard.link.steps.' + index | t }}
+                            </li>
+                          }
+                        </ol>
+                        <div class="card-foot">
                           <generic-button
                             variant="primary"
-                            block
-                            [disabled]="!canGenerate() || waitingForActivation()"
+                            size="sm"
+                            [disabled]="!canGenerate()"
                             (click)="requestCode.emit()"
                             data-testid="request-command"
                             [attr.data-focus-target]="state() === 'expired' ? 'expired' : null"
                           >
                             {{
-                              (waitingForActivation()
-                                ? 'attemptLaunch.wizard.link.waitActivation'
-                                : state() === 'expired' || codeForOtherSystem()
-                                  ? 'attemptLaunch.requestAnother'
-                                  : 'attemptLaunch.wizard.link.generate'
+                              (state() === 'expired' || codeForOtherSystem()
+                                ? 'attemptLaunch.requestAnother'
+                                : 'attemptLaunch.wizard.link.generate'
                               ) | t
                             }}
-                            <generic-icon name="arrow-right" [size]="16" />
+                            <generic-icon name="arrow-right" [size]="14" />
                           </generic-button>
-                          @if (creating()) {
-                            <p class="small gen-wait">
-                              <generic-icon name="clock" [size]="14" />
-                              {{ 'attemptLaunch.wizard.link.waitRepo' | t }}
-                            </p>
-                          } @else if (liveCode()) {
-                            <p class="small gen-only">
-                              <generic-icon name="check" [size]="14" />
-                              {{ 'attemptLaunch.wizard.link.generated.' + guide().launch | t }}
-                            </p>
-                          } @else if (state() === 'expired') {
-                            <generic-callout
-                              tone="warning"
-                              density="compact"
-                              [title]="'attemptLaunch.codeExpiredTitle' | t"
-                            >
-                              <p>{{ 'attemptLaunch.codeExpiredBody' | t }}</p>
-                            </generic-callout>
-                          } @else {
-                            <p class="small pre-gen">
-                              {{ 'attemptLaunch.wizard.link.preGen' | t }}
-                            </p>
-                          }
-                        </div>
-
-                        <div class="cmdslot">
-                          @if (liveCode(); as code) {
-                            <div class="codebox" data-testid="pairing-code">
-                              <div class="cb-row">
-                                <span
-                                  class="cb-code"
-                                  [attr.title]="'attemptLaunch.wizard.link.codeLabel' | t"
-                                >
-                                  {{ code.code }}
-                                </span>
-                                <generic-countdown-timer
-                                  [endsAt]="code.expiresAt"
-                                  format="clock"
-                                  [label]="'attemptLaunch.wizard.link.validity' | t"
-                                  (expired)="codeExpired.emit()"
-                                />
-                                <generic-button
-                                  variant="ghost"
-                                  size="sm"
-                                  [disabled]="!canGenerate()"
-                                  (click)="requestCode.emit()"
-                                  data-testid="request-another"
-                                >
-                                  {{ 'attemptLaunch.requestAnother' | t }}
-                                </generic-button>
-                              </div>
-                              <div class="cb-row2">
-                                @if (guide().launch === 'app') {
-                                  <generic-button
-                                    variant="primary"
-                                    size="sm"
-                                    data-sound="ready"
-                                    (click)="openApp(code.launchUri)"
-                                    data-testid="open-app"
-                                  >
-                                    <generic-icon name="play" [size]="14" />
-                                    {{ 'attemptLaunch.wizard.link.openApp' | t }}
-                                  </generic-button>
-                                  <span class="small">
-                                    {{ 'attemptLaunch.wizard.link.openAppHint' | t }}
-                                  </span>
-                                } @else if (shortCommand(); as command) {
-                                  <generic-code-block
-                                    class="launch-cmd"
-                                    appearance="terminal"
-                                    data-sound="ready"
-                                    [code]="command"
-                                    [filename]="guide().terminal"
-                                    [showCopyButton]="true"
-                                    data-testid="launch-command"
-                                  />
-                                  @if (shortCommandIsFallback()) {
-                                    <p class="small" data-testid="short-fallback-note">
-                                      {{
-                                        'attemptLaunch.shortCommand.shown'
-                                          | t: { os: fallbackOsLabel() }
-                                      }}
-                                    </p>
-                                  }
-                                  @if (runCommand(); as full) {
-                                    @if (full.ok) {
-                                      <generic-disclosure
-                                        [title]="'attemptLaunch.fullCommand.title' | t"
-                                        [summary]="'attemptLaunch.fullCommand.hint' | t"
-                                        data-testid="full-command"
-                                      >
-                                        <p class="small">
-                                          {{ 'attemptLaunch.fullCommand.intro' | t }}
-                                        </p>
-                                        @if (shells().length > 1) {
-                                          <generic-segmented
-                                            size="sm"
-                                            [options]="shellOptions()"
-                                            [value]="shell()"
-                                            (valueChange)="onShell($event)"
-                                            [label]="'attemptLaunch.terminalLabel' | t"
-                                            data-testid="shell-picker"
-                                          />
-                                        }
-                                        <generic-code-block
-                                          appearance="terminal"
-                                          [code]="full.value"
-                                          [filename]="shellLabel()"
-                                          [showCopyButton]="true"
-                                          data-testid="run-command"
-                                        />
-                                      </generic-disclosure>
-                                    }
-                                  }
-                                } @else if (runCommand(); as command) {
-                                  @if (command.ok) {
-                                    @if (shells().length > 1) {
-                                      <generic-segmented
-                                        size="sm"
-                                        [options]="shellOptions()"
-                                        [value]="shell()"
-                                        (valueChange)="onShell($event)"
-                                        [label]="'attemptLaunch.terminalLabel' | t"
-                                        data-testid="shell-picker"
-                                      />
-                                    }
-                                    <generic-code-block
-                                      class="launch-cmd"
-                                      appearance="terminal"
-                                      data-sound="ready"
-                                      [code]="command.value"
-                                      [filename]="shellLabel()"
-                                      [showCopyButton]="true"
-                                      data-testid="run-command"
-                                    />
-                                  } @else {
-                                    <generic-callout
-                                      tone="danger"
-                                      density="compact"
-                                      [title]="'attemptLaunch.commandErrorTitle' | t"
-                                    >
-                                      <p>
-                                        {{ 'attemptLaunch.commandError.' + command.error.code | t }}
-                                        {{ 'attemptLaunch.contactTeacher' | t }}
-                                      </p>
-                                    </generic-callout>
-                                  }
-                                } @else {
-                                  <generic-callout
-                                    tone="warning"
-                                    density="compact"
-                                    [title]="'attemptLaunch.imageMissingTitle' | t"
-                                  >
-                                    <p>{{ 'attemptLaunch.imageMissingBody' | t }}</p>
-                                  </generic-callout>
-                                }
-                              </div>
-                            </div>
-                          } @else {
-                            <div class="cmd-empty">
-                              <generic-icon name="terminal" [size]="16" />
-                              {{ 'attemptLaunch.wizard.link.empty' | t }}
-                            </div>
-                          }
                         </div>
                       }
-                      <ol class="s3-steps">
-                        @for (index of [0, 1]; track index) {
-                          <li>
-                            <span class="n" aria-hidden="true">{{ index + 1 }}</span>
-                            {{ 'attemptLaunch.wizard.link.steps.' + index | t }}
-                          </li>
-                        }
-                      </ol>
                     </div>
 
-                    <div class="s3-right">
-                      @if (state() === 'connected') {
-                        <div class="linked-panel" data-testid="app-linked">
-                          <generic-callout tone="success" density="compact">
-                            <p>{{ 'attemptLaunch.wizard.link.linkedBody' | t }}</p>
-                          </generic-callout>
-                          <ol class="mini3">
-                            @for (index of [0, 1, 2]; track index) {
-                              <li>
-                                <span class="n" aria-hidden="true">{{ index + 1 }}</span>
-                                <b>
-                                  {{ 'attemptLaunch.wizard.link.next.' + index + '.title' | t }}
-                                </b>
-                                <small>
-                                  {{ 'attemptLaunch.wizard.link.next.' + index + '.body' | t }}
-                                </small>
-                              </li>
-                            }
-                          </ol>
-                          <generic-callout tone="info" density="compact">
-                            <p>{{ 'attemptLaunch.wizard.link.reopen' | t }}</p>
-                          </generic-callout>
-                        </div>
-                      } @else if (
-                        state() === 'empty' || state() === 'live' || state() === 'preparing'
-                      ) {
-                        <div class="waiting waiting--game" data-testid="waiting">
-                          <div
-                            class="waiting-head"
-                            role="status"
-                            aria-describedby="waiting-game-foot"
-                          >
-                            <div class="pix" aria-hidden="true">
-                              @for (cell of pixels; track cell) {
-                                <i class="pix-cell"></i>
-                              }
-                            </div>
-                            <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
+                    <div class="sym-card code-accent" [class.code-accent-empty]="!liveCode()">
+                      @if (liveCode(); as code) {
+                        <div class="codebox-inner" data-testid="pairing-code">
+                          <div class="cb-row">
+                            <span
+                              class="cb-code"
+                              [attr.title]="'attemptLaunch.wizard.link.codeLabel' | t"
+                            >
+                              {{ code.code }}
+                            </span>
+                            <generic-countdown-timer
+                              [endsAt]="code.expiresAt"
+                              format="clock"
+                              [label]="'attemptLaunch.wizard.link.validity' | t"
+                              (expired)="codeExpired.emit()"
+                            />
                           </div>
-                          <app-bug-guard class="bug-guard" ratio="16 / 9" />
-                          <p id="waiting-game-foot" class="small waiting-foot">
-                            {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
+                          <p class="small">
+                            {{
+                              (guide().launch === 'app'
+                                ? 'attemptLaunch.wizard.link.openAppHint'
+                                : 'attemptLaunch.wizard.link.commandHint'
+                              ) | t
+                            }}
                           </p>
+                          <div class="card-foot">
+                            <generic-button
+                              variant="ghost"
+                              size="sm"
+                              (click)="copyText(code.code, 'code')"
+                              data-testid="copy-code"
+                            >
+                              {{
+                                (copiedTarget() === 'code'
+                                  ? 'attemptLaunch.wizard.link.copied'
+                                  : 'attemptLaunch.wizard.link.copyCode'
+                                ) | t
+                              }}
+                            </generic-button>
+                            <generic-button
+                              variant="ghost"
+                              size="sm"
+                              [disabled]="!canGenerate()"
+                              (click)="requestCode.emit()"
+                              data-testid="request-another"
+                            >
+                              {{ 'attemptLaunch.requestAnother' | t }}
+                            </generic-button>
+                          </div>
+                        </div>
+                      } @else {
+                        <div class="codebox-inner">
+                          <div class="cb-row">
+                            <span class="cb-code cb-code-empty">---- - ----</span>
+                            <span class="small">
+                              {{ 'attemptLaunch.wizard.link.validityShort' | t }}
+                            </span>
+                          </div>
+                          <p class="small">{{ 'attemptLaunch.wizard.link.emptyCode' | t }}</p>
                         </div>
                       }
+                    </div>
+                  </div>
+
+                  <!-- Band 3: Full-width panoramic Bug Guard filling remaining height -->
+                  @if (state() === 'empty' || state() === 'live' || state() === 'preparing') {
+                    <div class="waiting waiting-game" data-testid="waiting">
+                      <div class="waiting-head" role="status" aria-describedby="waiting-game-foot">
+                        <div class="pix" aria-hidden="true">
+                          @for (cell of pixels; track cell) {
+                            <i class="pix-cell"></i>
+                          }
+                        </div>
+                        <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
+                      </div>
+                      <app-bug-guard class="bug-guard" ratio="21 / 9" [fill]="true" />
+                      <p id="waiting-game-foot" class="tpi-sr-only">
+                        {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
+                      </p>
                     </div>
                   }
                 }
@@ -761,7 +755,7 @@ const SPIN_MS = 900;
             <div class="wz-nav">
               <generic-button
                 variant="ghost"
-                [disabled]="stage() === 0"
+                [disabled]="stage() === 1"
                 (click)="back()"
                 data-testid="wizard-back"
               >
@@ -775,20 +769,11 @@ const SPIN_MS = 900;
                 data-testid="wizard-next"
               >
                 {{
-                  (stage() === 0 ? 'attemptLaunch.wizard.start' : 'attemptLaunch.wizard.next') | t
+                  (stage() === 1 ? 'attemptLaunch.wizard.start' : 'attemptLaunch.wizard.next') | t
                 }}
                 <generic-icon name="arrow-right" [size]="16" />
               </generic-button>
             </div>
-            <generic-button
-              variant="link"
-              size="sm"
-              [disabled]="stage() === lastStage"
-              (click)="goTo(lastStage)"
-              data-testid="wizard-skip"
-            >
-              {{ 'attemptLaunch.wizard.skip' | t }}
-            </generic-button>
           </div>
         </aside>
       </generic-card>
@@ -797,12 +782,65 @@ const SPIN_MS = 900;
         [(open)]="drawerOpen"
         side="right"
         size="lg"
-        [title]="
-          (drawer() === 'help' ? 'attemptLaunch.helpTitle' : 'attemptLaunch.wizard.readme') | t
-        "
+        [title]="drawerTitle() | t"
         [closeLabel]="'attemptLaunch.wizard.drawerClose' | t"
       >
-        @if (drawer() === 'help') {
+        @if (drawer() === 'requirements') {
+          <div class="drawer-reqs" data-testid="requirements-drawer">
+            <generic-segmented
+              size="sm"
+              [options]="osOptions()"
+              [value]="os()"
+              (valueChange)="onOs($event)"
+              [label]="'attemptLaunch.wizard.computer.osLabel' | t"
+            />
+            @if (guide().note) {
+              <generic-callout tone="warning" density="compact">
+                <p>{{ osText('note') }}</p>
+              </generic-callout>
+            }
+            <section class="s2-sec">
+              <h3>{{ 'attemptLaunch.wizard.computer.need' | t }}</h3>
+              <ul class="req">
+                @for (req of guide().requirements; track req.key) {
+                  <li>
+                    <generic-icon [name]="req.icon" [size]="16" />
+                    <span>{{ 'attemptLaunch.' + req.key | t }}</span>
+                  </li>
+                }
+              </ul>
+            </section>
+            <section class="s2-sec">
+              <h3>{{ 'attemptLaunch.wizard.computer.verify' | t }}</h3>
+              <p class="small">{{ 'attemptLaunch.wizard.computer.verifyIntro' | t }}</p>
+              <generic-code-block
+                appearance="terminal"
+                [code]="guide().diagnostics"
+                [filename]="guide().terminal"
+                [showCopyButton]="true"
+                data-testid="diagnostics"
+              />
+            </section>
+            <section class="s2-sec">
+              <h3>{{ 'attemptLaunch.wizard.requirementsUrls' | t }}</h3>
+              <ul class="req-links">
+                @for (link of guide().links; track link.href) {
+                  <li>
+                    <a [href]="link.href" target="_blank" rel="noopener noreferrer">
+                      {{ 'attemptLaunch.' + link.labelKey | t }}
+                    </a>
+                  </li>
+                }
+              </ul>
+            </section>
+            <generic-disclosure
+              density="compact"
+              [title]="'attemptLaunch.wizard.computer.recordTitle' | t"
+            >
+              <p class="small">{{ 'attemptLaunch.wizard.computer.recordBody' | t }}</p>
+            </generic-disclosure>
+          </div>
+        } @else if (drawer() === 'help') {
           <div class="drawer-help">
             <app-launch-help
               [troubles]="troubles()"
@@ -810,10 +848,38 @@ const SPIN_MS = 900;
               [showPairing]="showPairing()"
               [pairingCode]="pairingCode()"
             />
+            @if (guide().launch === 'command' && runCommand(); as full) {
+              @if (full.ok) {
+                <generic-disclosure
+                  [title]="'attemptLaunch.fullCommand.title' | t"
+                  [summary]="'attemptLaunch.fullCommand.hint' | t"
+                  data-testid="full-command"
+                >
+                  <p class="small">{{ 'attemptLaunch.fullCommand.intro' | t }}</p>
+                  @if (shells().length > 1) {
+                    <generic-segmented
+                      size="sm"
+                      [options]="shellOptions()"
+                      [value]="shell()"
+                      (valueChange)="onShell($event)"
+                      [label]="'attemptLaunch.terminalLabel' | t"
+                      data-testid="shell-picker"
+                    />
+                  }
+                  <generic-code-block
+                    appearance="terminal"
+                    [code]="full.value"
+                    [filename]="shellLabel()"
+                    [showCopyButton]="true"
+                    data-testid="run-command"
+                  />
+                </generic-disclosure>
+              }
+            }
             <generic-callout tone="info" density="compact">
               <p>
                 {{ 'attemptLaunch.wizard.helpComputer' | t }}
-                <generic-button variant="link" size="sm" (click)="goFromDrawer(1)">
+                <generic-button variant="link" size="sm" (click)="openDrawer('requirements')">
                   {{ 'attemptLaunch.wizard.helpComputerLink' | t }}
                 </generic-button>
               </p>
@@ -839,104 +905,72 @@ const SPIN_MS = 900;
 export class LaunchWizardComponent {
   protected readonly i18n = inject(I18nPort);
   protected readonly sounds = inject(LaunchSoundsService);
+  private readonly appearance = inject(AppearanceService, { optional: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
 
   /**
-   * Screen the wizard is on. `preparing`: the attempt is being created, so the levels work and the
-   * link stage shows what the container projects; `attempt`: the attempt exists and the link stage
-   * generates the code.
+   * Screen the wizard is on. `preparing`: the attempt is being created; `attempt`: the attempt
+   * exists and Stage 2 generates the code.
    */
   readonly phase = input<'preparing' | 'attempt'>('attempt');
-  /**
-   * The attempt is being created and the kind of challenge is still unknown (an inline one never
-   * shows the desktop launch): the stages stay on the statement and the page projects its waiting
-   * message into the summary column, so nothing on screen gives way to a loading screen.
-   */
+  /** The attempt is being created and the kind of challenge is still unknown. */
   readonly opening = input(false);
   /** Title of the challenge, as the heading of the screen. */
   readonly heading = input('');
   readonly titleLoading = input(false);
-  /**
-   * Stage to open on when the student comes from an earlier screen of the same flow (the level they
-   * were on while the attempt was being created). A code, a linked app or a closed attempt still
-   * open the link stage.
-   */
+  /** Stage to open on when coming from an earlier screen of the same flow. */
   readonly resumeStage = input<number | null>(null);
-  /** While preparing: the attempt was refused, so the link stage shows the container's failure. */
+  /** While preparing: the attempt was refused, so Stage 2 shows the container's failure. */
   readonly pendingFailed = input(false);
-  /** Statement of the challenge. */
+  /** Statement of the challenge (README). */
   readonly statement = input<string | null>(null);
-  /**
-   * The statement the professor wrote, in HTML, as the introduction of the challenge showed it.
-   * When known, the first stage shows it, so the student reads the same statement as on the
-   * introduction; the README of the repository (`statement`) stays in the README drawer.
-   */
+  /** Styled HTML statement from the introduction, shown on Stage 1 when available. */
   readonly introStatement = input<string | null>(null);
-  /**
-   * The statement is a styled page of the professor and the first stage shows it: it fills the
-   * whole panel, so its background does not sit as a box inside the panel's own.
-   */
   protected readonly framedStatement = computed(
-    () => this.stage() === 0 && hasOwnBackground(this.introStatement()),
+    () => this.stage() === 1 && hasOwnBackground(this.introStatement()),
   );
   readonly markdown = input(false);
   readonly statementLoading = input(false);
   readonly statementFailed = input(false);
-  /** Loading state of the challenge details while preparing the attempt. */
   readonly loading = input(false);
-  /** Whether the challenge details could not be loaded. */
   readonly failed = input(false);
-  /** The attempt is not activated yet, so the student cannot generate its pairing code. */
   readonly waitingForActivation = input(false);
-  /** The requirement a new attempt of this challenge is pinned to, shown under the statement. */
   readonly mandatoryKind = input<MandatoryConditionKind | null>(null);
-  /** Time left until the deadline ("6 días 23 h"), or null without one. */
   readonly deadlineLeft = input<string | null>(null);
-  /** When the deadline falls ("04/11, 20:46"), or null without one. */
   readonly deadlineClose = input<string | null>(null);
-  /** Facts of the challenge (language, difficulty, modality), beside the title. */
   readonly chips = input<readonly LaunchBriefChip[]>([]);
-  /** The rules of the attempt the introduction showed (attempts, time, threshold, due date, rewards). */
   readonly facts = input<readonly IntroFact[]>([]);
-  /** What the attempt allows besides the code (items, the AI assistant), in words. */
   readonly helpers = input<readonly string[]>([]);
-  /** State of the repository of the attempt, or null when the backend does not say. */
   readonly repoStatus = input<WorkspaceStatus | null>(null);
 
-  /** Moment of the link stage, decided by the container. */
+  /** Moment of Stage 2, decided by the container. */
   readonly state = input.required<LaunchState>();
-  /** `docker pull` of the app for Windows and Linux. */
+  /** Install/pull command for Windows and Linux (kept for parent compatibility). */
   readonly pullCommand = input<string | null>(null);
   /** Command that installs the macOS app, or null while none is published. */
   readonly macosInstallCommand = input<string | null>(null);
-  /** Long `docker run` with the code, used when the backend sends no short command. */
+  /** Long `docker run` with the code, shown in Help (or as fallback if no short command). */
   readonly runCommand = input<RunCommandResult<string> | null>(null);
-  /** Terminal the long command is written for, and the ones the student can pick. */
   readonly shell = input<RunCommandShell>('powershell');
   readonly shells = input<readonly LaunchShellOption[]>([]);
   readonly code = input<PairingCode | null>(null);
   readonly canRequest = input(false);
-  /** A live code exists but was issued for another system's runtime, so it is not shown. */
   readonly codeForOtherSystem = input(false);
-  /** Help content. */
   readonly troubles = input<readonly DockerRunTrouble[]>([]);
   readonly diagnostics = input('');
   readonly showPairing = input(false);
   readonly pairingCode = input<string | null>(null);
 
-  /** The student asks for a new pairing code. */
   readonly requestCode = output<void>();
   readonly codeExpired = output<void>();
   readonly shellChange = output<RunCommandShell>();
-  /** The operating system of the launch instructions; the parent page owns it. */
   readonly selectedOs = input<LaunchOs>('linux');
-  /** The student picked another operating system; the parent stores it and sends it back. */
   readonly osChange = output<LaunchOs>();
-  /** The stage the student moved to, so the next screen of the flow can open on it. */
   readonly stageChange = output<number>();
 
+  protected readonly showSoundToggle = computed(() => this.appearance?.appearance() !== 'sober');
   protected readonly language = computed(
     () => this.chips().find(chip => chip.kind === 'language')?.label ?? null,
   );
@@ -945,15 +979,13 @@ export class LaunchWizardComponent {
   );
   protected readonly levels = LEVELS;
   protected readonly lastStage = LAST_STAGE;
-  protected readonly downloadSteps = ['open', 'paste', 'wait'] as const;
   protected readonly pixels = [0, 1, 2, 3, 4, 5, 6, 7];
-  /** Stage shown: 0 is the statement, 1 to 3 the levels. */
-  protected readonly stage = signal(0);
-  /** Level whose hexagon plays the level-up animation. */
+  /** Stage shown: 1 is the statement, 2 is install & connect. */
+  protected readonly stage = signal(1);
   protected readonly spinning = signal<number | null>(null);
-  protected readonly drawer = signal<'readme' | 'help'>('help');
+  protected readonly drawer = signal<'readme' | 'help' | 'requirements'>('help');
   protected readonly drawerOpen = signal(false);
-  /** The system of the launch instructions, owned by the parent page. */
+  protected readonly copiedTarget = signal<'command' | 'code' | null>(null);
   protected readonly os = this.selectedOs;
   protected readonly guide = computed(() => LAUNCH_OS_GUIDE[this.os()]);
   protected readonly osOptions = computed(() => {
@@ -963,16 +995,13 @@ export class LaunchWizardComponent {
       label: this.i18n.t(`attemptLaunch.wizard.computer.os.${id}`),
     }));
   });
-
-  protected readonly downloadCommand = computed(() =>
-    this.guide().launch === 'app' ? this.macosInstallCommand() : this.pullCommand(),
-  );
-  protected readonly terminalSample = computed(() => {
-    this.i18n.lang();
-    return `${this.osText('term')}\n${this.guide().prompt} ▌`;
+  protected readonly drawerTitle = computed(() => {
+    const kind = this.drawer();
+    if (kind === 'requirements') return 'attemptLaunch.wizard.requirementsTitle';
+    return kind === 'help' ? 'attemptLaunch.helpTitle' : 'attemptLaunch.wizard.readme';
   });
+
   protected readonly liveCode = computed(() => (this.state() === 'live' ? this.code() : null));
-  /** Short command with the code for the terminal of the picked system, when the backend sends it. */
   protected readonly shortCommand = computed(() => {
     const code = this.code();
     if (this.os() === 'windows') {
@@ -980,12 +1009,6 @@ export class LaunchWizardComponent {
     }
     return code?.unixLaunchCommand ?? null;
   });
-  /**
-   * Windows with no PowerShell one-liner falls back to the unix one, as the old launch flow did.
-   * Only for the container runtime: the code on screen always belongs to the runtime of the
-   * selected system, and macOS (the VM runtime, whose unix command is the installer) never
-   * reaches here.
-   */
   private readonly unixFallback = computed(() => {
     const code = this.code();
     return this.os() === 'windows' && this.guide().launch !== 'app' && !code?.windowsLaunchCommand
@@ -997,6 +1020,12 @@ export class LaunchWizardComponent {
     this.i18n.lang();
     return this.i18n.t('attemptLaunch.shortCommand.os.linux');
   });
+  protected readonly primaryCommand = computed(() => {
+    const short = this.shortCommand();
+    if (short) return short;
+    const full = this.runCommand();
+    return full?.ok ? full.value : null;
+  });
   protected readonly shellOptions = computed(() =>
     this.shells().map(option => ({ value: option.id, label: option.label })),
   );
@@ -1007,6 +1036,7 @@ export class LaunchWizardComponent {
   private moved = false;
   private focusPending = false;
   private spinTimer: ReturnType<typeof setTimeout> | undefined;
+  private copyTimer: ReturnType<typeof setTimeout> | undefined;
 
   // ---- Repository creation: a bar and rotating phrases while it lasts --------------------------
   private readonly elapsedMs = signal(0);
@@ -1015,8 +1045,8 @@ export class LaunchWizardComponent {
   protected readonly creating = computed(() => this.repoStatus() === 'PROVISIONING');
   protected readonly repoReady = computed(() => this.repoStatus() === 'READY');
   protected readonly phraseVisible = computed(() => this.creating() || this.readyShown());
-  protected readonly forgeVisible = computed(() => this.stage() > 0 && this.phraseVisible());
-  protected readonly canGenerate = computed(() => this.canRequest() && !this.creating());
+  protected readonly forgeVisible = computed(() => this.phraseVisible());
+  protected readonly canGenerate = computed(() => this.canRequest());
   protected readonly forgeValue = computed(() =>
     this.repoReady() ? 100 : forgeProgress(this.elapsedMs()),
   );
@@ -1033,7 +1063,6 @@ export class LaunchWizardComponent {
   });
 
   constructor() {
-    // The clock of the bar and the phrase only run while the repository is being created.
     effect(onCleanup => {
       if (!this.creating()) {
         return;
@@ -1050,7 +1079,7 @@ export class LaunchWizardComponent {
         clearInterval(rotate);
       });
     });
-    // After creating, "ready" stays a few seconds and the bar goes away on its own.
+
     let wasCreating = false;
     effect(onCleanup => {
       const creating = this.creating();
@@ -1062,9 +1091,6 @@ export class LaunchWizardComponent {
       wasCreating = creating;
     });
 
-    // A student who already has a code, a connected app or a closed attempt lands on the last
-    // stage, where it all is; a new one starts at the statement. Once the student moves, only the
-    // student moves it again.
     effect(() => {
       const state = this.state();
       const resume = this.resumeStage();
@@ -1074,23 +1100,24 @@ export class LaunchWizardComponent {
         }
         if (this.phase() === 'attempt' && state !== 'preparing' && state !== 'empty') {
           this.stage.set(LAST_STAGE);
-        } else if (resume !== null && resume >= 0 && resume <= LAST_STAGE) {
-          this.stage.set(resume);
+        } else if (resume !== null) {
+          const normalized = Math.max(1, Math.min(LAST_STAGE, resume));
+          this.stage.set(normalized);
         }
       });
     });
-    // A refused attempt is news the student has to see wherever they are: the wizard goes to the
-    // link stage, where the container shows the reason and the retry.
+
     effect(() => {
       if (this.pendingFailed()) {
         untracked(() => this.stage.set(LAST_STAGE));
       }
     });
-    this.destroyRef.onDestroy(() => clearTimeout(this.spinTimer));
 
-    // Focus follows the content that replaces what the student was using: the command and its copy
-    // button disappear when the code expires or a new one arrives, and focus would drop to <body>.
-    // Nothing moves on the first render or when the student is working outside the wizard.
+    this.destroyRef.onDestroy(() => {
+      clearTimeout(this.spinTimer);
+      clearTimeout(this.copyTimer);
+    });
+
     let previous: { state: LaunchState; code: string | null } | undefined;
     afterRenderEffect(() => {
       const state = this.state();
@@ -1107,7 +1134,6 @@ export class LaunchWizardComponent {
       }
     });
 
-    // Focus follows the stage the student moved to, never a stage the page chose.
     afterRenderEffect(() => {
       this.stage();
       if (this.focusPending) {
@@ -1117,20 +1143,10 @@ export class LaunchWizardComponent {
     });
   }
 
-  /**
-   * Text of the picked system for one part of the stages.
-   * @param part the part under `attemptLaunch.wizard.os.<id>`
-   * @returns the translated text
-   */
   protected osText(part: string): string {
     return this.i18n.t(`attemptLaunch.wizard.os.${this.os()}.${part}`);
   }
 
-  /**
-   * State of a level as its badge says it.
-   * @param level the level, 1 to 3
-   * @returns done, current or pending
-   */
   protected levelState(level: number): 'done' | 'current' | 'pending' {
     if (level < this.stage()) {
       return 'done';
@@ -1139,11 +1155,10 @@ export class LaunchWizardComponent {
   }
 
   protected goTo(index: number): void {
-    if (index < 0 || index > LAST_STAGE || index === this.stage()) {
+    if (index < 1 || index > LAST_STAGE || index === this.stage()) {
       return;
     }
     if (index > this.stage()) {
-      // Moving forward (to the next level or jumping ahead) levels up the new hexagon.
       this.spinning.set(index);
       clearTimeout(this.spinTimer);
       this.spinTimer = setTimeout(() => this.spinning.set(null), SPIN_MS);
@@ -1176,20 +1191,22 @@ export class LaunchWizardComponent {
     }
   }
 
-  protected openDrawer(kind: 'readme' | 'help'): void {
+  protected openDrawer(kind: 'readme' | 'help' | 'requirements'): void {
     this.drawer.set(kind);
     this.drawerOpen.set(true);
   }
 
-  protected goFromDrawer(index: number): void {
-    this.drawerOpen.set(false);
-    this.goTo(index);
+  protected toggleSound(): void {
+    this.sounds.setEnabled(!this.sounds.enabled());
   }
 
-  /**
-   * Moves focus to an element of the wizard, unless the student is focused on something outside it.
-   * @param selector element to focus, inside this component
-   */
+  protected copyText(value: string, target: 'command' | 'code'): void {
+    void this.document.defaultView?.navigator.clipboard?.writeText(value).catch(() => undefined);
+    this.copiedTarget.set(target);
+    clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => this.copiedTarget.set(null), COPY_FEEDBACK_MS);
+  }
+
   private focusInside(selector: string): void {
     const host = this.host.nativeElement;
     const focused = this.document.activeElement;
@@ -1199,23 +1216,19 @@ export class LaunchWizardComponent {
     host.querySelector<HTMLElement>(selector)?.focus();
   }
 
-  /**
-   * Opens the installed app with the code already loaded, through its own link.
-   * @param uri the link of the app, from the pairing code
-   */
   protected openApp(uri: string): void {
     this.document.defaultView?.location.assign(uri);
   }
 
-  /**
-   * Every enabled button the student presses clicks; the ones that open the app (the macOS
-   * button and the copy of the command with the code) play the ready sound.
-   * @param event the click inside the wizard
-   */
   protected onClick(event: MouseEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     const button = target?.closest('button');
-    if (!button || button.disabled || button.closest('app-bug-guard')) {
+    if (
+      !button ||
+      button.disabled ||
+      button.closest('app-bug-guard') ||
+      button.closest('[data-testid="wizard-sound"]')
+    ) {
       return;
     }
     this.sounds.play(button.closest('[data-sound="ready"]') ? 'ready' : 'tab');

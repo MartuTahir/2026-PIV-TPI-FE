@@ -27,7 +27,7 @@ interface Bug {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [TPipe, GenericButtonStyle],
   template: `
-    <section class="game" [style.aspect-ratio]="ratio()">
+    <section class="game" [class.fill]="fill()" [style.aspect-ratio]="fill() ? null : ratio()">
       <header>
         <span>
           <i></i>
@@ -123,6 +123,9 @@ interface Bug {
         font-family: var(--font-mono);
         font-size: var(--fs-micro);
       }
+      .game.fill {
+        height: 100%;
+      }
       header,
       footer {
         position: absolute;
@@ -213,7 +216,8 @@ interface Bug {
   ],
 })
 export class BugGuardComponent implements AfterViewInit, OnDestroy {
-  readonly ratio = input<'1 / 1' | '4 / 3' | '16 / 9'>('4 / 3');
+  readonly ratio = input<'1 / 1' | '4 / 3' | '16 / 9' | '21 / 9'>('4 / 3');
+  readonly fill = input(false);
   readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   readonly score = signal(0);
   readonly best = signal(0);
@@ -351,7 +355,18 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
     const dt = Math.min((now - this.last) / 1000 || 0, 0.04);
     this.last = now;
     const c = this.canvas().nativeElement;
-    const h = 600 / (this.ratio() === '1 / 1' ? 1 : this.ratio() === '4 / 3' ? 4 / 3 : 16 / 9);
+    const aspect =
+      this.ratio() === '1 / 1'
+        ? 1
+        : this.ratio() === '4 / 3'
+          ? 4 / 3
+          : this.ratio() === '21 / 9'
+            ? 21 / 9
+            : 16 / 9;
+    const h =
+      this.fill() && c.clientWidth
+        ? Math.max(260, (600 * c.clientHeight) / c.clientWidth)
+        : 600 / aspect;
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
     const w = c.clientWidth * dpr;
     const hh = c.clientHeight * dpr;

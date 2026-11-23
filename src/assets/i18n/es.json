@@ -26202,26 +26202,26 @@
       "label": "Etapas del desafío",
       "detailUnavailable": "No pudimos cargar los datos del desafío. Volvé a intentarlo más tarde.",
       "levels": "Niveles",
-      "level": "NIVEL {{ n }}",
+      "level": "STAGE {{ n }}",
       "levelState": {
-        "done": "Superado",
+        "done": "Clear",
         "current": "En juego",
         "pending": "Pendiente"
       },
       "levelHint": {
-        "1": "Requisitos y registro",
-        "2": "Descargá la app (solo la primera vez)",
+        "1": "Leé el enunciado del desafío",
+        "2": "Instalá si hace falta y conectá la app",
         "3": "Generá el código y conectá la app"
       },
       "stages": {
-        "1": "Equipo",
-        "2": "Descarga",
+        "1": "Plan de batalla",
+        "2": "Entrar en acción",
         "3": "Conectar"
       },
       "titles": {
         "0": "El desafío",
-        "1": "Tu equipo",
-        "2": "Descargá la app",
+        "1": "Plan de batalla",
+        "2": "Entrar en acción",
         "3": "Conectá la app"
       },
       "back": "Atrás",
@@ -26231,8 +26231,8 @@
       "readme": "README",
       "help": "Ayuda",
       "drawerClose": "Cerrar",
-      "helpComputer": "Los requisitos de tu computadora y el chequeo rápido están en la",
-      "helpComputerLink": "etapa 1 · Tu equipo",
+      "helpComputer": "Los requisitos de tu computadora, los enlaces oficiales y el chequeo rápido están en",
+      "helpComputerLink": "Requisitos y verificación",
       "summary": "Resumen",
       "app": "App",
       "repo": "Repositorio",
@@ -26288,7 +26288,11 @@
           "paste": "Con Docker abierto.",
           "wait": "Ahí terminó la descarga: pasá a la etapa siguiente.",
           "term": "Pulling from tpi/assessment\na1b2c3d4: Downloading [=====>      ]\ne5f6a7b8: Pull complete\nStatus: Downloaded newer image",
-          "dlAlert": "La primera vez puede tardar varios minutos; las siguientes, nada. Hacerlo ahora evita que el código de la etapa siguiente venza (dura 5 minutos) mientras se descarga."
+          "dlAlert": "La primera vez puede tardar varios minutos; las siguientes, nada. Hacerlo ahora evita que el código de la etapa siguiente venza (dura 5 minutos) mientras se descarga.",
+          "links": {
+            "docker": "Descargar / instalar Docker Desktop para Windows",
+            "wsl": "Instalar o habilitar WSL 2 (Microsoft)"
+          }
         },
         "linux": {
           "open": "Abrí la Terminal de tu distribución.",
@@ -26302,6 +26306,10 @@
             "1": "Docker en marcha",
             "2": "Servidor X11 (variable DISPLAY)",
             "3": "8 GB de memoria y 15 GB libres"
+          },
+          "links": {
+            "docker": "Instalar Docker Engine en Linux",
+            "group": "Configurar Docker sin sudo (Linux post-install)"
           }
         },
         "macos": {
@@ -26315,6 +26323,9 @@
             "1": "Mac con chip Apple (M1 o posterior) o Intel",
             "2": "4 GB de RAM y 3 GB de disco libres",
             "3": "Virtualización de hardware disponible (viene con tu Mac)"
+          },
+          "links": {
+            "apple": "Cómo verificar versión de macOS y chip (Apple)"
           }
         }
       },
@@ -26359,7 +26370,30 @@
         "waitingBody": {
           "command": "Cuando ejecutes el comando, la app se abre y se vincula sola.",
           "app": "Cuando toques Iniciar en la app, la app se abre y se vincula sola."
-        }
+        },
+        "copyCommand": "Copiar comando",
+        "copyCode": "Copiar código",
+        "copied": "Copiado",
+        "cantOpen": "¿La app no se abre?",
+        "commandHint": "Ya está incluido en el comando de arriba. Solo lo tipeás si la app ya estaba abierta.",
+        "emptyCode": "El código de vinculación aparecerá acá al generarlo.",
+        "validityShort": "Validez: 5 min",
+        "cmdTitle": {
+          "windows": "Comando en PowerShell",
+          "macos": "Instalar en macOS",
+          "linux": "Comando en Terminal (Linux)"
+        },
+        "cmdTag": {
+          "windows": "Instala si falta y vincula el intento",
+          "macos": "Solo la primera vez (~570 MB · ~/Applications)",
+          "linux": "Instala si falta y vincula el intento"
+        },
+        "cmdPending": "Generá tu código de vinculación abajo para obtener el comando listo para pegar.",
+        "connectedTitle": "App vinculada correctamente",
+        "connectedSubtitle": "Tu entorno se está preparando. Continuá en la ventana de TPI Assessment.",
+        "recoverTitle": "¿Cerraste la app por error?",
+        "recoverBody": "Tu código y tu progreso en el repositorio se conservan. Generá un código nuevo para volver a abrirla.",
+        "stepCommand": "Pegá el comando de arriba en {{ terminal }}"
       },
       "bugGuard": {
         "brand": "BUG GUARD",
@@ -26376,7 +26410,12 @@
         "bugs": "BUGS",
         "best": "RÉCORD",
         "loading": "Cargando…"
-      }
+      },
+      "requirementsBtn": "Requisitos y verificación",
+      "requirementsTitle": "Requisitos y verificación del equipo",
+      "requirementsUrls": "Enlaces oficiales",
+      "soundMute": "Silenciar sonidos",
+      "soundUnmute": "Activar sonidos"
     },
     "firstLanguageDownload": "La primera ejecución descarga el entorno del lenguaje del desafío y puede tardar unos minutos.",
     "title": "Resolver el desafío práctico",

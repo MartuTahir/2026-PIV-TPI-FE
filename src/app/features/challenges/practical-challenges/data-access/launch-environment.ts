@@ -54,10 +54,12 @@ export function createLaunchEnvironment(options: LaunchEnvironmentOptions): Laun
 
   const selectedOs = computed(() => pickedOs() ?? progress.os(options.challengeId()) ?? detectedOs);
   const pullCommand = computed(() => {
-    const platformImage = environment.environment.hasValue()
-      ? environment.environment.value().imageRef
-      : null;
-    const imageRef = platformImage ?? options.codeImageRef?.() ?? null;
+    const env = environment.environment.hasValue() ? environment.environment.value() : null;
+    const os = selectedOs();
+    if (os !== 'macos' && env?.installCommands?.[os]) {
+      return env.installCommands[os];
+    }
+    const imageRef = env?.imageRef ?? options.codeImageRef?.() ?? null;
     return imageRef ? (buildPullCommand(imageRef, options.shell()) ?? null) : null;
   });
 

@@ -26202,26 +26202,26 @@
       "label": "Challenge stages",
       "detailUnavailable": "We couldn't load the challenge details. Try again later.",
       "levels": "Levels",
-      "level": "LEVEL {{ n }}",
+      "level": "STAGE {{ n }}",
       "levelState": {
-        "done": "Cleared",
+        "done": "Clear",
         "current": "In play",
         "pending": "Pending"
       },
       "levelHint": {
-        "1": "Requirements and recording",
-        "2": "Download the app (first time only)",
+        "1": "Read the challenge statement",
+        "2": "Install if needed and connect the app",
         "3": "Generate the code and connect the app"
       },
       "stages": {
-        "1": "Computer",
-        "2": "Download",
+        "1": "Battle plan",
+        "2": "Jump into action",
         "3": "Connect"
       },
       "titles": {
         "0": "The challenge",
-        "1": "Your computer",
-        "2": "Download the app",
+        "1": "Battle plan",
+        "2": "Jump into action",
         "3": "Connect the app"
       },
       "back": "Back",
@@ -26231,8 +26231,8 @@
       "readme": "README",
       "help": "Help",
       "drawerClose": "Close",
-      "helpComputer": "Your computer's requirements and the quick check are in",
-      "helpComputerLink": "stage 1 · Your computer",
+      "helpComputer": "Your computer requirements, official links and quick check are in",
+      "helpComputerLink": "Requirements & check",
       "summary": "Summary",
       "app": "App",
       "repo": "Repository",
@@ -26288,7 +26288,11 @@
           "paste": "With Docker open.",
           "wait": "That is when the download finished: move on to the next stage.",
           "term": "Pulling from tpi/assessment\na1b2c3d4: Downloading [=====>      ]\ne5f6a7b8: Pull complete\nStatus: Downloaded newer image",
-          "dlAlert": "The first time can take several minutes; later, none. Doing it now keeps the code of the next stage from expiring (it lasts 5 minutes) while it downloads."
+          "dlAlert": "The first time can take several minutes; later, none. Doing it now keeps the code of the next stage from expiring (it lasts 5 minutes) while it downloads.",
+          "links": {
+            "docker": "Download / install Docker Desktop for Windows",
+            "wsl": "Install or enable WSL 2 (Microsoft)"
+          }
         },
         "linux": {
           "open": "Open the Terminal of your distribution.",
@@ -26302,6 +26306,10 @@
             "1": "Docker running",
             "2": "X11 server (DISPLAY variable)",
             "3": "8 GB of memory and 15 GB free"
+          },
+          "links": {
+            "docker": "Install Docker Engine on Linux",
+            "group": "Configure Docker without sudo (Linux post-install)"
           }
         },
         "macos": {
@@ -26315,6 +26323,9 @@
             "1": "Mac with an Apple chip (M1 or later) or Intel",
             "2": "4 GB of RAM and 3 GB of free disk",
             "3": "Hardware virtualization available (your Mac has it)"
+          },
+          "links": {
+            "apple": "Check macOS version and chip (Apple)"
           }
         }
       },
@@ -26359,7 +26370,30 @@
         "waitingBody": {
           "command": "When you run the command, the app opens and links itself.",
           "app": "When you tap Start in the app, the app opens and links itself."
-        }
+        },
+        "copyCommand": "Copy command",
+        "copyCode": "Copy code",
+        "copied": "Copied",
+        "cantOpen": "App not opening?",
+        "commandHint": "Already included in the command above. Only type it if the app was already open.",
+        "emptyCode": "Your pairing code will appear here once generated.",
+        "validityShort": "Valid: 5 min",
+        "cmdTitle": {
+          "windows": "PowerShell command",
+          "macos": "Install on macOS",
+          "linux": "Terminal command (Linux)"
+        },
+        "cmdTag": {
+          "windows": "Installs if missing and links the attempt",
+          "macos": "First time only (~570 MB · ~/Applications)",
+          "linux": "Installs if missing and links the attempt"
+        },
+        "cmdPending": "Generate your pairing code below to get the ready-to-paste command.",
+        "connectedTitle": "App linked successfully",
+        "connectedSubtitle": "Your environment is getting ready. Continue in the TPI Assessment window.",
+        "recoverTitle": "Closed the app by mistake?",
+        "recoverBody": "Your code and progress in the repository are safe. Generate a new code to reopen it.",
+        "stepCommand": "Paste the command above in {{ terminal }}"
       },
       "bugGuard": {
         "brand": "BUG GUARD",
@@ -26376,7 +26410,12 @@
         "bugs": "BUGS",
         "best": "BEST",
         "loading": "Loading…"
-      }
+      },
+      "requirementsBtn": "Requirements & check",
+      "requirementsTitle": "Computer requirements & verification",
+      "requirementsUrls": "Official links",
+      "soundMute": "Mute sounds",
+      "soundUnmute": "Unmute sounds"
     },
     "firstLanguageDownload": "The first run downloads the environment for the challenge language and may take a few minutes.",
     "title": "Solve the practical challenge",
