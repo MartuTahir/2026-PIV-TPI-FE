@@ -759,6 +759,12 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     sortOrder?: number,
     rule?: RuleGroup,
   ): Observable<Activity> {
+    const linksContent = dto.type === 'theory' && !!dto.contentId;
+    // The roadmap refuses an available CONTENT node without material (409
+    // ROADMAP_CONTENT_REQUIRED), and the material is linked only after the node exists. So the
+    // node is created not startable and enabled once its material is linked.
+    const enableAfterLink = linksContent && dto.available !== false;
+    const initialAvailable = enableAfterLink ? false : dto.available;
     return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
         // A unit or one of its subsections (HU-58)
@@ -777,7 +783,7 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
             ...(rule ? toBackendRuleTreeBody(rule) : {}),
             // Read only on the create, in the same transaction as the rule: a node that has to
             // wait is never startable, not even between two requests.
-            ...(dto.available !== undefined ? { available: dto.available } : {}),
+            ...(initialAvailable !== undefined ? { available: initialAvailable } : {}),
           },
           quietRequest(),
         );
@@ -788,20 +794,29 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         sectionId: response.data.sectionId ?? sectionId,
       })),
       // The material travels on its own endpoint (HU-04), once the node exists.
-      switchMap((created: Activity) =>
-        created.type === 'theory' && dto.contentId
-          ? this.linkContent(created.id, dto.contentId).pipe(
-              map(linked => ({ ...linked, sectionId: created.sectionId })),
-              catchError((error: unknown) =>
-                throwError(() =>
-                  Object.assign(error instanceof Error ? error : new Error('Content link failed'), {
-                    createdActivity: created,
-                  }),
-                ),
-              ),
-            )
-          : of(created),
-      ),
+      switchMap((created: Activity) => {
+        if (!(created.type === 'theory' && dto.contentId)) {
+          return of(created);
+        }
+        return this.linkContent(created.id, dto.contentId).pipe(
+          map(linked => ({ ...linked, sectionId: created.sectionId })),
+          // Enabled only after its material is linked (see enableAfterLink above).
+          switchMap(linked =>
+            enableAfterLink
+              ? this.enableLinkedNode(created.id).pipe(
+                  map(enabled => ({ ...enabled, sectionId: created.sectionId })),
+                )
+              : of(linked),
+          ),
+          catchError((error: unknown) =>
+            throwError(() =>
+              Object.assign(error instanceof Error ? error : new Error('Content link failed'), {
+                createdActivity: created,
+              }),
+            ),
+          ),
+        );
+      }),
       this.fail('addActivity'),
     );
   }
@@ -967,6 +982,28 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
         map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
         catchError((error: unknown) =>
           throwError(() => toRoadmapApiError('linkContent', error, CONTENT_LINK_FAILED)),
+        ),
+      );
+  }
+
+  /**
+   * Makes a content node available once its material is linked — mirrors
+   * PATCH /nodes/{nodeId}/availability with `available: true`. The node is already saved, so a
+   * failure here is reported with `CONTENT_LINK_FAILED` like the link itself. `updateAvailability`
+   * is not reused: its `fail()` handler would wrap the error a second time.
+   */
+  private enableLinkedNode(nodeId: string): Observable<Activity> {
+    const body: BackendAvailabilityRequest = { available: true };
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${nodeId}/availability`,
+        body,
+        quietRequest(),
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        catchError((error: unknown) =>
+          throwError(() => toRoadmapApiError('updateAvailability', error, CONTENT_LINK_FAILED)),
         ),
       );
   }
