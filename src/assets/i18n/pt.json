@@ -10107,6 +10107,7 @@
         "opensCloses": "Abriu em {{ start }} · encerra em {{ end }}",
         "closesOn": "Encerra em {{ end }}",
         "closedOn": "Encerrou em {{ end }}",
+        "closedEarly": "Encerrou antes do previsto (estava programado para {{ end }})",
         "result": {
           "title": "Resultado",
           "WINNING": "Você ganhou este leilão com seu lance de {{ amount }} moedas.",
@@ -10121,9 +10122,13 @@
         "banner": {
           "LEADING": "Você está ganhando",
           "OUTBID": "Superaram você",
-          "position": "Você está na posição #{{ position }} de {{ total }}"
+          "WON": "Você ganhou",
+          "LOST": "Você não ganhou",
+          "position": "Você está na posição #{{ position }} de {{ total }}",
+          "finalPosition": "Você ficou na posição #{{ position }} de {{ total }}"
         },
         "leadingDetail": "Seu lance é o mais alto por enquanto",
+        "wonDetail": "Seu lance foi o mais alto",
         "missing": "Faltam {{ n }} moedas para o primeiro lugar",
         "leader": "Lance líder",
         "yourBid": "Seu lance",
@@ -11529,6 +11534,8 @@
         "back": "Voltar aos baús",
         "openFor": "Abrir por {{ price }} moedas",
         "openAnother": "Abrir outro por {{ price }} moedas",
+        "openForOne": "Abrir por {{ price }} moeda",
+        "openAnotherOne": "Abrir outro por {{ price }} moeda",
         "opening": "Abrindo baú...",
         "prizesTitle": "O que você pode ganhar",
         "probabilitiesHidden": "Probabilidades ocultas pelo professor",

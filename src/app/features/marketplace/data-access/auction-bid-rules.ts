@@ -7,6 +7,8 @@ export type AuctionView = 'VISIBLE' | 'FINAL' | 'BLIND';
 /** Whether a visible auction is inside its final blind phase at `now` (epoch ms). */
 export function isFinalPhase(auction: StudentAuctionItem, now: number): boolean {
   if (auction.mode !== 'VISIBLE') return false;
+  // Closing (even early, by the professor) ends the blind stretch: the standings show again.
+  if (auction.status && auction.status !== 'OPEN') return false;
   if (auction.inFinalPhase) return true;
   const finalMinutes = auction.finalPhaseMinutes ?? 0;
   if (finalMinutes <= 0 || !auction.endsAt) return false;

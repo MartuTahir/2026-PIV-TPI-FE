@@ -353,7 +353,13 @@ export class AuctionDetailStudentPageComponent {
     if (!a?.endsAt) return '';
     // tpi-market sends zoneless UTC: hand the formatter an instant, not the raw text.
     const end = this.regionalFormat.dateTime(parseMarketDateTime(a.endsAt));
-    if (this.stage().stage === 'closed') return this.i18n.t(KEY + 'detail.closedOn', { end });
+    if (this.stage().stage === 'closed') {
+      // tpi-market keeps the planned end on an auction the professor closed early, and sends no
+      // actual close time: before that end, say it closed early instead of a date in the future.
+      const plannedEnd = parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
+      const key = plannedEnd > this.now() ? 'detail.closedEarly' : 'detail.closedOn';
+      return this.i18n.t(KEY + key, { end });
+    }
     return a.startsAt
       ? this.i18n.t(KEY + 'detail.opensCloses', {
           start: this.regionalFormat.dateTime(parseMarketDateTime(a.startsAt)),

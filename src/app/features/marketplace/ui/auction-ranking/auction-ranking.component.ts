@@ -13,6 +13,7 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { auctionView, minBid, myBidState } from '../../data-access/auction-bid-rules';
 import { RankingWindow, rankingWindow } from '../../data-access/auction-ranking-window';
+import { auctionStage } from '../../data-access/auction-stage';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   AuctionRanking,
@@ -112,18 +113,22 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
           >
             <generic-icon [name]="m.position === 1 ? 'trophy' : 'user'" [size]="20" />
             @if (m.position === 1) {
-              <strong>{{ 'marketplace.studentAuctions.ranking.banner.LEADING' | t }}</strong>
+              <strong>
+                {{ 'marketplace.studentAuctions.ranking.banner.' + firstPlace() | t }}
+              </strong>
               <span class="detail">
-                {{ 'marketplace.studentAuctions.ranking.leadingDetail' | t }}
+                {{ 'marketplace.studentAuctions.ranking.' + firstPlaceDetail() | t }}
               </span>
             } @else {
               <strong>
                 {{
-                  'marketplace.studentAuctions.ranking.banner.position'
-                    | t: { position: m.position, total: m.total }
+                  (closed()
+                    ? 'marketplace.studentAuctions.ranking.banner.finalPosition'
+                    : 'marketplace.studentAuctions.ranking.banner.position'
+                  ) | t: { position: m.position, total: m.total }
                 }}
               </strong>
-              @if (m.missing !== null) {
+              @if (m.missing !== null && !closed()) {
                 <span class="detail">
                   {{ 'marketplace.studentAuctions.ranking.missing' | t: { n: format(m.missing) } }}
                 </span>
@@ -159,8 +164,10 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
         @if (state() !== 'NONE') {
           <div class="banner" [attr.data-state]="state()" [attr.data-flash]="flashOn('standing')">
             <generic-icon [name]="state() === 'LEADING' ? 'trophy' : 'user'" [size]="20" />
-            <strong>{{ 'marketplace.studentAuctions.ranking.banner.' + state() | t }}</strong>
-            <span class="detail">{{ bannerDetail() }}</span>
+            <strong>{{ 'marketplace.studentAuctions.ranking.banner.' + bannerKey() | t }}</strong>
+            @if (bannerDetail(); as detail) {
+              <span class="detail">{{ detail }}</span>
+            }
           </div>
         }
 
@@ -260,6 +267,22 @@ export class AuctionRankingComponent {
     myBidState(this.auction(), this.myBid()?.amount, this.now()),
   );
   protected readonly leaderAmount = computed(() => this.auction().bestBid ?? null);
+  /** The auction no longer takes bids: the banner tells the result instead of the standing. */
+  protected readonly closed = computed(
+    () => auctionStage(this.auction(), this.now()).stage === 'closed',
+  );
+  /** Banner title of the first place: winning while open, won once closed. */
+  protected readonly firstPlace = computed(() => (this.closed() ? 'WON' : 'LEADING'));
+  protected readonly firstPlaceDetail = computed(() =>
+    this.closed() ? 'wonDetail' : 'leadingDetail',
+  );
+  /** Banner title without the ranking: the standing while open, the result once closed. */
+  protected readonly bannerKey = computed(() => {
+    const state = this.state();
+    if (!this.closed()) return state;
+    if (state === 'LEADING') return 'WON';
+    return state === 'OUTBID' ? 'LOST' : state;
+  });
 
   private readonly youLabel = computed(() => {
     this.i18n.lang();
@@ -312,8 +335,10 @@ export class AuctionRankingComponent {
     this.i18n.lang();
     const own = this.myBid()?.amount;
     if (this.state() === 'LEADING') {
-      return this.i18n.t('marketplace.studentAuctions.ranking.leadingDetail');
+      return this.i18n.t(`marketplace.studentAuctions.ranking.${this.firstPlaceDetail()}`);
     }
+    // A closed auction can no longer be won: no "missing to lead".
+    if (this.closed()) return '';
     const missing = minBid(this.auction(), own) - (own ?? 0);
     return this.i18n.t('marketplace.studentAuctions.ranking.missing', {
       n: this.format(missing),

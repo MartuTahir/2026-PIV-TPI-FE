@@ -176,7 +176,12 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                     [disabled]="!canOpen()"
                     (click)="opened.emit(chest)"
                   >
-                    {{ 'marketplace.chests.student.openAnother' | t: { price: chest.coinPrice } }}
+                    {{
+                      (chest.coinPrice === 1
+                        ? 'marketplace.chests.student.openAnotherOne'
+                        : 'marketplace.chests.student.openAnother'
+                      ) | t: { price: chest.coinPrice }
+                    }}
                   </generic-button>
                   <generic-button variant="secondary" size="md" (click)="closed.emit()">
                     {{ 'marketplace.chests.student.back' | t }}
@@ -188,7 +193,12 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                     [disabled]="!canOpen()"
                     (click)="opened.emit(chest)"
                   >
-                    {{ 'marketplace.chests.student.openFor' | t: { price: chest.coinPrice } }}
+                    {{
+                      (chest.coinPrice === 1
+                        ? 'marketplace.chests.student.openForOne'
+                        : 'marketplace.chests.student.openFor'
+                      ) | t: { price: chest.coinPrice }
+                    }}
                   </generic-button>
                 }
               </div>
