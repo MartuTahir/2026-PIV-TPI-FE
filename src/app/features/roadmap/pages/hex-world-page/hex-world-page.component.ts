@@ -1651,6 +1651,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
+    // The reading asked from the list opens when the character reaches that chest.
+    effect(() => {
+      const wanted = this.pendingRead();
+      const marker = this.near();
+      if (!wanted || marker?.attachmentId !== wanted || this.reading() || this.talk()) return;
+      this.pendingRead.set(null);
+      this.startReading(marker);
+    });
     effect(() => {
       const target = this.interactionTarget();
       const hidden =
@@ -2588,12 +2596,32 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Reuse the existing query-param navigation without bypassing access rules. */
   protected navigateFromNodeMenu(nodeId: string): void {
+    // Any other trip cancels a reading asked before and never reached.
+    this.pendingRead.set(null);
     this.closeNodeMenuDetail();
     this.pickNode(nodeId);
     void this.router.navigate(['/roadmap/play', this.aid(), this.activeUnitId()], {
       queryParams: { node: nodeId },
       queryParamsHandling: 'merge',
     });
+  }
+
+  /** Content node the student asked to read from the list: its reading opens on arrival. */
+  private readonly pendingRead = signal<string | null>(null);
+
+  /**
+   * «Leer» of the list detail: walks to the node like «Ir al nodo» and, once the character stands
+   * at its chest, opens the reading, so the material is still opened there before finishing.
+   */
+  protected readFromNodeMenu(nodeId: string): void {
+    const marker = this.near();
+    if (marker?.attachmentId === nodeId) {
+      this.closeNodeMenuDetail();
+      this.startReading(marker);
+      return;
+    }
+    this.navigateFromNodeMenu(nodeId);
+    this.pendingRead.set(nodeId);
   }
 
   /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */

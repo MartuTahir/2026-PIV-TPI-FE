@@ -43622,7 +43622,9 @@
     "goNamed": "Go to {{ name }}",
     "details": "More details",
     "detailsNamed": "More details about {{ name }}",
-    "goPrerequisite": "Go to prerequisite"
+    "goPrerequisite": "Go to prerequisite",
+    "read": "Read",
+    "reread": "Read again"
   },
   "worldMenu": {
     "sections": "Menu sections",

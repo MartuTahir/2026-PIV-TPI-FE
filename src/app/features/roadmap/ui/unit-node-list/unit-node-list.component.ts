@@ -122,6 +122,8 @@ export interface NodeRow {
   action?: RowAction;
   /** Shows where a locked node is on the map; the compact arrow of a locked row uses it. */
   locate?: RowAction;
+  /** A content node the student can open for reading from the detail; `reread` once it was read. */
+  readable?: { reread: boolean };
 }
 
 /** A titled block of rows. */
@@ -430,6 +432,7 @@ export class UnitNodeListComponent {
         button: false,
       },
       locate: fogged ? this.locateAction(node.id, title) : undefined,
+      readable: node.type === 'theory' && !fogged ? { reread: done } : undefined,
     };
   }
 

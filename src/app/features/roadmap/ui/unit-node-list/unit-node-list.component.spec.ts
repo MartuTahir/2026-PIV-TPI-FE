@@ -43,6 +43,25 @@ describe('UnitNodeListComponent', () => {
     type: UnitNodeEntry['type'] = 'theory',
   ): UnitNodeEntry => ({ id, type, status: 'locked', isMandatory: true, blockReason });
 
+  it('lets the student read an available content node from its detail, but not a challenge or a locked one', () => {
+    const el = render([
+      read,
+      pending,
+      locked('l-1', 'prerequisite_pending'),
+      { id: 'c-1', type: 'practical-challenge', status: 'enabled', isMandatory: true },
+    ]);
+    const rows: NodeRow[] = [];
+    fixtures.get(el)!.componentInstance.detailsRequested.subscribe(row => rows.push(row));
+    fixtures.get(el)!.componentRef.setInput('compact', true);
+    fixtures.get(el)!.detectChanges();
+    el.querySelectorAll<HTMLButtonElement>('.node-details').forEach(button => button.click());
+    const byId = new Map(rows.map(row => [row.id, row]));
+    expect(byId.get('n-1')?.readable).toEqual({ reread: true });
+    expect(byId.get('n-2')?.readable).toEqual({ reread: false });
+    expect(byId.get('l-1')?.readable).toBeUndefined();
+    expect(byId.get('c-1')?.readable).toBeUndefined();
+  });
+
   it('reacts to the system clock and zone without changing the unlock instant', () => {
     const el = render([
       { ...locked('exam', 'exam_date_restricted', 'boss'), availableAt: '2026-10-25T01:30:00Z' },
