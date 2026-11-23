@@ -594,10 +594,9 @@ export class SearchableSelectComponent {
         break;
       case 'Tab':
         if (this.selectOnTab() && this.isOpen() && this.typed() && this.query().trim() !== '') {
-          const first = this.filtered()[0];
-          if (first) {
-            event.preventDefault();
-            this.pick(first);
+          const option = this.filtered()[this.activeIndex()];
+          if (option) {
+            this.pick(option);
             break;
           }
         }
