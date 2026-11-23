@@ -654,13 +654,4 @@ describe('TopbarComponent', () => {
       expect(host().querySelector('app-notice-dot')).toBeNull();
     });
   });
-
-  it('links the terms from the account menu, scoped to the organization', () => {
-    fixture.componentRef.setInput('routePrefix', '/o/tup');
-    fixture.detectChanges();
-    trigger().click();
-    fixture.detectChanges();
-
-    expect(menu()?.querySelector('a[href="/o/tup/terms"]')).not.toBeNull();
-  });
 });
