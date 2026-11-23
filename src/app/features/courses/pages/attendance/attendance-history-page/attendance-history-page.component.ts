@@ -607,7 +607,7 @@ export class AttendanceHistoryPageComponent {
 
   private readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   protected readonly history = this.service.history(() => this.activeCohortId());
-  protected readonly canWrite = this.facade.canWrite;
+  protected readonly canWrite = this.facade.canWriteAttendance;
   protected readonly groups = this.store.groups;
 
   /** The alert list stays closed until the professor asks for it. */

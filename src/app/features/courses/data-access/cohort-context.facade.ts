@@ -3,6 +3,7 @@ import { Subscription, catchError, finalize, of, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nPort } from '../../../core/i18n';
+import { PermissionsService } from '../../../core/services/permissions.service';
 
 import { canViewCohortDashboard } from './cohort-dashboard-access';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
@@ -24,6 +25,7 @@ import { courseCodeMessage, errorStatus, userErrorMessage } from './http-error.u
 export class CohortContextFacade {
   private readonly coursesService = inject(CoursesService);
   private readonly authService = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
 
@@ -115,7 +117,12 @@ export class CohortContextFacade {
    * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY and STUDENT.
    */
   readonly hasWriteRole = computed<boolean>(() =>
-    hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role),
+    hasCohortWriteRole(
+      this.membership(),
+      this.cohort(),
+      this.authService.currentUser()?.role,
+      this.permissions.can('writeAnyCohortContent'),
+    ),
   );
 
   /** Whether the user can change the cohort: a write role on a cohort that is not archived. */
@@ -126,6 +133,119 @@ export class CohortContextFacade {
       !this.error() &&
       this.hasWriteRole() &&
       !this.isArchived(),
+  );
+
+  /** Whether this person has the separate global roster and group management scope. */
+  readonly canManageAnyCohort = computed<boolean>(() => this.permissions.can('manageAnyCohort'));
+
+  /** Whether the current course can be edited using its content-specific scope. */
+  readonly canWriteCourseContent = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('writeAnyCohortContent')),
+  );
+
+  /** Whether cohort-level configuration is allowed by assignment or its operation permission. */
+  readonly canConfigureCohort = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('configureCohortParameters')),
+  );
+
+  /** Whether the current course can be managed in attendance using its own operation permission. */
+  readonly canWriteAttendance = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('writeCourseAttendance')),
+  );
+
+  /** Whether section settings can be changed by assignment or the operation-specific grant. */
+  readonly canWriteSectionSettings = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('writeSectionSettings')),
+  );
+
+  /** Whether repository selection and refresh are allowed by assignment or their grant. */
+  readonly canWriteContentRepository = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('writeContentRepository')),
+  );
+
+  /** Whether the current course can be activated or deactivated. */
+  readonly canChangeCohortLifecycle = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('changeAnyCohortLifecycle')),
+  );
+
+  /** Whether the current course can be archived by this user. */
+  readonly canArchiveCohort = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('archiveAnyCohort')),
+  );
+
+  /** Whether the current course roster is manageable by its assignment or the global scope. */
+  readonly canManageParticipants = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('manageAnyCohortParticipants')),
+  );
+
+  /** Whether the current course groups are manageable by assignment or global scope. */
+  readonly canManageGroups = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('manageAnyCohortGroups')),
+  );
+
+  /** Whether professor invitations are allowed for this course. */
+  readonly canInviteProfessors = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      !this.isArchived() &&
+      (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
+        this.permissions.can('inviteProfessorsToAnyCohort')),
   );
 
   /** Whether the authenticated professor is restricted to read-only mode. */
@@ -513,17 +633,19 @@ export function isCohortStudent(
 
 /**
  * The write rule of a cohort, shared by every screen that edits it.
- * True for GESTOR or PROFESSOR with write rights; false for PROFESSOR_READ_ONLY, STUDENT, and ADMIN.
+ * True for a write assignment, or for an ADMIN whose content scope is supplied explicitly.
  *
- * @returns whether the user's role allows changes, archived or not
+ * @param adminContentScope whether the ADMIN holds the effective global content permission
+ * @returns whether the person may write course content, archived or not
  */
 export function hasCohortWriteRole(
   membership: CohortMembershipResponse | null | undefined,
   cohort: CohortForAccess | null | undefined,
   authRole: string | null | undefined,
+  adminContentScope = false,
 ): boolean {
   if (authRole?.toUpperCase() === 'ADMIN') {
-    return false;
+    return adminContentScope;
   }
   if (isCohortStudent(membership, cohort, authRole)) {
     return false;

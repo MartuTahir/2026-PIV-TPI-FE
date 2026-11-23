@@ -173,7 +173,7 @@ export class RepositorySelectionPageComponent implements LeaveConfirmable {
   private readonly courseCohortId = computed(() =>
     this.sectionId() ? this.section()?.courseCohortId : this.cohortId(),
   );
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = this.facade.canWriteContentRepository;
   readonly editing = computed(() => !!this.contentId());
 
   /** The materials where the repository lives, only to find the one being changed. */

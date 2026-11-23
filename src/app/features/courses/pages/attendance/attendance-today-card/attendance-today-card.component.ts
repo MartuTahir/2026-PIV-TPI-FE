@@ -265,7 +265,7 @@ export class AttendanceTodayCardComponent {
 
   readonly cohortId = input<string>();
 
-  protected readonly canWrite = this.facade.canWrite;
+  protected readonly canWrite = this.facade.canWriteAttendance;
   protected readonly maxLabelLength = MAX_ATTENDANCE_LABEL_LENGTH;
   /** Help of the QR attendance, beside the title of the card. */
   protected readonly help = COURSES_HELP_TOPICS;

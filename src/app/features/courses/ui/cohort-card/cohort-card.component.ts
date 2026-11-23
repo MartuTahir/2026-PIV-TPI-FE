@@ -130,7 +130,7 @@ export class CohortCardComponent {
 
   onCloneCohort(event?: Event): void {
     event?.stopPropagation();
-    if (this.canMutate()) {
+    if (this.canClone()) {
       this.cloneCohort.emit(this.cohort());
     }
   }

@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideSpanishI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../core/auth/auth.service';
 import { PAGE_SIZE } from '../../../core/pagination';
+import { Capability, PermissionsService } from '../../../core/services/permissions.service';
 import { User } from '../../auth/data-access/auth.models';
 import { CohortFacade } from './cohort.facade';
 import { CohortStatus, CourseCohortItem, CourseCohortPageResponse } from './course-cohort.models';
@@ -64,10 +65,12 @@ describe('CohortFacade', () => {
   let facade: CohortFacade;
   let serviceMock: MockCoursesService;
   let authMock: MockAuthService;
+  let grantedCapabilities: Set<Capability>;
 
   beforeEach(() => {
     serviceMock = new MockCoursesService();
     authMock = new MockAuthService();
+    grantedCapabilities = new Set<Capability>();
 
     TestBed.configureTestingModule({
       providers: [
@@ -75,6 +78,12 @@ describe('CohortFacade', () => {
         CohortFacade,
         { provide: CoursesService, useValue: serviceMock },
         { provide: AuthService, useValue: authMock },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: Capability): boolean => grantedCapabilities.has(capability),
+          },
+        },
       ],
     });
 
@@ -417,6 +426,23 @@ describe('CohortFacade', () => {
       expect(facade.canCreateCourseBase()).toBe(false);
       expect(facade.canMutate('GESTOR')).toBe(false);
       expect(facade.canManageRoster()).toBe(false);
+    });
+
+    it('allows ADMIN cohort creation and roster actions only with the matching capabilities', () => {
+      authMock.currentUser.set({
+        id: 'u-admin',
+        email: 'admin@utn.edu.ar',
+        firstName: 'Admin',
+        lastName: 'User',
+        role: 'ADMIN' as unknown as 'teacher',
+      });
+      expect(facade.canManageRoster()).toBe(false);
+      expect(facade.canCreateCourseBase()).toBe(false);
+
+      grantedCapabilities.add('createSubject');
+      expect(facade.canCreateCourseBase()).toBe(true);
+      grantedCapabilities.add('manageAnyCohortParticipants');
+      expect(facade.canManageRoster()).toBe(true);
     });
 
     it('returns false when user is a teacher without GESTOR assignment', () => {

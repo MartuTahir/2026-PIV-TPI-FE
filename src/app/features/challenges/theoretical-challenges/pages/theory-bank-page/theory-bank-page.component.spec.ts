@@ -159,6 +159,7 @@ describe('TheoryBankPageComponent', () => {
 
   /** Whether the session holds the capability of the generator, which its route asks for too. */
   const mayGenerate = signal(true);
+  const mayWriteBank = signal(true);
 
   const render = (query: Record<string, string> = {}): TheoryBankPageComponent => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
@@ -196,6 +197,7 @@ describe('TheoryBankPageComponent', () => {
     reload.mockClear();
     useCourse.mockClear();
     serviceStub.pageSizeMeasured.set(true);
+    mayWriteBank.set(true);
     serviceStub.cohortId.set(undefined);
     serviceStub.setPageSize.mockClear();
     selectedCategory.set(undefined);
@@ -219,8 +221,10 @@ describe('TheoryBankPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: Capability): boolean =>
-              capability !== 'generateQuestions' || mayGenerate(),
+            can: (capability: Capability): boolean => {
+              if (capability === 'writeTheoreticalBank') return mayWriteBank();
+              return capability !== 'generateQuestions' || mayGenerate();
+            },
           },
         },
         // HU111: the bank is opened from the tab of a course.
@@ -603,6 +607,22 @@ describe('TheoryBankPageComponent', () => {
       ['/courses', 'course-1', 'question-bank', 'questions', 'new'],
       { queryParams: { from: 42 } },
     );
+  });
+
+  it('keeps the bank readable but hides and blocks item mutations without item.write', () => {
+    mayWriteBank.set(false);
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi
+      .spyOn(router, 'navigate')
+      .mockImplementation(() => Promise.resolve(true));
+    const page = render();
+
+    expect(page.rowActions().map(action => action.id)).toEqual(['view']);
+    expect(pageText()).not.toContain('Nueva pregunta');
+    expect(pageText()).not.toContain('Importar/Exportar');
+    expect(table().selectable()).toBe(false);
+    page.onRowAction({ id: 'edit', item: question(42) });
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
   it('HU111 - the bank is always that of a course: before the course is read it creates nothing', () => {

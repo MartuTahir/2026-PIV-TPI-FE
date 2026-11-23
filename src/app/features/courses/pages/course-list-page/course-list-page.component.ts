@@ -930,7 +930,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
    */
   readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
   readonly canManageSubjects = this.canCreateSubject;
-  readonly canCreateCohort = computed(() => !this.isAdmin());
+  readonly canCreateCohort = computed(() => this.permissions.can('createCourseCohort'));
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header
    * action stays for managers. The backend has the last word on the permission.
