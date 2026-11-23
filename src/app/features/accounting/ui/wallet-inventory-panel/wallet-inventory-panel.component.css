@@ -9,6 +9,11 @@
   flex-direction: column;
   gap: var(--space-4);
   min-height: 100%;
+
+  /* Room for the assistant chat launcher, fixed in the bottom-right corner, so "Ver mochila" and
+     the last lines are not under it. Border-box, so it stays inside the full height above. */
+  box-sizing: border-box;
+  padding-block-end: var(--assistant-chat-reserve);
 }
 
 .muted {

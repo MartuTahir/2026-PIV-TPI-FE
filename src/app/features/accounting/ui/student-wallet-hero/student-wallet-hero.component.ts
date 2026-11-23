@@ -8,6 +8,7 @@ import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { shownFigure } from '../../data-access/shown-figure';
+import { ShownFigureComponent } from '../shown-figure/shown-figure.component';
 
 /**
  * Highlighted card with the coins of the student in one course: the ones available, and the
@@ -20,7 +21,15 @@ import { shownFigure } from '../../data-access/shown-figure';
  */
 @Component({
   selector: 'app-student-wallet-hero',
-  imports: [TPipe, RouterLink, GenericButtonStyle, GenericIcon, GenericItemIcon, HelpHintComponent],
+  imports: [
+    TPipe,
+    RouterLink,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericItemIcon,
+    HelpHintComponent,
+    ShownFigureComponent,
+  ],
   template: `
     <section class="hero" [attr.aria-label]="'accounting.wallet.heroLabel' | t">
       <div class="available">
@@ -30,15 +39,7 @@ import { shownFigure } from '../../data-access/shown-figure';
         </div>
         <p class="amount">
           <generic-item-icon kind="coin" [size]="32" />
-          @let coins = coinsText();
-          <span class="num" [attr.title]="coins.capped ? coins.full : null">
-            @if (coins.capped) {
-              <span aria-hidden="true">{{ coins.shown }}</span>
-              <span class="tpi-sr-only">{{ coins.full }}</span>
-            } @else {
-              {{ coins.shown }}
-            }
-          </span>
+          <span class="num"><app-shown-figure [figure]="coinsText()" /></span>
         </p>
         <p class="note">{{ 'accounting.wallet.onlyHere' | t: { course: courseName() } }}</p>
       </div>
@@ -53,15 +54,7 @@ import { shownFigure } from '../../data-access/shown-figure';
               <h2 class="label">{{ 'accounting.stats.reservedCoins' | t }}</h2>
               <app-help-hint [topic]="help.auctionCoins" />
             </div>
-            @let reserved = reservedText();
-            <p class="num reserved-num" [attr.title]="reserved.capped ? reserved.full : null">
-              @if (reserved.capped) {
-                <span aria-hidden="true">{{ reserved.shown }}</span>
-                <span class="tpi-sr-only">{{ reserved.full }}</span>
-              } @else {
-                {{ reserved.shown }}
-              }
-            </p>
+            <p class="num reserved-num"><app-shown-figure [figure]="reservedText()" /></p>
           </div>
         </div>
 

@@ -234,27 +234,34 @@
     display: contents;
   }
 
-  /* The name may wrap ("Créditos / de IA") rather than run under the link. */
-  .res-name {
+  /*
+   * The name may wrap ("Créditos / de IA") rather than run under the link. Only the cells with a
+   * .res-top use this grid: the XP cell is a flex row, so its name and link are left out here.
+   */
+  .res-top .res-name {
     flex-shrink: 1;
     grid-row: 1;
     grid-column: 2;
     min-width: 0;
   }
 
-  .res > :last-child {
+  .res:not(.xp) > :last-child {
     grid-row: 2;
     grid-column: 2;
   }
 
-  .res-top :is(generic-button, a[genericButton]),
-  .xp-link {
+  .res-top :is(generic-button, a[genericButton]) {
     position: static;
     grid-row: 1 / span 2;
     grid-column: 3;
     align-self: center;
     font-size: var(--fs-small);
     transform: none;
+  }
+
+  /* The link of the XP closes its flex row; it only takes the smaller size of the other links. */
+  .xp-link {
+    font-size: var(--fs-small);
   }
 
   /* One row, always: the level gives way before the total and the link do. */

@@ -18,7 +18,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
-import { shownFigure } from '../../data-access/shown-figure';
+import { shownFigure, type ShownFigure } from '../../data-access/shown-figure';
+import { ShownFigureComponent } from '../shown-figure/shown-figure.component';
 
 /**
  * One row with the lives and the XP of the student in one course. Both double as the filter of the
@@ -40,6 +41,7 @@ import { shownFigure } from '../../data-access/shown-figure';
     GenericItemIcon,
     GenericProgress,
     HelpHintComponent,
+    ShownFigureComponent,
   ],
   template: `
     <section class="strip" [attr.aria-label]="'accounting.stats.ariaLabel' | t">
@@ -81,15 +83,7 @@ import { shownFigure } from '../../data-access/shown-figure';
           @if (course().xpUnavailable) {
             <span class="res-num">-</span>
           } @else {
-            @let xp = totalXp();
-            <span class="res-num" [attr.title]="xp.capped ? xp.full : null">
-              @if (xp.capped) {
-                <span aria-hidden="true">{{ xp.shown }}</span>
-                <span class="tpi-sr-only">{{ xp.full }}</span>
-              } @else {
-                {{ xp.shown }}
-              }
-            </span>
+            <span class="res-num"><app-shown-figure [figure]="totalXp()" /></span>
           }
         </div>
         <div class="xp-body">
@@ -139,15 +133,7 @@ import { shownFigure } from '../../data-access/shown-figure';
             }
           </div>
           <div>
-            @let full = aiCreditsFull() ?? credits;
-            <p class="res-num" [attr.title]="full !== credits ? full : null">
-              @if (full !== credits) {
-                <span aria-hidden="true">{{ credits }}</span>
-                <span class="tpi-sr-only">{{ full }}</span>
-              } @else {
-                {{ credits }}
-              }
-            </p>
+            <p class="res-num"><app-shown-figure [figure]="credits" /></p>
           </div>
         </article>
       }
@@ -160,10 +146,11 @@ export class EconomyStatsComponent {
   readonly course = input.required<CourseAccounting>();
   /** Resource the movements are filtered by, so its cell is marked. */
   readonly active = input<MovementResourceFilter>('all');
-  /** AI credits the student can use, already formatted, from LLM; null leaves the cell out. */
-  readonly aiCredits = input<string | null>(null);
-  /** The whole figure when `aiCredits` is capped ("999.999+"), for screen readers and hover. */
-  readonly aiCreditsFull = input<string | null>(null);
+  /**
+   * AI credits the student can use, from LLM, as the cell shows them (capped at "999.999+" like
+   * the XP and the coins); null leaves the cell out.
+   */
+  readonly aiCredits = input<ShownFigure | null>(null);
   /** Route of "Mis créditos de IA" for the course; null leaves the link out. */
   readonly aiCreditsLink = input<readonly string[] | null>(null);
 
@@ -174,8 +161,8 @@ export class EconomyStatsComponent {
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
-  private readonly regionalFormat = inject(RegionalFormatService);
   /** Numbers follow the language the user picked. */
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The total as the cell shows it: past the cap it reads "999.999+" so it never overflows. */
   protected readonly totalXp = computed(() =>

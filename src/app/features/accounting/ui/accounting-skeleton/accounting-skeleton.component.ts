@@ -15,15 +15,17 @@ const MOVEMENT_ROWS = Array.from({ length: 6 }, (_, index) => index);
 /**
  * First load of the economy page: the cards the section is about to show, drawn empty, so the
  * layout is in place before the data arrives and nothing jumps when it does. Only the shapes;
- * screen readers hear the label once.
+ * screen readers hear the label once, from a status region with only that text.
  */
 @Component({
   selector: 'app-accounting-skeleton',
   imports: [GenericCard, GenericSkeleton],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="skeleton" role="status" aria-busy="true" [attr.aria-label]="label()">
-      <span class="tpi-sr-only">{{ label() }}</span>
+    <div class="skeleton">
+      <!-- A live region with only the text: no aria-busy, which keeps some readers from reading it,
+           and no aria-label, which would read the same text twice. -->
+      <p class="tpi-sr-only" role="status">{{ label() }}</p>
       @switch (view()) {
         @case ('inventory') {
           <div class="inventory" aria-hidden="true">

@@ -20,12 +20,15 @@ describe('AccountingSkeletonComponent', () => {
     host = fixture.nativeElement as HTMLElement;
   });
 
-  it('announces the loading once, as a busy status', () => {
+  it('announces the loading once, from a status with only its text', () => {
     show('wallet');
 
-    const status = host.querySelector('[role="status"]');
-    expect(status?.getAttribute('aria-busy')).toBe('true');
-    expect(status?.getAttribute('aria-label')).toBe('Cargando tu economía...');
+    const status = host.querySelectorAll('[role="status"]');
+    expect(status.length).toBe(1);
+    expect(status[0].textContent?.trim()).toBe('Cargando tu economía...');
+    expect(status[0].hasAttribute('aria-busy')).toBe(false);
+    expect(status[0].hasAttribute('aria-label')).toBe(false);
+    expect(host.querySelector('[aria-label]')).toBeNull();
   });
 
   it('draws the cards of the wallet: the coins, the three resources and the three lists', () => {
