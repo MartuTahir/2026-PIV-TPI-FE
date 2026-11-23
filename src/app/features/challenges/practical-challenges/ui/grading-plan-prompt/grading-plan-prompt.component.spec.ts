@@ -480,6 +480,32 @@ describe('GradingPlanPromptComponent', () => {
       expect(rules).not.toContain('Devolvé solo el objeto JSON');
     });
 
+    it('shows the saved platform rules in the language of the screen too, once the prompt is saved', () => {
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      fixture = TestBed.createComponent(GradingPlanPromptComponent);
+      fixture.componentRef.setInput('entries', [platform()]);
+      fixture.componentRef.setInput('draft', false);
+      fixture.detectChanges();
+
+      const rules = root().querySelector('.frame .rules')?.textContent ?? '';
+      expect(rules).toContain('Evaluás soluciones de programación en repositorios');
+      expect(rules).not.toContain('You evaluate repository programming solutions');
+    });
+
+    it('keeps saved rules the teacher wrote exactly as saved', () => {
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      fixture = TestBed.createComponent(GradingPlanPromptComponent);
+      fixture.componentRef.setInput('entries', [
+        { ...platform(), editableInstructions: 'Corregí con severidad.' },
+      ]);
+      fixture.componentRef.setInput('draft', false);
+      fixture.detectChanges();
+
+      expect(root().querySelector('.frame .rules')?.textContent).toContain(
+        'Corregí con severidad.',
+      );
+    });
+
     it("shows the teacher's own text as written, without the translation note", () => {
       renderIn('Corregí con severidad.');
 
