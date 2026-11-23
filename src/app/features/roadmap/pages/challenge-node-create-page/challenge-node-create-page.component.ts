@@ -1481,10 +1481,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   };
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
+  /** The rules step holds the typed time: one it cannot save must not be left behind. */
+  private readonly rulesStep = viewChild(ChallengeRulesStepComponent);
   readonly rulesStepValid = computed(
     () =>
       this.form.rulesValid() &&
       !this.rulesCard()?.hasErrors() &&
+      !this.rulesStep()?.timeError() &&
       (!this.ownsChallenge() || !this.itemsMissing()),
   );
   /** The Motor refuses items allowed without any effect: at least one has to be chosen. */
@@ -4231,6 +4234,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return this.i18n.t('challengeNodeCreate.rulesStep.missing.threshold');
     }
     if (this.itemsMissing()) return this.i18n.t('challengeNodeCreate.rulesStep.missing.items');
+    if (this.rulesStep()?.timeError()) {
+      return this.i18n.t('challengeNodeCreate.rulesStep.missing.time');
+    }
     return this.i18n.t('challengeNodeCreate.rulesStep.missing.other');
   });
 

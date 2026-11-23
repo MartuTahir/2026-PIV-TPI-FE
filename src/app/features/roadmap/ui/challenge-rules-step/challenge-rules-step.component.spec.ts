@@ -169,6 +169,32 @@ describe('ChallengeRulesStepComponent', () => {
     expect(step.timeError()).toBe('');
   });
 
+  it('restores a saved time that the chosen unit cannot hold in the unit that holds it', () => {
+    host.settings.update(settings => ({ ...settings, timeLimitMinutes: 120 }));
+    fixture.detectChanges();
+    expect(step.timeUnit()).toBe('HOURS');
+
+    step.setTimeUnit('DAYS');
+    expect(step.timeError()).toBe('El máximo es 2 horas.');
+    expect(host.settings().timeLimitMinutes).toBe(120);
+
+    step.restoreTime();
+    expect(step.timeAmount()).toBe('2');
+    expect(step.timeUnit()).toBe('HOURS');
+    expect(step.timeError()).toBe('');
+  });
+
+  it('names the unit in singular next to a 1', () => {
+    step.setTimeAmount('1');
+    expect(step.timeUnitOptions().map(option => option.label)).toEqual(['Minuto', 'Hora', 'Día']);
+    step.setTimeAmount('2');
+    expect(step.timeUnitOptions().map(option => option.label)).toEqual([
+      'Minutos',
+      'Horas',
+      'Días',
+    ]);
+  });
+
   it('sets a time with its default action and clears both for no limit', () => {
     step.setTimeAmount('30');
     expect(host.settings().timeLimitMinutes).toBe(30);

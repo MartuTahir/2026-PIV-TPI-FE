@@ -45675,6 +45675,11 @@
           "HOURS": "Horas",
           "DAYS": "Dias"
         },
+        "unitsOne": {
+          "MINUTES": "Minuto",
+          "HOURS": "Hora",
+          "DAYS": "Dia"
+        },
         "hint": "Vazio: sem limite.",
         "invalid": "Digite um número inteiro maior que 0.",
         "max": "O máximo é {{ time }}."
@@ -45691,6 +45696,7 @@
       "missing": {
         "threshold": "Revise a nota para aprovar.",
         "items": "Escolha pelo menos um item permitido.",
+        "time": "Revise o tempo por tentativa.",
         "other": "Revise as regras."
       }
     },

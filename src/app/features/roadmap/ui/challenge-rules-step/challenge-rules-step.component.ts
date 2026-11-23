@@ -207,8 +207,14 @@ export class ChallengeRulesStepComponent {
       return minutes === null ? '' : String(minutes / UNIT_MINUTES[untracked(this.timeUnit)]);
     },
   });
+  /** «Minuto / Hora / Día» next to a 1, the plural otherwise. */
   readonly timeUnitOptions = computed(() =>
-    this.optionsFor(TIME_UNITS, 'challengeNodeCreate.rulesStep.time.units'),
+    this.optionsFor(
+      TIME_UNITS,
+      this.timeAmount().trim() === '1'
+        ? 'challengeNodeCreate.rulesStep.time.unitsOne'
+        : 'challengeNodeCreate.rulesStep.time.units',
+    ),
   );
   /** Why the typed time is not saved; empty while it is valid or blank. */
   readonly timeError = computed(() => {
@@ -303,12 +309,16 @@ export class ChallengeRulesStepComponent {
     this.applyTime();
   }
 
-  /** Leaving the field with a time that cannot be saved brings back the saved one. */
+  /**
+   * Leaving the field with a time that cannot be saved brings back the saved one, in the unit that
+   * holds it exactly: 480 minutes come back as «8 horas» even if «Días» was chosen meanwhile.
+   */
   restoreTime(): void {
-    if (this.timeError()) {
-      const minutes = this.timeLimit();
-      this.timeAmount.set(minutes === null ? '' : String(minutes / UNIT_MINUTES[this.timeUnit()]));
-    }
+    if (!this.timeError()) return;
+    const minutes = this.timeLimit();
+    const unit = unitFor(minutes);
+    this.timeUnit.set(unit);
+    this.timeAmount.set(minutes === null ? '' : String(minutes / UNIT_MINUTES[unit]));
   }
 
   private applyTime(): void {
