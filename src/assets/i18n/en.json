@@ -29042,6 +29042,8 @@
       "closesBadge": "Closes {{ timeLeft }}",
       "closesExplanation": "Grading closes on {{ when }}.",
       "questionEyebrow": "Question {{ position }}",
+      "questionNumber": "{{ position }}.",
+      "modelAnswer": "Model answer",
       "maxPoints": "Max. {{ max }} pts",
       "gradedCount": "{{ done }}/{{ total }} graded",
       "filterAllCount": "All · {{ count }}",

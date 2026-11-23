@@ -29042,6 +29042,8 @@
       "savedLast": "Salva: {{ points }} de {{ max }}. Não há respostas pendentes.",
       "savedChange": "Alteração salva: {{ points }} de {{ max }}.",
       "questionEyebrow": "Pergunta {{ position }}",
+      "questionNumber": "{{ position }}.",
+      "modelAnswer": "Resposta modelo",
       "maxPoints": "Máx. {{ max }} pts",
       "gradedCount": "{{ done }}/{{ total }} corrigidas",
       "filterAllCount": "Todas · {{ count }}",

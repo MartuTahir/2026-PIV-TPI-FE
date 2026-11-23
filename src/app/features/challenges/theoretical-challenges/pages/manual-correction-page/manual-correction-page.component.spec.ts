@@ -1542,7 +1542,8 @@ describe('ManualCorrectionPageComponent', () => {
       const root = host(fixture);
       const toggle = root.querySelector<HTMLButtonElement>('[data-rubric-toggle]')!;
 
-      expect(toggle.textContent).toContain('Tu rúbrica');
+      expect(toggle.textContent).toContain('Enunciado');
+      expect(toggle.textContent).not.toContain('Tu rúbrica');
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       expect(root.querySelector('.rubric-panel')).toBeNull();
 
@@ -1551,6 +1552,9 @@ describe('ManualCorrectionPageComponent', () => {
       const panel = root.querySelector('.rubric-panel')!;
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(panel.textContent).toContain('Primera');
+      // The rubric text reads as the model answer.
+      expect(panel.textContent).toContain('Respuesta modelo');
+      expect(panel.textContent).not.toContain('Tu rúbrica');
       expect(panel.textContent).toContain('Menciona polimorfismo');
       expect(root.querySelector('.correction-editor .rubric-panel')).toBeNull();
       expect(
@@ -1562,7 +1566,7 @@ describe('ManualCorrectionPageComponent', () => {
       expect(root.querySelector('.rubric-panel')).toBeNull();
     });
 
-    it('names the question in the bar with its statement on one line, without number or worth', () => {
+    it('names the question in the bar: its number and its statement on one line, without its worth', () => {
       pendingValue.set([
         answer({ correctionId: 'a' }),
         answer({ correctionId: 'b', statement: 'Otra pregunta' }),
@@ -1570,7 +1574,10 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render('content-1');
       const question = host(fixture).querySelector('.bar-question')!;
+      const number = (): string =>
+        question.querySelector('[data-question-number]')?.textContent?.trim() ?? '';
 
+      expect(number()).toBe('1.');
       expect(question.textContent).not.toContain('Pregunta 1');
       expect(question.querySelector('.statement-text')?.textContent).toContain(
         'Explique la herencia',
@@ -1581,6 +1588,7 @@ describe('ManualCorrectionPageComponent', () => {
       expect(question.textContent).not.toContain('Máx.');
 
       press(fixture, rows(fixture)[1]);
+      expect(number()).toBe('2.');
       expect(question.textContent).toContain('Otra pregunta');
     });
 

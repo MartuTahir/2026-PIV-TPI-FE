@@ -29042,6 +29042,8 @@
       "closesBadge": "Cierra {{ timeLeft }}",
       "closesExplanation": "La corrección cierra el {{ when }}.",
       "questionEyebrow": "Pregunta {{ position }}",
+      "questionNumber": "{{ position }}.",
+      "modelAnswer": "Respuesta modelo",
       "maxPoints": "Máx. {{ max }} pts",
       "gradedCount": "{{ done }}/{{ total }} corregidas",
       "filterAllCount": "Todas · {{ count }}",

@@ -334,7 +334,8 @@ interface GroupDeadline {
               </generic-button>
             </div>
 
-            <!-- The question being graded and the rubric at hand; the answers are picked in the rail. -->
+            <!-- The question being graded, with its number, and its statement and model answer at
+                 hand; the answers are picked in the rail. -->
             <div class="bar-main">
               @if (questions()[0]; as question) {
                 <div class="bar-question">
@@ -342,6 +343,12 @@ interface GroupDeadline {
                     class="statement-text is-clamped"
                     [id]="'statement-' + question.first.correctionId"
                   >
+                    <span class="bar-number" data-question-number>
+                      {{
+                        'manualCorrection.focus.questionNumber'
+                          | t: { position: activeQuestionPosition() || 1 }
+                      }}
+                    </span>
                     {{ question.first.statement | statementText }}
                   </p>
                 </div>
@@ -359,7 +366,7 @@ interface GroupDeadline {
                   (click)="rubricShown.set(!rubricShown())"
                 >
                   <generic-icon name="book" [size]="14" label="" />
-                  {{ 'manualCorrection.focus.rubric' | t }}
+                  {{ 'manualCorrection.focus.statementTitle' | t }}
                 </button>
               }
             </div>
@@ -469,7 +476,7 @@ interface GroupDeadline {
                         </p>
                       }
                       @if (hasCriteria(question.first)) {
-                        <h3 class="panel-title">{{ 'manualCorrection.focus.rubric' | t }}</h3>
+                        <h3 class="panel-title">{{ 'manualCorrection.focus.modelAnswer' | t }}</h3>
                         <p class="rubric-text">{{ question.first.rubric }}</p>
                       }
                     </section>
@@ -1024,11 +1031,18 @@ interface GroupDeadline {
         color: var(--tpi-text-secondary);
       }
 
+      /* Inline room so the question and the button do not touch the edges of the bar. */
       .bar-main {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-2) var(--space-4);
+        padding-inline: var(--space-4);
+      }
+
+      .bar-number {
+        color: var(--tpi-text-secondary);
+        font-variant-numeric: tabular-nums;
       }
 
       /* The question on one line, its statement cut with an ellipsis. */
@@ -1945,6 +1959,16 @@ export class ManualCorrectionPageComponent {
       block.answers.some(answer => answer.item.correctionId === active.item.correctionId),
     );
     return question ? [{ ...question, answers: [active] }] : [];
+  });
+
+  /** Number of the question on screen in the challenge, 1-based; 0 when none is on screen. */
+  protected readonly activeQuestionPosition = computed(() => {
+    const active = this.activeAnswer();
+    return (
+      this.allQuestions().findIndex(block =>
+        block.answers.some(answer => answer.item.correctionId === active?.item.correctionId),
+      ) + 1
+    );
   });
 
   /**
