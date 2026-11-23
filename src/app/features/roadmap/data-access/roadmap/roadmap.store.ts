@@ -1091,7 +1091,9 @@ export class RoadmapStore {
   }
 
   removeSection(sectionId: string, onOk: () => void = noop, onError: () => void = noop): void {
-    // The unit takes its nodes with it: deleting it cannot remove the last recovery node either.
+    // The unit takes its nodes with it: deleting it cannot remove the last recovery node either. This counts
+    // every RECOVERY node, empty ones included, because that is what the backend counts when it decides;
+    // editing a node uses the stricter «way back» rule (a node with a challenge) on purpose.
     const removed = this.sectionById(sectionId)?.activities ?? [];
     const recoveries = withSubsections(this.sections())
       .flatMap(section => section.activities)

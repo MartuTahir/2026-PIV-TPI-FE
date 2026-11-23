@@ -11,4 +11,6 @@ export interface BackendChallengePoolItem {
   title: string;
   difficulty: string;
   authorId: string;
+  /** Cohort the challenge belongs to; absent for a personal one or an older Motor. */
+  courseCohortId?: string | null;
 }

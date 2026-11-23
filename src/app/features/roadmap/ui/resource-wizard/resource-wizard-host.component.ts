@@ -913,7 +913,8 @@ export class ResourceWizardHostComponent implements OnInit {
   }
 
   /**
-   * Whether another resource of the unit already uses the title the submission would create. The
+   * Whether another node of the unit (a resource or a challenge: the roadmap refuses a repeated name) already
+   * uses the title the submission would create. The
    * resource the wizard published for a failed try is not a duplicate: its node is the one the
    * retry reuses.
    */

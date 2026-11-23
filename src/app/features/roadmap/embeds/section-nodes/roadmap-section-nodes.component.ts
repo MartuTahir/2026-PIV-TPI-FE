@@ -546,10 +546,16 @@ export class RoadmapSectionNodesComponent {
     this.unit()?.activities.find(activity => activity.livesPolicy === 'RECOVERY'),
   );
 
-  /** Challenges the teacher can choose for the recovery node, from the course's catalog. */
+  /**
+   * Challenges the teacher can choose for the recovery node: the ones of this course's cohort. The picker
+   * links the challenge as it is and does not copy it, so one of another cohort would be shared by both.
+   */
   readonly recoveryPoolItems = computed(() => {
     const catalog = this.challengePoolStore.catalog();
-    return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
+    const cohortId = this.store.courseCohortId();
+    return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges].filter(
+      item => !!cohortId && item.courseCohortId === cohortId,
+    );
   });
 
   readonly recoveryPoolStatus = computed(() => {

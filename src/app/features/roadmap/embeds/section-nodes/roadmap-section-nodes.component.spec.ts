@@ -1,4 +1,5 @@
 import { Location } from '@angular/common';
+import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { Component, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NavigationEnd, Router, provideRouter, type Event as RouterEvent } from '@angular/router';
@@ -1115,6 +1116,32 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       iconKey: 'generic_star',
       allowedRetries: 2,
     });
+  });
+
+  it('offers for the recovery node only the challenges of this cohort', () => {
+    // Before the component exists: its computed reads the catalog and the cohort the first time it renders.
+    vi.spyOn(store(), 'courseCohortId').mockReturnValue('cohort-1');
+    const item = (challengeId: string, courseCohortId?: string) =>
+      ({
+        challengeId,
+        type: 'THEORETICAL',
+        title: challengeId,
+        difficulty: 'MEDIUM',
+        authorId: 'a',
+        courseCohortId,
+      }) as never;
+    vi.spyOn(TestBed.inject(ChallengePoolStore), 'catalog').mockReturnValue({
+      THEORETICAL: {
+        status: 'ready',
+        challenges: [item('own', 'cohort-1'), item('other', 'cohort-2'), item('personal')],
+      },
+      PRACTICAL: { status: 'ready', challenges: [] },
+    });
+    const { fixture } = nodeWithDependents(false);
+
+    expect(fixture.componentInstance.recoveryPoolItems().map(entry => entry.challengeId)).toEqual([
+      'own',
+    ]);
   });
 
   it('warns that lives cannot be recovered when the node removed is a recovery one', () => {

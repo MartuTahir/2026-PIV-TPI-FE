@@ -54,6 +54,7 @@ export function backendChallengePoolToItems(
       title: dto.title ?? '',
       difficulty: toChallengeDifficulty(dto.difficulty),
       authorId: dto.authorId ?? '',
+      ...(dto.courseCohortId ? { courseCohortId: dto.courseCohortId } : {}),
     });
   }
   return items;
