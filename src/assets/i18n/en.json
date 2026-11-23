@@ -22449,7 +22449,8 @@
             "material": "The unit material could not be created.",
             "unplaced": "There is no roadmap section to place it in.",
             "node": "The node could not be created on the map.",
-            "link": "The node was created, but the resource could not be linked."
+            "link": "The node was created, but the resource could not be linked.",
+            "enable": "The node was created and the resource linked, but it could not be enabled."
           }
         },
         "files": {
