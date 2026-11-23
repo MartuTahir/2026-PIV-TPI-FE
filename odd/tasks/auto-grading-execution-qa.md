@@ -26,13 +26,13 @@ Base path: `src/app/features/challenges/practical-challenges/auto-grading/`.
 
 ## Tasks
 
-| ID | Specs | Route | Status | Commit |
-| --- | --- | --- | --- | --- |
-| T1 | S1 | delegated (user asked for a writer) | done | e0484c47f4 — RED: expected [ {…}, {…} ] to deeply equal [ {…} ] (whole-class card still offered) |
-| T2 | S2 | delegated (user asked for a writer) | done | 7609cb41d8 — RED: expected [ 'testBorrado' ] to deeply equal [] |
-| T3 | S3 | delegated (user asked for a writer) | done | df034d6512 — RED: expected undefined to be true (no customLimitInvalidChange emission; page blocker key undefined) |
-| T4 | S4 | delegated (user asked for a writer) | done | ea4812bf96 — RED: expected 'grading.errors.REQUIRED' to be 'grading.errors.SUITES_REQUIRED' |
-| T5 | S3 (L7 follow-ups) | delegated (same writer) | done | c5ca62c24c — RED: expected false to be true (error/validity stale after max change); page flag disagreed with form after challenge change |
+| ID  | Specs              | Route                               | Status | Commit                                                                                                                                    |
+| --- | ------------------ | ----------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | S1                 | delegated (user asked for a writer) | done   | e0484c47f4 — RED: expected [ {…}, {…} ] to deeply equal [ {…} ] (whole-class card still offered)                                          |
+| T2  | S2                 | delegated (user asked for a writer) | done   | 7609cb41d8 — RED: expected [ 'testBorrado' ] to deeply equal []                                                                           |
+| T3  | S3                 | delegated (user asked for a writer) | done   | df034d6512 — RED: expected undefined to be true (no customLimitInvalidChange emission; page blocker key undefined)                        |
+| T4  | S4                 | delegated (user asked for a writer) | done   | ea4812bf96 — RED: expected 'grading.errors.REQUIRED' to be 'grading.errors.SUITES_REQUIRED'                                               |
+| T5  | S3 (L7 follow-ups) | delegated (same writer)             | done   | c5ca62c24c — RED: expected false to be true (error/validity stale after max change); page flag disagreed with form after challenge change |
 
 ## Log
 
