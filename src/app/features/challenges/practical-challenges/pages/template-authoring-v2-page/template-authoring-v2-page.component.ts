@@ -1844,12 +1844,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     nodeHandBackState(this.authoringContext(), this.challengeId(), this.savedContent()),
   );
 
-  /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
+  /**
+   * Back destination: the safe return URL (the roadmap wizard or the course page that opened the
+   * editor), else the section of the course the challenge belongs to, else the course list.
+   */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
-    const returnUrl = this.authoringContext().returnUrl;
-    if (returnUrl) return this.router.parseUrl(returnUrl);
-    const id = this.challengeId();
-    return id ? ['/challenges', id, 'edit'] : ['/courses'];
+    const context = this.authoringContext();
+    if (context.returnUrl) return this.router.parseUrl(context.returnUrl);
+    const cohortId = this.calibrationCourseId();
+    if (!cohortId) return ['/courses'];
+    const tree = this.router.createUrlTree(['/courses', cohortId, 'general']);
+    if (context.sectionId) tree.fragment = `section-${context.sectionId}`;
+    return tree;
   });
 
   /**
@@ -1860,7 +1866,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /**
    * What the exit button says and promises, from where it leaves to: the course that opened the
-   * editor (the safe return URL) or, opened on its own, the basic data of the challenge. The button closes
+   * editor (the safe return URL) or, opened on its own, the course of the challenge. The button closes
    * the editor, and with unsaved changes the confirmation is asked first.
    */
   readonly exitLabel = computed(() => {
@@ -1871,9 +1877,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         ? 'practicalAuthoringV2.exitContent'
         : returnsToNode(context)
           ? 'practicalAuthoringV2.exitNode'
-          : context.returnUrl
-            ? 'practicalAuthoringV2.exitCourse'
-            : 'practicalAuthoringV2.exitChallenges',
+          : 'practicalAuthoringV2.exitCourse',
     );
   });
   /**
@@ -1906,9 +1910,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         ? 'practicalAuthoringV2.exitContentHint'
         : returnsToNode(context)
           ? 'practicalAuthoringV2.exitNodeHint'
-          : context.returnUrl
-            ? 'practicalAuthoringV2.exitCourseHint'
-            : 'practicalAuthoringV2.exitChallengesHint',
+          : 'practicalAuthoringV2.exitCourseHint',
     );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');

@@ -3187,7 +3187,7 @@ describe('ComposeQuizPageComponent', () => {
         '/courses/786b5411-3abe-42a7-a49d-f42f64d6d001/roadmap',
         { state: { createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId } } },
       );
-      expect(navigate).not.toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('with several recalculating questions shows each one with its own count (F2b)', async () => {
@@ -3219,7 +3219,7 @@ describe('ComposeQuizPageComponent', () => {
   describe('saving', () => {
     it('composes through the existing contract and goes to the quiz list', async () => {
       await start();
-      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
 
@@ -3239,8 +3239,8 @@ describe('ComposeQuizPageComponent', () => {
         courseCohortId,
         undefined,
       );
-      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
-      expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
+      expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${courseCohortId}/general`);
+      expect(page.canLeave('/courses')).toBe(true);
     });
 
     it('creates a new question in the bank before composing the quiz', async () => {

@@ -56,6 +56,11 @@ import {
 import { AppDateTimePipe } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -189,7 +194,6 @@ import {
   AiCorrectorRubricService,
   type CorrectorRubricStatus,
 } from '../../data-access/ai-corrector/ai-corrector-rubric.service';
-import { QuizEditActionComponent } from '../../../challenges/ui/quiz-edit-action/quiz-edit-action.component';
 import {
   QuizEditAvailability,
   offersQuizEdit,
@@ -363,13 +367,6 @@ export interface EditorResult {
   aiRoles?: AiRole[] | null;
 }
 
-/** Edit the challenge of the node at the Motor: the form to give back, and which challenge. */
-export interface EditChallengeRequest {
-  readonly result: EditorResult;
-  readonly challengeTitle: string;
-  readonly challengeType: 'PRACTICAL' | 'THEORETICAL';
-}
-
 /**
  * A new reading coming back from uploading its resource: the dialog links it on its own once the
  * unit's files show one that was not there when the teacher left (`knownIds`).
@@ -424,7 +421,6 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
     NgTemplateOutlet,
     AppDateTimePipe,
     AllowedItemsPickerComponent,
-    QuizEditActionComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -550,11 +546,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
   readonly canCreateChallenge = input(false);
-  /**
-   * Whether the dialog offers to create a new challenge. The course content creates challenges on
-   * their own page, so its node dialog only picks or edits one.
-   */
-  readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
   /**
    * The editor sits inside a page that draws its own title and steps (the node creation pages):
@@ -633,14 +624,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
-  /**
-   * The teacher asks to author a new challenge for this node, starting from what the dialog
-   * already holds (node name, description and node type); the entry URL locks that modality.
-   * A non-empty node name becomes the Motor challenge title.
-   */
-  readonly createChallenge = output<EditorResult>();
-  /** The teacher asks to edit the challenge chosen on the node, at the Motor. */
-  readonly editChallenge = output<EditChallengeRequest>();
   /** Another challenge was picked (or the type cleared it): the host reads its Motor retries. */
   readonly challengeSelected = output<string>();
 
@@ -800,6 +783,14 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
+  private readonly currentUrl = injectCurrentUrl();
+  /** Read-only page of the chosen challenge, scoped to the active organization. */
+  readonly challengeViewHref = computed(() =>
+    scopeOrganizationPath(
+      organizationPathPrefix(this.currentUrl()),
+      `/challenges/${encodeURIComponent(this.challengeId())}/view`,
+    ),
+  );
   /**
    * Motor preview of the linked challenge: statement, retries, level and time limit (T-37).
    * Teaching staff may read the preview of any challenge (issue #302). The resource cancels the
@@ -3527,7 +3518,7 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /**
-   * Sends the teacher to the rubric of the linked challenge, in a new tab so the node being edited
+   * Sends the teacher to the rubric tab of the linked challenge's editor, in a new tab so the node being edited
    * is not lost. The rubric belongs to the practical challenge, not to the node.
    */
   openCorrectorRubric(): void {
@@ -3535,15 +3526,13 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!challengeId) return;
     const view = this.document.defaultView;
     const query = new URLSearchParams();
+    query.set('tab', 'rubric');
     if (this.courseCohortId()) {
       query.set('origin', 'course');
       query.set('courseCohortId', this.courseCohortId() ?? '');
     }
     if (view?.location) query.set('returnUrl', `${view.location.pathname}${view.location.search}`);
-    const search = query.toString();
-    const url =
-      `/challenges/practical/rubric/${encodeURIComponent(challengeId)}` +
-      (search ? `?${search}` : '');
+    const url = `/challenges/practical/edit/${encodeURIComponent(challengeId)}?${query.toString()}`;
     view?.open(url, '_blank', 'noopener');
     this.correctorPopoverOpen.set(false);
   }
@@ -4488,33 +4477,10 @@ export class EntityEditorDialogComponent implements OnInit {
     return option?.xp ?? FALLBACK_XP_BY_DIFFICULTY[this.difficulty()] ?? 0;
   });
 
-  /**
-   * Hands the current choices to challenge creation without saving the node. A blank node name
-   * leaves the challenge title blank even when the same-name option is checked.
-   */
+  /** Whether the role may author the challenge of the node (gates the quiz-edit rules below). */
   readonly canAuthorChallenge = computed(
     () => this.kind() === 'node' && this.supportsChallengeConfig() && this.canCreateChallenge(),
   );
-
-  /** Whether this dialog offers to create a new challenge for the node. */
-  readonly canCreateNewChallenge = computed(
-    () => this.canAuthorChallenge() && this.offersNewChallenge(),
-  );
-
-  requestNewChallenge(): void {
-    if (!this.canCreateNewChallenge() || this.challengeAuthoring()) return;
-    this.createChallenge.emit(this.snapshot());
-  }
-
-  /** Leaves to the Motor to edit the chosen challenge; the form is handed over as it is. */
-  requestEditChallenge(): void {
-    if (!this.canAuthorChallenge() || this.challengeAuthoring() || !this.challengeId()) return;
-    this.editChallenge.emit({
-      result: this.snapshot(),
-      challengeTitle: this.selectedChallengeLabel(),
-      challengeType: this.createdChallengeType(),
-    });
-  }
 
   /**
    * Saving is offered from the start: a first attempt with something missing shows what, next to
