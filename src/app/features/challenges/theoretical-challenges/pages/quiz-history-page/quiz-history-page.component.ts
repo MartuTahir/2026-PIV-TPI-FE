@@ -108,19 +108,21 @@ function personName(person: CohortParticipant): string {
                 @for (line of pointLines(entry); track $index) {
                   <p class="point-change">{{ line }}</p>
                 }
-                <a
-                  genericButton
-                  variant="secondary"
-                  [routerLink]="['/challenges/theoretical/quizzes', entry.contentId, 'preview']"
-                  [queryParams]="previewQuery()"
-                >
-                  {{ 'quizHistory.viewVersion' | t }}
-                </a>
-                @if (canRestore() && entry.operation !== 'DEACTIVATE') {
-                  <generic-button variant="primary" (click)="selected.set(entry)">
-                    {{ 'quizHistory.restore' | t }}
-                  </generic-button>
-                }
+                <div class="entry-actions">
+                  <a
+                    genericButton
+                    variant="secondary"
+                    [routerLink]="['/challenges/theoretical/quizzes', entry.contentId, 'preview']"
+                    [queryParams]="previewQuery()"
+                  >
+                    {{ 'quizHistory.viewVersion' | t }}
+                  </a>
+                  @if (canRestore() && entry.operation !== 'DEACTIVATE') {
+                    <generic-button variant="primary" (click)="selected.set(entry)">
+                      {{ 'quizHistory.restore' | t }}
+                    </generic-button>
+                  }
+                </div>
               </generic-disclosure>
             </li>
           }
@@ -149,6 +151,13 @@ function personName(person: CohortParticipant): string {
       .history-page {
         display: grid;
         gap: var(--page-gap);
+      }
+
+      .entry-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-2);
+        justify-content: flex-end;
       }
     `,
   ],

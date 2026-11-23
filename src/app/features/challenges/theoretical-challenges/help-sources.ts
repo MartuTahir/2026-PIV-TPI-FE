@@ -53,10 +53,6 @@ export const THEORY_HELP_SOURCES: Readonly<Record<keyof typeof THEORY_HELP_TOPIC
     '2026-PIV-TPI-FE@c76330797:src/assets/i18n/es.json (myQuiz.mode.randomOrderOnHint, randomOrderOffHint)',
     COMPOSER_OWNER,
   ],
-  quizSplitPoints: [
-    '2026-PIV-TPI-FE@c76330797:src/assets/i18n/es.json (myQuiz.composer.splitEvenlyTitle)',
-    COMPOSER_OWNER,
-  ],
   draftImport: [
     '2026-PIV-TPI-FE@ddd1bd956:src/app/features/challenges/theoretical-challenges/data-access/question-import.ts',
     '2026-PIV-TPI-FE@ddd1bd956:src/assets/i18n/es.json (theoretical.draftReview.importHint)',

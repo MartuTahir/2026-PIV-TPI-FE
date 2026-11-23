@@ -103,7 +103,6 @@
 
 .navigation-field,
 .random-order-field,
-.split-tool,
 .save-button {
   flex: none;
 }
@@ -154,13 +153,6 @@
   white-space: nowrap;
 }
 
-/* "Repartir equitativamente" with its small "?" that says what it does. */
-.split-tool {
-  display: inline-flex;
-  gap: 0.25rem;
-  align-items: center;
-}
-
 /* The save button is the last one, in the right corner. */
 .save-button {
   margin-left: auto;
@@ -209,10 +201,6 @@
 .score-total.is-danger,
 .score-error {
   color: var(--tpi-danger);
-}
-
-.score-row .split-button {
-  margin-inline-start: auto;
 }
 
 .score-error {

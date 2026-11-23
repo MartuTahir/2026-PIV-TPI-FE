@@ -22,8 +22,8 @@ import {
   CONTENT_LINK_FAILED,
   isEditableActivity,
   NewActivity,
-  NodeRules,
   Roadmap,
+  NodeRules,
   RuleGroup,
   Section,
 } from './roadmap.models';
@@ -177,6 +177,126 @@ describe('RoadmapStore', () => {
       store.saveNodeEdit('unit', current, dto, { ruleIds: ['prerequisite'] }, done, vi.fn());
       expect(rules).not.toHaveBeenCalled();
       expect(done).toHaveBeenCalledOnce();
+    });
+
+    describe('saving a node as recovery, which clears the rules it cannot keep', () => {
+      /** What the port answers for a rule save; these tests only look at what is sent. */
+      const NO_NODE_RULES = {} as NodeRules;
+      const ownRule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'prerequisite', elementType: 'NODE' }],
+      };
+      const dependentRule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'node', elementType: 'NODE' }],
+      };
+      const base = {
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge' as const,
+        isMandatory: true,
+      };
+      const node: Activity = { ...base, id: 'node', name: 'Recuperación', rule: ownRule };
+      const dependent: Activity = { ...base, id: 'dependent', name: 'Otro', rule: dependentRule };
+      const dto: NewActivity = {
+        name: 'Recuperación',
+        type: 'practical-challenge',
+        isMandatory: true,
+        livesPolicy: 'RECOVERY',
+      };
+      const linkFailure = (): Error =>
+        Object.assign(new Error('material rejected'), { code: CONTENT_LINK_FAILED });
+
+      beforeEach(() => {
+        store.open(COURSE_SEED_ID);
+        const unitOf: Section = {
+          id: 'unit',
+          name: 'Unidad',
+          order: 1,
+          xpThreshold: 0,
+          activities: [node, dependent],
+        };
+        vi.spyOn(store, 'sections').mockReturnValue([unitOf]);
+        vi.spyOn(store, 'connections').mockReturnValue([]);
+      });
+
+      /** The rule trees sent, in order, as [node, rule]. */
+      const sentTrees = (spy: { mock: { calls: unknown[][] } }): unknown[][] =>
+        spy.mock.calls.map(([, nodeId, rule]) => [nodeId, rule]);
+
+      it('puts back every rule it changed when the node is then not saved', () => {
+        const trees = vi.spyOn(port, 'updateRuleTree').mockReturnValue(of(NO_NODE_RULES));
+        vi.spyOn(port, 'updateActivity').mockReturnValue(throwError(() => new Error('refused')));
+        const onError = vi.fn();
+
+        store.editActivity('unit', 'node', dto, vi.fn(), onError);
+
+        const sent = sentTrees(trees);
+        // First the cleanup (the node's own rule and the one that requires it), then the restore.
+        expect(sent.slice(0, 2).map(([nodeId]) => nodeId)).toEqual(['node', 'dependent']);
+        expect(sent.slice(2)).toEqual([
+          ['node', ownRule],
+          ['dependent', dependentRule],
+        ]);
+        expect(onError).toHaveBeenCalledOnce();
+      });
+
+      it('keeps the cleanup when only the material link failed: the node is saved', () => {
+        const trees = vi.spyOn(port, 'updateRuleTree').mockReturnValue(of(NO_NODE_RULES));
+        vi.spyOn(port, 'updateActivity').mockReturnValue(throwError(linkFailure));
+        const onError = vi.fn();
+
+        store.editActivity('unit', 'node', dto, vi.fn(), onError);
+
+        expect(trees).toHaveBeenCalledTimes(2);
+        expect(onError).toHaveBeenCalledOnce();
+      });
+
+      it('clears a rule that only asks for a minimum XP before saving the node as recovery', () => {
+        const onlyXp: Activity = {
+          ...base,
+          id: 'node',
+          name: 'Recuperación',
+          rule: { op: 'AND', minXp: 200, operands: [] },
+        };
+        vi.spyOn(store, 'sections').mockReturnValue([
+          { id: 'unit', name: 'Unidad', order: 1, xpThreshold: 0, activities: [onlyXp] },
+        ]);
+        const order: string[] = [];
+        const trees = vi.spyOn(port, 'updateRuleTree').mockImplementation(() => {
+          order.push('rules');
+          return of(NO_NODE_RULES);
+        });
+        vi.spyOn(port, 'updateActivity').mockImplementation(() => {
+          order.push('node');
+          return of({ ...onlyXp, livesPolicy: 'RECOVERY' });
+        });
+        const onOk = vi.fn();
+
+        store.editActivity('unit', 'node', dto, onOk, vi.fn());
+
+        // The roadmap refuses a recovery node whose rule still asks for XP: it is emptied first.
+        expect(order).toEqual(['rules', 'node']);
+        expect(trees).toHaveBeenCalledWith(COURSE_SEED_ID, 'node', { op: 'AND', operands: [] });
+        expect(onOk).toHaveBeenCalledOnce();
+      });
+
+      it('says the prerequisites were already taken out when they cannot be put back', () => {
+        let call = 0;
+        vi.spyOn(port, 'updateRuleTree').mockImplementation(() =>
+          call++ < 2 ? of(NO_NODE_RULES) : throwError(() => new Error('down')),
+        );
+        vi.spyOn(port, 'updateActivity').mockReturnValue(throwError(() => new Error('refused')));
+        const error = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+        const onError = vi.fn();
+
+        store.editActivity('unit', 'node', dto, vi.fn(), onError);
+
+        expect(error).toHaveBeenCalledWith(
+          TestBed.inject(I18nPort).t('roadmapStore.recoveryRuleNotRestored'),
+        );
+        expect(onError).toHaveBeenCalledOnce();
+      });
     });
   });
 

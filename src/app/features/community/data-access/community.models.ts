@@ -262,6 +262,13 @@ export interface CreateCommentRequest {
   contentFormat?: 'MARKDOWN';
 }
 
+/** Body of `PATCH /comments/{commentId}`: the new text of an own comment, 1 to 1000 characters. */
+export interface UpdateCommentRequest {
+  contentText: string;
+  /** Comments are written in Markdown; omitted means `MARKDOWN`. */
+  contentFormat?: 'MARKDOWN';
+}
+
 export interface ThreadAnswer {
   id: string;
   postId: string;

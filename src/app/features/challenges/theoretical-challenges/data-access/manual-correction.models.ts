@@ -85,7 +85,27 @@ export interface CorrectionSuggestion {
    * `APPLIED`. `suggestedPoints` is already what is left after them, never below 0.
    */
   readonly penaltyScores?: readonly PenaltyScore[] | null;
+  /**
+   * Why the AI could not grade the answer. Sent with `status: UNAVAILABLE` and with the fallback by
+   * key terms (`SUGGESTED` + `aiOutcome: UNAVAILABLE`); `null` otherwise, and absent from a service
+   * that does not send it yet. A value this front does not know reads as `TECHNICAL`.
+   */
+  readonly unavailableReason?: AiUnavailableReason | (string & {}) | null;
 }
+
+/**
+ * Why the AI could not grade an answer, as Teóricos tells it. It is never the model's own
+ * reason: only what the professor can understand or act on.
+ */
+export type AiUnavailableReason =
+  | 'BLANK_ANSWER'
+  | 'AI_DISABLED'
+  | 'FUNCTION_OFF'
+  | 'TEACHER_KEY_REQUIRED'
+  | 'TEACHER_KEY_SUSPENDED'
+  | 'TEACHER_KEY_NO_BALANCE'
+  | 'USAGE_CAP'
+  | 'TECHNICAL';
 
 /**
  * How the AI checked one penalty of the question. Only for the professor: it never reaches the
@@ -105,8 +125,12 @@ export interface PenaltyScore {
   readonly justification: string;
 }
 
-/** Where the last new AI analysis the professor asked for stands. */
-export type ReanalysisStatus = 'REQUESTED' | 'COMPLETED' | 'FAILED';
+/**
+ * Where the last new AI analysis the professor asked for stands. `NOT_APPLIED`: Tema 07 did not
+ * apply the AI to it (a course without AI, the AI path off, a suspect answer); not a failure, and
+ * it gives its place in the limit back.
+ */
+export type ReanalysisStatus = 'REQUESTED' | 'COMPLETED' | 'FAILED' | 'NOT_APPLIED';
 
 /** Why a new AI analysis cannot be asked for now; only `LIMIT_REACHED` is shown as text. */
 export type ReanalysisUnavailableReason =

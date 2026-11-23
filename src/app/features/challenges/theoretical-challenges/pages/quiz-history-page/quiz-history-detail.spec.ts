@@ -94,6 +94,27 @@ describe('entryDetail', () => {
     );
   });
 
+  it('names the edited question when the backend says which one', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    expect(
+      say(
+        entry('EDIT_QUESTION_TEXT', {
+          editedQuestions: [{ order: 1, statement: 'Hola estoy probando' }],
+        }),
+      ),
+    ).toBe('Se editó la pregunta 1: «Hola estoy probando».');
+    expect(
+      say(
+        entry('EDIT_QUESTION_TEXT', {
+          editedQuestions: [
+            { order: 1, statement: 'Uno' },
+            { order: 3, statement: 'Tres' },
+          ],
+        }),
+      ),
+    ).toBe('Se editó el texto de 2 preguntas. Pregunta 1: «Uno»; Pregunta 3: «Tres».');
+  });
+
   it('counts the questions whose text was edited', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
 

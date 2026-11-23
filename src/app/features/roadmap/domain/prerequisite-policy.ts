@@ -16,6 +16,9 @@ export interface PrerequisiteRef {
  * - `self`: the candidate is the owner;
  * - `optional`: the candidate node is not mandatory (mandatory content stays eligible, DEC-023);
  * - `boundary`: the candidate node is a START/END boundary (or untyped), which the system wires;
+ * - `recovery`: the candidate node is a life-recovery node, which never blocks anything;
+ * - `recoveryOwner`: the owner is a life-recovery node, which never requires anything: it opens as
+ *   soon as the student runs out of lives;
  * - `containment`: a section would require something it holds (a zone or a node inside it, at any
  *   depth), or something it holds would require that section;
  * - `cycle`: the candidate already depends on the owner, directly or transitively, including
@@ -23,7 +26,23 @@ export interface PrerequisiteRef {
  *   or node cannot require something that waits for the unit around it (a deadlock).
  */
 export type PrerequisiteRejection =
-  'missing' | 'self' | 'optional' | 'boundary' | 'recovery' | 'containment' | 'cycle';
+  | 'missing'
+  | 'self'
+  | 'optional'
+  | 'boundary'
+  | 'recovery'
+  | 'recoveryOwner'
+  | 'containment'
+  | 'cycle';
+
+/**
+ * Whether a node may carry prerequisites of its own, the same rule the backend applies to the
+ * owner of a rule: a life-recovery node opens as soon as the student runs out of lives, so nothing
+ * may hold it back.
+ */
+export function canHavePrerequisites(activity: Pick<Activity, 'livesPolicy'>): boolean {
+  return activity.livesPolicy !== 'RECOVERY';
+}
 
 /**
  * Whether a node can block another one, the same rule the backend applies to a rule leaf: it must
@@ -245,6 +264,9 @@ export function prerequisitePolicy(
     // Without both refs there is nothing to inspect, so `missing` is the only reason given.
     if (!exists(owner) || !exists(candidate)) return { allowed: false, reasons: ['missing'] };
     if (key(owner) === key(candidate)) reasons.push('self');
+    // A life-recovery node opens as soon as the student runs out of lives: it requires nothing.
+    if (owner.kind === 'node' && !canHavePrerequisites(nodes.get(owner.id)!.activity))
+      reasons.push('recoveryOwner');
     if (candidate.kind === 'node') {
       const node = nodes.get(candidate.id)!.activity;
       if (!node.isMandatory) reasons.push('optional');

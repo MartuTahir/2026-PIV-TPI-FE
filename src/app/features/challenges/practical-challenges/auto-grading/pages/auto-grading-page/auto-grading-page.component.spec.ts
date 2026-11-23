@@ -602,9 +602,9 @@ describe('AutoGradingPageComponent', () => {
       fixture.componentRef.setInput('challengeId', 'c-1');
       fixture.detectChanges();
 
-      expect(host().querySelector('[data-testid="budget-scope"]')?.textContent).toContain(
-        'assistantUsageBudget.scope',
-      );
+      const scope = host().querySelector('[data-testid="budget-scope"]');
+      expect(scope?.tagName.toLowerCase()).toBe('app-help-hint');
+      expect(scope?.closest('.auto-grading-card-head')).not.toBeNull();
       expect(card()?.getAttribute('aria-labelledby')).toBe(
         host().querySelector('[data-testid="budget-card"] generic-title')?.getAttribute('id'),
       );

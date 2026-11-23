@@ -254,7 +254,7 @@ describe('ChestStepPrizesComponent (#14154)', () => {
     });
 
     it('picks the cards with ← and the list with → on the view toggle, with one Tab stop', () => {
-      localStorage.removeItem('tpi.view.marketplace.chestPrizes');
+      localStorage.removeItem('tpi.view.marketplace');
       render([pickerOffer(1)]);
       const options = (): HTMLButtonElement[] =>
         Array.from(host().querySelectorAll<HTMLButtonElement>('generic-view-toggle button'));
@@ -272,12 +272,12 @@ describe('ChestStepPrizesComponent (#14154)', () => {
       fixture.detectChanges();
       expect(component.viewMode()).toBe('cards');
       expect(document.activeElement).toBe(options()[0]);
-      localStorage.removeItem('tpi.view.marketplace.chestPrizes');
+      localStorage.removeItem('tpi.view.marketplace');
     });
   });
 
   describe('cards or list (US-14145 #14228)', () => {
-    const storageKey = 'tpi.view.marketplace.chestPrizes';
+    const storageKey = 'tpi.view.marketplace';
     const toggle = (index: 0 | 1): void => {
       host().querySelectorAll<HTMLButtonElement>('generic-view-toggle button')[index].click();
       fixture.detectChanges();
@@ -412,16 +412,6 @@ describe('ChestStepPrizesComponent (#14154)', () => {
 
     expect(host().querySelector('[data-step-error]')?.textContent).toContain(
       'Elegí al menos un premio para el cofre.',
-    );
-  });
-
-  it('names the saved prizes that have to be replaced', () => {
-    fixture.componentRef.setInput('blockedPrizeNames', ['XP de fin de semana']);
-    fixture.componentRef.setInput('touched', true);
-    render([pickerOffer(1)], form({ prizes: [prize(1, 1)] }));
-
-    expect(text()).toContain(
-      'Quitá XP de fin de semana: los boosts por tiempo no pueden ser premio.',
     );
   });
 

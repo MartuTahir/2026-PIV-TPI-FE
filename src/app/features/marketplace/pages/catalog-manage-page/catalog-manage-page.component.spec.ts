@@ -740,7 +740,7 @@ describe('CatalogManagePageComponent', () => {
   });
 
   describe('view', () => {
-    const VIEW_KEY = 'tpi.view.marketplace.store';
+    const VIEW_KEY = 'tpi.view.marketplace';
 
     beforeEach(() => localStorage.removeItem(VIEW_KEY));
     afterEach(() => localStorage.removeItem(VIEW_KEY));

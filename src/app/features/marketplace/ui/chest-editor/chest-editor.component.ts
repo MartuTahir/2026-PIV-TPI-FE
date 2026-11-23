@@ -274,13 +274,6 @@ export class ChestEditorComponent {
     chestRaritiesView(this.value(), this.prizeItems(), this.prizeValues()),
   );
 
-  /** Names of the prizes that cannot stay in the chest, for the step error. */
-  readonly blockedPrizeNames = computed<readonly string[]>(() =>
-    this.prizeItems()
-      .filter(item => item.blockedReason != null)
-      .map(item => item.name),
-  );
-
   /** Offers that are sold out today, which tpi-market warns about when it copies them. */
   private readonly soldOutOfferIds = computed<ReadonlySet<number>>(
     () =>
@@ -561,7 +554,7 @@ export class ChestEditorComponent {
     }
     if (index === PRIZES_STEP && !this.frozen()) {
       this.prizesStepTouched.set(true);
-      return !validateChestPrizesStep(this.value(), this.blockedPrizeNames()).prizes;
+      return !validateChestPrizesStep(this.value()).prizes;
     }
     if (index === RARITIES_STEP && !this.frozen()) {
       this.raritiesStepTouched.set(true);

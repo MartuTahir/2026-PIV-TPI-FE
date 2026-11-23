@@ -145,10 +145,17 @@
               (valueChange)="onScoringChange($event)"
               (focusout)="markTouched('scoring')"
             />
-            <app-help-hint class="field-help-slot" [topic]="help.scoring" />
+            <app-help-hint
+              class="field-help-slot"
+              appHelpHintBesideTitle="label"
+              [topic]="help.scoring"
+            />
           </div>
           <fieldset class="field-visibility">
-            <legend>{{ 'autoGrading.cardUi.groupVisibility' | t }}</legend>
+            <legend>
+              {{ 'autoGrading.cardUi.groupVisibility' | t }}
+              <app-help-hint class="field-visibility-help" [topic]="help.visibility" />
+            </legend>
             <app-visibility-selector
               [cardUid]="card().uid"
               [value]="card().visibility"
