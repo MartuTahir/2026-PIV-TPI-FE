@@ -72,7 +72,7 @@
 }
 
 /* The kit pager is an inline-size container, so its intrinsic width is zero: give it the full
-   row (like my-attempts-page) and it centres its own buttons. A flex wrapper stacks them. */
+   row and it centres its own buttons. A flex wrapper stacks them. */
 .pagination {
   display: block;
   width: 100%;

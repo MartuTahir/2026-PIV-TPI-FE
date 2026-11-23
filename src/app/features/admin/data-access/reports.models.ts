@@ -118,6 +118,8 @@ export interface ReportRunRequest {
    */
   order?: ReportDimensionFilter;
   include?: ReportDimensionFilter[];
+  /** A row stays when it meets at least one of these: a free text search over several dimensions. */
+  includeAny?: ReportDimensionFilter[];
   exclude?: ReportDimensionFilter[];
   ranges?: ReportRange[];
 }

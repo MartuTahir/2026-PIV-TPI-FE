@@ -8,6 +8,7 @@ import { idempotencyKey, IDEMPOTENCY_KEY_MAX_LENGTH } from './course-import.api.
 import {
   buildCourseImportRequest,
   buildExpectedSteps,
+  documentCounts,
   documentOfPayload,
   mapChallengeToMotor,
   mapDocumentToForm,
@@ -20,6 +21,7 @@ import {
 import {
   COURSE_IMPORT_FORMAT,
   type CourseImportDocument,
+  type ImportPracticalChallenge,
   type ImportTheoryQuestion,
 } from './course-import.schema';
 
@@ -53,6 +55,8 @@ const DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       sections: [
         {
           ref: 'u1s1',
@@ -295,6 +299,33 @@ describe('buildCourseImportRequest', () => {
       { ref: 'm1', type: 'LINK', title: 'Guia', url: 'https://angular.dev' },
       { ref: 'g1', type: 'GITHUB_REPO', title: 'Repo', url: 'https://github.com/a/b' },
     ]);
+  });
+
+  it("leaves the unit's own materials and pending files out of the payload", () => {
+    const withUnitContent = {
+      ...DOC,
+      units: [
+        {
+          ...DOC.units[0],
+          materials: [
+            { ref: 'mu1', type: 'LINK' as const, title: 'Programa', url: 'https://angular.dev' },
+          ],
+          pendingFiles: [{ name: 'programa.pdf' }],
+        },
+        ...DOC.units.slice(1),
+      ],
+    } as CourseImportDocument;
+
+    const request = buildCourseImportRequest(withUnitContent, {
+      importId: IMPORT_ID,
+      subject: { id: 'base-prog' },
+      cohort: form,
+    });
+    const unit = request.payload.units[0];
+
+    expect(unit).not.toHaveProperty('materials');
+    expect(unit).not.toHaveProperty('pendingFiles');
+    expect(unit.sections[0].materials.map(material => material.ref)).toEqual(['m1', 'g1']);
   });
 
   it('sends nothing that is not part of the payload: no plan, no expected steps', () => {
@@ -652,5 +683,136 @@ describe('idempotencyKey', () => {
 
   it('refuses a key with characters outside printable ASCII', () => {
     expect(() => idempotencyKey(IMPORT_ID, 'ñandú')).toThrow(RangeError);
+  });
+});
+
+describe('practical template in the payload', () => {
+  const template = {
+    starterFiles: [
+      {
+        path: 'src/main/java/ar/edu/utn/Sumar.java',
+        content: 'package ar.edu.utn;\n\npublic class Sumar {\n    // TODO\n}\n',
+      },
+    ],
+    visibleTests: [],
+    hiddenTests: [
+      {
+        path: 'tests/src/test/java/ar/edu/utn/hidden/SumarHiddenTest.java',
+        content:
+          'package ar.edu.utn.hidden;\n\nclass SumarHiddenTest {\n    @Test\n    void suma() {}\n}\n',
+      },
+    ],
+  };
+  const practical: ImportPracticalChallenge = {
+    ref: 'p1',
+    type: 'PRACTICAL',
+    title: 'Sumar',
+    difficulty: 'BASIC',
+    retries: 0,
+    approvalThreshold: 50,
+    statement: 'Enunciado.',
+    language: 'JAVA',
+    technologies: ['java'],
+    template,
+  };
+  const docWith = (challenge: ImportPracticalChallenge): CourseImportDocument => ({
+    ...DOC,
+    units: [
+      {
+        ref: 'u1',
+        name: 'Unidad uno',
+        isVisible: true,
+        materials: [],
+        pendingFiles: [],
+        sections: [],
+        challenges: [challenge],
+      },
+    ],
+  });
+  const formRequest = {
+    courseBaseId: 'base-prog',
+    startDate: '2027-03-01',
+    endDate: '2027-07-15',
+    professorIds: ['prof-1'],
+    organization: 'org-tpi',
+    settings: { modality: 'VIRTUAL', displayName: 'Cohorte revisada', tags: [], professors: [] },
+    aiEnabled: false,
+  } as CreateCourseCohortRequest;
+
+  it('sends the template of a practical challenge with the payload, in the document keys', () => {
+    const request = buildCourseImportRequest(docWith(practical), {
+      importId: IMPORT_ID,
+      subject: { id: 'base-prog' },
+      cohort: formRequest,
+    });
+    const sent = request.payload.units[0].challenges[0] as ImportPracticalChallenge;
+    expect(sent.template).toEqual(template);
+  });
+
+  it('sends no template for a practical challenge that has none', () => {
+    const request = buildCourseImportRequest(docWith({ ...practical, template: undefined }), {
+      importId: IMPORT_ID,
+      subject: { id: 'base-prog' },
+      cohort: formRequest,
+    });
+    expect(request.payload.units[0].challenges[0]).not.toHaveProperty('template');
+  });
+
+  it('keeps the body of the practical provisioning free of the template', () => {
+    const body = mapPracticalRequest(practical, {
+      challengeId: 'motor-1',
+      courseId: 'course-1',
+      courseCohortId: 'cohort-1',
+    });
+    expect(body).not.toHaveProperty('template');
+  });
+});
+
+describe('documentCounts', () => {
+  it('counts units, sections and challenges by type, for the summary of an agent import', () => {
+    const unit = (
+      ref: string,
+      challenges: CourseImportDocument['units'][number]['challenges'],
+    ): CourseImportDocument['units'][number] => ({
+      ref,
+      name: `Unidad ${ref}`,
+      isVisible: true,
+      challenges,
+      materials: [],
+      pendingFiles: [],
+      sections: [
+        {
+          ref: `${ref}-s1`,
+          name: 'Sección 1',
+          isVisible: true,
+          materials: [],
+          quizzes: [],
+          pendingFiles: [],
+        },
+        {
+          ref: `${ref}-s2`,
+          name: 'Sección 2',
+          isVisible: true,
+          materials: [],
+          quizzes: [],
+          pendingFiles: [],
+        },
+      ],
+    });
+    const theory = DOC.units[0].challenges.find(challenge => challenge.type === 'THEORETICAL');
+    const practical = DOC.units[0].challenges.find(challenge => challenge.type === 'PRACTICAL');
+    if (!theory || !practical) throw new Error('the fixture has both challenge types');
+
+    const counts = documentCounts({
+      ...DOC,
+      units: [unit('u1', [theory, practical]), unit('u2', [])],
+    });
+
+    expect(counts).toEqual({
+      units: 2,
+      sections: 4,
+      theoreticalChallenges: 1,
+      practicalChallenges: 1,
+    });
   });
 });

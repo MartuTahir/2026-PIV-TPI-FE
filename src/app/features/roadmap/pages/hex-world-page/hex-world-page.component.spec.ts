@@ -266,6 +266,56 @@ describe('PlayComponent', () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
+  it('shows what a locked tower is missing, without its name', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    Object.defineProperty(comp, 'unitEntries', {
+      value: () => [
+        {
+          id: tower.moduleId,
+          type: 'theoretical-challenge',
+          status: 'locked',
+          isMandatory: true,
+          blockReason: 'prerequisite_pending',
+          missing: { op: 'AND', missingElements: [], missingGroups: [], missingXp: 50 },
+        },
+      ],
+    });
+
+    comp.nearTower.set(tower);
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('.hud-panel-center');
+
+    expect(panel?.textContent).toContain('Desafío bloqueado');
+    expect(panel?.textContent).toContain('50');
+    expect(panel?.textContent).not.toContain(tower.title);
+  });
+
+  it('does not name a locked tower that has no challenge to open', async () => {
+    const fixture = await mountWorldForFeedback();
+    const comp = fixture.componentInstance;
+    const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+    Object.defineProperty(comp, 'unitEntries', {
+      value: () => [
+        {
+          id: tower.moduleId,
+          type: 'theoretical-challenge',
+          status: 'locked',
+          isMandatory: true,
+          blockReason: 'prerequisite_pending',
+        },
+      ],
+    });
+
+    comp.challenge.set(tower);
+    fixture.detectChanges();
+    const panel = (fixture.nativeElement as HTMLElement).querySelector('.hud-panel-center');
+
+    expect(panel?.textContent).toContain('Desafío bloqueado');
+    expect(panel?.textContent).not.toContain(tower.title);
+  });
+
   it('opens an exam with the modality the Motor reports, never a guessed one', async () => {
     const fixture = await mountWorldForFeedback();
     const comp = fixture.componentInstance;
@@ -3467,7 +3517,7 @@ describe('PlayComponent', () => {
       openMarket!.click();
       await settle();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID], {
+      expect(navigate).toHaveBeenCalledWith(['/courses', COURSE_SEED_ID, 'market'], {
         queryParams: { returnTo: router.url },
       });
     });
@@ -3481,7 +3531,7 @@ describe('PlayComponent', () => {
 
       fixture.componentInstance.goToMarket();
 
-      expect(navigate).toHaveBeenCalledWith(['/o/tup/marketplace', 'course', COURSE_SEED_ID], {
+      expect(navigate).toHaveBeenCalledWith(['/o/tup/courses', COURSE_SEED_ID, 'market'], {
         queryParams: { returnTo: world },
       });
     });
@@ -4627,8 +4677,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       comp.openReview();
 
+      // The roadmap already played the item recap: the review does not play it again.
       expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
         queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
+        state: { itemRecapSeen: true },
       });
       fixture.destroy();
     });

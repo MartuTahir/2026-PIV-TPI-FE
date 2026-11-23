@@ -351,21 +351,35 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       expect(walkway.openIndex()).toBe(1);
     });
 
-    it('waits at the door, not stuck, when nothing is left to go back to: E asks again', () => {
+    it('walks back to the last question after "Seguir jugando" when nothing is left, and opens its dialog by itself', () => {
       render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
+      reachTheDoor();
+      const station = (
+        walkway as unknown as { questionStandX(index: number, side: -1 | 1): number }
+      ).questionStandX(2, -1);
+
+      walkway.cancelExit();
+      runUntil(() => walkway.openIndex() !== null);
+
+      // The student presses nothing: the player arrived and the dialog is already open.
+      expect(walkway.playerX()).toBe(station);
+      expect(walkway.openIndex()).toBe(2);
+      // It walked back from the door, towards the start, but talks looking at the character.
+      expect(walkway.facingLeft()).toBe(false);
+      expect(walkway.confirmingExit()).toBe(false);
+      expect(walkway.standingAtLast()).toBe(false);
+      expect(walkway.waitingAtDoor()).toBe(false);
+    });
+
+    it('with a single question, "Seguir jugando" takes the player back to it and opens the dialog', () => {
+      render('FREE', { 1: { value: true } }, questions.slice(0, 1));
       reachTheDoor();
 
       walkway.cancelExit();
+      runUntil(() => walkway.openIndex() !== null);
 
+      expect(walkway.openIndex()).toBe(0);
       expect(walkway.confirmingExit()).toBe(false);
-      expect(walkway.openIndex()).toBeNull();
-      expect(walkway.waitingAtDoor()).toBe(true);
-      expect(walkway.promptLabel()).not.toBeNull();
-
-      walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
-
-      expect(walkway.confirmingExit()).toBe(true);
-      expect(walkway.waitingAtDoor()).toBe(false);
     });
 
     it('goes through the door, then the result may show once the scene is closed', () => {

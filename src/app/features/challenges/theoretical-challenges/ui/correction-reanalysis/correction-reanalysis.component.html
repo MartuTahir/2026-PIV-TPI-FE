@@ -27,6 +27,12 @@
         <p>{{ 'manualCorrection.reanalysis.failed' | t }}</p>
       </generic-callout>
     }
+    @case ('NOT_APPLIED') {
+      <!-- Not a failure: the AI was not applied to this answer and the analysis did not count. -->
+      <generic-callout tone="info" density="compact">
+        <p>{{ 'manualCorrection.reanalysis.notApplied' | t }}</p>
+      </generic-callout>
+    }
     @case ('COMPLETED') {
       <p class="reanalysis-note">
         {{

@@ -466,6 +466,13 @@ export class ArcadeWalkwayComponent {
   /** Whether the answers are frozen (submitted or past the deadline). */
   readonly disabled = input(false);
 
+  /**
+   * HU102: the page locked the attempt for its closing screen (the time is up with SUBMIT or CLOSE):
+   * the door never hands the attempt in from here. Unlike `disabled`, it is not set by a delivery the
+   * backend still takes after the deadline (MARK_LATE).
+   */
+  readonly deliveryClosed = input(false);
+
   /** Whether the attempt was already submitted, to show the door open. */
   readonly submitted = input(false);
 
@@ -739,6 +746,9 @@ export class ArcadeWalkwayComponent {
   /** The student pressed "Ver resultado" on the sign of a delivery that arrived. */
   readonly seeResult = output<void>();
 
+  /** The student pressed "Ver resumen" on the final sign: the page shows the summary below. */
+  readonly summary = output<void>();
+
   /** The step the delivery sign shows: the question at the door, then the page's delivery. */
   readonly deliveryPhase = computed<DeliveryPhase | null>(() => {
     if (this.rescueActive() || (this.art().key === 'LAVA' && this.tourDone())) return null;
@@ -885,6 +895,12 @@ export class ArcadeWalkwayComponent {
    */
   readonly waitingAtDoor = signal(false);
 
+  /**
+   * After "Seguir jugando" with nothing left to answer, the player stands at the station of the last
+   * question and waits there, with no dialog: E, Enter or Space walk to the door and ask again.
+   */
+  readonly standingAtLast = signal(false);
+
   /** The camera position during the tour back, in px; null when there is no tour. */
   readonly tourX = signal<number | null>(null);
 
@@ -1017,7 +1033,9 @@ export class ArcadeWalkwayComponent {
   readonly talkDistance = computed(() =>
     Math.max(
       TALK_RANGE * 0.75,
-      ((this.playerSize() + this.art().spriteSize) * this.viewportHeight()) / 200 + 12,
+      // The sprites are much narrower than tall, so half of both heights left a wide gap: this
+      // keeps them side by side, close, and still far from overlapping.
+      ((this.playerSize() + this.art().spriteSize) * this.viewportHeight()) / 260 + 12,
     ),
   );
 
@@ -1556,7 +1574,12 @@ export class ArcadeWalkwayComponent {
    */
   readonly promptLabel = computed(() => {
     this.i18n.lang();
-    if (this.autopilot() && this.waitingAtDoor() && !this.submitted() && !this.disabled()) {
+    if (
+      this.autopilot() &&
+      (this.waitingAtDoor() || this.standingAtLast()) &&
+      !this.submitted() &&
+      !this.disabled()
+    ) {
       return this.i18n.t('arcadeWalkway.prompt.submit');
     }
     if (this.autopilot() || this.submitted()) {
@@ -2242,10 +2265,16 @@ export class ArcadeWalkwayComponent {
       return;
     }
     if (this.autopilot()) {
-      // The player walks by itself: the arrows do nothing. Waiting at the door, E asks again.
-      if (TALK_KEYS.has(event.key) && this.waitingAtDoor() && !this.disabled()) {
-        event.preventDefault();
-        this.askToExit();
+      // The player walks by itself: the arrows do nothing. Waiting at the door, E asks again; standing
+      // at the last question after "Seguir jugando", E walks to the door and asks from there.
+      if (TALK_KEYS.has(event.key) && !this.disabled()) {
+        if (this.waitingAtDoor()) {
+          event.preventDefault();
+          this.askToExit();
+        } else if (this.standingAtLast()) {
+          event.preventDefault();
+          this.resumeAutopilot(this.questions().length - 1);
+        }
       }
       return;
     }
@@ -2829,7 +2858,9 @@ export class ArcadeWalkwayComponent {
 
   /** The door asks whether to submit; the player stops. */
   askToExit(): void {
+    if (this.deliveryClosed()) return;
     this.waitingAtDoor.set(false);
+    this.standingAtLast.set(false);
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();
@@ -2954,6 +2985,10 @@ export class ArcadeWalkwayComponent {
    * fades into it, and the result waits for that, so the scene closes before the grade shows.
    */
   confirmExit(): void {
+    if (this.deliveryClosed()) {
+      this.confirmingExit.set(false);
+      return;
+    }
     if (
       this.hasSpecialFinale() &&
       (this.rescuePending() || this.rescueActive() || this.submitted())
@@ -3034,8 +3069,19 @@ export class ArcadeWalkwayComponent {
       if (unanswered !== -1) {
         this.goToQuestion(unanswered);
       } else {
-        // Nothing to go back to: the player waits at the door, and the student can ask again.
-        this.waitingAtDoor.set(true);
+        // Everything is answered: the player still goes back to the last question it can reach and
+        // opens its dialog by itself, so "Seguir jugando" never leaves the student pressing E. Closing
+        // the dialog sends the player on to the door again, as after any other question.
+        let reachable = this.questions().length - 1;
+        while (reachable >= 0 && this.isLocked(reachable)) {
+          reachable--;
+        }
+        if (reachable !== -1) {
+          this.goToQuestion(reachable);
+        } else {
+          // No question can be gone back to (they are all fixed): wait at the door.
+          this.waitingAtDoor.set(true);
+        }
       }
     }
   }
@@ -3766,7 +3812,11 @@ export class ArcadeWalkwayComponent {
     }
     this.autoWalkTo(
       this.questionStandX(index, -1),
-      () => this.openDialog(index),
+      () => {
+        // The walk may have come from the door, facing the start: it talks looking at the character.
+        this.facingLeft.set(this.playerX() > this.npcX(index));
+        this.openDialog(index);
+      },
       undefined,
       () => this.questionStandX(index, -1),
     );
@@ -3782,6 +3832,7 @@ export class ArcadeWalkwayComponent {
    */
   private autoWalkTo(x: number, arrive: () => void, seconds?: number, target?: () => number): void {
     this.stopAutoWalk();
+    this.standingAtLast.set(false);
     const limit = seconds ?? AUTO_LEG_SECONDS;
     const distance = Math.abs(x - this.playerX());
     if (
@@ -4037,6 +4088,7 @@ export class ArcadeWalkwayComponent {
   }
 
   private openDialog(index: number): void {
+    this.standingAtLast.set(false);
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();

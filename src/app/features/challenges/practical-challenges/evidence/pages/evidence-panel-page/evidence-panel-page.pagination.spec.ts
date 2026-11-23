@@ -22,6 +22,7 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
   let fixture: ComponentFixture<EvidencePanelPageComponent>;
   let component: EvidencePanelPageComponent;
   let stubbedScrollTo = false;
+  let stubbedScrollIntoView = false;
 
   const summary = (attemptId = 'attempt-1'): object => ({
     attemptId,
@@ -60,6 +61,7 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
     payloadErased: false,
     flagCodes: [],
   });
+  const snapshotCount = (): number => component.snapshotItems().length;
   const ids = (): string[] => component.items().map(row => row.eventId);
   const settle = async (): Promise<void> => {
     await new Promise(resolve => setTimeout(resolve));
@@ -99,12 +101,18 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
     http.expectOne(req => req.url.endsWith('/evidence/summary')).flush(summary());
     await settle();
   };
-  const focusHeading = (): HTMLElement => {
-    const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      '#evidence-timeline-title',
-    )!;
-    title.scrollIntoView = vi.fn();
-    return title;
+  /** The heading of the legacy chronology, which only exists while a chart selection is active. */
+  const heading = (): HTMLElement | null =>
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#evidence-timeline-title');
+  /** jsdom has no `scrollIntoView`: the legacy heading calls it when it takes the focus. */
+  const focusHeading = (): void => {
+    if ('scrollIntoView' in Element.prototype) return;
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      value: vi.fn(),
+      configurable: true,
+      writable: true,
+    });
+    stubbedScrollIntoView = true;
   };
 
   beforeEach(() => {
@@ -138,6 +146,8 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
       http.verify();
     } finally {
       if (stubbedScrollTo) Reflect.deleteProperty(Element.prototype, 'scrollTo');
+      if (stubbedScrollIntoView) Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+      stubbedScrollIntoView = false;
       TestBed.resetTestingModule();
     }
   });
@@ -246,31 +256,25 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
     expect(ids()).toEqual(['new']);
   });
 
-  it('renders additional cached rows without HTTP and reveals flag targets beyond the slice', async () => {
+  it('renders additional cached rows without HTTP and reveals event targets beyond the slice', async () => {
     await open();
     await flushPage(Array.from({ length: 120 }, (_, index) => item(`e-${index}`)));
     expect(ids().length).toBe(100);
+    // The explorer holds the whole snapshot, not the slice of the legacy list.
+    expect(snapshotCount()).toBe(120);
     component.loadNextPage();
     await settle();
     expect(ids().length).toBe(120);
     component.onFiltersChanged({ type: 'HEARTBEAT', groups: ['connection'], confidence: null });
     await settle();
     expect(ids()).toEqual([]);
-    component.onFlagClicked({
-      code: 'CLOCK_SKEW',
-      severity: 'REVIEW',
-      evidenceEventIds: ['e-119'],
-      detail: {},
-    });
+    // A selection of the legacy chronology reaches an event wherever it lies.
+    component.onChartSelection({ type: null, eventId: 'e-119' });
     await settle();
-    expect(ids()).toContain('e-119');
+    expect(ids()).toEqual(['e-119']);
     expect(component.highlightEventId()).toBe('e-119');
-    component.onFlagClicked({
-      code: 'CLOCK_SKEW',
-      severity: 'REVIEW',
-      evidenceEventIds: ['e-119'],
-      detail: {},
-    });
+    component.clearChartSelection();
+    await settle();
     expect(component.highlightEventId()).toBeNull();
     http.expectNone(req => req.url.includes('/evidence/'));
   });
@@ -278,7 +282,7 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
   it('keeps exact chart provenance server-side, then returns to cached group filtering', async () => {
     await open();
     await flushPage([item('cached')]);
-    const title = focusHeading();
+    focusHeading();
     const selection = {
       type: 'FILE_CHANGED',
       stream: 'CLIENT',
@@ -297,7 +301,7 @@ describe('EvidencePanelPageComponent metadata hydration', () => {
     expect(component.selectionLabel()).toBe(
       'Filtros del gráfico: Cambio de archivo capturado · Informado por el agente de captura',
     );
-    expect(document.activeElement).toBe(title);
+    expect(document.activeElement).toBe(heading());
     request.flush({ items: [item('exact')], nextCursor: 'selected-cursor' });
     await settle();
     component.loadNextPage();

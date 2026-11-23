@@ -1420,28 +1420,57 @@ describe('TechnologySelectionStore', () => {
       expect(store.chosenStackId()).toBe('spring-boot');
     });
 
-    it('drops the database of the previous stack when switching to one without it', async () => {
+    it('unticks the database when a stack without it is chosen, straight from the one with it', async () => {
       await readStacks();
       store.chooseStack('spring-boot-jpa-h2');
       await settlePick();
       expect(store.selection()).toEqual(['java', 'h2']);
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
 
-      // With the database in the pick, the stack that carries none is not offered: the author
-      // removes the database first instead of losing that choice when switching stacks.
-      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
+    });
+
+    it('moves to the stack without the database when the database row is unticked', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
 
       store.toggle('h2', false);
       await settlePick();
-      expect(store.chosenStackId()).toBeNull();
-      expect(store.stackBlocks()['spring-boot']).toBeNull();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
     });
 
-    it('blocks the database row while the chosen stack brings none', async () => {
+    it('moves to the stack with the database when the database row is ticked', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot');
+      await settlePick();
+      expect(store.technologyBlocks()['h2']).toBeNull();
+
+      store.toggle('h2', true);
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot-jpa-h2');
+      expect(store.selection()).toEqual(['java', 'h2']);
+    });
+
+    it('keeps the database row off for refactoring, which refuses Spring Boot with JPA/H2', async () => {
+      store.challengeType.set('REFACTORING');
       await readStacks();
       store.chooseStack('spring-boot');
       await settlePick();
 
-      expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+      expect(store.technologyBlocks()['h2']).toBe('CHALLENGE_TYPE_UNSUPPORTED');
+      store.toggle('h2', true);
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
     });
 
     it('blocks a technology that stands alone once another one is picked', async () => {
@@ -1474,14 +1503,18 @@ describe('TechnologySelectionStore', () => {
       await settlePick();
     });
 
-    it('blocks a stack without a database when the project already picked one', async () => {
+    it('offers both Spring stacks once the database is ticked without a stack', async () => {
       await readStacks();
       store.toggle('java', true);
       store.toggle('h2', true);
       await settlePick();
 
-      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
       expect(store.stackBlocks()['spring-boot-jpa-h2']).toBeNull();
+
+      store.chooseStack('spring-boot');
+      await settlePick();
+      expect(store.selection()).toEqual(['java']);
     });
 
     describe('the database a stack carries', () => {
@@ -1522,11 +1555,11 @@ describe('TechnologySelectionStore', () => {
         expect(composition.stackId).toBe('spring-boot-jpa-h2');
       });
 
-      it('keeps blocking the database row of a stack that carries none', async () => {
+      it('lets the database row of a stack that carries none switch it to its twin', async () => {
         await pickWithStack('spring-boot');
         http.match(URL);
 
-        expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+        expect(store.technologyBlocks()['h2']).toBeNull();
       });
 
       it('keeps sending the database when no stack carries it', async () => {

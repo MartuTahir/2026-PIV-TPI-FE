@@ -112,6 +112,17 @@ export function entryTitle(entry: ChallengeHistoryEntry, i18n: I18nPort): string
   }
 }
 
+/** The questions a text edit named (position and statement), or none when the backend did not say. */
+function editedQuestions(value: unknown): { order: number; statement: string }[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    const { order, statement } = (entry ?? {}) as Record<string, unknown>;
+    return typeof order === 'number' && typeof statement === 'string' && statement.trim() !== ''
+      ? [{ order, statement: statement.trim() }]
+      : [];
+  });
+}
+
 /**
  * What a history entry says it changed, in the professor's words. A snapshot keeps the questions of
  * each version under new ids (every save copies them), so a question cannot be followed from one
@@ -144,6 +155,16 @@ export function entryDetail(
             operation: i18n.t(`quizHistory.operations.${restored.operation}`),
           });
     case 'EDIT_QUESTION_TEXT': {
+      const named = editedQuestions(entry.detail['editedQuestions']);
+      if (named.length === 1) {
+        return i18n.t('quizHistory.textDetailNamed', named[0]);
+      }
+      if (named.length > 1) {
+        return i18n.t('quizHistory.textDetailNamedMany', {
+          count: named.length,
+          list: named.map(question => i18n.t('quizHistory.editedQuestion', question)).join('; '),
+        });
+      }
       const edited = entry.detail['editedItemIds'];
       const count = Array.isArray(edited) ? edited.length : 0;
       if (count === 0) return i18n.t('quizHistory.changeDetail');

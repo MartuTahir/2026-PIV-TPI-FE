@@ -135,6 +135,16 @@ describe('transactionRef', () => {
     expect(isOrderRef('undo:a')).toBe(false);
   });
 
+  it('puts the bonus of a challenge in the closure of its attempt, next to its credit', () => {
+    expect(phaseOf('CHALLENGE_BONUS_CREDIT')).toBe('attempt');
+
+    const entries: Entry[] = [
+      { id: 'bonus', ref: transactionRef(phaseOf('CHALLENGE_BONUS_CREDIT'), 'A'), rank: 1 },
+      { id: 'credit', ref: transactionRef(phaseOf('CHALLENGE_CREDIT'), 'a'), rank: 1 },
+    ];
+    expect(ids(joinTransactions(entries, keys))).toEqual([['bonus', 'credit']]);
+  });
+
   it('joins nothing without a phase or a reference', () => {
     expect(transactionRef(phaseOf('INITIAL_CREDIT'), 'a')).toBeNull();
     expect(transactionRef(phaseOf('CHALLENGE_CREDIT'), null)).toBeNull();

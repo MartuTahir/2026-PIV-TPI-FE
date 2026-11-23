@@ -1,15 +1,11 @@
 <app-page
   focusTitle
-  [title]="'rectifyAnswers.title' | t"
+  [title]="pageTitle()"
+  [subtitle]="pageSubtitle()"
   [backLink]="backTree()"
   [backLabel]="'rectifyAnswers.back' | t"
 >
   <section class="rectify-page" [attr.aria-busy]="versions.isLoading() || resource.isLoading()">
-    @if (notice()) {
-      <generic-callout tone="success" [title]="'manualCorrection.settledTitle' | t">
-        <p>{{ 'rectifyAnswers.saved' | t }}</p>
-      </generic-callout>
-    }
     @if (expired()) {
       <div #expiredNotice tabindex="-1" role="alert">
         <generic-callout tone="danger" [live]="false" [title]="'manualCorrection.expiredTitle' | t">
@@ -22,43 +18,98 @@
         <p>{{ failureMessage() }}</p>
       </generic-callout>
     }
-    <!-- The five filters always sit together; the answer ones only switch off when they do not apply. -->
-    <div class="filters">
-      <generic-select
-        [label]="'rectifyAnswers.filters.version' | t"
-        [disabled]="answerFiltersDisabled()"
-        [options]="versionOptions()"
-        [value]="contentId() ?? ''"
-        (valueChange)="setVersion($event)"
-      />
-      <generic-select
-        [label]="'rectifyAnswers.filters.question' | t"
-        [disabled]="answerFiltersDisabled()"
-        [options]="questionOptions()"
-        [value]="filters().question"
-        (valueChange)="setFilter('question', $event)"
-      />
-      <generic-select
-        [label]="'rectifyAnswers.filters.result' | t"
-        [disabled]="answerFiltersDisabled()"
-        [options]="resultOptions()"
-        [value]="filters().result"
-        (valueChange)="setFilter('result', $event)"
-      />
-      <generic-select
-        [label]="'rectifyAnswers.filters.gradedBy' | t"
-        [disabled]="answerFiltersDisabled()"
-        [options]="sourceOptions()"
-        [value]="filters().gradedBy"
-        (valueChange)="setFilter('gradedBy', $event)"
-      />
-      <generic-select
-        [label]="'rectifyAnswers.filters.status' | t"
-        [options]="statusOptions()"
-        [value]="status()"
-        (valueChange)="setStatus($event)"
-      />
-    </div>
+    @if (!missingCourse()) {
+      <p>{{ 'rectifyAnswers.subtitle' | t }}</p>
+      @if (courseChallenges.error()) {
+        <generic-callout tone="danger" [title]="'rectifyAnswers.challenges.loadError' | t">
+          <p>{{ 'rectifyAnswers.challenges.loadErrorBody' | t }}</p>
+          <generic-button variant="ghost" (click)="courseChallenges.reload()">
+            {{ 'manualCorrection.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+    }
+    <!-- All the filters sit in one card. The rest stay in the DOM, hidden until «More filters» opens them. -->
+    <generic-card class="filters-card" padding="md">
+      <div class="filters-body">
+        <div class="filters-heading">
+          <h2 class="filters-title">{{ 'rectifyAnswers.filters.title' | t }}</h2>
+          @if (hasActiveFilters()) {
+            <generic-button variant="ghost" size="sm" (click)="clearFilters()">
+              {{ 'rectifyAnswers.filters.clear' | t }}
+            </generic-button>
+          }
+        </div>
+        @if (!missingCourse() && !courseChallenges.error()) {
+          <generic-select
+            class="challenge-picker"
+            size="md"
+            variant="listbox"
+            [label]="'rectifyAnswers.filters.challenge' | t"
+            [disabled]="courseChallenges.isLoading()"
+            [options]="challengeOptions()"
+            [value]="challengeId() ?? ''"
+            (valueChange)="setChallenge($event)"
+          />
+        }
+        <!-- The answer filters only switch off when they do not apply. -->
+        <div class="filters-main">
+          <generic-select
+            [label]="'rectifyAnswers.filters.version' | t"
+            [disabled]="answerFiltersDisabled()"
+            [options]="versionOptions()"
+            [value]="contentId()"
+            (valueChange)="setVersion($event)"
+          />
+          <generic-select
+            [label]="'rectifyAnswers.filters.question' | t"
+            [disabled]="answerFiltersDisabled()"
+            [options]="questionOptions()"
+            [value]="filters().question"
+            (valueChange)="setFilter('question', $event)"
+          />
+          <generic-button
+            class="more-toggle"
+            variant="secondary"
+            [ariaExpanded]="moreOpen()"
+            ariaControls="rectify-more-filters"
+            (click)="toggleMore()"
+          >
+            {{ 'rectifyAnswers.filters.more' | t }}
+            @if (moreActiveCount() > 0) {
+              <generic-badge tone="primary" appearance="solid" size="sm">
+                {{ moreActiveCount() }}
+              </generic-badge>
+              <span class="tpi-sr-only">
+                {{ 'rectifyAnswers.filters.moreActive' | t: { count: moreActiveCount() } }}
+              </span>
+            }
+          </generic-button>
+        </div>
+        <div class="filters-more" id="rectify-more-filters" [hidden]="!moreOpen()">
+          <generic-select
+            [label]="'rectifyAnswers.filters.result' | t"
+            [disabled]="answerFiltersDisabled()"
+            [options]="resultOptions()"
+            [value]="filters().result"
+            (valueChange)="setFilter('result', $event)"
+          />
+          <generic-select
+            [label]="'rectifyAnswers.filters.gradedBy' | t"
+            [disabled]="answerFiltersDisabled()"
+            [options]="sourceOptions()"
+            [value]="filters().gradedBy"
+            (valueChange)="setFilter('gradedBy', $event)"
+          />
+          <generic-select
+            [label]="'rectifyAnswers.filters.status' | t"
+            [options]="statusOptions()"
+            [value]="status()"
+            (valueChange)="setStatus($event)"
+          />
+        </div>
+      </div>
+    </generic-card>
     <p class="tpi-sr-only" role="status">
       @if (status() !== 'appealed' && (versions.isLoading() || resource.isLoading())) {
         {{ 'rectifyAnswers.loading' | t }}
@@ -67,6 +118,8 @@
     @if (status() === 'appealed') {
       <!-- The appeals ask by challenge: neither the current quiz nor the settled answers gate them. -->
       <app-appeal-queue-page [challengeId]="challengeId()" />
+    } @else if (missingCourse()) {
+      <generic-empty-state [title]="'rectifyAnswers.noCourse' | t" />
     } @else if (versions.isLoading() && !versions.value()) {
       <div class="loading">
         <generic-skeleton variant="text" [lines]="6" />
@@ -127,7 +180,10 @@
         }
       </div>
       @if (items().length === 0) {
-        <generic-empty-state [title]="'rectifyAnswers.emptyTitle' | t" />
+        <generic-empty-state
+          [title]="'rectifyAnswers.emptyTitle' | t"
+          [description]="'rectifyAnswers.emptyDescription' | t"
+        />
       } @else if (filteredItems().length === 0) {
         <generic-empty-state [title]="'rectifyAnswers.filters.empty' | t">
           <generic-button action variant="secondary" (click)="clearFilters()">
@@ -148,47 +204,52 @@
                 [reasonError]="reasonErrors()[item.correctionId] ?? ''"
                 [busy]="submitting() !== null"
                 [saving]="submitting() === item.correctionId"
+                [confirmed]="justSettledId() === item.correctionId"
+                [locked]="lockedIds().has(item.correctionId)"
                 (gradeChange)="type(item.correctionId, $event)"
                 (reasonChange)="typeReason(item.correctionId, $event)"
                 (settleRequested)="settle(item)"
                 (historyRequested)="selected.set(item)"
               >
-                <div class="grading-context">
-                  <generic-badge tone="neutral" appearance="outline" size="sm">
-                    {{ 'rectifyAnswers.questionTypes.' + item.questionType | t }}
-                  </generic-badge>
-                  <p>
+                <!-- Only what helps to grade: which question, who graded it, what the AI suggested. -->
+                <ul class="grading-context">
+                  @if (item.questionNumber) {
+                    <li>
+                      {{ 'rectifyAnswers.questionNumber' | t: { number: item.questionNumber } }}
+                    </li>
+                  }
+                  <li>
                     {{
                       'rectifyAnswers.gradedBy'
                         | t: { source: ('rectifyAnswers.sources.' + item.gradedBy | t) }
                     }}
-                  </p>
+                  </li>
                   @if (suggestionOf(item); as suggested) {
-                    <p>{{ 'rectifyAnswers.suggestion' | t: { score: suggested } }}</p>
-                  } @else {
-                    <p>{{ 'rectifyAnswers.noSuggestion' | t }}</p>
+                    <li>{{ 'rectifyAnswers.suggestion' | t: { score: suggested } }}</li>
                   }
-                </div>
+                </ul>
               </app-correction-card>
             </li>
           }
         </ol>
-        <generic-pagination
-          [page]="currentPage()"
-          (pageChange)="setPage($event)"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="pageSizeOptions"
-          (pageSizeChange)="setPageSize($event)"
-          [total]="filteredItems().length"
-          [noun]="'rectifyAnswers.pagination.noun' | t"
-          [navLabel]="'rectifyAnswers.pagination.nav' | t"
-          [showingLabel]="'common.pagination.showing' | t"
-          [ofLabel]="'common.pagination.of' | t"
-          [pageSizeLabel]="'common.pagination.pageSize' | t"
-          [previousLabel]="'common.pagination.previous' | t"
-          [nextLabel]="'common.pagination.next' | t"
-          [pageLabel]="'common.pagination.page' | t"
-        />
+        @if (filteredItems().length > pageSizeOptions[0]) {
+          <generic-pagination
+            [page]="currentPage()"
+            (pageChange)="setPage($event)"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            (pageSizeChange)="setPageSize($event)"
+            [total]="filteredItems().length"
+            [noun]="'rectifyAnswers.pagination.noun' | t"
+            [navLabel]="'rectifyAnswers.pagination.nav' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+          />
+        }
       }
     }
     @if (selected(); as item) {

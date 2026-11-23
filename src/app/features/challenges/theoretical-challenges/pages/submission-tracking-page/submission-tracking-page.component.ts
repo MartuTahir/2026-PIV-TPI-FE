@@ -42,8 +42,10 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
+import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
@@ -70,22 +72,12 @@ import { SubmissionTrackingPageComponent } from '../../../pages/submission-track
 import { EvidenceEntryLinkComponent } from '../../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
 import {
-  ChallengeAudienceSelection,
-  audienceToSelection,
-} from '../../data-access/challenge-audience.models';
-import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
-import {
   CorrectionProgress,
   correctionProgress,
   waitingAnswersByStudent,
 } from '../../data-access/correction-progress.rules';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
-import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
-import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
-
-/** A user id in the canonical UUID form, as the backend sends it in `updatedBy`. */
-const USER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Why the backend refused a student exception, from the HTTP status: a refused value (400), a role
@@ -147,7 +139,6 @@ interface BatchReopenSummary {
     ListFilterBarComponent,
     PageComponent,
     OverlayFocusDirective,
-    ChallengeAudiencePickerComponent,
     StudentExceptionDrawerComponent,
     GenericConfirmModal,
     GenericDrawer,
@@ -189,8 +180,6 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly sessionPermissions = inject(PermissionsService);
   private readonly audienceService = inject(ChallengeAudienceService);
   private readonly audienceFormat = inject(RegionalFormatService);
-  private readonly audienceI18n = inject(I18nPort);
-  private readonly audienceDestroy = inject(DestroyRef);
   private readonly exceptionsService = inject(StudentExceptionsService);
   private readonly toastService = inject(ToastService);
   private readonly cohortGroups = inject(CohortGroupsService);
@@ -226,19 +215,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   }
 
   readonly challengeId = computed(() => this.context()?.challengeId);
-  /** Who may start the challenge is the professor's to edit: the authoring write of the challenge. */
-  readonly canEditAudience = computed(
-    () => this.sessionPermissions.can('authorChallenges') && !!this.challengeId(),
-  );
   readonly audienceCohortId = computed(() => this.context()?.cohortId ?? null);
-  readonly audienceToSelection = audienceToSelection;
-  readonly audienceOpen = signal(false);
-  readonly audienceSaving = signal(false);
-  readonly audienceSaveFailed = signal(false);
-  /** The picker's last change; null means the audience as it was read. */
-  readonly audiencePick = signal<ChallengeAudienceSelection | null>(null);
-  /** False while "Solo algunos" has nobody picked: saving would open the challenge to everyone. */
-  readonly audiencePickValid = signal(true);
+  private readonly audienceDestroy = inject(DestroyRef);
   /**
    * The audience, read once with the page and read again each time the drawer opens, so the drawer
    * shows the one stored now. QA H-07 filters the table with it: a student out of a restricted
@@ -272,18 +250,6 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     return !admitted || admitted.has(row.studentId) || row.attempt !== null;
   }
 
-  readonly audienceModifiedLabel = computed(() => {
-    this.audienceI18n.lang();
-    const current = this.currentAudience();
-    if (!current) return '';
-    if (!current.updatedAt) return this.audienceI18n.t('challengeAudience.modifiedNobody');
-    const date = this.audienceFormat.dateTime(current.updatedAt);
-    // The backend sends the id of who changed it, not a name it can resolve: only a name is shown.
-    if (!current.updatedBy || USER_ID_PATTERN.test(current.updatedBy)) {
-      return this.audienceI18n.t('challengeAudience.modifiedAt', { date });
-    }
-    return this.audienceI18n.t('challengeAudience.modifiedBy', { name: current.updatedBy, date });
-  });
   private readonly contentResources = injectTheoreticalContentResources(
     this.challenges,
     this.challengeId,
@@ -510,48 +476,6 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
         state: { studentName: this.nameOf(row) },
       },
     );
-  }
-
-  /** The integrity alerts of this challenge in this course: the review reads both from its URL. */
-  openAudience(): void {
-    this.audiencePick.set(null);
-    this.audiencePickValid.set(true);
-    this.audienceSaveFailed.set(false);
-    this.audienceOpen.set(true);
-    this.audience.reload();
-  }
-
-  closeAudience(): void {
-    this.audienceOpen.set(false);
-  }
-
-  /** @param selection the groups and students the professor picked */
-  onAudiencePicked(selection: ChallengeAudienceSelection): void {
-    this.audiencePick.set(selection);
-  }
-
-  /** Writes the audience read when the drawer opened, or the picks made since. */
-  saveAudience(): void {
-    const id = this.challengeId();
-    const current = this.currentAudience();
-    if (!id || !current || this.audience.isLoading() || !this.audiencePickValid()) return;
-    const selection = this.audiencePick() ?? audienceToSelection(current);
-    this.audienceSaving.set(true);
-    this.audienceSaveFailed.set(false);
-    this.audienceService
-      .saveAudience(id, selection, true)
-      .pipe(takeUntilDestroyed(this.audienceDestroy))
-      .subscribe({
-        next: () => {
-          this.audienceSaving.set(false);
-          this.audienceOpen.set(false);
-          this.audience.reload();
-        },
-        error: () => {
-          this.audienceSaving.set(false);
-          this.audienceSaveFailed.set(true);
-        },
-      });
   }
 
   /**

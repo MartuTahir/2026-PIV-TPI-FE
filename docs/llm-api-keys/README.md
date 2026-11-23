@@ -119,14 +119,15 @@ cuando se aprueba la calibración del curso todavía no está en el back.
 
 ### 3.2 Backoffice → IA → Funciones (`/admin/llm/models`, ADMIN)
 
-- **Una tarjeta por función:**
-  - **Tutor:** principal y hasta 2 respaldos. Si dos de ellos son del mismo proveedor configurado, no se puede guardar.
-  - **Moderador:** un solo modelo.
-  - **Evaluador:** el modelo actual y la fecha de calibración. Si se elige otro, queda como candidato hasta calibrarlo, y la pantalla tiene que mostrarlo así.
-  - **Embeddings:** solo ofrece modelos de embeddings y avisa que cambiarlo reindexa el material.
-- Los selectores agrupan los modelos por proveedor. Cada tarjeta tiene Probar, "Sin guardar",
-  Descartar y Guardar.
-- Cada tarjeta muestra "N cursos lo personalizan", con el detalle de cuáles.
+- **Resumen de funciones (`/admin/llm/models`):** una tarjeta por función con su modelo actual, estado de credencial y "N cursos lo personalizan". Al entrar a una función se abre su página `/admin/llm/models/:function`.
+- **Moderador de chat:** desde su tarjeta abre un drawer con el mismo layout de modelos (principal y respaldo), muestra la credencial de la organización en solo lectura y no tiene personalización por curso.
+- **"Modelos para corregir":** dejó de mostrarse en el resumen general y pasó a su propia pestaña dentro de **Evaluador práctico**.
+- **Página de función (`/admin/llm/models/:function`):** tiene las pestañas "Configuración", "Historial", "Cuaderno" (solo **Asistente del cuaderno**) y "Modelos para corregir" (solo **Evaluador práctico**).
+  - **Tarjeta "Configuración general":**
+    - **"Credencial de API"** en solo lectura con **"Editar"**, que abre un drawer con credencial, fecha de aplicación, respaldo y límite, impacto y motivo; confirma con **"Aplicar"**.
+    - **"Modelo":** **Tutor** y **Agente de código** (principal y hasta 2 respaldos de proveedores distintos) muestran un resumen y el botón **"Editar modelos"**, que abre un drawer que guarda directo. Las demás funciones mantienen el editor inline (con barra de cambios sin guardar, Descartar y Revisar y guardar); **Embeddings** solo ofrece modelos de embeddings y avisa la reindexación, y el **Evaluador** conserva su bloque de candidatos y calibración.
+  - **Tabla "Cursos":** búsqueda, filtro de configuración, menú `⋮` por fila y acciones masivas **"Personalizar"** / **"Quitar personalización"**. **"Aplicar"** se habilita solo cuando algo cambia, salvo al personalizar un curso que no tenía excepción.
+  - **"Historial":** muestra el historial de la organización por defecto y un buscador de cursos para sumar las filas de ese curso; columnas **Fecha**, **Cambio**, **Detalle** (con `"Motivo:"`), **Alcance** y **Autor**.
 
 ### 3.3 Curso → Configuración → IA del curso (`/courses/:cohortId/settings`, `cohortProfessorGuard`)
 

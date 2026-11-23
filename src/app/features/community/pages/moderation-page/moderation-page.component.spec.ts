@@ -665,7 +665,7 @@ describe('ModerationPageComponent', () => {
 
     // The page-size picker is a generic-select since kit 0.19: the picked option goes through
     // the pager's own pickPageSize, which resets the page and then applies the size.
-    expect(pager.sizeOptions().map(option => option.value)).toEqual(['20', '50', '100', 'custom']);
+    expect(pager.sizeOptions().map(option => option.value)).toEqual(['20', '50', 'custom']);
     expect(pager.pageSize()).toBe(20);
     pager.pickPageSize('50');
     fixture.detectChanges();

@@ -4,6 +4,52 @@
     <h2 class="chat-title" [attr.title]="'courses.notebook.title' | t: { course: courseName() }">
       {{ heading() }}
     </h2>
+    <!-- Interactions are not credits: they get no coin. Credits go apart, only when they apply.
+         Same row as the actions, right before "Historial"; it wraps under them when narrow. -->
+    @let count = counter();
+    @if (count.kind !== 'none' || credits() !== null || keyNotice() === 'noKey') {
+      <div class="usage">
+        @if (
+          count.kind === 'ownKey' || (count.kind === 'interactions' && count.lane === 'STUDENT_KEY')
+        ) {
+          <generic-badge tone="success" size="sm">
+            <generic-icon name="key" aria-hidden="true" />
+            {{ 'courses.notebook.usage.ownKey' | t }}
+          </generic-badge>
+        }
+        @if (count.kind === 'interactions') {
+          <span class="interactions">
+            {{
+              (count.lane === 'STUDENT_KEY'
+                ? 'courses.notebook.usage.dailyCap'
+                : 'courses.notebook.usage.interactions'
+              ) | t: { remaining: count.remaining, limit: count.limit }
+            }}
+          </span>
+          @if (resetsLabel()) {
+            <span class="resets">
+              {{ 'courses.notebook.usage.resets' | t: { when: resetsLabel() } }}
+            </span>
+          }
+        }
+        @if (credits(); as amount) {
+          <generic-badge
+            tone="gold"
+            size="sm"
+            [explanation]="'courses.notebook.credits.help' | t"
+            [ariaLabel]="'courses.notebook.credits.amount' | t: { amount: amount }"
+          >
+            <generic-icon name="coin" aria-hidden="true" />
+            {{ 'courses.notebook.credits.amount' | t: { amount: amount } }}
+          </generic-badge>
+        }
+        @if (keyNotice() === 'noKey' && keysLink()) {
+          <a genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
+            {{ 'courses.notebook.key.addOwn' | t }}
+          </a>
+        }
+      </div>
+    }
     <div class="head-controls">
       <generic-button
         variant="secondary"
@@ -66,51 +112,6 @@
         </button>
       }
     </div>
-    <!-- Interactions are not credits: they get no coin. Credits go apart, only when they apply. -->
-    @let count = counter();
-    @if (count.kind !== 'none' || credits() !== null || keyNotice() === 'noKey') {
-      <div class="usage">
-        @if (
-          count.kind === 'ownKey' || (count.kind === 'interactions' && count.lane === 'STUDENT_KEY')
-        ) {
-          <generic-badge tone="success" size="sm">
-            <generic-icon name="key" aria-hidden="true" />
-            {{ 'courses.notebook.usage.ownKey' | t }}
-          </generic-badge>
-        }
-        @if (count.kind === 'interactions') {
-          <span class="interactions">
-            {{
-              (count.lane === 'STUDENT_KEY'
-                ? 'courses.notebook.usage.dailyCap'
-                : 'courses.notebook.usage.interactions'
-              ) | t: { remaining: count.remaining, limit: count.limit }
-            }}
-          </span>
-          @if (resetsLabel()) {
-            <span class="resets">
-              {{ 'courses.notebook.usage.resets' | t: { when: resetsLabel() } }}
-            </span>
-          }
-        }
-        @if (credits(); as amount) {
-          <generic-badge
-            tone="gold"
-            size="sm"
-            [explanation]="'courses.notebook.credits.help' | t"
-            [ariaLabel]="'courses.notebook.credits.amount' | t: { amount: amount }"
-          >
-            <generic-icon name="coin" aria-hidden="true" />
-            {{ 'courses.notebook.credits.amount' | t: { amount: amount } }}
-          </generic-badge>
-        }
-        @if (keyNotice() === 'noKey' && keysLink()) {
-          <a genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
-            {{ 'courses.notebook.key.addOwn' | t }}
-          </a>
-        }
-      </div>
-    }
   </header>
 
   @if (keyNotice() === 'providerMismatch') {
@@ -120,6 +121,20 @@
   } @else if (keyNotice() === 'noCourseModel') {
     <generic-callout tone="info" density="compact">
       {{ 'courses.notebook.key.noCourseModel' | t }}
+    </generic-callout>
+  } @else if (keyNotice() === 'keyFailing' && failure() !== 'studentKeyFailed') {
+    <generic-callout tone="danger" density="compact">
+      {{ 'courses.notebook.key.failing' | t }}
+      @if (canUseCourseKey()) {
+        <generic-button action variant="primary" size="sm" (click)="useCourseKey.emit()">
+          {{ 'courses.notebook.key.useCourse' | t }}
+        </generic-button>
+      }
+      @if (keysLink()) {
+        <a action genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
+          {{ 'courses.notebook.key.manage' | t }}
+        </a>
+      }
     </generic-callout>
   }
 
@@ -245,6 +260,11 @@
       @case ('studentKeyFailed') {
         <generic-callout tone="danger" density="compact" [live]="true">
           {{ keyFailureText() }}
+          @if (canUseCourseKey()) {
+            <generic-button action variant="primary" size="sm" (click)="useCourseKey.emit()">
+              {{ 'courses.notebook.key.useCourse' | t }}
+            </generic-button>
+          }
           @if (keysLink()) {
             <a action genericButton variant="secondary" size="sm" [routerLink]="keysLink()">
               {{ 'courses.notebook.key.manage' | t }}
@@ -329,6 +349,14 @@
 
   <!-- Compact: one line that grows with the text; the label is read, not shown; the counter only
        shows near the limit, and the questions left are already in the header. -->
+  @if (suggestPdf()) {
+    <div class="command-hint" role="status">
+      <generic-button variant="quiet" size="sm" icon="pdf" (click)="runPdfCommand()">
+        {{ 'courses.notebook.chat.pdfCommand' | t }}
+      </generic-button>
+      <span class="command-hint-text">{{ 'courses.notebook.chat.pdfCommandHint' | t }}</span>
+    </div>
+  }
   <div class="composer">
     <generic-textarea
       appAutoGrow
@@ -350,8 +378,8 @@
       variant="primary"
       icon="arrow-right"
       iconPosition="end"
-      [disabled]="!canSend()"
-      (click)="send.emit()"
+      [disabled]="pdfCommandTyped() ? sending() : !canSend() || suggestPdf()"
+      (click)="submit()"
     >
       {{ 'courses.notebook.chat.send' | t }}
     </generic-button>

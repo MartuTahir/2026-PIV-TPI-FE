@@ -65,6 +65,10 @@ export interface BackendInventoryItem {
   maxCharges?: number;
   /** Uses left before the instance is consumed. */
   remainingUses?: number;
+  /** Expiration timestamp for time-based items; null while the item was never equipped. */
+  expiresAt?: string | null;
+  /** Duration in minutes for time-based items; null for items with charges. */
+  durationMinutes?: number | null;
   /** Row the instance is equipped in; `null` when it is not equipped (tpi-accounting#395). */
   equippedRow?: BackendEquipmentRow | null;
   // Sent by Accounting since tpi-accounting#390; null on items bought before it or without a choice.
@@ -97,6 +101,8 @@ export interface BackendHistoryPage<T> {
 /** Kinds of coins movement (`CoinMovementType`). */
 export type BackendCoinMovementType =
   | 'CHALLENGE_CREDIT'
+  /** Bonus of an approved challenge, after its `CHALLENGE_CREDIT` (tpi-accounting#591). */
+  | 'CHALLENGE_BONUS_CREDIT'
   | 'DIRECT_PURCHASE_DEBIT'
   | 'AUCTION_WIN_DEBIT'
   /** A losing bid of an auction where the losing bids pay (tpi-accounting#453). */

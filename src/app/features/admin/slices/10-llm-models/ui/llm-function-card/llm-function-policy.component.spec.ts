@@ -1,5 +1,6 @@
-import { GenericInput, GenericSelect, GenericSwitch } from '@2026-p4-fe/ui';
+import { GenericInput, GenericSelect, GenericSwitch, GenericTextarea } from '@2026-p4-fe/ui';
 import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
@@ -89,11 +90,6 @@ describe('LlmFunctionPolicyComponent', () => {
       'TEACHER_KEY_ONLY',
       'OFF',
     ]);
-    expect(cmp.modeSegmentOptions().map(option => option.value)).toEqual([
-      'ORGANIZATION',
-      'TEACHER_KEY_ONLY',
-      'OFF',
-    ]);
     cmp.onMode('TEACHER_KEY_ONLY');
     expect(cmp.mode()).toBe('TEACHER_KEY_ONLY');
   });
@@ -104,9 +100,12 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(host.querySelector('generic-option-cards')).not.toBeNull();
     expect(host.querySelector('generic-segmented')).toBeNull();
     expect(text(host)).toContain('Credencial de API');
-    expect(text(host)).toContain('API key de la organización');
+    expect(cmp.modeOptions().map(option => option.title)).toEqual([
+      'Organización',
+      'Docente',
+      'Desactivada',
+    ]);
     expect(text(host)).toContain('Usa la key de la organización, o la del docente si tiene.');
-    expect(text(host)).toContain('API key del docente');
     expect(text(host)).toContain('Solo con la key del docente.');
     expect(text(host)).toContain('Desactivada');
     expect(text(host)).toContain('Sin IA, aunque el docente tenga key.');
@@ -267,68 +266,14 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('Otra persona cambió esta personalización');
   });
 
-  it('sideLayoutRendersACompactSegmentedControlInsteadOfTheOptionCards', () => {
-    const host = render('TUTOR');
-    expect(host.querySelector('generic-option-cards')).not.toBeNull();
-    expect(host.querySelector('generic-segmented')).toBeNull();
-    fixture.componentRef.setInput('layout', 'side');
-    fixture.detectChanges();
-    expect(host.querySelector('generic-option-cards')).toBeNull();
-    expect(host.querySelectorAll('generic-segmented button')).toHaveLength(3);
-    expect(host.querySelector('generic-radio-group')).toBeNull();
-    expect(text(host)).toContain('Usa la key de la organización, o la del docente si tiene.');
-    host.querySelectorAll<HTMLButtonElement>('generic-segmented button')[2].click();
-    fixture.detectChanges();
-    expect(cmp.mode()).toBe('OFF');
-    expect(cmp.dirty()).toBe(true);
-  });
-
-  it('explains the per-course fallback cap beside its side-layout controls', () => {
-    const host = render('TUTOR');
-    fixture.componentRef.setInput('layout', 'side');
-    cmp.onMode('TEACHER_KEY_ONLY');
-    cmp.fallback.set('yes');
-    fixture.detectChanges();
-    const view = cmp.sideLimits().createEmbeddedView(null);
-    view.detectChanges();
-    for (const node of view.rootNodes as Node[]) host.appendChild(node);
-    expect(text(host)).toContain('L\u00edmite del respaldo por curso');
-    expect(text(host)).toContain('Por curso. Solo cuenta lo que gasta el respaldo.');
-    expect(host.querySelector('.side-control.cap-row .cap-amount')).toBeTruthy();
-    expect(host.querySelector('.side-control.cap-row generic-select')).toBeTruthy();
-    view.destroy();
-  });
-
-  it('sideLayoutLeavesTheLimitsToTheScreenAndFlagsWhenTheyApply', () => {
-    const host = render('EVALUATOR');
-    fixture.componentRef.setInput('layout', 'side');
-    fixture.detectChanges();
-    expect(cmp.sideLimitsVisible()).toBe(false);
-    cmp.onMode('TEACHER_KEY_ONLY');
-    fixture.detectChanges();
-    expect(cmp.sideLimitsVisible()).toBe(true);
-    expect(cmp.sideLimits()).toBeTruthy();
-    // The component renders the selector only: the screen places the limits in the same card.
-    expect(host.querySelector('.side-limits')).toBeNull();
-    expect(host.querySelector('generic-switch')).toBeNull();
-    expect(cmp.dirty()).toBe(true);
-    // Off: the grading hold still applies.
-    cmp.onMode('OFF');
-    fixture.detectChanges();
-    expect(cmp.sideLimitsVisible()).toBe(true);
-    cmp.onMode('ORGANIZATION');
-    fixture.detectChanges();
-    expect(cmp.sideLimitsVisible()).toBe(false);
-  });
-
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
     const host = render('TUTOR');
-    expect(text(host)).not.toContain('Respaldo con la API key de la organización');
+    expect(text(host)).not.toContain('Respaldo de la organización');
     expect(host.querySelector('generic-switch')).toBeNull();
 
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(text(host)).toContain('Respaldo con la API key de la organización');
+    expect(text(host)).toContain('Respaldo de la organización');
     expect(host.querySelector('generic-switch')).not.toBeNull();
 
     cmp.onMode('OFF');
@@ -342,8 +287,11 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.onEffective('now');
     fixture.detectChanges();
     expect(host.querySelector('.cap-row')).not.toBeNull();
-    expect(text(host)).toContain('Límite de gasto');
-    expect(text(host)).toContain('Por curso. Solo cuenta lo que gasta el respaldo');
+    expect(text(host)).toContain('Límite por curso');
+    expect(text(host)).toContain('Solo cuenta lo que se gasta con la key de la organización.');
+    const capInput = fixture.debugElement.query(By.css('.cap-amount'))
+      .componentInstance as GenericInput;
+    expect(capInput.stepper()).toBe(false);
     expect(host.querySelector('.cap-by')).toBeNull();
     expect(cmp.periodOptions().map(option => option.label)).toEqual([
       'por mes',
@@ -367,13 +315,14 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
     expect(host.querySelector('.confirm-block')).not.toBeNull();
-    expect(text(host)).toContain('¿Cuándo se aplica el cambio?');
-    expect(text(host)).toContain('¿Por qué hacés este cambio?');
+    expect(text(host)).toContain('Fecha de aplicación');
+    expect(text(host)).toContain('Motivo del cambio');
+    expect(text(host)).not.toContain('¿Por qué hacés este cambio?');
     expect(host.querySelector('.confirm-block generic-textarea')).not.toBeNull();
     const labels = cmp.effectiveOptions().map(option => option.value);
     expect(labels).toEqual(['now', 'default', 'scheduled']);
     expect(cmp.effectiveOptions()[1].label).toBe('En 7 días');
-    expect(host.querySelector('.confirm-block generic-segmented')).not.toBeNull();
+    expect(host.querySelector('generic-segmented')).not.toBeNull();
     expect(host.querySelector('.confirm-block generic-radio-group')).toBeNull();
 
     cmp.onMode('ORGANIZATION');
@@ -408,21 +357,156 @@ describe('LlmFunctionPolicyComponent', () => {
     });
   }
 
-  it('showsTheFallbackSubsectionAsAnIconHeaderAndAHighlightedSwitchRow', () => {
+  it('showsTheFallbackSubsectionAsAHeadingAndASwitchWithoutABox', () => {
     const host = render('TUTOR');
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(host.querySelector('.policy-header generic-icon')).not.toBeNull();
-    expect(text(host)).toContain('Qué pasa si la API key del docente falla.');
-    expect(host.querySelector('.switch-row generic-switch')).not.toBeNull();
-    expect(host.querySelector('.switch-row generic-popover generic-status-icon')).not.toBeNull();
+    expect(host.querySelector('.policy-header')).toBeNull();
+    expect(text(host)).toContain('Respaldo de la organización');
+    expect(text(host)).not.toContain(
+      'Si el docente no cargó su key, el agente usa la de la organización.',
+    );
+    expect(text(host)).toContain('Usar la key de la organización como respaldo');
+    expect(text(host)).toContain('Credencial de API');
+    expect(host.querySelector('.switch-row')).toBeNull();
+    expect(host.querySelector('generic-switch.fallback-switch')).not.toBeNull();
+    expect(host.querySelector('.policy-section generic-popover')).toBeNull();
+  });
+
+  it('putsTheDialogSectionsInOrder: credential, date, fallback, reason', () => {
+    const host = render('TUTOR');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+    const order = [
+      'generic-option-cards',
+      'generic-segmented',
+      'generic-switch',
+      'generic-textarea',
+    ];
+    const nodes = order.map(selector => host.querySelector(selector)!);
+    nodes.forEach(node => expect(node).not.toBeNull());
+    for (let i = 0; i < nodes.length - 1; i++) {
+      expect(
+        nodes[i].compareDocumentPosition(nodes[i + 1]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+
+  it('projects policyImpact between the fallback block and the reason in dialog layout', () => {
+    @Component({
+      standalone: true,
+      imports: [LlmFunctionPolicyComponent],
+      changeDetection: ChangeDetectionStrategy.OnPush,
+      template: `
+        <app-llm-function-policy [fn]="'TUTOR'" [policy]="current" [dialogMode]="true">
+          <div policyImpact class="projected-impact">Impact summary</div>
+        </app-llm-function-policy>
+      `,
+    })
+    class HostComponent {
+      readonly current = policy({ function: 'TUTOR' });
+    }
+
+    TestBed.configureTestingModule({
+      imports: [HostComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: FunctionModelsService, useValue: models },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+      ],
+    });
+    const hostFixture = TestBed.createComponent(HostComponent);
+    hostFixture.detectChanges();
+    const policyDe = hostFixture.debugElement.query(By.directive(LlmFunctionPolicyComponent));
+    const policyCmp = policyDe.componentInstance as LlmFunctionPolicyComponent;
+    policyCmp.onMode('TEACHER_KEY_ONLY');
+    hostFixture.detectChanges();
+
+    const hostEl = hostFixture.nativeElement as HTMLElement;
+    const fallbackSwitch = hostEl.querySelector('generic-switch');
+    const projected = hostEl.querySelector('[policyImpact]');
+    const reasonTextarea = hostEl.querySelector('generic-textarea');
+    expect(fallbackSwitch).not.toBeNull();
+    expect(projected).not.toBeNull();
+    expect(reasonTextarea).not.toBeNull();
+    expect(
+      fallbackSwitch!.compareDocumentPosition(projected!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      projected!.compareDocumentPosition(reasonTextarea!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('renders the reason textarea in 2 rows while keeping maxLength, counter and validation', () => {
+    const host = render('TUTOR');
+    fixture.componentRef.setInput('dialogMode', true);
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+
+    const textareaCmp = fixture.debugElement.query(By.directive(GenericTextarea))
+      .componentInstance as GenericTextarea;
+    const nativeTextarea = host.querySelector<HTMLTextAreaElement>('generic-textarea textarea');
+    expect(textareaCmp.rows()).toBe(2);
+    expect(textareaCmp.maxLength()).toBe(500);
+    expect(textareaCmp.showCount()).toBe(true);
+    expect(textareaCmp.required()).toBe(true);
+    expect(nativeTextarea?.getAttribute('rows')).toBe('2');
+
+    cmp.save();
+    fixture.detectChanges();
+    expect(cmp.errors().reason).toBe('Escribí el motivo del cambio.');
+    expect(text(host)).toContain('Escribí el motivo del cambio.');
+  });
+
+  it('carriesTheSingleFallbackExplanationInTheSwitchHint', () => {
+    const host = render('TUTOR');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    cmp.effectiveChoice.set('now');
+    fixture.detectChanges();
+    const merged =
+      'Si la key del docente falta, falla o se queda sin saldo, se usa la de la organización, que paga ese uso.';
+    const sw = (): GenericSwitch =>
+      fixture.debugElement.query(By.css('generic-switch')).componentInstance as GenericSwitch;
+    expect(sw().hint()).toBe(merged);
+    expect(text(host)).not.toContain('Con una fecha');
+
+    cmp.effectiveChoice.set('default');
+    fixture.detectChanges();
+    expect(sw().hint()).toBe(
+      `${merged} Con una fecha, el respaldo y su límite cambian junto con la credencial, en esa fecha.`,
+    );
+  });
+
+  it('showsTheLimitGroupOnlyWhileTheFallbackSwitchIsOn', () => {
+    const host = render('TUTOR');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    cmp.effectiveChoice.set('now');
+    fixture.detectChanges();
+    expect(host.querySelector('.cap-group')).not.toBeNull();
+    expect(text(host)).toContain('Límite por curso');
+    cmp.onFallback(false);
+    fixture.detectChanges();
+    expect(host.querySelector('.cap-group')).toBeNull();
+    expect(text(host)).not.toContain('Límite por curso');
+  });
+
+  it('saysOnlyTheDateInTheEffectiveLine, without the notice sentence', () => {
+    const host = render('TUTOR');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    fixture.detectChanges();
+    const line = host.querySelector('.effective-line')?.textContent ?? '';
+    expect(line).toMatch(/Rige el \d{2}\/\d{2}\/\d{4}\./);
+    expect(line).not.toContain('aviso');
+    cmp.effectiveChoice.set('now');
+    fixture.detectChanges();
+    expect(cmp.effectiveLine()).toBe('Rige al aplicar.');
   });
 
   it('keepsTheReasonRequiredAndOnlyOffersTheEffectiveDateWhenNeeded', () => {
     const host = render('TUTOR');
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
-    expect(host.querySelector('.confirm-block generic-segmented')).not.toBeNull();
+    expect(host.querySelector('generic-segmented')).not.toBeNull();
     expect(cmp.errors().reason).not.toBe('');
     cmp.reason.set('Porque sí');
     expect(cmp.errors().reason).toBe('');
@@ -577,12 +661,12 @@ describe('LlmFunctionPolicyComponent', () => {
 
   it('asksForTheEffectiveDateOnlyForTheScheduledModes', () => {
     const host = render('TUTOR');
-    expect(host.querySelector('.confirm-block generic-segmented')).toBeNull();
+    expect(host.querySelector('generic-segmented')).toBeNull();
 
     cmp.onMode('TEACHER_KEY_ONLY');
     fixture.detectChanges();
 
-    expect(host.querySelector('.confirm-block generic-segmented')).not.toBeNull();
+    expect(host.querySelector('generic-segmented')).not.toBeNull();
     expect(text(host)).toContain('Ahora');
     cmp.onMode('ORGANIZATION');
     fixture.detectChanges();
@@ -631,7 +715,7 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(changed).toHaveBeenCalledWith(policy({ mode: 'TEACHER_KEY_ONLY' }));
   });
 
-  it('sendsAScheduledDateAndKeepsTheCurrentFallbackAndCap', () => {
+  it('sendsAScheduledDateWithTheFallbackTheFormHolds', () => {
     models.savePolicy.mockReturnValue(of(policy()));
     render(
       'EMBEDDING',
@@ -650,12 +734,32 @@ describe('LlmFunctionPolicyComponent', () => {
 
     const body = models.savePolicy.mock.calls[0]?.[1];
     expect(body?.effectiveAt).toBe(new Date(local).toISOString());
-    expect(body?.fallbackToOrganization).toBe(true);
-    expect(body?.fallbackCapUsd).toBe(0.01);
-    expect(body?.fallbackCapPeriod).toBe('WEEK');
+    // The back applies it together with the mode on that date (OpenAPI 4.132.0).
+    expect(body?.fallbackToOrganization).toBe(false);
+    expect(body?.fallbackCapUsd).toBeNull();
+    expect(body?.fallbackCapPeriod).toBeNull();
   });
 
-  it('doesNotListAFallbackEditedUnderNowOnceTheChangeIsScheduled_becauseItIsNotSent', () => {
+  it('sendsTheEditedFallbackAndCapWithTheDefaultSevenDayDate', () => {
+    models.savePolicy.mockReturnValue(of(policy({ mode: 'TEACHER_KEY_ONLY' })));
+    render('TUTOR', policy({ fallbackToOrganization: false }));
+
+    cmp.onMode('TEACHER_KEY_ONLY');
+    cmp.onEffective('default');
+    cmp.onFallback(true);
+    cmp.capAmount.set('5');
+    cmp.capPeriod.set('MONTH');
+    cmp.reason.set('Respaldo con tope desde la semana que viene');
+    cmp.save();
+
+    const body = models.savePolicy.mock.calls[0]?.[1];
+    expect(body?.effectiveAt).toBeUndefined();
+    expect(body?.fallbackToOrganization).toBe(true);
+    expect(body?.fallbackCapUsd).toBe(5);
+    expect(body?.fallbackCapPeriod).toBe('MONTH');
+  });
+
+  it('keepsListingAFallbackEditedUnderNowOnceTheChangeIsScheduled_becauseItIsSent', () => {
     render('TUTOR', policy({ fallbackToOrganization: true, fallbackCapUsd: 0.01 }));
     cmp.onMode('TEACHER_KEY_ONLY');
     cmp.onEffective('now');
@@ -665,9 +769,42 @@ describe('LlmFunctionPolicyComponent', () => {
 
     cmp.onEffective('default');
 
-    expect(cmp.limitDirty()).toBe(false);
-    expect(cmp.changes().map(line => line.label)).toEqual(['Credencial de API']);
+    expect(cmp.limitDirty()).toBe(true);
+    expect(cmp.changes().map(line => line.label)).toEqual([
+      'Credencial de API',
+      'Respaldo con la API key de la organización',
+      'Límite de gasto',
+    ]);
     expect(cmp.dirty()).toBe(true);
+  });
+
+  it('defaultsToNowWhileTheCredentialStaysTheStoredOne', () => {
+    models.savePolicy.mockReturnValue(of(policy({ mode: 'TEACHER_KEY_ONLY' })));
+    render('TUTOR', policy({ mode: 'TEACHER_KEY_ONLY', fallbackToOrganization: true }));
+    expect(cmp.effectiveChoice()).toBe('now');
+    expect(cmp.effectiveLine()).toBe('Rige al aplicar.');
+
+    cmp.onFallback(false);
+    cmp.reason.set('Sin respaldo desde ya');
+    cmp.save();
+
+    const body = models.savePolicy.mock.calls[0]?.[1];
+    expect(body?.mode).toBe('TEACHER_KEY_ONLY');
+    expect(body?.fallbackToOrganization).toBe(false);
+    expect(body?.effectiveAt).toBeDefined();
+    expect(new Date(body?.effectiveAt ?? '').getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('startsANewCredentialOnTheDefaultDate_andGoesBackToNowWithTheStoredOne', () => {
+    render('TUTOR', policy({ mode: 'TEACHER_KEY_ONLY' }));
+    cmp.onMode('OFF');
+    expect(cmp.effectiveChoice()).toBe('default');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    expect(cmp.effectiveChoice()).toBe('now');
+
+    cmp.onMode('OFF');
+    cmp.resetForm();
+    expect(cmp.effectiveChoice()).toBe('now');
   });
 
   it('sendsTheFallbackOffForAScheduledChange_whenTheOrganizationHasNoModel', () => {
@@ -687,40 +824,70 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(models.savePolicy.mock.calls[0]?.[1]?.fallbackToOrganization).toBe(false);
   });
 
-  it('shows the scheduled note and disables fallback controls only for scheduled changes', () => {
+  it('keeps the fallback controls enabled with any date and says a scheduled one applies on it', () => {
     const host = render('TUTOR', policy({ fallbackCapUsd: 0.01, fallbackCapPeriod: 'MONTH' }));
     cmp.onMode('TEACHER_KEY_ONLY');
     cmp.onEffective('now');
     fixture.detectChanges();
-    const note = 'Un cambio programado no modifica el respaldo ni su tope';
+    const note =
+      'Con una fecha, el respaldo y su límite cambian junto con la credencial, en esa fecha.';
     expect(text(host)).not.toContain(note);
-    cmp.onEffective('default');
+    for (const choice of ['default', 'scheduled', 'now']) {
+      cmp.onEffective(choice);
+      fixture.detectChanges();
+      expect(text(host).includes(note)).toBe(choice !== 'now');
+      expect(
+        (
+          fixture.debugElement.query(By.css('generic-switch')).componentInstance as GenericSwitch
+        ).disabled(),
+      ).toBe(false);
+      expect(
+        (
+          fixture.debugElement.query(By.css('.cap-amount')).componentInstance as GenericInput
+        ).disabled(),
+      ).toBe(false);
+      expect(
+        (
+          fixture.debugElement.query(By.css('.cap-row generic-select'))
+            .componentInstance as GenericSelect
+        ).disabled(),
+      ).toBe(false);
+    }
+  });
+
+  it('shows the fallback a scheduled change brings in the pending callout', () => {
+    const host = render(
+      'TUTOR',
+      policy({
+        pendingMode: 'TEACHER_KEY_ONLY',
+        pendingEffectiveAt: '2099-01-08T12:00:00Z',
+        pendingFallbackToOrganization: true,
+        pendingFallbackCapUsd: 5,
+        pendingFallbackCapPeriod: 'MONTH',
+      }),
+    );
     fixture.detectChanges();
-    expect(text(host)).toContain(note);
-    expect(
-      (
-        fixture.debugElement.query(By.css('generic-switch')).componentInstance as GenericSwitch
-      ).disabled(),
-    ).toBe(true);
-    expect(
-      (
-        fixture.debugElement.query(By.css('.cap-amount')).componentInstance as GenericInput
-      ).disabled(),
-    ).toBe(true);
-    expect(
-      (
-        fixture.debugElement.query(By.css('.cap-row generic-select'))
-          .componentInstance as GenericSelect
-      ).disabled(),
-    ).toBe(true);
-    cmp.onEffective('now');
+    expect(cmp.pendingFallbackLine()).toContain('5 USD');
+    expect(text(host)).toContain(cmp.pendingFallbackLine());
+    expect(text(host)).toContain('Si guardás otro cambio, reemplaza a este.');
+
+    fixture.componentRef.setInput(
+      'policy',
+      policy({
+        pendingMode: 'TEACHER_KEY_ONLY',
+        pendingEffectiveAt: '2099-01-08T12:00:00Z',
+        pendingFallbackToOrganization: false,
+      }),
+    );
     fixture.detectChanges();
-    expect(text(host)).not.toContain(note);
-    expect(
-      (
-        fixture.debugElement.query(By.css('generic-switch')).componentInstance as GenericSwitch
-      ).disabled(),
-    ).toBe(false);
+    expect(cmp.pendingFallbackLine()).toBe('Sin respaldo de la organización.');
+
+    fixture.componentRef.setInput(
+      'policy',
+      policy({ pendingMode: 'TEACHER_KEY_ONLY', pendingEffectiveAt: '2099-01-08T12:00:00Z' }),
+    );
+    fixture.detectChanges();
+    expect(cmp.pendingFallbackLine()).toBe('');
   });
 
   it('rejectsAScheduledDateInThePast', () => {
@@ -867,5 +1034,209 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(cmp.historyOpen()).toBe(true);
     expect(when()).toBe(true);
     expect(text(host)).toContain('Todavía no hay cambios registrados.');
+  });
+
+  describe('dialogMode dirty tracking', () => {
+    it('is false on open for a course exception and for the general policy', () => {
+      const exception = policy({
+        mode: 'TEACHER_KEY_ONLY',
+        fallbackToOrganization: false,
+        fallbackCapUsd: 25,
+        fallbackCapPeriod: 'WEEK',
+      });
+      render('TUTOR', exception);
+      fixture.componentRef.setInput('courseId', 'course-1');
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+
+      TestBed.resetTestingModule();
+      const general = policy({
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        fallbackCapUsd: 15,
+        fallbackCapPeriod: 'COURSE',
+      });
+      render('TUTOR', general);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+    });
+
+    it('is true on open for a course without an exception when values match the baseline', () => {
+      const general = policy({
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        fallbackCapUsd: 15,
+        fallbackCapPeriod: 'COURSE',
+      });
+      render('TUTOR', null);
+      fixture.componentRef.setInput('courseId', 'course-2');
+      fixture.componentRef.setInput('baseline', general);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.mode()).toBe('OFF');
+      expect(cmp.dirty()).toBe(true);
+    });
+
+    it('is true on open for a bulk selection with a baseline even without edits', () => {
+      const general = policy({
+        mode: 'OFF',
+        fallbackToOrganization: false,
+        fallbackCapUsd: 15,
+        fallbackCapPeriod: 'COURSE',
+      });
+      render('TUTOR', null);
+      fixture.componentRef.setInput('courseIds', ['course-2', 'course-3']);
+      fixture.componentRef.setInput('baseline', general);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.mode()).toBe('OFF');
+      expect(cmp.dirty()).toBe(true);
+    });
+
+    it('is true on open for a course without an exception when baseline is null', () => {
+      render('TUTOR', null);
+      fixture.componentRef.setInput('courseId', 'course-2');
+      fixture.componentRef.setInput('baseline', null);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.mode()).toBe('ORGANIZATION');
+      expect(cmp.dirty()).toBe(true);
+    });
+
+    it('is true on open for a bulk selection when baseline is null', () => {
+      render('TUTOR', null);
+      fixture.componentRef.setInput('courseIds', ['course-2', 'course-3']);
+      fixture.componentRef.setInput('baseline', null);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.mode()).toBe('ORGANIZATION');
+      expect(cmp.dirty()).toBe(true);
+    });
+
+    it('is false on open for the general policy when both policy and baseline are null', () => {
+      render('TUTOR', null);
+      fixture.componentRef.setInput('baseline', null);
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.mode()).toBe('ORGANIZATION');
+      expect(cmp.dirty()).toBe(false);
+    });
+
+    it('stays false after typing only a reason or changing only the effective choice', () => {
+      const host = render('TUTOR', policy({ mode: 'TEACHER_KEY_ONLY', fallbackCapUsd: 10 }));
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+
+      expect(cmp.dirty()).toBe(false);
+      expect(host.querySelector('generic-segmented')).not.toBeNull();
+      expect(host.querySelector('generic-textarea')).not.toBeNull();
+
+      cmp.reason.set('Aclaración administrativa');
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.onEffective('now');
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.onEffective('scheduled');
+      cmp.scheduledAt.set('2099-01-01T10:00');
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+    });
+
+    it('becomes true after changing mode, fallback, cap amount, or cap period', () => {
+      render(
+        'TUTOR',
+        policy({
+          mode: 'TEACHER_KEY_ONLY',
+          fallbackToOrganization: true,
+          fallbackCapUsd: 10,
+          fallbackCapPeriod: 'MONTH',
+        }),
+      );
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.onMode('OFF');
+      expect(cmp.dirty()).toBe(true);
+      cmp.onMode('TEACHER_KEY_ONLY');
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.onEffective('now');
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.onFallback(false);
+      expect(cmp.dirty()).toBe(true);
+      cmp.onFallback(true);
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.capAmount.set('25');
+      expect(cmp.dirty()).toBe(true);
+      cmp.capAmount.set('10');
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.capPeriod.set('WEEK');
+      expect(cmp.dirty()).toBe(true);
+      cmp.capPeriod.set('MONTH');
+      expect(cmp.dirty()).toBe(false);
+    });
+
+    it('becomes true in dialogMode when only retention hours change where they apply', () => {
+      render(
+        'EVALUATOR',
+        policy({
+          function: 'EVALUATOR',
+          mode: 'TEACHER_KEY_ONLY',
+          fallbackToOrganization: false,
+          aiHoldHours: 72,
+        }),
+      );
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      expect(cmp.dirty()).toBe(false);
+
+      cmp.holdHours.set('48');
+      expect(cmp.dirty()).toBe(true);
+      cmp.holdHours.set('72');
+      expect(cmp.dirty()).toBe(false);
+
+      TestBed.resetTestingModule();
+      render(
+        'PRACTICAL_GRADER',
+        policy({
+          function: 'PRACTICAL_GRADER',
+          mode: 'OFF',
+          fallbackToOrganization: false,
+          aiHoldHours: 72,
+        }),
+      );
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      cmp.holdHours.set('24');
+      expect(cmp.dirty()).toBe(true);
+
+      TestBed.resetTestingModule();
+      render(
+        'EVALUATOR',
+        policy({
+          function: 'EVALUATOR',
+          mode: 'ORGANIZATION',
+          aiHoldHours: 72,
+        }),
+      );
+      fixture.componentRef.setInput('dialogMode', true);
+      fixture.detectChanges();
+      cmp.holdHours.set('48');
+      expect(cmp.dirty()).toBe(false);
+    });
   });
 });

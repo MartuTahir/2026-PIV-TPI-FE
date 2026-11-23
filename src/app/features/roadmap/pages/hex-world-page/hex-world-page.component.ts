@@ -6,6 +6,7 @@ import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.c
 import type { AnimationClip } from 'three';
 
 import { AvatarEmotesComponent } from '../../ui/avatar-emotes/avatar-emotes.component';
+import { LockedNodeReasonComponent } from '../../ui/unit-node-list/locked-node-reason.component';
 import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
@@ -97,6 +98,7 @@ import {
 import { fogNodeOf } from '../../domain/world-gen/fog-spots';
 import { ruleLeaves } from '../../domain/rule-tree';
 import {
+  blocksOnlyTheAttempt,
   prerequisitesOf,
   sectionLockState,
   unitLockMessage,
@@ -133,6 +135,7 @@ import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import {
   NodeFeedbackService,
+  ITEM_RECAP_SEEN_STATE,
   itemRecapItems,
   ITEM_RECAP_KINDS,
   type AttemptItemRecapItem,
@@ -168,6 +171,10 @@ const MARKET_ROUTE = '/marketplace';
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
+import {
+  chestRefreshDelayMs,
+  formatChestCooldown,
+} from '../../data-access/chest-game/chest-cooldown';
 import type { StudentChestStatus } from '../../domain/chest-game';
 import { RewardChestStatus } from '../../data-access/chest-game/reward-chest-status';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
@@ -318,6 +325,7 @@ function isLookupFailure(err: unknown): boolean {
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
+    LockedNodeReasonComponent,
     NodeMenuDetailComponent,
     Icon3dComponent,
     UnlockBannerComponent,
@@ -554,7 +562,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       .filter(x => moduleId === undefined || x.moduleId === moduleId)
       .map(x => ({
         id: x.attachmentId,
-        title: x.title,
+        // A character never names a content the student cannot see yet (HU-05 CA2).
+        title: this.lockedEntryOf(x.attachmentId) ? this.i18n.t('nodeDetail.lockedTitle') : x.title,
         emoji: ATTACHMENT_EMOJI[x.type],
         read: visited.has(x.attachmentId),
       }));
@@ -567,7 +576,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return {
       character: npc.character,
       sectionTitle: this.title(),
-      challengeTitle: tower?.title ?? '',
+      challengeTitle: this.lockedEntryOf(npc.moduleId)
+        ? this.i18n.t('hexWorld.lockedNode.challengeTitle')
+        : (tower?.title ?? ''),
       challenge: tower?.challenge ?? 'practical',
       passed: this.towerDisplayState(npc.moduleId) === 'passed',
       hasRealChallenge: !!this.activityOf(npc.moduleId)?.challengeId,
@@ -730,15 +741,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       );
       return;
     }
-    if (status.cooldownRemainingSeconds <= 0) return;
-    this.chestTickTimer = setInterval(() => this.chestNow.set(Date.now()), 15_000);
-    this.chestRefreshTimer = setTimeout(
-      () => {
-        clearInterval(this.chestTickTimer);
-        if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
-      },
-      status.cooldownRemainingSeconds * 1000 + 500,
-    );
+    // Roadmap rounds the remaining time down to whole seconds: 0 still means «a moment», not
+    // «ready», so the status is asked again shortly instead of leaving the panel stuck on it.
+    if (status.cooldownRemainingSeconds > 0) {
+      this.chestTickTimer = setInterval(() => this.chestNow.set(Date.now()), 15_000);
+    }
+    this.chestRefreshTimer = setTimeout(() => {
+      clearInterval(this.chestTickTimer);
+      if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
+    }, chestRefreshDelayMs(status.cooldownRemainingSeconds));
   }
 
   /** True when the E key / the panel button can actually open the chest right now. */
@@ -753,15 +764,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly formattedCooldownTime = computed(() => {
     const status = this.chestStatus();
-    if (!status || status.cooldownRemainingSeconds <= 0) return '';
+    if (!status) return '';
     const elapsed = Math.floor((this.chestNow() - this.chestFetchedAt()) / 1000);
-    const totalSec = Math.max(0, status.cooldownRemainingSeconds - elapsed);
-    const hours = Math.floor(totalSec / 3600);
-    const minutes = Math.floor((totalSec % 3600) / 60);
-    if (hours > 0) {
-      return `${hours}h ${minutes}m`;
-    }
-    return `${Math.max(1, minutes)}m`;
+    return formatChestCooldown(status.cooldownRemainingSeconds, elapsed);
   });
 
   protected openRewardChest(): void {
@@ -1130,6 +1135,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /**
+   * The entry of a node the student cannot reach yet. Left out: a recovery node, meant to be seen
+   * while it waits; a lock that only stops the attempt, which has its own message; and a state
+   * still unknown (progress loading, a service down), where the gate has the last word.
+   */
+  private lockedEntryOf(nodeId: string | undefined): UnitNodeEntry | undefined {
+    if (!nodeId || !this.isStudentSession()) return undefined;
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    if (entry?.status !== 'locked') return undefined;
+    if (entry.livesPolicy === 'RECOVERY' || this.activityOf(nodeId)?.livesPolicy === 'RECOVERY') {
+      return undefined;
+    }
+    const reason = entry.blockReason;
+    const settled = !!reason && reason !== 'unknown' && reason !== 'origin_unavailable';
+    return settled && !blocksOnlyTheAttempt(reason) ? entry : undefined;
+  }
+
+  /** The tower in front of the student, when it is locked and it has no attempt of theirs. */
+  protected readonly lockedTowerEntry = computed(() => {
+    const target = this.interactionTarget();
+    if (target?.kind !== 'tower' || this.towerDisplayState(target.id) !== 'normal')
+      return undefined;
+    return this.lockedEntryOf(target.id);
+  });
+
+  /** Title of the unavailable-challenge panel when its tower is locked: never the node's name. */
+  protected readonly lockedChallengeTitle = computed(() =>
+    this.lockedEntryOf(this.challenge()?.moduleId)
+      ? this.i18n.t('hexWorld.lockedNode.challengeTitle')
+      : null,
+  );
+
+  /** The locked content on screen, unless a date already explains it better. */
+  protected readonly lockedContentEntry = computed(() =>
+    this.contentAvailabilityCopy() ? undefined : this.lockedEntryOf(this.detailNodeId()),
+  );
+
   /** Availability notice shown on the 3D content card and its detail eye. */
   protected readonly contentAvailabilityNotice = computed((): AvailabilityNotice | undefined => {
     const nodeId = this.detailNodeId();
@@ -3216,8 +3258,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const challengeId = this.activityOf(fb.tower.moduleId)?.challengeId;
     if (!challengeId) return;
     this.keepReturnPose();
+    // The roadmap already played the item recap of the attempt: the review goes to its summary.
     void this.router.navigate(['/attempts', attemptId, 'review'], {
       queryParams: { challengeId, courseId: this.aid() },
+      state: { [ITEM_RECAP_SEEN_STATE]: true },
     });
   }
 
@@ -3354,8 +3398,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // where they stood, and tell the market which unit to offer the way back to.
     this.keepReturnPose(courseId);
     // The world belongs to one course: its shop opens that course's market showcase, not the
-    // list of every course's showcase.
-    void this.router.navigate([market, 'course', courseId], {
+    // list of every course's showcase. It goes straight to the course shell (`/courses/:id/market`),
+    // not through the legacy `/marketplace/course/:id` redirect.
+    const courses = scopeOrganizationPath(organizationPathPrefix(this.router.url), '/courses');
+    void this.router.navigate([courses, courseId, 'market'], {
       queryParams: { [MARKET_RETURN_PARAM]: this.router.url },
     });
   }

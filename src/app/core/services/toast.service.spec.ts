@@ -153,4 +153,190 @@ describe('ToastService', () => {
     ]);
     expect(service.toasts()).toEqual(mockUiToasts());
   });
+
+  it('delegates neutral calls with neutral tone and default 6000ms duration', () => {
+    service.neutral('Draft restored');
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Draft restored', {
+      tone: 'neutral',
+      duration: 6000,
+    });
+  });
+
+  it('omits duration when an action is given so the UI kit keeps the toast open', () => {
+    const handler = vi.fn();
+
+    service.show('neutral', 'Rule defaults were restored.', undefined, {
+      action: { label: 'Undo', handler },
+      dedupeKey: 'challenge-rules-reset',
+    });
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Rule defaults were restored.', {
+      tone: 'neutral',
+      action: { label: 'Undo', handler },
+      dedupeKey: 'challenge-rules-reset',
+    });
+
+    service.error('Could not save.', undefined, { action: { label: 'Retry', handler } });
+
+    expect(uiToastSpy.show).toHaveBeenLastCalledWith('Could not save.', {
+      tone: 'danger',
+      action: { label: 'Retry', handler },
+    });
+  });
+
+  it('preserves an explicit duration even when an action is provided', () => {
+    const handler = vi.fn();
+
+    service.show('neutral', 'Restored', undefined, {
+      duration: 5000,
+      action: { label: 'Undo', handler },
+    });
+
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Restored', {
+      tone: 'neutral',
+      duration: 5000,
+      action: { label: 'Undo', handler },
+    });
+  });
+
+  it('deduplicates matching passive toasts without calling uiToast.show again', () => {
+    mockUiToasts.set([
+      {
+        id: 'toast-existing',
+        message: 'Saved.',
+        tone: 'success',
+        duration: 6000,
+      },
+    ]);
+
+    const id = service.success('  Saved  ');
+
+    expect(id).toBe('toast-existing');
+    expect(uiToastSpy.show).not.toHaveBeenCalled();
+  });
+
+  it('replaces an active toast matching dedupeKey in place without evicting siblings', () => {
+    const firstHandler = vi.fn();
+    const secondHandler = vi.fn();
+    mockUiToasts.set([
+      {
+        id: 'toast-1',
+        message: 'Saved',
+        tone: 'success',
+        duration: 6000,
+      },
+      {
+        id: 'toast-2',
+        message: 'Rule defaults were restored.',
+        tone: 'neutral',
+        duration: 0,
+        action: { label: 'Undo', handler: firstHandler },
+        dedupeKey: 'challenge-rules-reset',
+      },
+    ]);
+
+    service.show('neutral', 'Rule defaults were restored.', undefined, {
+      action: { label: 'Undo', handler: secondHandler },
+      dedupeKey: 'challenge-rules-reset',
+    });
+
+    expect(uiToastSpy.dismiss).not.toHaveBeenCalled();
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Rule defaults were restored.', {
+      tone: 'neutral',
+      action: { label: 'Undo', handler: secondHandler },
+      dedupeKey: 'challenge-rules-reset',
+    });
+  });
+
+  it('replaces a duplicate message when an action is passed without dedupeKey', () => {
+    const oldHandler = vi.fn();
+    const newHandler = vi.fn();
+    mockUiToasts.set([
+      {
+        id: 'toast-old',
+        message: 'Restored',
+        tone: 'neutral',
+        duration: 0,
+        action: { label: 'Undo', handler: oldHandler },
+      },
+    ]);
+
+    service.show('neutral', 'Restored', undefined, {
+      action: { label: 'Undo', handler: newHandler },
+    });
+
+    expect(uiToastSpy.dismiss).toHaveBeenCalledWith('toast-old');
+    expect(uiToastSpy.show).toHaveBeenCalledWith('Restored', {
+      tone: 'neutral',
+      action: { label: 'Undo', handler: newHandler },
+    });
+  });
+
+  it('enforces the visible limit and drops milder toasts before errors', () => {
+    mockUiToasts.set([
+      {
+        id: 'toast-err',
+        message: 'Failed',
+        tone: 'danger',
+        duration: 8000,
+      },
+      {
+        id: 'toast-info',
+        message: 'Heads up',
+        tone: 'info',
+        duration: 6000,
+      },
+    ]);
+
+    service.show('neutral', 'Rule defaults were restored.', undefined, {
+      action: { label: 'Undo', handler: vi.fn() },
+      dedupeKey: 'challenge-rules-reset',
+    });
+
+    expect(uiToastSpy.dismiss).toHaveBeenCalledTimes(1);
+    expect(uiToastSpy.dismiss).toHaveBeenCalledWith('toast-info');
+    expect(uiToastSpy.show).toHaveBeenCalled();
+  });
+});
+
+describe('ToastService integration with UiToastService', () => {
+  let service: ToastService;
+  let uiToast: UiToastService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [ToastService, provideSpanishI18n()],
+    });
+    service = TestBed.inject(ToastService);
+    uiToast = TestBed.inject(UiToastService);
+    uiToast.clear();
+  });
+
+  it('keeps actionable toasts non-expiring (duration 0) and refreshes dedupeKey handlers in place', () => {
+    const firstUndo = vi.fn();
+    const secondUndo = vi.fn();
+
+    const firstId = service.show('neutral', 'Rule defaults were restored.', undefined, {
+      action: { label: 'Undo', handler: firstUndo },
+      dedupeKey: 'challenge-rules-reset',
+    });
+    const secondId = service.show('neutral', 'Rule defaults were restored.', undefined, {
+      action: { label: 'Undo', handler: secondUndo },
+      dedupeKey: 'challenge-rules-reset',
+    });
+
+    expect(secondId).toBe(firstId);
+    expect(uiToast.toasts()).toHaveLength(1);
+    expect(uiToast.toasts()[0]).toMatchObject({
+      tone: 'neutral',
+      duration: 0,
+      message: 'Rule defaults were restored.',
+      dedupeKey: 'challenge-rules-reset',
+    });
+
+    uiToast.toasts()[0].action?.handler();
+    expect(firstUndo).not.toHaveBeenCalled();
+    expect(secondUndo).toHaveBeenCalledTimes(1);
+  });
 });

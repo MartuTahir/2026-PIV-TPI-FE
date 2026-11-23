@@ -30,7 +30,6 @@ import {
   GenericIcon,
   GenericDrawer,
   GenericSearchField,
-  GenericProgress,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
@@ -67,6 +66,7 @@ import {
 } from '../../data-access/manual-correction.models';
 import {
   SuggestionView,
+  aiUnavailableNoticeKeys,
   canAcceptSuggestion,
   isSuspectAnswer,
   suggestionView,
@@ -212,7 +212,6 @@ interface GroupDeadline {
     GenericIcon,
     GenericDrawer,
     GenericSearchField,
-    GenericProgress,
     GenericSegmented,
     GenericSkeleton,
     GenericSpinner,
@@ -233,6 +232,7 @@ interface GroupDeadline {
             genericButton
             variant="ghost"
             size="sm"
+            data-own-back
             [routerLink]="back().commands"
             [queryParams]="back().queryParams"
           >
@@ -290,6 +290,7 @@ interface GroupDeadline {
                   genericButton
                   variant="quiet"
                   size="sm"
+                  data-own-back
                   [routerLink]="back().commands"
                   [queryParams]="back().queryParams"
                 >
@@ -300,23 +301,9 @@ interface GroupDeadline {
               <h2 id="focus-title" class="bar-title">
                 {{ 'manualCorrection.focus.barTitle' | t: { title: titleOf(group) } }}
               </h2>
-              @if (teacherDueOf(group) || dueOf(group)) {
+              @if (dueOf(group)) {
                 <p class="bar-meta">
-                  <!-- Only how much time is left; the exact dates live in each badge's tooltip. -->
-                  @if (teacherDueOf(group); as teacher) {
-                    <generic-badge
-                      tone="gold"
-                      appearance="soft"
-                      size="sm"
-                      [explanation]="
-                        'manualCorrection.focus.teacherDueExplanation' | t: { when: teacher.when }
-                      "
-                    >
-                      {{
-                        'manualCorrection.focus.teacherDueBadge' | t: { timeLeft: teacher.timeLeft }
-                      }}
-                    </generic-badge>
-                  }
+                  <!-- Only how much time is left; the exact date lives in the badge's tooltip. -->
                   @if (dueOf(group); as due) {
                     <generic-badge
                       tone="neutral"
@@ -347,90 +334,25 @@ interface GroupDeadline {
               </generic-button>
             </div>
 
+            <!-- The question being graded, with its number, and its statement and model answer at
+                 hand; the answers are picked in the rail. -->
             <div class="bar-main">
-              <button
-                genericButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-answer-prev
-                [disabled]="!previousId()"
-                [attr.aria-label]="'manualCorrection.focus.previousLabel' | t"
-                (click)="select(previousId())"
-              >
-                <generic-icon name="arrow-left" [size]="14" label="" />
-                {{ 'manualCorrection.focus.previous' | t }}
-              </button>
               @if (questions()[0]; as question) {
                 <div class="bar-question">
-                  <span class="bar-eyebrow">
-                    {{
-                      'manualCorrection.focus.questionEyebrow'
-                        | t: { position: activeQuestionPosition() || 1 }
-                    }}
-                  </span>
                   <p
                     class="statement-text is-clamped"
                     [id]="'statement-' + question.first.correctionId"
                   >
+                    <span class="bar-number" data-question-number>
+                      {{
+                        'manualCorrection.focus.questionNumber'
+                          | t: { position: activeQuestionPosition() || 1 }
+                      }}
+                    </span>
                     {{ question.first.statement | statementText }}
                   </p>
-                  <generic-badge tone="neutral" appearance="soft" size="sm">
-                    {{
-                      'manualCorrection.focus.maxPoints'
-                        | t: { max: maxOf(question.first), scale: question.first.gradeScale }
-                    }}
-                  </generic-badge>
                 </div>
               }
-              <!-- The one counter of the page: what is done, and what still needs a second look. -->
-              <div class="bar-progress">
-                <generic-progress
-                  class="group-progress"
-                  tone="success"
-                  size="sm"
-                  [value]="group.gradedCount"
-                  [max]="group.answers.length"
-                  [ariaLabel]="'manualCorrection.group.progressLabel' | t"
-                  [valueText]="
-                    'manualCorrection.group.progress'
-                      | t: { done: group.gradedCount, total: group.answers.length }
-                  "
-                  [showValue]="false"
-                />
-                <p class="status-line">
-                  {{
-                    'manualCorrection.focus.gradedCount'
-                      | t: { done: group.gradedCount, total: group.answers.length }
-                  }}
-                  @if (flaggedCount() > 0) {
-                    <span class="status-flagged">
-                      · {{ 'manualCorrection.focus.flaggedCount' | t: { count: flaggedCount() } }}
-                    </span>
-                  }
-                </p>
-              </div>
-              @if (activePosition() > 0) {
-                <p class="answer-position">
-                  {{
-                    'manualCorrection.focus.position'
-                      | t: { position: activePosition(), total: group.answers.length }
-                  }}
-                </p>
-              }
-              <button
-                genericButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-answer-next
-                [disabled]="!nextId()"
-                [attr.aria-label]="'manualCorrection.focus.nextLabel' | t"
-                (click)="select(nextId())"
-              >
-                {{ 'manualCorrection.focus.next' | t }}
-                <generic-icon name="arrow-right" [size]="14" label="" />
-              </button>
               @if (questions()[0]) {
                 <button
                   genericButton
@@ -444,7 +366,7 @@ interface GroupDeadline {
                   (click)="rubricShown.set(!rubricShown())"
                 >
                   <generic-icon name="book" [size]="14" label="" />
-                  {{ 'manualCorrection.focus.rubric' | t }}
+                  {{ 'manualCorrection.focus.statementTitle' | t }}
                 </button>
               }
             </div>
@@ -554,7 +476,7 @@ interface GroupDeadline {
                         </p>
                       }
                       @if (hasCriteria(question.first)) {
-                        <h3 class="panel-title">{{ 'manualCorrection.focus.rubric' | t }}</h3>
+                        <h3 class="panel-title">{{ 'manualCorrection.focus.modelAnswer' | t }}</h3>
                         <p class="rubric-text">{{ question.first.rubric }}</p>
                       }
                     </section>
@@ -617,12 +539,31 @@ interface GroupDeadline {
 
                         <!-- HU96: the AI suggestion right under the answer, with what can be done with it. -->
                         @if (aiNoteOf(answer); as note) {
-                          <p class="ai-note">
+                          <p class="ai-note" data-ai-note>
                             <generic-icon name="bot" [size]="16" label="" />
                             <span>
-                              {{ note | t }}
+                              @for (key of note; track key; let first = $first) {
+                                @if (!first) {
+                                  &ngsp;
+                                }
+                                {{ key | t }}
+                              }
                             </span>
                           </p>
+                          <!-- The wait for the suggestion reached its limit: a way to read it again. -->
+                          @if (suggestionStalled(answer)) {
+                            <div class="ai-note-actions">
+                              <generic-button
+                                variant="secondary"
+                                size="sm"
+                                data-suggestion-refresh
+                                [disabled]="service.pending.isLoading()"
+                                (click)="refreshSuggestion()"
+                              >
+                                {{ 'manualCorrection.suggestion.refresh' | t }}
+                              </generic-button>
+                            </div>
+                          }
                         } @else if (hasAiBlock(answer)) {
                           @let view = viewOf(answer.item);
                           <generic-card class="ai-card" padding="md">
@@ -631,11 +572,25 @@ interface GroupDeadline {
                               [attr.aria-labelledby]="'ai-title-' + answer.item.correctionId"
                             >
                               <header class="ai-head">
-                                <h3 class="ai-title" [id]="'ai-title-' + answer.item.correctionId">
+                                <!-- Who suggested it: the AI, or the key terms (no AI involved). -->
+                                <h3
+                                  class="ai-title"
+                                  data-ai-title
+                                  [id]="'ai-title-' + answer.item.correctionId"
+                                >
                                   <span class="ai-mark" aria-hidden="true">
-                                    <generic-icon name="bot" [size]="16" label="" />
+                                    <generic-icon
+                                      [name]="view.kind === 'terms' ? 'key' : 'bot'"
+                                      [size]="16"
+                                      label=""
+                                    />
                                   </span>
-                                  {{ 'manualCorrection.suggestion.queueTitle' | t }}
+                                  {{
+                                    (view.kind === 'terms'
+                                      ? 'manualCorrection.suggestion.queueTitleTerms'
+                                      : 'manualCorrection.suggestion.queueTitle'
+                                    ) | t
+                                  }}
                                 </h3>
                                 @if (view.kind === 'rubric') {
                                   <generic-badge
@@ -686,6 +641,21 @@ interface GroupDeadline {
                                           : ('manualCorrection.feedback.acceptShort'
                                             | t: { points })
                                       }}
+                                    </generic-button>
+                                  }
+                                  <!-- By key terms there is no grade to settle: it fills the grade field to save. -->
+                                  @let termsPoints = termsPointsOf(answer.item);
+                                  @if (termsPoints && canCorrect()) {
+                                    <!-- ui-review: never next to "Aceptar N" above, shown only for an AI (rubric) suggestion -->
+                                    <generic-button
+                                      variant="primary"
+                                      data-accept-terms
+                                      [disabled]="busy()"
+                                      (click)="
+                                        useTermsPoints(answer.item.correctionId, termsPoints)
+                                      "
+                                    >
+                                      {{ 'manualCorrection.feedback.acceptSuggestion' | t }}
                                     </generic-button>
                                   }
                                   @if (justificationOf(answer.item)) {
@@ -1012,8 +982,8 @@ interface GroupDeadline {
         min-width: 0;
       }
 
-      /* The sticky bar: a slim line with the way back and the deadlines, then where the professor
-         is (the question, the progress, the answer) between Previous and Next, and the rubric. */
+      /* The sticky bar: a slim line with the way back and the deadline, then the question and the
+         rubric. The answers are picked in the rail. */
       .focus-bar {
         position: sticky;
         top: var(--bar-top);
@@ -1062,29 +1032,27 @@ interface GroupDeadline {
         color: var(--tpi-text-secondary);
       }
 
+      /* Inline room so the question and the button do not touch the edges of the bar. */
       .bar-main {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-2) var(--space-4);
+        padding-inline: var(--space-4);
       }
 
-      /* The question on one line: its number, its statement cut with an ellipsis, and its worth. */
+      .bar-number {
+        color: var(--tpi-text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* The question on one line, its statement cut with an ellipsis. */
       .bar-question {
         display: flex;
         flex: 1 1 18rem;
         align-items: center;
         gap: var(--space-3);
         min-width: 0;
-      }
-
-      .bar-eyebrow {
-        flex: none;
-        font-size: var(--fs-small);
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--tpi-text-secondary);
       }
 
       .bar-question .statement-text {
@@ -1101,38 +1069,11 @@ interface GroupDeadline {
         line-clamp: 1;
       }
 
-      .bar-question generic-badge {
-        flex: none;
-      }
-
-      /* Where you are: the one counter and its bar. */
-      .bar-progress {
-        display: flex;
-        flex: 1 1 14rem;
-        align-items: center;
-        gap: var(--space-3);
-        min-width: 10rem;
-      }
-
-      .bar-progress .group-progress {
-        flex: 1 1 auto;
-      }
-
-      .status-line {
-        flex: none;
-        margin: 0;
-        font-size: var(--fs-small);
-        font-variant-numeric: tabular-nums;
-        color: var(--tpi-text-secondary);
-      }
-
-      .status-flagged {
-        color: var(--tpi-warning);
-      }
-
+      /* 20rem: the filter (Todas · Pendientes · Corregidas, with three-digit counts) fits the rail
+         without a sideways scroll; 15rem cut it. */
       .focus-layout {
         display: grid;
-        grid-template-columns: 15rem minmax(0, 1fr);
+        grid-template-columns: 20rem minmax(0, 1fr);
         align-items: start;
         gap: var(--space-4);
         min-width: 0;
@@ -1149,6 +1090,11 @@ interface GroupDeadline {
         padding-inline-end: var(--space-3);
         overflow-y: auto;
         border-inline-end: 1px solid var(--tpi-border);
+      }
+
+      /* The filter sits centred over the rail. */
+      .rail-filter {
+        justify-self: center;
       }
 
       .rail-count {
@@ -1302,14 +1248,6 @@ interface GroupDeadline {
         min-width: 0;
       }
 
-      .answer-position {
-        flex: none;
-        margin: 0;
-        font-size: var(--fs-small);
-        font-variant-numeric: tabular-nums;
-        color: var(--tpi-text-secondary);
-      }
-
       .statement-text {
         max-width: 75ch;
         margin: 0;
@@ -1423,6 +1361,12 @@ interface GroupDeadline {
 
       .ai-note generic-icon {
         flex: none;
+      }
+
+      /* The refresh of a suggestion that is taking long, aligned with the text of its note. */
+      .ai-note-actions {
+        margin-top: var(--space-2);
+        padding-left: calc(16px + var(--space-2));
       }
 
       /* HU96: the AI suggestion: its header, the points with the actions, then why and by criterion. */
@@ -1854,26 +1798,6 @@ export class ManualCorrectionPageComponent {
     return group.answers.find(answer => answer.item.correctionId === id) ?? null;
   });
 
-  /** Place of the answer on screen in its challenge, 1-based; 0 when every answer is graded. */
-  protected readonly activePosition = computed(() => {
-    const active = this.activeAnswer();
-    const answers = this.selectedGroup()?.answers ?? [];
-    return active
-      ? answers.findIndex(answer => answer.item.correctionId === active.item.correctionId) + 1
-      : 0;
-  });
-
-  /** The answer before and after the one on screen, pending or graded; null at either end. */
-  private neighbourId(step: -1 | 1): string | null {
-    const answers = this.selectedGroup()?.answers ?? [];
-    // With nothing on screen (all graded) "previous" is the last answer.
-    const position = this.activeAnswer() ? this.activePosition() - 1 : answers.length;
-    return answers[position + step]?.item.correctionId ?? null;
-  }
-
-  protected readonly previousId = computed(() => this.neighbourId(-1));
-  protected readonly nextId = computed(() => this.neighbourId(1));
-
   /** The whole statement and the rubric, opened from the bar's "Rúbrica"; closed to start. */
   protected readonly rubricShown = signal(false);
 
@@ -1919,11 +1843,6 @@ export class ManualCorrectionPageComponent {
       },
     ];
   });
-
-  /** How many answers still to grade need a second look: a suspect answer or an open integrity alert. */
-  protected readonly flaggedCount = computed(
-    () => (this.selectedGroup()?.pending ?? []).filter(item => this.isFlagged(item)).length,
-  );
 
   /**
    * The rows of the rail: every answer of the challenge in its fixed place, with who wrote it and its
@@ -2043,6 +1962,7 @@ export class ManualCorrectionPageComponent {
     return question ? [{ ...question, answers: [active] }] : [];
   });
 
+  /** Number of the question on screen in the challenge, 1-based; 0 when none is on screen. */
   protected readonly activeQuestionPosition = computed(() => {
     const active = this.activeAnswer();
     return (
@@ -2204,19 +2124,6 @@ export class ManualCorrectionPageComponent {
    */
   protected dueOf(group: QueueGroup): GroupDeadline | null {
     return group.dueAt ? this.deadlineAt(group.dueAt) : null;
-  }
-
-  /**
-   * HU96: the professor's own deadline of a group, only while it is ahead. After
-   * it the answers go to the AI and only the cutoff of {@link dueOf} is left.
-   * @param group the group
-   * @returns the deadline, how long is left and the local date, or null
-   */
-  protected teacherDueOf(group: QueueGroup): GroupDeadline | null {
-    if (!group.teacherDueAt || new Date(group.teacherDueAt).getTime() <= this.now()) {
-      return null;
-    }
-    return this.deadlineAt(group.teacherDueAt);
   }
 
   /**
@@ -2725,6 +2632,37 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
+   * The points of a suggestion by key terms, which "Aceptar sugerencia" puts in the grade field. Only
+   * for an answer without a grade; the professor still saves it.
+   * @param item the answer
+   * @returns the suggested points on the content's scale, or null when it is not by key terms
+   */
+  protected termsPointsOf(item: PendingCorrection): string | null {
+    const view = this.viewOf(item);
+    return !isAlreadySettled(item) && view.kind === 'terms' ? view.points : null;
+  }
+
+  /**
+   * Fills the grade field with the points suggested by key terms and moves the focus to it, so the
+   * professor checks them and saves.
+   * @param correctionId the answer
+   * @param points the suggested points, as the grade field takes them
+   */
+  protected useTermsPoints(correctionId: string, points: string): void {
+    if (!this.canCorrect()) return;
+    this.type(correctionId, points);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `[data-correction="${CSS.escape(correctionId)}"] app-correction-grade-form input`,
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /**
    * The AI justification "Usar como base" copies, only with a rubric suggestion (HU123).
    * @param item the answer
    * @returns the justification, or null
@@ -2831,9 +2769,11 @@ export class ManualCorrectionPageComponent {
    * HU96: the one-line note shown instead of the AI card when the suggestion leaves nothing to act on:
    * no suggestion to accept or read, no suspect answer and no handoff to warn about.
    * @param answer the answer, graded in this visit or not
-   * @returns the text key of the note, or null when the full card is needed
+   * Without a suggestion, it says why the AI could not grade it and what to do.
+   * @param answer the answer, graded in this visit or not
+   * @returns the text keys of the note in order, or null when the full card is needed
    */
-  protected aiNoteOf(answer: QueueAnswer): string | null {
+  protected aiNoteOf(answer: QueueAnswer): readonly string[] | null {
     if (
       this.isSuspect(answer.item) ||
       (answer.item.handedToAi && !answer.graded) ||
@@ -2841,10 +2781,35 @@ export class ManualCorrectionPageComponent {
     ) {
       return null;
     }
-    const kind = this.viewOf(answer.item).kind;
-    return kind === 'requested' || kind === 'unavailable' || kind === 'noMaterial'
-      ? `manualCorrection.suggestion.${kind}`
+    const view = this.viewOf(answer.item);
+    if (view.kind === 'unavailable') {
+      return aiUnavailableNoticeKeys(view);
+    }
+    if (this.suggestionStalled(answer)) {
+      return ['manualCorrection.suggestion.requested', 'manualCorrection.suggestion.stalled'];
+    }
+    return view.kind === 'requested' || view.kind === 'noMaterial'
+      ? [`manualCorrection.suggestion.${view.kind}`]
       : null;
+  }
+
+  /**
+   * Whether the page stopped waiting for this answer's suggestion: it is still on its way, but past
+   * the limit of the polling. The service keeps retrying the AI for a while.
+   * @param answer the answer, graded in this visit or not
+   * @returns true for an ungraded answer whose suggestion is still being prepared
+   */
+  protected suggestionStalled(answer: QueueAnswer): boolean {
+    return (
+      !answer.graded && this.suggestionWaitEnded() && this.viewOf(answer.item).kind === 'requested'
+    );
+  }
+
+  /** Reads the queue now and waits again for the suggestions still on their way. */
+  protected refreshSuggestion(): void {
+    this.suggestionWaitEnded.set(false);
+    this.suggestionPollRound.update(round => round + 1);
+    this.service.reload();
   }
 
   /**

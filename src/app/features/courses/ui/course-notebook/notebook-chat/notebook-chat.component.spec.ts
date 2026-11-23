@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { NotebookCounter } from '../../../data-access/notebook-usage';
 import { NotebookFailure } from '../notebook.state';
-import { NotebookChatComponent } from './notebook-chat.component';
+import { NotebookChatComponent, isPdfCommand } from './notebook-chat.component';
 
 describe('NotebookChatComponent header and limits', () => {
   let fixture: ComponentFixture<NotebookChatComponent>;
@@ -106,7 +106,9 @@ describe('NotebookChatComponent header and limits', () => {
       keysLink: '/profile/assistant-key',
       canRetry: false,
     });
-    expect(text()).toContain('Tu key de OpenAI fue rechazada. Revisala o quitala.');
+    expect(text()).toContain(
+      'Tu key de OpenAI fue rechazada. Revisala en tu perfil o elegí la key del curso.',
+    );
     expect(text()).toContain('Revisar mis keys');
     expect(text()).not.toContain('Reintentar');
 
@@ -115,6 +117,38 @@ describe('NotebookChatComponent header and limits', () => {
       failureInfo: { resetsAt: null, provider: null, reason: 'something_new' },
     });
     expect(text()).toContain('Tu key de tu proveedor falló (error del proveedor).');
+    // Without the choice of the key, no button offers it.
+    expect(text()).not.toContain('Usar la key del curso');
+  });
+
+  it('offers the course key when the own key failed; it only opens the settings', () => {
+    render({
+      failure: 'studentKeyFailed',
+      failureInfo: { resetsAt: null, provider: 'OpenAI', reason: 'invalid_key' },
+      canUseCourseKey: true,
+    });
+    let asked = 0;
+    fixture.componentInstance.useCourseKey.subscribe(() => asked++);
+    const button = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(
+      item => item.textContent?.trim() === 'Usar la key del curso',
+    );
+    button!.click();
+    expect(asked).toBe(1);
+  });
+
+  it('warns before asking that the chosen own key is not responding', () => {
+    render({ keyNotice: 'keyFailing', canUseCourseKey: true, keysLink: '/profile/assistant-key' });
+    expect(text()).toContain('Tu key no está respondiendo.');
+    expect(text()).toContain('Usar la key del curso');
+    expect(text()).toContain('Revisar mis keys');
+
+    // The failure of the question already says it: the notice is not told twice.
+    render({
+      keyNotice: 'keyFailing',
+      failure: 'studentKeyFailed',
+      failureInfo: { resetsAt: null, provider: 'OpenAI', reason: 'invalid_key' },
+    });
+    expect(text()).not.toContain('Tu key no está respondiendo.');
   });
 
   it('tells each reason of a failed own key in its own words', () => {
@@ -227,5 +261,61 @@ describe('NotebookChatComponent notices', () => {
     expect(
       renderNotice('blocked', { failureDetail: 'Estás enviando consultas demasiado rápido' }),
     ).toContain('Estás enviando consultas demasiado rápido');
+  });
+});
+
+describe('NotebookChatComponent /pdf command', () => {
+  let fixture: ComponentFixture<NotebookChatComponent>;
+
+  beforeEach(() =>
+    TestBed.configureTestingModule({
+      imports: [NotebookChatComponent],
+      providers: [provideSpanishI18n(), provideRouter([])],
+    }),
+  );
+
+  it('recognizes the command whatever its case and spaces', () => {
+    expect(isPdfCommand(' /PDF ')).toBe(true);
+    expect(isPdfCommand('/pdf de microservicios')).toBe(false);
+  });
+
+  it('runs /pdf instead of asking, and clears the box', () => {
+    fixture = TestBed.createComponent(NotebookChatComponent);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('canSend', false);
+    fixture.componentRef.setInput('draft', '/pdf');
+    fixture.detectChanges();
+    const events: string[] = [];
+    fixture.componentInstance.pdfCommand.subscribe(() => events.push('pdf'));
+    fixture.componentInstance.send.subscribe(() => events.push('send'));
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain('/pdf · Crear PDF del último resumen');
+    element.querySelector<HTMLButtonElement>('.composer-send button')?.click();
+
+    expect(events).toEqual(['pdf']);
+    expect(fixture.componentInstance.draft()).toBe('');
+  });
+
+  it('a partial /p neither runs the command nor asks; the hint button runs it', () => {
+    fixture = TestBed.createComponent(NotebookChatComponent);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('canSend', true);
+    fixture.componentRef.setInput('draft', '/p');
+    fixture.detectChanges();
+    const events: string[] = [];
+    fixture.componentInstance.pdfCommand.subscribe(() => events.push('pdf'));
+    fixture.componentInstance.send.subscribe(() => events.push('send'));
+
+    const element = fixture.nativeElement as HTMLElement;
+    const send = element.querySelector<HTMLButtonElement>('.composer-send button');
+    expect(send?.disabled).toBe(true);
+    send?.click();
+    expect(events).toEqual([]);
+    expect(fixture.componentInstance.draft()).toBe('/p');
+
+    element.querySelector<HTMLButtonElement>('.command-hint button')?.click();
+    expect(events).toEqual(['pdf']);
+    expect(fixture.componentInstance.draft()).toBe('');
   });
 });

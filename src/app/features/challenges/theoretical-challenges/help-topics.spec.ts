@@ -39,7 +39,6 @@ describe('THEORY_HELP_TOPICS', () => {
       'quizComposer',
       'quizNavigationMode',
       'quizRandomOrder',
-      'quizSplitPoints',
     ]);
   });
 

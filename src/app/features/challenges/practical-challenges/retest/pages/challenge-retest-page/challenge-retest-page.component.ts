@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -16,16 +17,20 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
 import {
+  EMPTY,
+  Observable,
   Subscription,
   catchError,
+  expand,
+  filter,
   forkJoin,
+  fromEvent,
   map,
   of,
   switchMap,
-  takeWhile,
   tap,
   timer,
 } from 'rxjs';
@@ -35,24 +40,29 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericSpinner,
-  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { generateUuidV4 } from '../../../../../../core/utils/secure-random-uuid';
 import { CohortRosterService } from '../../../../../courses/data-access/cohort-roster.service';
+import { authoringReturnQueryParams } from '../../../../utils/challenge-authoring-context.util';
 
 import {
   CreateRetestRequest,
+  RETRYABLE_SKIP_REASONS,
   RetestBatch,
   RetestCandidate,
-  awaitsAiAuthorization,
+  RetestPlan,
   canConfirm,
   isInProgress,
   isOutdated,
   outcomesOf,
+  phaseOf,
+  progressOf,
 } from '../../data-access/challenge-retest.models';
 import {
   RetestAttempt,
@@ -68,10 +78,22 @@ import { RetestCandidatesComponent } from '../../ui/retest-candidates/retest-can
 /** Time between two reads of a batch that is still running. */
 const POLL_INTERVAL_MS = 3000;
 
+/**
+ * Time between two reads of a batch that is open but waits for the professor (ready to confirm, or waiting for the
+ * AI authorization): another teacher of the cohort may act on it meanwhile.
+ */
+const IDLE_POLL_INTERVAL_MS = 20000;
+
+/** Longest wait between two reads after failed ones: the screen keeps trying instead of freezing. */
+const MAX_RETRY_INTERVAL_MS = 30000;
+
+/** Time between two quiet reads of the attempts while some of them wait for something that will change. */
+const CANDIDATES_REFRESH_MS = 15000;
+
 /** Query parameter that keeps the open batch in the URL, so a reload does not lose it. */
 const BATCH_QUERY_PARAM = 'batch';
 
-/** Longest reason the backend accepts. */
+/** Longest reason the backend accepts; it is optional. */
 const MAX_REASON_LENGTH = 2000;
 
 /** What the professor sees when a step failed, as the key of its explanation. */
@@ -80,21 +102,24 @@ type FailureKey =
   | 'challengeRetest.request.failed'
   | 'challengeRetest.request.conflict'
   | 'challengeRetest.request.notFound'
+  | 'challengeRetest.request.forbidden'
   | 'challengeRetest.batch.loadFailed'
   | 'challengeRetest.batch.retryFailed'
-  | 'challengeRetest.ai.failed'
   | 'challengeRetest.confirm.failed';
 
 /**
  * Retest of the submitted attempts of a challenge after its professor changed the tests or the rubric (G05).
  *
- * One page, in the order the professor decides: see the attempts, choose them (or take every outdated one), say
- * why, ask for the batch, watch it run, authorize the AI spend if it is needed and confirm once. Nothing changes a
+ * One page, in the order the professor decides: see what the system will do, see the attempts, choose them (or
+ * take every outdated one), optionally say why, ask for the batch (which also authorizes the AI spend the summary
+ * shows), watch it run and confirm once. Nothing changes a
  * grade until the confirmation, and the page says so before anything else. It is a page and not a modal because
  * the flow is long and the batch outlives the session: the professor can leave and come back.
  *
- * Reads are polled while a batch is running and stop by themselves; a repeated request with the same intention
- * reuses its idempotency key, so a double click or a retry is the same batch.
+ * The open batch is read again by itself: every few seconds while its attempts run, more slowly while it waits for
+ * the professor, and right away when the tab comes back to the front. A failed read keeps the last batch on screen,
+ * says so, and tries again with a growing wait, so the professor never has to reload. A repeated request with the
+ * same intention reuses its idempotency key, so a double click or a retry is the same batch.
  */
 @Component({
   selector: 'tpi-challenge-retest-page',
@@ -105,7 +130,6 @@ type FailureKey =
     GenericCallout,
     GenericConfirmModal,
     GenericSpinner,
-    GenericSwitch,
     GenericTextarea,
     RetestBatchComponent,
     RetestBatchesComponent,
@@ -116,15 +140,23 @@ type FailureKey =
     <app-page
       [title]="'challengeRetest.title' | t"
       [subtitle]="'challengeRetest.subtitle' | t"
-      [backLink]="['/challenges', 'practical', 'edit', challengeId()]"
+      [backLink]="backLink()"
       [backLabel]="'challengeRetest.back' | t"
       [focusTitle]="true"
     >
-      <generic-callout tone="info" [title]="'challengeRetest.intro.title' | t">
-        {{ 'challengeRetest.intro.body' | t }}
-      </generic-callout>
+      @if (!batch()?.confirmedAt) {
+        <generic-callout tone="info" [title]="'challengeRetest.intro.title' | t">
+          {{ 'challengeRetest.intro.body' | t }}
+        </generic-callout>
+      }
 
       <p class="tpi-sr-only" role="status" aria-live="polite">{{ liveStatus() }}</p>
+
+      @if (batch() === null && planText(); as summary) {
+        <generic-callout tone="info" [title]="'challengeRetest.plan.title' | t">
+          {{ summary }}
+        </generic-callout>
+      }
 
       @if (failure(); as key) {
         <generic-callout tone="danger" [live]="true">{{ key | t }}</generic-callout>
@@ -135,7 +167,7 @@ type FailureKey =
           <h2>{{ 'challengeRetest.batches.heading' | t }}</h2>
           <tpi-retest-batches
             [batches]="batches()"
-            [currentBatchId]="batch()?.batchId ?? null"
+            [currentBatch]="batch()"
             (open)="openFromList($event)"
           />
         </section>
@@ -150,7 +182,7 @@ type FailureKey =
             {{ 'challengeRetest.batch.heading' | t }}
           </h2>
           @if (current.confirmedAt) {
-            <generic-callout [tone]="confirmResultTone()">
+            <generic-callout [tone]="confirmResultTone()" [title]="confirmedTitle()">
               {{ confirmResult() }}
             </generic-callout>
           }
@@ -159,11 +191,11 @@ type FailureKey =
             [students]="students()"
             [attempts]="attempts()"
             [excludedIds]="excluded()"
-            [authorizing]="authorizing()"
             [confirming]="confirming()"
             [retryingId]="retryingId()"
+            [lastReadAt]="lastReadAt()"
+            [pollFailed]="pollFailed()"
             (excludedChange)="excluded.set($event)"
-            (authorize)="authorizeAi()"
             (retry)="retryItem($event)"
             (confirm)="confirmOpen.set(true)"
           />
@@ -214,22 +246,10 @@ type FailureKey =
           <generic-textarea
             [label]="'challengeRetest.options.reasonLabel' | t"
             [hint]="'challengeRetest.options.reasonHelp' | t"
-            [error]="reasonError()"
-            [required]="true"
             [maxLength]="maxReasonLength"
             [showCount]="true"
             [rows]="3"
             [(value)]="reason"
-          />
-          <generic-switch
-            [label]="'challengeRetest.options.rubricLabel' | t"
-            [hint]="'challengeRetest.options.rubricHelp' | t"
-            [(checked)]="rubricCurrent"
-          />
-          <generic-switch
-            [label]="'challengeRetest.options.reinferLabel' | t"
-            [hint]="'challengeRetest.options.reinferHelp' | t"
-            [(checked)]="reinfer"
           />
           <generic-button variant="primary" [disabled]="requesting()" (click)="request()">
             {{
@@ -266,14 +286,23 @@ export class ChallengeRetestPageComponent {
   private readonly service = inject(ChallengeRetestService);
   private readonly rosterService = inject(CohortRosterService);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
 
   /** The challenge, from the route. */
   readonly challengeId = input.required<string>();
+
+  /** The editor of the challenge, with the way back it was opened with so leaving it still reaches the course. */
+  protected readonly backLink = computed<UrlTree>(() =>
+    this.router.createUrlTree(['/challenges', 'practical', 'edit', this.challengeId()], {
+      queryParams: authoringReturnQueryParams(this.route.snapshot.queryParamMap),
+    }),
+  );
 
   /** Batch heading, focused after a batch replaces or follows an action. */
   private readonly batchHeading = viewChild<ElementRef<HTMLElement>>('batchHeading');
@@ -289,17 +318,19 @@ export class ChallengeRetestPageComponent {
   protected readonly selected = signal<ReadonlySet<string>>(new Set<string>());
   protected readonly excluded = signal<ReadonlySet<string>>(new Set<string>());
   protected readonly reason = signal('');
-  protected readonly rubricCurrent = signal(false);
-  protected readonly reinfer = signal(false);
+  /** What the retest would do, decided by the system; null while it is read or when it cannot be read. */
+  protected readonly plan = signal<RetestPlan | null>(null);
   protected readonly batch = signal<RetestBatch | null>(null);
   protected readonly batches = signal<readonly RetestBatch[]>([]);
   protected readonly requesting = signal(false);
-  protected readonly authorizing = signal(false);
   protected readonly confirming = signal(false);
   protected readonly retryingId = signal<string | null>(null);
   protected readonly confirmOpen = signal(false);
   protected readonly failure = signal<FailureKey | null>(null);
-  protected readonly reasonError = signal('');
+  /** When the open batch was last read, so the screen can say how fresh it is. */
+  protected readonly lastReadAt = signal<Date | null>(null);
+  /** Whether the last read of the open batch failed; the screen keeps the last one and tries again. */
+  protected readonly pollFailed = signal(false);
 
   /** Cohorts of the loaded attempts, which own the roster that knows the student names. */
   private readonly cohortIds = computed<readonly string[]>(() => {
@@ -337,6 +368,38 @@ export class ChallengeRetestPageComponent {
   protected readonly attempts = computed<ReadonlyMap<string, RetestAttempt>>(() =>
     attemptDirectory(this.candidates()),
   );
+
+  /**
+   * What the system decided to do, in words, before the professor asks for it. Asking for the batch authorizes the
+   * AI spend up to the ceiling it shows.
+   */
+  protected readonly planText = computed(() => {
+    const plan = this.plan();
+    if (plan === null || plan.outdated === 0) {
+      return '';
+    }
+    this.i18n.lang();
+    const attempts = (count: number): string =>
+      this.i18n.t(`challengeRetest.plan.attempts${count === 1 ? 'One' : ''}`, { count });
+    const parts = [
+      this.i18n.t('challengeRetest.plan.outdated', {
+        revision: plan.publishedRevision ?? 0,
+        attempts: attempts(plan.outdated),
+      }),
+      this.i18n.t('challengeRetest.plan.sandbox', { attempts: attempts(plan.sandboxOnly) }),
+    ];
+    if (plan.mayNeedAi > 0) {
+      parts.push(
+        this.i18n.t('challengeRetest.plan.ai', {
+          attempts: attempts(plan.mayNeedAi),
+          calls: this.i18n.t(`challengeRetest.plan.calls${plan.maxAiCalls === 1 ? 'One' : ''}`, {
+            count: plan.maxAiCalls,
+          }),
+        }),
+      );
+    }
+    return parts.join(' ');
+  });
 
   /** What the confirmation says it is about to do, with the counts the professor just saw. */
   protected readonly confirmMessage = computed(() => {
@@ -393,6 +456,17 @@ export class ChallengeRetestPageComponent {
     return parts.join(' ');
   });
 
+  /** When the open batch was confirmed, as the title of what the confirmation did; empty while it is open. */
+  protected readonly confirmedTitle = computed(() => {
+    this.i18n.lang();
+    const confirmedAt = this.batch()?.confirmedAt;
+    return confirmedAt == null
+      ? ''
+      : this.i18n.t('challengeRetest.batch.confirmedTitle', {
+          date: this.format.dateTime(confirmedAt),
+        });
+  });
+
   /** Tone of the confirmation result: celebrating only when a grade was actually applied. */
   protected readonly confirmResultTone = computed<'success' | 'info'>(() => {
     const current = this.batch();
@@ -414,22 +488,27 @@ export class ChallengeRetestPageComponent {
     if (current === null) {
       return '';
     }
-    if (current.confirmedAt != null) {
+    const phase = phaseOf(current);
+    if (phase === 'CONFIRMED') {
       return this.confirmResult();
     }
-    if ((current.items ?? []).some(item => item.aiState === 'RUNNING')) {
-      return this.i18n.t('challengeRetest.ai.running');
+    const label = this.i18n.t(`challengeRetest.batch.phase.${phase}.label`);
+    if (phase === 'RUNNING') {
+      // The count of finished attempts changes on every read; it stays out of the live region.
+      return label;
     }
-    if (awaitsAiAuthorization(current)) {
-      return this.i18n.t('challengeRetest.ai.awaiting');
-    }
-    if (isInProgress(current)) {
-      return this.i18n.t('challengeRetest.batch.running');
-    }
-    return canConfirm(current) ? this.i18n.t('challengeRetest.batch.ready') : '';
+    const { done, total } = progressOf(current);
+    return (
+      label + '. ' + this.i18n.t(`challengeRetest.batch.phase.${phase}.detail`, { done, total })
+    );
   });
 
   private polling: Subscription | undefined;
+  private candidatesRefresh: Subscription | undefined;
+  /** Consecutive failed reads of the open batch, which make the next try wait longer. */
+  private failedReads = 0;
+  /** Set when a read answered 404/403, so the watch stops instead of retrying forever. */
+  private batchGone = false;
   private pendingKey: { readonly body: string; readonly key: string } | undefined;
   /** Batch whose read is in flight, so two sources of the same id do not open it twice. */
   private openingBatchId: string | null = null;
@@ -466,7 +545,16 @@ export class ChallengeRetestPageComponent {
       }
       this.openBatch(batchId);
     });
-    this.destroyRef.onDestroy(() => this.polling?.unsubscribe());
+    fromEvent(this.document, 'visibilitychange')
+      .pipe(
+        filter(() => this.document.visibilityState === 'visible'),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(() => this.refreshNow());
+    this.destroyRef.onDestroy(() => {
+      this.polling?.unsubscribe();
+      this.candidatesRefresh?.unsubscribe();
+    });
   }
 
   /**
@@ -480,9 +568,10 @@ export class ChallengeRetestPageComponent {
     this.batches.set([]);
     this.excluded.set(new Set());
     this.selected.set(new Set());
+    this.pendingKey = undefined;
     this.failure.set(null);
-    this.reasonError.set('');
     this.loadCandidates();
+    this.loadPlan();
     const batchId = this.route.snapshot.queryParamMap.get(BATCH_QUERY_PARAM);
     if (batchId !== null && batchId !== '') {
       this.loadBatches(false);
@@ -534,7 +623,38 @@ export class ChallengeRetestPageComponent {
   protected backToCandidates(): void {
     this.clearBatch();
     this.forgetBatch();
+    this.loadCandidates(true);
+    this.loadPlan();
     this.focusAfterRender(this.candidatesHeading);
+  }
+
+  /** Reads what the retest would do now; without it the page simply does not say it. */
+  private loadPlan(): void {
+    // error-toast-exempt: the summary is an aid; the attempts and the request do not depend on it.
+    this.service
+      .plan(this.challengeId())
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: plan => this.plan.set(plan),
+        error: () => this.plan.set(null),
+      });
+  }
+
+  /**
+   * Reads what is on screen again at once, for a tab that comes back to the front: the open batch, or the attempts
+   * when no batch is open.
+   */
+  private refreshNow(): void {
+    const current = this.batch();
+    if (current !== null) {
+      if (current.confirmedAt == null) {
+        this.watch(current.batchId);
+      }
+      return;
+    }
+    if (!this.loading()) {
+      this.loadCandidates(true);
+    }
   }
 
   /**
@@ -545,6 +665,7 @@ export class ChallengeRetestPageComponent {
    */
   private openBatch(batchId: string, focus = false): void {
     this.openingBatchId = batchId;
+    this.excluded.set(new Set());
     this.failure.set(null);
     this.service
       .batch(this.challengeId(), batchId)
@@ -553,7 +674,9 @@ export class ChallengeRetestPageComponent {
         next: batch => {
           this.openingBatchId = null;
           this.loading.set(false);
+          this.candidatesRefresh?.unsubscribe();
           this.batch.set(batch);
+          this.lastReadAt.set(new Date());
           this.rememberBatch(batch.batchId);
           this.watch(batch.batchId);
           if (focus) {
@@ -602,14 +725,22 @@ export class ChallengeRetestPageComponent {
   private clearBatch(): void {
     this.polling?.unsubscribe();
     this.batch.set(null);
+    this.lastReadAt.set(null);
+    this.pollFailed.set(false);
     this.excluded.set(new Set());
   }
 
-  /** Reads the attempts of the challenge. */
-  protected loadCandidates(): void {
+  /**
+   * Reads the attempts of the challenge.
+   * @param quiet whether the read runs behind the table already shown: no spinner, and a failure keeps what is there
+   */
+  protected loadCandidates(quiet = false): void {
+    this.candidatesRefresh?.unsubscribe();
     const recovering = this.loadFailed();
-    this.loading.set(true);
-    this.loadFailed.set(false);
+    if (!quiet) {
+      this.loading.set(true);
+      this.loadFailed.set(false);
+    }
     this.service
       .candidates(this.challengeId())
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -617,14 +748,20 @@ export class ChallengeRetestPageComponent {
         next: response => {
           this.candidates.set(response.candidates);
           this.loading.set(false);
+          this.loadFailed.set(false);
           if (this.failure() === 'challengeRetest.candidates.loadFailed') {
             this.failure.set(null);
           }
-          if (recovering) {
+          if (recovering && !quiet) {
             this.focusAfterRender(this.candidatesHeading);
           }
+          this.scheduleCandidatesRefresh();
         },
         error: () => {
+          if (quiet) {
+            this.scheduleCandidatesRefresh();
+            return;
+          }
           this.loading.set(false);
           this.loadFailed.set(true);
           this.failure.set('challengeRetest.candidates.loadFailed');
@@ -632,13 +769,34 @@ export class ChallengeRetestPageComponent {
       });
   }
 
-  /** Chooses every eligible attempt that was graded with older tests, or older rubric when it is being applied. */
+  /**
+   * Reads the attempts again in a while when some of them wait for something that changes by itself (a
+   * correction still running, a baseline being prepared), so they become eligible on screen without a reload.
+   */
+  private scheduleCandidatesRefresh(): void {
+    this.candidatesRefresh?.unsubscribe();
+    const waiting = this.candidates().some(
+      candidate =>
+        candidate.skipReason !== null && RETRYABLE_SKIP_REASONS.includes(candidate.skipReason),
+    );
+    if (!waiting || this.batch() !== null) {
+      return;
+    }
+    this.candidatesRefresh = timer(CANDIDATES_REFRESH_MS)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.batch() === null) {
+          this.loadCandidates(true);
+        }
+      });
+  }
+
+  /** Chooses every eligible attempt that was graded with an older version of the tests or of the rubric. */
   protected selectOutdated(): void {
-    const includeRubric = this.rubricCurrent();
     this.selected.set(
       new Set(
         this.candidates()
-          .filter(candidate => isOutdated(candidate, includeRubric))
+          .filter(candidate => isOutdated(candidate, true))
           .map(candidate => candidate.attemptId),
       ),
     );
@@ -652,16 +810,9 @@ export class ChallengeRetestPageComponent {
   /** Asks for the batch, once per intention: the same body reuses the same idempotency key. */
   protected request(): void {
     const reason = this.reason().trim();
-    if (reason.length === 0) {
-      this.reasonError.set(this.i18n.t('challengeRetest.options.reasonRequired'));
-      return;
-    }
-    this.reasonError.set('');
     const body: CreateRetestRequest = {
       attemptIds: this.selected().size > 0 ? [...this.selected()] : undefined,
-      reason,
-      llmPolicy: this.reinfer() ? 'REINFER_CHANGED' : 'KEEP',
-      rubricMode: this.rubricCurrent() ? 'CURRENT' : 'PINNED',
+      reason: reason.length > 0 ? reason : undefined,
     };
     const key = this.keyFor(body);
     this.requesting.set(true);
@@ -672,7 +823,10 @@ export class ChallengeRetestPageComponent {
       .subscribe({
         next: created => {
           this.requesting.set(false);
+          this.pendingKey = undefined;
+          this.candidatesRefresh?.unsubscribe();
           this.batch.set(created);
+          this.lastReadAt.set(new Date());
           this.rememberBatch(created.batchId);
           this.watch(created.batchId);
           this.loadBatches(false);
@@ -681,31 +835,6 @@ export class ChallengeRetestPageComponent {
         error: (error: unknown) => {
           this.requesting.set(false);
           this.failure.set(requestFailure(error));
-        },
-      });
-  }
-
-  /** Authorizes the spend of the AI evaluator and keeps watching the batch while it scores. */
-  protected authorizeAi(): void {
-    const current = this.batch();
-    if (current === null) {
-      return;
-    }
-    this.authorizing.set(true);
-    this.failure.set(null);
-    this.service
-      .authorizeAi(this.challengeId(), current.batchId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.authorizing.set(false);
-          this.batch.set(updated);
-          this.watch(updated.batchId);
-          this.focusAfterRender(this.batchHeading);
-        },
-        error: () => {
-          this.authorizing.set(false);
-          this.failure.set('challengeRetest.ai.failed');
         },
       });
   }
@@ -731,9 +860,9 @@ export class ChallengeRetestPageComponent {
           this.watch(updated.batchId);
           this.focusAfterRender(this.batchHeading);
         },
-        error: () => {
+        error: (error: unknown) => {
           this.retryingId.set(null);
-          this.failure.set('challengeRetest.batch.retryFailed');
+          this.failure.set(writeFailure(error, 'challengeRetest.batch.retryFailed'));
         },
       });
   }
@@ -741,7 +870,7 @@ export class ChallengeRetestPageComponent {
   /** Confirms the batch once, leaving out the attempts the professor excluded. */
   protected confirm(): void {
     const current = this.batch();
-    if (current === null) {
+    if (current === null || !canConfirm(current)) {
       return;
     }
     this.confirming.set(true);
@@ -755,29 +884,88 @@ export class ChallengeRetestPageComponent {
           this.batch.set(confirmed);
           this.toast.success(this.confirmResult());
           this.loadBatches(false);
+          this.loadCandidates(true);
           this.focusAfterRender(this.batchHeading);
         },
-        error: () => {
+        error: (error: unknown) => {
           this.confirming.set(false);
-          this.failure.set('challengeRetest.confirm.failed');
+          this.failure.set(writeFailure(error, 'challengeRetest.confirm.failed'));
+          this.watch(current.batchId);
         },
       });
   }
 
   /**
-   * Reads the batch until nothing can change by itself, then stops.
+   * Keeps the open batch fresh until it is confirmed: a read every few seconds while attempts run, a slower one
+   * while it waits for the professor, and a growing wait after a failed read, never giving up.
    * @param batchId the batch to watch
    */
   private watch(batchId: string): void {
     this.polling?.unsubscribe();
-    this.polling = timer(0, POLL_INTERVAL_MS)
+    this.failedReads = 0;
+    this.batchGone = false;
+    this.polling = this.readBatch(batchId)
       .pipe(
-        switchMap(() => this.service.batch(this.challengeId(), batchId)),
-        tap(read => this.batch.set(read)),
-        takeWhile(read => isInProgress(read), true),
+        expand(read => {
+          const wait = this.nextReadIn(read);
+          return wait === null ? EMPTY : timer(wait).pipe(switchMap(() => this.readBatch(batchId)));
+        }),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe({ error: () => this.failure.set('challengeRetest.batch.loadFailed') });
+      .subscribe();
+  }
+
+  /**
+   * Reads the open batch once. A failure is not an error of the screen: the last batch stays and the next turn
+   * tries again.
+   * @param batchId the batch to read
+   * @returns the batch read, or null when the read failed
+   */
+  private readBatch(batchId: string): Observable<RetestBatch | null> {
+    return this.service.batch(this.challengeId(), batchId).pipe(
+      tap(read => {
+        const before = this.batch();
+        this.batch.set(read);
+        this.lastReadAt.set(new Date());
+        this.pollFailed.set(false);
+        this.failedReads = 0;
+        if (before !== null && phaseOf(before) !== phaseOf(read)) {
+          this.loadBatches(false);
+        }
+      }),
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && (error.status === 404 || error.status === 403)) {
+          // The batch is gone or no longer ours: retrying cannot help, so stop and drop it from the URL.
+          this.batchGone = true;
+          this.clearBatch();
+          this.forgetBatch();
+          this.failure.set('challengeRetest.batch.loadFailed');
+          this.loadCandidates();
+          return of(null);
+        }
+        this.failedReads += 1;
+        this.pollFailed.set(true);
+        return of(null);
+      }),
+    );
+  }
+
+  /**
+   * How long to wait before the next read.
+   * @param read the last batch read, or null when the read failed
+   * @returns the wait in milliseconds, or null when the batch is confirmed and nothing changes anymore
+   */
+  private nextReadIn(read: RetestBatch | null): number | null {
+    if (this.batchGone) {
+      return null;
+    }
+    if (read === null) {
+      return Math.min(POLL_INTERVAL_MS * 2 ** this.failedReads, MAX_RETRY_INTERVAL_MS);
+    }
+    if (read.confirmedAt != null) {
+      return null;
+    }
+    return isInProgress(read) ? POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS;
   }
 
   /**
@@ -797,7 +985,7 @@ export class ChallengeRetestPageComponent {
   private keyFor(body: CreateRetestRequest): string {
     const serialized = JSON.stringify(body);
     if (this.pendingKey?.body !== serialized) {
-      this.pendingKey = { body: serialized, key: crypto.randomUUID() };
+      this.pendingKey = { body: serialized, key: generateUuidV4() };
     }
     return this.pendingKey.key;
   }
@@ -829,9 +1017,23 @@ const requestFailure = (error: unknown): FailureKey => {
     if (error.status === 404) {
       return 'challengeRetest.request.notFound';
     }
+    if (error.status === 403) {
+      return 'challengeRetest.request.forbidden';
+    }
     if (error.status === 409) {
       return 'challengeRetest.request.conflict';
     }
   }
   return 'challengeRetest.request.failed';
 };
+
+/**
+ * Explains why an action on an open batch failed: a read-only teacher of the cohort may watch it but not act on it.
+ * @param error what the action threw
+ * @param fallback the explanation of any other failure
+ * @returns the key of the explanation
+ */
+const writeFailure = (error: unknown, fallback: FailureKey): FailureKey =>
+  error instanceof HttpErrorResponse && error.status === 403
+    ? 'challengeRetest.request.forbidden'
+    : fallback;

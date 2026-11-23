@@ -12,8 +12,10 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericDateTimeField,
   GenericSectionCard,
   GenericSegmented,
+  ToastService as UiToastService,
 } from '@2026-p4-fe/ui';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,7 +32,11 @@ import { provideFakeAuthoringParameters } from '../../../challenges/data-access/
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
-import { markPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import {
+  markPracticalContentSaved,
+  markPracticalRevisionFrozen,
+  practicalRevisionFrozenKey,
+} from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import {
   provideFakeLanguageCatalog,
   publishingOption,
@@ -285,6 +291,8 @@ const recoveryJobs = signal<readonly RecoveryJob[]>([]);
 const recoveryJobsSettled = signal(true);
 const beginGeneration = vi.fn<(jobId: string) => void>();
 const getChallengeVersions = vi.fn((_id: string, _options?: unknown) => of<ChallengeVersion[]>([]));
+/** What a test changes in the catalog entry of the edited challenge, e.g. to make it a published practical one. */
+const catalogOverride = signal<Partial<Challenge>>({});
 
 /**
  * Builds the page with every service it reads stubbed. `realTemplate` keeps the shipped markup,
@@ -322,6 +330,7 @@ async function createPage(
   warning.mockReset();
   editChallengeLoadingStub.set(false);
   editChallengeErrorStub.set(undefined);
+  catalogOverride.set({});
   sessionStorage.clear();
 
   // The shipped markup, with everything it mounts treated as unknown: only the stack selector
@@ -337,6 +346,7 @@ async function createPage(
             NgTemplateOutlet,
             GenericCheckbox,
             GenericConfirmModal,
+            GenericDateTimeField,
             GenericSegmented,
             GenericTooltip,
             TPipe,
@@ -427,7 +437,9 @@ async function createPage(
           getChallengeResource: (id?: () => string | undefined): unknown => ({
             value: computed(() => {
               const target = id?.();
-              return (target ? EXISTING_CHALLENGES[target]?.catalog : undefined) ?? CREATED;
+              const catalog =
+                (target ? EXISTING_CHALLENGES[target]?.catalog : undefined) ?? CREATED;
+              return { ...catalog, ...catalogOverride() };
             }),
             isLoading: editChallengeLoadingStub,
             error: editChallengeErrorStub,
@@ -497,7 +509,6 @@ async function createPage(
           templatesResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
         },
       },
-      { provide: ToastService, useValue: { success, warning } },
       {
         provide: RegionalFormatService,
         useValue: { dateTime: (value: string): string => value },
@@ -514,6 +525,19 @@ async function createPage(
       },
     ],
   }).compileComponents();
+
+  const appToast = TestBed.inject(ToastService);
+  appToast.clear();
+  const originalSuccess = appToast.success.bind(appToast);
+  const originalWarning = appToast.warning.bind(appToast);
+  vi.spyOn(appToast, 'success').mockImplementation((...args) => {
+    success(...args);
+    return originalSuccess(...args);
+  });
+  vi.spyOn(appToast, 'warning').mockImplementation((...args) => {
+    warning(...args);
+    return originalWarning(...args);
+  });
 
   fixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
   fixture.componentRef.setInput('cohortId', COHORT_ID);
@@ -609,7 +633,7 @@ function editorHandBack(saved: boolean): void {
   });
 }
 
-/** Answers the course read, whose AI switch the page waits for before it saves by itself. */
+/** Answers the course read, whose AI switch the page waits for before advancing on return. */
 async function answerCourse(): Promise<void> {
   fixture.detectChanges();
   TestBed.inject(HttpTestingController)
@@ -620,6 +644,14 @@ async function answerCourse(): Promise<void> {
   fixture.detectChanges();
   expect(page.aiPermission()).not.toBe('checking');
 }
+
+beforeEach(() => {
+  sessionStorage.clear();
+});
+
+afterEach(() => {
+  sessionStorage.clear();
+});
 
 describe('ChallengeNodeCreatePageComponent — edit mode', () => {
   const node: Activity = {
@@ -662,9 +694,16 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
 
   it('walks the steps with «Siguiente» while editing, until the review only saves', () => {
     const host = fixture.nativeElement as HTMLElement;
-    const nextButton = (): HTMLElement | null =>
-      host.querySelector('[data-testid="edit-next-step"]');
+    const nextButton = (): HTMLElement | null => host.querySelector('[data-testid="next-step"]');
     expect(page.step()).toBe('challenge');
+    expect(page.steps().map(step => step.label)).toEqual([
+      'Desafío',
+      'Reglas',
+      'Curso',
+      'Contenido',
+      'Revisión',
+    ]);
+    expect(host.querySelector('.cn-actions')?.textContent).not.toContain('Guardar');
 
     nextButton()?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
@@ -673,6 +712,9 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.goTo(4);
     fixture.detectChanges();
     expect(nextButton()).toBeNull();
+    expect(host.querySelector('.cn-rv')).not.toBeNull();
+    expect(host.querySelector('.cn-grid-review')).toBeNull();
+    expect(host.querySelector('.cn-actions')?.textContent).toContain('Guardar');
   });
 
   it('does not ask to discard an untouched existing challenge after opening its steps', () => {
@@ -718,10 +760,8 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.hasUnsavedChanges()).toBe(false);
   });
 
-  it('shows the linked challenge definition pre-filled and locks its type', () => {
-    const card = (fixture.nativeElement as HTMLElement).querySelector(
-      'app-challenge-definition-card',
-    );
+  it('shows the linked challenge basics pre-filled and locks its type', () => {
+    const card = (fixture.nativeElement as HTMLElement).querySelector('app-challenge-basics-card');
     expect(card).not.toBeNull();
     expect(page.source()).toBe('new');
     expect(page.form.title()).toBe(CREATED.title);
@@ -951,6 +991,15 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(updateChallenge.mock.calls[0][1].title).toBe('Updated challenge');
   });
 
+  it('saves zero retries on an existing node set to no lives', async () => {
+    page.setLivesMode('NONE');
+    expect(page.nodeRetries()).toBe('0');
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit.mock.calls.at(-1)?.[2]).toMatchObject({ allowedRetries: 0 });
+  });
+
   it('unlocks every step and returns to the first invalid one on save', () => {
     expect(page.steps().every(step => !step.locked)).toBe(true);
     page.goTo(4);
@@ -976,9 +1025,66 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
   });
 
+  describe('publishing the new revision when the edit ends', () => {
+    const publication = (): (HTMLElement & { challengeId?: string }) | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('tpi-revision-publication');
+
+    it('holds the way out for a published practical challenge until its revision is published', async () => {
+      catalogOverride.set({ type: 'PRACTICAL', status: 'PUBLISHED' });
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+      expect(publication()?.challengeId).toBe(CREATED.id);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      publication()?.dispatchEvent(new CustomEvent('finished'));
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain(
+        'select=node-edit',
+      );
+    });
+
+    it('does not freeze again a revision the editor already froze when it was left by the browser back', async () => {
+      catalogOverride.set({ type: 'PRACTICAL', status: 'PUBLISHED' });
+      markPracticalRevisionFrozen(CREATED.id);
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledOnce();
+      sessionStorage.removeItem(practicalRevisionFrozenKey(CREATED.id));
+    });
+
+    it('does not publish a revision for a practical challenge that is not published', async () => {
+      catalogOverride.set({ type: 'PRACTICAL', status: 'DRAFT' });
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledOnce();
+    });
+
+    it('does not publish a revision for a theoretical challenge', async () => {
+      catalogOverride.set({ type: 'THEORETICAL', status: 'PUBLISHED' });
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledOnce();
+    });
+  });
+
   /** A loaded quiz with unsaved edits whose save reports back as the real composer does. */
   function editedQuiz(): ReturnType<typeof vi.fn> {
-    const save = vi.fn(() => page.onContentSaved());
+    const save = vi.fn(() => page.onContentSaved(CREATED.id));
     Object.defineProperty(page, 'composer', {
       value: signal({
         editLoad: signal('ready'),
@@ -1104,6 +1210,117 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.confirmTurnOff();
     await settle();
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+
+  describe('saving an edited node: name, order of writes and one message', () => {
+    const other = (id: string, name: string, challengeId: string): Activity =>
+      ({
+        id,
+        name,
+        challengeId,
+        type: 'theoretical-challenge',
+        positionX: 0,
+        positionY: 0,
+      }) as Activity;
+    const failingQuiz = (submitError: string | null): void => {
+      Object.defineProperty(page, 'composer', {
+        value: signal({
+          editLoad: signal('ready'),
+          selected: signal([{}]),
+          contentProblem: signal(null),
+          totalLabel: signal('100'),
+          submitError: signal(submitError),
+          hasUnsavedComposition: () => true,
+          save: vi.fn(() => page.onContentFailed()),
+        }),
+      });
+    };
+
+    beforeEach(() => {
+      success.mockClear();
+    });
+
+    it('does not report a clash for the node being edited, even when another node of the challenge has its name', async () => {
+      store.sections.set([
+        {
+          id: UNIT_ID,
+          name: 'Unidad 1',
+          activities: [node, other('node-copy', 'Original', CREATED.id)],
+        },
+      ]);
+      expect(page.existingId()).toBe(CREATED.id);
+      expect(page.nodeNameError()).toBe('');
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('still refuses to rename the node to a name another node uses, and writes nothing', async () => {
+      store.sections.set([
+        {
+          id: UNIT_ID,
+          name: 'Unidad 1',
+          activities: [node, other('node-other', 'Punteros', 'challenge-other')],
+        },
+      ]);
+      page.form.title.set('Punteros');
+
+      expect(page.nodeNameError()).not.toBe('');
+      expect(page.titleError()).toBe(page.nodeNameError());
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).not.toHaveBeenCalled();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('says the success once when the node and the questions are saved', async () => {
+      editedQuiz();
+
+      page.submit();
+      await settle();
+
+      expect(success).toHaveBeenCalledOnce();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('does not say the success when the questions fail after the node, and says what stayed saved, once', async () => {
+      failingQuiz('La pregunta 2 no es válida.');
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+      expect(success).not.toHaveBeenCalled();
+      expect(page.errorMessage()).toBe(
+        'El desafío se guardó, pero las preguntas no: La pregunta 2 no es válida.',
+      );
+      expect(page.nodeNameError()).toBe('');
+    });
+
+    it('blocks the save before writing when the questions do not add up, with one message', async () => {
+      Object.defineProperty(page, 'composer', {
+        value: signal({
+          editLoad: signal('ready'),
+          selected: signal([{}]),
+          contentProblem: signal({ text: 'Falta una respuesta correcta.', position: 1 }),
+          totalLabel: signal('100'),
+          submitError: signal(null),
+          hasUnsavedComposition: () => true,
+          save: vi.fn(),
+        }),
+      });
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -1312,6 +1529,15 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
       timeLimitMinutes: 30,
       aiLocked: true,
     };
+
+    it('keeps zero free attempts on «inherit all» for a saved node without lives', async () => {
+      await edit(locked);
+      page.setLivesMode('NONE');
+
+      page.inheritNodeRules();
+
+      expect(page.nodeRetries()).toBe('0');
+    });
 
     it('resets the other rules on «inherit all» and leaves every AI field as it was', async () => {
       await edit(locked);
@@ -1571,9 +1797,115 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
   });
 });
 
+describe('ChallengeNodeCreatePageComponent — prerequisites of a recovery node', () => {
+  const required: Activity = {
+    id: 'node-a',
+    name: 'Nodo A',
+    type: 'theoretical-challenge',
+    isMandatory: true,
+    positionX: 0,
+    positionY: 0,
+  };
+  const other: Activity = { ...required, id: 'node-b', name: 'Nodo B' };
+  const recovery: Activity = {
+    id: 'node-recovery',
+    name: 'Recuperación',
+    type: 'practical-challenge',
+    challengeId: CREATED.id,
+    isMandatory: true,
+    livesPolicy: 'RECOVERY',
+    positionX: 0,
+    positionY: 0,
+    available: true,
+    rule: { op: 'AND', operands: [{ elementId: 'node-a', elementType: 'NODE' }] },
+  };
+
+  /** Opens the page on a stored node of a unit that also holds two other nodes. */
+  async function edit(node: Activity): Promise<void> {
+    await createPage();
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [required, other, node] }]);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+  }
+
+  /** Ids of the nodes the finder lists. */
+  const offeredNodes = (): string[] =>
+    page.prerequisiteTree().flatMap(section => section.nodes.map(node => node.id));
+
+  it('keeps the saved prerequisites of a recovery node, only to take them out', async () => {
+    await edit(recovery);
+
+    expect(page.prerequisitesAllowed()).toBe(false);
+    expect(page.prerequisitesRemovable()).toBe(true);
+    expect(page.prerequisitesShown()).toBe(true);
+    expect(offeredNodes()).toEqual(['node-a']);
+
+    // Nothing new can be picked: a node it does not require yet is ignored.
+    page.togglePrerequisite('node-b');
+    expect(page.prerequisiteIds()).toEqual(['node-a']);
+
+    page.togglePrerequisite('node-a');
+    expect(page.prerequisiteIds()).toEqual([]);
+    expect(page.prerequisitesShown()).toBe(false);
+  });
+
+  it('sends the emptied rule, so the saved prerequisites are cleared', async () => {
+    await edit(recovery);
+
+    page.togglePrerequisite('node-a');
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][3]).toMatchObject({ ruleIds: [] });
+  });
+
+  it('hides the editor of a recovery node that requires nothing', async () => {
+    await edit({ ...recovery, rule: undefined });
+
+    expect(page.prerequisitesShown()).toBe(false);
+    expect(offeredNodes()).toEqual([]);
+  });
+
+  it('offers everything again once the recovery node is switched back to a standard one', async () => {
+    await edit(recovery);
+
+    page.setLivesMode('STANDARD');
+
+    expect(page.prerequisitesAllowed()).toBe(true);
+    expect(offeredNodes()).toEqual(['node-a', 'node-b']);
+    page.togglePrerequisite('node-b');
+    expect(page.prerequisiteIds()).toEqual(['node-a', 'node-b']);
+  });
+
+  it('only empties the rule in remove-only mode: no grouping, no AND / OR switch', async () => {
+    await edit(recovery);
+
+    page.markRuleOperand('node-a');
+    page.setPrerequisiteMode('OR');
+
+    expect(page.ruleMarked()).toEqual([]);
+    expect(page.ruleDraft().op).toBe('AND');
+  });
+
+  it('says a saved minimum XP goes when the node is saved as a recovery one', async () => {
+    await edit({ ...recovery, rule: { op: 'AND', minXp: 200, operands: [] } });
+
+    // The wizard has no field for it: it is said, not dropped silently.
+    expect(page.prerequisitesShown()).toBe(false);
+    expect(page.recoveryDropsMinXp()).toBe(true);
+    expect(page.savedMinXp()).toBe(200);
+
+    page.setLivesMode('STANDARD');
+    expect(page.recoveryDropsMinXp()).toBe(false);
+  });
+});
+
 describe('ChallengeNodeCreatePageComponent — change challenge', () => {
   it('opens the existing challenge picker', async () => {
-    await createPage({ realTemplate: true });
+    await createPage({ mountStep1: true });
     store.sections.set([
       {
         id: UNIT_ID,
@@ -1598,8 +1930,16 @@ describe('ChallengeNodeCreatePageComponent — change challenge', () => {
     fixture.detectChanges();
     expect(page.step()).toBe('challenge');
     expect(page.source()).toBe('existing');
+    const basics = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent))
+      .componentInstance as ChallengeBasicsCardComponent;
+    expect(basics.readOnly()).toBe(true);
+    basics.changeExisting.emit();
+    fixture.detectChanges();
+    expect(page.existingDrawerOpen()).toBe(true);
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-searchable-select'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-existing-challenge-drawer generic-drawer',
+      ),
     ).not.toBeNull();
   });
 });
@@ -1793,7 +2133,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
   function fillTheoretical(withQuiz = true): void {
     page.form.title.set('Recursión');
     page.form.type.set('THEORETICAL');
-    if (withQuiz) fakeComposer(null, () => page.onContentSaved());
+    if (withQuiz) fakeComposer(null, () => page.onContentSaved(CREATED.id));
   }
 
   /** Walks every step forward up to the review. */
@@ -1898,6 +2238,90 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(settings.onTimeLimit).toBeNull();
       expect(settings.itemsAllowed).toBe(true);
       expect(settings.allowedItemEffects.length).toBeGreaterThan(0);
+
+      const toasts = TestBed.inject(UiToastService).toasts();
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0]).toMatchObject({
+        tone: 'neutral',
+        duration: 0,
+        message: 'Se restauraron los valores por defecto de las reglas.',
+        dedupeKey: 'challenge-rules-reset',
+        action: { label: 'Deshacer' },
+      });
+    });
+
+    it('restores the previous rules without confirmation modal when activating «Deshacer» after reset', () => {
+      page.setItemEffects(['ABSORB_FAILURE']);
+      page.setItemsAllowed('off');
+      page.form.difficulty.set('ADVANCED');
+      page.form.approvalThreshold.set('80');
+      page.form.retries.set('3');
+      page.form.aiEvaluator.set(true);
+      page.form.settings.update(settings => ({
+        ...settings,
+        scoreRounding: 'DOWN',
+        gradingMode: 'MANUAL',
+        maxItemsPerAttempt: 2,
+        timeLimitMinutes: 30,
+        onTimeLimit: 'CLOSE',
+        cooldownMinutes: 15,
+        retryPenaltyPercent: 25,
+        countedAttempt: 'LAST',
+        llmAllowed: false,
+        tutorMode: 'AGENT',
+      }));
+
+      page.resetRules();
+
+      const uiToast = TestBed.inject(UiToastService);
+      expect(uiToast.toasts()).toHaveLength(1);
+      expect(page.form.difficulty()).toBe('MEDIUM');
+      expect(page.form.settings().itemsAllowed).toBe(true);
+
+      uiToast.toasts()[0]?.action?.handler();
+
+      expect(page.form.difficulty()).toBe('ADVANCED');
+      expect(page.form.approvalThreshold()).toBe('80');
+      expect(page.form.retries()).toBe('3');
+      expect(page.form.aiEvaluator()).toBe(true);
+      expect(page.livesMode()).toBe('STANDARD');
+      expect(page.form.settings()).toMatchObject({
+        scoreRounding: 'DOWN',
+        gradingMode: 'MANUAL',
+        itemsAllowed: false,
+        allowedItemEffects: [],
+        maxItemsPerAttempt: 2,
+        timeLimitMinutes: 30,
+        onTimeLimit: 'CLOSE',
+        cooldownMinutes: 15,
+        retryPenaltyPercent: 25,
+        countedAttempt: 'LAST',
+        llmAllowed: false,
+        tutorMode: 'AGENT',
+      });
+      // Turning items back on proves `lastItemEffects` was restored as part of the snapshot.
+      page.setItemsAllowed('on');
+      expect(page.form.settings().allowedItemEffects).toEqual(['SHIELD']);
+      expect(uiToast.toasts()).toEqual([]);
+    });
+
+    it('refreshes the undo snapshot in place without stacking toasts and restores livesMode on undo', () => {
+      page.form.difficulty.set('BASIC');
+      page.resetRules();
+
+      page.form.difficulty.set('ADVANCED');
+      page.form.approvalThreshold.set('90');
+      page.setLivesMode('NONE');
+      page.resetRules();
+
+      expect(page.livesMode()).toBe('STANDARD');
+      const uiToast = TestBed.inject(UiToastService);
+      expect(uiToast.toasts()).toHaveLength(1);
+      uiToast.toasts()[0]?.action?.handler();
+
+      expect(page.form.difficulty()).toBe('ADVANCED');
+      expect(page.form.approvalThreshold()).toBe('90');
+      expect(page.livesMode()).toBe('NONE');
     });
 
     it('words an out-of-range approval threshold as «La nota va de 0 a 100.»', () => {
@@ -1919,6 +2343,126 @@ describe('ChallengeNodeCreatePageComponent', () => {
     for (let step = 0; step < 3; step++) page.next();
     expect(page.step()).toBe('content');
   }
+
+  describe('the agentic tutor of a bug-fixing or refactoring challenge', () => {
+    const BUG_FIXING = 'BUG_FIXING';
+
+    /** Reaches «Contenido» with the AI on and the given tutor chosen in «Reglas». */
+    function reachContentWithTutor(tutorMode: 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT'): void {
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true, tutorMode }));
+      reachPracticalContent();
+    }
+
+    beforeEach(() => success.mockClear());
+
+    it('warns when bug fixing is picked with the agentic tutor, and only then', () => {
+      reachContentWithTutor('AGENT');
+      expect(page.agenticTutorWarning()).toBeNull();
+
+      page.chooseModality(BUG_FIXING);
+      expect(page.agenticTutorWarning()).toBe('BUG_FIXING');
+
+      page.form.settings.update(settings => ({ ...settings, tutorMode: 'SOCRATIC_TUTOR' }));
+      expect(page.agenticTutorWarning()).toBeNull();
+
+      page.form.settings.update(settings => ({
+        ...settings,
+        tutorMode: 'AGENT',
+        llmAllowed: false,
+      }));
+      expect(page.agenticTutorWarning()).toBeNull();
+    });
+
+    it.each([
+      ['SOCRATIC_TUTOR', 'Tutor socrático'],
+      ['ASSISTED', 'Asistido'],
+    ] as const)(
+      'switches the tutor to %s on the spot, says so and leaves the step as it was',
+      (tutorMode, name) => {
+        reachContentWithTutor('AGENT');
+        page.chooseModality(BUG_FIXING);
+
+        page.useRecommendedTutor(tutorMode);
+
+        expect(page.form.settings().tutorMode).toBe(tutorMode);
+        expect(page.form.settings().llmAllowed).toBe(true);
+        expect(page.step()).toBe('content');
+        expect(page.form.practicalType()).toBe(BUG_FIXING);
+        expect(page.agenticTutorWarning()).toBeNull();
+        expect(success).toHaveBeenCalledTimes(1);
+        expect(success.mock.calls[0][0]).toContain(name);
+      },
+    );
+
+    it('shows the tutor picked in the warning when the teacher goes back to «Reglas»', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+      page.useRecommendedTutor('ASSISTED');
+
+      page.back();
+      page.back();
+
+      expect(page.step()).toBe('rules');
+      expect(page.form.settings().tutorMode).toBe('ASSISTED');
+    });
+
+    it('keeps the agentic tutor when the teacher says so, until another modality is picked', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+
+      page.keepAgenticTutor();
+
+      expect(page.form.settings().tutorMode).toBe('AGENT');
+      expect(page.agenticTutorWarning()).toBeNull();
+      expect(success).not.toHaveBeenCalled();
+
+      page.chooseModality(BUG_FIXING);
+      expect(page.agenticTutorWarning()).toBeNull();
+
+      page.chooseModality('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      page.chooseModality(BUG_FIXING);
+      expect(page.agenticTutorWarning()).toBe('BUG_FIXING');
+    });
+
+    it('warns a refactoring challenge too, worded for refactoring', () => {
+      reachContentWithTutor('AGENT');
+
+      page.chooseModality('REFACTORING');
+
+      expect(page.agenticTutorWarning()).toBe('REFACTORING');
+      expect(page.agenticTutorTexts()).toEqual({
+        title: 'El tutor agéntico refactoriza el código si se lo piden',
+        body: expect.stringContaining('En un desafío de refactorización') as string,
+      });
+      expect(page.agenticTutorPending()).toBe(true);
+
+      page.useRecommendedTutor('SOCRATIC_TUTOR');
+
+      expect(page.form.settings().tutorMode).toBe('SOCRATIC_TUTOR');
+      expect(page.agenticTutorWarning()).toBeNull();
+      expect(page.agenticTutorPending()).toBe(false);
+    });
+
+    it('words the warning of a bug-fixing challenge for bug fixing', () => {
+      reachContentWithTutor('AGENT');
+
+      page.chooseModality(BUG_FIXING);
+
+      expect(page.agenticTutorTexts()?.title).toBe(
+        'El tutor agéntico resuelve el bug si se lo piden',
+      );
+    });
+
+    it('keeps the agentic tutor of a bug-fixing challenge out of a refactoring one', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+      page.keepAgenticTutor();
+
+      page.chooseModality('REFACTORING');
+
+      expect(page.agenticTutorWarning()).toBe('REFACTORING');
+    });
+  });
 
   it('asks the practical modality and technologies in «Contenido», not on the first step', () => {
     page.form.title.set('Parcial');
@@ -2075,7 +2619,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.contentState()).toBe('generated');
     expect(page.contentStepValid()).toBe(true);
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
-    // A browser back only unlocks the step: the wizard never submits by itself.
+    // A browser back only unlocks the step: the wizard never submits by itself (the editor froze the revision on its way out).
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
@@ -2103,8 +2647,9 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
   });
 
-  it('adds the node and lands on the unit when the editor hands the challenge back saved', async () => {
+  it('moves to «Revisión» without adding the node or publishing when the editor hands the challenge back saved', async () => {
     sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    getChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL', status: 'DRAFT' }));
     editorHandBack(true);
     fixture.componentRef.setInput('resume', 'content');
 
@@ -2112,24 +2657,52 @@ describe('ChallengeNodeCreatePageComponent', () => {
     await answerCourse();
     await settle();
 
-    // As «Siguiente» and «Guardar» on «Revisión»: the node goes into the unit, hidden and linked.
+    // Returning saved advances to «Revisión» and waits for explicit confirmation from the teacher.
     expect(page.step()).toBe('review');
+    expect(page.contentState()).toBe('generated');
     expect(createChallenge).not.toHaveBeenCalled();
-    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
-    expect(store.addActivityAfterPrevious.mock.calls[0][0]).toBe(UNIT_ID);
-    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, {
-      state: {
-        [CREATED_CHALLENGE_STATE_KEY]: {
-          nodeUnitId: UNIT_ID,
-          challengeId: CREATED.id,
-          nodeId: 'node-1',
-          publishVisible: true,
-        },
-      },
-    });
-    // The hand-back is taken: a reload reopens «Contenido» instead of saving again.
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+    // The hand-back is taken: a reload reopens «Contenido» instead of advancing again.
     const state = TestBed.inject(Location).getState() as Record<string, unknown> | null;
     expect(state?.[CREATED_CHALLENGE_STATE_KEY]).toBeUndefined();
+  });
+
+  it('stays on «Contenido» when returning from discarding changes even if content was saved earlier', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    markPracticalContentSaved(CREATED.id);
+    getChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL', status: 'DRAFT' }));
+    editorHandBack(false);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.step()).toBe('content');
+    expect(page.contentState()).toBe('generated');
+    expect(page.contentStepValid()).toBe(true);
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    // Only confirming explicitly on «Revisión» creates the node, publishes and navigates.
+    page.next();
+    expect(page.step()).toBe('review');
+    page.submit();
+    await settle();
+
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(publishChallenge).toHaveBeenCalledWith(
+      CREATED.id,
+      'PUBLISHED',
+      undefined,
+      undefined,
+      'PRACTICAL',
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(`${RETURN_URL}?select=node-1`, expect.anything());
   });
 
   it('only reopens «Contenido» when the editor was left without saving', async () => {
@@ -2834,6 +3407,38 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.reviewItems()).toEqual([]);
   });
 
+  it('hides retries in review when no lives are consumed or exam mode is on, and shows «Ninguno» for 0', () => {
+    const retriesLabel = 'Intentos que no consumen vidas';
+    const rulesRows = (): { label: string; value: unknown }[] =>
+      page.reviewBlocks().find(block => block.step === 'rules')?.rows ?? [];
+
+    // Standard lives with 0 retries: shows «Ninguno» (same text as step 2), never «0».
+    page.setLivesMode('STANDARD');
+    page.setExamMode(false);
+    page.form.retries.set('0');
+    expect(page.reviewStats().find(stat => stat.label === retriesLabel)?.value).toBe('Ninguno');
+    expect(rulesRows().find(row => row.label === retriesLabel)?.value).toBe('Ninguno');
+
+    // Standard lives with 2 retries: shows 2.
+    page.form.retries.set('2');
+    expect(page.reviewStats().find(stat => stat.label === retriesLabel)?.value).toBe(2);
+    expect(rulesRows().find(row => row.label === retriesLabel)?.value).toBe('2');
+
+    // No lives consumed: omits the retries stat and row.
+    page.setLivesMode('NONE');
+    expect(page.reviewStats().some(stat => stat.label === retriesLabel)).toBe(false);
+    expect(rulesRows().some(row => row.label === retriesLabel)).toBe(false);
+
+    // Exam mode with STANDARD underlying livesMode: also omits retries and keeps isMandatory untouched.
+    page.setLivesMode('STANDARD');
+    page.form.retries.set('2');
+    page.isMandatory.set(false);
+    page.setExamMode(true);
+    expect(page.isMandatory()).toBe(false);
+    expect(page.reviewStats().some(stat => stat.label === retriesLabel)).toBe(false);
+    expect(rulesRows().some(row => row.label === retriesLabel)).toBe(false);
+  });
+
   it('names a new node once, in the page title, and not again in the review banner', () => {
     page.form.title.set('Recursión');
 
@@ -2950,6 +3555,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
       selected: signal([{}]),
       contentProblem: signal(problem),
       totalLabel: signal('100'),
+      hasUnsavedComposition: () => false,
+      submitError: signal<string | null>(null),
       save: vi.fn(onSave),
     };
     Object.defineProperty(page, 'composer', { value: signal(composer) });
@@ -2987,7 +3594,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     fillTheoretical();
     let fails = true;
     const composer = fakeComposer(null, () =>
-      fails ? page.onContentFailed() : page.onContentSaved(),
+      fails ? page.onContentFailed() : page.onContentSaved(CREATED.id),
     );
     reachReview();
     expect(page.contentState()).toBe('configured');
@@ -3007,6 +3614,48 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
     expect(composer.save).toHaveBeenCalledTimes(2);
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on «Revisión» with its own error when the question service is unavailable, and retries only the quiz', async () => {
+    fillTheoretical();
+    let fails = true;
+    const composer = fakeComposer(null, () =>
+      fails ? page.onContentFailed('unavailable') : page.onContentSaved(CREATED.id),
+    );
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(composer.save).toHaveBeenCalledWith(CREATED.id);
+    expect(page.step()).toBe('review');
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.theoryServiceUnavailable'),
+    );
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    fails = false;
+    page.submit();
+    await settle();
+
+    expect(createChallenge).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(composer.save).toHaveBeenCalledTimes(2);
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens «Contenido» with the questions error when the service refused the questions', async () => {
+    fillTheoretical();
+    fakeComposer(null, () => page.onContentFailed('validation'));
+    reachReview();
+
+    page.submit();
+    await settle();
+
+    expect(page.step()).toBe('content');
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.contentFailed'),
+    );
   });
 
   it('does not go on from «Contenido» with a quiz whose points do not add up', () => {
@@ -3135,6 +3784,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('publishes the challenge before leaving, so its node is enabled with it', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3155,6 +3805,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('creates the node on in one request when the roadmap keeps it waiting (#2864)', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3176,6 +3827,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('creates the node off once when an older roadmap refuses it, then enables it after publishing (#2864)', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3255,7 +3907,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       });
     });
 
-    it('publishes a returned practical challenge without enabling its course node when hidden', async () => {
+    it('publishes a returned practical challenge, once confirmed, without enabling its course node when hidden', async () => {
       const hiddenDraft = JSON.stringify({
         ...JSON.parse(handedBackDraft()),
         publishVisible: false,
@@ -3267,6 +3919,13 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
       page.ngOnInit();
       await answerCourse();
+      await settle();
+
+      // Handed back saved, the page waits on «Revisión» for the teacher instead of publishing.
+      expect(page.step()).toBe('review');
+      expect(publishChallenge).not.toHaveBeenCalled();
+
+      page.submit();
       await settle();
 
       expect(publishChallenge).toHaveBeenCalledWith(
@@ -3292,6 +3951,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('shows the refusal and retries the publication without creating anything twice', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       publishChallenge.mockReturnValueOnce(throwError(() => new Error('offline')));
@@ -3315,7 +3975,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('names the grading plan that blocks the publication and writes the mode it needs', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3354,7 +4014,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('fixes the challenge the refusal named, even when the page does not hold it in progress', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3390,7 +4050,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('keeps the reason and the action when writing the mode fails', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3420,7 +4080,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('drops the grading plan action when another reason takes the message', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3469,6 +4129,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('skips the publish request when the challenge is already published', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
@@ -3484,6 +4145,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('goes on when the challenge was already published by an earlier attempt', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       publishChallenge.mockReturnValue(
@@ -3505,6 +4167,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('keeps the page and the draft when the node could not be enabled', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       // The state read before publishing sees a draft, so the publication is requested.
@@ -3535,6 +4198,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     it('ignores a publication that answers after the page is gone', async () => {
       const pending = new Subject<Challenge>();
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3553,6 +4217,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('ignores the enable answer after the page is gone', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       let pendingOk: (() => void) | undefined;
@@ -4341,7 +5006,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
       SPRING_PLAIN,
       { ...SPRING, id: 'java-down', available: false, reasonCode: 'STACK_NOT_ENABLED' },
     ]);
-    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'CHALLENGE_TYPE_UNSUPPORTED' });
     fixture.detectChanges();
 
     expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id]);
@@ -4370,14 +5035,14 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     showGeneratedRows();
     selection().stackOptions.set([SPRING, SPRING_PLAIN]);
     selection().chosenStackId.set(SPRING_PLAIN.id);
-    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'CHALLENGE_TYPE_UNSUPPORTED' });
     fixture.detectChanges();
 
     const notice = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-testid="cn-chosen-stack-unavailable"]',
     );
     expect(notice?.textContent?.trim()).toBe(
-      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Este stack no incluye la base de datos que ya elegiste. Elegí otro stack o quitalo.',
+      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Refactorización no admite un stack con H2 en memoria. Elegí otro stack o quitalo.',
     );
   });
 
@@ -5287,6 +5952,27 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(page.step()).toBe('rules');
   });
 
+  it('renders «Ninguno» for 0 retries and omits the retries row when lives are not consumed', () => {
+    reachQuizContent();
+    page.step.set('review');
+    fixture.detectChanges();
+
+    const rulesRows = (): { label?: string; value?: string }[] =>
+      [...(host().querySelectorAll('[data-testid="review-rules"] .cn-rv-row') ?? [])].map(row => ({
+        label: row.querySelector('dt')?.textContent?.trim(),
+        value: row.querySelector('dd')?.textContent?.trim(),
+      }));
+
+    expect(rulesRows()).toContainEqual({
+      label: 'Intentos que no consumen vidas',
+      value: 'Ninguno',
+    });
+
+    page.setLivesMode('NONE');
+    fixture.detectChanges();
+    expect(rulesRows().some(row => row.label === 'Intentos que no consumen vidas')).toBe(false);
+  });
+
   it('switches course visibility from the review banner without changing challenge creation (Figma 2.9a/b)', () => {
     reachQuizContent();
     page.step.set('review');
@@ -5350,6 +6036,134 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     waitingBaseline.set(null);
     fixture.detectChanges();
     expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+  });
+
+  it('shows the real reason of a quiz that did not save, not only the generic text (P5)', () => {
+    reachQuizContent();
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        selected: signal([{}]),
+        contentProblem: signal(null),
+        totalLabel: signal('100'),
+        submitError: signal('Las preguntas no suman el total del cuestionario.'),
+        save: vi.fn(),
+      }),
+    });
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentFailed();
+
+    expect(page.errorMessage()).toBe('Las preguntas no suman el total del cuestionario.');
+  });
+
+  it('keeps the content saved and offers a retry when the audience write fails (P6)', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+    page.audienceSelection.set({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
+    page.step.set('review');
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentSaved(CREATED.id);
+    // The write is running: the button stays off, so a second click cannot save the content again.
+    expect(page.saving()).toBe(true);
+    http
+      .expectOne(
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(page.audienceFailedFor()).toBe(CREATED.id);
+    expect(page.errorMessage()).toBe('');
+    expect(page.saving()).toBe(false);
+    // The notice lives in «Contenido»: a save launched from «Revisión» goes back there to show it.
+    expect(page.step()).toBe('content');
+
+    page.retryAudience();
+    http
+      .expectOne(
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
+
+    expect(page.audienceFailedFor()).toBeNull();
+  });
+
+  it('writes the audience of an edited quiz even when no question changed', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+    page.existingId.set(CREATED.id);
+    Object.defineProperty(page, 'composer', {
+      value: signal({ hasUnsavedComposition: () => false, selected: signal([]) }),
+    });
+    // The professor only added a student to the audience.
+    page.audienceSelection.set({ mode: 'RESTRICTED', groups: [], students: ['u-1'] });
+
+    (page as unknown as { saveEditedQuiz(): void }).saveEditedQuiz();
+
+    const write = http.expectOne(
+      req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+    );
+    expect(write.request.body).toEqual({ mode: 'RESTRICTED', groups: [], students: ['u-1'] });
+    write.flush({
+      mode: 'RESTRICTED',
+      groups: [],
+      students: ['u-1'],
+      updatedBy: null,
+      updatedAt: null,
+    });
+  });
+
+  it('writes nothing when an edited quiz has no new question and the audience did not change', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+    page.existingId.set(CREATED.id);
+    Object.defineProperty(page, 'composer', {
+      value: signal({ hasUnsavedComposition: () => false, selected: signal([]) }),
+    });
+
+    (page as unknown as { saveEditedQuiz(): void }).saveEditedQuiz();
+
+    http.expectNone(req => req.url.endsWith('/audience'));
+  });
+
+  it('warns that the stored audience could not be read, instead of showing «Todos» as if it were true', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+
+    (page as unknown as { loadPersistedAudience(id: string): void }).loadPersistedAudience(
+      CREATED.id,
+    );
+    http
+      .expectOne(
+        req => req.method === 'GET' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(page.audienceReadFailed()).toBe(true);
+    expect(page.audienceReady()).toBe(true);
+  });
+
+  it('goes back to «Contenido» when the composer waits for an answer, instead of hanging on «Guardando…»', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.saving.set(true);
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentHeld();
+
+    expect(page.saving()).toBe(false);
+    expect(page.step()).toBe('content');
+  });
+
+  it('ignores a held save it was not waiting for', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.saving.set(true);
+
+    page.onContentHeld();
+
+    expect(page.saving()).toBe(true);
+    expect(page.step()).toBe('review');
   });
 
   it('offers the grading mode a grading plan needs beside the retry, only for that refusal', () => {
@@ -5617,6 +6431,117 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
       ['/challenges', 'practical', 'edit', CREATED.id],
       expect.anything(),
     );
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the agentic tutor warning of bug fixing and refactoring', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const byTestId = (id: string): HTMLElement | null =>
+    host().querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+    page.form.settings.update(settings => ({
+      ...settings,
+      llmAllowed: true,
+      tutorMode: 'AGENT',
+    }));
+    reachPracticalContent();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    success.mockClear();
+  });
+
+  it('shows the warning under the modality with its three choices once bug fixing is picked', () => {
+    expect(byTestId('agentic-tutor-warning')).toBeNull();
+
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    const callout = byTestId('agentic-tutor-warning');
+    // The kit components are unknown elements here: the title is the bound property.
+    expect(callout?.title).toBe('El tutor agéntico resuelve el bug si se lo piden');
+    expect(callout?.textContent).toContain('Recomendamos el tutor socrático o el asistido');
+    expect(byTestId('agentic-tutor-socratic')?.textContent?.trim()).toBe('Usar tutor socrático');
+    expect(byTestId('agentic-tutor-assisted')?.textContent?.trim()).toBe('Usar asistido');
+    expect(byTestId('agentic-tutor-keep')?.textContent?.trim()).toBe('Mantener agéntico');
+  });
+
+  it('changes the tutor from its button and hides the warning without leaving «Contenido»', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    byTestId('agentic-tutor-assisted')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.form.settings().tutorMode).toBe('ASSISTED');
+    expect(page.step()).toBe('content');
+    expect(byTestId('agentic-tutor-warning')).toBeNull();
+    expect(success).toHaveBeenCalledWith(
+      'Listo: el tutor de IA ahora es «Asistido». Lo podés cambiar en «Reglas».',
+    );
+  });
+
+  it('sits in the column of the modality, not across the whole row', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    const callout = byTestId('agentic-tutor-warning');
+    expect(callout?.closest('.cn-practical-row > .field')).not.toBeNull();
+    expect(callout?.classList).toContain('cn-tutor-warning');
+    expect(callout?.querySelectorAll('.cn-tutor-actions generic-button').length).toBe(3);
+  });
+
+  it('keeps «Armar en el editor» off, and says why, until the warning is answered', async () => {
+    const next = (): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>('[data-testid="next-step"]');
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    expect(next()?.textContent?.trim()).toBe('Armar en el editor');
+    expect(next()?.disabled).toBe(true);
+    expect(byTestId('agentic-tutor-pending-hint')?.textContent?.trim()).toBe(
+      'Para armarlo en el editor, primero elegí qué tutor de IA usar en la advertencia de la modalidad.',
+    );
+
+    // The guard behind the button does not build it either.
+    page.advance();
+    await settle();
+    expect(page.generating()).toBe(false);
+
+    byTestId('agentic-tutor-keep')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.form.settings().tutorMode).toBe('AGENT');
+    expect(byTestId('agentic-tutor-pending-hint')).toBeNull();
+    expect(page.agenticTutorPending()).toBe(false);
+  });
+
+  it('frees «Armar en el editor» once a recommended tutor is picked', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+    expect(page.agenticTutorPending()).toBe(true);
+
+    byTestId('agentic-tutor-socratic')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.agenticTutorPending()).toBe(false);
+    expect(byTestId('agentic-tutor-pending-hint')).toBeNull();
+  });
+
+  it('shows the refactoring wording and blocks «Armar en el editor» for a refactoring challenge', () => {
+    page.chooseModality('REFACTORING');
+    fixture.detectChanges();
+
+    const callout = byTestId('agentic-tutor-warning');
+    expect(callout?.title).toBe('El tutor agéntico refactoriza el código si se lo piden');
+    expect(callout?.textContent).toContain('En un desafío de refactorización');
+    expect(host().querySelector<HTMLButtonElement>('[data-testid="next-step"]')?.disabled).toBe(
+      true,
+    );
+    expect(byTestId('agentic-tutor-pending-hint')).not.toBeNull();
   });
 });
 
@@ -6174,8 +7099,8 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     expect(page.xpFor('CUSTOM')).toBeNull();
   });
 
-  it('keeps rendering the old step-1 grid in edit mode', async () => {
-    await createPage({ realTemplate: true });
+  it('uses the creation wizard layout across all five steps in edit mode while locking linked type', async () => {
+    await createPage({ mountStep1: true });
     const node: Activity = {
       id: 'node-edit',
       name: 'Original',
@@ -6191,11 +7116,176 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     await settle();
     fixture.detectChanges();
 
-    expect(host().querySelector('.cn-grid.cn-grid-side')).not.toBeNull();
-    expect(host().querySelector('app-challenge-definition-card')).not.toBeNull();
-    expect(host().querySelector('generic-icon-picker')).not.toBeNull();
-    expect(host().querySelector('.cn-preview')).not.toBeNull();
-    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
+    // Step 1: shared basics card without legacy source segmented bar, linked type locked.
+    expect(host().querySelector('app-challenge-basics-card')).not.toBeNull();
+    expect(host().querySelector('app-challenge-definition-card')).toBeNull();
+    expect(host().querySelector('.cn-source')).toBeNull();
+    const card = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent))
+      .componentInstance as ChallengeBasicsCardComponent;
+    expect(card.typeLocked()).toBe(true);
+
+    // Step 2: both node and challenge scopes share ChallengeRulesStepComponent (no legacy grid).
+    page.step.set('rules');
+    fixture.detectChanges();
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-items')).toBeNull();
+    page.setRuleScope('challenge');
+    fixture.detectChanges();
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-items')).toBeNull();
+
+    // Step 3: single-card wizard course layout (no legacy two-card grid).
+    page.step.set('course');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-course-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-even')).toBeNull();
+
+    // Step 4: theoretical composer uses wizard layout.
+    page.step.set('content');
+    fixture.detectChanges();
+    const composer = host().querySelector<HTMLElement & { wizard?: boolean }>(
+      'app-compose-quiz-page',
+    );
+    expect(composer?.wizard).toBe(true);
+
+    // Step 5: wizard review layout with 4 step blocks and Guardar action.
+    page.step.set('review');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-review')).toBeNull();
+    expect(host().querySelectorAll('.cn-rv-block').length).toBe(4);
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+  });
+
+  it('reuses the exact five-step wizard in read-only detail mode with zero mutations even for authors', async () => {
+    await createPage({ mountStep1: true });
+    const node: Activity = {
+      id: 'node-view',
+      name: 'Desafío visible',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      isMandatory: true,
+      available: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    // Distinct from author permissions: professor has write permissions, yet readOnly disables writes.
+    expect(page.permissions.can('authorChallenges')).toBe(true);
+    expect(page.isReadOnly()).toBe(true);
+    expect(page.canWrite()).toBe(false);
+    expect(page.hasNodeContext()).toBe(true);
+    expect(page.pageTitle()).toBe('Detalle de desafío');
+
+    // All 5 steps are unlocked and directly navigable.
+    expect(page.steps().map(step => step.label)).toEqual([
+      'Desafío',
+      'Reglas',
+      'Curso',
+      'Contenido',
+      'Revisión',
+    ]);
+    expect(page.steps().every(step => !step.locked)).toBe(true);
+
+    for (let i = 0; i < 5; i++) {
+      page.goTo(i);
+      fixture.detectChanges();
+      expect(page.stepIndex()).toBe(i);
+    }
+
+    // Step 5 review has no save/create button and no publish toggle button.
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('[data-testid="review-publish"] generic-button')).toBeNull();
+    expect(host().querySelector('.cn-actions')?.textContent).not.toContain('Guardar');
+    expect(host().querySelector('.cn-actions')?.textContent).not.toContain('Crear');
+
+    // Enforce readOnly in every mutation handler.
+    const initialTitle = page.form.title();
+    page.setBasicsType('PRACTICAL');
+    page.setSource('replacement');
+    page.setPublishVisible(false);
+    page.setLivesMode('NONE');
+    page.setNodeRetries('3');
+    page.resetRules();
+    page.inheritNodeRules();
+    page.generatePractical();
+    page.editPracticalContent();
+    page.submit();
+    await settle();
+
+    expect(page.form.title()).toBe(initialTitle);
+    expect(page.form.type()).toBe('THEORETICAL');
+    expect(page.publishVisible()).toBe(true);
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(page.canLeave('/courses')).toBe(true);
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale node context belonging to a different challenge in read-only detail', async () => {
+    await createPage({ mountStep1: true });
+    const node: Activity = {
+      id: 'stale-node',
+      name: 'Another challenge',
+      type: 'theoretical-challenge',
+      challengeId: 'another-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unit', activities: [node] }]);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.resolvedChallengeId()).toBe(CREATED.id);
+    expect(page.hasNodeContext()).toBe(false);
+    expect(page.node()).toBeUndefined();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+  });
+
+  it('handles missing course/node context explicitly in read-only detail without fabricating a node', async () => {
+    await createPage({ mountStep1: true });
+    store.sections.set([]);
+    fixture.componentRef.setInput('cohortId', '');
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(page.isReadOnly()).toBe(true);
+    expect(page.hasNodeContext()).toBe(false);
+    expect(page.nodeMissing()).toBe(false);
+    expect(page.unitMissing()).toBe(false);
+    expect(page.steps().every(step => !step.locked)).toBe(true);
+
+    // Step 3 explicitly reports missing course node context instead of fabricated dates.
+    page.goTo(2);
+    fixture.detectChanges();
+    expect(host().textContent).toContain('Sin contexto de curso');
+    expect(host().querySelector('.cn-course-step')).toBeNull();
+
+    // Step 5 review stays accessible with no fabricated visibility toggle.
+    page.goTo(4);
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('[data-testid="review-publish"]')).toBeNull();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
   });
 });
 
@@ -6247,10 +7337,243 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(page.form.retries()).toBe('0');
   });
 
+  it('keeps an exam mandatory and its items off, whatever was chosen before', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.isMandatory.set(false);
+    page.setExamMode(true);
+
+    expect(page.mandatoryEffective()).toBe(true);
+    page.setItemsAllowed('on');
+    expect(page.form.settings().itemsAllowed).toBe(false);
+
+    // Back to a plain challenge the earlier choice is still there.
+    page.setExamMode(false);
+    expect(page.mandatoryEffective()).toBe(false);
+  });
+
+  it("empties the node's own items and attempts for an exam, and gives them back when it is turned off", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setNodeRetries('3');
+    expect(page.nodeEffectsInherited()).toBe(true);
+
+    page.setExamMode(true);
+    expect(page.nodeRetries()).toBe('');
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsInherited()).toBe(false);
+    page.setNodeItemEffects(['XP_MULTIPLIER']);
+    page.setItemEffects(['XP_MULTIPLIER']);
+    expect(page.nodeEffects()).toEqual([]);
+
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
+    expect(page.nodeEffects().length).toBeGreaterThan(0);
+    expect(page.nodeRetries()).toBe('3');
+  });
+
+  it('keeps zero attempts for an exam through «Heredar todas», with the same criterion as clearRetries', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setExamMode(true);
+
+    page.inheritNodeRules();
+
+    // A new node reads the form's retries (0 for an exam); `clearRetries` leaves it blank too.
+    expect(page.nodeRetries()).toBe('');
+    expect(page.form.retries()).toBe('0');
+    expect(page.nodeEffects()).toEqual([]);
+  });
+
+  it("gives back the challenge's item switch and attempt rules when the exam is turned off", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setItemsAllowed('on');
+    page.form.retries.set('3');
+    page.form.settings.update(settings => ({
+      ...settings,
+      cooldownMinutes: 30,
+      retryPenaltyPercent: 10,
+      countedAttempt: 'LAST',
+    }));
+    const before = page.form.settings();
+
+    page.setExamMode(true);
+    expect(page.form.settings().itemsAllowed).toBe(false);
+    expect(page.form.settings().cooldownMinutes).toBe(0);
+
+    page.setExamMode(false);
+    const after = page.form.settings();
+    expect(after.itemsAllowed).toBe(true);
+    expect(after.allowedItemEffects).toEqual(before.allowedItemEffects);
+    expect(after.cooldownMinutes).toBe(30);
+    expect(after.retryPenaltyPercent).toBe(10);
+    expect(after.countedAttempt).toBe('LAST');
+    expect(page.form.retries()).toBe('3');
+  });
+
+  it("empties the node's own items when an exam comes back from a draft", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    const internals = page as unknown as {
+      writeDraft(): boolean;
+      readDraft(): unknown;
+      restoreDraft(draft: unknown): void;
+    };
+    page.setExamMode(true);
+    expect(internals.writeDraft()).toBe(true);
+    const draft = internals.readDraft();
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
+
+    internals.restoreDraft(draft);
+
+    expect(page.examOn()).toBe(true);
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsInherited()).toBe(false);
+    // And turning it off afterwards gives the node its items back.
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
+  });
+
   it('drops the free attempts when «No consume vida» is chosen', () => {
     page.form.retries.set('2');
     page.setLivesMode('NONE');
     expect(page.form.retries()).toBe('0');
+  });
+
+  describe('availability date-time clearing (ui-kit#605)', () => {
+    const queryDateFieldDebugs = (): DebugElement[] =>
+      fixture.debugElement.queryAll(By.directive(GenericDateTimeField));
+
+    const clearDateInput = (fieldDe: DebugElement): void => {
+      const dateInput = (fieldDe.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'input[type="date"]',
+      )!;
+      dateInput.value = '';
+      dateInput.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    const clearHourSelect = (fieldDe: DebugElement): void => {
+      const hourSelect = (fieldDe.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+        'generic-time-field select',
+      )!;
+      hourSelect.value = '';
+      hourSelect.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+
+    it('clears time when the date is cleared in wizard create mode', () => {
+      page.form.title.set('Recursión');
+      page.form.type.set('THEORETICAL');
+      page.availableFrom.set('2026-11-25T23:38');
+      page.availableUntil.set('2026-12-02T23:38');
+      page.next();
+      page.next();
+      expect(page.step()).toBe('course');
+      fixture.detectChanges();
+
+      const fields = queryDateFieldDebugs();
+      expect(fields).toHaveLength(2);
+      const [opensDe, closesDe] = fields;
+      const opens = opensDe.componentInstance as GenericDateTimeField;
+      const closes = closesDe.componentInstance as GenericDateTimeField;
+
+      clearDateInput(opensDe);
+      expect(page.availableFrom()).toBe('');
+      expect(opens.date()).toBe('');
+      expect(opens.time()).toBe('');
+      expect(
+        Array.from(
+          (opensDe.nativeElement as HTMLElement).querySelectorAll('generic-time-field select'),
+        ).map(select => (select as HTMLSelectElement).value),
+      ).toEqual(['', '']);
+
+      clearDateInput(closesDe);
+      expect(page.availableUntil()).toBe('');
+      expect(closes.date()).toBe('');
+      expect(closes.time()).toBe('');
+    });
+
+    it('keeps the date when only the time is cleared in wizard create mode', () => {
+      page.form.title.set('Recursión');
+      page.form.type.set('THEORETICAL');
+      page.availableFrom.set('2026-11-25T23:38');
+      page.availableUntil.set('2026-12-02T23:38');
+      page.next();
+      page.next();
+      fixture.detectChanges();
+
+      const [opensDe, closesDe] = queryDateFieldDebugs();
+      const opens = opensDe.componentInstance as GenericDateTimeField;
+      const closes = closesDe.componentInstance as GenericDateTimeField;
+
+      clearHourSelect(opensDe);
+      expect(page.availableFrom()).toBe('');
+      expect(opens.date()).toBe('2026-11-25');
+      expect(opens.time()).toBe('');
+
+      clearHourSelect(closesDe);
+      expect(page.availableUntil()).toBe('');
+      expect(closes.date()).toBe('2026-12-02');
+      expect(closes.time()).toBe('');
+    });
+
+    it('clears time when the date is cleared and keeps date when only time is cleared in edit mode', async () => {
+      const node: Activity = {
+        id: 'node-edit',
+        name: 'Original',
+        type: 'theoretical-challenge',
+        challengeId: CREATED.id,
+        isMandatory: true,
+        positionX: 0,
+        positionY: 0,
+        available: true,
+        availableFrom: new Date(2026, 10, 25, 23, 38).toISOString(),
+        availableUntil: new Date(2026, 11, 2, 23, 38).toISOString(),
+      };
+      store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+      fixture.componentRef.setInput('nodeId', node.id);
+      fixture.detectChanges();
+      await settle();
+      fixture.detectChanges();
+
+      expect(page.rulesInWizard()).toBe(false);
+      page.goTo(2);
+      expect(page.step()).toBe('course');
+      fixture.detectChanges();
+
+      const fields = queryDateFieldDebugs();
+      expect(fields).toHaveLength(2);
+      const [opensDe, closesDe] = fields;
+      const opens = opensDe.componentInstance as GenericDateTimeField;
+      const closes = closesDe.componentInstance as GenericDateTimeField;
+
+      clearDateInput(opensDe);
+      expect(page.availableFrom()).toBe('');
+      expect(opens.date()).toBe('');
+      expect(opens.time()).toBe('');
+      expect(
+        Array.from(
+          (opensDe.nativeElement as HTMLElement).querySelectorAll('generic-time-field select'),
+        ).map(select => (select as HTMLSelectElement).value),
+      ).toEqual(['', '']);
+
+      clearHourSelect(closesDe);
+      expect(page.availableUntil()).toBe('');
+      expect(closes.date()).toBe('2026-12-02');
+      expect(closes.time()).toBe('');
+
+      // Also verify clearing the date on the closing field in edit mode clears its time.
+      page.availableUntil.set('2026-12-02T23:38');
+      page.hasWindow.set(true);
+      fixture.detectChanges();
+      clearDateInput(closesDe);
+      expect(page.availableUntil()).toBe('');
+      expect(closes.date()).toBe('');
+      expect(closes.time()).toBe('');
+    });
   });
 });
 
@@ -6380,5 +7703,523 @@ describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
     expect(store.addActivityAt).not.toHaveBeenCalled();
     page.existingId.set('another-challenge');
     expect(page.existingLinkedNode()).toBeUndefined();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — draft persistence and reload recovery (R2-5)', () => {
+  beforeEach(async () => {
+    await createPage();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(UiToastService).clear();
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .filter(request => !request.cancelled)
+      .forEach(request => request.flush({}));
+  });
+
+  const RELOAD_MARKER_KEY = `${DRAFT_KEY}:reload`;
+
+  function mountFreshReload(
+    options: { seedMarker?: boolean } = {},
+  ): ChallengeNodeCreatePageComponent {
+    if (options.seedMarker) {
+      sessionStorage.setItem(RELOAD_MARKER_KEY, '1');
+    }
+    const reloaded = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    reloaded.componentRef.setInput('cohortId', COHORT_ID);
+    reloaded.componentRef.setInput('sectionId', SECTION_ID);
+    reloaded.componentRef.setInput('nodeUnitId', UNIT_ID);
+    reloaded.componentRef.setInput('returnUrl', RETURN_URL);
+    reloaded.detectChanges();
+    return reloaded.componentInstance;
+  }
+
+  it('auto-saves steps 1 to 3 in sessionStorage without leaving step 1 for the practical editor', () => {
+    vi.useFakeTimers();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+
+    page.form.title.set('Árboles AVL');
+    page.form.description.set('Implementá rotaciones simples y dobles.');
+    page.setBasicsType('THEORETICAL');
+    page.setIconKey('generic_gem');
+    page.next();
+    expect(page.step()).toBe('rules');
+
+    page.form.difficulty.set('ADVANCED');
+    page.form.approvalThreshold.set('75');
+    page.form.retries.set('2');
+    page.setLivesMode('NONE');
+    fixture.detectChanges();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+
+    vi.advanceTimersByTime(300);
+    const afterRules = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(afterRules['title']).toBe('Árboles AVL');
+    expect(afterRules['description']).toBe('Implementá rotaciones simples y dobles.');
+    expect(afterRules['type']).toBe('THEORETICAL');
+    expect(afterRules['iconKey']).toBe('generic_gem');
+    expect(afterRules['difficulty']).toBe('ADVANCED');
+    expect(afterRules['approvalThreshold']).toBe('75');
+    expect(afterRules['retries']).toBe('0');
+    expect(afterRules['livesMode']).toBe('NONE');
+    expect(afterRules['step']).toBe('rules');
+    expect(afterRules['reached']).toBe(1);
+
+    page.next();
+    expect(page.step()).toBe('course');
+    page.setPrerequisitesOn('some');
+    page.isMandatory.set(false);
+    page.setPublishVisible(false);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(300);
+
+    const afterCourse = JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Record<
+      string,
+      unknown
+    >;
+    expect(afterCourse['step']).toBe('course');
+    expect(afterCourse['reached']).toBe(2);
+    expect(afterCourse['prerequisitesWanted']).toBe(true);
+    expect(afterCourse['isMandatory']).toBe(false);
+    expect(afterCourse['publishVisible']).toBe(false);
+  });
+
+  it('flushes a pending debounced draft synchronously on beforeunload and sets the route reload marker', () => {
+    vi.useFakeTimers();
+    page.form.title.set('Flush inmediato');
+    fixture.detectChanges();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+
+    const event = new Event('beforeunload', { cancelable: true });
+    page.onBeforeUnload(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Flush inmediato"');
+    expect(sessionStorage.getItem(RELOAD_MARKER_KEY)).toBe('1');
+  });
+
+  it('restores steps 1–3, metadata and active step on normal reload with a neutral «Empezar de cero» toast', () => {
+    vi.useFakeTimers();
+    page.form.title.set('Grafos dirigidos');
+    page.form.description.set('Recorrido BFS y DFS.');
+    page.setBasicsType('PRACTICAL');
+    page.setIconKey('generic_gem');
+    page.setExamMode(true);
+    page.next();
+    page.form.difficulty.set('BASIC');
+    page.form.approvalThreshold.set('70');
+    page.next();
+    page.setPrerequisitesOn('some');
+    page.isMandatory.set(false);
+    page.setPublishVisible(false);
+    fixture.detectChanges();
+    vi.advanceTimersByTime(300);
+    page.onBeforeUnload(new Event('beforeunload', { cancelable: true }));
+    fixture.destroy();
+
+    const restored = mountFreshReload();
+
+    expect(sessionStorage.getItem(RELOAD_MARKER_KEY)).toBeNull();
+    expect(restored.step()).toBe('course');
+    expect(restored.steps().find(step => step.id === 'course')?.locked).toBe(false);
+    expect(restored.form.title()).toBe('Grafos dirigidos');
+    expect(restored.form.description()).toBe('Recorrido BFS y DFS.');
+    expect(restored.form.type()).toBe('PRACTICAL');
+    expect(restored.iconKey()).toBe('generic_gem');
+    expect(restored.examMode()).toBe(true);
+    expect(restored.form.difficulty()).toBe('BASIC');
+    expect(restored.form.approvalThreshold()).toBe('70');
+    expect(restored.prerequisitesWanted()).toBe(true);
+    expect(restored.prerequisitesOn()).toBe(true);
+    expect(restored.isMandatory()).toBe(false);
+    expect(restored.publishVisible()).toBe(false);
+    expect(restored.hasUnsavedChanges()).toBe(true);
+
+    const toasts = TestBed.inject(UiToastService).toasts();
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0]).toMatchObject({
+      tone: 'neutral',
+      message: 'Recuperamos tu borrador sin guardar.',
+      action: { label: 'Empezar de cero' },
+    });
+  });
+
+  it('clears sessionStorage and resets the form when activating «Empezar de cero»', () => {
+    vi.useFakeTimers();
+    page.form.title.set('Borrador previo');
+    page.form.description.set('Consigna guardada.');
+    page.setBasicsType('THEORETICAL');
+    page.setIconKey('generic_gem');
+    page.next();
+    page.form.difficulty.set('ADVANCED');
+    page.next();
+    page.setPrerequisitesOn('some');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(300);
+    page.onBeforeUnload(new Event('beforeunload', { cancelable: true }));
+    fixture.destroy();
+
+    const restored = mountFreshReload();
+    const uiToast = TestBed.inject(UiToastService);
+    const notice = uiToast.toasts()[0];
+    expect(notice).toBeDefined();
+
+    notice?.action?.handler();
+    TestBed.tick();
+
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(sessionStorage.getItem(RELOAD_MARKER_KEY)).toBeNull();
+    expect(restored.step()).toBe('challenge');
+    expect(restored.steps().find(step => step.id === 'rules')?.locked).toBe(true);
+    expect(restored.form.title()).toBe('');
+    expect(restored.form.description()).toBe('');
+    expect(restored.basicsType()).toBe('');
+    expect(restored.isDefaultIcon()).toBe(true);
+    expect(restored.form.difficulty()).toBe('MEDIUM');
+    expect(restored.prerequisitesWanted()).toBe(false);
+    expect(restored.hasUnsavedChanges()).toBe(false);
+    expect(uiToast.toasts()).toEqual([]);
+  });
+
+  it('checks practical generation when a practical draft with a saved challenge is restored on reload', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.destroy();
+
+    const restored = mountFreshReload({ seedMarker: true });
+
+    expect(restored.step()).toBe('challenge');
+    expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
+    expect(restored.practicalGeneration()).toBe('ready');
+    expect(TestBed.inject(UiToastService).toasts()).toHaveLength(1);
+  });
+
+  it('discards a stale draft even when PerformanceNavigationTiming reports an earlier SPA reload', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.destroy();
+
+    const getEntriesSpy = vi
+      .spyOn(performance, 'getEntriesByType')
+      .mockReturnValue([{ type: 'reload' } as PerformanceNavigationTiming]);
+    try {
+      const fresh = mountFreshReload();
+
+      expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+      expect(fresh.step()).toBe('challenge');
+      expect(fresh.form.title()).toBe('');
+      expect(fresh.basicsType()).toBe('');
+      expect(fresh.hasUnsavedChanges()).toBe(false);
+      expect(provisioningStatus).not.toHaveBeenCalled();
+      expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+    } finally {
+      getEntriesSpy.mockRestore();
+    }
+  });
+
+  it('removes the stored draft from sessionStorage when all edits are cleared back to pristine', () => {
+    vi.useFakeTimers();
+    page.form.title.set('Borrador temporal');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(300);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"title":"Borrador temporal"');
+
+    page.form.title.set('');
+    fixture.detectChanges();
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(sessionStorage.getItem(RELOAD_MARKER_KEY)).toBeNull();
+  });
+
+  it('gives the restored-draft toast a 10s duration, omits silent discard when progress exists, and dismisses on next()', () => {
+    const toastShowSpy = vi.spyOn(TestBed.inject(ToastService), 'show');
+
+    // Case 1: draft with backend challenge progress omits the silent «Empezar de cero» action.
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.destroy();
+
+    const restoredWithProgress = mountFreshReload({ seedMarker: true });
+    expect(toastShowSpy).toHaveBeenLastCalledWith(
+      'neutral',
+      'Recuperamos tu borrador sin guardar.',
+      undefined,
+      expect.objectContaining({ duration: 10_000 }),
+    );
+    const withProgressOptions = toastShowSpy.mock.lastCall?.[3] as { action?: unknown };
+    expect(withProgressOptions.action).toBeUndefined();
+    expect(TestBed.inject(UiToastService).toasts()[0]?.action).toBeUndefined();
+
+    // Case 2: draft without backend progress offers «Empezar de cero» with duration 10_000 and dismisses on next().
+    restoredWithProgress.form.title.set('Solo paso 1');
+    TestBed.inject(UiToastService).clear();
+    sessionStorage.clear();
+
+    const step1Draft = JSON.stringify({
+      title: 'Solo paso 1',
+      description: '',
+      type: 'THEORETICAL',
+      difficulty: 'MEDIUM',
+      retries: '0',
+      approvalThreshold: '60',
+      settings: restoredWithProgress.form.settings(),
+      practicalType: restoredWithProgress.form.practicalType(),
+      aiEvaluator: false,
+      technologies: [],
+      executionFunction: null,
+      iconKey: restoredWithProgress.iconKey(),
+      hasWindow: true,
+      availableFrom: restoredWithProgress.availableFrom(),
+      availableUntil: restoredWithProgress.availableUntil(),
+      isMandatory: true,
+      publishVisible: true,
+      livesMode: 'STANDARD',
+      prerequisiteIds: [],
+      prerequisiteMode: 'AND',
+      lastItemEffects: [],
+      reached: 0,
+      step: 'challenge',
+      progress: {
+        challenge: null,
+        practicalReady: false,
+        nodeId: null,
+        contentSaved: false,
+        published: false,
+      },
+    });
+    sessionStorage.setItem(DRAFT_KEY, step1Draft);
+    const restoredClean = mountFreshReload({ seedMarker: true });
+
+    const cleanOptions = toastShowSpy.mock.lastCall?.[3] as {
+      duration?: number;
+      action?: { label?: string };
+    };
+    expect(toastShowSpy).toHaveBeenLastCalledWith(
+      'neutral',
+      'Recuperamos tu borrador sin guardar.',
+      undefined,
+      expect.objectContaining({ duration: 10_000 }),
+    );
+    expect(cleanOptions.duration).toBe(10_000);
+    expect(cleanOptions.action?.label).toBe('Empezar de cero');
+    expect(TestBed.inject(UiToastService).toasts()).toHaveLength(1);
+
+    restoredClean.next();
+    expect(restoredClean.step()).toBe('rules');
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+  });
+
+  it('surfaces the exact composer validation message when onContentFailed("validation") is called', () => {
+    page.form.title.set('Cuestionario teórico');
+    page.setBasicsType('THEORETICAL');
+    page.next();
+    page.next();
+    page.next();
+    expect(page.step()).toBe('content');
+
+    const validationMessage = 'Todas las preguntas deben sumar exactamente 100 puntos.';
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        selected: signal([{}]),
+        contentProblem: signal(null),
+        totalLabel: signal('90'),
+        submitError: signal(validationMessage),
+        save: vi.fn(),
+      }),
+    });
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentFailed('validation');
+
+    expect(page.errorMessage()).toBe(validationMessage);
+    expect(page.step()).toBe('content');
+  });
+
+  it('discards a stale draft on a fresh non-reload entry without resume=content', () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    fixture.destroy();
+
+    const freshFixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    freshFixture.componentRef.setInput('cohortId', COHORT_ID);
+    freshFixture.componentRef.setInput('sectionId', SECTION_ID);
+    freshFixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    freshFixture.componentRef.setInput('returnUrl', RETURN_URL);
+    freshFixture.detectChanges();
+    const fresh = freshFixture.componentInstance;
+
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    expect(fresh.step()).toBe('challenge');
+    expect(fresh.form.title()).toBe('');
+    expect(fresh.basicsType()).toBe('');
+    expect(fresh.hasUnsavedChanges()).toBe(false);
+    expect(provisioningStatus).not.toHaveBeenCalled();
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+    freshFixture.destroy();
+  });
+
+  it('keeps hasUnsavedChanges false when opened with a preselected ?type= query param until edited', () => {
+    fixture.destroy();
+    const typedFixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    typedFixture.componentRef.setInput('cohortId', COHORT_ID);
+    typedFixture.componentRef.setInput('sectionId', SECTION_ID);
+    typedFixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    typedFixture.componentRef.setInput('returnUrl', RETURN_URL);
+    typedFixture.componentRef.setInput('type', 'PRACTICAL');
+    typedFixture.detectChanges();
+    const typedPage = typedFixture.componentInstance;
+
+    expect(typedPage.form.type()).toBe('PRACTICAL');
+    expect(typedPage.hasUnsavedChanges()).toBe(false);
+    expect(typedPage.canLeave('/back')).toBe(true);
+
+    typedPage.setBasicsType('THEORETICAL');
+    expect(typedPage.hasUnsavedChanges()).toBe(true);
+
+    typedPage.setBasicsType('PRACTICAL');
+    expect(typedPage.hasUnsavedChanges()).toBe(false);
+
+    typedPage.form.title.set('Primer cambio');
+    expect(typedPage.hasUnsavedChanges()).toBe(true);
+    typedFixture.destroy();
+  });
+
+  it('does not show the restored-draft toast when returning from the practical editor with resume=content', async () => {
+    sessionStorage.setItem(DRAFT_KEY, handedBackDraft());
+    getChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL', status: 'DRAFT' }));
+    editorHandBack(true);
+    fixture.componentRef.setInput('resume', 'content');
+
+    page.ngOnInit();
+    await answerCourse();
+    await settle();
+
+    expect(page.step()).toBe('review');
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+  });
+
+  it('does not restore or auto-save in edit mode or guided recovery without resume=content', () => {
+    const existingDraft = JSON.stringify({
+      title: 'Borrador ajeno',
+      description: '',
+      type: 'THEORETICAL',
+      difficulty: 'MEDIUM',
+      retries: '0',
+      approvalThreshold: '60',
+      settings: page.form.settings(),
+      practicalType: page.form.practicalType(),
+      aiEvaluator: false,
+      technologies: [],
+      executionFunction: null,
+      iconKey: page.iconKey(),
+      hasWindow: true,
+      availableFrom: page.availableFrom(),
+      availableUntil: page.availableUntil(),
+      isMandatory: true,
+      publishVisible: true,
+      livesMode: 'STANDARD',
+      prerequisiteIds: [],
+      prerequisiteMode: 'AND',
+      lastItemEffects: [],
+      reached: 1,
+      step: 'rules',
+      progress: {
+        challenge: null,
+        practicalReady: false,
+        nodeId: null,
+        contentSaved: false,
+        published: false,
+      },
+    });
+
+    sessionStorage.setItem(DRAFT_KEY, existingDraft);
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'node-edit',
+            name: 'Original',
+            type: 'theoretical-challenge',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    const editFixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    editFixture.componentRef.setInput('cohortId', COHORT_ID);
+    editFixture.componentRef.setInput('sectionId', SECTION_ID);
+    editFixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    editFixture.componentRef.setInput('nodeId', 'node-edit');
+    editFixture.componentRef.setInput('returnUrl', RETURN_URL);
+    editFixture.detectChanges();
+
+    expect(editFixture.componentInstance.step()).toBe('challenge');
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+    editFixture.componentInstance.form.title.set('Nuevo título editado');
+    editFixture.detectChanges();
+    expect(sessionStorage.getItem(DRAFT_KEY)).toBe(existingDraft);
+    editFixture.destroy();
+
+    const recoveryKey = `challenge-node-create:${COHORT_ID}:${UNIT_ID}:recovery-job-1`;
+    sessionStorage.setItem(recoveryKey, existingDraft);
+    const guidedFixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    guidedFixture.componentRef.setInput('cohortId', COHORT_ID);
+    guidedFixture.componentRef.setInput('sectionId', SECTION_ID);
+    guidedFixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+    guidedFixture.componentRef.setInput('returnUrl', RETURN_URL);
+    guidedFixture.componentRef.setInput('recoveryOnly', '1');
+    guidedFixture.componentRef.setInput('recoveryGenerate', '1');
+    guidedFixture.componentRef.setInput('recoveryType', 'THEORETICAL');
+    guidedFixture.componentRef.setInput('recoveryJobId', 'job-1');
+    guidedFixture.detectChanges();
+
+    expect(guidedFixture.componentInstance.step()).toBe('content');
+    expect(TestBed.inject(UiToastService).toasts()).toEqual([]);
+    guidedFixture.componentInstance.form.title.set('Cambio en recuperación');
+    guidedFixture.detectChanges();
+    expect(sessionStorage.getItem(recoveryKey)).toBe(existingDraft);
+  });
+
+  it('fires onBeforeUnload when only description, type, icon or exam mode was edited without a title', () => {
+    const checkBeforeUnload = (): boolean => {
+      const event = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(event);
+      return event.defaultPrevented;
+    };
+
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(checkBeforeUnload()).toBe(false);
+
+    page.form.description.set('Solo consigna');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    expect(checkBeforeUnload()).toBe(true);
+
+    page.form.description.set('');
+    expect(page.hasUnsavedChanges()).toBe(false);
+
+    page.setBasicsType('THEORETICAL');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    expect(checkBeforeUnload()).toBe(true);
+
+    page.form.type.set('' as never);
+    expect(page.hasUnsavedChanges()).toBe(false);
+
+    page.setIconKey('generic_gem');
+    expect(page.hasUnsavedChanges()).toBe(true);
+    expect(checkBeforeUnload()).toBe(true);
+
+    page.setIconKey('generic_star');
+    expect(page.hasUnsavedChanges()).toBe(false);
+
+    page.setExamMode(true);
+    expect(page.hasUnsavedChanges()).toBe(true);
+    expect(checkBeforeUnload()).toBe(true);
   });
 });

@@ -1622,6 +1622,25 @@ describe('QuestionEditorPageComponent', () => {
       expect(sentRequest(updateItem).reason).toBeUndefined();
     });
 
+    it('a recalculation that touches no delivery saves right away, with no panel and no reason', () => {
+      const untouched: TheoryItemImpact = {
+        editClassification: 'RECALCULATION',
+        estimatedSubmissions: 0,
+        requeuedAnswers: 0,
+        affectedContents: [],
+      };
+      previewImpact.mockReturnValue(of(untouched));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      expect(updateItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
+      expect(sentRequest(updateItem).reason).toBeUndefined();
+    });
+
     it('cancelling saves nothing and lets the professor save again', () => {
       previewImpact.mockReturnValue(of(RECALCULATION));
       const page = render('7');
@@ -2859,6 +2878,33 @@ describe('QuestionEditorPageComponent', () => {
       chooseType('OPEN_ANSWER');
 
       expect(form().courseHasAi()).toBe(false);
+    });
+
+    it('says the AI is not confirmed but still creates the question, by key terms only', () => {
+      withCohort({ id: 'course-1' });
+      render();
+      chooseType('OPEN_ANSWER');
+      typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
+
+      const notice = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-course-ai-unconfirmed]',
+      )?.textContent;
+      expect(notice).toContain('No pudimos confirmar si este curso tiene IA');
+      expect(notice).toContain('se corrige por términos clave');
+      submitForm();
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(createItem)).not.toHaveProperty('aiCorrection');
+    });
+
+    it('shows no notice when no course is loaded yet', () => {
+      withCohort(null);
+      render();
+      chooseType('OPEN_ANSWER');
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-course-ai-unconfirmed]'),
+      ).toBeNull();
     });
 
     it('creates an open answer with the AI correction off by default when the course has AI', () => {

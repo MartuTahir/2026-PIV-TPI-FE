@@ -1,4 +1,3 @@
-import { HttpResourceRef } from '@angular/common/http';
 import { Provider, WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,8 +9,8 @@ import { ToastService } from '../../../../../../core/services/toast.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
-import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
-import { fakeCourseKpiPageBackend } from '../../testing/fake-course-kpi-page.testing';
+import { CsatKpiReadService } from '../../data-access/csat-kpi-read.service';
+import { fakeCourseKpiPageBackend, fakeKpiRead } from '../../testing/fake-course-kpi-page.testing';
 import { KpiDashboardPageComponent } from './kpi-dashboard-page.component';
 
 /**
@@ -53,8 +52,10 @@ interface MountedPage {
 async function mount(i18n: Provider, platform: CsatKpi, courses: CsatKpi[]): Promise<MountedPage> {
   const kpi = signal<CsatKpi | null>(platform);
   const courseKpis = signal<CsatKpi[]>(courses);
-  const loadError = signal<unknown>(undefined);
-  const reload = vi.fn();
+  // The failure and the retry of the "Cursos" tab are the ones of its page.
+  const backend = fakeCourseKpiPageBackend(() => courseKpis());
+  const loadError = backend.error;
+  const reload = backend.reload;
 
   await TestBed.configureTestingModule({
     imports: [KpiDashboardPageComponent],
@@ -62,17 +63,13 @@ async function mount(i18n: Provider, platform: CsatKpi, courses: CsatKpi[]): Pro
       i18n,
       provideSystemSettingsTesting(),
       {
-        provide: KpiDashboardService,
+        provide: CsatKpiReadService,
         useValue: {
-          coursePageResource: fakeCourseKpiPageBackend(() => courseKpis()).coursePageResource,
-          kpi,
-          courseKpis,
-          platformKpis: {
-            value: signal([platform, ...courses]),
-            isLoading: signal(false),
-            error: loadError,
-            reload,
-          } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
+          coursePageResource: backend.coursePageResource,
+          consolidatedResource: (): ReturnType<typeof fakeKpiRead> =>
+            fakeKpiRead(() => kpi() ?? undefined),
+          courseResource: (courseId: () => string | undefined): ReturnType<typeof fakeKpiRead> =>
+            fakeKpiRead(() => courseKpis().find(entry => entry.courseId === courseId())),
           downloadKpisExport: vi.fn(),
         },
       },

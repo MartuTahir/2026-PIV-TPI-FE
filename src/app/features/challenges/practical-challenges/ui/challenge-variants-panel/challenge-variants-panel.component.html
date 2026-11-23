@@ -121,6 +121,7 @@
                 variant="secondary"
                 size="sm"
                 [routerLink]="['/challenges/practical/edit', row['id']]"
+                queryParamsHandling="preserve"
                 [attr.aria-label]="row['editLabel']"
                 [attr.data-variant-focus]="row['id']"
               >

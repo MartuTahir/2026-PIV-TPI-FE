@@ -41,6 +41,7 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { ItemCategoryService } from '../../../challenges/theoretical-challenges/data-access/item-category.service';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
 import { CourseImportOrchestrator } from '../../data-access/course-import/course-import.orchestrator';
 import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
@@ -264,6 +265,7 @@ class CoursesServiceStub {
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
     return {
       value: this.mockCohortsSignal,
+      hasValue: () => this.mockCohortsSignal() !== undefined,
       isLoading: this.isLoadingSignal,
       error: this.errorSignal,
       status: signal(200),
@@ -283,6 +285,10 @@ describe('CourseListPageComponent', () => {
     fetchAll: ReturnType<typeof vi.fn>;
     getItem: ReturnType<typeof vi.fn>;
     createItem: ReturnType<typeof vi.fn>;
+  };
+  let questionCategories: {
+    listForCourse: ReturnType<typeof vi.fn>;
+    createForCourse: ReturnType<typeof vi.fn>;
   };
   let router: Router;
   let permissions: { can: ReturnType<typeof vi.fn> };
@@ -308,6 +314,10 @@ describe('CourseListPageComponent', () => {
       fetchAll: vi.fn(() => of([])),
       getItem: vi.fn(),
       createItem: vi.fn(),
+    };
+    questionCategories = {
+      listForCourse: vi.fn(() => of([])),
+      createForCourse: vi.fn(),
     };
     permissions = { can: vi.fn(() => false) };
     const emptyRoadmap = {
@@ -335,6 +345,7 @@ describe('CourseListPageComponent', () => {
         { provide: RoadmapDataPort, useValue: roadmap },
         { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
         { provide: TheoryBankService, useValue: questionBank },
+        { provide: ItemCategoryService, useValue: questionCategories },
         { provide: AuthService, useValue: authService },
         { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
@@ -580,19 +591,9 @@ describe('CourseListPageComponent', () => {
         link => link.textContent?.trim() === 'Volver al inicio',
       );
 
-    it('offers a manager with Backoffice access a header action to the Backoffice home', () => {
-      const link = backofficeLink(renderAs('gestor', ['openBackoffice']));
-
-      expect(link?.getAttribute('href')).toBe('/admin');
-      expect(link?.closest('.back-to-home')).not.toBeNull();
-    });
-
-    it('keeps the organization of the current URL in the destination', () => {
-      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses');
-
-      const link = backofficeLink(renderAs('admin', ['openBackoffice']));
-
-      expect(link?.getAttribute('href')).toBe('/o/tup/admin');
+    it('does not render a duplicate back-to-home link in the page body (the shell provides it)', () => {
+      expect(backofficeLink(renderAs('gestor', ['openBackoffice']))).toBeUndefined();
+      expect(backofficeLink(renderAs('admin', ['openBackoffice']))).toBeUndefined();
     });
 
     it('hides it from an admin without Backoffice access, whose /admin would be a 404', () => {
@@ -753,6 +754,7 @@ describe('CourseListPageComponent', () => {
     });
 
     it('shows the spinner while the cohorts load', () => {
+      coursesService.mockCohortsSignal.set(undefined);
       coursesService.isLoadingSignal.set(true);
       studentFixture.detectChanges();
 
@@ -860,6 +862,7 @@ describe('CourseListPageComponent', () => {
     });
 
     it('shows loading spinner with aria-busy when cohorts are loading (CA1)', () => {
+      coursesService.mockCohortsSignal.set(undefined);
       coursesService.isLoadingSignal.set(true);
       fixture.detectChanges();
 
@@ -1736,6 +1739,10 @@ describe('CourseListPageComponent pending survey', () => {
         { provide: RoadmapDataPort, useValue: {} },
         { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
         { provide: TheoryBankService, useValue: { fetchAll: vi.fn(() => of([])) } },
+        {
+          provide: ItemCategoryService,
+          useValue: { listForCourse: vi.fn(() => of([])), createForCourse: vi.fn() },
+        },
         { provide: AuthService, useValue: auth },
         { provide: AccountingService, useValue: new AccountingServiceStub() },
         { provide: ExternalGroupsService, useValue: quietGroups() },

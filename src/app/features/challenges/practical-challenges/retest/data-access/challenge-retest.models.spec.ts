@@ -113,6 +113,10 @@ describe('challenge retest models', () => {
       expect(canConfirm(batch({ summary: summary({ awaitingAi: 1, aiCalls: 2 }) }))).toBe(false);
       expect(canConfirm(batch({ summary: null }))).toBe(false);
     });
+
+    it('refuses a finished batch while the AI is still scoring an attempt', () => {
+      expect(canConfirm(batch({ items: [item({ aiState: 'RUNNING' })] }))).toBe(false);
+    });
   });
 
   describe('awaitsAiAuthorization', () => {
@@ -143,11 +147,14 @@ describe('challenge retest models', () => {
       expect(isInProgress(wireOpen)).toBe(true);
     });
 
-    it('stops when nothing can change by itself, including a batch that waits for the professor', () => {
-      expect(isInProgress(batch())).toBe(false);
+    it('keeps reading while the AI is about to score, which starts by itself', () => {
       expect(isInProgress(batch({ summary: summary({ awaitingAi: 1, finished: false }) }))).toBe(
-        false,
+        true,
       );
+    });
+
+    it('stops when nothing can change by itself', () => {
+      expect(isInProgress(batch())).toBe(false);
       expect(isInProgress(batch({ confirmedAt: '2026-10-30T13:00:00Z', summary: null }))).toBe(
         false,
       );

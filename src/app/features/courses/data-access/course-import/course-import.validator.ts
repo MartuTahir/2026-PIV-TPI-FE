@@ -85,6 +85,137 @@ const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const GITHUB_HOSTS: readonly string[] = ['github.com', 'www.github.com'];
 
+/** Byte limits of a practical template: one file, and all of them together. */
+const TEMPLATE_LIMITS = {
+  maxFileBytes: 65536,
+  maxTotalBytes: 524288,
+} as const;
+
+/** One list of a practical template: its key, the source root of its files and the path they take. */
+interface TemplateGroup {
+  readonly key: 'starterFiles' | 'visibleTests' | 'hiddenTests';
+  readonly root: string;
+  readonly pattern: RegExp;
+  readonly min: number;
+  readonly max: number;
+}
+
+/**
+ * The three lists of a practical template, each with its own maximum of files. Every path segment,
+ * folder and class name alike, starts with a letter or an underscore, as a Java identifier does.
+ */
+const TEMPLATE_GROUPS: readonly TemplateGroup[] = [
+  {
+    key: 'starterFiles',
+    root: 'src/main/java/',
+    pattern:
+      /^src\/main\/java\/ar\/edu\/utn\/(?:[A-Za-z_][A-Za-z0-9_]*\/)*[A-Za-z_][A-Za-z0-9_]*\.java$/,
+    min: 1,
+    max: 20,
+  },
+  {
+    key: 'visibleTests',
+    root: 'src/test/java/',
+    pattern: /^src\/test\/java\/ar\/edu\/utn\/visible\/[A-Za-z_][A-Za-z0-9_]*\.java$/,
+    min: 0,
+    max: 10,
+  },
+  {
+    key: 'hiddenTests',
+    root: 'tests/src/test/java/',
+    pattern: /^tests\/src\/test\/java\/ar\/edu\/utn\/hidden\/[A-Za-z_][A-Za-z0-9_]*\.java$/,
+    min: 1,
+    max: 10,
+  },
+];
+
+/**
+ * The package a Java file declares, read on the code without comments. `[ \t]` instead of `\s`, so
+ * the keyword must start its own line and the name stays on that line.
+ */
+const PACKAGE_DECLARATION = /^[ \t]*package[ \t]+([\w.]+)[ \t]*;/m;
+/** The annotations that make a test: JUnit 5 ones, with or without their package. */
+const TEST_ANNOTATION =
+  /@(?:org\.junit\.jupiter\.(?:api|params)\.)?(?:Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b/;
+
+/**
+ * Java source without its comments, in one pass. `//` runs to the end of its line and `/* ... *\/`
+ * to its close (an unclosed one runs to the end of the source). String, character and text block
+ * literals are copied as they are, escapes included, so a `//` inside them is not a comment. Line
+ * breaks are kept, so the lines of the code keep their numbers.
+ */
+export function stripJavaComments(source: string): string {
+  const out: string[] = [];
+  const length = source.length;
+  let i = 0;
+  while (i < length) {
+    const char = source[i];
+    const next = source[i + 1];
+    if (char === '/' && next === '/') {
+      const end = source.indexOf('\n', i);
+      if (end === -1) break;
+      i = end;
+    } else if (char === '/' && next === '*') {
+      const close = source.indexOf('*/', i + 2);
+      const stop = close === -1 ? length : close + 2;
+      // The line breaks of the comment stay; the rest of it goes.
+      out.push(source.slice(i, stop).replace(/[^\n]/g, ''));
+      i = stop;
+    } else if (source.startsWith('"""', i)) {
+      const stop = endOfLiteral(source, i + 3, '"""');
+      out.push(source.slice(i, stop));
+      i = stop;
+    } else if (char === '"' || char === "'") {
+      const stop = endOfLiteral(source, i + 1, char);
+      out.push(source.slice(i, stop));
+      i = stop;
+    } else {
+      out.push(char);
+      i += 1;
+    }
+  }
+  return out.join('');
+}
+
+/**
+ * Index just after the close of a literal whose body starts at `from`. Escapes skip the next
+ * character. A quote or text block that does not close ends at the line break (or the end), so an
+ * unclosed literal never swallows the rest of the file.
+ */
+function endOfLiteral(source: string, from: number, close: string): number {
+  const isTextBlock = close.length === 3;
+  let j = from;
+  while (j < source.length) {
+    const char = source[j];
+    if (char === '\\') {
+      j += 2;
+    } else if (source.startsWith(close, j)) {
+      return j + close.length;
+    } else if (!isTextBlock && char === '\n') {
+      return j;
+    } else {
+      j += 1;
+    }
+  }
+  return source.length;
+}
+
+/** Whether a practical challenge is one a template can be built for: Java algorithms, nothing else. */
+function isTemplateSetupSupported(challenge: Obj): boolean {
+  // The default modality, when `practicalType` is absent, is ALGORITHMS_WITH_AUTOMATIC_TESTS: the
+  // only one a template is built for, so an absent value is supported as the explicit one is.
+  const unset = (value: unknown): boolean =>
+    value === undefined || value === null || value === 'NONE';
+  return (
+    challenge['language'] === 'JAVA' &&
+    (challenge['practicalType'] === undefined ||
+      challenge['practicalType'] === 'ALGORITHMS_WITH_AUTOMATIC_TESTS') &&
+    challenge['stack'] === undefined &&
+    unset(challenge['frontend']) &&
+    unset(challenge['persistence'])
+  );
+}
+
 export const isPlainObject = (value: unknown): value is Obj =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -521,6 +652,7 @@ class CourseImportValidation {
       max: COURSE_IMPORT_TEXT_LIMITS.description,
     });
     this.flag(childPath(path, 'isVisible'), unit['isVisible'], true);
+    this.contentOf(unit, path);
 
     const sections = this.array(childPath(path, 'sections'), unit['sections'], true) ?? [];
     sections.forEach((section, index) =>
@@ -545,17 +677,22 @@ class CourseImportValidation {
       max: COURSE_IMPORT_TEXT_LIMITS.description,
     });
     this.flag(childPath(path, 'isVisible'), section['isVisible'], true);
+    this.contentOf(section, path);
 
-    const materialsPath = childPath(path, 'materials');
-    (this.array(materialsPath, section['materials'], true) ?? []).forEach((item, index) =>
-      this.material(item, itemPath(materialsPath, index)),
-    );
     const quizzesPath = childPath(path, 'quizzes');
     (this.array(quizzesPath, section['quizzes'], true) ?? []).forEach((item, index) =>
       this.quiz(item, itemPath(quizzesPath, index)),
     );
+  }
+
+  /** The materials and pending files a unit or a section carries, checked with the same rules. */
+  private contentOf(container: Record<string, unknown>, path: string): void {
+    const materialsPath = childPath(path, 'materials');
+    (this.array(materialsPath, container['materials'], true) ?? []).forEach((item, index) =>
+      this.material(item, itemPath(materialsPath, index)),
+    );
     const filesPath = childPath(path, 'pendingFiles');
-    (this.array(filesPath, section['pendingFiles'], true) ?? []).forEach((item, index) =>
+    (this.array(filesPath, container['pendingFiles'], true) ?? []).forEach((item, index) =>
       this.pendingFile(item, itemPath(filesPath, index)),
     );
   }
@@ -724,6 +861,118 @@ class CourseImportValidation {
       );
     }
     this.setupConflicts(path, challenge);
+    this.template(challenge, path);
+  }
+
+  /**
+   * Optional files of a practical challenge: the base code, the visible tests and the hidden tests.
+   * Only the setup the backend can build from them is accepted (Java, algorithms, no stack, no
+   * frontend, no persistence); the file rules are checked only then.
+   */
+  private template(challenge: Obj, path: string): void {
+    if (challenge['template'] === undefined) return;
+    const templatePath = childPath(path, 'template');
+    const template = this.object(templatePath, challenge['template']);
+    if (!template) return;
+    if (!isTemplateSetupSupported(challenge)) {
+      this.report(templatePath, 'PRACTICAL_TEMPLATE_UNSUPPORTED_SETUP');
+      return;
+    }
+
+    const files: { readonly file: Obj; readonly path: string; readonly group: TemplateGroup }[] =
+      [];
+    for (const group of TEMPLATE_GROUPS) {
+      const groupPath = childPath(templatePath, group.key);
+      const value = template[group.key];
+      const items = this.array(groupPath, value, false) ?? [];
+      // A list that is missing or empty: the hidden tests have their own code, the others REQUIRED.
+      if (items.length === 0 && (value === undefined || Array.isArray(value))) {
+        if (group.key === 'hiddenTests') {
+          this.report(groupPath, 'PRACTICAL_TEMPLATE_HIDDEN_TESTS_REQUIRED');
+        } else if (group.min > 0) {
+          this.report(groupPath, 'REQUIRED');
+        }
+      }
+      if (items.length > group.max) {
+        this.report(groupPath, 'PRACTICAL_TEMPLATE_TOO_MANY_FILES', {
+          max: group.max,
+          actual: items.length,
+        });
+      }
+      items.forEach((item, index) => {
+        const filePath = itemPath(groupPath, index);
+        const file = this.object(filePath, item);
+        if (file) files.push({ file, path: filePath, group });
+      });
+    }
+
+    const seen = new Set<string>();
+    let totalBytes = 0;
+    for (const { file, path: filePath, group } of files) {
+      const pathField = childPath(filePath, 'path');
+      const contentField = childPath(filePath, 'content');
+      const filePathValue = file['path'];
+      let validPath: string | undefined;
+      if (filePathValue === undefined) {
+        this.report(pathField, 'REQUIRED');
+      } else if (typeof filePathValue !== 'string') {
+        this.report(pathField, 'INVALID_TYPE');
+      } else if (!group.pattern.test(filePathValue) || filePathValue.includes('//')) {
+        this.report(pathField, 'PRACTICAL_TEMPLATE_INVALID_PATH');
+      } else {
+        validPath = filePathValue;
+        const key = filePathValue.toLowerCase();
+        if (seen.has(key)) this.report(pathField, 'PRACTICAL_TEMPLATE_DUPLICATE_PATH');
+        seen.add(key);
+      }
+
+      const content = file['content'];
+      if (content === undefined) {
+        this.report(contentField, 'REQUIRED');
+      } else if (typeof content !== 'string') {
+        this.report(contentField, 'INVALID_TYPE');
+      } else {
+        const bytes = new TextEncoder().encode(content).length;
+        totalBytes += bytes;
+        if (bytes > TEMPLATE_LIMITS.maxFileBytes) {
+          // Too large is the violation of this file: its content is not checked any further.
+          this.report(contentField, 'PRACTICAL_TEMPLATE_FILE_TOO_LARGE', {
+            max: TEMPLATE_LIMITS.maxFileBytes,
+            actual: bytes,
+          });
+        } else if (content.trim() === '' || content.includes('\u0000')) {
+          this.report(contentField, 'PRACTICAL_TEMPLATE_INVALID_CONTENT');
+        } else if (validPath !== undefined) {
+          this.javaFile(content, validPath, group, contentField);
+        }
+      }
+    }
+    if (totalBytes > TEMPLATE_LIMITS.maxTotalBytes) {
+      this.report(templatePath, 'PRACTICAL_TEMPLATE_TOO_LARGE', {
+        max: TEMPLATE_LIMITS.maxTotalBytes,
+        actual: totalBytes,
+      });
+    }
+  }
+
+  /**
+   * A Java file of a template declares the package of its folder. A test has a test annotation, and
+   * a hidden test declares a type with the name of its file. Comments do not count for any of them.
+   */
+  private javaFile(content: string, filePath: string, group: TemplateGroup, field: string): void {
+    const code = stripJavaComments(content);
+    const expectedPackage = filePath
+      .slice(group.root.length, filePath.lastIndexOf('/'))
+      .replace(/\//g, '.');
+    let valid = PACKAGE_DECLARATION.exec(code)?.[1] === expectedPackage;
+    if (group.key !== 'starterFiles' && !TEST_ANNOTATION.test(code)) valid = false;
+    if (group.key === 'hiddenTests') {
+      const name = filePath.slice(filePath.lastIndexOf('/') + 1, -'.java'.length);
+      if (!new RegExp(`\\b(class|record|interface|enum)\\s+${name}\\b`).test(code)) {
+        valid = false;
+      }
+    }
+    if (!valid) this.report(field, 'PRACTICAL_TEMPLATE_INVALID_CONTENT');
   }
 
   /** Array of catalog ids: each item must be one of the allowed ids. */

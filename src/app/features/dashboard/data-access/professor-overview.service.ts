@@ -22,7 +22,7 @@ import { ProfessorCourseOverview } from './professor-overview.models';
 /** A read slower than this shows as "no data": it cannot hold the to-do list back. */
 const READ_TIMEOUT_MS = 10000;
 /**
- * Courses read at the same time. Each one is four requests and the browser opens only a few
+ * Courses read at the same time. Each one is four or five requests and the browser opens only a few
  * connections per host: reading all eight at once queued the last ones past the timeout, and the
  * table came back empty.
  */
@@ -42,6 +42,20 @@ export function mostUrgentContentId(items: readonly PendingByContent[] | null): 
     .filter(item => !!due(item))
     .sort((a, b) => (due(a) ?? '').localeCompare(due(b) ?? ''));
   return (dated[0] ?? open[0])?.contentId ?? null;
+}
+
+/**
+ * Challenges with answers waiting for the professor. A challenge can hold several contents, so the
+ * contents are grouped by their challenge; one the service sends without it counts on its own.
+ *
+ * @param items the pending answers of each content
+ * @returns how many challenges wait, or `null` when the list could not be read
+ */
+export function challengesToGrade(items: readonly PendingByContent[] | null): number | null {
+  if (!items) return null;
+  return new Set(
+    items.filter(item => item.pending > 0).map(item => item.challengeId ?? item.contentId),
+  ).size;
 }
 
 /**
@@ -80,6 +94,7 @@ export class ProfessorOverviewService {
       summary: this.read<CohortSummary>(cohortSummaryEndpoint(id)),
       progress: this.read<ApiResponse<RoadmapCohortProgressWire>>(cohortProgressEndpoint(id)),
       answers: this.read<PendingByContent[]>(PENDING_BY_CONTENT_PATH, params),
+      // The appeals themselves, for the oldest one and the widget of the home.
       appeals: this.read<PendingAppeal[]>(APPEALS_PATH, params),
     }).pipe(
       map(({ summary, progress, answers, appeals }) => {
@@ -93,12 +108,14 @@ export class ProfessorOverviewService {
           name: cohortDisplayName(cohort),
           active: wire?.activeLast7Days ?? wire?.activeLast_7Days ?? null,
           enrolled: wire?.totalEnrolled ?? null,
-          // One row per challenge: the home counts challenges with something to grade, not answers.
-          pendingChallenges: answers ? answers.filter(item => item.pending > 0).length : null,
+          // The home counts challenges with something to grade, not answers nor contents.
+          pendingChallenges: challengesToGrade(answers),
           answersContentId: mostUrgentContentId(answers),
           nextDueAt: dues[0] ?? null,
           appeals: appeals?.length ?? null,
           requests: summary ? (summary.enrollments.byStatus.PENDING ?? 0) : null,
+          pendingByContent: answers,
+          pendingAppeals: appeals,
         };
       }),
     );

@@ -116,6 +116,23 @@ export interface CourseCreditScope {
 export interface CourseCreditQuery extends CourseCreditScope {
   granularity: CreditGranularity;
 }
+export interface CreditRosterSort {
+  key: 'name' | 'cost' | 'allocated' | 'consumed' | 'available';
+  direction: 'asc' | 'desc';
+}
+
+export interface CourseCreditRosterQuery extends CourseCreditQuery {
+  page: number;
+  size: number;
+  search: string;
+  sort: CreditRosterSort;
+}
+
+export interface ProfessorCreditRosterPage {
+  items: { studentId: string; record?: ProfessorCreditStudent | null }[];
+  page: { number: number; size: number; totalItems: number; totalPages: number };
+}
+
 export interface CourseCreditStudentQuery extends CourseCreditQuery {
   studentId: string;
 }

@@ -776,41 +776,6 @@ describe('CoursesService', () => {
     expect(result?.settings).toEqual({ displayName: 'Comisión 1' });
   });
 
-  it('builds the enrollments query resource with the PENDING status filter', () => {
-    service.getCohortEnrollmentsResource(
-      () => 'cohort-1',
-      () => 'PENDING',
-      () => 0,
-      () => 20,
-    );
-
-    expect(httpService.resourceEndpoint).toBe(
-      '/course/course-cohorts/cohort-1/enrollments?page=0&size=20&status=PENDING',
-    );
-  });
-
-  it('skips the global error toast of the enrollments resource', () => {
-    service.getCohortEnrollmentsResource(
-      () => 'cohort-1',
-      () => 'PENDING',
-      () => 0,
-      () => 1,
-    );
-    expect(httpService.resourceEndpoint).toBe(
-      '/course/course-cohorts/cohort-1/enrollments?page=0&size=1&status=PENDING',
-    );
-    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
-  });
-
-  it('skips the enrollments request when the cohort id is not available yet', () => {
-    service.getCohortEnrollmentsResource(
-      () => undefined,
-      () => 'PENDING',
-    );
-
-    expect(httpService.resourceEndpoint).toBe('');
-  });
-
   it('posts the mandatory reason when approving an enrollment by exception', () => {
     service.approveEnrollmentException('enroll-1', 'Documentación válida').subscribe();
 

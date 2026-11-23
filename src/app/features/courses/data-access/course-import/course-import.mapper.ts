@@ -15,6 +15,7 @@ import type {
   CourseImportCreateRequest,
   CourseImportElementKind,
   CourseImportPayload,
+  CourseImportPayloadUnit,
   CourseImportSubjectRef,
 } from './course-import.api.models';
 import { ROADMAP_SYNC_STEP_KEY, stepKeys } from './course-import.api.models';
@@ -359,12 +360,16 @@ function challengePayload(challenge: ImportChallenge): ImportChallenge {
     frontend: challenge.frontend,
     persistence: challenge.persistence,
     practicalType: challenge.practicalType,
+    template: challenge.template,
   });
 }
 
-/** A unit of the payload, with its sections and its challenges. */
-function unitPayload(unit: ImportUnit): ImportUnit {
-  return dropUndefined<ImportUnit>({
+/**
+ * A unit of the payload, with its sections and its challenges. The unit's own materials and pending
+ * files are left out: Courses does not know them, the front creates them after the import.
+ */
+function unitPayload(unit: ImportUnit): CourseImportPayloadUnit {
+  return dropUndefined<CourseImportPayloadUnit>({
     ref: unit.ref,
     name: unit.name,
     description: unit.description,
@@ -397,6 +402,29 @@ export function buildCourseImportRequest(
   };
 }
 
+/** What an import document creates, counted for the summary of an import an agent prepared. */
+export interface CourseImportDocumentCounts {
+  readonly units: number;
+  readonly sections: number;
+  readonly theoreticalChallenges: number;
+  readonly practicalChallenges: number;
+}
+
+/**
+ * Counts the units, sections and challenges of a document, by challenge type.
+ * @param doc the document, from a payload or from the teacher's file
+ * @returns the counts the summary shows
+ */
+export function documentCounts(doc: CourseImportDocument): CourseImportDocumentCounts {
+  const challenges = doc.units.flatMap(unit => unit.challenges);
+  return {
+    units: doc.units.length,
+    sections: doc.units.reduce((total, unit) => total + unit.sections.length, 0),
+    theoreticalChallenges: challenges.filter(challenge => challenge.type === 'THEORETICAL').length,
+    practicalChallenges: challenges.filter(challenge => challenge.type === 'PRACTICAL').length,
+  };
+}
+
 /**
  * The canonical document of a payload Courses stored. The payload is the same shape, so this only
  * fills what the document model requires: the subject name (empty when the import referred to an
@@ -413,6 +441,9 @@ export function documentOfPayload(payload: CourseImportPayload): CourseImportDoc
     units: payload.units.map(unit => ({
       ...unit,
       isVisible: unit.isVisible ?? true,
+      // Courses does not keep the unit's own materials or pending files: they are not in the payload.
+      materials: [],
+      pendingFiles: [],
       challenges: unit.challenges ?? [],
       sections: (unit.sections ?? []).map(section => ({
         ...section,
@@ -522,6 +553,9 @@ function challengeSteps(challenge: ImportChallenge, unitRef: string): CourseImpo
     });
   } else {
     steps.push({ stepKey: stepKeys.practical(ref), kind: 'practical', ref, challengeRef: ref });
+    if (challenge.template !== undefined) {
+      steps.push({ stepKey: stepKeys.template(ref), kind: 'template', ref, challengeRef: ref });
+    }
   }
   steps.push({
     stepKey: stepKeys.roadmapNode(ref),

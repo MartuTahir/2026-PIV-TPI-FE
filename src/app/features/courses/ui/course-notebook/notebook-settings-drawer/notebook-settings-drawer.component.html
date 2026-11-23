@@ -116,32 +116,29 @@
         [disabled]="!keyChoiceEnabled()"
         (valueChange)="pickKey($event)"
       />
-      <p class="hint">{{ 'courses.notebook.settings.key.periodHint' | t }}</p>
-
-      @if (!keyChoiceEnabled()) {
-        <generic-callout tone="info" density="compact">
-          {{ 'courses.notebook.settings.key.soon' | t }}
+      @if (ownFailing() && keyDraft() === 'student') {
+        <generic-callout tone="warning" density="compact">
+          {{ 'courses.notebook.settings.key.failingNotice' | t }}
         </generic-callout>
       }
+      <p class="hint">{{ 'courses.notebook.settings.key.periodHint' | t }}</p>
 
-      @if (keyDraft() === 'student') {
-        @if (keyChoiceEnabled() && modelOptions().length > 0) {
-          <generic-select
-            [label]="'courses.notebook.settings.key.model' | t"
-            [hint]="'courses.notebook.settings.key.modelHint' | t"
-            [options]="modelOptions()"
-            [value]="modelDraft()"
-            (valueChange)="modelDraft.set($event)"
-          />
-        }
-        <div class="keys-box">
-          <span class="label">{{ 'courses.notebook.settings.key.keysTitle' | t }}</span>
-          <p class="hint">{{ 'courses.notebook.settings.key.keysHint' | t }}</p>
-          <generic-button variant="secondary" size="sm" icon="key" (click)="leaveOpen.set(true)">
-            {{ 'courses.notebook.settings.key.manage' | t }}
-          </generic-button>
-        </div>
+      @if (keyDraft() === 'student' && keyChoiceEnabled() && modelOptions().length > 0) {
+        <generic-select
+          [label]="'courses.notebook.settings.key.model' | t"
+          [hint]="'courses.notebook.settings.key.modelHint' | t"
+          [options]="modelOptions()"
+          [value]="modelDraft()"
+          (valueChange)="modelDraft.set($event)"
+        />
       }
+      <div class="keys-box">
+        <span class="label">{{ 'courses.notebook.settings.key.keysTitle' | t }}</span>
+        <p class="hint">{{ 'courses.notebook.settings.key.keysHint' | t }}</p>
+        <generic-button variant="secondary" size="sm" icon="key" (click)="leaveOpen.set(true)">
+          {{ 'courses.notebook.settings.key.manage' | t }}
+        </generic-button>
+      </div>
     </section>
   }
 
@@ -161,7 +158,7 @@
     <generic-button
       variant="primary"
       [busy]="saving()"
-      [disabled]="saving() || draft() === null || nameInvalid()"
+      [disabled]="saving() || (draft() === null && !keyChanged()) || nameInvalid()"
       (click)="submit()"
     >
       {{ (saving() ? 'courses.notebook.settings.saving' : 'courses.notebook.settings.save') | t }}

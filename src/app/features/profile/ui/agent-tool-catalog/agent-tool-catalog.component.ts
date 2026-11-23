@@ -3,21 +3,24 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericDisclosure,
+  GenericCard,
   GenericEmptyState,
   GenericIcon,
+  GenericIconName,
   GenericListItem,
   GenericSearchField,
   GenericSectionCard,
   GenericSegmentedOption,
   GenericSegmented,
   GenericText,
+  GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   AGENT_TOOLS,
   AgentTool,
+  AgentToolGroupId,
   AgentToolScope,
   filterAgentTools,
 } from '../../data-access/agent-tools.catalog';
@@ -35,9 +38,21 @@ const CANNOT_KEYS = [
   'accounts',
 ];
 
+/** Decorative icon of each group; the group name next to it carries the meaning. */
+const GROUP_ICONS: Readonly<Record<AgentToolGroupId, GenericIconName>> = {
+  course: 'book',
+  courseDrafts: 'edit',
+  cohortSummaries: 'trending-up',
+  courseImport: 'upload',
+  questionBank: 'quiz',
+  challenges: 'swords',
+  rubrics: 'sliders',
+  market: 'store',
+};
+
 /**
  * The tools an agent can call through the MCP server, searchable and filtered by scope, and the
- * things it can never do. The groups stay folded unless the person is searching.
+ * things it can never do. Every group is a card with all its tools in view.
  */
 @Component({
   selector: 'app-agent-tool-catalog',
@@ -46,7 +61,7 @@ const CANNOT_KEYS = [
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericDisclosure,
+    GenericCard,
     GenericEmptyState,
     GenericIcon,
     GenericListItem,
@@ -54,6 +69,7 @@ const CANNOT_KEYS = [
     GenericSectionCard,
     GenericSegmented,
     GenericText,
+    GenericTitle,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,11 +86,9 @@ export class AgentToolCatalogComponent {
   protected readonly scope = signal<AgentToolScope | ''>('');
   protected readonly badges = AGENT_SCOPE_BADGES;
   protected readonly cannotKeys = CANNOT_KEYS;
+  protected readonly groupIcons = GROUP_ICONS;
 
   protected readonly total = computed(() => this.tools().length);
-
-  /** A group opens on its own only while there is text in the search. */
-  protected readonly searching = computed(() => this.query().trim() !== '');
 
   protected readonly scopeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -105,6 +119,14 @@ export class AgentToolCatalogComponent {
       this.i18n.t(tool.descriptionKey),
     );
   });
+
+  /** The filtered groups with how many of their tools write and how many read. */
+  protected readonly cards = computed(() =>
+    this.groups().map(group => {
+      const drafts = group.tools.filter(tool => tool.scope === 'agent.draft').length;
+      return { ...group, drafts, reads: group.tools.length - drafts };
+    }),
+  );
 
   protected readonly shown = computed(() =>
     this.groups().reduce((sum, group) => sum + group.tools.length, 0),

@@ -35,6 +35,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -170,7 +171,7 @@ export class LaunchCalibrationPageComponent {
   readonly canAuthor = this.scope.canAuthor;
   readonly retirement = new RubricRetirement();
 
-  /** Every start of a course runs 3 times: the history shows one row per start. */
+  /** One row per calibration run. */
   readonly groups = this.scope.runs;
 
   // ---- Choosing ---------------------------------------------------------------------------
@@ -388,32 +389,41 @@ export class LaunchCalibrationPageComponent {
 
   // ---- History ---------------------------------------------------------------------------
 
-  /** The last starts read, kept while a refresh fails so the history and its polling go on. */
+  readonly page = linkedSignal({
+    source: () => ({ scopeId: this.scopeId(), size: this.pageSize() }),
+    computation: () => 0,
+  });
+  /** Keep the last page visible during navigation and refreshes within the same scope. */
   private readonly knownGroups = linkedSignal<
     { scopeId: string | undefined; items: ScopeGroup[] | undefined },
-    ScopeGroup[]
+    ScopeGroup[] | undefined
   >({
     source: () => ({ scopeId: this.scopeId(), items: this.groups.groups() }),
-    computation: ({ scopeId, items }, previous) =>
-      items ?? (previous && previous.source.scopeId === scopeId ? previous.value : []),
+    computation: ({ scopeId, items }, previous) => {
+      if (!scopeId) return undefined;
+      if (previous?.source.scopeId === scopeId) return items ?? previous?.value;
+      return previous?.source.items === items ? undefined : items;
+    },
   });
-  /** The starts, newest first. */
-  private readonly allGroups = computed(() =>
-    [...this.knownGroups()].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
-  );
-  readonly total = computed(() => this.allGroups().length);
-  /** Zero-based, pulled back to the last page when the history shrinks, and reset when the page size changes. */
-  readonly page = linkedSignal<{ lastPage: number; size: number }, number>({
+  private readonly historyMetadata = linkedSignal<
+    { scopeId: string | undefined; total: number | undefined; shouldPoll: boolean },
+    { total: number; shouldPoll: boolean }
+  >({
     source: () => ({
-      lastPage: Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1),
-      size: this.pageSize(),
+      scopeId: this.scopeId(),
+      total: this.groups.total(),
+      shouldPoll: this.groups.shouldPoll(),
     }),
-    computation: (source, previous) =>
-      previous && previous.source.size !== source.size
-        ? 0
-        : Math.min(previous?.value ?? 0, source.lastPage),
+    computation: ({ scopeId, total, shouldPoll }, previous) =>
+      total === undefined
+        ? ((previous?.source.scopeId === scopeId ? previous?.value : undefined) ?? {
+            total: 0,
+            shouldPoll: false,
+          })
+        : { total, shouldPoll },
   });
-  readonly firstLoad = computed(() => !this.groups.groups() && this.groups.isLoading());
+  readonly total = computed(() => this.historyMetadata().total);
+  readonly firstLoad = computed(() => this.knownGroups() === undefined && this.groups.isLoading());
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -432,11 +442,7 @@ export class LaunchCalibrationPageComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const page = this.allGroups().slice(
-      this.page() * this.pageSize(),
-      (this.page() + 1) * this.pageSize(),
-    );
-    return page.map(group => {
+    return (this.knownGroups() ?? []).map(group => {
       const lead = leadRun(group);
       const difference = averageDifference(group);
       return {
@@ -472,12 +478,20 @@ export class LaunchCalibrationPageComponent {
   // ---- Detail ----------------------------------------------------------------------------
 
   readonly detailOpen = signal(false);
+  private readonly openWhenRead = signal(false);
   readonly selectedId = signal<string | null>(null);
-  /** The start the selected run belongs to. */
-  private readonly selectedGroup = computed(() => {
-    const id = this.selectedId();
-    return this.allGroups().find(group => group.runs.some(run => run.id === id)) ?? null;
+  private readonly groupOnPage = computed(() => {
+    const current = this.groups.groups();
+    if (current !== this.knownGroups()) return undefined;
+    return current?.find(group => group.runs.some(run => run.id === this.selectedId()));
   });
+  readonly selectedGroupRead = this.groups.groupFor(() =>
+    this.groupOnPage() ? null : this.selectedId(),
+  );
+  /** The start the selected run belongs to, even if it is on another page. */
+  private readonly selectedGroup = computed(
+    () => this.groupOnPage() ?? this.selectedGroupRead.value() ?? null,
+  );
   /** A run just launched: the history may not list it yet, so it is not "missing". */
   private readonly pendingRunId = signal<string | null>(null);
   /** Refreshes of the history spent waiting for `pendingRunId`. */
@@ -487,10 +501,9 @@ export class LaunchCalibrationPageComponent {
     () =>
       !!this.selectedId() &&
       this.selectedId() !== this.pendingRunId() &&
-      !!this.groups.groups() &&
-      !this.groups.error() &&
-      !this.groups.isLoading() &&
-      !this.selectedGroup(),
+      !this.selectedGroup() &&
+      (this.selectedGroupRead.value() === null ||
+        httpStatusOf(this.selectedGroupRead.error()) === 404),
   );
   private openedFromQuery: string | null = null;
 
@@ -584,6 +597,17 @@ export class LaunchCalibrationPageComponent {
   private readonly selectedGroupId = computed(() => this.selectedGroup()?.id);
 
   constructor() {
+    effect(() => {
+      const page = this.page();
+      const size = this.pageSize();
+      untracked(() => this.groups.setPage(page, size));
+    });
+    effect(() => {
+      const total = this.groups.total();
+      if (total === undefined) return;
+      const last = Math.max(0, Math.ceil(total / this.pageSize()) - 1);
+      if (this.page() > last) this.page.set(last);
+    });
     // The scope outlives the screens: the state it holds may predate an approval.
     if (this.scope.state() !== 'loading') this.scope.reloadState();
     // Scores modified for one start mean nothing for another.
@@ -607,7 +631,18 @@ export class LaunchCalibrationPageComponent {
       }
     });
     effect(() => {
-      if (this.runNotFound()) untracked(() => this.detailOpen.set(false));
+      if (this.runNotFound())
+        untracked(() => {
+          this.openWhenRead.set(false);
+          this.detailOpen.set(false);
+        });
+    });
+    effect(() => {
+      if (this.openWhenRead() && this.selectedGroup())
+        untracked(() => {
+          this.openWhenRead.set(false);
+          this.detailOpen.set(true);
+        });
     });
     // The history lists the launched run: its drawer opens and it is an ordinary run from here on.
     effect(() => {
@@ -648,13 +683,20 @@ export class LaunchCalibrationPageComponent {
     });
     // A start takes minutes: the history follows it while one is going.
     const refresh = interval(REFRESH_MS).subscribe(() => {
-      const running =
-        !!this.pendingRunId() || this.allGroups().some(group => group.state === 'RUNNING');
+      const selectedRunning = this.selectedGroup()?.state === 'RUNNING';
+      const shouldPoll =
+        !!this.pendingRunId() || this.historyMetadata().shouldPoll || selectedRunning;
       if (this.pendingRunId() && ++this.pendingPolls > MAX_PENDING_POLLS) {
         // It never showed up: the history keeps its own refresh and the row appears when it does.
         this.pendingRunId.set(null);
       }
-      if (running && !this.groups.isLoading()) this.groups.reload();
+      if (shouldPoll && !this.groups.isLoading()) this.groups.reload();
+      if (
+        (this.pendingRunId() || selectedRunning) &&
+        !this.groupOnPage() &&
+        !this.selectedGroupRead.isLoading()
+      )
+        this.selectedGroupRead.reload();
     });
     this.destroyRef.onDestroy(() => refresh.unsubscribe());
   }
@@ -662,6 +704,7 @@ export class LaunchCalibrationPageComponent {
   /** Selects a run that was just launched and opens its drawer once the history lists it. */
   private waitForRun(id: string): void {
     this.pendingPolls = 0;
+    this.page.set(0);
     this.pendingRunId.set(id);
     this.selectedId.set(id);
   }
@@ -685,7 +728,8 @@ export class LaunchCalibrationPageComponent {
   private showRun(id: string): void {
     this.pendingRunId.set(null);
     this.selectedId.set(id);
-    this.detailOpen.set(true);
+    this.detailOpen.set(!!this.groupOnPage());
+    this.openWhenRead.set(!this.groupOnPage());
   }
 
   /** What a passed platform run did to the model: the platform promotes it on its own. */

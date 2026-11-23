@@ -47,6 +47,9 @@ export const FUNCTIONS: readonly FunctionSpec[] = [
 /** The functions a course may override. */
 export const COURSE_FUNCTIONS: readonly FunctionSpec[] = FUNCTIONS.filter(fn => !fn.platformOnly);
 
+/** Functions configured as a failover chain (principal + backups) rather than a single model. */
+export const CHAIN_FUNCTIONS: readonly LlmFunction[] = ['TUTOR', 'CODE_AGENT'];
+
 /**
  * A platform function without a model answers 409 on `GET /llm/model-assignments/{function}`: its
  * card shows it empty. Any other failure (403, 5xx, network) is a real load error.
@@ -646,6 +649,24 @@ export type FallbackCapPeriod = 'MONTH' | 'WEEK' | 'COURSE';
 export const FALLBACK_CAP_PERIODS: readonly FallbackCapPeriod[] = ['MONTH', 'WEEK', 'COURSE'];
 
 /**
+ * Normalizes a fallback spending cap using the policy editor rule: a cap is active only when
+ * `cap` is a finite number greater than zero and `period` is set.
+ *
+ * @param cap fallback cap amount in USD, if any
+ * @param period period the cap is counted over, if any
+ * @returns `{ amount, period }` when capped, or `null` when it reads as no cap
+ */
+export function fallbackCapOf(
+  cap: number | null | undefined,
+  period: FallbackCapPeriod | null | undefined,
+): { amount: number; period: FallbackCapPeriod } | null {
+  if (typeof cap !== 'number' || !Number.isFinite(cap) || cap <= 0 || !period) {
+    return null;
+  }
+  return { amount: cap, period };
+}
+
+/**
  * `GET /llm/function-policies` item.
  * Social moderation has no policy: it is platform-wide and always `ORGANIZATION`.
  */
@@ -663,6 +684,15 @@ export interface FunctionPolicy {
   readonly pendingRequestedBy?: string | null;
   /** ISO-8601. */
   readonly pendingRequestedAt?: string | null;
+  /**
+   * Fallback that applies together with the scheduled mode (OpenAPI 4.132.0). Null without a
+   * scheduled change, or when it keeps the fallback in force.
+   */
+  readonly pendingFallbackToOrganization?: boolean | null;
+  /** Cap of the scheduled fallback (OpenAPI 4.132.0). */
+  readonly pendingFallbackCapUsd?: number | null;
+  /** Period of the scheduled fallback cap (OpenAPI 4.132.0). */
+  readonly pendingFallbackCapPeriod?: FallbackCapPeriod | null;
   /** 0 while the function has no row of its own. */
   readonly version: number;
   readonly updatedBy?: string | null;
