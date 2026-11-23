@@ -11,6 +11,11 @@
       <generic-button action variant="ghost" size="sm" (click)="retry()">
         {{ 'common.actions.retry' | t }}
       </generic-button>
+      @if (canPick()) {
+        <generic-button action variant="secondary" size="sm" (click)="pick()">
+          {{ 'recovery.pickChallenge' | t }}
+        </generic-button>
+      }
     </generic-callout>
   }
 
@@ -64,7 +69,16 @@
     <section class="recovery-block" [attr.aria-label]="'recovery.rotationSection' | t">
       <h3>{{ 'recovery.rotationSection' | t }}</h3>
       @if (rotation().length === 0) {
-        <p class="recovery-empty">{{ 'recovery.empty' | t }}</p>
+        <generic-callout tone="warning" density="compact" [title]="emptyReason()">
+          <generic-button action variant="ghost" size="sm" (click)="retry()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+          @if (canPick()) {
+            <generic-button action variant="secondary" size="sm" (click)="pick()">
+              {{ 'recovery.pickChallenge' | t }}
+            </generic-button>
+          }
+        </generic-callout>
       } @else {
         <ul class="recovery-list">
           @for (item of rotation(); track item.challengeId) {

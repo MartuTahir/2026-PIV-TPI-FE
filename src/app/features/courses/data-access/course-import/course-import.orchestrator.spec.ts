@@ -259,6 +259,13 @@ const ROADMAP = {
   },
 };
 
+/** The recovery reconcile summary as the roadmap answers it. */
+const RECONCILE = {
+  created: 1,
+  jobs: 0,
+  skipped: [{ sectionId: 'rs-u1', reason: 'no-published-challenge' }],
+};
+
 /** Id of the asynchronous sync job the roadmap answers with. */
 const SYNC_JOB_ID = 'job-1';
 
@@ -314,6 +321,9 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
   }
   if (request.method === 'GET' && path === `/roadmap/courses/${COHORT_ID}`) {
     return ok(ROADMAP);
+  }
+  if (request.method === 'POST' && path === `/roadmap/courses/${COHORT_ID}/recovery/reconcile`) {
+    return ok(RECONCILE);
   }
   if (request.method === 'POST' && path === '/engine-challenge/challenges') {
     return ok({ id: body?.['title'] === 'Teorico' ? 'ch-d1' : 'ch-p1' });
@@ -475,6 +485,7 @@ describe('CourseImportOrchestrator', () => {
       'POST /engine-challenge/challenges/ch-p1/publication/freeze',
       'PATCH /engine-challenge/challenges/ch-p1/estado',
       `PUT ${stepPath('publish:p1')}`,
+      `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
       `POST ${PREFIX}/complete`,
     ]);
 
@@ -599,6 +610,7 @@ describe('CourseImportOrchestrator', () => {
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
       `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
       `GET /roadmap/courses/${COHORT_ID}`,
+      `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
       `POST ${PREFIX}/complete`,
     ]);
     const last = lastOf(states);
@@ -1091,6 +1103,7 @@ describe('CourseImportOrchestrator', () => {
       `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
       `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
       `GET /roadmap/courses/${COHORT_ID}`,
+      `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
       `POST ${PREFIX}/complete`,
     ]);
     const last = lastOf(resumed);
@@ -1128,6 +1141,51 @@ describe('CourseImportOrchestrator', () => {
     ]);
     expect(lastOf(states).phase).toBe('completed');
     expect(lastOf(states).cohortId).toBe(COHORT_ID);
+  });
+
+  it('stores the recovery reconcile summary in the run state', () => {
+    const states = collect(orchestrator.start(createRequestFor(EMPTY_DOC)));
+    serve();
+    expect(lastOf(states).recovery).toEqual({ ok: true, ...RECONCILE });
+  });
+
+  it('completes the import when the recovery reconcile fails, with a warning code', () => {
+    for (const reply of [refused(409, { code: 'course.archived' }), refused(503, {}), NETWORK]) {
+      const states = collect(orchestrator.start(createRequestFor(EMPTY_DOC)));
+      serve(request =>
+        request.method === 'POST' && pathOf(request).endsWith('/recovery/reconcile')
+          ? reply
+          : happyRoute(request),
+      );
+      const last = lastOf(states);
+      expect(last.phase).toBe('completed');
+      expect(last.recovery).toEqual({
+        ok: false,
+        warningCode: 'COURSE_IMPORT_RECOVERY_RECONCILE_FAILED',
+      });
+    }
+  });
+
+  it('runs the recovery reconcile again on every resume, once per run', () => {
+    const created = createRequestFor(EMPTY_DOC);
+    collect(orchestrator.start(created));
+    serve();
+    const first = log.filter(entry => entry.line.includes('/recovery/reconcile')).length;
+    const states = collect(orchestrator.resume(IMPORT_ID));
+    serve(request =>
+      request.method === 'GET' && pathOf(request) === PREFIX
+        ? ok(importResponse([], { payload: created.payload }))
+        : happyRoute(request),
+    );
+    expect(first).toBe(1);
+    expect(log.filter(entry => entry.line.includes('/recovery/reconcile'))).toHaveLength(2);
+    expect(lastOf(states).recovery?.ok).toBe(true);
+  });
+
+  it('does not reconcile recovery when nothing is published', () => {
+    const states = collect(orchestrator.start(createRequestFor(EMPTY_DOC), { publish: false }));
+    serve();
+    expect(lastOf(states).recovery).toBeUndefined();
   });
 
   it('keeps the course but reports incomplete, with the missing steps, when Courses refuses the completion', () => {
@@ -1697,6 +1755,7 @@ describe('CourseImportOrchestrator', () => {
         'POST /engine-challenge/challenges/ch-p1/publication/freeze',
         'PATCH /engine-challenge/challenges/ch-p1/estado',
         `PUT ${stepPath('publish:p1')}`,
+        `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
         `POST ${PREFIX}/complete`,
       ]);
       expect(lastOf(states).phase).toBe('completed');
@@ -2413,7 +2472,8 @@ describe('CourseImportOrchestrator', () => {
         'GET /practical-challenge/challenges/ch-p1/provisioning-status',
         'GET /practical-challenge/challenges/ch-p2/provisioning-status',
       ]);
-      expect(publishPhase.at(-2)).toBe(`PUT ${stepPath('publish:p2')}`);
+      expect(publishPhase.at(-3)).toBe(`PUT ${stepPath('publish:p2')}`);
+      expect(publishPhase.at(-2)).toBe(`POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`);
       expect(publishPhase.at(-1)).toBe(`POST ${PREFIX}/complete`);
       expect(publishPhase.indexOf(`PUT ${stepPath('publish:p1')}`)).toBeLessThan(
         publishPhase.indexOf(`PUT ${stepPath('publish:p2')}`),
@@ -2466,6 +2526,7 @@ describe('CourseImportOrchestrator', () => {
         `GET /roadmap/courses/${COHORT_ID}`,
         'GET /practical-challenge/challenges/ch-p2/provisioning-status',
         `PUT ${stepPath('publish:p2')}`,
+        `POST /roadmap/courses/${COHORT_ID}/recovery/reconcile`,
         `POST ${PREFIX}/complete`,
       ]);
       expect(lastOf(resumed).phase).toBe('incomplete');

@@ -110,6 +110,7 @@ import {
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
+import { ExistingChallengeDrawerComponent } from '../../ui/existing-challenge-drawer/existing-challenge-drawer.component';
 import { RecoveryDrawerComponent } from '../../ui/recovery-drawer/recovery-drawer.component';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
@@ -286,6 +287,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
     NgTemplateOutlet,
     TPipe,
     RecoveryDrawerComponent,
+    ExistingChallengeDrawerComponent,
   ],
   providers: [DragAutoScrollService],
   // Row events are delegated here: a list item takes no handlers of its own (it is not focusable).
@@ -429,6 +431,43 @@ export class RoadmapSectionNodesComponent {
 
   /** Nodo de recuperación de la sección, si ya existe (aunque todavía no tenga desafío). */
   readonly recoveryNode = computed(() => this.unit()?.activities.find(isRecoveryNode));
+
+  /** Choosing a challenge of the section for its recovery node by hand. */
+  readonly recoveryPickOpen = signal(false);
+
+  /** The section's recovery node even when it has no challenge yet (a failed or empty rotation). */
+  readonly recoveryEmptyNode = computed(() =>
+    this.unit()?.activities.find(activity => activity.livesPolicy === 'RECOVERY'),
+  );
+
+  /** Challenges the teacher can choose for the recovery node, from the course's catalog. */
+  readonly recoveryPoolItems = computed(() => {
+    const catalog = this.challengePoolStore.catalog();
+    return [...catalog.THEORETICAL.challenges, ...catalog.PRACTICAL.challenges];
+  });
+
+  readonly recoveryPoolStatus = computed(() => {
+    const { THEORETICAL, PRACTICAL } = this.challengePoolStore.catalog();
+    if (THEORETICAL.status === 'loading' || PRACTICAL.status === 'loading') return 'loading';
+    if (THEORETICAL.status === 'error' || PRACTICAL.status === 'error') return 'error';
+    return this.recoveryPoolItems().length > 0 ? 'ready' : 'empty';
+  });
+
+  /** Points the recovery node at the chosen challenge (PUT of its node), keeping everything else. */
+  pickRecoveryChallenge(challengeId: string): void {
+    const node = this.recoveryEmptyNode();
+    const unit = this.unit();
+    const item = this.recoveryPoolItems().find(entry => entry.challengeId === challengeId);
+    if (!node || !unit || !item) return;
+    this.store.editActivity(unit.id, node.id, {
+      name: node.name,
+      type: item.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+      isMandatory: node.isMandatory,
+      challengeId,
+      livesPolicy: 'RECOVERY',
+    });
+    this.recoveryPickOpen.set(false);
+  }
 
   /** Job pendiente de la sección, si hay uno. */
   readonly recoveryJob = computed(() => {
@@ -628,6 +667,10 @@ export class RoadmapSectionNodesComponent {
     // ask the Motor for the catalogues of a course nobody is editing.
     effect(() => {
       if (this.dialogOpen()) untracked(() => this.challengePoolStore.enable());
+    });
+    // The catalog is read when the teacher chooses a challenge for the recovery node.
+    effect(() => {
+      if (this.recoveryPickOpen()) untracked(() => this.challengePoolStore.enable());
     });
     // Solo el docente abre el SSE de recuperación.
     effect(() => {

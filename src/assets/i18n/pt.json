@@ -973,7 +973,10 @@
       "insufficient_cohort_capacity": "O curso não tem créditos disponíveis suficientes. Reduza a quantidade ou peça mais créditos a um administrador.",
       "cohort_capacity_restricted": "Os créditos disponíveis do curso ainda não podem ser usados no Mercado. Tente mais tarde ou peça ajuda a um administrador.",
       "credit_checkpoint_conflict": "Este curso já tem uma configuração de créditos diferente, então não foi possível habilitar a venda. Avise a equipe de LLM.",
-      "credit_checkpoint_organization_unverified": "O curso ainda não terminou de se registrar no serviço de IA. Tente novamente em alguns minutos."
+      "credit_checkpoint_organization_unverified": "O curso ainda não terminou de se registrar no serviço de IA. Tente novamente em alguns minutos.",
+      "COURSE_IMPORT_RECOVERY_SYSTEM_MANAGED": "Os desafios de recuperação de vida são gerados pela plataforma: este desafio do JSON é ignorado. Remova-o do documento ou use outra política de vidas.",
+      "COURSE_IMPORT_RECOVERY_ARCHIVE_FAILED": "Não foi possível arquivar o desafio de recuperação criado por uma importação anterior. Arquive-o pelo curso.",
+      "COURSE_IMPORT_RECOVERY_RECONCILE_FAILED": "Não foi possível verificar as recuperações de vida. Abra o curso e tente de novo pelo roadmap."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -22538,7 +22541,17 @@
           "continue": "Continuar sem os práticos"
         },
         "routeLeaveMessage": "Há uma importação em andamento. Se você sair agora, ela fica incompleta e pode ser retomada depois pelo curso.",
-        "routeLeaveConfirm": "Sair mesmo assim"
+        "routeLeaveConfirm": "Sair mesmo assim",
+        "recovery": {
+          "title": "Recuperação de vida",
+          "failed": "Não foi possível verificar as recuperações de vida. Abra o curso e tente de novo pelo roadmap.",
+          "summary": "{{ count }} seções ficaram com recuperação de vida (criada ou em preparação).",
+          "reasons": {
+            "no-published-challenge": "{{ count }} seção(ões) sem recuperação: publique pelo menos um desafio da unidade.",
+            "section-hidden": "{{ count }} seção(ões) sem recuperação porque estão ocultas: mostre-as para que seja gerada.",
+            "courses-unavailable": "{{ count }} seção(ões) sem recuperação porque o Courses não respondeu: abra o curso de novo e tente outra vez."
+          }
+        }
       },
       "agent": {
         "title": "O assistente preparou este curso",
@@ -43756,7 +43769,12 @@
       "deferred": "Omitido por agora",
       "publishing": "Publicando recuperação…",
       "failed": "Não foi possível gerar"
-    }
+    },
+    "pendingNode": "Recuperação pendente de revisão",
+    "pickChallenge": "Escolher um desafio da seção",
+    "emptyReason": "Esta seção ainda não tem desafios na rotação de recuperação.",
+    "emptyJob": "Há uma recuperação no estado \"{{ status }}\" que ainda não tem desafio. Revise-a para publicá-la.",
+    "poolFailed": "Não foi possível ler a rotação de recuperação. Tente de novo ou escolha um desafio da seção."
   },
   "recoveryRequired": {
     "short": "{{ count }} seções precisam de um nó de recuperação",
