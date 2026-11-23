@@ -19,6 +19,7 @@ import {
   toWalletMovements,
 } from '../../data-access/accounting-movements';
 import type { CustomRangeProblem, WalletMovement } from '../../data-access/accounting-movements';
+import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { WalletMovementsComponent } from './wallet-movements.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { translateEs } from '../../data-access/accounting.fixtures';
@@ -796,6 +797,61 @@ describe('WalletMovementsComponent', () => {
       expect(field('Ítem adquirido')).toBe('Escudo');
       // One amount per part; the total balance goes under them.
       expect(host.querySelectorAll('.amount-field dd:not(.balance)').length).toBe(2);
+    });
+
+    it('names each bonus beside its amount and explains it in the detail', () => {
+      const xp: BackendXpMovement = {
+        idAttempt: 'a-1',
+        challengeId: 'ch-1',
+        nodeId: 'n-1',
+        sectionId: 's-1',
+        roadmapId: 'r-1',
+        xp: 251,
+        bonusXp: 1,
+        countedInCourse: true,
+        resultRevision: 1,
+        previousResultRevision: null,
+        postPassRepeat: false,
+        status: 'APPROVED',
+        attemptNumber: 1,
+        score: null,
+        maxScore: null,
+        requiredMinimumsMet: null,
+        recordedAt: AT,
+      };
+      const coins: BackendCoinsMovement[] = [
+        { ...coin('c1', 100, 'Quiz'), sourceReferenceId: 'a-1' },
+        {
+          ...coin('c2', 114, 'Bonus'),
+          movementType: 'CHALLENGE_BONUS_CREDIT',
+          sourceReferenceId: 'a-1',
+        },
+      ];
+      fixture.componentRef.setInput(
+        'movements',
+        joinWalletTransactions(
+          toWalletMovements(coins, [], translateEs, new Map(), [xp]),
+          translateEs,
+        ),
+      );
+      fixture.detectChanges();
+
+      expect(host.querySelectorAll('li.row').length).toBe(1);
+      const parts = Array.from(host.querySelectorAll('.line .amount .part')).map(part =>
+        part.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(parts).toEqual(['+250 XP', '+1 XP de bono', '+100 monedas', '+114 monedas de bono']);
+
+      open();
+
+      expect(field('Bono')).toBe('Por meta diaria o racha');
+    });
+
+    it('says nothing about a bonus when the challenge gave none', () => {
+      show([coin('credit', 30, 'Quiz')]);
+      open();
+
+      expect(field('Bono')).toBeUndefined();
     });
 
     it('shows no item for a movement that bought nothing', () => {

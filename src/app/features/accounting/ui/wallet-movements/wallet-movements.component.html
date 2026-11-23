@@ -349,6 +349,12 @@
                         <dd>{{ movement.note }}</dd>
                       </div>
                     }
+                    @if (hasBonus(movement)) {
+                      <div>
+                        <dt>{{ 'accounting.movements.detail.bonus' | t }}</dt>
+                        <dd>{{ 'accounting.movements.detail.bonusValue' | t }}</dd>
+                      </div>
+                    }
                     <div>
                       <dt>{{ 'accounting.movements.detail.date' | t }}</dt>
                       <dd>{{ when(movement) }}</dd>

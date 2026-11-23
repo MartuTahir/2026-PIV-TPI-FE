@@ -21633,7 +21633,9 @@
         "movedItem": "Item",
         "usesLeft": "Uses left",
         "note": "Reason",
-        "balance": "Total balance"
+        "balance": "Total balance",
+        "bonus": "Bonus",
+        "bonusValue": "From a daily goal or streak"
       },
       "resource": "Resource",
       "resources": {
@@ -21703,7 +21705,10 @@
         "lifeOther": "lives",
         "lifeLostOne": "life lost",
         "lifeLostOther": "lives lost",
-        "xp": "XP"
+        "xp": "XP",
+        "coinBonusOne": "bonus coin",
+        "coinBonusOther": "bonus coins",
+        "xpBonus": "bonus XP"
       },
       "withChallenge": {
         "gradeCorrection": "Grade correction - {{ challenge }}",
