@@ -1,40 +1,66 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+  untracked,
+} from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
+  GenericAtRiskStudentsWidget,
   GenericButtonStyle,
-  GenericProgress,
+  GenericCalendarWidget,
+  GenericCallout,
+  GenericDashboardLayoutItem,
+  GenericPendingCorrectionsWidget,
   GenericSkeleton,
   GenericStat,
   GenericText,
   GenericTitle,
+  GenericToResolveWidget,
+  GenericTodayClassWidget,
 } from '@2026-p4-fe/ui';
 
-import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
-import { RegionalFormatService } from '../../../../core/format';
-import { I18nPort, TPipe } from '../../../../core/i18n';
+import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
-import { readCohortSettings } from '../../../courses/data-access/cohort-settings.models';
-import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import { courseTermLabel } from '../../../courses/data-access/course-term';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { parseWidgetLayout } from '../../data-access/home-widgets';
 import {
-  ProfessorCourseOverview,
-  ProfessorTask,
-  ProfessorTaskKind,
-  professorTasks,
-  professorTotals,
-  runningCoursesFirst,
-} from '../../data-access/professor-overview.models';
+  atRiskStudents,
+  calendarEvents,
+  challengeNames,
+  mostAtRisk,
+  closingThisWeek,
+  pendingAppeals,
+  pendingCorrections,
+  pendingEnrollments,
+  todayClassCourses,
+  todayClasses,
+  ungradedTotals,
+} from '../../data-access/professor-widgets';
+import { ProfessorWidgetsService, WidgetCourse } from '../../data-access/professor-widgets.service';
+import { HomeBentoComponent, HomeWidgetTemplate } from '../home-bento/home-bento.component';
+import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
+import { professorTotals, runningCoursesFirst } from '../../data-access/professor-overview.models';
 import { ProfessorOverviewService } from '../../data-access/professor-overview.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
+import {
+  ALL_COURSES,
+  HomeCourseFilterService,
+  type HomeFilterCourse,
+} from '../../../../core/layout/home-course-filter.service';
 
 /** Courses the home reads at most: each one costs several requests (see the service). */
 const VISIBLE_COURSES = 8;
-
-/** Rows each list shows at most; the rest are counted below it. */
-const VISIBLE_ROWS = 5;
-
-const DAY_MS = 86_400_000;
 
 /** Today as `YYYY-MM-DD` in the professor's time zone. */
 function localDay(date: Date): string {
@@ -42,30 +68,18 @@ function localDay(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-/** One number of the summary strip. */
-interface SummaryStat {
-  readonly key: string;
-  readonly value: number;
-  readonly of?: string;
-  readonly bar?: number;
-  readonly hint?: string;
-  /** Where the number leads: the first task of its kind. None when there is nothing to do. */
-  readonly link: readonly string[] | null;
-  /** Query of that link, as the task line uses it. */
-  readonly queryParams?: Readonly<Record<string, string>> | null;
-}
+const DAY_MS = 86_400_000;
 
-/** One row of "Tus cursos". */
-interface CourseRow {
-  readonly course: ProfessorCourseOverview;
-  readonly color: string;
-  readonly period: string;
-  readonly tasks: number;
-}
+/** Students the at-risk widget lists; only their names are read. */
+const AT_RISK_SHOWN = 4;
+
+/** The professor's board lives apart from the student's (one key per role). */
+const STORAGE_FEATURE = 'professor-home';
+const LAYOUT_KEY = 'widgets';
 
 /**
- * Sober professor home: a sentence and a few numbers that sum up the day, what to do, and a short
- * list of the courses. The analysis of each course lives in the teacher panel, linked once.
+ * Professor home: a sentence and a few numbers that sum up the day, then "Mi resumen", the same
+ * bento board as the student's, with the professor's widgets.
  */
 @Component({
   selector: 'app-professor-home',
@@ -73,28 +87,47 @@ interface CourseRow {
   imports: [
     RouterLink,
     ErrorStateComponent,
+    GenericAtRiskStudentsWidget,
     GenericButtonStyle,
-    GenericProgress,
+    GenericCalendarWidget,
+    GenericCallout,
+    GenericPendingCorrectionsWidget,
     GenericSkeleton,
     GenericStat,
     GenericText,
     GenericTitle,
+    GenericToResolveWidget,
+    GenericTodayClassWidget,
+    HomeBentoComponent,
+    HomeWidgetTemplate,
     TPipe,
-    VisionColorPipe,
   ],
+  // The widgets' reads use the roadmap port of the dashboard route.
+  providers: [ProfessorWidgetsService],
   templateUrl: './professor-home.component.html',
   styleUrl: './professor-home.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProfessorHomeComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly format = inject(RegionalFormatService);
   private readonly permissions = inject(PermissionsService);
+  private readonly router = inject(Router);
+  private readonly auth = inject(AuthService);
+  private readonly storage = inject(OrganizationScopedStorageService);
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly widgetsData = inject(ProfessorWidgetsService);
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   readonly totalCourses = input.required<number>();
 
-  /** The courses read: the ones being taught today first, so the next term does not hide them. */
+  /** Same greeting the dashboard page gave every staff role. */
+  protected readonly greeting = computed(() => {
+    this.i18n.lang();
+    const user = this.auth.currentUser();
+    if (!user) return this.i18n.t('dashboard.greeting');
+    return this.i18n.t('dashboard.greetingNamed', { name: `${user.firstName} ${user.lastName}` });
+  });
+
   protected readonly visible = computed(() =>
     runningCoursesFirst(this.cohorts(), localDay(new Date())).slice(0, VISIBLE_COURSES),
   );
@@ -102,14 +135,6 @@ export class ProfessorHomeComponent {
   protected readonly courses = computed(() =>
     this.overview.hasValue() ? (this.overview.value() ?? []) : [],
   );
-  protected readonly tasks = computed(() =>
-    professorTasks(this.courses(), { submissions: this.permissions.can('authorChallenges') }),
-  );
-  /**
-   * The lines of "Para atender": the alerts stay in their number on top. They are signals to look
-   * at, not work to finish, and one line per course would push the corrections out of the list.
-   */
-  protected readonly todo = computed(() => this.tasks().filter(task => task.kind !== 'alerts'));
   protected readonly firstCourse = computed(() => {
     const [only] = this.courses();
     // Only a confirmed empty course: a count that could not be read (`null`) is unknown, not zero.
@@ -130,108 +155,355 @@ export class ProfessorHomeComponent {
           course.enrolled === null &&
           course.pendingChallenges === null &&
           course.appeals === null &&
-          course.alerts === null &&
           course.requests === null,
       )
     );
   });
 
-  protected readonly shownTasks = computed(() => this.todo().slice(0, VISIBLE_ROWS));
-  protected readonly moreTasks = computed(() => this.todo().length - this.shownTasks().length);
   protected readonly canOpenPanel = computed(() => this.permissions.can('viewTeacherPanel'));
 
-  protected readonly totals = computed(() => professorTotals(this.courses()));
+  // ── Course filter: «Todos los cursos» or one ────────────
 
-  /** The numbers of the strip; a value no course could read is left out, never shown as 0. */
-  protected readonly stats = computed<SummaryStat[]>(() => {
-    const totals = this.totals();
-    const firstOf = (kind: ProfessorTaskKind): ProfessorTask | undefined =>
-      this.tasks().find(task => task.kind === kind);
-    const none = this.i18n.t('homeSummary.professor.stats.none');
-    const stats: SummaryStat[] = [];
-    const add = (
-      key: string,
-      kind: ProfessorTaskKind,
-      value: number | null,
-      hint: string,
-    ): void => {
-      if (value === null) return;
-      const task = firstOf(kind);
-      stats.push({
-        key,
-        value,
-        hint: value > 0 ? hint : none,
-        link: task?.link ?? null,
-        queryParams: task?.queryParams ?? null,
-      });
-    };
-    add(
-      'challenges',
-      'answers',
-      totals.challenges,
-      totals.firstDue
-        ? this.i18n.t('homeSummary.professor.stats.firstDue', { when: this.when(totals.firstDue) })
-        : '',
-    );
-    add('appeals', 'appeals', totals.appeals, '');
-    add('alerts', 'alerts', totals.alerts, '');
-    add('requests', 'requests', totals.requests, '');
-    if (totals.active !== null && totals.enrolled) {
-      stats.push({
-        key: 'active',
-        value: totals.active,
-        of: `/ ${totals.enrolled}`,
-        bar: Math.round((totals.active / totals.enrolled) * 100),
-        link: null,
-      });
-    }
-    return stats;
+  /**
+   * Course filter, drawn in the topbar next to messages and notifications. The home publishes its
+   * courses there while it is on screen and every number and widget below follows the choice.
+   */
+  private readonly homeFilter = inject(HomeCourseFilterService);
+  protected readonly courseFilter = this.homeFilter.selected;
+  private published: readonly HomeFilterCourse[] | null = null;
+  private readonly publishCourses = effect(() => {
+    const cohorts = this.visible();
+    this.published =
+      cohorts.length > 1
+        ? [
+            { id: ALL_COURSES, name: this.i18n.t('homeSummary.professor.allCourses') },
+            ...cohorts.map(cohort => ({ id: cohort.id, name: cohortDisplayName(cohort) })),
+          ]
+        : null;
+    this.homeFilter.courses.set(this.published);
+  });
+  // Only its own list: a new home can be created before the old one is destroyed (a reload of the
+  // same route), and clearing then would hide the new home's filter.
+  private readonly unpublishCourses = inject(DestroyRef).onDestroy(() => {
+    if (this.homeFilter.courses() !== this.published) return;
+    this.homeFilter.courses.set(null);
+    this.homeFilter.selected.set(null);
+  });
+  // «Clase de hoy» opens on the chosen course.
+  private readonly followFilter = effect(() => {
+    const course = this.courseFilter();
+    untracked(() => this.todayCourseId.set(course));
   });
 
-  /** Courses with something to do first, then the most active; the rest are counted below. */
-  protected readonly courseRows = computed<CourseRow[]>(() => {
-    const cohorts = new Map(this.visible().map(cohort => [cohort.id, cohort]));
-    const pending = new Map<string, number>();
-    for (const task of this.todo()) {
-      pending.set(task.courseId, (pending.get(task.courseId) ?? 0) + 1);
-    }
-    return this.courses()
-      .map(course => {
-        const cohort = cohorts.get(course.id);
-        return {
-          course,
-          color: cohort ? readCohortSettings(cohort.settings).color : '',
-          period: cohort ? courseTermLabel(cohort.startDate, cohort.endDate, this.i18n) : '',
-          tasks: pending.get(course.id) ?? 0,
-        };
-      })
-      .sort((a, b) => b.tasks - a.tasks || (b.course.active ?? -1) - (a.course.active ?? -1))
-      .slice(0, VISIBLE_ROWS);
+  private readonly scopedCourses = computed(() => {
+    const course = this.courseFilter();
+    return course ? this.courses().filter(entry => entry.id === course) : this.courses();
   });
-  protected readonly moreCourses = computed(() =>
-    Math.max(0, this.totalCourses() - this.courseRows().length),
+  private readonly scopedCohorts = computed(() => {
+    const course = this.courseFilter();
+    return course ? this.visible().filter(cohort => cohort.id === course) : this.visible();
+  });
+
+  protected readonly totals = computed(() => professorTotals(this.scopedCourses()));
+
+  // ── Mi resumen ───────────────────────────────────────────
+
+  // Same rules as the student board: re-read on a scope change, keep it on logout.
+  protected readonly layout = linkedSignal<string, readonly GenericDashboardLayoutItem[]>({
+    source: this.storage.scope,
+    computation: (_scope, previous) =>
+      previous && this.tokenStore.userId() === null
+        ? previous.value
+        : parseWidgetLayout(this.storage.getItem(STORAGE_FEATURE, LAYOUT_KEY), 'professor'),
+  });
+
+  protected saveLayout(layout: readonly GenericDashboardLayoutItem[]): void {
+    this.layout.set(layout);
+    this.storage.setItem(STORAGE_FEATURE, LAYOUT_KEY, JSON.stringify(layout));
+  }
+
+  /** At-risk students come from backoffice, which answers 403 without this permission. */
+  protected readonly excluded = computed(() =>
+    this.permissions.can('readCohortRiskSummary') ? [] : ['at-risk'],
   );
 
-  /** "hoy", "mañana" or "el 06/11/2026", for the sentences that name a deadline. */
-  protected when(dueAt: string): string {
-    const day = (time: number): number =>
-      Math.floor((time - new Date(time).getTimezoneOffset() * 60_000) / DAY_MS);
-    const days = day(Date.parse(dueAt)) - day(Date.now());
-    if (days === 0) return this.i18n.t('homeSummary.professor.when.today');
-    if (days === 1) return this.i18n.t('homeSummary.professor.when.tomorrow');
-    return this.i18n.t('homeSummary.professor.when.date', { date: this.format.date(dueAt) });
-  }
+  private readonly now = new Date();
+  protected readonly lang = this.i18n.lang;
+  protected readonly today = this.now;
+  protected readonly calendarMonth = signal<Date | string | null>(this.now);
+  protected readonly todayCourseId = signal<string | null>(null);
 
-  protected dueLabel(dueAt: string): string {
-    return Date.parse(dueAt) < Date.now()
-      ? this.i18n.t('homeSummary.professor.tasks.overdue', { date: this.format.date(dueAt) })
-      : this.i18n.t('homeSummary.professor.tasks.due', { when: this.when(dueAt) });
+  private has(id: string): boolean {
+    return this.layout().some(item => item.id === id) && !this.excluded().includes(id);
   }
+  // Memoized presence, so moving or resizing a widget never re-fires its reads.
+  private readonly hasToGrade = computed(() => this.has('to-grade'));
+  private readonly hasCalendar = computed(() => this.has('calendar'));
+  private readonly hasAtRisk = computed(() => this.has('at-risk'));
+  private readonly hasToResolve = computed(() => this.has('to-resolve'));
 
-  protected challengesText(count: number): string {
-    return this.i18n.t(
-      `homeSummary.professor.summary.${count === 1 ? 'challengesOne' : 'challengesOther'}`,
-      { count },
+  /** The courses the overview reads, which are the ones every widget reads too. */
+  private readonly widgetCourses = computed<WidgetCourse[]>(() =>
+    this.courses().map(course => ({ id: course.id, name: course.name })),
+  );
+  private readonly overviewLoading = computed(() => this.overview.isLoading());
+
+  // Roadmaps feed the «cierran esta semana» KPI, the challenge names and the calendar.
+  private readonly roadmaps = this.widgetsData.roadmaps(() =>
+    this.widgetCourses().length ? this.widgetCourses() : undefined,
+  );
+  private readonly roadmapMap = computed(() =>
+    this.roadmaps.hasValue() ? (this.roadmaps.value() ?? new Map()) : new Map(),
+  );
+  private readonly scopedRoadmaps = computed(() => {
+    const course = this.courseFilter();
+    const all = this.roadmapMap();
+    return course ? new Map([...all].filter(([id]) => id === course)) : all;
+  });
+  private readonly risk = this.widgetsData.atRisk(() =>
+    this.hasAtRisk() && this.widgetCourses().length ? this.widgetCourses() : undefined,
+  );
+  /** Only the courses with requests waiting: the others have no oldest one to read. */
+  private readonly oldest = this.widgetsData.oldestRequests(() => {
+    if (!this.hasToResolve()) return undefined;
+    const waiting = this.courses().filter(course => !!course.requests);
+    return waiting.length
+      ? waiting.map(course => ({ id: course.id, name: course.name }))
+      : undefined;
+  });
+
+  /**
+   * One course only, so the widget's own course dropdown stays disabled: the topbar filter picks
+   * the course. With every course, the class going on now, else the first one today, else the
+   * first course.
+   */
+  protected readonly todayCourses = computed(() => {
+    const courses = todayClassCourses(this.scopedCohorts());
+    const classes = this.classes();
+    const id = (classes.find(item => item.live) ?? classes[0])?.courseId;
+    const chosen = courses.find(course => course.id === id) ?? courses[0];
+    return chosen ? [chosen] : [];
+  });
+  protected readonly classes = computed(() =>
+    todayClasses(this.scopedCohorts(), this.scopedCourses(), this.now, modality =>
+      this.i18n.t(`courses.modality.${modality}`),
+    ),
+  );
+  protected readonly corrections = computed(() =>
+    pendingCorrections(
+      this.scopedCourses(),
+      challengeNames(this.scopedRoadmaps()),
+      this.i18n.t('homeSummary.professor.widgets.to-grade.untitled'),
+    ),
+  );
+  protected readonly appeals = computed(() => pendingAppeals(this.scopedCourses()));
+  protected readonly enrollments = computed(() =>
+    pendingEnrollments(
+      this.scopedCourses(),
+      this.oldest.hasValue() ? (this.oldest.value() ?? new Map()) : new Map(),
+    ),
+  );
+  /** The four most at risk of the chosen course (or of all), the only ones whose name is read. */
+  private readonly shownAtRisk = computed(() => {
+    const read = this.risk.hasValue() ? this.risk.value() : undefined;
+    if (!read) return undefined;
+    const course = this.courseFilter();
+    return mostAtRisk(
+      course ? read.filter(entry => entry.courseId === course) : read,
+      AT_RISK_SHOWN,
     );
+  });
+  private readonly riskNames = this.widgetsData.names(() => this.shownAtRisk());
+  protected readonly atRisk = computed(() =>
+    atRiskStudents(
+      this.shownAtRisk() ?? [],
+      this.riskNames.hasValue() ? (this.riskNames.value() ?? new Map()) : new Map(),
+      this.i18n.t('homeSummary.professor.widgets.at-risk.unnamed'),
+    ),
+  );
+  protected readonly events = computed(() => {
+    this.i18n.lang();
+    const month = this.calendarMonth();
+    return calendarEvents(
+      this.scopedCohorts(),
+      this.corrections(),
+      this.scopedRoadmaps(),
+      month instanceof Date ? month : new Date(month ?? this.now),
+      {
+        classOf: course =>
+          this.i18n.t('homeSummary.professor.widgets.calendar.classOf', { course }),
+        aiGrades: title =>
+          this.i18n.t('homeSummary.professor.widgets.calendar.aiGrades', { title }),
+      },
+    );
+  });
+
+  // Each widget waits only for its own reads.
+  protected readonly todayClassLoading = this.overviewLoading;
+  protected readonly toGradeLoading = computed(
+    () => this.overviewLoading() || (this.hasToGrade() && this.roadmaps.isLoading()),
+  );
+  protected readonly calendarLoading = computed(
+    () => this.overviewLoading() || (this.hasCalendar() && this.roadmaps.isLoading()),
+  );
+  protected readonly atRiskLoading = computed(
+    () => this.risk.isLoading() || this.riskNames.isLoading(),
+  );
+  protected readonly toResolveLoading = computed(
+    () => this.overviewLoading() || this.oldest.isLoading(),
+  );
+  /**
+   * One skeleton for the whole board until every widget on it has its data, so they show up
+   * together on the first load; later reloads (a course picked) stay per widget.
+   */
+  protected readonly boardLoading = linkedSignal<boolean, boolean>({
+    source: computed(
+      () =>
+        this.todayClassLoading() ||
+        this.toGradeLoading() ||
+        this.calendarLoading() ||
+        (this.hasAtRisk() && this.atRiskLoading()) ||
+        (this.hasToResolve() && this.toResolveLoading()),
+    ),
+    computation: (loading, previous) => previous?.value !== false && loading,
+  });
+
+  /** Every course of a block failed: the widget says so instead of looking empty. */
+  protected unavailable(block: 'answers' | 'appeals' | 'risk'): boolean {
+    if (block === 'risk') return this.risk.hasValue() && this.risk.value() === null;
+    const list = this.scopedCourses();
+    const field = block === 'answers' ? 'pendingByContent' : 'pendingAppeals';
+    return list.length > 0 && list.every(course => course[field] === null);
+  }
+
+  // ── KPIs (the four cards of the design) ──────────────────
+
+  private readonly ungraded = computed(() => ungradedTotals(this.scopedCourses()));
+  private readonly closing = computed(() =>
+    this.roadmaps.hasValue() ? closingThisWeek(this.scopedRoadmaps(), this.now) : null,
+  );
+  private readonly oldestAppeal = computed(() => this.appeals()[0]?.createdAt ?? null);
+
+  /** «Sin datos» when a number could not be read: a failed read never shows as 0. */
+  protected readonly kpis = computed(() => {
+    this.i18n.lang();
+    const t = (key: string, params?: I18nParams): string =>
+      this.i18n.t(`homeSummary.professor.kpis.${key}`, params);
+    const none = this.i18n.t('homeSummary.unavailable');
+    const ungraded = this.ungraded();
+    const totals = this.totals();
+    const closing = this.closing();
+    const oldest = this.oldestAppeal();
+    const share =
+      totals.active !== null && totals.enrolled
+        ? Math.round((totals.active / totals.enrolled) * 100)
+        : null;
+    const days = oldest
+      ? Math.max(0, Math.floor((this.now.getTime() - oldest.getTime()) / DAY_MS))
+      : 0;
+    return [
+      {
+        key: 'ungraded',
+        label: t('ungraded'),
+        value: ungraded ? String(ungraded.answers) : '—',
+        of: '',
+        hint: !ungraded
+          ? none
+          : ungraded.contents
+            ? t('ungradedIn', { count: ungraded.contents })
+            : '',
+        alert: !!ungraded?.answers,
+      },
+      {
+        key: 'closing',
+        label: t('closing'),
+        value: closing === null ? '—' : String(closing),
+        of: '',
+        hint: closing === null ? none : '',
+        alert: false,
+      },
+      {
+        key: 'active',
+        label: t('active'),
+        value: totals.active === null ? '—' : String(totals.active),
+        of: totals.active !== null && totals.enrolled ? `/ ${totals.enrolled}` : '',
+        hint: share === null ? none : t('activeShare', { percent: share }),
+        alert: false,
+      },
+      {
+        key: 'appeals',
+        label: t('appeals'),
+        value: totals.appeals === null ? '—' : String(totals.appeals),
+        of: '',
+        hint:
+          totals.appeals === null
+            ? none
+            : oldest
+              ? t(
+                  days === 0
+                    ? 'oldestAppealToday'
+                    : days === 1
+                      ? 'oldestAppealOneDay'
+                      : 'oldestAppeal',
+                  { days },
+                )
+              : '',
+        alert: !!totals.appeals,
+      },
+    ];
+  });
+
+  protected widgetTitle(id: string): string {
+    return this.i18n.t(`homeSummary.professor.widgets.${id}.title`);
+  }
+
+  /**
+   * A page of one of the professor's courses. A course the widgets name but this list does not
+   * (the mock, until tpi-backoffice#433 ships) opens the course list instead.
+   */
+  private openCourse(
+    courseId: string | undefined,
+    page: readonly string[],
+    queryParams?: Record<string, string>,
+  ): void {
+    const known = courseId && this.cohorts().some(cohort => cohort.id === courseId);
+    void this.router.navigate(known ? ['/courses', courseId, ...page] : ['/courses'], {
+      ...(known && queryParams ? { queryParams } : {}),
+    });
+  }
+
+  protected openClass(classId: string): void {
+    this.openCourse(this.classes().find(item => item.id === classId)?.courseId, ['attendance']);
+  }
+
+  /** The correction queue of the course, opened on that content (as «Para atender» did). */
+  protected openCorrection(contentId: string): void {
+    const course = this.courses().find(entry =>
+      entry.pendingByContent?.some(item => item.contentId === contentId),
+    );
+    this.openCourse(course?.id, ['grades', 'corrections'], { content: contentId });
+  }
+
+  protected openAppeals(): void {
+    const course = this.scopedCourses().find(entry => !!entry.pendingAppeals?.length);
+    this.openCourse(course?.id, ['grades', 'appeals']);
+  }
+
+  protected openEnrollments(courseId: string | null): void {
+    this.openCourse(courseId ?? this.enrollments()[0]?.courseId, ['pending-requests']);
+  }
+
+  /** The at-risk id is `courseId:studentId`: the progress of that student in that course. */
+  protected openAtRisk(id: string): void {
+    const [courseId, studentId] = id.split(':');
+    this.openCourse(courseId, ['students', studentId, 'progress']);
+  }
+
+  protected openPanel(): void {
+    void this.router.navigateByUrl('/admin/reports/teacher');
+  }
+
+  protected openCourses(): void {
+    void this.router.navigateByUrl('/courses');
   }
 }

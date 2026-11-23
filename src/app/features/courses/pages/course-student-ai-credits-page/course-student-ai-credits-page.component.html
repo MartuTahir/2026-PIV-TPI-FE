@@ -179,33 +179,31 @@
               [description]="context.range().from ? '' : ('aiCredits.history.empty' | t)"
             />
           } @else if (movements().length > 0) {
-            @if (capped()) {
-              <generic-callout tone="info" density="compact">
-                {{ 'aiCredits.movements.capped' | t: { count: cappedCount } }}
-              </generic-callout>
-            }
-            <app-credit-movement-list [movements]="pageItems()" audience="teacher" />
-            @if (movements().length > pageSizeOptions[0]) {
-              <div class="pagination">
-                <generic-pagination
-                  appAnnouncePagination
-                  [page]="page()"
-                  (pageChange)="goToPage($event)"
-                  [pageSize]="pageSize()"
-                  (pageSizeChange)="setPageSize($event)"
-                  [pageSizeOptions]="pageSizeOptions"
-                  [total]="movements().length"
-                  [noun]="'aiCredits.movements.noun' | t"
-                  [showingLabel]="'common.pagination.showing' | t"
-                  [ofLabel]="'common.pagination.of' | t"
-                  [navLabel]="'common.pagination.nav' | t"
-                  [previousLabel]="'common.pagination.previous' | t"
-                  [nextLabel]="'common.pagination.next' | t"
-                  [pageLabel]="'common.pagination.page' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                />
-              </div>
-            }
+            <app-credit-movement-list [movements]="movements()" audience="teacher" />
+          }
+          @if (
+            page() > 0 || historyWindow()?.nextCursor || movements().length > pageSizeOptions[0]
+          ) {
+            <div class="pagination">
+              <generic-pagination
+                appAnnouncePagination
+                [page]="page()"
+                (pageChange)="goToPage($event)"
+                [pageSize]="pageSize()"
+                (pageSizeChange)="setPageSize($event)"
+                [pageSizeOptions]="pageSizeOptions"
+                [total]="history.navigationTotal()"
+                [summaryText]="('common.pagination.page' | t) + ' ' + (page() + 1)"
+                [noun]="'aiCredits.movements.noun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+              />
+            </div>
           }
         </div>
       </section>

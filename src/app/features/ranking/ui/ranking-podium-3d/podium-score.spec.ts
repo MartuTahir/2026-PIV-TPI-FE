@@ -8,7 +8,7 @@ class AudioDouble {
   preload = '';
   readonly play = vi.fn((): Promise<void> => Promise.resolve());
   readonly pause = vi.fn();
-  readonly addEventListener = vi.fn();
+  readonly addEventListener = vi.fn<(event: string, listener: () => void) => void>();
   readonly removeEventListener = vi.fn();
   readonly removeAttribute = vi.fn();
   readonly load = vi.fn();
@@ -62,6 +62,36 @@ describe('PodiumScore playback ownership', () => {
     score.pause(true);
     expect(created[0].play).toHaveBeenCalledTimes(1);
     expect(created[0].pause).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [1, 0.2],
+    [0.1, 0.1],
+  ])('plays softly and fades from the configured limit (%s)', async (preference, level) => {
+    const score = new PodiumScore(() => preference);
+    await score.enable();
+    const audio = created[0];
+    expect(audio.volume).toBe(level);
+
+    score.cue({ tier: 'silver', progress: 0 });
+    score.cue({ tier: null, progress: 0 });
+    expect(audio.play).toHaveBeenCalledOnce();
+    audio.currentTime = 2;
+    const [, updateVolume] = audio.addEventListener.mock.calls.find(
+      ([event]) => event === 'timeupdate',
+    )!;
+    updateVolume();
+    expect(audio.volume).toBeCloseTo(level / 2);
+
+    score.stop();
+    expect(audio.pause).toHaveBeenCalledOnce();
+    expect(audio.currentTime).toBe(0);
+  });
+
+  it('does not load the soundtrack while music is muted', async () => {
+    const score = new PodiumScore(() => 0);
+    expect(await score.enable()).toBe(false);
+    expect(created).toHaveLength(0);
   });
 
   it('pauses the initial pending play and resumes without resetting the position', async () => {

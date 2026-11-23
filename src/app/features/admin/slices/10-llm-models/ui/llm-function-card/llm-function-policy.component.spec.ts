@@ -468,12 +468,13 @@ describe('LlmFunctionPolicyComponent', () => {
     const sw = (): GenericSwitch =>
       fixture.debugElement.query(By.css('generic-switch')).componentInstance as GenericSwitch;
     expect(sw().hint()).toBe(merged);
-    expect(text(host)).not.toContain('Para cambiar el respaldo');
+    expect(text(host)).not.toContain('Con una fecha');
 
     cmp.effectiveChoice.set('default');
     fixture.detectChanges();
-    expect(cmp.fallbackReadOnly()).toBe(true);
-    expect(sw().hint()).toBe(`${merged} Para cambiar el respaldo, aplicá el cambio «Ahora».`);
+    expect(sw().hint()).toBe(
+      `${merged} Con una fecha, el respaldo y su límite cambian junto con la credencial, en esa fecha.`,
+    );
   });
 
   it('showsTheLimitGroupOnlyWhileTheFallbackSwitchIsOn', () => {
@@ -714,7 +715,7 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(changed).toHaveBeenCalledWith(policy({ mode: 'TEACHER_KEY_ONLY' }));
   });
 
-  it('sendsAScheduledDateAndKeepsTheCurrentFallbackAndCap', () => {
+  it('sendsAScheduledDateWithTheFallbackTheFormHolds', () => {
     models.savePolicy.mockReturnValue(of(policy()));
     render(
       'EMBEDDING',
@@ -733,12 +734,32 @@ describe('LlmFunctionPolicyComponent', () => {
 
     const body = models.savePolicy.mock.calls[0]?.[1];
     expect(body?.effectiveAt).toBe(new Date(local).toISOString());
-    expect(body?.fallbackToOrganization).toBe(true);
-    expect(body?.fallbackCapUsd).toBe(0.01);
-    expect(body?.fallbackCapPeriod).toBe('WEEK');
+    // The back applies it together with the mode on that date (OpenAPI 4.132.0).
+    expect(body?.fallbackToOrganization).toBe(false);
+    expect(body?.fallbackCapUsd).toBeNull();
+    expect(body?.fallbackCapPeriod).toBeNull();
   });
 
-  it('doesNotListAFallbackEditedUnderNowOnceTheChangeIsScheduled_becauseItIsNotSent', () => {
+  it('sendsTheEditedFallbackAndCapWithTheDefaultSevenDayDate', () => {
+    models.savePolicy.mockReturnValue(of(policy({ mode: 'TEACHER_KEY_ONLY' })));
+    render('TUTOR', policy({ fallbackToOrganization: false }));
+
+    cmp.onMode('TEACHER_KEY_ONLY');
+    cmp.onEffective('default');
+    cmp.onFallback(true);
+    cmp.capAmount.set('5');
+    cmp.capPeriod.set('MONTH');
+    cmp.reason.set('Respaldo con tope desde la semana que viene');
+    cmp.save();
+
+    const body = models.savePolicy.mock.calls[0]?.[1];
+    expect(body?.effectiveAt).toBeUndefined();
+    expect(body?.fallbackToOrganization).toBe(true);
+    expect(body?.fallbackCapUsd).toBe(5);
+    expect(body?.fallbackCapPeriod).toBe('MONTH');
+  });
+
+  it('keepsListingAFallbackEditedUnderNowOnceTheChangeIsScheduled_becauseItIsSent', () => {
     render('TUTOR', policy({ fallbackToOrganization: true, fallbackCapUsd: 0.01 }));
     cmp.onMode('TEACHER_KEY_ONLY');
     cmp.onEffective('now');
@@ -748,9 +769,42 @@ describe('LlmFunctionPolicyComponent', () => {
 
     cmp.onEffective('default');
 
-    expect(cmp.limitDirty()).toBe(false);
-    expect(cmp.changes().map(line => line.label)).toEqual(['Credencial de API']);
+    expect(cmp.limitDirty()).toBe(true);
+    expect(cmp.changes().map(line => line.label)).toEqual([
+      'Credencial de API',
+      'Respaldo con la API key de la organización',
+      'Límite de gasto',
+    ]);
     expect(cmp.dirty()).toBe(true);
+  });
+
+  it('defaultsToNowWhileTheCredentialStaysTheStoredOne', () => {
+    models.savePolicy.mockReturnValue(of(policy({ mode: 'TEACHER_KEY_ONLY' })));
+    render('TUTOR', policy({ mode: 'TEACHER_KEY_ONLY', fallbackToOrganization: true }));
+    expect(cmp.effectiveChoice()).toBe('now');
+    expect(cmp.effectiveLine()).toBe('Rige al aplicar.');
+
+    cmp.onFallback(false);
+    cmp.reason.set('Sin respaldo desde ya');
+    cmp.save();
+
+    const body = models.savePolicy.mock.calls[0]?.[1];
+    expect(body?.mode).toBe('TEACHER_KEY_ONLY');
+    expect(body?.fallbackToOrganization).toBe(false);
+    expect(body?.effectiveAt).toBeDefined();
+    expect(new Date(body?.effectiveAt ?? '').getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('startsANewCredentialOnTheDefaultDate_andGoesBackToNowWithTheStoredOne', () => {
+    render('TUTOR', policy({ mode: 'TEACHER_KEY_ONLY' }));
+    cmp.onMode('OFF');
+    expect(cmp.effectiveChoice()).toBe('default');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    expect(cmp.effectiveChoice()).toBe('now');
+
+    cmp.onMode('OFF');
+    cmp.resetForm();
+    expect(cmp.effectiveChoice()).toBe('now');
   });
 
   it('sendsTheFallbackOffForAScheduledChange_whenTheOrganizationHasNoModel', () => {
@@ -770,40 +824,70 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(models.savePolicy.mock.calls[0]?.[1]?.fallbackToOrganization).toBe(false);
   });
 
-  it('shows the scheduled note and disables fallback controls only for scheduled changes', () => {
+  it('keeps the fallback controls enabled with any date and says a scheduled one applies on it', () => {
     const host = render('TUTOR', policy({ fallbackCapUsd: 0.01, fallbackCapPeriod: 'MONTH' }));
     cmp.onMode('TEACHER_KEY_ONLY');
     cmp.onEffective('now');
     fixture.detectChanges();
-    const note = 'Para cambiar el respaldo, aplicá el cambio «Ahora».';
+    const note =
+      'Con una fecha, el respaldo y su límite cambian junto con la credencial, en esa fecha.';
     expect(text(host)).not.toContain(note);
-    cmp.onEffective('default');
+    for (const choice of ['default', 'scheduled', 'now']) {
+      cmp.onEffective(choice);
+      fixture.detectChanges();
+      expect(text(host).includes(note)).toBe(choice !== 'now');
+      expect(
+        (
+          fixture.debugElement.query(By.css('generic-switch')).componentInstance as GenericSwitch
+        ).disabled(),
+      ).toBe(false);
+      expect(
+        (
+          fixture.debugElement.query(By.css('.cap-amount')).componentInstance as GenericInput
+        ).disabled(),
+      ).toBe(false);
+      expect(
+        (
+          fixture.debugElement.query(By.css('.cap-row generic-select'))
+            .componentInstance as GenericSelect
+        ).disabled(),
+      ).toBe(false);
+    }
+  });
+
+  it('shows the fallback a scheduled change brings in the pending callout', () => {
+    const host = render(
+      'TUTOR',
+      policy({
+        pendingMode: 'TEACHER_KEY_ONLY',
+        pendingEffectiveAt: '2099-01-08T12:00:00Z',
+        pendingFallbackToOrganization: true,
+        pendingFallbackCapUsd: 5,
+        pendingFallbackCapPeriod: 'MONTH',
+      }),
+    );
     fixture.detectChanges();
-    expect(text(host)).toContain(note);
-    expect(
-      (
-        fixture.debugElement.query(By.css('generic-switch')).componentInstance as GenericSwitch
-      ).disabled(),
-    ).toBe(true);
-    expect(
-      (
-        fixture.debugElement.query(By.css('.cap-amount')).componentInstance as GenericInput
-      ).disabled(),
-    ).toBe(true);
-    expect(
-      (
-        fixture.debugElement.query(By.css('.cap-row generic-select'))
-          .componentInstance as GenericSelect
-      ).disabled(),
-    ).toBe(true);
-    cmp.onEffective('now');
+    expect(cmp.pendingFallbackLine()).toContain('5 USD');
+    expect(text(host)).toContain(cmp.pendingFallbackLine());
+    expect(text(host)).toContain('Si guardás otro cambio, reemplaza a este.');
+
+    fixture.componentRef.setInput(
+      'policy',
+      policy({
+        pendingMode: 'TEACHER_KEY_ONLY',
+        pendingEffectiveAt: '2099-01-08T12:00:00Z',
+        pendingFallbackToOrganization: false,
+      }),
+    );
     fixture.detectChanges();
-    expect(text(host)).not.toContain(note);
-    expect(
-      (
-        fixture.debugElement.query(By.css('generic-switch')).componentInstance as GenericSwitch
-      ).disabled(),
-    ).toBe(false);
+    expect(cmp.pendingFallbackLine()).toBe('Sin respaldo de la organización.');
+
+    fixture.componentRef.setInput(
+      'policy',
+      policy({ pendingMode: 'TEACHER_KEY_ONLY', pendingEffectiveAt: '2099-01-08T12:00:00Z' }),
+    );
+    fixture.detectChanges();
+    expect(cmp.pendingFallbackLine()).toBe('');
   });
 
   it('rejectsAScheduledDateInThePast', () => {

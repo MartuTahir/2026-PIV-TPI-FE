@@ -22,6 +22,8 @@ export class RankingPlaceComponent {
   readonly position = input.required<number | string>();
   /** The place is shared with a neighbour. */
   readonly shared = input(false);
+  /** The official place when the table displays a separate consecutive number. */
+  readonly sharedPosition = input<number | null>(null);
   /** Dictionary key of the criterion that settled the XP tie; null when the row is not tied. */
   readonly tiebreakKey = input<string | null>(null);
 }

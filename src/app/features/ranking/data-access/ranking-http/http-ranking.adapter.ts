@@ -176,24 +176,81 @@ export class HttpRankingAdapter extends RankingDataPort {
     groupId?: string | null,
     query?: RankingQuery,
   ): Observable<RankingView> {
-    return this.rankingPage(
-      `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/ranking`,
-      groupId,
-      query,
-    ).pipe(
+    const url = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/ranking`;
+    return this.readRanking(url, groupId, query, courseCohortId);
+  }
+
+  private readRanking(
+    url: string,
+    groupId?: string | null,
+    query?: RankingQuery,
+    courseCohortId?: string,
+  ): Observable<RankingView> {
+    return this.rankingPage(url, groupId, query).pipe(
       switchMap(view => {
-        if (!isStaffRanking(view)) return of(toRankingView(view, this.self()));
-        if (!query?.allPages || view.page === undefined || (view.totalPages ?? 1) <= 1) {
-          return this.mapStaffRanking(view, courseCohortId);
-        }
-        const url = `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/ranking`;
-        return this.remainingStaffPages(url, groupId, query, view).pipe(
-          switchMap(fullView => this.mapStaffRanking(fullView, courseCohortId)),
-        );
+        if (!isStaffRanking(view)) return of(view);
+        const pages =
+          query?.allPages && view.page != null && (view.totalPages ?? 1) > 1
+            ? this.remainingStaffPages(url, groupId, query, view)
+            : of(view);
+        return pages.pipe(switchMap(staff => this.numberStaffRows(staff, url, groupId, query)));
       }),
+      switchMap(view =>
+        isStaffRanking(view) && courseCohortId
+          ? this.mapStaffRanking(view, courseCohortId)
+          : of(toRankingView(view, this.self())),
+      ),
       catchError((error: unknown) =>
         throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
       ),
+    );
+  }
+
+  /** Older servers supply the shared rank only. Recover row numbers from the official order. */
+  private numberStaffRows(
+    view: BackendStaffRankingView,
+    url: string,
+    groupId?: string | null,
+    query?: RankingQuery,
+  ): Observable<BackendStaffRankingView> {
+    if (view.rows.every(row => row.displayPosition != null)) return of(view);
+    const page = view.page;
+    const official = !query?.q?.trim() && !query?.zone && (query?.sort ?? 'pos,asc') === 'pos,asc';
+    if (page == null || official) {
+      if (page == null && view.rows.length !== view.totalEnrolled) return of(view);
+      const offset = (page ?? 0) * (view.size ?? query?.size ?? 0);
+      return of({
+        ...view,
+        rows: view.rows.map((row, index) => ({
+          ...row,
+          displayPosition: row.displayPosition ?? offset + index + 1,
+        })),
+      });
+    }
+    if (!view.rows.some(row => row.displayPosition == null && row.stats.tiebreak === 'shared')) {
+      return of(view);
+    }
+    return this.rankingPage(url, groupId).pipe(
+      map(full => {
+        if (!isStaffRanking(full) || full.rows.length !== full.totalEnrolled) return view;
+        const officialRows = new Map(
+          full.rows.map((row, index) => [
+            row.studentId,
+            { position: row.position, displayPosition: row.displayPosition ?? index + 1 },
+          ]),
+        );
+        return {
+          ...view,
+          rows: view.rows.map(row => {
+            if (!row.studentId || row.displayPosition != null) return row;
+            const officialRow = officialRows.get(row.studentId);
+            return officialRow?.position === row.position
+              ? { ...row, displayPosition: officialRow.displayPosition }
+              : row;
+          }),
+        };
+      }),
+      catchError(() => of(view)),
     );
   }
 
@@ -283,30 +340,8 @@ export class HttpRankingAdapter extends RankingDataPort {
     groupId?: string | null,
     options?: RoadmapRankingOptions,
   ): Observable<RankingView> {
-    const query = options?.query;
-    const courseCohortId = options?.courseCohortId;
     const url = `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking`;
-    return this.rankingPage(url, groupId, query).pipe(
-      switchMap(view => {
-        if (
-          !query?.allPages ||
-          !isStaffRanking(view) ||
-          view.page === undefined ||
-          (view.totalPages ?? 1) <= 1
-        ) {
-          return of(view);
-        }
-        return this.remainingStaffPages(url, groupId, query, view);
-      }),
-      switchMap(view =>
-        isStaffRanking(view) && courseCohortId
-          ? this.mapStaffRanking(view, courseCohortId)
-          : of(toRankingView(view, this.self())),
-      ),
-      catchError((error: unknown) =>
-        throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
-      ),
-    );
+    return this.readRanking(url, groupId, options?.query, options?.courseCohortId);
   }
 
   /**

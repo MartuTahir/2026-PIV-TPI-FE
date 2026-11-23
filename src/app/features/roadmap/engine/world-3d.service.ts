@@ -90,7 +90,6 @@ import {
 import { LoggerService } from '../../../core/logger/logger.service';
 import type { EnvironmentTheme } from '../data-access/theme/theme.service';
 import {
-  ATTACHMENT_EMOJI,
   type AttachmentMarker,
   type Avatar,
   type Biome,
@@ -158,7 +157,10 @@ import {
 import { CYBER, CYBER_NEON, cyberFitOf } from '../domain/world-gen/cyberpunk-kit';
 import { JAPAN_KIT, isJapanProp, japanFitOf } from '../domain/world-gen/japan-kit';
 import { colorizePanda } from './panda-color';
+import { buildContentIconObject } from '../ui/icon-3d/content-icons-3d';
+import { iconAnchorOf } from './content-icon-anchor';
 import { buildIconObject, buildPlaceIconObject } from '../ui/icon-3d/icon-3d-geometries';
+import { type ContentKind, defaultContentKindOf } from '../domain/world-gen/content-kind';
 import {
   UNLOCK_PULSE_SECONDS,
   UNLOCK_TRAVEL_SECONDS,
@@ -226,6 +228,10 @@ interface Disposable {
 
 /** The procedural wreck is 1.25 long: this scale brings it to the 1.9 of the "Broken Car" model. */
 const PROCEDURAL_CAR_SCALE = 1.5;
+/** Scale of the icon floating above a content node (the towers' icons use 0.5). */
+const CONTENT_ICON_SCALE = 0.55;
+/** Height of the icon's centre over the top of its building: half the icon, its bob and some air. */
+const CONTENT_ICON_CLEARANCE = 0.75;
 /** Wasteland wrecks are drawn about 13% larger than the decor ones (as they were before the model). */
 const WASTELAND_CAR_SCALE = 1.7 / 1.5;
 
@@ -790,6 +796,10 @@ export class World3dService {
   // Challenge icon above each tower (HU-43, T-43.4): real 3D geometry (buildIconObject), not a
   // flat sprite — bobs and spins slowly so a small shape still reads as 3D from any angle.
   private iconFloaters: { obj: THREE.Object3D; baseY: number; phase: number }[] = [];
+  // Icon of each content node by id, so its kind can change once Courses says what the node holds.
+  private contentIcons = new Map<string, { holder: THREE.Group; kind: ContentKind }>();
+  // What each content node holds, by node id, as Courses reports it: read when an icon is built.
+  private contentKinds: ReadonlyMap<string, ContentKind> = new Map();
   // Recovery node (livesPolicy RECOVERY): a red ring around its tower that breathes. It is a
   // marker, not decoration: it stays when effects are off, and only stops moving with reduced
   // motion.
@@ -3171,25 +3181,24 @@ export class World3dService {
       );
       this.groupAdd(x.moduleId, g);
 
-      const spr = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: this.textures.emojiTexture(ATTACHMENT_EMOJI[x.type]),
-          depthTest: false,
-        }),
-      );
-      spr.scale.set(0.55, 0.55, 1);
-      const iconY =
-        isDesertBuilding(x.model) ||
-        isLavaBuilding(x.model) ||
-        isSnowBuilding(x.model) ||
-        isPirateBuilding(x.model)
-          ? Math.max(1.6, new THREE.Box3().setFromObject(g).max.y + 0.35)
-          : this.groundY(px, pz) + 1.6;
-      spr.position.set(px, iconY, pz);
-      this.scene.add(spr);
-      this.groupAdd(x.moduleId, spr);
-      this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
-      this.interactionSymbols.set(g, [spr]);
+      // Over the roof of the building, whatever its height or what hangs at its side, like the
+      // towers' icons: it bobs and turns without sinking into the roof or hanging beside it. Never
+      // lower than the old fixed height above the ground.
+      const roof = iconAnchorOf(g);
+      const iconY = Math.max(this.groundY(px, pz) + 1.6, roof.y + CONTENT_ICON_CLEARANCE);
+      // Floats above the building and turns like the towers' icons: a real 3D toy per kind of
+      // content, not a flat emoji. The kind is the node's own until Courses says what it holds.
+      const iconHolder = new THREE.Group();
+      iconHolder.position.set(roof.x, iconY, roof.z);
+      iconHolder.scale.setScalar(CONTENT_ICON_SCALE);
+      const iconKind = this.contentKinds.get(x.attachmentId) ?? defaultContentKindOf(x.type);
+      iconHolder.add(buildContentIconObject(iconKind));
+      this.scene.add(iconHolder);
+      this.groupAdd(x.moduleId, iconHolder);
+      this.iconFloaters.push({ obj: iconHolder, baseY: iconY, phase: Math.random() * 6 });
+      this.contentIcons.set(x.attachmentId, { holder: iconHolder, kind: iconKind });
+      // The interaction arrow reads where the icon is from here (see interactionSymbols).
+      this.interactionSymbols.set(g, [iconHolder]);
       // A read content node gets the same mark as a passed tower, smaller (see setNodeStates)
       const annexBox = new THREE.Box3().setFromObject(g);
       const annexSize = annexBox.getSize(new THREE.Vector3());
@@ -3207,7 +3216,7 @@ export class World3dService {
         id: `attachment:${x.attachmentId}`,
         nodeId: fogNodeOf(x, x.moduleId),
         model: g,
-        adornments: [spr],
+        adornments: [iconHolder],
       });
     }
 
@@ -5730,6 +5739,24 @@ export class World3dService {
   }
 
   /**
+   * Tells the world what each content node holds (a video, a file, a link or an HTML page), so the
+   * icon above its building says it. Icons already drawn change in place; the ones drawn later read
+   * the map from here. A node that is not in the map keeps the icon its own type gives it.
+   * @param kinds what each content node holds, by node id
+   */
+  setContentKinds(kinds: ReadonlyMap<string, ContentKind>): void {
+    this.contentKinds = kinds;
+    for (const [nodeId, icon] of this.contentIcons) {
+      const kind = kinds.get(nodeId);
+      if (!kind || kind === icon.kind) continue;
+      // Its pieces are shared with the other icons of that kind: only the holder's child changes.
+      icon.holder.clear();
+      icon.holder.add(buildContentIconObject(kind));
+      icon.kind = kind;
+    }
+  }
+
+  /**
    * Marks the nodes with their result: a challenge tower with its attempt (passed or failed) and
    * a content node (chest) once read (passed). A node that is not in the map has no mark. Marks
    * are built once the layout is up and follow the map.
@@ -7976,6 +8003,7 @@ export class World3dService {
     this.spinners = [];
     this.floaters = [];
     this.iconFloaters = [];
+    this.contentIcons.clear();
     for (const r of this.recoveryRings) {
       r.ring.geometry.dispose();
       (r.ring.material as THREE.Material).dispose();

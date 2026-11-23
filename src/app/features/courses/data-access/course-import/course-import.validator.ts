@@ -652,6 +652,7 @@ class CourseImportValidation {
       max: COURSE_IMPORT_TEXT_LIMITS.description,
     });
     this.flag(childPath(path, 'isVisible'), unit['isVisible'], true);
+    this.contentOf(unit, path);
 
     const sections = this.array(childPath(path, 'sections'), unit['sections'], true) ?? [];
     sections.forEach((section, index) =>
@@ -676,17 +677,22 @@ class CourseImportValidation {
       max: COURSE_IMPORT_TEXT_LIMITS.description,
     });
     this.flag(childPath(path, 'isVisible'), section['isVisible'], true);
+    this.contentOf(section, path);
 
-    const materialsPath = childPath(path, 'materials');
-    (this.array(materialsPath, section['materials'], true) ?? []).forEach((item, index) =>
-      this.material(item, itemPath(materialsPath, index)),
-    );
     const quizzesPath = childPath(path, 'quizzes');
     (this.array(quizzesPath, section['quizzes'], true) ?? []).forEach((item, index) =>
       this.quiz(item, itemPath(quizzesPath, index)),
     );
+  }
+
+  /** The materials and pending files a unit or a section carries, checked with the same rules. */
+  private contentOf(container: Record<string, unknown>, path: string): void {
+    const materialsPath = childPath(path, 'materials');
+    (this.array(materialsPath, container['materials'], true) ?? []).forEach((item, index) =>
+      this.material(item, itemPath(materialsPath, index)),
+    );
     const filesPath = childPath(path, 'pendingFiles');
-    (this.array(filesPath, section['pendingFiles'], true) ?? []).forEach((item, index) =>
+    (this.array(filesPath, container['pendingFiles'], true) ?? []).forEach((item, index) =>
       this.pendingFile(item, itemPath(filesPath, index)),
     );
   }

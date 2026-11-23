@@ -246,13 +246,6 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
-        @if (showBackToHome()) {
-          <div class="back-to-home">
-            <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
-              {{ 'admin.backoffice.nav.backToHome' | t }}
-            </a>
-          </div>
-        }
         <header class="page-header" [class.page-header-admin]="showBackToHome()">
           <div class="page-titles">
             <h1>

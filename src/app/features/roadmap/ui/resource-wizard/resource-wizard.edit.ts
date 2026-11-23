@@ -88,14 +88,19 @@ export function availabilityOfWindow(
   return { kind: 'range', from: dayOfIso(availableFrom), to: dayOfIso(availableUntil) };
 }
 
-/** Requirement of a node as the wizard shows it, from the ids it requires now. */
+/**
+ * Requirement of a node as the wizard shows it, from the ids it requires now. Only those ids are
+ * saved, not the option chosen, so a node that requires just the one before it reads as «seguir el
+ * orden de la unidad»: the same requirement. That one is kept marked in the list of «Recursos que
+ * elijo», so switching to it shows what the requirement is and not an empty choice.
+ */
 export function requirementOfIds(
   ids: readonly string[],
   previousId: string | undefined,
 ): RequirementDraft {
   if (ids.length === 0) return { kind: 'none', picked: [] };
   if (previousId && ids.length === 1 && ids[0] === previousId) {
-    return { kind: 'order', picked: [] };
+    return { kind: 'order', picked: [previousId] };
   }
   return { kind: 'pick', picked: [...ids] };
 }

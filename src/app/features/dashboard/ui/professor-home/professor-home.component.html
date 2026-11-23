@@ -1,3 +1,7 @@
+<header class="greeting">
+  <generic-title [level]="1">{{ greeting() }}</generic-title>
+</header>
+
 @if (cohorts().length === 0) {
   <section class="welcome">
     <generic-title [level]="2">{{ 'homeSummary.professor.welcome.title' | t }}</generic-title>
@@ -69,155 +73,114 @@
   />
 } @else {
   <section class="summary" [attr.aria-label]="'homeSummary.professor.summary.title' | t">
-    <p class="lead">
-      @if (totals().challenges) {
-        {{ 'homeSummary.professor.summary.youHave' | t }}
-        <strong>{{ challengesText(totals().challenges ?? 0) }}</strong>
-        @if (totals().firstDue; as due) {
-          ; {{ 'homeSummary.professor.summary.firstDue' | t }}
-          <strong>{{ when(due) }}</strong>
-        }
-        .
-      } @else if (todo().length > 0) {
-        {{ 'homeSummary.professor.summary.otherPending' | t }}
-      } @else {
-        {{ 'homeSummary.professor.summary.clear' | t: { count: totalCourses() } }}
-      }
-      @let active = totals().active;
-      @if (active !== null && totals().enrolled; as enrolled) {
-        {{ 'homeSummary.professor.summary.active' | t: { active, enrolled } }}
-      }
-    </p>
-
-    @if (stats().length > 0) {
-      <ul class="stats">
-        @for (stat of stats(); track stat.key) {
-          <li [class.zero]="stat.value === 0">
-            @if (stat.link && stat.value > 0) {
-              <a [routerLink]="stat.link" [queryParams]="stat.queryParams">
-                <generic-stat
-                  [label]="'homeSummary.professor.stats.' + stat.key | t"
-                  [value]="stat.value"
-                  [hint]="stat.hint ?? ''"
-                />
-              </a>
-            } @else {
-              <generic-stat
-                [label]="'homeSummary.professor.stats.' + stat.key | t"
-                [value]="stat.value"
-                [of]="stat.of ?? ''"
-                [bar]="stat.bar"
-                [hint]="stat.hint ?? ''"
-              />
-            }
-          </li>
-        }
-      </ul>
-    }
-  </section>
-
-  <section aria-labelledby="tasks-heading">
-    <div class="head">
-      <generic-title [level]="2" id="tasks-heading">
-        {{ 'homeSummary.professor.tasks.title' | t }}
-      </generic-title>
-    </div>
-    @if (todo().length === 0) {
-      <div class="done">
-        <generic-text [muted]="true">{{ 'homeSummary.professor.tasks.doneBody' | t }}</generic-text>
-      </div>
-    } @else {
-      <ul class="rows">
-        @for (task of shownTasks(); track task.courseId + task.kind) {
-          <li>
-            <span class="text">
-              <strong>
-                {{ 'homeSummary.professor.tasks.' + task.kind | t: { count: task.count } }}
-              </strong>
-              <small>
-                {{ task.courseName }}
-                @if (task.dueAt) {
-                  ·
-                  <span class="due">{{ dueLabel(task.dueAt) }}</span>
-                }
-              </small>
-            </span>
-            <a
-              genericButton
-              variant="secondary"
-              size="sm"
-              [routerLink]="task.link"
-              [queryParams]="task.queryParams"
-            >
-              {{ 'homeSummary.professor.tasks.' + task.kind + 'Action' | t }}
-            </a>
-          </li>
-        }
-      </ul>
-      @if (moreTasks() > 0) {
-        <p class="more">{{ 'homeSummary.professor.tasks.more' | t: { count: moreTasks() } }}</p>
-      }
-    }
-  </section>
-
-  <section aria-labelledby="courses-heading">
-    <div class="head">
-      <generic-title [level]="2" id="courses-heading">
-        {{ 'homeSummary.professor.dashboard.title' | t }}
-      </generic-title>
-      @if (canOpenPanel()) {
-        <div class="head-actions">
-          <a genericButton variant="ghost" size="sm" routerLink="/admin/reports/teacher">
-            {{ 'homeSummary.professor.dashboard.panel' | t }}
-          </a>
-        </div>
-      }
-    </div>
-
-    <ul class="rows courses">
-      @for (row of courseRows(); track row.course.id) {
-        <li [style.--course-color]="(row.color | visionColor) ?? 'var(--tpi-primary)'">
-          <span class="text">
-            <a class="course-link" [routerLink]="['/courses', row.course.id]">
-              {{ row.course.name }}
-            </a>
-            @if (row.period) {
-              <small>{{ row.period }}</small>
-            }
-          </span>
-          @if (row.course.enrolled === 0) {
-            <span class="quiet">{{ 'homeSummary.professor.dashboard.noStudents' | t }}</span>
-          } @else if (row.course.active === 0) {
-            <span class="quiet">{{ 'homeSummary.professor.dashboard.noActivity' | t }}</span>
-          } @else if (row.course.active !== null && row.course.enrolled) {
-            <span class="activity">
-              <generic-progress
-                size="sm"
-                tone="primary"
-                [value]="row.course.active"
-                [max]="row.course.enrolled"
-                [ariaLabel]="
-                  'homeSummary.professor.dashboard.active'
-                    | t: { active: row.course.active, enrolled: row.course.enrolled }
-                "
-              />
-              <span aria-hidden="true">
-                {{
-                  'homeSummary.professor.dashboard.active'
-                    | t: { active: row.course.active, enrolled: row.course.enrolled }
-                }}
-              </span>
-            </span>
-          }
+    <ul class="stats">
+      @for (kpi of kpis(); track kpi.key) {
+        <li>
+          <generic-stat
+            appearance="boxed"
+            [label]="kpi.label"
+            [value]="kpi.value"
+            [of]="kpi.of"
+            [hint]="kpi.hint"
+            [tone]="kpi.alert ? 'danger' : 'neutral'"
+          />
         </li>
       }
     </ul>
-    @if (moreCourses() > 0) {
-      <p class="more">
-        <a class="more-link" routerLink="/courses">
-          {{ 'homeSummary.professor.dashboard.more' | t: { count: moreCourses() } }}
-        </a>
-      </p>
-    }
   </section>
+
+  <app-home-bento
+    role="professor"
+    [layout]="layout()"
+    [loading]="boardLoading()"
+    [exclude]="excluded()"
+    (layoutChange)="saveLayout($event)"
+  >
+    <ng-template appHomeWidget="today-class" let-preview="preview" let-menu="menu">
+      <generic-today-class-widget
+        [title]="widgetTitle('today-class')"
+        [courses]="todayCourses()"
+        [(courseId)]="todayCourseId"
+        [classes]="classes()"
+        [loading]="todayClassLoading()"
+        [showMenu]="!preview"
+        [showCourse]="courseFilter() === null"
+        (takeAttendance)="openClass($event)"
+        (showQr)="openClass($event)"
+        (closeClass)="openClass($event)"
+        (viewList)="openClass($event)"
+        (menu)="menu()"
+      />
+    </ng-template>
+    <ng-template appHomeWidget="to-grade" let-size let-preview="preview" let-menu="menu">
+      @if (unavailable('answers')) {
+        <generic-callout tone="danger">{{ 'homeSummary.unavailable' | t }}</generic-callout>
+      } @else {
+        <generic-pending-corrections-widget
+          [size]="size"
+          [title]="widgetTitle('to-grade')"
+          [actionLabel]="'homeSummary.professor.widgets.to-grade.action' | t"
+          [items]="corrections()"
+          [referenceDate]="today"
+          [loading]="toGradeLoading()"
+          [showMenu]="!preview"
+          (grade)="openCorrection($event)"
+          (viewAll)="openCourses()"
+          (menu)="menu()"
+        />
+      }
+    </ng-template>
+    <ng-template appHomeWidget="calendar" let-size let-preview="preview" let-menu="menu">
+      <generic-calendar-widget
+        [size]="size"
+        [month]="calendarMonth()"
+        [today]="today"
+        [locale]="lang()"
+        [events]="events()"
+        [loading]="calendarLoading()"
+        [showMenu]="!preview"
+        (monthChange)="calendarMonth.set($event)"
+        (menu)="menu()"
+      />
+    </ng-template>
+    <ng-template appHomeWidget="at-risk" let-size let-preview="preview" let-menu="menu">
+      @if (unavailable('risk')) {
+        <generic-callout tone="danger">{{ 'homeSummary.unavailable' | t }}</generic-callout>
+      } @else {
+        <generic-at-risk-students-widget
+          [size]="size"
+          [title]="widgetTitle('at-risk')"
+          [actionLabel]="'homeSummary.professor.widgets.at-risk.action' | t"
+          [showAction]="canOpenPanel()"
+          [students]="atRisk()"
+          [referenceDate]="today"
+          [loading]="atRiskLoading()"
+          [showMenu]="!preview"
+          (notify)="openAtRisk($event)"
+          (viewPanel)="openPanel()"
+          (menu)="menu()"
+        />
+      }
+    </ng-template>
+    <ng-template appHomeWidget="to-resolve" let-size let-preview="preview" let-menu="menu">
+      @if (unavailable('appeals')) {
+        <generic-callout tone="danger">{{ 'homeSummary.unavailable' | t }}</generic-callout>
+      } @else {
+        <generic-to-resolve-widget
+          [size]="size"
+          [title]="widgetTitle('to-resolve')"
+          [actionLabel]="'homeSummary.professor.widgets.to-resolve.action' | t"
+          [appeals]="appeals()"
+          [enrollments]="enrollments()"
+          [referenceDate]="today"
+          [loading]="toResolveLoading()"
+          [showMenu]="!preview"
+          (resolveAppeals)="openAppeals()"
+          (viewAppeals)="openAppeals()"
+          (reviewEnrollments)="openEnrollments($event)"
+          (menu)="menu()"
+        />
+      }
+    </ng-template>
+  </app-home-bento>
 }
