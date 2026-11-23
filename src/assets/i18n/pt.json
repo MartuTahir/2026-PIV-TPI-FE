@@ -12512,9 +12512,21 @@
         "outcomeLabel": "Pergunta {{ number }}: {{ outcome }}"
       },
       "engineWait": {
-        "timeoutTitle": "O resultado ainda não chegou",
-        "timeoutText": "O tempo acabou e o sistema ainda está fechando sua tentativa. Tente novamente daqui a pouco: o que você salvou antes do prazo não se perde.",
         "retry": "Consultar novamente"
+      },
+      "deadlineClosure": {
+        "closingTitle": "O tempo acabou",
+        "closingSubmit": "Estamos entregando as respostas que você salvou antes do prazo.",
+        "closingClose": "Estamos fechando sua tentativa sem entrega.",
+        "confirmingTitle": "Confirmando o fechamento",
+        "confirmingText": "Ainda estamos confirmando o fechamento da sua tentativa.",
+        "deliveredTitle": "Sua tentativa foi entregue",
+        "underReview": "Seu resultado ainda está em correção.",
+        "closedTitle": "A tentativa foi fechada sem entrega",
+        "closedText": "Você começou esta tentativa e o tempo acabou antes de entregá-la. Ela foi fechada sem entrega: suas respostas não serão corrigidas e a tentativa não tem nota.",
+        "viewResult": "Ver resultado",
+        "backCourse": "Voltar ao curso",
+        "backAttempts": "Voltar às minhas tentativas"
       }
     },
     "arcade": {
@@ -32834,7 +32846,7 @@
       },
       "CLOSED_BY_ENGINE": {
         "title": "A tentativa foi encerrada",
-        "message": "O tempo acabou e esse desafio fecha sem entrega no vencimento, portanto não há nota."
+        "message": "O tempo acabou e a tentativa foi fechada sem entrega. Suas respostas não serão corrigidas e a tentativa não tem nota."
       },
       "LATE_REJECTED": {
         "title": "Entrega atrasada recusada",
@@ -32906,6 +32918,7 @@
       "items": {
         "heading": "Itens consumidos",
         "none": "Nenhum item foi consumido nesta tentativa.",
+        "noneEntered": "Você entrou nesta tentativa sem itens.",
         "unavailable": "Não conseguimos ler os itens usados. Tente de novo mais tarde.",
         "consumed": "O item foi consumido.",
         "charge": "Uma carga foi consumida: restam {{ left }}/{{ max }}.",
