@@ -10,7 +10,6 @@ ul {
 }
 
 /* List layout of the mock: one framed block, rows split by a hairline. */
-.tasks,
 .rows {
   border: 2px solid var(--tpi-border);
   border-radius: var(--radius-card);
@@ -18,38 +17,25 @@ ul {
   box-shadow: var(--shadow-card);
 }
 
-.tasks li,
 .rows li {
   border-bottom: 1px solid var(--tpi-border);
 }
 
-.tasks li:hover,
-.tasks li:focus-within,
 .rows li:hover,
 .rows li:focus-within {
   background: var(--tpi-surface-subtle);
 }
 
-.tasks li:last-child,
 .rows li:last-child {
   border-bottom: 0;
 }
 
+/* Every row takes the height of the tallest card, so all the cards match without clipping a title. */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-  gap: var(--space-5);
-}
-
-/*
- * The cards of a manual chapter are plain links: they keep the tighter grid they had.
- * Every row takes the height of the tallest one, so all the cards of a chapter match
- * without clipping any title.
- */
-.cards-plain {
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
   grid-auto-rows: 1fr;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .guide-link {
@@ -64,11 +50,6 @@ ul {
 
 .rows .guide-link {
   padding-block: var(--space-4);
-}
-
-/* The link covers the whole card, so the full card is clickable. */
-.cards-plain .guide-link {
-  flex: 1;
 }
 
 .guide-link:focus-visible {
@@ -100,13 +81,26 @@ ul {
   text-decoration: underline;
 }
 
+/* Number and chapter of a manual guide: one quiet line over the title, cut when it is too long. */
+.eyebrow {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 .number {
   flex: 0 0 auto;
-  min-width: 2.5rem;
-  color: var(--tpi-text-secondary);
   font-family: var(--font-display);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.chapter {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Thumbnail of a guide (app-help-guide-art): the row takes a small one, the card a wide header. */
@@ -144,7 +138,7 @@ ul {
 
 @media (width <= 40rem) {
   /* One column: matching heights adds nothing and a long title would stretch every card. */
-  .cards-plain {
+  .cards {
     grid-auto-rows: auto;
   }
 
