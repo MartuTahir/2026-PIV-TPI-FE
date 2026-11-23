@@ -18,13 +18,6 @@
   }
 }
 
-/* First load of the page: the kit's loading sits in the middle of the content area, not on top. */
-generic-page-loading {
-  display: grid;
-  align-content: center;
-  min-block-size: 50vh;
-}
-
 /* A little air above the title (under the tabs of the course) and under the row, so the title
    and its switch do not sit on the tabs nor on the card below. */
 .page-header {

@@ -22,7 +22,6 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
-  GenericPageLoading,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -98,6 +97,7 @@ import { MAX_SHOWN_FIGURE } from '../../data-access/shown-figure';
 import { CourseAiCreditsService } from '../../../courses/data-access/course-ai-credits.service';
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
+import { AccountingSkeletonComponent } from '../../ui/accounting-skeleton/accounting-skeleton.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { isBagRow, type BagRow } from '../../data-access/equip-layout';
 import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -231,7 +231,7 @@ type MovementsRead = BackendHistoryPage<BackendOwnMovement> | undefined;
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
-    GenericPageLoading,
+    AccountingSkeletonComponent,
     GenericSkeleton,
     GenericTitle,
     EconomyInventoryComponent,

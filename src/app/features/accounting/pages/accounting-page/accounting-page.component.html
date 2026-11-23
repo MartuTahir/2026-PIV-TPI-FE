@@ -57,7 +57,7 @@
   </header>
 
   @if (cohorts.isLoading() || choosingCourse()) {
-    <generic-page-loading [title]="'accounting.page.loadingCourses' | t" [level]="2" />
+    <app-accounting-skeleton [view]="view()" [label]="'accounting.page.loadingCourses' | t" />
   } @else if (coursesError(); as failure) {
     <app-accounting-load-error [error]="failure" (retry)="cohorts.reload()" />
   } @else if (selected(); as current) {
@@ -291,7 +291,7 @@
         }
       }
     } @else {
-      <generic-page-loading [title]="'accounting.page.loadingEconomy' | t" [level]="2" />
+      <app-accounting-skeleton [view]="view()" [label]="'accounting.page.loadingEconomy' | t" />
     }
   } @else if (allCoursesArchived()) {
     <generic-empty-state

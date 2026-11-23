@@ -513,7 +513,7 @@ describe('AccountingPageComponent', () => {
       const { harness, host } = await open('/accounting', { balancesState: { loading: true } });
 
       expect(await shownCourse(harness)).toBeNull();
-      expect(host.querySelector('generic-page-loading')).not.toBeNull();
+      expect(host.querySelector('app-accounting-skeleton')).not.toBeNull();
     });
 
     it('prefers the course opened last over the one with the most coins', async () => {
@@ -1905,10 +1905,10 @@ describe('AccountingPageComponent', () => {
       }
     });
 
-    it('shows the kit page loading, with its text, while the courses load', async () => {
+    it('shows the cards of the wallet, with the loading text, while the courses load', async () => {
       const { host } = await open('/accounting', { cohorts: { loading: true } });
 
-      expect(host.querySelector('generic-page-loading')?.textContent).toContain(
+      expect(host.querySelector('app-accounting-skeleton')?.textContent).toContain(
         'Cargando tus cursos...',
       );
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
@@ -1937,11 +1937,11 @@ describe('AccountingPageComponent', () => {
       });
     });
 
-    it('shows the loading text while the picked course loads', async () => {
+    it('shows the cards of the wallet, with the loading text, while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
-      expect(host.querySelector('generic-page-loading')?.textContent).toContain(
+      expect(host.querySelector('app-accounting-skeleton')?.textContent).toContain(
         'Cargando tu economía...',
       );
       expect(host.querySelector('app-economy-stats')).toBeNull();
