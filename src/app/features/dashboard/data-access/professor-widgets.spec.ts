@@ -3,10 +3,13 @@ import type { CourseCohortItem } from '../../courses/data-access/course-cohort.m
 import type { Roadmap } from '../../roadmap/data-access/roadmap/roadmap.models';
 import type { ProfessorCourseOverview } from './professor-overview.models';
 import {
+  appealCourses,
   AtRiskEntry,
   atRiskStudents,
   challengeNames,
   closingThisWeek,
+  correctionCourses,
+  enrollmentCourses,
   mostAtRisk,
   pendingAppeals,
   pendingCorrections,
@@ -139,6 +142,25 @@ describe('professor widgets', () => {
     ).toEqual({ answers: 7, contents: 2 });
   });
 
+  it('counts the attempts behind the pending answers, not the answers', () => {
+    const quiz = course('c1', {
+      pendingByContent: [
+        { contentId: 'k1', challengeId: 'ch1', pending: 4, nextDueAt: null },
+        { contentId: 'k2', challengeId: 'ch2', pending: 3, nextDueAt: null },
+      ],
+      // Four open answers of one student, three of another: one attempt each.
+      pendingAttempts: new Map([
+        ['k1', 1],
+        ['k2', 1],
+      ]),
+    });
+
+    expect(ungradedTotals([quiz])).toEqual({ answers: 2, contents: 2 });
+    expect(pendingCorrections([quiz], new Map(), 'Sin título').map(row => row.count)).toEqual([
+      1, 1,
+    ]);
+  });
+
   it('writes an appeal as the grade before it over the maximum, oldest first, with no student', () => {
     const appeals = pendingAppeals([
       course('c1', {
@@ -164,6 +186,56 @@ describe('professor widgets', () => {
     expect(`${appeals[0].points}/${appeals[0].max}`).toBe('60/100');
     expect(appeals[0].statement).toBe('LEFT JOIN');
     expect(Object.keys(appeals[0])).not.toContain('student');
+  });
+
+  it('lists the courses with appeals, how many and the oldest, oldest first', () => {
+    const appeal = (createdAt: string): never => ({ appealId: createdAt, createdAt }) as never;
+    const courses = appealCourses([
+      course('c1', { pendingAppeals: [appeal('2026-11-20T00:00:00Z')] }),
+      course('c2'),
+      course('c3', {
+        pendingAppeals: [appeal('2026-11-18T00:00:00Z'), appeal('2026-11-16T00:00:00Z')],
+      }),
+    ]);
+
+    expect(courses.map(entry => [entry.courseId, entry.count])).toEqual([
+      ['c3', 2],
+      ['c1', 1],
+    ]);
+    expect(courses[0].oldestAt?.toISOString()).toBe('2026-11-16T00:00:00.000Z');
+  });
+
+  it('lists the courses with submissions to grade, the one due first on top', () => {
+    const item = (contentId: string, pending: number, nextDueAt: string | null): never =>
+      ({ contentId, challengeId: contentId, pending, nextDueAt }) as never;
+    const courses = correctionCourses([
+      course('c1', {
+        pendingByContent: [item('q1', 4, '2026-11-28T00:00:00Z'), item('q2', 0, null)],
+        // Four answers of one student: one attempt.
+        pendingAttempts: new Map([['q1', 1]]),
+      }),
+      course('c2'),
+      course('c3', {
+        pendingByContent: [item('q3', 1, '2026-11-25T00:00:00Z'), item('q4', 2, null)],
+      }),
+    ]);
+
+    expect(courses.map(entry => [entry.courseId, entry.count, entry.challenges])).toEqual([
+      ['c3', 3, 2],
+      ['c1', 1, 1],
+    ]);
+  });
+
+  it('lists the courses with enrollment requests, oldest request first', () => {
+    const courses = enrollmentCourses([
+      { courseId: 'c1', course: 'Uno', pending: 3, oldestAt: new Date('2026-11-20') },
+      { courseId: 'c2', course: 'Dos', pending: 1, oldestAt: new Date('2026-11-10') },
+    ]);
+
+    expect(courses.map(entry => [entry.courseId, entry.count])).toEqual([
+      ['c2', 1],
+      ['c1', 3],
+    ]);
   });
 
   it('puts RED first, then the longest without activity, and leaves GREEN out', () => {

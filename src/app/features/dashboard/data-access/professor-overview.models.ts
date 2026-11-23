@@ -20,6 +20,12 @@ export interface ProfessorCourseOverview {
   readonly requests: number | null;
   /** Pending answers by content, as read; the home widgets list them. `null` when unread. */
   readonly pendingByContent?: readonly PendingByContent[] | null;
+  /**
+   * Attempts waiting for a grade, by content: the answers of one student to one content are one
+   * attempt. `null` when the pending answers could not be read; the counts then fall back to the
+   * answers.
+   */
+  readonly pendingAttempts?: ReadonlyMap<string, number> | null;
   /** Pending appeals, as read (anonymous by design). `null` when unread. */
   readonly pendingAppeals?: readonly PendingAppeal[] | null;
 }

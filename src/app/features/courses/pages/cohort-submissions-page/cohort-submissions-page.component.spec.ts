@@ -322,6 +322,41 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(navigate.mock.lastCall?.[1]?.queryParams).toEqual({ show: null });
   });
 
+  it('says how many appeals are of challenges the table does not list, and leads to the queue', async () => {
+    fixture.componentRef.setInput('show', 'appeals');
+    value.set(snapshot());
+    status.set('resolved');
+    const gone = theory({
+      totals: { openAppeals: 3, openAlerts: 0 },
+      challenges: {
+        content: [
+          { challengeId: 'c2', openAppeals: 1, openAlerts: 0 },
+          { challengeId: 'left-the-roadmap', openAppeals: 2, openAlerts: 0 },
+        ],
+        page: 0,
+        size: 100,
+        totalElements: 2,
+        totalPages: 1,
+      },
+    });
+    await answer({ theory: gone, practical: practical() });
+
+    expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2']);
+    expect(text()).toContain('2 apelaciones son de desafíos que ya no están en el curso');
+    const queue = (fixture.nativeElement as HTMLElement).querySelector('generic-callout a');
+    expect(queue?.getAttribute('href')).toContain('/courses/cohort-1/grades/appeals');
+  });
+
+  it('says nothing about other appeals when the table lists every appealed challenge', async () => {
+    fixture.componentRef.setInput('show', 'appeals');
+    value.set(snapshot());
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    expect(fixture.componentInstance.appealsOutside()).toBe(0);
+    expect(text()).not.toContain('ya no están en el curso');
+  });
+
   it('keeps every challenge when an appealed quiz is linked to no challenge', async () => {
     value.set(snapshot());
     status.set('resolved');

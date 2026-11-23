@@ -5,7 +5,14 @@ import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { CourseCohortPageResponse } from '../../courses/data-access/course-cohort.models';
 
 /** Cards the home carousel shows at most. */
-const RECENT_COURSES_SIZE = 10;
+export const RECENT_COURSES_SIZE = 10;
+
+/**
+ * Courses the professor home asks for. It reads the detail of a few of them only, the ones being
+ * taught today first, so it needs the whole list to choose: newest first, 10 left the running ones
+ * out. Still one request; the cost of the home stays in the courses it reads.
+ */
+export const PROFESSOR_COURSES_SIZE = 20;
 
 /**
  * Data access of the home (dashboard).
@@ -23,11 +30,14 @@ export class DashboardService {
    * `enabled()` is false, so roles that do not show the carousel skip it. Quiet on failure:
    * the homes that read it show their own error state.
    */
-  activeCohorts(enabled: () => boolean): HttpResourceRef<CourseCohortPageResponse | undefined> {
+  activeCohorts(
+    enabled: () => boolean,
+    size: () => number = () => RECENT_COURSES_SIZE,
+  ): HttpResourceRef<CourseCohortPageResponse | undefined> {
     return this.httpService.resource<CourseCohortPageResponse>(() =>
       enabled()
         ? {
-            url: `/course/course-cohorts/me?page=0&size=${RECENT_COURSES_SIZE}&status=ACTIVE`,
+            url: `/course/course-cohorts/me?page=0&size=${size()}&status=ACTIVE`,
             context: skipErrorToast(),
           }
         : undefined,

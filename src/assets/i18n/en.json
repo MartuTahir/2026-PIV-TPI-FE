@@ -27694,6 +27694,12 @@
         "title": "Challenges with appeals",
         "description": "Students who asked to review their grade and have no answer yet. Open the tracking of each challenge to see what was appealed.",
         "show": "View challenges with appeals ({{ count }})",
+        "outside": {
+          "titleOne": "1 appeal is on a challenge that is no longer in the course",
+          "titleMany": "{{ count }} appeals are on challenges that are no longer in the course",
+          "body": "Those challenges are not in this table, for example because they were taken out of the roadmap. Their students are still waiting for an answer.",
+          "action": "Open the appeals queue"
+        },
         "error": {
           "title": "The appeals could not be loaded",
           "description": "Try again in a moment."
@@ -39247,7 +39253,26 @@
         "oldestAppealOneDay": "the oldest has waited 1 day",
         "oldestAppealToday": "the oldest is from today"
       },
-      "allCourses": "All courses"
+      "allCourses": "All courses",
+      "chooser": {
+        "correctionsTitle": "Submissions by course",
+        "correctionsSubtitle": "Choose the course to grade its submissions.",
+        "correctionsOne": "{{ count }} submission",
+        "correctionsMany": "{{ count }} submissions",
+        "inOneChallenge": "in 1 challenge",
+        "inChallenges": "in {{ count }} challenges",
+        "appealsTitle": "Appeals by course",
+        "appealsSubtitle": "Choose the course to resolve its appeals.",
+        "enrollmentsTitle": "Enrollments by course",
+        "enrollmentsSubtitle": "Choose the course to review its requests.",
+        "appealsOne": "{{ count }} appeal",
+        "appealsMany": "{{ count }} appeals",
+        "enrollmentsOne": "{{ count }} request",
+        "enrollmentsMany": "{{ count }} requests",
+        "oldestToday": "the oldest is from today",
+        "oldestOneDay": "the oldest is from 1 day ago",
+        "oldestDays": "the oldest is from {{ days }} days ago"
+      }
     },
     "manager": {
       "pendingAccess": "Access requests",

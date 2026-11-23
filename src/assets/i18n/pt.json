@@ -27795,6 +27795,12 @@
         "title": "Desafios com recursos",
         "description": "Alunos que pediram a revisão da nota e ainda não tiveram resposta. Abra o acompanhamento de cada desafio para ver o que foi contestado.",
         "show": "Ver desafios com recursos ({{ count }})",
+        "outside": {
+          "titleOne": "1 recurso é de um desafio que não está mais no curso",
+          "titleMany": "{{ count }} recursos são de desafios que não estão mais no curso",
+          "body": "Esses desafios não aparecem nesta tabela, por exemplo porque foram retirados do roadmap. Os alunos continuam esperando uma resposta.",
+          "action": "Ver a fila de recursos"
+        },
         "error": {
           "title": "Não foi possível carregar os recursos",
           "description": "Tente novamente em alguns instantes."
@@ -39365,7 +39371,26 @@
         "oldestAppealOneDay": "a mais antiga espera há 1 dia",
         "oldestAppealToday": "a mais antiga é de hoje"
       },
-      "allCourses": "Todos os cursos"
+      "allCourses": "Todos os cursos",
+      "chooser": {
+        "correctionsTitle": "Entregas por curso",
+        "correctionsSubtitle": "Escolha o curso para corrigir suas entregas.",
+        "correctionsOne": "{{ count }} entrega",
+        "correctionsMany": "{{ count }} entregas",
+        "inOneChallenge": "em 1 desafio",
+        "inChallenges": "em {{ count }} desafios",
+        "appealsTitle": "Recursos por curso",
+        "appealsSubtitle": "Escolha o curso para resolver seus recursos.",
+        "enrollmentsTitle": "Inscrições por curso",
+        "enrollmentsSubtitle": "Escolha o curso para revisar suas solicitações.",
+        "appealsOne": "{{ count }} recurso",
+        "appealsMany": "{{ count }} recursos",
+        "enrollmentsOne": "{{ count }} solicitação",
+        "enrollmentsMany": "{{ count }} solicitações",
+        "oldestToday": "o mais antigo é de hoje",
+        "oldestOneDay": "o mais antigo é de 1 dia atrás",
+        "oldestDays": "o mais antigo é de {{ days }} dias atrás"
+      }
     },
     "manager": {
       "pendingAccess": "Solicitações de acesso",
