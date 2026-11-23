@@ -161,10 +161,12 @@ function contentErrorMessage(error: unknown, i18n: I18nPort): string {
             </div>
             <p>{{ 'courses.sectionSettings.restrictionsBody' | t }}</p>
           </div>
-          <generic-button variant="primary" size="sm" (click)="openRestrictions()">
-            <generic-icon name="lock" [size]="14" />
-            {{ 'courses.sectionSettings.addRestriction' | t }}
-          </generic-button>
+          @if (canWrite()) {
+            <generic-button variant="primary" size="sm" (click)="openRestrictions()">
+              <generic-icon name="lock" [size]="14" />
+              {{ 'courses.sectionSettings.addRestriction' | t }}
+            </generic-button>
+          }
         </footer>
       }
 
@@ -370,7 +372,9 @@ export class SectionSettingsPageComponent {
     () =>
       this.sectionContents().find(content => content.id === this.contentToDelete())?.title ?? '',
   );
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = computed(
+    () => this.facade.canWriteCourseContent() && this.facade.canWriteSectionSettings(),
+  );
   readonly courseName = computed(() => {
     this.i18n.lang();
     const cohort = this.facade.cohort();
@@ -657,6 +661,7 @@ export class SectionSettingsPageComponent {
   }
 
   openRestrictions(): void {
+    if (!this.canWrite()) return;
     this.restrictionSaveError.set('');
     this.isRestrictionsOpen.set(true);
   }

@@ -87,7 +87,7 @@ export class CohortParametersPageComponent {
     return key ? this.i18n.t(key) : '';
   });
   /** Whether the parameters are locked, also while the cohort reloads (which shows no reason). */
-  readonly readOnly = computed(() => !this.facade.canWrite());
+  readonly readOnly = computed(() => !this.facade.canConfigureCohort());
 
   saveParameters(payload: CohortParametersPatchRequest): void {
     const cohortId = this.cohort()?.id;

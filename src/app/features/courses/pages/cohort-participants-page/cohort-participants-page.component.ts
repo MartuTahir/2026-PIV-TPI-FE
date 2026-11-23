@@ -341,7 +341,7 @@ export class CohortParticipantsPageComponent {
   } | null>(null);
 
   /** Whether the user has write/edit permissions. */
-  readonly canWrite = this.contextFacade.canWrite;
+  readonly canWrite = this.contextFacade.canManageParticipants;
 
   /** Whether the current user is a student (hides the invitation code panel). */
   readonly isStudent = this.contextFacade.isStudent;

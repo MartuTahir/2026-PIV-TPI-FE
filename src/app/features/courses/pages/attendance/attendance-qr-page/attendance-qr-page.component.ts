@@ -599,7 +599,7 @@ export class AttendanceQrPageComponent implements LeaveConfirmable {
   readonly cohortId = input<string>();
 
   protected readonly detail = this.service.classDetail(() => this.classId());
-  protected readonly canWrite = this.facade.canWrite;
+  protected readonly canWrite = this.facade.canWriteAttendance;
   /** A refused or missing class is told apart from a load that may work on a retry. */
   protected readonly loadErrorMessage = computed(() => {
     this.i18n.lang();
