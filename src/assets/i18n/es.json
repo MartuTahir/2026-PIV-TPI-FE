@@ -21962,6 +21962,34 @@
         "interruptedHint": "Lo que ya se creó se conserva. Reintentá para continuar desde ahí sin duplicar nada.",
         "retry": "Reintentar",
         "documentError": "No pudimos cargar los archivos pendientes del documento. Igual podés revisar el resto del reporte.",
+        "resources": {
+          "title": "Recursos con nodo",
+          "summary": "Recursos con nodo: {{ created }} de {{ total }}",
+          "running": "Creando los nodos de los recursos en el mapa...",
+          "failedHint": "Estos recursos siguen en la lista de su sección, pero no quedaron en el mapa. Podés crear su nodo desde el mapa del curso.",
+          "errors": {
+            "material": "No se pudo crear el material de la unidad.",
+            "unplaced": "No hay una sección del mapa donde ubicarlo.",
+            "node": "No se pudo crear el nodo en el mapa.",
+            "link": "Se creó el nodo, pero no se pudo vincular el recurso."
+          }
+        },
+        "files": {
+          "title": "Archivos",
+          "progressLabel": "Avance de la subida de archivos",
+          "uploading": "Subiendo archivo {{ position }} de {{ total }}: {{ name }}",
+          "uploadingCount": "Subidos {{ done }} de {{ total }} archivos",
+          "summary": "{{ done }} de {{ total }} archivos subidos",
+          "failedHint": "Los que no se subieron siguen en Archivos por subir: subilos desde la sección correspondiente del curso.",
+          "place": {
+            "unit": "{{ unit }} · Contenido de la unidad",
+            "section": "{{ unit }} · Subsección {{ section }}"
+          },
+          "errors": {
+            "section": "La sección del archivo no existe en el curso",
+            "upload": "No se pudo subir"
+          }
+        },
         "summaryTitle": "Resumen",
         "summary": {
           "line": "{{ label }}: {{ done }} de {{ total }} creados",
@@ -22070,20 +22098,18 @@
           "subtitle": "Completa el formulario con el contenido del archivo. Nada se crea hasta que confirmes el curso."
         },
         "steps": {
-          "prompt": "1. Prompt",
-          "template": "2. Plantilla",
-          "load": "3. Cargar JSON",
           "previous": "Atrás",
           "next": "Siguiente",
-          "finish": "Finalizar importación"
+          "finish": "Finalizar importación",
+          "guide": "1. Prompt y plantilla",
+          "json": "2. Cargar JSON",
+          "files": "3. Archivos"
         },
         "prompt": {
-          "description": "Un asistente de IA puede convertir tu programa al formato del curso. Copiá este prompt y pegalo en el asistente (ChatGPT, Claude, Gemini…), junto con tu programa.",
           "editTitle": "¿Está seguro de que desea modificar el prompt?",
           "editWarning": "Modificar el prompt puede provocar que la IA devuelva un resultado erróneo o un JSON que la plataforma no acepte. Podrá restaurar el original en cualquier momento."
         },
         "template": {
-          "description": "Descargá o copiá la plantilla y dásela al asistente como modelo, o completala a mano. Después seguí al paso 3 para cargar el JSON resultante.",
           "editTitle": "¿Está seguro de que desea modificar la plantilla?",
           "editWarning": "Modificar la plantilla puede provocar que la IA devuelva un resultado erróneo o un JSON que la plataforma no acepte. Podrá restaurar el original en cualquier momento."
         },
@@ -22122,7 +22148,9 @@
           "copied": "Copiado al portapapeles",
           "copyFailed": "No se pudo copiar. Seleccioná el texto a mano.",
           "downloaded": "Descargado",
-          "assetError": "No se pudo obtener el archivo. Probá de nuevo."
+          "assetError": "No se pudo obtener el archivo. Probá de nuevo.",
+          "copyGuide": "Copiar prompt y plantilla",
+          "downloadGuide": "Descargar todo"
         },
         "modal": {
           "importButton": "Importar JSON",
@@ -22174,6 +22202,7 @@
           "quiz": "Cuestionario",
           "questionCount": "{{ count }} preguntas",
           "pendingFile": "Archivo pendiente",
+          "unitContent": "Contenido de la unidad",
           "challengeKind": {
             "THEORETICAL": "Teórico",
             "PRACTICAL": "Práctico"
@@ -22189,6 +22218,31 @@
           "publishTitle": "Publicación",
           "publishSwitch": "Publicar los desafíos al importar",
           "publishHint": "Con el switch apagado los desafíos quedan sin publicar: sus nodos se crean, pero no se abren para los alumnos hasta que los publiques desde el editor."
+        },
+        "guide": {
+          "description": "Copiá el prompt y la plantilla y pegalos en un asistente de IA (ChatGPT, Claude, Gemini…) junto con tu programa. La plantilla le sirve de modelo del formato. Cuando tengas el JSON, pasá al paso 2."
+        },
+        "files": {
+          "description": "Si el JSON declara archivos pendientes (por ejemplo, un PDF de apunte), arrastrá o elegí esos mismos archivos acá. Al terminar la importación se suben a su sección. Es opcional: podés finalizar sin archivos.",
+          "dropTitle": "Arrastrá los archivos acá",
+          "dropOr": "o",
+          "chooseFiles": "Elegir archivos",
+          "listLabel": "Archivos elegidos",
+          "remove": "Quitar {{ name }}",
+          "needJsonTitle": "Primero hace falta un JSON válido",
+          "needJson": "Este paso compara los archivos con los pendientes del JSON. Cargá y revisá el JSON en el paso 2.",
+          "goToJson": "Ir al paso 2",
+          "noneDeclared": "El JSON no declara archivos pendientes. Podés finalizar sin archivos.",
+          "hint": "Se comparan por nombre. Los que coinciden se suben; los demás quedan en Archivos por subir, en la sección del curso, para subirlos después.",
+          "matched": "Coinciden ({{ count }})",
+          "missing": "Faltan ({{ count }})",
+          "extra": "Sobran ({{ count }})",
+          "rejected": "Rechazados ({{ count }})",
+          "reason": {
+            "TOO_LARGE": "Supera el tamaño máximo",
+            "TYPE_NOT_ALLOWED": "Tipo de archivo no admitido",
+            "EMPTY": "Está vacío"
+          }
         }
       }
     },

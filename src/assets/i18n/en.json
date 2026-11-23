@@ -21962,6 +21962,34 @@
         "interruptedHint": "What was already created is kept. Retry to continue from there without duplicating anything.",
         "retry": "Retry",
         "documentError": "We could not load the pending files of the document. You can still review the rest of the report.",
+        "resources": {
+          "title": "Resources with a node",
+          "summary": "Resources with a node: {{ created }} of {{ total }}",
+          "running": "Creating the roadmap nodes of the resources...",
+          "failedHint": "These resources stay in their section list but are not on the map. You can create their node from the course roadmap.",
+          "errors": {
+            "material": "The unit material could not be created.",
+            "unplaced": "There is no roadmap section to place it in.",
+            "node": "The node could not be created on the map.",
+            "link": "The node was created, but the resource could not be linked."
+          }
+        },
+        "files": {
+          "title": "Files",
+          "progressLabel": "Progress of the file upload",
+          "uploading": "Uploading file {{ position }} of {{ total }}: {{ name }}",
+          "uploadingCount": "Uploaded {{ done }} of {{ total }} files",
+          "summary": "{{ done }} of {{ total }} files uploaded",
+          "failedHint": "The ones not uploaded stay in Files to upload: upload them from the matching section of the course.",
+          "place": {
+            "unit": "{{ unit }} · Unit content",
+            "section": "{{ unit }} · Subsection {{ section }}"
+          },
+          "errors": {
+            "section": "The file's section does not exist in the course",
+            "upload": "The file could not be uploaded"
+          }
+        },
         "summaryTitle": "Summary",
         "summary": {
           "line": "{{ label }}: {{ done }} of {{ total }} created",
@@ -22070,20 +22098,18 @@
           "subtitle": "Fills the form with the file content. Nothing is created until you confirm the course."
         },
         "steps": {
-          "prompt": "1. Prompt",
-          "template": "2. Template",
-          "load": "3. Load JSON",
           "previous": "Back",
           "next": "Next",
-          "finish": "Finish import"
+          "finish": "Finish import",
+          "guide": "1. Prompt and template",
+          "json": "2. Load JSON",
+          "files": "3. Files"
         },
         "prompt": {
-          "description": "An AI assistant can turn your syllabus into the course format. Copy this prompt and paste it into the assistant (ChatGPT, Claude, Gemini…), together with your syllabus.",
           "editTitle": "Are you sure you want to modify the prompt?",
           "editWarning": "Modifying the prompt may cause the AI to return a wrong result or a JSON the platform rejects. You can restore the original at any time."
         },
         "template": {
-          "description": "Download or copy the template and give it to the assistant as a model, or fill it in by hand. Then go to step 3 to load the resulting JSON.",
           "editTitle": "Are you sure you want to modify the template?",
           "editWarning": "Modifying the template may cause the AI to return a wrong result or a JSON the platform rejects. You can restore the original at any time."
         },
@@ -22122,7 +22148,9 @@
           "copied": "Copied to the clipboard",
           "copyFailed": "Could not copy. Select the text manually.",
           "downloaded": "Downloaded",
-          "assetError": "The file could not be loaded. Try again."
+          "assetError": "The file could not be loaded. Try again.",
+          "copyGuide": "Copy prompt and template",
+          "downloadGuide": "Download all"
         },
         "modal": {
           "importButton": "Import JSON",
@@ -22174,6 +22202,7 @@
           "quiz": "Quiz",
           "questionCount": "{{ count }} questions",
           "pendingFile": "Pending file",
+          "unitContent": "Unit content",
           "challengeKind": {
             "THEORETICAL": "Theoretical",
             "PRACTICAL": "Practical"
@@ -22189,6 +22218,31 @@
           "publishTitle": "Publication",
           "publishSwitch": "Publish the challenges on import",
           "publishHint": "With the switch off the challenges stay unpublished: their nodes are created but stay closed to students until you publish them from the editor."
+        },
+        "guide": {
+          "description": "Copy the prompt and the template and paste them into an AI assistant (ChatGPT, Claude, Gemini…) together with your course program. The template is a model of the format. When you have the JSON, go to step 2."
+        },
+        "files": {
+          "description": "If the JSON declares pending files (for example a PDF handout), drag or choose those same files here. They are uploaded to their section when the import finishes. It is optional: you can finish without files.",
+          "dropTitle": "Drag the files here",
+          "dropOr": "or",
+          "chooseFiles": "Choose files",
+          "listLabel": "Chosen files",
+          "remove": "Remove {{ name }}",
+          "needJsonTitle": "A valid JSON is needed first",
+          "needJson": "This step compares the files with the pending files in the JSON. Load and review the JSON in step 2.",
+          "goToJson": "Go to step 2",
+          "noneDeclared": "The JSON declares no pending files. You can finish without files.",
+          "hint": "Files are compared by name. Matches are uploaded; the rest stay in Files to upload in the course section, to upload later.",
+          "matched": "Matches ({{ count }})",
+          "missing": "Missing ({{ count }})",
+          "extra": "Extra ({{ count }})",
+          "rejected": "Rejected ({{ count }})",
+          "reason": {
+            "TOO_LARGE": "Exceeds the maximum size",
+            "TYPE_NOT_ALLOWED": "File type not allowed",
+            "EMPTY": "The file is empty"
+          }
         }
       }
     },
