@@ -646,6 +646,7 @@ interface GroupDeadline {
                                   <!-- By key terms there is no grade to settle: it fills the grade field to save. -->
                                   @let termsPoints = termsPointsOf(answer.item);
                                   @if (termsPoints && canCorrect()) {
+                                    <!-- ui-review: never next to "Aceptar N" above, shown only for an AI (rubric) suggestion -->
                                     <generic-button
                                       variant="primary"
                                       data-accept-terms
