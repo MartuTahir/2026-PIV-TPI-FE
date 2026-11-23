@@ -40,6 +40,7 @@ import {
 } from '../../data-access/open-answer-criteria.rules';
 import {
   criterionWeightChoices,
+  evenCriterionWeight,
   roundCriterionWeight,
   splitCriterionWeights,
 } from '../../data-access/criterion-weights';
@@ -292,17 +293,35 @@ export class OpenAnswerCriteriaEditorComponent {
 
   /**
    * Adds a row (the first one when the list had none). A criterion starts with the weight still
-   * missing to 100; a penalty with 10 %, or what is left under 100 when that is less.
+   * missing to 100, or with the even share when that also adds up within the tolerance: after two
+   * rows of 33,33 the third gets 33,33 too, not 33,34. A penalty starts with 10 %, or what is left
+   * under 100 when that is less.
    */
   add(): void {
     const rows = this.criteria();
     if (rows.length >= this.maxCriteria()) {
       return;
     }
-    const remaining = Math.max(0, FULL_WEIGHT_HUNDREDTHS - weightsSumHundredths(rows)) / 100;
-    const weight = this.isPenalties() ? Math.min(NEW_PENALTY_WEIGHT, remaining) : remaining;
+    const sum = weightsSumHundredths(rows);
+    const remaining = Math.max(0, FULL_WEIGHT_HUNDREDTHS - sum) / 100;
+    const weight = this.isPenalties()
+      ? Math.min(NEW_PENALTY_WEIGHT, remaining)
+      : this.newCriterionWeight(sum, rows.length + 1, remaining);
     this.write([...rows, { key: '', name: '', description: '', weight }]);
     this.focusAfterRender('.criterion-row:last-child input');
+  }
+
+  /**
+   * The weight a new criterion starts with: the even share of the rows it completes when the
+   * weights then add up within the tolerance, and what is missing to 100 otherwise.
+   * @param sum what the current rows add up to, in hundredths
+   * @param rows how many rows there will be with the new one
+   * @param remaining what is missing to 100, in percent
+   * @returns the weight of the new criterion
+   */
+  private newCriterionWeight(sum: number, rows: number, remaining: number): number {
+    const even = evenCriterionWeight(rows);
+    return remaining > 0 && addsUpToFull(sum + Math.round(even * 100)) ? even : remaining;
   }
 
   /** Gives every row an even share of 100 in hundredths; the last rows take the leftover hundredths. */

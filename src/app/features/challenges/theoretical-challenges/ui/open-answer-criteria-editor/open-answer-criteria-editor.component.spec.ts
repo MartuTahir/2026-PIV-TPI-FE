@@ -150,13 +150,13 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(over).toContain('se pasan de 4000 caracteres');
   });
 
-  it('splits 100 into even shares in hundredths, the last rows taking the leftover ones', () => {
+  it('splits 100 into the same rounded share for every row', () => {
     const fixture = render([row('a', 10), row('b', 20), row('c', 30)]);
     element(fixture).querySelector<HTMLButtonElement>('.split-evenly')?.click();
     fixture.detectChanges();
 
     expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([
-      33.33, 33.33, 33.34,
+      33.33, 33.33, 33.33,
     ]);
     expect(text(fixture)).toContain('Suma: 100 / 100');
 
@@ -166,9 +166,25 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
 
     const seven = render(Array.from({ length: 7 }, (_, i) => row(String(i), 1)));
     seven.componentInstance.splitEvenly();
-    expect(seven.componentInstance.criteria().map(each => each.weight)).toEqual([
-      14.28, 14.28, 14.28, 14.29, 14.29, 14.29, 14.29,
+    expect(seven.componentInstance.criteria().map(each => each.weight)).toEqual(
+      Array.from({ length: 7 }, () => 14.29),
+    );
+  });
+
+  it('starts a new criterion with the even share when the sum still adds up', () => {
+    const fixture = render([row('a', 33.33), row('b', 33.33)]);
+    fixture.componentInstance.add();
+
+    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([
+      33.33, 33.33, 33.33,
     ]);
+  });
+
+  it('starts a new criterion with what is missing when the even share does not fit', () => {
+    const fixture = render([row('a', 60)]);
+    fixture.componentInstance.add();
+
+    expect(fixture.componentInstance.criteria().map(each => each.weight)).toEqual([60, 40]);
   });
 
   it('says how much is missing or over next to the sum', () => {

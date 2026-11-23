@@ -3,7 +3,7 @@
  * them (D24). The question weights of weight-choices.ts keep five: both share their helpers, with
  * the decimals as a parameter.
  */
-import { roundTo, splitExactly, withCurrent } from './weight-choices';
+import { roundTo, withCurrent } from './weight-choices';
 
 /** Decimals a criterion weight keeps. */
 const CRITERION_DECIMALS = 2;
@@ -40,10 +40,21 @@ export const criterionWeightChoices = (options: {
 };
 
 /**
- * Even shares of 100 among `rows` criteria that add up to exactly 100, with two decimals: 3 rows
- * give 33.33, 33.33, 33.34.
+ * The even share of 100 among `rows` criteria, rounded to two decimals: 33.33 for 3 rows. It is
+ * also one of the values the weight select offers.
+ * @param rows how many criteria (at least 1)
+ * @returns the share of each criterion
+ */
+export const evenCriterionWeight = (rows: number): number =>
+  Math.round(FULL_HUNDREDTHS / rows) / 100;
+
+/**
+ * Even shares of 100 among `rows` criteria, all the same so the rows read alike: 3 rows give
+ * 33.33 each. Their sum may miss 100 by a few hundredths (99.99 for 3, 100.03 for 7), always
+ * within the 0.05 the back accepts (D24), which adds the rest to the heaviest criterion before
+ * grading.
  * @param rows how many criteria
  * @returns one share per criterion, in order
  */
 export const splitCriterionWeights = (rows: number): number[] =>
-  splitExactly(rows, CRITERION_DECIMALS);
+  rows <= 0 ? [] : Array.from({ length: rows }, () => evenCriterionWeight(rows));

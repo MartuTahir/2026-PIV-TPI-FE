@@ -43,9 +43,17 @@ describe('criterion weights (two decimals)', () => {
   });
 
   describe('splitCriterionWeights', () => {
-    it('adds the leftover hundredths to the last criteria, so the sum is exactly 100', () => {
-      expect(splitCriterionWeights(3)).toEqual([33.33, 33.33, 33.34]);
-      expect(splitCriterionWeights(7)).toEqual([14.28, 14.28, 14.28, 14.29, 14.29, 14.29, 14.29]);
+    it('gives every criterion the same rounded share', () => {
+      expect(splitCriterionWeights(3)).toEqual([33.33, 33.33, 33.33]);
+      expect(splitCriterionWeights(4)).toEqual([25, 25, 25, 25]);
+      expect(splitCriterionWeights(7)).toEqual(Array.from({ length: 7 }, () => 14.29));
+    });
+
+    it('stays within the 0,05 tolerance of 100 for every count of criteria', () => {
+      for (let rows = 1; rows <= 10; rows++) {
+        const sum = splitCriterionWeights(rows).reduce((acc, each) => acc + each * 100, 0);
+        expect(Math.abs(Math.round(sum) - 10_000)).toBeLessThanOrEqual(5);
+      }
     });
 
     it('returns nothing without rows', () => {
