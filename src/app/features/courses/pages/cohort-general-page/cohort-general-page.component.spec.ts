@@ -2453,8 +2453,10 @@ describe('CohortGeneralPageComponent course import banner', () => {
       const banner = fixture.debugElement.query(By.css('.course-import-agent'));
       expect(banner).not.toBeNull();
       const text = (banner.nativeElement as HTMLElement).textContent ?? '';
-      expect(text).toContain('courses.import.agent.title');
-      expect(text).toContain('courses.import.agent.summary');
+      expect(text).toContain('El asistente preparó este curso');
+      expect(text).toContain(
+        'Unidades: 0 · Secciones: 0 · Desafíos teóricos: 0 · Desafíos prácticos: 0.',
+      );
       expect(
         fixture.debugElement.query(By.css('.course-import-agent generic-switch')),
       ).not.toBeNull();
