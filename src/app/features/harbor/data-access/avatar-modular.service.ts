@@ -17,6 +17,7 @@ import {
   sanitizeModularConfig,
 } from './avatar-config';
 import { PET_GLB, FLIGHT_PROFILES, pickAnimationClip } from './pet-catalog';
+import { accessorySurfaceBounds, clearBackSurface, fitHeadAccessory } from './avatar-accessory-fit';
 import {
   applyShoesTint,
   LoadClassFn,
@@ -1897,6 +1898,8 @@ export class AvatarModularService {
       if ((child as THREE.Mesh).isMesh && !child.name.startsWith('modular_')) {
         if (child.name.includes('Cape') || child.name.includes('Cloak')) {
           child.visible = false;
+        } else if (child.name.endsWith('_Quiver')) {
+          child.visible = !config.backItem || config.backItem === 'none';
         } else if (isHeadMesh(child.name)) {
           child.visible = false;
         }
@@ -1926,6 +1929,7 @@ export class AvatarModularService {
 
     const chestBone = model.getObjectByName('chest');
     if (chestBone) {
+      const backSurface = accessorySurfaceBounds(model, chestBone, name => name.endsWith('_Body'));
       const oldBacks = chestBone.children.filter(
         c => c.name === 'custom_back_item' || c.name.startsWith('guitar_'),
       );
@@ -1960,6 +1964,7 @@ export class AvatarModularService {
             );
             curBacks.forEach(c => curChest.remove(c));
             curChest.add(bObj);
+            clearBackSurface(bObj, curChest, backSurface);
           }
         }
       } else if (config.backItem === 'guitar') {
@@ -1980,12 +1985,14 @@ export class AvatarModularService {
             );
             curBacks.forEach(c => curChest.remove(c));
             curChest.add(g);
+            clearBackSurface(g, curChest, backSurface);
           }
         }
       }
       if (backObj) {
         backObj.name = 'custom_back_item';
         chestBone.add(backObj);
+        clearBackSurface(backObj, chestBone, backSurface);
         if (backObj.userData['updateRGB']) rgb.add(backObj);
       }
     }
@@ -2054,6 +2061,15 @@ export class AvatarModularService {
       if (headObj) {
         if (isMannequinConfig(config)) headObj.scale.multiplyScalar(0.87);
         headObj.name = 'custom_head_item';
+        const headSurface = accessorySurfaceBounds(
+          model,
+          headBone,
+          name =>
+            name === 'modular_head' ||
+            name.startsWith('modular_head_part_') ||
+            name.startsWith('modular_hair'),
+        );
+        fitHeadAccessory(headObj, config.headItem, headSurface);
         headBone.add(headObj);
         if (headObj.userData['updateRGB']) rgb.add(headObj);
       }
