@@ -65,7 +65,6 @@ import {
 import {
   EnrollmentPageResponse,
   EnrollmentResponse,
-  EnrollmentStatus,
   FinalAcademicStatusBatchRequest,
   FinalAcademicStatusBatchResponse,
   FinalAcademicStatusItem,
@@ -557,16 +556,19 @@ export class CoursesService {
         switchMap(cohort => {
           const needsCourseBaseName = !cohort.courseBaseName && !cohort.settings?.['displayName'];
 
+          // Every page of /me: a teacher with more than one page of cohorts keeps the name too.
           const nameObs$ = needsCourseBaseName
-            ? this.httpService
-                .get<CourseCohortPageResponse>(
-                  `/course/course-cohorts/me?size=100`,
-                  inlineErrorOptions(),
-                )
-                .pipe(
-                  map(page => page.content.find(c => c.id === id)?.courseBaseName ?? ''),
-                  catchError(() => of('')),
-                )
+            ? fetchAllPages(page =>
+                this.httpService
+                  .get<CourseCohortPageResponse>(
+                    `/course/course-cohorts/me?page=${page}&size=100`,
+                    inlineErrorOptions(),
+                  )
+                  .pipe(map(result => ({ items: result.content, totalPages: result.totalPages }))),
+              ).pipe(
+                map(cohorts => cohorts.find(c => c.id === id)?.courseBaseName ?? ''),
+                catchError(() => of('')),
+              )
             : of(cohort.courseBaseName);
 
           // The settings only hold the professors chosen when the cohort was created:
@@ -726,39 +728,6 @@ export class CoursesService {
       payload,
       inlineErrorOptions(),
     );
-  }
-
-  /**
-   * Declarative query resource to fetch the enrollments of a cohort, optionally
-   * filtered by status. Used by the "Solicitudes Pendientes" page with a fixed
-   * PENDING filter, but reusable for any status. Every caller shows the load error itself,
-   * so no global toast.
-   */
-  getCohortEnrollmentsResource(
-    cohortIdSignal: () => string | undefined,
-    statusSignal?: () => EnrollmentStatus | undefined,
-    pageSignal?: () => number,
-    sizeSignal?: () => number,
-  ): HttpResourceRef<EnrollmentPageResponse | undefined> {
-    return this.httpService.resource<EnrollmentPageResponse>(() => {
-      const cohortId = cohortIdSignal();
-      if (!cohortId) {
-        return undefined;
-      }
-      const status = statusSignal?.();
-      const page = pageSignal?.() ?? 0;
-      const size = sizeSignal?.() ?? 20;
-      const params = new URLSearchParams();
-      params.set('page', page.toString());
-      params.set('size', size.toString());
-      if (status) {
-        params.set('status', status);
-      }
-      return {
-        url: `/course/course-cohorts/${cohortId}/enrollments?${params.toString()}`,
-        ...inlineErrorOptions(),
-      };
-    });
   }
 
   /**

@@ -25,6 +25,7 @@ import type {
   BackendRoadmapResponse,
   BackendSectionResponse,
 } from '../../../roadmap/data-access/roadmap-http/backend-roadmap.dto';
+import type { ChallengeContentStatus } from '../../../challenges/practical-challenges/data-access/challenge-authoring.models';
 import type { CreateCourseContentRequest } from '../course-content.models';
 
 import { CourseImportApi, missingStepsOf } from './course-import.api';
@@ -53,14 +54,28 @@ import {
   mapTheoryQuestion,
   type CourseImportPlanStep,
 } from './course-import.mapper';
-import { CourseImportStepsClient, CoursePublishNotReadyError } from './course-import.steps.client';
 import type {
   CourseImportDocument,
   ImportChallenge,
   ImportMaterial,
   ImportPracticalChallenge,
+  ImportPracticalTemplate,
   ImportTheoryQuestion,
 } from './course-import.schema';
+import {
+  CourseImportStepsClient,
+  CoursePracticalProvisioningFailedError,
+  CoursePracticalTemplateNotReadyError,
+  CoursePracticalTemplateStaleError,
+  CoursePublishNotReadyError,
+  CoursePublishRefusedError,
+} from './course-import.steps.client';
+import type { CourseImportTemplateBase } from './course-import.template';
+import {
+  buildTemplateSyncRequest,
+  isTemplateInPlace,
+  sameTemplateRefs,
+} from './course-import.template';
 
 export type { CourseImportElementKind } from './course-import.api.models';
 
@@ -86,6 +101,11 @@ export interface CourseImportElementState {
   readonly errorCode?: string;
   /** Untranslated detail the backend gave for the refusal, shown as plain text. */
   readonly errorDetail?: string;
+  /**
+   * True once the repository of a practical challenge is READY, whatever the publication outcome.
+   * It counts the practicals that are ready; the publication outcome is the status of the element.
+   */
+  readonly provisioned?: boolean;
 }
 
 /**
@@ -125,6 +145,7 @@ export type CourseImportChange =
       readonly resourceId?: string;
       readonly errorCode?: string;
       readonly errorDetail?: string;
+      readonly provisioned?: boolean;
     }
   | {
       readonly kind: 'phase';
@@ -175,6 +196,9 @@ export const COURSE_IMPORT_COURSE_STEP_KEY = 'course';
 
 /** Maximum GitHub materials published at the same time. */
 export const COURSE_IMPORT_GITHUB_CONCURRENCY = 2;
+
+/** Practical publications waiting for their repository at once, after every chain has run. */
+export const COURSE_IMPORT_PRACTICAL_PUBLISH_CONCURRENCY = 4;
 
 /** Attempts of one remote call before it is treated as failed (network, 5xx, or 429). */
 const MAX_ATTEMPTS = 3;
@@ -285,6 +309,7 @@ function applyElementChange(
   change: Extract<CourseImportChange, { kind: 'element' }>,
 ): CourseImportElementState {
   const resourceId = change.resourceId ?? element.resourceId;
+  const provisioned = change.provisioned ?? element.provisioned;
   return {
     stepKey: element.stepKey,
     ref: element.ref,
@@ -293,6 +318,7 @@ function applyElementChange(
     ...(resourceId !== undefined ? { resourceId } : {}),
     ...(change.errorCode !== undefined ? { errorCode: change.errorCode } : {}),
     ...(change.errorDetail !== undefined ? { errorDetail: change.errorDetail } : {}),
+    ...(provisioned !== undefined ? { provisioned } : {}),
   };
 }
 
@@ -302,6 +328,7 @@ function elementChange(
   resourceId?: string,
   errorCode?: string,
   errorDetail?: string,
+  provisioned?: boolean,
 ): CourseImportChange {
   return {
     kind: 'element',
@@ -310,6 +337,7 @@ function elementChange(
     ...(resourceId !== undefined ? { resourceId } : {}),
     ...(errorCode !== undefined ? { errorCode } : {}),
     ...(errorDetail !== undefined ? { errorDetail } : {}),
+    ...(provisioned !== undefined ? { provisioned } : {}),
   };
 }
 
@@ -326,6 +354,7 @@ function serviceOf(kind: CourseImportElementKind): CourseImportStepService | und
     case 'theory-content':
       return COURSE_IMPORT_SERVICE.theoretical;
     case 'practical':
+    case 'template':
       return COURSE_IMPORT_SERVICE.practical;
     case 'roadmap-node':
       return COURSE_IMPORT_SERVICE.roadmap;
@@ -349,12 +378,59 @@ const GIT_MISSING_CODES: ReadonlyMap<string, string> = new Map([
   ['PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED', 'COURSE_IMPORT_PROFESSOR_GIT_MISSING'],
 ]);
 
+/** Code of a step left out because the roadmap now generates life recovery nodes itself. */
+export const RECOVERY_SYSTEM_MANAGED_CODE = 'COURSE_IMPORT_RECOVERY_SYSTEM_MANAGED';
+
+/** Same, when archiving the recovery challenge an earlier run created in the Motor failed. */
+export const RECOVERY_ARCHIVE_FAILED_CODE = 'COURSE_IMPORT_RECOVERY_ARCHIVE_FAILED';
+
+/**
+ * Whether a challenge of the document is a life recovery one. New documents are refused with it by
+ * the validator; a document stored by an import started before (resumed from Courses) still has it.
+ */
+function isSystemManagedRecovery(challenge: { readonly livesPolicy?: string }): boolean {
+  return challenge.livesPolicy === 'RECOVERY';
+}
+
+/**
+ * Element codes of a publication the Motor refused for a reason waiting will not fix. Any other
+ * refusal is reported with the generic code, and its backend code as the detail.
+ */
+/**
+ * Codes of the template of a practical (`template:{ref}`). Incomplete content keeps the step pending, with the
+ * missing pieces as its detail; a refused template is failed, with the backend's detail.
+ */
+const TEMPLATE_INCOMPLETE_CODE = 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE';
+const TEMPLATE_REJECTED_CODE = 'COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED';
+/** The template branches moved under the sync: the next run reads them again. */
+const TEMPLATE_STALE_CODE = 'COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE';
+/**
+ * Wait before the same sync is sent again after a 409 that left the refs where they were. Courses
+ * answers 409 while the first attempt of the same operation is still in flight.
+ */
+const TEMPLATE_IN_FLIGHT_WAIT_MS = 2000;
+
+const PUBLISH_REFUSED_CODES: ReadonlyMap<string, string> = new Map([
+  ['TEMPLATE_VERSION_PENDING', 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING'],
+  ['ENGINE_CHALLENGE_INCOMPLETE', 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE'],
+  ['CHALLENGE_MATERIAL_MISSING', 'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING'],
+]);
+
 /**
  * Network failures and 5xx answers are worth another attempt; anything else is the answer. A 503
- * of an unconfigured Practical workspace is an answer too, as it stays so until an admin acts.
+ * of an unconfigured Practical workspace is an answer too, as it stays so until an admin acts. The
+ * publication outcomes of a practical are answers as well: waiting is already done inside the step.
  */
 function isTransient(error: unknown): boolean {
-  if (error instanceof CoursePublishNotReadyError) return false;
+  if (
+    error instanceof CoursePublishNotReadyError ||
+    error instanceof CoursePublishRefusedError ||
+    error instanceof CoursePracticalProvisioningFailedError ||
+    error instanceof CoursePracticalTemplateNotReadyError ||
+    error instanceof CoursePracticalTemplateStaleError
+  ) {
+    return false;
+  }
   const status = errorStatus(error);
   if (status === 503 && errorCode(error) === PRACTICAL_WORKSPACE_NOT_CONFIGURED) return false;
   return status === 0 || status >= 500;
@@ -606,6 +682,7 @@ export class CourseImportOrchestrator {
       this.githubChanges(ctx),
       this.roadmapChanges(ctx),
       this.challengeChanges(ctx),
+      this.practicalPublishChanges(ctx),
       this.completeChange(ctx),
     );
   }
@@ -687,9 +764,33 @@ export class CourseImportOrchestrator {
     return from(ctx.challenges).pipe(concatMap(entry => this.challengeChain(ctx, entry)));
   }
 
+  /**
+   * The publication of the practical challenges, after every chain: each one waits for its
+   * repository to be provisioned (minutes, at worst), so they run in parallel and never hold up the
+   * rest of the import. A practical without a Motor challenge was already blocked by its chain.
+   */
+  private practicalPublishChanges(ctx: RunContext): Observable<CourseImportChange> {
+    const entries = ctx.challenges.filter(
+      entry => entry.challenge.type === 'PRACTICAL' && !isSystemManagedRecovery(entry.challenge),
+    );
+    return from(entries).pipe(
+      mergeMap(entry => {
+        const challengeId = ctx.challengeIds.get(entry.challenge.ref);
+        if (challengeId === undefined) return EMPTY;
+        return this.publish(
+          ctx,
+          entry,
+          challengeId,
+          ctx.done.has(stepKeys.practical(entry.challenge.ref)),
+        );
+      }, COURSE_IMPORT_PRACTICAL_PUBLISH_CONCURRENCY),
+    );
+  }
+
   /** A challenge, then what depends on it: in order, so a failure is known before its dependents. */
   private challengeChain(ctx: RunContext, entry: PlannedChallenge): Observable<CourseImportChange> {
     const { challenge } = entry;
+    if (isSystemManagedRecovery(challenge)) return this.recoveryChain(ctx, challenge);
     const motorKey = stepKeys.challenge(challenge.ref);
     const motor = ctx.done.has(motorKey)
       ? EMPTY
@@ -794,7 +895,10 @@ export class CourseImportOrchestrator {
     });
   }
 
-  /** A practical challenge is provisioned; its node is still attempted when that is pending. */
+  /**
+   * A practical challenge is provisioned; its node is still attempted when that is pending. Its
+   * publication is a later phase (`practicalPublishChanges`).
+   */
   private practicalChain(
     ctx: RunContext,
     entry: PlannedChallenge,
@@ -803,9 +907,14 @@ export class CourseImportOrchestrator {
   ): Observable<CourseImportChange> {
     return concat(
       challenge.type === 'PRACTICAL' ? this.practical(ctx, challengeId, challenge) : EMPTY,
-      defer(() => this.roadmapNode(ctx, entry, challengeId, true)),
       defer(() =>
-        this.publish(ctx, entry, challengeId, ctx.done.has(stepKeys.practical(challenge.ref))),
+        this.roadmapNode(
+          ctx,
+          entry,
+          challengeId,
+          // `ctx.done` comes from all resolved Courses records, including earlier import runs.
+          challenge.type !== 'PRACTICAL' || ctx.done.has(stepKeys.practical(challenge.ref)),
+        ),
       ),
     );
   }
@@ -888,11 +997,12 @@ export class CourseImportOrchestrator {
    * Publishes the challenge in the Motor and enables its node. The node is created disabled, so the
    * student only sees an openable node once its challenge can be opened.
    *
-   * The step is recorded SKIPPED (resolved, no message, node left disabled) when the teacher turned
-   * the publication off, and for a practical whose content is not publishable yet: its provisioning
-   * did not finish, or the Motor refuses the freeze or the status change. Completing it is the
-   * teacher's work in the editor, not a pending part of the import. `contentReady` false on a
-   * theoretical challenge means its composition failed, so the step is blocked.
+   * The step is recorded SKIPPED (resolved, no message, node left disabled) only when the teacher
+   * turned the publication off. A practical whose repository is not ready is never skipped: the step
+   * stays PENDING (COURSE_IMPORT_PRACTICAL_NOT_READY, ..._PROVISIONING_FAILED, or a COURSE_IMPORT_PUBLISH_*
+   * refusal), so the import is incomplete and a resume publishes it. `contentReady` false on a practical means its provisioning
+   * was not requested; on a theoretical challenge it means its composition failed, so the step is
+   * blocked.
    */
   private publish(
     ctx: RunContext,
@@ -903,22 +1013,309 @@ export class CourseImportOrchestrator {
     return defer(() => {
       const { challenge } = entry;
       const key = stepKeys.publish(challenge.ref);
-      if (ctx.done.has(key)) return EMPTY;
+      if (ctx.done.has(key)) {
+        // Published by an earlier run that did not know the template: its code and tests still load.
+        return challenge.type === 'PRACTICAL' &&
+          challenge.template !== undefined &&
+          contentReady &&
+          !ctx.done.has(stepKeys.template(challenge.ref))
+          ? this.templateOnly(ctx, challenge, challengeId, challenge.template)
+          : EMPTY;
+      }
       const step: StepRef = { stepKey: key, kind: 'publish' };
+      if (
+        challenge.type === 'PRACTICAL' &&
+        challenge.template !== undefined &&
+        contentReady &&
+        !ctx.done.has(stepKeys.template(challenge.ref))
+      ) {
+        return this.publishWithTemplate(
+          ctx,
+          entry,
+          challengeId,
+          challenge,
+          challenge.template,
+          step,
+        );
+      }
       if (!ctx.publish) return this.skip(ctx, step);
       if (!contentReady) {
         return challenge.type === 'PRACTICAL'
-          ? this.skip(ctx, step)
+          ? this.settle(ctx, step, 'pending', 'COURSE_IMPORT_PRACTICAL_NOT_READY')
           : this.settle(ctx, step, 'blocked', BLOCKED_CODE);
       }
-      const nodeId = ctx.nodeIds.get(challenge.ref);
-      if (nodeId === undefined) return this.settle(ctx, step, 'blocked', BLOCKED_CODE);
-      return this.runStep(ctx, {
+      if (!ctx.nodeIds.has(challenge.ref)) return this.settle(ctx, step, 'blocked', BLOCKED_CODE);
+      const spec: StepSpec<void> = {
         ...step,
         failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
-        request: () => this.client.publishChallenge(challengeId, challenge.type, nodeId),
+        request: () => this.client.publishChallenge(challengeId, challenge.type),
         resourceOf: () => challengeId,
-      });
+      };
+      return challenge.type === 'PRACTICAL'
+        ? this.publishPractical(ctx, spec, challengeId)
+        : this.runStep(ctx, spec);
+    });
+  }
+
+  /**
+   * Waits for the repository of a practical, then publishes it. The element is marked provisioned as
+   * soon as its repository is READY, so the report counts it as ready even when the Motor then
+   * refuses the publication, which is reported as the outcome of the element.
+   */
+  private publishPractical(
+    ctx: RunContext,
+    spec: StepSpec<void>,
+    challengeId: string,
+    afterReady: () => Observable<CourseImportChange> = () => this.runStep(ctx, spec),
+  ): Observable<CourseImportChange> {
+    const { stepKey } = spec;
+    return concat(
+      of(elementChange(stepKey, 'running')),
+      attempt(() => this.client.awaitRepository(challengeId)).pipe(
+        concatMap(waited => {
+          if (!waited.ok) return this.refusalChange(ctx, spec, waited.error);
+          return concat(
+            of(elementChange(stepKey, 'running', undefined, undefined, undefined, true)),
+            afterReady(),
+          );
+        }),
+      ),
+    );
+  }
+
+  /**
+   * Publishes a practical that carries a template, once its repository is READY and its template is
+   * loaded (`template:{ref}`, which runs first). The publication is only attempted after a COMPLETED
+   * template; otherwise it stays PENDING with the template's code, and the next run loads it again.
+   */
+  private publishWithTemplate(
+    ctx: RunContext,
+    entry: PlannedChallenge,
+    challengeId: string,
+    challenge: ImportPracticalChallenge,
+    template: ImportPracticalTemplate,
+    step: StepRef,
+  ): Observable<CourseImportChange> {
+    const spec: StepSpec<void> = {
+      ...step,
+      failure: { status: 'failed', code: 'COURSE_IMPORT_STEP_FAILED' },
+      request: () => this.client.publishChallenge(challengeId, challenge.type),
+      resourceOf: () => challengeId,
+    };
+    return this.publishPractical(ctx, spec, challengeId, () =>
+      concat(
+        this.templateChange(ctx, challenge, challengeId, template),
+        defer(() => this.publishAfterTemplate(ctx, entry, spec)),
+      ),
+    );
+  }
+
+  /**
+   * Loads the template of a practical whose publication is already recorded: waits for its repository
+   * and runs `template:{ref}` alone, leaving the publication as it is.
+   */
+  private templateOnly(
+    ctx: RunContext,
+    challenge: ImportPracticalChallenge,
+    challengeId: string,
+    template: ImportPracticalTemplate,
+  ): Observable<CourseImportChange> {
+    const spec: StepSpec<void> = {
+      stepKey: stepKeys.template(challenge.ref),
+      kind: 'template',
+      failure: { status: 'failed', code: TEMPLATE_REJECTED_CODE },
+      request: () => this.client.awaitRepository(challengeId),
+    };
+    return this.publishPractical(ctx, spec, challengeId, () =>
+      this.templateChange(ctx, challenge, challengeId, template),
+    );
+  }
+
+  /** The publication after its template: attempted only when the template is COMPLETED. */
+  private publishAfterTemplate(
+    ctx: RunContext,
+    entry: PlannedChallenge,
+    spec: StepSpec<void>,
+  ): Observable<CourseImportChange> {
+    if (!ctx.done.has(stepKeys.template(entry.challenge.ref))) {
+      return this.settle(ctx, spec, 'pending', TEMPLATE_INCOMPLETE_CODE);
+    }
+    if (!ctx.publish) return this.skip(ctx, spec);
+    if (!ctx.nodeIds.has(entry.challenge.ref))
+      return this.settle(ctx, spec, 'blocked', BLOCKED_CODE);
+    return this.runStep(ctx, spec);
+  }
+
+  /**
+   * Step `template:{ref}`: loads the code and tests of a practical into its READY repository. Complete
+   * content is COMPLETED. Incomplete content stays PENDING, with the missing pieces as its detail. A
+   * template not served yet is PENDING too, and a refused one is FAILED with the backend's detail.
+   */
+  private templateChange(
+    ctx: RunContext,
+    challenge: ImportPracticalChallenge,
+    challengeId: string,
+    template: ImportPracticalTemplate,
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      const key = stepKeys.template(challenge.ref);
+      if (ctx.done.has(key)) return EMPTY;
+      const step: StepRef = { stepKey: key, kind: 'template' };
+      const spec: StepSpec<ChallengeContentStatus> = {
+        ...step,
+        failure: { status: 'failed', code: TEMPLATE_REJECTED_CODE },
+        request: () => this.loadTemplate(ctx, challenge, challengeId, template),
+      };
+      return concat(
+        of(elementChange(key, 'running')),
+        attempt(spec.request).pipe(
+          concatMap(result => {
+            if (!result.ok) return this.refusalChange(ctx, spec, result.error);
+            if (result.value.complete) {
+              return this.record(ctx, step, { status: 'COMPLETED' }, elementChange(key, 'done'));
+            }
+            return this.settle(
+              ctx,
+              step,
+              'pending',
+              TEMPLATE_INCOMPLETE_CODE,
+              result.value.missing.join(', '),
+            );
+          }),
+        ),
+      );
+    });
+  }
+
+  /**
+   * Reads the base template at its commits, commits the files of the document over it and reads the
+   * content status. The operation id is derived from the import, the document and the commits read,
+   * so a repeat of the same sync is the same operation. A 409 is never rotated on its own (see
+   * {@link afterSyncConflict}).
+   */
+  private loadTemplate(
+    ctx: RunContext,
+    challenge: ImportPracticalChallenge,
+    challengeId: string,
+    template: ImportPracticalTemplate,
+  ): Observable<ChallengeContentStatus> {
+    const sync = (base: CourseImportTemplateBase, retryToken?: string): Observable<void> =>
+      this.client.syncTemplate(
+        challengeId,
+        buildTemplateSyncRequest(
+          base,
+          template,
+          `Import del curso: contenido de ${challenge.title}`,
+          ctx.importId,
+          challenge.ref,
+          retryToken,
+        ),
+      );
+    return this.client.getTemplateFiles(challengeId).pipe(
+      switchMap(base =>
+        sync(base).pipe(
+          catchError((error: unknown) =>
+            errorStatus(error) === 409
+              ? this.afterSyncConflict(challengeId, base, template, sync)
+              : throwError(() => error),
+          ),
+        ),
+      ),
+      switchMap(() => this.client.contentStatus(challengeId)),
+    );
+  }
+
+  /**
+   * Decides what a 409 of the template sync means, from the refs read again. The backend answers
+   * 409 with the same code for every case, so the refs are the only evidence:
+   * - the refs moved: the write may have landed (the files are already the document's: done), or the
+   *   base is stale, which is a clear error for the next run;
+   * - the refs did not move: the operation of this id is still in flight, or it FAILED for good. The
+   *   same body is sent once more after a wait; a 409 again means FAILED, and only then a new
+   *   operation id is sent, once.
+   * @param challengeId the Motor challenge
+   * @param base the template read the refused sync was built from
+   * @param template the code and tests of the document
+   * @param sync sends the sync of a base, with an optional new operation id
+   * @returns completes when the template is in place; errors with the refusal otherwise
+   */
+  private afterSyncConflict(
+    challengeId: string,
+    base: CourseImportTemplateBase,
+    template: ImportPracticalTemplate,
+    sync: (base: CourseImportTemplateBase, retryToken?: string) => Observable<void>,
+  ): Observable<void> {
+    const settleMoved = (current: CourseImportTemplateBase): Observable<void> =>
+      isTemplateInPlace(current.files, template)
+        ? of(undefined)
+        : throwError(() => new CoursePracticalTemplateStaleError());
+    return this.client.getTemplateFiles(challengeId).pipe(
+      switchMap(current => {
+        if (!sameTemplateRefs(base, current)) return settleMoved(current);
+        return timer(TEMPLATE_IN_FLIGHT_WAIT_MS).pipe(
+          switchMap(() =>
+            sync(base).pipe(
+              catchError((replayError: unknown) => {
+                if (errorStatus(replayError) !== 409) return throwError(() => replayError);
+                return this.client
+                  .getTemplateFiles(challengeId)
+                  .pipe(
+                    switchMap(again =>
+                      sameTemplateRefs(base, again)
+                        ? sync(base, crypto.randomUUID())
+                        : settleMoved(again),
+                    ),
+                  );
+              }),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  /**
+   * A life recovery challenge of a document written before the roadmap took over recovery nodes
+   * (tpi-roadmap#479): the roadmap refuses its node (`node.recovery-system-managed`) and generates
+   * the recovery itself. Nothing more is created for it. When an earlier run already created it in
+   * the Motor it is archived, so no orphan draft stays behind; an archive that fails is logged in the
+   * step and never holds the import. Every open step of the challenge is then SKIPPED, which Courses
+   * counts as resolved, so an import stuck on these nodes completes on its next run.
+   */
+  private recoveryChain(
+    ctx: RunContext,
+    challenge: PlannedChallenge['challenge'],
+  ): Observable<CourseImportChange> {
+    return defer(() => {
+      const open = ctx.plan.filter(
+        step => step.challengeRef === challenge.ref && !ctx.done.has(step.stepKey),
+      );
+      // Settled by an earlier run: nothing to record, and the Motor is not asked again.
+      if (open.length === 0) return EMPTY;
+      const challengeId = ctx.challengeIds.get(challenge.ref);
+      // Best effort: any failure, a 5xx or a network one included, is recorded and never stops the
+      // run (`attempt` would interrupt it on those).
+      const archive: Observable<string | undefined> =
+        challengeId === undefined
+          ? of(undefined)
+          : withRetries(() => this.client.archiveChallenge(challengeId, challenge.type)).pipe(
+              map((): string | undefined => undefined),
+              catchError(() => of(RECOVERY_ARCHIVE_FAILED_CODE)),
+            );
+      return archive.pipe(
+        concatMap(archiveFailure => {
+          return from(open).pipe(
+            concatMap(step =>
+              this.record(
+                ctx,
+                step,
+                { status: 'SKIPPED', errorCode: archiveFailure ?? RECOVERY_SYSTEM_MANAGED_CODE },
+                elementChange(step.stepKey, 'done'),
+              ),
+            ),
+          );
+        }),
+      );
     });
   }
 
@@ -985,42 +1382,76 @@ export class CourseImportOrchestrator {
               elementChange(stepKey, 'done', resourceId),
             );
           }
-          const status = errorStatus(result.error);
-          const gitCode = status === 422 ? errorCode(result.error) : null;
-          const gitMissing = gitCode === null ? undefined : GIT_MISSING_CODES.get(gitCode);
-          if (gitMissing !== undefined) {
-            // Without the teacher's word to go on, the run stops here: nothing is recorded for the
-            // step, so the resume after linking GitHub creates the practical.
-            if (!ctx.withoutPracticals) {
-              return throwError(
-                () =>
-                  new CourseImportInterruption(
-                    gitMissing === 'COURSE_IMPORT_COURSE_GIT_MISSING'
-                      ? COURSE_IMPORT_GIT_LINK_COURSE
-                      : COURSE_IMPORT_GIT_LINK_PROFESSOR,
-                  ),
-              );
-            }
-            return this.settle(ctx, spec, 'pending', gitMissing);
-          }
-          if (result.error instanceof CoursePublishNotReadyError) {
-            return this.skip(ctx, spec);
-          }
-          const conflict = status === 409;
-          // GitHub still limiting after the retries is worth another run, not a missing material.
-          if (status === 429 && spec.kind === 'github') {
-            return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_GITHUB_RATE_LIMITED');
-          }
-          const failed = conflict || spec.failure.status === 'failed';
-          const code = conflict ? conflictCode(ctx, spec) : refinedCode(spec.failure.code, status);
-          const detail =
-            code === 'COURSE_IMPORT_STEP_FORBIDDEN'
-              ? undefined
-              : (errorDetail(result.error) ?? undefined);
-          return this.settle(ctx, spec, failed ? 'failed' : 'pending', code, detail);
+          return this.refusalChange(ctx, spec, result.error);
         }),
       ),
     );
+  }
+
+  /**
+   * Records a refused step (or a refused wait for its repository) as its outcome, and reports it.
+   * See {@link runStep} for the codes of a 409 and of the other refusals.
+   */
+  private refusalChange<T>(
+    ctx: RunContext,
+    spec: StepSpec<T>,
+    error: unknown,
+  ): Observable<CourseImportChange> {
+    const status = errorStatus(error);
+    const gitCode = status === 422 ? errorCode(error) : null;
+    const gitMissing = gitCode === null ? undefined : GIT_MISSING_CODES.get(gitCode);
+    if (gitMissing !== undefined) {
+      // Without the teacher's word to go on, the run stops here: nothing is recorded for the
+      // step, so the resume after linking GitHub creates the practical.
+      if (!ctx.withoutPracticals) {
+        return throwError(
+          () =>
+            new CourseImportInterruption(
+              gitMissing === 'COURSE_IMPORT_COURSE_GIT_MISSING'
+                ? COURSE_IMPORT_GIT_LINK_COURSE
+                : COURSE_IMPORT_GIT_LINK_PROFESSOR,
+            ),
+        );
+      }
+      return this.settle(ctx, spec, 'pending', gitMissing);
+    }
+    if (error instanceof CoursePublishNotReadyError) {
+      return this.settle(
+        ctx,
+        spec,
+        'pending',
+        error.baselinePending
+          ? 'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY'
+          : 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      );
+    }
+    if (error instanceof CoursePublishRefusedError) {
+      // Waiting will not fix it: the step stays pending for the teacher, with its specific text.
+      const known = PUBLISH_REFUSED_CODES.get(error.code);
+      return known !== undefined
+        ? this.settle(ctx, spec, 'pending', known)
+        : this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_PUBLISH_REFUSED', error.code);
+    }
+    if (error instanceof CoursePracticalProvisioningFailedError) {
+      return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED');
+    }
+    if (error instanceof CoursePracticalTemplateNotReadyError) {
+      return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_PRACTICAL_NOT_READY');
+    }
+    if (error instanceof CoursePracticalTemplateStaleError) {
+      // The branches moved under the sync: a new run reads them again, so the step waits.
+      return this.settle(ctx, spec, 'pending', TEMPLATE_STALE_CODE);
+    }
+    const conflict = status === 409;
+    // GitHub still limiting after the retries is worth another run, not a missing material.
+    if (status === 429 && spec.kind === 'github') {
+      return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_GITHUB_RATE_LIMITED');
+    }
+    const failed = conflict || spec.failure.status === 'failed';
+    const code = conflict ? conflictCode(ctx, spec) : refinedCode(spec.failure.code, status);
+    const detail =
+      code === 'COURSE_IMPORT_STEP_FORBIDDEN' ? undefined : (errorDetail(error) ?? undefined);
+    return this.settle(ctx, spec, failed ? 'failed' : 'pending', code, detail);
   }
 
   /**

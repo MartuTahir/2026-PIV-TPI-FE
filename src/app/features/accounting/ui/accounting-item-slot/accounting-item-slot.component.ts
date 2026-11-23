@@ -8,11 +8,14 @@ import {
   output,
 } from '@angular/core';
 
-import { GenericItemIcon, GenericItemTile } from '@2026-p4-fe/ui';
+import { GenericItemTile } from '@2026-p4-fe/ui';
 
+import { ItemIcon3dComponent } from '../../../marketplace/ui/item-icon-3d/item-icon-3d.component';
 import { goesIntoExams } from '../../data-access/accounting.models';
 import type { AccountingItem } from '../../data-access/accounting.models';
 import { tileScope } from '../../data-access/item-art';
+import { formatItemTtl } from '../../data-access/item-ttl';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
 
 /** How long a click waits for a second one, so a double click does not open the popup first. */
@@ -28,7 +31,7 @@ export const DOUBLE_CLICK_MS = 300;
  */
 @Component({
   selector: 'app-accounting-item-slot',
-  imports: [GenericItemIcon, GenericItemTile],
+  imports: [GenericItemTile, ItemIcon3dComponent],
   templateUrl: './accounting-item-slot.component.html',
   styleUrl: './accounting-item-slot.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +82,7 @@ export class AccountingItemSlotComponent {
   }
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   protected readonly scope = computed(() => tileScope(this.item().scope));
 
@@ -110,6 +114,9 @@ export class AccountingItemSlotComponent {
     return this.i18n.t('accounting.slot.examMark');
   });
 
+  /** TTL status (not activated / activated) for time-based items; null for items with charges. */
+  readonly ttlText = computed(() => formatItemTtl(this.item(), this.i18n, this.regionalFormat));
+
   /**
    * Name, description, whether it goes into exams, for multi-use items the charges left, and
    * whether it is in use.
@@ -124,6 +131,10 @@ export class AccountingItemSlotComponent {
     const left = this.charges();
     if (left) {
       parts.push(this.i18n.t('accounting.slot.uses', { charges: left }));
+    }
+    const ttl = this.ttlText();
+    if (ttl) {
+      parts.push(ttl);
     }
     if (this.inUse()) {
       parts.push(this.i18n.t('accounting.slot.inUse'));

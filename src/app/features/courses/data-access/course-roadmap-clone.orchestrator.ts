@@ -31,6 +31,14 @@ export interface CourseRoadmapClonePort {
     activity: NewActivity,
     sortOrder?: number,
   ): Observable<Activity>;
+  cloneChallengeActivity(
+    destinationCohortId: string,
+    sectionId: string,
+    sourceCohortId: string,
+    sourceNodeId: string,
+    activity: NewActivity,
+    sortOrder?: number,
+  ): Observable<Activity>;
   addConnection(
     courseCohortId: string,
     nodeOriginId: string,
@@ -229,14 +237,23 @@ function createNode(
     return from([null]);
   }
 
-  return port
-    .addActivity(
-      request.destinationCohortId,
-      destinationSectionId,
-      cloneActivity(source.activity, destinationMaterialId),
-      source.activity.sortOrder,
-    )
-    .pipe(tap(created => nodeIds.set(source.activity.id, created.id)));
+  const activity = cloneActivity(source.activity, destinationMaterialId);
+  const created = isChallenge(source.activity)
+    ? port.cloneChallengeActivity(
+        request.destinationCohortId,
+        destinationSectionId,
+        request.originCohortId,
+        source.activity.id,
+        activity,
+        source.activity.sortOrder,
+      )
+    : port.addActivity(
+        request.destinationCohortId,
+        destinationSectionId,
+        activity,
+        source.activity.sortOrder,
+      );
+  return created.pipe(tap(node => nodeIds.set(source.activity.id, node.id)));
 }
 
 function recreateConnections(

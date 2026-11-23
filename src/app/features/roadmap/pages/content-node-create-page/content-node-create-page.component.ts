@@ -24,9 +24,10 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericModal,
-  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
+import { FormStepsSkeletonComponent } from '../../../../core/ui/form-skeleton/form-steps-skeleton.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -86,7 +87,14 @@ const SHARED_KEYS = [
   'allowedItemEffects',
 ] as const satisfies readonly (keyof EditorResult)[];
 
-export interface BatchSlot {
+export /** A tab of the load that waits for its node: its editor builds what is saved. */
+interface BatchEntry {
+  readonly slot: BatchSlot;
+  readonly editor: EntityEditorDialogComponent;
+  readonly resultOf: (editor: EntityEditorDialogComponent) => EditorResult;
+}
+
+interface BatchSlot {
   readonly id: string;
   readonly state: 'draft' | 'created';
 }
@@ -100,6 +108,8 @@ export interface BatchSlot {
 @Component({
   selector: 'app-content-node-create-page',
   imports: [
+    FormSkeletonComponent,
+    FormStepsSkeletonComponent,
     EntityEditorDialogComponent,
     ErrorStateComponent,
     GenericButton,
@@ -107,7 +117,6 @@ export interface BatchSlot {
     GenericCallout,
     GenericConfirmModal,
     GenericModal,
-    GenericPageLoading,
     OverlayFocusDirective,
     PageComponent,
     TPipe,
@@ -689,11 +698,12 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
       return;
     }
     const shared = host.snapshot();
-    const queue = drafts.map(({ slot, editor }) => {
+    const resultOf = (editor: EntityEditorDialogComponent): EditorResult => {
       const result: EditorResult = { ...editor.snapshot() };
       for (const key of SHARED_KEYS) Object.assign(result, { [key]: shared[key] });
-      return { slot, result };
-    });
+      return result;
+    };
+    const queue = drafts.map(({ slot, editor }) => ({ slot, editor, resultOf }));
     this.saving.set(true);
     this.saveError.set('');
     this.failure.set(null);
@@ -701,17 +711,34 @@ export class ContentNodeCreatePageComponent implements LeaveConfirmable {
     this.createFrom(unitId, queue, 0);
   }
 
-  private createFrom(
-    unitId: string,
-    queue: readonly { slot: BatchSlot; result: EditorResult }[],
-    index: number,
-  ): void {
+  private createFrom(unitId: string, queue: readonly BatchEntry[], index: number): void {
     const entry = queue[index];
     if (!entry) {
       this.finishBatch();
       return;
     }
-    const { slot, result } = entry;
+    const { slot, editor } = entry;
+    // The resource of a tab is published only now, right before its node, so a tab that is never
+    // reached leaves nothing in the course and a failure stops with every earlier node complete.
+    editor.commitPendingResource().subscribe({
+      next: () => this.createNodeOf(unitId, queue, index, entry.resultOf(editor)),
+      error: () => {
+        this.saving.set(false);
+        this.failure.set({ slotId: slot.id, message: editor.commitError() });
+        this.activeSlotId.set(slot.id);
+        this.editor()?.activeTab.set('identity');
+        this.liveMessage.set(this.failureText());
+      },
+    });
+  }
+
+  private createNodeOf(
+    unitId: string,
+    queue: readonly BatchEntry[],
+    index: number,
+    result: EditorResult,
+  ): void {
+    const { slot } = queue[index];
     const markCreated = (): void =>
       this.slots.update(list =>
         list.map(item => (item.id === slot.id ? { ...item, state: 'created' as const } : item)),

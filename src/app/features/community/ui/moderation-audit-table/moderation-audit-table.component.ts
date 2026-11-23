@@ -18,11 +18,13 @@ import {
 
 import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE } from '../../../../core/pagination';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 import { ModerationFiltersComponent } from '../moderation-filters/moderation-filters.component';
 import {
+  COMMUNITY_MAX_PAGE_SIZE,
+  COMMUNITY_TABLE_PAGE_SIZES,
   MODERATION_AUDIT_ACTIONS,
   type ModerationAuditItem,
 } from '../../data-access/community.models';
@@ -108,7 +110,8 @@ export class ModerationAuditTableComponent {
   /** Always under the table, even with one page, so the total of entries is in sight. */
   protected readonly showPagination = computed(() => this.total() > 0);
 
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  protected readonly pageSizeOptions = COMMUNITY_TABLE_PAGE_SIZES;
+  protected readonly maxPageSize = COMMUNITY_MAX_PAGE_SIZE;
 
   /** Same order as the other tabs: date, person, content, action, role, delegated, reason. */
   protected readonly columns = computed<GenericTableColumn[]>(() => {
@@ -203,6 +206,20 @@ export class ModerationAuditTableComponent {
     const postId = item.targetPostId ?? (item.targetType === 'POST' ? item.targetId : null);
     if (!postId) return null;
     return ['/courses', cohort, 'community', 'posts', postId];
+  }
+
+  /**
+   * Fragment of the link to an answer or a comment: the id the thread gives to that content, so
+   * the thread page scrolls to it and highlights it. A question has none, since its thread opens
+   * at the top.
+   *
+   * @param item Entry of the audit log.
+   * @returns `answer-<id>` or `comment-<id>`, or `undefined` for any other target.
+   */
+  targetFragment(item: ModerationAuditItem): string | undefined {
+    if (item.targetType === 'ANSWER') return `answer-${item.targetId}`;
+    if (item.targetType === 'COMMENT') return `comment-${item.targetId}`;
+    return undefined;
   }
 
   targetLabel(item: ModerationAuditItem): string {

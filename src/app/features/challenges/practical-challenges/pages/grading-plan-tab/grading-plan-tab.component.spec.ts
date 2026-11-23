@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -8,6 +8,8 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import type { UpdateChallengeRequest } from '../../../types/challenge-response';
 
 import {
   GradingPlanDocument,
@@ -15,6 +17,13 @@ import {
   GradingPlanState,
   PlanPromptEntry,
 } from '../../data-access/grading-plan.models';
+import {
+  fakeHttpResource,
+  fakeResource,
+} from '../../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { LlmProvidersService } from '../../../../admin/slices/09-llm-providers/data-access/llm-providers.service';
+import { PracticalGraderModelsService } from '../../../../admin/slices/10-llm-models/data-access/practical-grader-models.service';
+import { FunctionModelsService } from '../../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { GradingPlanService, GradingPlanWriteError } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
 import {
@@ -132,10 +141,55 @@ describe('GradingPlanTabComponent', () => {
 
   const toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
   const permissions = { can: vi.fn((_capability: string) => false) };
+  /** Grading mode the engine holds for the challenge; undefined reads as "not loaded". */
+  let storedGradingMode: string | undefined;
+  let updateChallenge: ReturnType<typeof vi.fn>;
+
+  const definitionResource = <T>(value: T | undefined) => ({
+    hasValue: vi.fn(() => value !== undefined),
+    value: vi.fn(() => value),
+    error: vi.fn((): unknown => undefined),
+    isLoading: vi.fn(() => false),
+    reload: vi.fn(),
+  });
+
+  /** What the tab reads and writes of the challenge the plan belongs to. */
+  const challengesService = () => ({
+    getChallengeResource: () =>
+      definitionResource({
+        id: 'challenge-1',
+        status: 'DRAFT',
+        currentVersion: 1,
+        type: 'PRACTICAL',
+      }),
+    getChallengeVersionsResource: () =>
+      definitionResource(
+        storedGradingMode === undefined
+          ? undefined
+          : [
+              {
+                versionNumber: 1,
+                title: 'Parcial',
+                description: '',
+                difficulty: 'MEDIUM',
+                mandatory: true,
+                retries: 0,
+                approvalThreshold: 60,
+                settings: { gradingMode: storedGradingMode },
+              },
+            ],
+      ),
+    getChallengeOpeningResource: () => definitionResource({ opensAt: null }),
+    updateChallenge,
+  });
   let stateResource: ReturnType<typeof resource>;
   let service: Record<string, ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<GradingPlanTabComponent>;
   const tab = (): GradingPlanTabComponent => fixture.componentInstance;
+
+  /** The payload the last `PUT /challenges/{id}` carried. */
+  const sentUpdate = (): UpdateChallengeRequest =>
+    updateChallenge.mock.calls[0][1] as UpdateChallengeRequest;
 
   const render = (state: GradingPlanState = empty, language = 'JAVA'): void => {
     stateResource = resource(state);
@@ -153,6 +207,8 @@ describe('GradingPlanTabComponent', () => {
     Object.values(toast).forEach(spy => spy.mockClear());
     permissions.can.mockReset();
     permissions.can.mockReturnValue(false);
+    storedGradingMode = undefined;
+    updateChallenge = vi.fn(() => of({ id: 'challenge-1' }));
     service = {
       state: vi.fn(),
       catalog: vi.fn(() => resource()),
@@ -166,7 +222,23 @@ describe('GradingPlanTabComponent', () => {
     };
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: FunctionModelsService,
+          useValue: { personalKeysResource: () => fakeResource([]) },
+        },
+        {
+          provide: LlmProvidersService,
+          useValue: {
+            cardsResource: () => fakeResource([]),
+            protocolsResource: () => fakeResource([]),
+          },
+        },
+        {
+          provide: PracticalGraderModelsService,
+          useValue: { courseResource: () => fakeHttpResource([]) },
+        },
         { provide: GradingPlanService, useValue: service },
+        { provide: ChallengesService, useValue: challengesService() },
         { provide: GradingPlanTemplatesService, useValue: { list: () => resource([]) } },
         provideFakeLanguageCatalog(),
         { provide: ToastService, useValue: toast },
@@ -241,6 +313,88 @@ describe('GradingPlanTabComponent', () => {
     tab().askRemoveItem(0);
 
     expect(tab().removalIndex()).toBeNull();
+  });
+
+  it('warns that an active plan needs automatic grading, and moves the challenge when asked', () => {
+    storedGradingMode = 'MIXED';
+    render(stateOf(documentOf([item('correctness', 70), item('style', 30)])));
+    fixture.detectChanges();
+
+    const warning = (): Element | undefined =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout')].find(
+        callout => callout.textContent?.includes('El plan necesita la corrección automática'),
+      );
+
+    expect(tab().automaticGradingNeeded()).toBe(true);
+    expect(tab().gradingModeLabel()).toBe('Las pruebas proponen, vos revisás');
+    expect(warning()).toBeDefined();
+
+    tab().applyAutomaticGrading();
+    fixture.detectChanges();
+
+    expect(updateChallenge).toHaveBeenCalledTimes(1);
+    expect(sentUpdate().settings?.gradingMode).toBe('AUTOMATIC');
+    // The engine replaces the whole definition: everything else travels as it was stored.
+    expect(sentUpdate().title).toBe('Parcial');
+    expect(sentUpdate().baseVersion).toBe(1);
+    expect(sentUpdate().opensAt).toBeNull();
+    expect(toast.success).toHaveBeenCalled();
+    expect(tab().automaticGradingNeeded()).toBe(false);
+    expect(warning()).toBeUndefined();
+  });
+
+  it('holds a save the engine would refuse, and lets it go once the mode moves', () => {
+    storedGradingMode = 'MANUAL';
+    render(stateOf(documentOf([item('correctness', 70), item('style', 30)])));
+    const settled = vi.fn();
+    tab().changeItem(0, { minimum: 50 });
+    expect(tab().canSaveChanges()).toBe(true);
+
+    tab().saveChanges({ onSettled: settled });
+
+    expect(tab().gradingModePrompt()).toBe(true);
+    expect(service['save']).not.toHaveBeenCalled();
+    expect(settled).not.toHaveBeenCalled();
+
+    tab().confirmAutomaticGrading();
+
+    expect(updateChallenge).toHaveBeenCalledTimes(1);
+    expect(sentUpdate().settings?.gradingMode).toBe('AUTOMATIC');
+    expect(service['save']).toHaveBeenCalledTimes(1);
+    expect(settled).toHaveBeenCalledWith(true);
+    expect(tab().gradingModePrompt()).toBe(false);
+    expect(tab().automaticGradingNeeded()).toBe(false);
+  });
+
+  it('changes neither the mode nor the plan when the teacher cancels the prompt', () => {
+    storedGradingMode = 'MANUAL';
+    render(stateOf(documentOf([item('correctness', 70), item('style', 30)])));
+    const settled = vi.fn();
+    tab().changeItem(0, { minimum: 50 });
+
+    tab().saveChanges({ onSettled: settled });
+    tab().cancelAutomaticGrading();
+
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(service['save']).not.toHaveBeenCalled();
+    expect(settled).toHaveBeenCalledWith(false);
+    expect(tab().gradingModePrompt()).toBe(false);
+    expect(tab().automaticGradingNeeded()).toBe(true);
+  });
+
+  it('asks for automatic grading only when there is an active plan to publish', () => {
+    storedGradingMode = 'MANUAL';
+    // No plan at all: there is nothing to publish in another mode, so nothing is asked of the
+    // teacher and no whole-definition write is offered.
+    render();
+    fixture.detectChanges();
+
+    expect(tab().automaticGradingNeeded()).toBe(false);
+    expect(
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout')].some(
+        callout => callout.textContent?.includes('El plan necesita la corrección automática'),
+      ),
+    ).toBe(false);
   });
 
   it('explains the built-in level of the starting point, and says nothing for Personalizada', () => {
@@ -1323,21 +1477,6 @@ describe('GradingPlanTabComponent', () => {
     });
   });
 
-  it('links to the grade recalculation only for a teacher who may recalculate', () => {
-    render(stateOf(documentOf([item('correctness', 100)])));
-    expect(tab().recalculationLink()).toBeNull();
-
-    permissions.can.mockImplementation((capability: string) => capability === 'recalculateGrades');
-    render(stateOf(documentOf([item('correctness', 100)])));
-    fixture.detectChanges();
-    expect(tab().recalculationLink()).toBe('/challenges/practical/recalculation/challenge-1');
-    const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
-      'app-grading-plan-summary a',
-    );
-    expect(link?.textContent).toContain('Recalcular notas de intentos anteriores');
-    expect(link?.getAttribute('href')).toBe('/challenges/practical/recalculation/challenge-1');
-  });
-
   describe('review fixes', () => {
     const withPrompt = (): GradingPlanState =>
       stateOf(documentOf([item('correctness', 60), ai('names', 40)]), {
@@ -1608,6 +1747,51 @@ describe('GradingPlanTabComponent', () => {
       expect(text).toContain('89,84 % de la nota');
       expect(text).toContain('10,16 % de la nota');
       expect(text).not.toContain('89.84');
+    });
+  });
+
+  describe('the key that grades the AI criteria', () => {
+    const addAiCriterion = (editable: boolean): void => {
+      permissions.can.mockReturnValue(true);
+      render();
+      fixture.componentRef.setInput('courseId', 'course-1');
+      fixture.componentRef.setInput('courseEditable', editable);
+      tab().addAi({ label: 'Clarity', description: 'Is the code easy to follow' });
+      fixture.detectChanges();
+    };
+    const chip = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-grading-key-chip');
+
+    it('shows which key will grade and offers the action to a professor who can edit', () => {
+      addAiCriterion(true);
+
+      expect(chip()?.textContent).toContain('Corrige: la key de la organización');
+      expect(chip()?.querySelector('generic-button button')?.textContent).toContain('Usar mi key');
+      // It is the first AI criterion of the course: the inline callout offers the same action.
+      expect(tab().keyCalloutOpen()).toBe(true);
+    });
+
+    it('hides the action for a read-only professor', () => {
+      addAiCriterion(false);
+
+      expect(chip()?.textContent).toContain('Corrige: la key de la organización');
+      expect(chip()?.querySelector('generic-button')).toBeNull();
+      expect(tab().keyCalloutOpen()).toBe(false);
+    });
+
+    it('keeps the unsaved rubric when the drawer closes', () => {
+      addAiCriterion(true);
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+      const before = tab().draft()?.items.length;
+
+      tab().keyDrawerOpen.set(true);
+      fixture.detectChanges();
+      tab().keyDrawerOpen.set(false);
+      fixture.detectChanges();
+
+      expect(tab().draft()?.items.length).toBe(before);
+      expect(tab().isDirty()).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
     });
   });
 });

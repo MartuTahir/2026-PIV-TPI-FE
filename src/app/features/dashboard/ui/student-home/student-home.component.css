@@ -1,10 +1,14 @@
 :host {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   gap: var(--space-6);
 }
 
 .block {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   min-width: 0;
 }
@@ -17,15 +21,28 @@
   gap: var(--space-3);
 }
 
-/* Course row: cards at the kit's suggested 22rem width, scrolled sideways by the arrows. */
+/* Course row: fits up to 4 full cards plus a subtle peek of the 5th card on wide screens. */
 .courses {
   position: relative;
+  width: fit-content;
+  max-width: 100%;
   min-width: 0;
+  margin-top: var(--space-2);
 }
 
 /* With arrows, the row leaves them a gutter inside the content area, away from the page edges. */
 .courses:has(.arrow) {
-  padding-inline: calc(var(--space-6) + var(--space-3));
+  box-sizing: border-box;
+  max-width: min(
+    100%,
+    calc(4 * 20rem + 4 * var(--space-5) + 4.5rem + 2 * (var(--space-6) + var(--space-5)))
+  );
+  padding-inline: calc(var(--space-6) + var(--space-5));
+}
+
+/* A single course lines up with the title instead of floating in the middle. */
+.courses:has(.track > li:only-child) {
+  margin-inline: 0;
 }
 
 /* A scroller clips at its padding box: the side padding keeps the card's border, shadow and focus
@@ -33,15 +50,33 @@
 .track {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: min(22rem, 85%);
+  grid-auto-columns: min(20rem, 75vw);
   gap: var(--space-5);
   margin: 0 calc(-1 * var(--space-2));
   padding: var(--space-1) var(--space-2) var(--space-3);
   list-style: none;
   overflow-x: auto;
   scroll-padding-inline: var(--space-2);
-  scroll-snap-type: x mandatory;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
+}
+
+.track.fade-end:not(.fade-start) {
+  mask-image: linear-gradient(to right, black calc(100% - 3.5rem), transparent 100%);
+}
+
+.track.fade-start:not(.fade-end) {
+  mask-image: linear-gradient(to right, transparent 0, black var(--space-3));
+}
+
+.track.fade-start.fade-end {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    black var(--space-3),
+    black calc(100% - 3.5rem),
+    transparent 100%
+  );
 }
 
 .track::-webkit-scrollbar {
@@ -73,6 +108,7 @@
   top: 50%;
   z-index: 1;
   translate: 0 -50%;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 /* Kept focusable at its end so keyboard focus never drops to the page. */
@@ -93,67 +129,16 @@
   right: 0;
 }
 
-/*
- * Draggable slot around each widget. The slot is the grid item now, so it takes the spans the kit
- * gives a widget: 1, 2 or 4 columns, and the full row once the grid drops to one column.
- */
-.slot {
-  position: relative;
-  display: grid;
-  min-width: 0;
-  grid-column: span 1;
-  cursor: grab;
-}
-
-.slot[data-size='medium'] {
-  grid-column: span 2;
-}
-
-.slot[data-size='large'] {
-  grid-column: 1 / -1;
-}
-
-@container (width <= 45rem) {
-  .slot {
-    grid-column: 1 / -1;
-  }
-}
-
-/*
- * Mouse and touch drag the whole widget; the grip is for the keyboard only. It stays in the tab
- * order but is invisible until it has keyboard focus, on the top edge clear of the title and menu.
- */
-.grip {
-  position: absolute;
-  top: var(--space-1);
-  left: 50%;
-  z-index: 1;
-  translate: -50% 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.grip:focus-visible {
-  opacity: 1;
-}
-
-.slot.cdk-drag-preview {
-  box-shadow: var(--shadow-card);
-  cursor: grabbing;
-}
-
-.slot.cdk-drag-placeholder {
-  opacity: 0.35;
-}
-
-.slot.cdk-drag-animating,
-.cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
-  transition: transform var(--duration-fast) ease;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .slot.cdk-drag-animating,
-  .cdk-drop-list-dragging .slot:not(.cdk-drag-placeholder) {
+  .arrow {
     transition: none;
   }
+}
+
+/* The widget's drawing area is wide and short; the viewer is square, so it takes the height. */
+.backpack-3d {
+  display: block;
+  block-size: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
 }

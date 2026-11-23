@@ -26,7 +26,10 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
-import { AUCTION_DETAIL_POLL_MS } from '../../data-access/auction-live-refresh';
+import {
+  AUCTION_DETAIL_POLL_MS,
+  AUCTION_SETTLING_POLL_MS,
+} from '../../data-access/auction-live-refresh';
 import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
 import { AuctionDetailManagePageComponent } from './auction-detail-manage-page.component';
 
@@ -172,6 +175,51 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(element.querySelector('app-back-link')?.textContent).toContain('Volver a Subastas');
     expect(element.querySelector('h1')?.textContent?.trim()).toBe('Escudo del final');
     expect(text()).toContain('Programación II');
+  });
+
+  describe('in the side panel', () => {
+    async function renderEmbedded(detail: object = OPEN_DETAIL): Promise<void> {
+      await render();
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('returnTo', 'auctions');
+      http.expectOne(DETAIL_URL).flush(detail);
+      await settle();
+    }
+
+    it('draws the auction without the page header, back link or course name', async () => {
+      await renderEmbedded();
+
+      const element = elementOf(fixture);
+      expect(element.querySelector('app-back-link')).toBeNull();
+      expect(element.querySelector('h1')).toBeNull();
+      expect(element.querySelector('.page.is-embedded')).not.toBeNull();
+      expect(element.querySelector('.embedded-title')?.textContent?.trim()).toBe(
+        'Escudo del final',
+      );
+      expect(text()).not.toContain('Programación II');
+    });
+
+    it('keeps Editar pointing at the edit form of the same section', async () => {
+      await renderEmbedded({ ...OPEN_DETAIL, status: 'DRAFT', starts_at: null, ends_at: null });
+
+      const edit = Array.from(elementOf(fixture).querySelectorAll('a')).find(
+        link => link.textContent?.trim() === 'Editar',
+      );
+      expect(edit?.getAttribute('href')).toBe('/courses/C1/market/auctions/a1/edit');
+    });
+
+    it('leads back to the section from the not found state', async () => {
+      await render();
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('returnTo', 'auctions');
+      http.expectOne(DETAIL_URL).flush({}, { status: 404, statusText: 'Not Found' });
+      await settle();
+
+      const element = elementOf(fixture);
+      expect(element.querySelector('h1')).toBeNull();
+      expect(text()).toContain('No encontramos esta subasta');
+      expect(element.querySelector('a[href="/courses/C1/market/auctions"]')).not.toBeNull();
+    });
   });
 
   it('renders lot description and detailed configuration parameters', async () => {
@@ -436,6 +484,102 @@ describe('AuctionDetailManagePageComponent', () => {
     }
   });
 
+  const bid = (id: number, amount: number, status: string): object => ({
+    bid_id: id,
+    student_id: `s-${id}`,
+    display_name: `Alumno ${id}`,
+    amount,
+    placed_at: '2026-10-20T12:00:00',
+    status,
+  });
+  const page = (content: object[]): object => ({
+    content,
+    page: { size: 100, number: 0, total_elements: content.length, total_pages: 1 },
+  });
+
+  it('tints the best bid and marks the new bid when a background read brings them', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render(false, page([bid(1, 260, 'WINNING')]));
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      const root = fixture.nativeElement as HTMLElement;
+      // The first load is not a change.
+      expect(root.querySelector('[data-flash="true"]')).toBeNull();
+      expect(root.querySelector('tr[data-row-tone]')).toBeNull();
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+      TestBed.tick();
+      // The two reads run in parallel: the detail lands first and the bids a moment later.
+      const bids = http.expectOne(request => request.url === BIDS_URL);
+      http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, best_bid: 300 });
+      // Let the detail land alone (whenStable would wait for the pending bids).
+      await new Promise(resolve => setTimeout(resolve));
+      TestBed.tick();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.detail.isLoading()).toBe(false);
+      expect(root.querySelector('.stats > div:first-child')?.getAttribute('data-flash')).toBe(
+        'true',
+      );
+      bids.flush(page([bid(2, 300, 'WINNING'), bid(1, 260, 'ACTIVE')]));
+      await settle();
+
+      expect(root.querySelector('.stats > div:first-child')?.getAttribute('data-flash')).toBe(
+        'true',
+      );
+      expect(root.querySelector('.badges')?.getAttribute('data-flash')).toBeNull();
+      const rows = root.querySelectorAll('app-auction-bids-table tbody tr');
+      expect(rows[0].getAttribute('data-row-tone')).toBe('primary');
+      expect(rows[0].textContent).toContain('Puja nueva');
+      expect(rows[1].getAttribute('data-row-tone')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the auction and retries failed bids, marking only new bids on the next poll', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      await settle();
+      const poll = (): void => {
+        vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS);
+        TestBed.tick();
+        http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+      };
+      poll();
+      http
+        .expectOne(request => request.url === BIDS_URL)
+        .flush({}, { status: 500, statusText: 'Internal Server Error' });
+      await settle();
+      expect(text()).toContain('Escudo del final');
+      expect(text()).toContain('No pudimos cargar las pujas.');
+
+      const root = fixture.nativeElement as HTMLElement;
+      const retry = Array.from(root.querySelectorAll('button')).find(button =>
+        button.textContent.includes('Reintentar'),
+      );
+      expect(retry).toBeDefined();
+      retry?.click();
+      TestBed.tick();
+      http.expectOne(request => request.url === BIDS_URL).flush(page([bid(1, 260, 'WINNING')]));
+      await settle();
+      expect(root.querySelector('tr[data-row-tone]')).toBeNull();
+      poll();
+      http
+        .expectOne(request => request.url === BIDS_URL)
+        .flush(page([bid(2, 300, 'WINNING'), bid(1, 260, 'ACTIVE')]));
+      await settle();
+      const marked = root.querySelectorAll('tr[data-row-tone="primary"]');
+      expect(marked.length).toBe(1);
+      expect(marked[0].textContent).toContain('Puja nueva');
+      expect(marked[0].textContent).toContain('300');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('stops reading the detail and the bids once the auction no longer changes', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
     try {
@@ -448,6 +592,54 @@ describe('AuctionDetailManagePageComponent', () => {
 
       http.expectNone(DETAIL_URL);
       http.expectNone(request => request.url === BIDS_URL);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('polls every 1500 ms while in settlement status, and keeps 5000 ms when open', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const futureOpen = { ...OPEN_DETAIL, ends_at: new Date(Date.now() + 86_400_000).toISOString() };
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(futureOpen);
+      await settle();
+
+      // In OPEN status with future end, 1500 ms does not trigger reload; 5000 ms does.
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      TestBed.tick();
+      http.expectNone(DETAIL_URL);
+
+      vi.advanceTimersByTime(AUCTION_DETAIL_POLL_MS - AUCTION_SETTLING_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush({ ...futureOpen, status: 'EVALUATING_WINNER' });
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
+
+      // Now in EVALUATING_WINNER: polls every 1500 ms
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush({ ...futureOpen, status: 'EVALUATING_WINNER' });
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('polls every 1500 ms when OPEN but end time has passed', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const pastOpen = { ...OPEN_DETAIL, ends_at: new Date(Date.now() - 1000).toISOString() };
+    try {
+      await render();
+      http.expectOne(DETAIL_URL).flush(pastOpen);
+      await settle();
+
+      vi.advanceTimersByTime(AUCTION_SETTLING_POLL_MS);
+      TestBed.tick();
+      http.expectOne(DETAIL_URL).flush(pastOpen);
+      http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
+      await settle();
     } finally {
       vi.useRealTimers();
     }

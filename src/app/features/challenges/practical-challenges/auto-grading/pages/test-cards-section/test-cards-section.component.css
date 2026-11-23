@@ -3,9 +3,6 @@
   flex-direction: column;
   gap: var(--space-4, 1rem);
   width: 100%;
-
-  /* A little more room from the card above. */
-  margin-top: var(--space-2, 0.5rem);
 }
 
 /* One tight line, shared by every card: a warning icon and small text, no box. */
@@ -37,7 +34,7 @@
 /* The dialogs and the drawer render in an overlay; their empty hosts must not add a gap to the column. */
 .test-cards-section > app-bulk-apply-dialog,
 .test-cards-section > app-by-class-dialog,
-.test-cards-section > app-import-drawer {
+.test-cards-section > app-import-modal {
   display: contents;
 }
 

@@ -13,7 +13,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
-import { GenericBadge, GenericButtonStyle, GenericIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { RegionalFormatService } from '../../../../core/format';
@@ -46,9 +46,9 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
  * progress, role, last update) and the action that leads to its catalog
  * (read-only cohorts view it, they do not manage it). The whole card is one
  * link: the title link stretches over it and the action label describes it.
- * The cards view looks like the course card of /courses (same color, status badge, header
- * rule and full-width primary button). The `list` view lays the same content out as a compact
- * row. Framed with the kit's `tpi-card tpi-studs` classes.
+ * The cards view takes the look of the kit course card of /courses (tinted with the course color,
+ * no border, hover glow). The `list` view lays the same content out as a compact row. Framed with
+ * the kit's `tpi-card tpi-studs` classes.
  */
 @Component({
   selector: 'app-vitrina-card',
@@ -57,8 +57,8 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
     NgTemplateOutlet,
     RouterLink,
     GenericBadge,
-    GenericButtonStyle,
     GenericIcon,
+    GenericItemIcon,
     GenericTooltip,
     TPipe,
     VisionColorPipe,
@@ -109,16 +109,61 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
       </p>
     </ng-template>
 
+    <!-- The way into the catalog, shared by both layouts. In enter mode it is the card's real link,
+         stretched across it; otherwise the title link stretches and this label describes it. -->
+    <ng-template #action>
+      @if (enterMode()) {
+        <a
+          class="vit-action vit-stretched"
+          [id]="actionId()"
+          [routerLink]="marketLink()"
+          [attr.aria-label]="enterAriaLabel()"
+        >
+          {{ actionLabel() | t }}
+          <generic-icon name="arrow-right" [size]="16" />
+        </a>
+      } @else {
+        <span class="vit-action" [id]="actionId()">
+          {{ actionLabel() | t }}
+          <generic-icon name="arrow-right" [size]="16" />
+        </span>
+      }
+    </ng-template>
+
+    <!-- Student coin balance of this course; shown only in enter mode once provided. -->
+    <ng-template #wallet>
+      @if (enterMode() && balance() !== undefined) {
+        <p class="vit-wallet">
+          <generic-item-icon kind="coin" [size]="18" aria-hidden="true" />
+          @if (balanceLabel(); as label) {
+            <span>
+              <span class="tpi-num">{{ label.amount }}</span>
+              {{ label.unit }}
+            </span>
+          } @else {
+            <span aria-hidden="true">—</span>
+            <span class="tpi-sr-only">
+              {{ 'marketplace.misc.vitrina.shop.balanceUnavailable' | t }}
+            </span>
+          }
+        </p>
+      }
+    </ng-template>
+
     @if (view() === 'list') {
       <article class="vit-card tpi-card tpi-studs is-list" [attr.aria-labelledby]="titleId()">
         <div class="vit-head">
           <h2 class="vit-name" [id]="titleId()">
             <!-- The name is clamped to two lines; the tooltip gives the rest only when it is cut. -->
             <generic-tooltip [text]="displayName()" [disabled]="!isClamped()">
-              <!-- Stretched over the whole card: its only link, described by the action label. -->
-              <a #titleLink [routerLink]="marketLink()" [attr.aria-describedby]="actionId()">
-                {{ displayName() }}
-              </a>
+              @if (enterMode()) {
+                <span #titleLink class="vit-title-text">{{ displayName() }}</span>
+              } @else {
+                <!-- Stretched over the whole card: its only link, described by the action label. -->
+                <a #titleLink [routerLink]="marketLink()" [attr.aria-describedby]="actionId()">
+                  {{ displayName() }}
+                </a>
+              }
             </generic-tooltip>
           </h2>
           <div class="vit-tags">
@@ -140,7 +185,10 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
           </div>
         </div>
 
-        <ng-container [ngTemplateOutlet]="stock" />
+        <div class="vit-stock-slot">
+          <ng-container [ngTemplateOutlet]="stock" />
+          <ng-container [ngTemplateOutlet]="wallet" />
+        </div>
 
         <p class="vit-meta">
           <generic-icon name="calendar" [size]="14" />
@@ -157,52 +205,38 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
         </p>
 
         <div class="vit-cta">
-          <span class="vit-action" [id]="actionId()">
-            {{ actionLabel() | t }}
-            <generic-icon name="arrow-right" [size]="16" />
-          </span>
+          <ng-container [ngTemplateOutlet]="action" />
         </div>
       </article>
     } @else {
-      <!-- Same card as a course on /courses: its color, status badge, header rule and a full-width
-           primary button at the bottom. The whole card stays one link (the title); the button is
-           its visual twin, out of the tab order and of the accessibility tree. -->
+      <!-- The look of the kit course card on /courses: tinted with the course color, no border.
+           The action sits at the bottom as a text link, the same as in the list layout. -->
       <article
         class="vit-card tpi-card tpi-studs is-cards"
-        [class.status-active]="cohort().status === 'ACTIVE'"
-        [class.status-draft]="cohort().status === 'DRAFT'"
-        [class.status-archived]="cohort().status === 'ARCHIVED'"
-        [class.has-color]="!!color()"
         [style.--cohort-color]="color() | visionColor"
         [attr.aria-labelledby]="titleId()"
       >
         <header class="vit-head">
           <h2 class="vit-name" [id]="titleId()">
-            @if (color()) {
-              <span
-                class="color-mark"
-                [style.background]="color() | visionColor"
-                aria-hidden="true"
-              ></span>
-            }
             <!-- The name is clamped to two lines; the tooltip gives the rest only when it is cut. -->
             <generic-tooltip [text]="displayName()" [disabled]="!isClamped()">
-              <!-- Stretched over the whole card: its only link, described by the action label. -->
-              <a #titleLink [routerLink]="marketLink()" [attr.aria-describedby]="actionId()">
-                {{ displayName() }}
-              </a>
+              @if (enterMode()) {
+                <span #titleLink class="vit-title-text">{{ displayName() }}</span>
+              } @else {
+                <!-- Stretched over the whole card: its only link, described by the action label. -->
+                <a #titleLink [routerLink]="marketLink()" [attr.aria-describedby]="actionId()">
+                  {{ displayName() }}
+                </a>
+              }
             </generic-tooltip>
           </h2>
           <div class="vit-tags">
             <generic-badge
-              [tone]="statusInfo().tone"
-              appearance="solid"
               size="sm"
-              [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
+              [tone]="statusInfo().tone"
+              [appearance]="statusInfo().tone === 'neutral' ? 'outline' : 'soft'"
             >
-              <span class="badge-content">
-                <span class="badge-text">{{ statusInfo().label | t }}</span>
-              </span>
+              {{ statusInfo().label | t }}
             </generic-badge>
             @if (!enterMode() && !canManage()) {
               <generic-badge size="sm" tone="neutral" appearance="outline">
@@ -217,6 +251,7 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
 
         <div class="vit-body">
           <ng-container [ngTemplateOutlet]="stock" />
+          <ng-container [ngTemplateOutlet]="wallet" />
 
           <div class="vit-meta">
             <p class="vit-line">
@@ -242,23 +277,7 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
         </div>
 
         <footer class="vit-foot">
-          <button
-            genericButton
-            block
-            type="button"
-            variant="primary"
-            size="sm"
-            class="vit-button"
-            tabindex="-1"
-            aria-hidden="true"
-            [id]="actionId()"
-          >
-            {{ actionLabel() | t }}
-            <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 12h14" />
-              <path d="m12 5 7 7-7 7" />
-            </svg>
-          </button>
+          <ng-container [ngTemplateOutlet]="action" />
         </footer>
       </article>
     }
@@ -274,6 +293,9 @@ export class VitrinaCardComponent {
 
   /** Catalog figures: hidden while `undefined` (loading), a dash when `null` (unavailable). */
   readonly summary = input<CohortCatalogSummaryState>(undefined);
+
+  /** Student's coins in this course (enter mode): hidden while `undefined`, a dash when `null`. */
+  readonly balance = input<number | null | undefined>(undefined);
 
   readonly view = input<'cards' | 'list'>('cards');
   readonly enterMode = input(false);
@@ -334,14 +356,36 @@ export class VitrinaCardComponent {
   /** One action style for every card; only its words change. */
   readonly actionLabel = computed(() => {
     if (this.enterMode()) {
-      return this.isEmpty()
-        ? 'marketplace.misc.vitrina.shop.see'
-        : 'marketplace.misc.vitrina.shop.enter';
+      return 'marketplace.misc.vitrina.shop.enter';
     }
     if (!this.canManage()) {
       return 'marketplace.misc.vitrina.view';
     }
     return this.isEmpty() ? 'marketplace.misc.vitrina.build' : 'marketplace.misc.vitrina.manage';
+  });
+
+  /** Accessible name of the student CTA: starts with its visible label and names the course. */
+  readonly enterAriaLabel = computed(() => {
+    this.i18n.lang();
+    const action = this.i18n.t(this.actionLabel());
+    const course = this.i18n.t('marketplace.misc.vitrina.shop.ofCourse', {
+      name: this.displayName(),
+    });
+    return `${action} ${course}`;
+  });
+
+  /** Formatted coin balance and singular/plural unit for enter mode, or `null` when unavailable. */
+  readonly balanceLabel = computed(() => {
+    this.i18n.lang();
+    const coins = this.balance();
+    return typeof coins === 'number'
+      ? {
+          amount: this.format.number(coins),
+          unit: this.i18n.t(
+            `marketplace.misc.vitrina.shop.${coins === 1 ? 'coinOne' : 'coinMany'}`,
+          ),
+        }
+      : null;
   });
 
   /**

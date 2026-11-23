@@ -59,7 +59,8 @@ class FacadeStub {
     invitationCode: 'PIV-2026',
     professorRole: 'PROFESSOR' as const,
   });
-  readonly canWrite = signal(true);
+  readonly canWriteCourseContent = signal(true);
+  readonly canWriteSectionSettings = signal(true);
 }
 
 class SectionsServiceStub {

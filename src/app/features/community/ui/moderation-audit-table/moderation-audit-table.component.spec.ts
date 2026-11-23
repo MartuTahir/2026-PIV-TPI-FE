@@ -295,14 +295,15 @@ describe('ModerationAuditTableComponent', () => {
         .componentInstance as GenericPagination;
     }
 
-    it('offers the dense page sizes (20, 50, 100 and custom), with the current size selected', () => {
+    it('offers the dense page sizes (20, 50 and custom), with the current size selected', () => {
       renderPager(0);
 
       expect(
         pager()
           .sizeOptions()
           .map(option => option.value),
-      ).toEqual(['20', '50', '100', 'custom']);
+      ).toEqual(['20', '50', 'custom']);
+      expect(pager().maxPageSize()).toBe(50);
       expect(pager().pageSize()).toBe(20);
     });
 
@@ -338,6 +339,41 @@ describe('ModerationAuditTableComponent', () => {
       item({ targetType: 'POST', targetId: 'p-1', targetPostId: null }),
     );
     expect(link).toEqual(['/courses', 'c-1', 'community', 'posts', 'p-1']);
+  });
+
+  it('links an answer to its question at the answer itself', () => {
+    fixture.componentRef.setInput('items', [
+      item({ targetType: 'ANSWER', targetId: 'a-1', targetPostId: 'p-1', targetExcerpt: null }),
+    ]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+
+    const link = host.querySelector<HTMLAnchorElement>('table a[genericButton]');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/posts/p-1#answer-a-1');
+  });
+
+  it('links a comment to its question at the comment itself', () => {
+    fixture.componentRef.setInput('items', [
+      item({ targetType: 'COMMENT', targetId: 'c-1', targetPostId: 'p-1', targetExcerpt: null }),
+    ]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+
+    const link = host.querySelector<HTMLAnchorElement>('table a[genericButton]');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort-1/community/posts/p-1#comment-c-1');
+  });
+
+  it('keeps an answer as plain text while its question is unknown', () => {
+    fixture.componentRef.setInput('items', [
+      item({ targetType: 'ANSWER', targetId: 'a-1', targetPostId: null, targetExcerpt: null }),
+    ]);
+    fixture.componentRef.setInput('total', 1);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.detectChanges();
+
+    expect(host.querySelector('table a[genericButton]')).toBeNull();
   });
 });
 

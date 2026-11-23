@@ -8,7 +8,11 @@ import {
   cohortProgressEndpoint,
   cohortSummaryEndpoint,
 } from '../../courses/data-access/cohort-dashboard.service';
-import { ProfessorOverviewService, mostUrgentContentId } from './professor-overview.service';
+import {
+  ProfessorOverviewService,
+  challengesToGrade,
+  mostUrgentContentId,
+} from './professor-overview.service';
 
 const pending = (over: Partial<PendingByContent>): PendingByContent => ({
   contentId: 'content',
@@ -62,6 +66,29 @@ describe('mostUrgentContentId', () => {
     expect(mostUrgentContentId([pending({ pending: 0 })])).toBeNull();
     expect(mostUrgentContentId([])).toBeNull();
     expect(mostUrgentContentId(null)).toBeNull();
+  });
+});
+
+describe('challengesToGrade', () => {
+  it('counts each challenge once, however many of its contents wait', () => {
+    const count = challengesToGrade([
+      pending({ contentId: 'q1', challengeId: 'quiz-a' }),
+      pending({ contentId: 'q2', challengeId: 'quiz-a', pending: 3 }),
+      pending({ contentId: 'q3', challengeId: 'quiz-b' }),
+    ]);
+    expect(count).toBe(2);
+  });
+
+  it('counts a content without its challenge on its own, and skips the ones with nothing', () => {
+    const count = challengesToGrade([
+      pending({ contentId: 'alone' }),
+      pending({ contentId: 'done', challengeId: 'quiz-a', pending: 0 }),
+    ]);
+    expect(count).toBe(1);
+  });
+
+  it('is null when the list could not be read', () => {
+    expect(challengesToGrade(null)).toBeNull();
   });
 });
 

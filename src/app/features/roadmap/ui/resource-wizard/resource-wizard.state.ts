@@ -16,8 +16,8 @@ import {
 /** The four kinds of resource the wizard can add. */
 export type ResourceKind = 'file' | 'link' | 'video' | 'text';
 
-/** Text resources are written as Markdown or as HTML. */
-export type TextFormat = 'markdown' | 'html';
+/** Text resources are written as Markdown, static HTML, or sandboxed interactive HTML. */
+export type TextFormat = 'markdown' | 'html' | 'interactive';
 
 /** The three steps of the stepper, numbered as the boceto shows them. */
 export type WizardStep = 1 | 2 | 3;
@@ -38,6 +38,7 @@ export interface ResourceDraft {
   readonly textFormat: TextFormat;
   readonly markdown: string;
   readonly html: string;
+  readonly interactiveHtml?: string;
 }
 
 export function emptyResourceDraft(): ResourceDraft {
@@ -51,16 +52,26 @@ export function emptyResourceDraft(): ResourceDraft {
     textFormat: 'markdown',
     markdown: '',
     html: '',
+    interactiveHtml: '',
   };
 }
 
 /**
  * A field that stops the content step. `missing` = empty, `invalid` = written but wrong, `length` =
- * written but outside the length the roadmap accepts.
+ * written but outside the length the roadmap accepts, `duplicate` = a title already used in the unit
+ * or by another resource of the batch (the roadmap refuses two nodes with the same name in a unit).
  */
 export interface ContentIssue {
   readonly field: 'kind' | 'title' | 'description' | 'file' | 'link' | 'video' | 'text';
-  readonly reason: 'missing' | 'invalid' | 'length';
+  readonly reason: 'missing' | 'invalid' | 'length' | 'duplicate';
+}
+
+/**
+ * A title as the roadmap compares names: without the outer spaces and ignoring case. `toLowerCase`
+ * and not `toLocaleLowerCase`, so the comparison does not depend on the browser's language.
+ */
+export function comparableTitle(title: string): string {
+  return title.trim().toLowerCase();
 }
 
 /** The draft fields a roadmap refusal can point to; changing one of them clears that refusal. */
@@ -134,6 +145,11 @@ export interface WizardPanelRow {
   readonly requirement: string | null;
 }
 
+/** Id of the row of a content that no node reads yet, in the unit list and in the panel. */
+export function resourceRowKey(contentId: string): string {
+  return `resource:${contentId}`;
+}
+
 /** One resource that the requirement can pick. A later one comes with the reason it cannot. */
 export interface RequirementOption {
   readonly id: string;
@@ -198,8 +214,14 @@ export function isYouTubeNoCookieEmbed(url: string | null): boolean {
   }
 }
 
-/** The issues that stop the content step, in the order the form shows them. */
-export function contentIssues(draft: ResourceDraft): readonly ContentIssue[] {
+/**
+ * The issues that stop the content step, in the order the form shows them.
+ * @param draft what the resource holds
+ * @param keepsFile the resource already has its file in Courses (an edit that does not replace it),
+ * so a draft without a file is complete
+ * @returns what is missing or wrong, empty when the step holds
+ */
+export function contentIssues(draft: ResourceDraft, keepsFile = false): readonly ContentIssue[] {
   const issues: ContentIssue[] = [];
   const title = draft.title.trim();
   if (!draft.kind) issues.push({ field: 'kind', reason: 'missing' });
@@ -212,8 +234,9 @@ export function contentIssues(draft: ResourceDraft): readonly ContentIssue[] {
   }
   switch (draft.kind) {
     case 'file':
-      if (!draft.file) issues.push({ field: 'file', reason: 'missing' });
-      else if (validateContentFile(draft.file)) issues.push({ field: 'file', reason: 'invalid' });
+      if (!draft.file) {
+        if (!keepsFile) issues.push({ field: 'file', reason: 'missing' });
+      } else if (validateContentFile(draft.file)) issues.push({ field: 'file', reason: 'invalid' });
       break;
     case 'link':
       if (!draft.linkUrl.trim()) issues.push({ field: 'link', reason: 'missing' });
@@ -336,7 +359,11 @@ export function requirementLabel(
 }
 
 export function textSourceOf(draft: ResourceDraft, format: TextFormat): string {
-  return format === 'markdown' ? draft.markdown : draft.html;
+  return format === 'markdown'
+    ? draft.markdown
+    : format === 'interactive'
+      ? (draft.interactiveHtml ?? '')
+      : draft.html;
 }
 
 /** Markdown to HTML, as the editor of the course does it. Output is sanitized before any preview. */
@@ -374,7 +401,7 @@ export interface PendingReplace {
   readonly apply: () => void;
 }
 
-/** The signals a batch shares among its resources: the steps and the common settings. */
+/** The signals a resource of a batch is built with: the common steps and its own settings. */
 export interface SharedWizardSignals {
   readonly availability: WritableSignal<AvailabilityDraft>;
   readonly requirement: WritableSignal<RequirementDraft>;
@@ -405,9 +432,20 @@ export class ResourceWizardState {
   /** The field the roadmap refused on the last try; cleared when the teacher changes that content. */
   readonly serverError = signal<ServerFieldError | null>(null);
 
-  readonly issues = computed(() => contentIssues(this.draft()));
+  /** The content issues, plus a repeated title when the batch says the title is already taken. */
+  readonly issues = computed<readonly ContentIssue[]>(() => {
+    const issues = contentIssues(this.draft(), this.keepsFile());
+    if (issues.some(issue => issue.field === 'title') || !this.titleTaken()) return issues;
+    const duplicate: ContentIssue = { field: 'title', reason: 'duplicate' };
+    const index = issues.findIndex(issue => issue.field !== 'kind');
+    return index < 0
+      ? [...issues, duplicate]
+      : [...issues.slice(0, index), duplicate, ...issues.slice(index)];
+  });
   /** Whether the content step holds: this resource's own, or every resource of a batch. */
   readonly contentValid: Signal<boolean>;
+  /** Edit mode: the file is already in Courses, so the draft needs no new one to be complete. */
+  readonly keepsFile = signal(false);
   readonly availabilityProblem = computed(() => availabilityIssue(this.availability()));
   readonly requirementProblem = computed(() => requirementIssue(this.requirement()));
   readonly embedUrl = computed(() => youTubeEmbedUrl(this.draft().videoUrl));
@@ -417,10 +455,17 @@ export class ResourceWizardState {
   });
 
   /**
-   * A resource of a batch gets the steps and the common availability and requirement of the batch
+   * A resource of a batch gets the steps of the batch and its own availability and requirement
    * (`shared`), so moving between steps is the batch's. Alone, it keeps its own.
    */
-  constructor(shared?: SharedWizardSignals) {
+  /**
+   * @param titleTaken Whether the title is used by another resource of the unit or of the batch; a
+   * lone resource has no unit to compare with, so its title is never taken.
+   */
+  constructor(
+    shared?: SharedWizardSignals,
+    private readonly titleTaken: () => boolean = () => false,
+  ) {
     this.availability = shared?.availability ?? signal<AvailabilityDraft>(emptyAvailability());
     this.requirement = shared?.requirement ?? signal<RequirementDraft>(emptyRequirement());
     this.step = shared?.step ?? signal<WizardStep>(1);
@@ -551,7 +596,9 @@ export class ResourceWizardState {
       this.patch(
         format === 'markdown'
           ? { markdown: text, textFormat: 'markdown' }
-          : { html: text, textFormat: 'html' },
+          : format === 'interactive'
+            ? { interactiveHtml: text, textFormat: 'interactive' }
+            : { html: text, textFormat: 'html' },
       );
     };
     if (current.trim() && current !== text) {
@@ -581,6 +628,6 @@ function hasWrittenFor(draft: ResourceDraft, kind: ResourceKind): boolean {
     case 'video':
       return !!draft.videoUrl.trim();
     case 'text':
-      return !!(draft.markdown.trim() || draft.html.trim());
+      return !!(draft.markdown.trim() || draft.html.trim() || draft.interactiveHtml?.trim());
   }
 }

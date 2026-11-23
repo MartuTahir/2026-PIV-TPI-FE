@@ -53,6 +53,7 @@ import { AttemptLaunchBriefComponent } from '../attempt-launch-brief/attempt-lau
 import { IntroFact } from '../../../../courses/data-access/challenge-intro-facts';
 import { LaunchBriefChip, LaunchShellOption } from '../../data-access/launch-brief';
 import { LaunchHelpComponent } from '../launch-help/launch-help.component';
+import { LaunchPixelsComponent } from '../launch-pixels/launch-pixels.component';
 import { BugGuardComponent } from '../bug-guard/bug-guard.component';
 import { LaunchOs } from '../launch-short-command/launch-short-command.component';
 
@@ -67,8 +68,8 @@ const COPY_FEEDBACK_MS = 1_500;
 /**
  * Presentational 2-stage wizard of the practical challenge:
  * - Stage 1 ("Plan de batalla"): the challenge statement.
- * - Stage 2 ("Entrar en acción"): full-width command strip, symmetrical 50/50 connect + pairing
- *   code cards, and panoramic Bug Guard below. Computer requirements and verification live in a
+ * - Stage 2 ("Entrar en acción"): full-width command and instructions, with the pairing code and
+ *   Bug Guard side by side. Computer requirements and verification live in a
  *   slide-over drawer opened next to the OS switcher; the full Docker command lives in Help.
  * It owns no data: the container decides the state, and code requests go up as an output.
  */
@@ -92,6 +93,7 @@ const COPY_FEEDBACK_MS = 1_500;
     GenericSkeleton,
     GenericSpinner,
     LaunchHelpComponent,
+    LaunchPixelsComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -306,11 +308,7 @@ const COPY_FEEDBACK_MS = 1_500;
                       <ng-content select="[wizardPending]" />
                     } @else {
                       <div class="waiting" role="status" data-testid="link-pending">
-                        <div class="pix" aria-hidden="true">
-                          @for (cell of pixels; track cell) {
-                            <i class="pix-cell"></i>
-                          }
-                        </div>
+                        <app-launch-pixels />
                         <p class="retro">{{ 'attemptPreparing.statusTitle' | t }}</p>
                         <p class="small">{{ 'attemptPreparing.statusBody' | t }}</p>
                       </div>
@@ -634,11 +632,7 @@ const COPY_FEEDBACK_MS = 1_500;
                           role="status"
                           aria-describedby="waiting-game-foot"
                         >
-                          <div class="pix" aria-hidden="true">
-                            @for (cell of pixels; track cell) {
-                              <i class="pix-cell"></i>
-                            }
-                          </div>
+                          <app-launch-pixels />
                           <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
                         </div>
                         <app-bug-guard class="bug-guard" ratio="1 / 1" [fill]="true" />
@@ -980,7 +974,6 @@ export class LaunchWizardComponent {
   );
   protected readonly levels = LEVELS;
   protected readonly lastStage = LAST_STAGE;
-  protected readonly pixels = [0, 1, 2, 3, 4, 5, 6, 7];
   /** Stage shown: 1 is the statement, 2 is install & connect. */
   protected readonly stage = signal(1);
   protected readonly spinning = signal<number | null>(null);

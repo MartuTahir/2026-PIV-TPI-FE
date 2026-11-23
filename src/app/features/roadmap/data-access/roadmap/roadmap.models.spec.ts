@@ -4,8 +4,11 @@ import {
   isCountableActivity,
   isCountableStudentActivity,
   isEditableActivity,
+  minXpRuleCountOf,
   prerequisiteModeOf,
+  unitBoundariesOf,
   type Activity,
+  type Section,
 } from './roadmap.models';
 import { roadmapSeed } from '../mocks/seed';
 
@@ -60,6 +63,53 @@ describe('boundary nodes (HU-64)', () => {
       isCountableActivity(activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' })),
     ).toBe(false);
     expect(isCountableActivity(activity({ boundary: 'end', type: 'theory' }))).toBe(false);
+  });
+
+  it('finds the start and the end of a unit, and nothing for a unit without them', () => {
+    const start = activity({ id: 's', name: 'Bienvenidos', boundary: 'start' });
+    const end = activity({ id: 'e', name: 'Felicitaciones', boundary: 'end' });
+    const theory = activity({ id: 't', type: 'theory' });
+
+    expect(unitBoundariesOf({ activities: [theory, end, start] })).toEqual({ start, end });
+    expect(unitBoundariesOf({ activities: [theory] })).toEqual({});
+  });
+});
+
+describe('minXpRuleCountOf', () => {
+  const node = (id: string, minXp?: number): Activity => ({
+    id,
+    name: id,
+    isMandatory: true,
+    allowedRetries: 0,
+    positionX: 0,
+    positionY: 0,
+    ...(minXp === undefined ? {} : { rule: { op: 'AND', operands: [], minXp } }),
+  });
+  const unit = (id: string, activities: Activity[], extra: Partial<Section> = {}): Section => ({
+    id,
+    name: id,
+    xpThreshold: 0,
+    order: 0,
+    activities,
+    ...extra,
+  });
+
+  it('counts each node and unit, zones included, that asks for a minimum XP', () => {
+    const zone = unit('z', [node('z1', 50)]);
+    const sections = [
+      unit('u1', [node('a', 1), node('b'), node('c', 0)], {
+        rule: { op: 'AND', operands: [], minXp: 300 },
+        subsections: [zone],
+      }),
+      unit('u2', [node('d')]),
+    ];
+
+    // «a», «z1» and the unit «u1»; a minimum of 0 asks nothing.
+    expect(minXpRuleCountOf(sections)).toBe(3);
+  });
+
+  it('is zero for a roadmap without XP rules', () => {
+    expect(minXpRuleCountOf([unit('u1', [node('a')])])).toBe(0);
   });
 });
 

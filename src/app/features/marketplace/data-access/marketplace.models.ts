@@ -1,6 +1,7 @@
+import type { ItemType } from './catalog-manage.models';
 import type { StoredItemIcon } from './item-icon';
 
-export type MarketplaceItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
+export type MarketplaceItemType = ItemType;
 
 export type MarketplaceBoostMode = 'TTL' | 'PER_EXAM';
 
@@ -32,6 +33,8 @@ export interface MarketplaceOffer extends StoredItemIcon {
   readonly courseId: string;
   readonly templateId: string;
   readonly itemType: MarketplaceItemType;
+  /** ROBOT_SKIN only: which skin the offer sells (`ROBOT_SKIN_RED|SILVER|GOLD`). */
+  readonly robotSkinId?: string | null;
   readonly name: string;
   readonly description?: string | null;
   readonly coinPrice: number;
@@ -54,6 +57,7 @@ export const MARKETPLACE_ITEM_TYPES: readonly MarketplaceItemType[] = [
   'BOOST_COINS',
   'LIFE',
   'AI_CREDITS',
+  'ROBOT_SKIN',
 ];
 
 /** Sold-out publications remain visible so stock is explicit, but cannot be bought. */
@@ -75,6 +79,18 @@ export function isAiCreditsPoolEmpty(
   offer: Pick<MarketplaceOffer, 'itemType' | 'configuration'>,
 ): boolean {
   return offer.itemType === 'AI_CREDITS' && offer.configuration?.packagesAvailable === 0;
+}
+
+/**
+ * Whether the offer has nothing left to sell: its own stock ran out or, for AI credits, LLM holds
+ * no package. The featured slot and the shop card share this rule.
+ * @param offer the storefront offer
+ * @returns true when it cannot be bought for lack of units
+ */
+export function isMarketplaceOfferSoldOut(
+  offer: Pick<MarketplaceOffer, 'itemType' | 'configuration' | 'limitedStock' | 'availableStock'>,
+): boolean {
+  return (offer.limitedStock && (offer.availableStock ?? 0) <= 0) || isAiCreditsPoolEmpty(offer);
 }
 
 export function isMarketplaceOfferAvailable(offer: MarketplaceOffer, now = Date.now()): boolean {

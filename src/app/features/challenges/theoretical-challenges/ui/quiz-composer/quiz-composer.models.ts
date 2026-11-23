@@ -99,11 +99,8 @@ export interface QuizQuestionRow {
   typeLabel: string;
   pointsInput: string;
   pointsError: string;
-  locked: boolean;
   /** Question pool: the points are not typed (every question is worth the same), so the field is left out. */
   pointsHidden?: boolean;
-  /** Question pool: an open question, which the draw cannot hold. */
-  excludedFromDraw?: boolean;
   /** A bank question edited here: saving writes the edit to the bank as a new version. */
   pendingBankWrite: boolean;
   /**
@@ -111,4 +108,6 @@ export interface QuizQuestionRow {
    * yet, so it has no points and its actions are the review ones the page projects.
    */
   aiReview?: 'PENDING' | 'APPROVED';
+  /** The professor's categories of a bank question, by name; empty for one written here. */
+  categories?: readonly string[];
 }

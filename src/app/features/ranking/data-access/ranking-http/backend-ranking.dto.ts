@@ -3,6 +3,8 @@
 // keys of the wire into camelCase. Values (e.g. `lost_lives` as a tiebreak criterion) are not
 // converted.
 
+import type { RankingRules } from '../ranking.models';
+
 export type BackendZone = 'none' | 'p90' | 'p10';
 
 export type BackendTiebreak =
@@ -16,6 +18,7 @@ export interface BackendRankingStats {
   /** null = not available yet (P-28). It never means zero. */
   lostLives: number | null;
   completedExercises: number;
+  rankingState?: 'candidate' | 'risk' | 'none';
   mandatoryPassedPct: number;
   /** Mandatory challenges the student passed; absent while the backend does not send it yet. */
   mandatoryPassed?: number;
@@ -46,8 +49,13 @@ export interface BackendRankingRow {
   } | null;
   xpTotal: number;
   position: number;
+  displayPosition?: number;
   percentile: number;
   zone: BackendZone;
+  /** First row past a zone cutoff; supplied on the default server-paged staff order. */
+  cut?: BackendZone | null;
+  /** There is a rank gap before this row on the default server-paged staff order. */
+  gapBefore?: boolean;
   stats: BackendRankingStats;
 }
 
@@ -63,6 +71,7 @@ export interface BackendRankingCutoff {
 interface BackendDataState {
   dataStatus?: 'FRESH' | 'DEGRADED' | 'STALE';
   generatedAt?: string;
+  rules?: RankingRules | null;
   availableGroups?: { id: string; name: string }[];
   /** Ranking order criterion (XP or SCORE, T-45.11). */
   rankingOrder?: 'XP' | 'SCORE';
@@ -79,7 +88,7 @@ export interface BackendStudentRankingView extends BackendDataState {
   me: BackendRankingRow | null;
   top3: BackendRankingRow[];
   bottom3: BackendRankingRow[];
-  cutoffs: { p90: BackendRankingCutoff | null; p10: BackendRankingCutoff } | null;
+  cutoffs: { p90: BackendRankingCutoff | null; p10: BackendRankingCutoff | null } | null;
   list: BackendRankingRow[];
   totalEnrolled: number;
 }
@@ -87,6 +96,11 @@ export interface BackendStudentRankingView extends BackendDataState {
 export interface BackendStaffRankingView extends BackendDataState {
   role: 'STAFF';
   rows: BackendRankingRow[];
+  /** PageInfo is unwrapped into the top-level response by Roadmap. */
+  page?: number;
+  size?: number;
+  totalElements?: number;
+  totalPages?: number;
   cutoffs: { p90: number; p10: number } | null;
   totalEnrolled: number;
 }

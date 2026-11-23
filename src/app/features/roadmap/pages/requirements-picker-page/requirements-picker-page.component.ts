@@ -251,14 +251,18 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
     return course ? `/roadmap/teacher/course/${course}/map` : '/roadmap/teacher';
   });
 
+  /** Parsed return URL so `[routerLink]` preserves query parameters and fragments. */
+  readonly returnLink = computed(() => this.router.parseUrl(this.returnUrl()));
+
   /** Back link label: «Volver al mapa» when it returns to the graph editor, «Volver» otherwise. */
-  readonly backLabel = computed(() =>
-    this.i18n.t(
-      this.returnUrl().endsWith('/graph')
+  readonly backLabel = computed(() => {
+    const path = this.returnUrl().split(/[?#]/, 1)[0];
+    return this.i18n.t(
+      path.endsWith('/graph') || path.endsWith('/map')
         ? 'requirementsPicker.backToMap'
         : 'requirementsPicker.back',
-    ),
-  );
+    );
+  });
 
   /** Page title naming the owner; the name is empty while the canvas loads or the owner is gone. */
   readonly heading = computed(() =>
@@ -751,6 +755,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * not touched: an empty field asks for nothing.
    */
   openXp(): void {
+    if (!this.ownerMayRequire()) return;
     this.xpRequested.set(true);
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLInputElement>('.xp-field input')?.focus(),
@@ -774,12 +779,12 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * checked by `save()`) and clears the error the last save left.
    */
   setXp(text: string): void {
+    // A recovery owner may only empty its rule: a minimum XP is never typed in, only removed.
+    if (!this.ownerMayRequire() && text.trim() !== '') return;
     this.invalidXp.set(false);
     this.commit(setDraftMinXp(this.draft(), ROOT_GROUP, text));
   }
 
-  /** «XP mínimo»: its help shows only while the field has focus. Set by the row's focus events. */
-  readonly xpFocused = signal(false);
   /**
    * Set by `save()` when the minimum is not a whole number of zero or more; the field shows the
    * error. Cleared by the next change of the field, removing it, «Descartar» or an owner change.
@@ -864,8 +869,16 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
   // «Combinar condiciones»: groups such as `A y (B o C)`, in a modal that works on a copy.
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * Whether the owner may require anything. A life-recovery node may only empty its rule: no
+   * minimum XP and no groups are offered, as in the challenge page.
+   */
+  readonly ownerMayRequire = computed(() => this.canvas()?.ownerMayRequire !== false);
+
   /** Offered once there is something to combine (three or more) or the rule already combines. */
-  readonly showCombine = computed(() => this.leafIds().length >= 3 || this.hasGroups());
+  readonly showCombine = computed(
+    () => this.ownerMayRequire() && (this.leafIds().length >= 3 || this.hasGroups()),
+  );
 
   /**
    * The copy the modal edits; «Aplicar regla» writes it to the draft, «Cancelar» drops it. `null`
@@ -881,6 +894,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * draft helpers never mutate, they return new objects, so the reference itself is a safe copy.
    */
   openCombine(): void {
+    if (!this.ownerMayRequire()) return;
     this.combo.set(this.draft());
   }
 
@@ -1022,6 +1036,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * the main rule; left empty, `draftToRule` drops it, so it never reaches the backend.
    */
   comboAddGroup(): void {
+    if (!this.ownerMayRequire()) return;
     this.editCombo(draft => addEmptyDraftGroup(draft, ROOT_GROUP, 'OR')?.draft ?? null);
   }
 

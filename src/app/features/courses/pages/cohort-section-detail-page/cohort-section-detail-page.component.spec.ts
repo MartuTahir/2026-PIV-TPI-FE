@@ -53,6 +53,7 @@ class FacadeStub {
     courseBaseName: 'Programación IV',
   });
   readonly canWrite = signal(true);
+  readonly canWriteContentRepository = this.canWrite;
   readonly isStudent = signal(false);
 }
 

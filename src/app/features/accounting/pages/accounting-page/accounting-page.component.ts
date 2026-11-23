@@ -8,6 +8,7 @@ import {
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -22,25 +23,29 @@ import {
   GenericItemIcon,
   GenericSectionCard,
   GenericPageLoading,
-  GenericNavTabLink,
-  GenericNavTabs,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
-import type { GenericNavTabItem } from '@2026-p4-fe/ui';
 
 import { map } from 'rxjs';
 
-import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
+import {
+  AccountingApiService,
+  MOVEMENTS_PAGE_SIZE,
+} from '../../data-access/accounting-http/accounting-api.service';
+import type { OwnMovementsQuery } from '../../data-access/accounting-http/accounting-api.service';
 import {
   CUSTOM_PERIOD,
   customWindow,
+  filterMovements,
   hasChallengeMovements,
   isMovementResourceFilter,
+  isUnchanged,
   itemsToWalletMovements,
   joinWalletTransactions,
   mergeMovements,
   movementParts,
+  netXp,
   isMovementScope,
   orderOrigins,
   periodMonths,
@@ -49,6 +54,7 @@ import {
   toWalletMovements,
 } from '../../data-access/accounting-movements';
 import type {
+  MovementDirection,
   MovementPeriod,
   MovementResourceFilter,
   MovementScope,
@@ -56,8 +62,11 @@ import type {
 } from '../../data-access/accounting-movements';
 import type {
   BackendEquipSelectionItem,
-  BackendHistoryPage,
+  BackendOwnMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
+import { MAX_PAGES_PER_READ } from '../../data-access/read-all-pages';
+import { oldestStart, splitLedgers, xpForPage } from '../../data-access/wallet-page';
+import type { XpStretch } from '../../data-access/wallet-page';
 import {
   equipmentRejectionKey,
   equipmentSaveErrorKey,
@@ -69,57 +78,96 @@ import type {
 } from '../../data-access/accounting-error';
 import type { CourseRef } from '../../data-access/accounting.models';
 import { CourseAccountingService } from '../../data-access/course-accounting.service';
+import { AccountingService } from '../../data-access/accounting.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
-import {
-  lastAccessedCourseId,
-  recordCourseAccess,
-} from '../../../courses/data-access/course-access.util';
-import { courseSwitcherNames } from './course-switcher-names';
+import { lastAccessedCourseId } from '../../../courses/data-access/course-access.util';
 import { scrollContainerOf } from '../../../../core/utils/scroll-to-top';
 import { toItemLedgerEntries, withItemOrigins } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
 import {
+  EMPTY_ORDER_INDEX,
   MovementItemService,
   orderReadFailed,
   toMovementItem,
 } from '../../data-access/movement-item';
+import type { MarketOrderIndex } from '../../data-access/movement-item';
+import { aiCreditsAvailable } from '../../data-access/ai-credits-balance';
+import { CourseAiCreditsService } from '../../../courses/data-access/course-ai-credits.service';
+import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { isBagRow, type BagRow } from '../../data-access/equip-layout';
 import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
 import { EconomyStatsComponent } from '../../ui/economy-stats/economy-stats.component';
+import { ITEM_LEDGER_ROWS } from '../../ui/item-ledger/item-ledger.component';
 import { StudentWalletHeroComponent } from '../../ui/student-wallet-hero/student-wallet-hero.component';
 import { WalletInventoryPanelComponent } from '../../ui/wallet-inventory-panel/wallet-inventory-panel.component';
 import { WalletMovementsComponent } from '../../ui/wallet-movements/wallet-movements.component';
 import { ResourceAmountComponent } from '../../ui/resource-amount/resource-amount.component';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { RegionalFormatService, todayDateValue } from '../../../../core/format';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { RegionalFormatService } from '../../../../core/format';
+import {
+  PAGE_SIZE,
+  PAGE_SIZE_STORAGE_PREFIX,
+  persistedPageSize,
+} from '../../../../core/pagination';
 import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
-import {
-  CourseSwitcherComponent,
-  SwitchableCourse,
-} from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
- * Movements requested per page, the maximum both history endpoints accept (a larger size is a
- * 400). The API service reads every page of the period up to `MAX_PAGES_PER_READ`, and the list
- * filters, groups and pages them locally: only when a ledger holds more than the cap does
- * `truncatedAt` tell the list to say that the totals and pages are partial.
+ * Course with the most coins, or `undefined` when none has any.
+ * @param balances balances of the student's courses
  */
-const MOVEMENTS_PAGE_SIZE = 100;
+export function richestCourseId(
+  balances: readonly { courseId: string; coins: number }[],
+): string | undefined {
+  let richest: { courseId: string; coins: number } | undefined;
+  for (const course of balances) if (course.coins > (richest?.coins ?? 0)) richest = course;
+  return richest?.courseId;
+}
 
 /**
  * XP movements requested in one page: the most Roadmap serves (it clamps a larger size). Its
  * history takes no time window, so the whole page is read and narrowed to the period here; when
- * it holds more, `truncatedAt` says the totals are partial, as it does for the two ledgers.
+ * the period holds more, `xpTruncatedAt` says so.
  */
 const XP_PAGE_SIZE = 200;
+
+/**
+ * Transactions the wallet reads to show {@link RECENT_COUNT}: the ones that changed nothing are
+ * left out of its card, so it reads some to spare.
+ */
+const RECENT_READ_SIZE = 20;
+
+/** The coins a student pays in an auction: what the list of auctions asks for. */
+const AUCTION_TYPES = ['AUCTION_WIN_DEBIT', 'AUCTION_LOSING_BID_DEBIT'] as const;
+
+/**
+ * Where the rows per page of the list are kept. Written out, because this page outlives its tabs
+ * and the address it was built on may be the one of another tab.
+ */
+const LIST_SIZE_KEY = `${PAGE_SIZE_STORAGE_PREFIX}:/accounting/movements:${PAGE_SIZE.dense}`;
+
+/** Ledger each resource of the filter asks Accounting for; the XP is Roadmap's. */
+const LEDGER_OF: Readonly<Partial<Record<MovementResourceFilter, BackendOwnMovement['resource']>>> =
+  { coins: 'COINS', lives: 'LIVES', items: 'ITEMS' };
+
+/** What the full list shows at once, built from one settled read. */
+interface ListView {
+  rows: readonly WalletMovement[];
+  /** Transactions the server counts when it pages; null when the list was read whole. */
+  total: number | null;
+  /** False until the first read settles: the skeleton shows. */
+  ready: boolean;
+}
+
+const NO_LIST: ListView = { rows: [], total: null, ready: false };
 
 /** Session storage entry of the last course seen on the page (see `selected`). */
 const COURSE_STORAGE_FEATURE = 'accounting';
@@ -158,11 +206,6 @@ function markMoreBelowSeen(): void {
 /** Section of Economía a route of this page shows. */
 type AccountingView = 'wallet' | 'movements' | 'inventory';
 
-/** True when the ledger holds more movements than the page received. */
-function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
-  return !!page && page.totalElements > page.content.length;
-}
-
 /**
  * Container page: economy of the current user. A course switcher drives the
  * lives / coins / XP strip, the wallet (latest movements and auctions + compact inventory),
@@ -183,10 +226,7 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
-    CourseSwitcherComponent,
     GenericPageLoading,
-    GenericNavTabLink,
-    GenericNavTabs,
     GenericSkeleton,
     GenericTitle,
     EconomyInventoryComponent,
@@ -202,6 +242,8 @@ function isCut(page: BackendHistoryPage<unknown> | undefined): boolean {
 })
 export class AccountingPageComponent {
   private readonly data = inject(CourseAccountingService);
+  /** Balances of every course, to open the one with coins when no course was used yet. */
+  private readonly balances = inject(AccountingService).userAccounting;
   private readonly api = inject(AccountingApiService);
   private readonly movementItems = inject(MovementItemService);
   private readonly movementChallenges = inject(MovementChallengeService);
@@ -210,6 +252,7 @@ export class AccountingPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
+  private readonly systemSettings = inject(SystemSettingsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly logger = inject(LoggerService);
@@ -217,26 +260,6 @@ export class AccountingPageComponent {
 
   protected readonly movementsPath = computed(() => economyPath(null, 'movements'));
 
-  /**
-   * The two sections the links next to the title lead to (the full list belongs to the wallet).
-   * The course travels in `?course=`, so the student keeps looking at the same one.
-   */
-  protected readonly sectionItems = computed((): GenericNavTabItem[] => {
-    const course = this.selected()?.courseId;
-    const queryParams = course ? { course } : undefined;
-    return (['wallet', 'inventory'] as const).map(section => {
-      const link = economyPath(null, section);
-      return {
-        id: section,
-        label: this.label(
-          section === 'wallet' ? 'accounting.nav.wallet' : 'accounting.nav.inventory',
-        ),
-        href: link,
-        link,
-        queryParams,
-      };
-    });
-  });
   protected readonly walletPath = computed(() => economyPath(null, 'wallet'));
 
   /** Cohorts of the student in Course: the list of courses the page offers. */
@@ -254,8 +277,8 @@ export class AccountingPageComponent {
   );
   protected readonly isInventory = computed(() => this.view() === 'inventory');
   protected readonly isMovements = computed(() => this.view() === 'movements');
-  /** Section the switch marks: the full list of movements counts as the wallet. */
-  protected readonly economySection = computed(() => (this.isInventory() ? 'inventory' : 'wallet'));
+  /** The wallet itself, the only view with the summary strip. */
+  private readonly isWallet = computed(() => this.view() === 'wallet');
 
   /** Movements the full list shows (`?scope=auctions` for the auctions only). */
   protected readonly scope = toSignal(
@@ -310,6 +333,18 @@ export class AccountingPageComponent {
       this.rememberedCourse.set(courseId);
       this.storage.setSessionItem(COURSE_STORAGE_FEATURE, COURSE_STORAGE_KEY, courseId);
     });
+    // The course pill of the topbar reads the course from the URL, so the address always names the
+    // course the page shows, also when it was resolved from the last one seen.
+    effect(() => {
+      const courseId = this.activeCourseId();
+      if (!courseId || courseId === this.courseParam()) return;
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { course: courseId },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
 
     // One page draws the three views, so the shell keeps the scroll of the view left behind
     // (e.g. "Ver más" at the bottom of the wallet): each new view starts at its top.
@@ -346,6 +381,13 @@ export class AccountingPageComponent {
     });
     effect(() => {
       if (this.showMoreBelow()) markMoreBelowSeen();
+    });
+    // A reload can leave fewer pages than the one open: the list goes back to its last one.
+    effect(() => {
+      const read = valueOr(this.pageResource, undefined);
+      if (!read || read.page < read.totalPages) return;
+      const last = Math.max(read.totalPages - 1, 0);
+      if (untracked(this.page) > last) this.page.set(last);
     });
   }
 
@@ -390,7 +432,8 @@ export class AccountingPageComponent {
   });
   /**
    * Days of the custom period (`yyyy-mm-dd`), only used while the period is `custom`. "To" starts
-   * on today, in local time like the cap of `customWindow`, so only "from" is left to pick.
+   * on today in the platform zone (SYS-02), the one the cap of `customWindow` and the days of the
+   * list use, so only "from" is left to pick.
    */
   protected readonly rangeFrom = linkedSignal<AccountingView, string>({
     source: this.view,
@@ -398,7 +441,8 @@ export class AccountingPageComponent {
   });
   protected readonly rangeTo = linkedSignal<AccountingView, string>({
     source: this.view,
-    computation: () => todayDateValue(),
+    // Untracked: the zone is read once, so a change of the settings keeps the day picked.
+    computation: () => untracked(() => this.format.todayKey()),
   });
   /** The course lives in the URL (`?course=`) so wallet and inventory share it and links keep it. */
   private readonly courseParam = toSignal(
@@ -433,11 +477,15 @@ export class AccountingPageComponent {
    * The way back to the challenge the student left to equip items, in the inventory only. The
    * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
    */
-  protected readonly returnTo = computed(() => {
-    // Only for the course it was opened for: another course is not the challenge's.
+  protected readonly returnUrl = computed(() => {
     const asked = this.courseParam();
     const sameCourse = !!asked && this.activeCourseId() === asked;
-    const url = this.isInventory() && sameCourse ? safeReturnUrl(this.returnParam()) : null;
+    return sameCourse ? safeReturnUrl(this.returnParam()) : null;
+  });
+
+  /** Link of "Volver al desafío", shown in the inventory only. */
+  protected readonly challengeLink = computed(() => {
+    const url = this.isInventory() ? this.returnUrl() : null;
     return url ? this.router.parseUrl(url) : null;
   });
 
@@ -450,7 +498,12 @@ export class AccountingPageComponent {
   private returnQuery(): { returnTo?: string; row?: string } {
     const url = safeReturnUrl(this.returnParam());
     const row = this.rowParam();
-    return { ...(url ? { returnTo: url } : {}), ...(isBagRow(row) ? { row } : {}) };
+    const asked = this.courseParam();
+    const sameCourse = !!asked && this.activeCourseId() === asked;
+    return {
+      ...(sameCourse && url ? { returnTo: url } : {}),
+      ...(sameCourse && isBagRow(row) ? { row } : {}),
+    };
   }
 
   /**
@@ -464,16 +517,35 @@ export class AccountingPageComponent {
   /**
    * The course named by the URL; without one (or if it disappeared), the course opened last (so
    * Billetera, opened from inside a course, shows that course), then the one last seen in the tab,
-   * and only then the first one.
+   * then the one with the most coins, and only then the first one. With several courses and none
+   * of those, it waits for the balances (`choosingCourse`) instead of settling on the first one,
+   * which the URL would then keep.
    */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
-    return (
+    const preferred =
       courses.find(c => c.courseId === this.courseParam()) ??
       courses.find(c => c.courseId === lastAccessedCourseId()) ??
-      courses.find(c => c.courseId === this.rememberedCourse()) ??
-      courses[0]
-    );
+      courses.find(c => c.courseId === this.rememberedCourse());
+    if (preferred || courses.length < 2) return preferred ?? courses[0];
+    if (this.balances.isLoading()) return undefined;
+    const richest = richestCourseId(valueOr(this.balances, undefined)?.courses ?? []);
+    return courses.find(c => c.courseId === richest) ?? courses[0];
+  });
+
+  /** The page waits for the balances to pick the course (see `selected`). */
+  protected readonly choosingCourse = computed(
+    () => !this.selected() && this.data.courses().length > 0,
+  );
+
+  /**
+   * The same in the global page when every course of the student is archived. A course that is
+   * only not offered yet keeps "Sin cursos": its economy is not closed.
+   */
+  protected readonly allCoursesArchived = computed(() => {
+    if (this.selected()) return false;
+    const cohorts = valueOr(this.cohorts, undefined)?.content ?? [];
+    return cohorts.length > 0 && cohorts.every(cohort => cohort.status === 'ARCHIVED');
   });
 
   /** A computed so the filter below only resets when the id changes, not on every refresh. */
@@ -494,6 +566,19 @@ export class AccountingPageComponent {
     computation: () => null,
   });
 
+  /**
+   * The drawer with the movements of the items, opened from the header of the inventory. It closes
+   * when the course or the view changes: one page draws the three views, so a drawer left open
+   * would otherwise come back open when the student returns to the backpack.
+   */
+  protected readonly ledgerOpen = linkedSignal<
+    { courseId: string | undefined; view: AccountingView },
+    boolean
+  >({
+    source: () => ({ courseId: this.activeCourseId(), view: this.view() }),
+    computation: () => false,
+  });
+
   /** Why the list of courses could not be read, explained without the backend message. */
   protected readonly coursesError = computed(() => {
     const error = this.cohorts.error();
@@ -508,32 +593,34 @@ export class AccountingPageComponent {
 
   /**
    * Narrowed by the stats shortcuts through `?resource=`; goes back to it (or "all") whenever the
-   * course changes, however it changed.
+   * course, the tab or the scope changes, however it changed. The page outlives its tabs, so a
+   * resource picked in the full list would otherwise narrow the next list opened from the wallet
+   * (the auctions, with "Vidas" still picked, would read as empty).
    */
   protected readonly resourceFilter = linkedSignal<
-    { courseId: string | undefined; resource: MovementResourceFilter },
+    {
+      courseId: string | undefined;
+      view: AccountingView;
+      scope: MovementScope;
+      resource: MovementResourceFilter;
+    },
     MovementResourceFilter
   >({
-    source: () => ({ courseId: this.activeCourseId(), resource: this.resourceParam() }),
+    source: () => ({
+      courseId: this.activeCourseId(),
+      view: this.view(),
+      scope: this.scope(),
+      resource: this.resourceParam(),
+    }),
     computation: ({ resource }) => resource,
-  });
-
-  /** Courses of the picker, with the dates of the cohorts that share a subject name. */
-  protected readonly switchableCourses = computed((): SwitchableCourse[] => {
-    this.i18n.lang();
-    return courseSwitcherNames(this.i18n, this.format, this.data.courses());
-  });
-
-  /** Name of the picked course in the picker: the same one its menu entry shows. */
-  protected readonly switcherName = computed(() => {
-    const id = this.selected()?.courseId;
-    return this.switchableCourses().find(course => course.id === id)?.name ?? '';
   });
 
   /** Window of the custom range, or why it cannot be asked for yet; undefined for a fixed period. */
   private readonly customRange = computed(() => {
     const period = this.period();
-    return period === CUSTOM_PERIOD ? customWindow(this.rangeFrom(), this.rangeTo()) : undefined;
+    return period === CUSTOM_PERIOD
+      ? customWindow(this.rangeFrom(), this.rangeTo(), this.systemSettings.settings().timeZone)
+      : undefined;
   });
   /** Why the custom range is not asked for yet, for the list to explain it. */
   protected readonly rangeProblem = computed(() => {
@@ -551,53 +638,186 @@ export class AccountingPageComponent {
     return { from: periodStart(periodMonths(period)) };
   });
 
-  private readonly movementsQuery = computed(() => {
+  /** Course and period every read of movements asks for. */
+  private readonly periodQuery = computed(() => {
     const courseId = this.activeCourseId();
     const window = this.movementsWindow();
-    return courseId && window ? { courseId, size: MOVEMENTS_PAGE_SIZE, ...window } : undefined;
+    return courseId && window ? { courseId, ...window } : undefined;
   });
 
-  private readonly coinsResource = this.api.myCoinsMovementsResource(() => this.movementsQuery());
-  private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
+  // --- Filters and page of the full list
 
+  /** Direction and search of the full list; like the resource, they start over with each tab. */
+  protected readonly direction = linkedSignal<AccountingView, MovementDirection>({
+    source: this.view,
+    computation: () => 'all',
+  });
+  protected readonly search = linkedSignal<AccountingView, string>({
+    source: this.view,
+    computation: () => '',
+  });
+  protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense, LIST_SIZE_KEY);
   /**
-   * Item ledger, read only where it shows: the whole of it beside the equipment, the picked period
-   * in the full list. Auctions are coins only, so that list does not ask for it.
+   * Accounting cannot apply the filter, so the list is read whole: the search reads translated
+   * titles and the XP is Roadmap's.
    */
-  protected readonly itemMovements = this.api.myItemsMovementsResource(() => {
+  private readonly readsWhole = computed(
+    () => this.search().trim() !== '' || this.resourceFilter() === 'xp',
+  );
+  private readonly pageKey = computed(() =>
+    JSON.stringify([
+      this.view(),
+      this.listId(),
+      this.resourceFilter(),
+      this.direction(),
+      this.readsWhole(),
+      this.period(),
+      this.rangeFrom(),
+      this.rangeTo(),
+      this.pageSize(),
+    ]),
+  );
+  /** Zero-based page of transactions; back to the first one when a filter changes. */
+  protected readonly page = linkedSignal<string, number>({
+    source: this.pageKey,
+    computation: () => 0,
+  });
+
+  /** What the full list asks Accounting, without the page. */
+  private readonly listQuery = computed((): OwnMovementsQuery | undefined => {
+    const period = this.periodQuery();
+    if (!period || !this.isMovements()) return undefined;
+    const ledger = LEDGER_OF[this.resourceFilter()];
+    return {
+      ...period,
+      direction: this.direction(),
+      ...(ledger ? { resources: [ledger] } : {}),
+      ...(this.scope() === 'auctions' ? { types: AUCTION_TYPES } : {}),
+    };
+  });
+
+  // --- Reads: each view asks for what it shows
+
+  private readonly pageResource = this.api.myMovementsResource(() => {
+    const query = this.listQuery();
+    return query && !this.readsWhole()
+      ? { ...query, page: this.page(), size: this.pageSize() }
+      : undefined;
+  });
+  private readonly wholeResource = this.api.allMyMovementsResource(() =>
+    this.readsWhole() ? this.listQuery() : undefined,
+  );
+  /**
+   * XP that moved nothing in Accounting is listed by when it was recorded, so only in the list of
+   * every movement: any other filter is about what Accounting moved.
+   */
+  private readonly listsXpAlone = computed(
+    () =>
+      this.scope() === 'all' &&
+      this.direction() === 'all' &&
+      (this.resourceFilter() === 'all' || this.resourceFilter() === 'xp'),
+  );
+  /** The transaction before the page open, which ends the stretch of time whose XP it lists. */
+  private readonly beforeResource = this.api.myMovementsResource(() => {
+    const query = this.listQuery();
+    const page = this.page();
+    return query && page > 0 && !this.readsWhole() && this.listsXpAlone() && this.hasXp()
+      ? { ...query, page: page * this.pageSize() - 1, size: 1 }
+      : undefined;
+  });
+  private readonly summaryResource = this.api.myEconomySummaryResource(() =>
+    this.isMovements() && this.showsTotals() ? this.periodQuery() : undefined,
+  );
+  /** Latest transactions of coins and lives, for the wallet. */
+  private readonly recentResource = this.api.myMovementsResource(() => {
+    const period = this.periodQuery();
+    return period && this.isWallet()
+      ? { ...period, resources: ['COINS', 'LIVES'], page: 0, size: RECENT_READ_SIZE }
+      : undefined;
+  });
+  /** Latest auctions, apart: the latest transactions may hold none. */
+  private readonly auctionsResource = this.api.myMovementsResource(() => {
+    const period = this.periodQuery();
+    return period && this.isWallet()
+      ? { ...period, types: AUCTION_TYPES, page: 0, size: RECENT_COUNT }
+      : undefined;
+  });
+  /**
+   * Latest transactions with an item, whatever the period, for the drawer beside the equipment.
+   * Each comes whole, so the coins that say where an item came from come with it.
+   */
+  protected readonly itemMovements = this.api.myMovementsResource(() => {
     const courseId = this.activeCourseId();
-    if (courseId && this.isInventory()) return { courseId, size: MOVEMENTS_PAGE_SIZE };
-    return this.isMovements() && this.scope() !== 'auctions' ? this.movementsQuery() : undefined;
+    return courseId && this.isInventory()
+      ? { courseId, resources: ['ITEMS'], page: 0, size: ITEM_LEDGER_ROWS }
+      : undefined;
   });
+
+  /** Every row read for the view open, whichever read brought it. */
+  private readonly readRows = computed(() =>
+    splitLedgers(
+      [
+        this.pageResource,
+        this.wholeResource,
+        this.recentResource,
+        this.auctionsResource,
+        this.itemMovements,
+      ].flatMap(resource => valueOr(resource, undefined)?.content ?? []),
+    ),
+  );
+
   /**
-   * The own chest orders of the course, from Mercado: Accounting pays a chest as a purchase, so
-   * only Mercado tells them apart. Without it the chests read as purchases.
+   * The own orders of the course, from Mercado: Accounting pays a chest and a pack of AI credits
+   * as a purchase, so only Mercado tells them apart. Without it they read as purchases.
    */
-  private readonly chestOrdersResource = this.movementItems.chestOrdersResource(() =>
+  private readonly marketOrdersResource = this.movementItems.marketOrdersResource(() =>
     this.hasDirectPurchases() ? this.activeCourseId() : undefined,
   );
 
-  /** Only a direct purchase can be a chest: without one, Mercado is not asked. */
-  private readonly hasDirectPurchases = computed(
-    () =>
-      (valueOr(this.coinsResource, undefined)?.content ?? []).some(
-        entry => entry.movementType === 'DIRECT_PURCHASE_DEBIT',
-      ) ||
-      (valueOr(this.itemMovements, undefined)?.content ?? []).some(
-        entry => entry.movementType === 'ACQUIRED',
-      ),
+  /**
+   * Only a direct purchase can be a chest: without one, Mercado is not asked. Once seen it stays
+   * true for the course, or every page without a purchase would read all the orders again.
+   */
+  private readonly hasDirectPurchases = linkedSignal<
+    { courseId: string | undefined; seen: boolean },
+    boolean
+  >({
+    source: () => {
+      const { coins, items } = this.readRows();
+      return {
+        courseId: this.activeCourseId(),
+        seen:
+          coins.some(entry => entry.movementType === 'DIRECT_PURCHASE_DEBIT') ||
+          items.some(entry => entry.movementType === 'ACQUIRED'),
+      };
+    },
+    computation: ({ courseId, seen }, previous) =>
+      seen || (previous?.source.courseId === courseId && !!previous?.value),
+  });
+  private readonly marketOrders = computed(
+    (): MarketOrderIndex => valueOr(this.marketOrdersResource, undefined) ?? EMPTY_ORDER_INDEX,
   );
-  private readonly chestOrders = computed(
-    (): ReadonlySet<string> => valueOr(this.chestOrdersResource, undefined) ?? new Set(),
-  );
+  private readonly chestOrders = computed(() => this.marketOrders().chests);
+  private readonly aiCreditOrders = computed(() => this.marketOrders().aiCredits);
 
-  /** Each item names where it came from: a purchase, an auction, a goal or a chest. */
-  protected readonly itemLedger = computed(() =>
-    withItemOrigins(
-      toItemLedgerEntries(valueOr(this.itemMovements, undefined)?.content ?? []),
-      orderOrigins(valueOr(this.coinsResource, undefined)?.content ?? [], this.chestOrders()),
-    ),
+  /**
+   * The student's AI credits, from LLM, read only for the wallet: they are LLM's, not Accounting's,
+   * like the XP is Roadmap's. Only the V1 summary, the same read as "Mis créditos de IA", so both
+   * figures match (tpi-llm#531). The read is quiet and a failure only leaves the credits out.
+   */
+  private readonly aiCreditsSummary = inject(CourseAiCreditsService).myCreditsResource(() =>
+    this.isWallet() ? this.activeCourseId() : undefined,
   );
+  /** Credits the student can use now, formatted, or null when LLM gives no figure to trust. */
+  protected readonly aiCredits = computed(() => {
+    const available = aiCreditsAvailable(valueOr(this.aiCreditsSummary, undefined));
+    return available === null ? null : formatCreditDecimal(available, this.i18n.locale());
+  });
+  /** "Mis créditos de IA" of the course on screen, where LLM explains the figure. */
+  protected readonly aiCreditsLink = computed(() => {
+    const courseId = this.activeCourseId();
+    return courseId ? ['/courses', courseId, 'my-ai-credits'] : null;
+  });
 
   /**
    * The own XP movements, from Roadmap. Its history takes no period, so the whole page is read
@@ -626,23 +846,22 @@ export class AccountingPageComponent {
     });
   });
 
+  /** There is XP to place among the pages of Accounting. */
+  private readonly hasXp = computed(() => this.xpMovements().length > 0);
+
   /**
-   * Whether the titles of the challenges are needed. It is decided once both ledgers and the XP
+   * Whether the titles of the challenges are needed. It is decided once the movements and the XP
    * history answered, and it stays true once it was: they clear while they read again (another
-   * course or period), and a flip to false would restart the read of the attempts and cancel the
-   * one in flight. The attempts are the student's own, not of a course, so one read per visit to
+   * page, course or period), and a flip to false would restart the read of the attempts and
+   * cancel the one in flight. The attempts are the student's own, not of a course, so one read per visit to
    * the page serves every course and period.
    */
   private readonly needsChallengeTitles = linkedSignal<boolean, boolean>({
     source: () =>
-      !this.coinsResource.isLoading() &&
-      !this.livesResource.isLoading() &&
+      !this.listReading() &&
+      !this.movementsLoading() &&
       !this.xpResource.isLoading() &&
-      hasChallengeMovements(
-        valueOr(this.coinsResource, undefined)?.content ?? [],
-        valueOr(this.livesResource, undefined)?.content ?? [],
-        this.xpMovements(),
-      ),
+      hasChallengeMovements(this.readRows().coins, this.readRows().lives, this.xpMovements()),
     computation: (needed, previous) => needed || (previous?.value ?? false),
   });
 
@@ -658,73 +877,169 @@ export class AccountingPageComponent {
     toChallengeTitles(this.attemptsResource.value()?.content ?? []),
   );
 
-  protected readonly movements = computed(() =>
-    toWalletMovements(
-      valueOr(this.coinsResource, undefined)?.content ?? [],
-      valueOr(this.livesResource, undefined)?.content ?? [],
-      (key, params) => this.label(key, params),
-      this.challengeTitles(),
-      this.xpMovements(),
-    ),
-  );
-  /**
-   * Movements of the full list: every one with the items, or only the auctions won. One row per
-   * transaction: a purchase is the coins it cost and the item or life it gave, together.
-   */
-  protected readonly listedMovements = computed(() =>
-    joinWalletTransactions(
+  /** Rows of some transactions and their XP, one per transaction. */
+  private walletRows(
+    read: readonly BackendOwnMovement[],
+    xp: readonly BackendXpMovement[],
+    withItems = true,
+  ): WalletMovement[] {
+    const translate = (key: string, params?: Record<string, string>): string =>
+      this.label(key, params);
+    const { coins, lives, items } = splitLedgers(read);
+    const ledger = withItemOrigins(
+      toItemLedgerEntries(withItems ? items : []),
+      orderOrigins(coins, this.chestOrders()),
+    );
+    return joinWalletTransactions(
       mergeMovements(
-        scopeMovements(this.movements(), this.scope()),
-        itemsToWalletMovements(this.itemLedger(), (key, params) => this.label(key, params)),
+        toWalletMovements(coins, lives, translate, this.challengeTitles(), xp),
+        itemsToWalletMovements(ledger, translate),
       ),
-      (key, params) => this.label(key, params),
+      translate,
       this.chestOrders(),
-    ),
-  );
-  /** Latest movements of the wallet, newest first; a life purchase is one of them, not two. */
-  protected readonly recentMovements = computed(() =>
-    joinWalletTransactions(
-      this.movements(),
-      (key, params) => this.label(key, params),
-      this.chestOrders(),
-    ).slice(0, RECENT_COUNT),
-  );
-  /** Latest auctions won, newest first. */
-  protected readonly recentAuctions = computed(() =>
-    scopeMovements(this.movements(), 'auctions').slice(0, RECENT_COUNT),
-  );
+      this.aiCreditOrders(),
+    );
+  }
+
   /**
-   * The count received when a ledger or the XP history was cut, so the list states how many were
-   * shown. The XP page says its total in the envelope instead of a `totalElements`.
+   * Latest item transactions shown under the backpack, as the full list filtered by items shows
+   * them: each comes whole from Accounting, with its XP. The drawer has no period, so the XP is
+   * looked up in all that Roadmap served.
    */
-  protected readonly truncatedAt = computed(() => {
-    const coins = valueOr(this.coinsResource, undefined);
-    const lives = valueOr(this.livesResource, undefined);
-    const xp = valueOr(this.xpResource, undefined);
-    const items = valueOr(this.itemMovements, undefined);
-    const xpCut = xp && xp.pagination.totalItems > xp.data.length ? xp.data.length : 0;
-    const cuts = [
-      isCut(coins) ? coins!.content.length : 0,
-      isCut(lives) ? lives!.content.length : 0,
-      isCut(items) ? items!.content.length : 0,
-      xpCut,
-    ].filter(len => len > 0);
-    return cuts.length > 0 ? Math.max(...cuts) : null;
+  protected readonly inventoryItemMovements = computed(() => {
+    const read = valueOr(this.itemMovements, undefined)?.content ?? [];
+    const history = valueOr(this.xpResource, undefined)?.data ?? [];
+    return filterMovements(this.walletRows(read, xpForPage(read, history, null)), 'items', '');
   });
-  /** The XP is not waited for: it loads beside the ledgers and the list grows when it lands. */
-  protected readonly movementsLoading = computed(
-    () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
+
+  /** Latest movements of the wallet, newest first; a life purchase is one of them, not two. */
+  protected readonly recentMovements = computed(() => {
+    const read = valueOr(this.recentResource, undefined);
+    if (!read) return [];
+    const xp = xpForPage(read.content, this.xpMovements(), {
+      from: read.totalPages > 1 ? oldestStart(read.content) : undefined,
+    });
+    // The items have their own card and the full list.
+    return (
+      this.walletRows(read.content, xp, false)
+        // A transaction that changed nothing (a grade correction worth 0) is noise here; the full list keeps it.
+        .filter(movement => !isUnchanged(movement))
+        .slice(0, RECENT_COUNT)
+    );
+  });
+  /** Latest auctions paid, newest first. */
+  protected readonly recentAuctions = computed(() => {
+    const { coins } = splitLedgers(valueOr(this.auctionsResource, undefined)?.content ?? []);
+    const movements = toWalletMovements(coins, [], (key, params) => this.label(key, params));
+    return scopeMovements(movements, 'auctions').slice(0, RECENT_COUNT);
+  });
+
+  /** The stretch of time whose XP alone the page open lists; null when it lists none. */
+  private readonly xpStretch = computed((): XpStretch | null => {
+    if (!this.listsXpAlone()) return null;
+    if (this.readsWhole()) return {};
+    const read = valueOr(this.pageResource, undefined);
+    if (!read) return null;
+    const from = read.page + 1 < read.totalPages ? oldestStart(read.content) : undefined;
+    if (read.page === 0) return { from };
+    const before = valueOr(this.beforeResource, undefined)?.content;
+    const to = before ? oldestStart(before) : undefined;
+    // Without the end of the stretch the XP of the newer pages would show here again.
+    return to === undefined ? null : { from, to, before };
+  });
+
+  /** The full list of the read on screen: a page of the server, or the period read whole. */
+  private readonly list = computed((): ListView => {
+    const whole = this.readsWhole();
+    const read = valueOr(whole ? this.wholeResource : this.pageResource, undefined);
+    if (!read) return NO_LIST;
+    // The auctions are coins alone: no XP is part of one.
+    const xp =
+      this.scope() === 'auctions'
+        ? []
+        : xpForPage(read.content, this.xpMovements(), this.xpStretch());
+    return {
+      rows: this.walletRows(read.content, xp),
+      total: whole ? null : read.totalElements,
+      ready: true,
+    };
+  });
+
+  /** A read of the full list is on its way. */
+  private readonly listReading = computed(
+    () =>
+      this.pageResource.isLoading() ||
+      this.wholeResource.isLoading() ||
+      this.beforeResource.isLoading(),
   );
-  /** Waits for the items too, so the full list does not move when they arrive. */
-  protected readonly listLoading = computed(
-    () => this.movementsLoading() || this.itemMovements.isLoading(),
-  );
+  /** Which list the full list is (course and scope): another one starts on its first page. */
+  protected readonly listId = computed(() => `${this.activeCourseId() ?? ''}:${this.scope()}`);
   /**
-   * Only the two ledgers can break the list. A failed XP read is not an error of this screen:
-   * Roadmap owns the XP and the wallet keeps working without it.
+   * What the full list shows: while another page or filter is read it keeps what it has, so the
+   * pager keeps the focus and no row mixes two reads. Another list starts over.
    */
+  protected readonly listView = linkedSignal<
+    { next: ListView; loading: boolean; id: string },
+    ListView
+  >({
+    source: () => ({ next: this.list(), loading: this.listReading(), id: this.listId() }),
+    computation: ({ next, loading, id }, previous) => {
+      if (!loading) return next;
+      return previous?.source.id === id ? previous.value : NO_LIST;
+    },
+  });
+  /** The XP is not waited for: it loads beside the list, which grows when it lands. */
+  protected readonly listLoading = computed(() => this.listReading() && !this.listView().ready);
+  protected readonly listRefreshing = computed(() => this.listReading() && this.listView().ready);
+  /** The page for the pager, which follows the one asked for at once; null for a list read whole. */
+  protected readonly serverPage = computed(() => {
+    const { total } = this.listView();
+    return total === null ? null : { index: this.page(), total };
+  });
+  /** Only Accounting can break the list: Roadmap owns the XP and the list works without it. */
+  protected readonly listError = computed(
+    () => !!this.pageResource.error() || !!this.wholeResource.error(),
+  );
+
+  /**
+   * The transaction before the page could not be read: the page stands, but the XP that moved
+   * nothing in Accounting cannot be placed on it, so a notice says it apart from `listError`.
+   */
+  protected readonly xpPlacementError = computed(() => !!this.beforeResource.error());
+
+  /** The totals are of every movement of the period, so the list of auctions has none. */
+  protected readonly showsTotals = computed(() => this.scope() === 'all');
+  protected readonly totals = computed(() => valueOr(this.summaryResource, undefined) ?? null);
+  protected readonly totalsError = computed(() => !!this.summaryResource.error());
+  protected readonly xpNet = computed(() => netXp(this.xpMovements()));
+
+  /** Transactions read when a list read whole was cut at the cap. */
+  protected readonly truncatedAt = computed(() => {
+    const read = valueOr(this.wholeResource, undefined);
+    return read && read.totalPages > MAX_PAGES_PER_READ
+      ? MAX_PAGES_PER_READ * MOVEMENTS_PAGE_SIZE
+      : null;
+  });
+  /** XP rows read when Roadmap has more inside the period than the page it serves. */
+  protected readonly xpTruncatedAt = computed(() => {
+    const xp = valueOr(this.xpResource, undefined);
+    const window = this.movementsWindow();
+    if (!xp || !window || !this.showsTotals() || xp.pagination.totalItems <= xp.data.length) {
+      return null;
+    }
+    // Newest first: older than the period at the end, so the period is complete.
+    const oldest = xp.data.at(-1);
+    return oldest && Date.parse(oldest.recordedAt) < Date.parse(window.from)
+      ? null
+      : xp.data.length;
+  });
+
+  /** The two cards of the wallet wait for each other. */
+  protected readonly movementsLoading = computed(
+    () => this.recentResource.isLoading() || this.auctionsResource.isLoading(),
+  );
   protected readonly movementsError = computed(
-    () => !!this.coinsResource.error() || !!this.livesResource.error(),
+    () => !!this.recentResource.error() || !!this.auctionsResource.error(),
   );
 
   /**
@@ -820,20 +1135,6 @@ export class AccountingPageComponent {
     }
   }
 
-  protected onCourseChange(courseId: string): void {
-    if (courseId === this.activeCourseId()) {
-      return;
-    }
-    // The picked course is the one opened last: Billetera, Tienda and the rest open it next time.
-    recordCourseAccess(courseId);
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      // Another course is no longer the one of the challenge the student came from.
-      queryParams: { course: courseId, returnTo: null, row: null },
-      queryParamsHandling: 'merge',
-    });
-  }
-
   protected reloadCourse(): void {
     this.accounting.reload();
   }
@@ -879,8 +1180,25 @@ export class AccountingPageComponent {
     });
   }
 
+  /** Reads again the two cards of the wallet. */
   protected reloadMovements(): void {
-    this.coinsResource.reload();
-    this.livesResource.reload();
+    this.recentResource.reload();
+    this.auctionsResource.reload();
+  }
+
+  /** Reads again the full list. */
+  protected reloadList(): void {
+    this.pageResource.reload();
+    this.wholeResource.reload();
+    this.beforeResource.reload();
+  }
+
+  /** Reads again only the transaction before the page: the rows shown are good. */
+  protected reloadXpPlacement(): void {
+    this.beforeResource.reload();
+  }
+
+  protected reloadTotals(): void {
+    this.summaryResource.reload();
   }
 }

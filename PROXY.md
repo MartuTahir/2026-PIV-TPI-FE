@@ -1,6 +1,6 @@
 # Guía de Uso: Proxy de Desarrollo (`proxy.conf.json`)
 
-En este proyecto **no existe una capa intermedia de BFF**. Para el desarrollo local, el Angular Dev Server utiliza `proxy.conf.json` para redirigir las peticiones HTTP que hace el navegador hacia los microservicios correspondientes.
+En este proyecto **no existe una capa intermedia de BFF**. Para el desarrollo local, el Angular Dev Server utiliza `proxy.conf.json` (cargado por `proxy.conf.cjs`) para redirigir las peticiones HTTP que hace el navegador hacia los microservicios correspondientes.
 
 ---
 
@@ -22,6 +22,8 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 4. Guardá el archivo y reiniciá `npm run dev` (los cambios en `proxy.conf.json` requieren reiniciar el servidor de Angular).
 
 > 💡 **Tip para probar solo**: Si estás en el equipo de **Banco (Tema 08)**, solo levantás tu backend de Banco en tu máquina. Las rutas `/api/v1/bank` y `/api/v1/ledger` irán a tu microservicio. El resto de las rutas del sistema no te molestarán.
+
+> 💡 **Identidad de la sesión**: `npm run dev` arranca con `proxy.conf.cjs`, que carga `proxy.conf.json` y solo le suma las rutas que tienen que llevar la identidad de quien inició sesión (leída de las cookies `fu_dev_uid` y `fu_dev_roles`): `/api/notifications` y `/api/llm/v1/help`. Así, el Centro de Ayuda muestra el manual del rol con el que entraste y no el docente fijo de `/api/llm`. Los cambios de puerto se siguen haciendo en `proxy.conf.json`.
 
 > 💡 **Tip para Mercado (Tema 09)**: `tpi-market` corre en el puerto `8084` bajo la ruta `/api/market` (sin versión `/v1`). En `proxy.conf.json` viene configurado con el rol `STUDENT` para validar el flujo completo de alumno (vitrina de ofertas, stock, compra y manejo de errores de reserva). Si necesitás gestionar el catálogo o plantillas como docente, cambiá `X-User-Roles` a `PROFESSOR` o `PROFESSOR,STUDENT`.
 
@@ -93,7 +95,7 @@ Entrá con `admin@utn.edu.ar` / `admin123` (código 2FA `000000`) y abrí `/admi
 
 ### Proveedores y modelos LLM (ADR-027)
 
-El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve también **Proveedores LLM** (`/admin/llm/providers`), **Modelos LLM** (`/admin/llm/models`) e **IA del curso** (`/courses/:cohortId/settings/ai`), desde `mock-server/llm-keys-api.mjs`, con los mismos datos de la maqueta (Groq, Anthropic, OpenAI y Local ONNX). Sirve también "Mis claves" (`/api/llm/me/**`) y "Usar en este curso" (`POST /api/llm/courses/:courseId/ai-setup`), como un único docente.
+El mismo `npm run mock:auth` + `npm run dev:ai-mock` sirve también **Proveedores** (`/admin/llm/providers`), **Funciones** (`/admin/llm/models`) e **IA del curso** (`/courses/:cohortId/settings/ai`), desde `mock-server/llm-keys-api.mjs`, con los mismos datos de la maqueta (Groq, Anthropic, OpenAI y Local ONNX). Sirve también "Mis claves" (`/api/llm/me/**`) y "Usar en este curso" (`POST /api/llm/courses/:courseId/ai-setup`), como un único docente.
 
 - Una clave que empieza con `bad` la rechaza el "proveedor" (422) y no se guarda nada.
 - Nombre o URL repetidos dan 409 `credential_duplicated`; más de 3 modelos por proveedor, 409 `model_limit`; quitar algo en uso, 409 `credential_in_use`.
@@ -146,6 +148,25 @@ npm run dev:grading-plan                       # front en :4201 con environment.
 
 Qué probar: agregar una dimensión, un criterio del catálogo o un criterio de IA; "Ajustar a 100 %"; elegir un nivel como punto de partida; guardar un plan con un criterio de IA (queda como candidato) y aprobar su prompt (se activa). El mock responde 409 si el candidato cambió, 400 `VALIDATION_ERROR` con el campo si un peso está fuera de rango y un 400 genérico si los pesos no suman 100.
 
+## ⚙️ Desafío práctico: pestaña "Ejecución y límites" (auto-grading) con mocks
+
+La pestaña **Ejecución y límites** (perfil, límites, pruebas, importar desde archivo) solo aparece si el profesor tiene el permiso `sandbox.grading-profile.read`, y el desafío tiene que traer un `tests/grading.yml`. El mock lo sirve desde `mock-server/auto-grading-authoring-api.mjs` (perfil, destino de ejecución y validación del `grading.yml`, en memoria).
+
+```bash
+PRACTICAL_AUTHORING_MOCK=1 npm run mock:calibration   # login de plataforma + permisos de profesor con sandbox en :8001
+npm run dev:sql                                       # front con proxy.conf.practical-mock.cjs (/api -> :8001)
+```
+
+1. Entrá a `http://localhost:4200` como `profesor@utn.edu.ar` / `profesor123` (código 2FA `000000`).
+2. Abrí `/challenges/practical/edit/demo-auto-grading?origin=course&courseCohortId=11111111-1111-4111-8111-111111111111` y elegí la pestaña **Ejecución y límites**.
+
+Qué hay que saber:
+
+- Usá `mock:calibration` (`--calibration`): con `mock:auth` a secas el login de plataforma responde 404, y con `CREATE_CHALLENGE_PREVIEW=1` el profesor no tiene `sandbox.grading-profile.read`, así que la pestaña no aparece.
+- `demo-auto-grading` es el desafío con `tests/grading.yml` y dos clases de test (`BasicGraphTest`, `CyclesTest`). En `demo-ready` la pestaña dice "Configuración no disponible" porque no tiene ese archivo.
+- La flecha azul junto a "Agregar prueba" abre "Una por cada clase del repo…" e "Importar desde archivo…" (`.json` o `.csv`, hasta 1 MB); el ⋮ de la tarjeta "Ejecución" solo abre "Ver YAML y cambios".
+- Guardar pide el mensaje del commit; el borrador de cambios sin guardar queda en el navegador (`localStorage`) hasta que se guarda.
+
 ## 💬 Comunidad (Tema 11): navegar bajo la pestaña del curso solo con mocks
 
 Para ver la comunidad sin users-service, community-service, docker ni gateway:
@@ -194,3 +215,59 @@ Reiniciá el dev server. Ojo: `/api/users` está declarada dos veces en `proxy.c
 **Perfil Backoffice** (`proxy.conf.backoffice-gateway.cjs`, `GATEWAY_URL=...`): manda `/api/users`, `/api/administration`, `/api/reports`, `/api/backoffice` y `/api/llm` (consumo de IA, Tema 07) al Gateway. Agregá el header en `toGateway()` (cambio local) y reiniciá. De esas, hoy solo `/api/backoffice` es una ruta con variantes: `/api/users` está excluida y `/api/administration` y `/api/reports` no son rutas del Gateway.
 
 **Cómo saber que funcionó:** la respuesta trae `X-Tpi-Served-By: <instancia>`, la tuya cuando el nombre coincide.
+
+## Gateway compartido: subir archivos desde el front local (#2739)
+
+Para probar el flujo que integra Roadmap con los contenidos de Courses contra el
+gateway compartido, usá el perfil versionado:
+
+```powershell
+$env:NODE_OPTIONS='--max-old-space-size=6144'
+$env:NG_BUILD_MAX_WORKERS='1'
+$env:NG_BUILD_PARALLEL_TS='0'
+$env:VITEST_MAX_WORKERS='1'
+npx ng serve --proxy-config proxy.conf.gateway.cjs
+```
+
+El destino predeterminado sale de `proxy.remote.json`. Podés seleccionar otro
+**origen HTTP(S)** con `GATEWAY_URL` antes de iniciar; no admite credenciales,
+subrutas, query ni fragmento. Reiniciá `ng serve` después de cambiar el perfil.
+La sesión se inicia normalmente contra ese gateway. No crea cuentas ni inyecta
+roles y no requiere levantar contenedores locales.
+
+Este perfil envía `/api` y `/_s3` al mismo gateway. En las respuestas JSON exitosas
+del `POST /api/course/course-cohorts/{id}/contents`, convierte exclusivamente
+`upload.upload_url` a relativa cuando su origen coincide exactamente con el del
+gateway y su ruta empieza por `/_s3/`. El navegador sube los bytes al mismo origen
+local y el proxy reenvía el PUT con el Host del gateway, sin cookies ni
+Authorization. La ruta escapada, el query de la firma, el Content-Type y los bytes
+no se modifican. El helper de subida y el bundle de producción no cambian.
+
+Las URLs de almacenamiento de otro origen quedan intactas: requieren CORS de ese
+almacenamiento. No se desactiva CORS, no se relaja TLS ni se debe usar un navegador
+con protecciones deshabilitadas. Las respuestas de error, las lecturas normales,
+la confirmación y el rollback de Courses conservan su flujo existente. El perfil
+no corrige permisos, firmas vencidas, errores del gateway ni acceso al bucket.
+No compartas URLs firmadas completas, cookies ni credenciales en capturas o logs.
+
+### Comprobación
+
+Las pruebas del proxy usan servidores descartables en loopback y el proxy real de
+Vite, sin autenticación real ni datos compartidos:
+
+```powershell
+node --test scripts/dev/gateway-upload-proxy.spec.mjs
+```
+
+Cubren el contrato `upload.upload_url`, coincidencia estricta del origen/prefijo,
+conservación exacta de la firma y de bytes UTF-8, PDF/Markdown/HTML, aislamiento de
+credenciales, respuestas comprimidas y errores. No prueban el despliegue real ni
+una firma emitida por S3.
+
+Para completar la aceptación, usá un curso de prueba autorizado: publicá Archivo,
+Texto/Markdown y página HTML. En Network, el PUT debe ir al origen local bajo
+`/_s3/`, conservar Content-Type y terminar en 2xx; luego debe completarse la
+confirmación del contenido sin DELETE de rollback. Comprobá que el material se
+puede abrir. No repitas subidas en cursos ajenos ni publiques trazas con firmas.
+Registrá la versión del frontend y del gateway: una prueba en la demo ya desplegada
+no demuestra este perfil local. Estos pasos quedan pendientes hasta ejecutarse.

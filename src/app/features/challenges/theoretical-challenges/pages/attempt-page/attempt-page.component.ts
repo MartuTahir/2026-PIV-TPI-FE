@@ -19,6 +19,7 @@ import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 import {
   Observable,
   Subject,
+  Subscription,
   catchError,
   defer,
   finalize,
@@ -44,8 +45,10 @@ import {
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericSubtitle,
   GenericTabs,
   type GenericTabItem,
+  GenericTitle,
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
@@ -62,6 +65,7 @@ import {
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { StudentTourState } from '../../../../student-tour/student-tour.state';
 import { AttemptReturnLink, attemptReturnLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import {
@@ -69,6 +73,8 @@ import {
   awaitsManualCorrection,
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
+  lifeOutcomePendingTitleKey,
+  lifeOutcomeRetryLabelKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { spentBreakdownItems } from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
@@ -101,12 +107,17 @@ import {
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
-import { StudentAttemptService } from '../../data-access/student-attempt.service';
+import {
+  ChallengeAttemptRef,
+  ChallengeProgress,
+  StudentAttemptService,
+} from '../../data-access/student-attempt.service';
 import {
   AttemptSettlementService,
   AttemptSettlementStep,
 } from '../../data-access/attempt-settlement.service';
 import { AttemptItemsView } from '../../data-access/attempt-summary';
+import { noGainOf } from '../../data-access/item-rows';
 import { itemArt } from '../../../../accounting/data-access/item-art';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
@@ -137,12 +148,16 @@ import {
 } from '../../ui/attempt-question-nav/attempt-question-nav.component';
 import { AttemptStepperComponent } from '../../ui/attempt-stepper/attempt-stepper.component';
 import { AttemptTimerComponent } from '../../ui/attempt-timer/attempt-timer.component';
+import {
+  AttemptDeadlineClosureComponent,
+  type DeadlineClosurePhase,
+} from '../../ui/attempt-deadline-closure/attempt-deadline-closure.component';
 import { AttemptItemRecapComponent } from '../../../ui/attempt-item-recap/attempt-item-recap.component';
-import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { PRACTICAL_REVIEW_HELP_TOPICS } from '../../../practical-review/help-topics';
 import {
   ITEM_RECAP_KINDS,
+  shownGradeOf,
   type AttemptItemRecapItem,
 } from '../../../data-access/node-feedback.service';
 
@@ -222,18 +237,59 @@ const storedMode = (attemptId: string): ChosenMode => {
   }
 };
 
+/** Motor's reason for a life the shield kept (`/attempts/{id}/life-outcome`). */
+const SHIELD_APPLIED_REASON = 'SHIELD_APPLIED';
+
+/**
+ * Lives shown on the reward: only `unknown` (UNVERIFIED) claims nothing about them. A life Motor
+ * confirms the shield kept is `shielded`: only that explicit reason credits the shield.
+ */
+const rewardLifeOutcome = (
+  outcome: 'no-loss' | 'loss' | 'unknown',
+  reason: string | null,
+): 'lost' | 'unchanged' | 'unknown' | 'shielded' =>
+  outcome === 'loss'
+    ? 'lost'
+    : outcome === 'unknown'
+      ? 'unknown'
+      : reason === SHIELD_APPLIED_REASON
+        ? 'shielded'
+        : 'unchanged';
+
+/** Storage key of an attempt whose items recap the student already saw (not sensitive data). */
+const recapSeenKey = (attemptId: string): string => `theory-item-recap-seen:${attemptId}`;
+
+/**
+ * Whether the student already saw the items recap of an attempt graded by hand; without storage
+ * it says yes, so the recap never comes back on every visit.
+ * @param attemptId the attempt
+ */
+const recapAlreadySeen = (attemptId: string): boolean => {
+  try {
+    return localStorage.getItem(recapSeenKey(attemptId)) !== null;
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * Remembers that the student saw the items recap of an attempt.
+ * @param attemptId the attempt
+ */
+const rememberRecapSeen = (attemptId: string): void => {
+  try {
+    localStorage.setItem(recapSeenKey(attemptId), '1');
+  } catch {
+    // Without storage the recap is simply not offered again (see recapAlreadySeen).
+  }
+};
+
 /**
  * Keeps the view the student picked in this attempt, so a reload stays on it. Without storage
  * the choice only lasts while the page is open.
  * @param attemptId the attempt
  * @param mode      the picked view, or null to forget it
  */
-/** Lives shown on the reward: only `unknown` (UNVERIFIED) claims nothing about them. */
-const rewardLifeOutcome = (
-  outcome: 'no-loss' | 'loss' | 'unknown',
-): 'lost' | 'unchanged' | 'unknown' =>
-  outcome === 'loss' ? 'lost' : outcome === 'unknown' ? 'unknown' : 'unchanged';
-
 const storeMode = (attemptId: string, mode: ChosenMode): void => {
   try {
     if (mode) {
@@ -264,11 +320,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     AttemptSummaryComponent,
     AttemptRewardComponent,
     AttemptItemRecapComponent,
-    PageComponent,
     HelpHintComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
     AttemptTimerComponent,
+    AttemptDeadlineClosureComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -278,6 +334,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     GenericIcon,
     GenericModal,
     GenericSegmented,
+    GenericSubtitle,
+    GenericTitle,
     GenericPageLoading,
     GenericTabs,
     GenericTooltip,
@@ -291,6 +349,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   ],
   host: {
     '[class.arcade]': 'shownArcade()',
+    '(document:keydown.enter)': 'onPracticeEnter($event)',
   },
   template: `
     <!-- Behind the view picker the page is only a picture of what the student will get: inert and
@@ -305,55 +364,47 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         <!-- The arcade has no title bar, but the page keeps its heading for the outline and for readers. -->
         <h1 class="visually-hidden">{{ title() }}</h1>
       }
-      <!-- The practice quiz says over the scene, in the arcade, that nothing it gives counts. -->
-      @if (shownArcade() && practice() && !submitted()) {
-        <div class="practice-float">
-          <ng-container [ngTemplateOutlet]="practiceNotice" />
-        </div>
-      }
-      <ng-template #practiceNotice>
-        <generic-callout tone="info" density="compact" class="practice-notice">
-          {{ 'theoretical.attempt.practice.banner' | t }}
-        </generic-callout>
-      </ng-template>
       <!-- The time and the save status: in the header, or over the scene in the arcade. -->
       <ng-template #status>
         @if (view() && !submitted()) {
           <div class="header-status">
-            <!-- The slots keep their place in the classic header whatever they hold. -->
-            <span class="slot-time">
-              <!-- The eye shows or hides the time; hidden, it keeps counting and still ends the attempt. -->
-              <button
-                genericButton
-                variant="quiet"
-                size="sm"
-                type="button"
-                class="eye-toggle"
-                [class.is-off]="!timerShown()"
-                [attr.aria-pressed]="timerShown()"
-                [title]="'theoretical.attempt.timer.toggle' | t"
-                [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
-                (click)="timerShown.set(!timerShown())"
-              >
-                <span class="eye-icon"><generic-icon name="eye" [size]="18" /></span>
-                <!-- Over the scene the eye needs no words: it sits next to the clock. -->
-                @if (!shownArcade()) {
-                  {{ 'theoretical.attempt.timer.show' | t }}
-                }
-              </button>
-              <!-- Counts against the backend's deadline: a reload does not start it over. In the
+            <!-- The practice quiz has no time to show: it has no limit and nothing counts. -->
+            @if (!practice()) {
+              <!-- The slots keep their place in the classic header whatever they hold. -->
+              <span class="slot-time">
+                <!-- The eye shows or hides the time; hidden, it keeps counting and still ends the attempt. -->
+                <button
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  type="button"
+                  class="eye-toggle"
+                  [class.is-off]="!timerShown()"
+                  [attr.aria-pressed]="timerShown()"
+                  [title]="'theoretical.attempt.timer.toggle' | t"
+                  [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
+                  (click)="timerShown.set(!timerShown())"
+                >
+                  <span class="eye-icon"><generic-icon name="eye" [size]="18" /></span>
+                  <!-- Over the scene the eye needs no words: it sits next to the clock. -->
+                  @if (!shownArcade()) {
+                    {{ 'theoretical.attempt.timer.show' | t }}
+                  }
+                </button>
+                <!-- Counts against the backend's deadline: a reload does not start it over. In the
                    classic header and over the scene it only fades, so it keeps its place; over the scene it
                    wears the colors of the world. -->
-              <app-attempt-timer
-                [class.timer-off]="!timerShown()"
-                [themed]="shownArcade()"
-                [closesAt]="view()?.closesAt ?? null"
-                [serverTime]="view()?.serverTime ?? null"
-                [receivedAt]="viewReceivedAt()"
-                [stopped]="submitting()"
-                (expired)="timeUp()"
-              />
-            </span>
+                <app-attempt-timer
+                  [class.timer-off]="!timerShown()"
+                  [themed]="shownArcade()"
+                  [closesAt]="view()?.closesAt ?? null"
+                  [serverTime]="view()?.serverTime ?? null"
+                  [receivedAt]="viewReceivedAt()"
+                  [stopped]="submitting()"
+                  (expired)="timeUp()"
+                />
+              </span>
+            }
             <!-- The arcade shows no save status: the answers are kept as they are given. -->
             @if (!shownArcade()) {
               <span class="slot-save">
@@ -417,7 +468,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       <ng-template #attemptOutcome>
         @if (result(); as attempt) {
           @if (attempt.status !== 'GRADED' && confirmedReward(); as step) {
-            <app-attempt-reward [step]="step" [standalone]="true" />
+            <app-attempt-reward
+              [step]="step"
+              [items]="attemptItems()"
+              [itemsLoading]="itemsLoading()"
+              [standalone]="true"
+            />
           }
           @if (practice() && attempt.submitted) {
             <generic-callout tone="info" class="practice-result-note">
@@ -449,7 +505,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [result]="attempt"
                 [reward]="confirmedReward()"
                 [items]="attemptItems()"
-                [animationActive]="outcomeTab() === 'reward'"
+                [itemsLoading]="itemsLoading()"
+                [questionCount]="view()?.questions?.length ?? 0"
+                [answersVisible]="submittedAnswersVisible() !== false"
+                [knownAttemptNumber]="listedAttemptNumber()"
+                [progress]="challengeProgress()"
                 (viewAnswers)="selectOutcomeTab('review')"
               >
                 @if (local()) {
@@ -476,7 +536,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [result]="attempt"
               [reward]="confirmedReward()"
               [items]="attemptItems()"
+              [itemsLoading]="itemsLoading()"
               [canViewAnswers]="!practice()"
+              [questionCount]="view()?.questions?.length ?? 0"
+              [knownAttemptNumber]="listedAttemptNumber()"
+              [progress]="challengeProgress()"
               (viewAnswers)="openReview()"
             >
               @if (local()) {
@@ -493,7 +557,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
            the screen reader announces. Once the delivery is in, the wait for the items can be
            skipped: the result shows without their recap. In the arcade it sits over the scene. -->
       <ng-template #lifeOutcomeWait>
-        <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
+        <generic-callout tone="info" [title]="lifePendingTitleKey() | t">
           {{
             (lifeGateLoading()
               ? 'practicalReview.states.lifePending.body'
@@ -504,7 +568,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           }}
           @if (!lifeGateLoading() && canRetryLife()) {
             <generic-button action variant="secondary" (click)="retryLifeOutcome()">
-              {{ 'common.actions.retry' | t }}
+              {{ lifeRetryLabelKey() | t }}
             </generic-button>
           }
         </generic-callout>
@@ -528,327 +592,413 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         </div>
       </ng-template>
 
-      @if (!shownArcade()) {
-        @if (attemptClosed() && !preparing()) {
-          <app-page
-            [title]="'practicalReview.title' | t"
-            [subtitle]="title()"
-            [backLink]="attemptsLink()"
-            [backQueryParams]="attemptsQuery()"
-            [backLabel]="attemptsBackKey() | t"
-          >
-            <app-help-hint titleAside placement="bottom" alignment="start" [topic]="reviewHelp" />
-          </app-page>
-        } @else {
-          <!-- No panel: one row under the navbar with the way back on the left, the challenge's title in
-             the middle and the time, the save status and the view on the right. -->
-          <header class="attempt-header">
-            <div class="header-back">
-              @if (attemptClosed() && courseLink() && !preparing()) {
-                <!-- A finished attempt goes back to its course, not to the unit it was opened from. -->
-                <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
-                  {{ 'theoretical.attempt.header.backToCourse' | t }}
-                </a>
-              } @else if (returnLink && !preparing()) {
-                <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
-                  {{ backLabelKey | t }}
-                </generic-button>
-              } @else if (attemptClosed() && !preparing()) {
-                <!-- A closed attempt (its items, its summary): the way out is the list of attempts, as in
-                   "Mis respuestas". -->
-                <a
-                  genericButton
-                  variant="ghost"
-                  size="sm"
-                  [routerLink]="attemptsLink()"
-                  [queryParams]="attemptsQuery()"
-                >
-                  {{ attemptsBackKey() | t }}
-                </a>
-              }
-            </div>
-            <div class="titles">
-              <h1 class="challenge-title" [attr.title]="title()">{{ title() }}</h1>
-              @if (practice()) {
-                <ng-container [ngTemplateOutlet]="practiceNotice" />
-              }
-            </div>
-            <div class="header-side">
-              @if (!preparing()) {
-                <ng-container [ngTemplateOutlet]="status" />
-                <ng-container [ngTemplateOutlet]="modeControl" />
-              }
-            </div>
-            <!-- With which equipped items the student entered, and once submitted which were spent:
-               a row of its own under the header, its detail floating under it. -->
-            @if (!preparing()) {
-              <app-attempt-items
-                class="entry-items"
-                [courseId]="entryCourseId()"
-                [challengeId]="view()?.challengeId ?? null"
-                [attemptId]="attemptId()"
-                [settled]="submitted()"
+      @if (deadlineClosure(); as phase) {
+        <!-- HU102: the time is up and the engine closes the attempt. One screen outside the game and the
+             questions, the same in both views: what happens, the way out, and what the result brings (the
+             reward, the notice of no answers, the summary when the student asks for it). -->
+        <app-attempt-deadline-closure
+          [phase]="phase"
+          [courseLink]="courseLink()"
+          [attemptsLink]="attemptsLink()"
+          [attemptsQuery]="attemptsQuery()"
+          [canViewResult]="phase === 'graded' && !deadlineSummaryOpen()"
+          (retry)="retryEngineWait()"
+          (viewResult)="deadlineSummaryOpen.set(true)"
+        >
+          @if (result(); as attempt) {
+            @if (attempt.submitted && attempt.status !== 'GRADED' && confirmedReward(); as step) {
+              <app-attempt-reward
+                [step]="step"
+                [items]="attemptItems()"
+                [itemsLoading]="itemsLoading()"
+                [standalone]="true"
               />
             }
-          </header>
-        }
-      }
-
-      @if (loading()) {
-        <generic-page-loading
-          [title]="'theoretical.attempt.loading' | t"
-          [level]="2"
-          [loading]="true"
-        />
-      } @else if (loadError(); as message) {
-        <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
-          <p>{{ message }}</p>
-          <!-- An attempt the Motor says does not exist (a deleted or annulled one) cannot be
-               retried: the way out is the view that opened it, not another wait. -->
-          @if (returnLink) {
-            <generic-button variant="secondary" (click)="backToRoadmap()">
-              {{ backLabelKey | t }}
-            </generic-button>
+            @if (attempt.status === 'NO_ANSWERS') {
+              <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
+            }
+            @if (deadlineSummaryOpen()) {
+              @if (feedbackConfirmed()) {
+                <ng-container [ngTemplateOutlet]="attemptOutcome" />
+              } @else {
+                <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+              }
+            }
           }
-        </generic-callout>
+        </app-attempt-deadline-closure>
       } @else {
-        <!-- HU102: the wait for the engine's closure, in both modes and whatever the result says,
-             so a failed request at the deadline never leaves the student without a way out. -->
-        @if (engineNotice(); as attempt) {
-          @if (!feedbackConfirmed()) {
-            <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
-          } @else if (showItemRecap()) {
-            <ng-container [ngTemplateOutlet]="itemsStage" />
+        @if (!shownArcade()) {
+          @if (attemptClosed() && !preparing()) {
+            <!-- The same header as the practical review: the way back as an arrow, the title with
+               its help and the challenge beside it, and the attempt's place among the others. -->
+            <header class="head">
+              <div class="head-bar">
+                <a
+                  class="back-button"
+                  genericButton
+                  variant="quiet"
+                  iconOnly
+                  [routerLink]="returnLink?.target ?? attemptsLink()"
+                  [queryParams]="returnLink ? null : attemptsQuery()"
+                  [attr.aria-label]="(returnLink ? backLabelKey : attemptsBackKey()) | t"
+                  data-testid="review-back"
+                >
+                  <generic-icon name="arrow-left" [size]="20" label="" />
+                </a>
+                <div class="head-id">
+                  <div class="title-row">
+                    <generic-title [level]="1" tabindex="-1">
+                      {{ 'practicalReview.title' | t }}
+                    </generic-title>
+                    <app-help-hint placement="bottom" alignment="start" [topic]="reviewHelp" />
+                  </div>
+                  <div class="head-subtitle">
+                    <generic-subtitle>{{ title() }}</generic-subtitle>
+                  </div>
+                </div>
+                @if (attemptNavigation(); as navigation) {
+                  <div class="head-meta">
+                    <div class="attempt-navigation" data-testid="attempt-navigation">
+                      @if (navigation.linked) {
+                        <a
+                          genericButton
+                          variant="quiet"
+                          size="sm"
+                          iconOnly
+                          role="link"
+                          tabindex="0"
+                          [routerLink]="navigation.previous"
+                          queryParamsHandling="preserve"
+                          [attr.aria-disabled]="navigation.previous ? null : 'true'"
+                          [attr.aria-label]="'practicalReview.previousAttempt' | t"
+                        >
+                          <generic-icon
+                            class="attempt-previous-icon"
+                            name="chevron"
+                            [size]="16"
+                            label=""
+                          />
+                        </a>
+                      }
+                      <span class="attempt-pill">
+                        {{ 'practicalReview.header.attempt' | t: { number: navigation.number } }}
+                      </span>
+                      @if (navigation.linked) {
+                        <a
+                          genericButton
+                          variant="quiet"
+                          size="sm"
+                          iconOnly
+                          role="link"
+                          tabindex="0"
+                          [routerLink]="navigation.next"
+                          queryParamsHandling="preserve"
+                          [attr.aria-disabled]="navigation.next ? null : 'true'"
+                          [attr.aria-label]="'practicalReview.nextAttempt' | t"
+                        >
+                          <generic-icon name="chevron" [size]="16" label="" />
+                        </a>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            </header>
           } @else {
-            <app-attempt-result [result]="attempt" [onTimeLimit]="view()?.onTimeLimit ?? null" />
-          }
-        }
-        @if (engineWaitTimedOut() && waitingForEngine()) {
-          <generic-callout tone="info" [title]="'theoretical.attempt.engineWait.timeoutTitle' | t">
-            <p>{{ 'theoretical.attempt.engineWait.timeoutText' | t }}</p>
-            <generic-button variant="secondary" (click)="retryEngineWait()">
-              {{ 'theoretical.attempt.engineWait.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-        <!-- The arcade has no detail under the scene: a grade whose lives could not be confirmed
-             says so here, with the retry, instead of leaving the player still at the end. -->
-        @if (arcadeLifeWait()) {
-          <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
-        }
-        @if (shownArcade()) {
-          <!-- HU74: the walkway's door asks to confirm itself, so "Entregar" submits right away.
-               Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
-          <!-- The scene waits for roadmap's world and pet, so the student never sees the meadow and
-               the drone first and the real ones swap in under their feet. -->
-          @if (!sceneReady()) {
-            <generic-page-loading
-              [title]="'theoretical.attempt.loading' | t"
-              [level]="2"
-              [loading]="true"
-            />
-          }
-          @for (run of sceneReady() ? [run()] : []; track run) {
-            <!-- HU74: levelKind (TOWER) has no layout yet: pass [levelLayout] here when the tower exists. -->
-            <app-arcade-walkway
-              [questions]="view()?.questions ?? []"
-              [world]="worlds.world()"
-              [answers]="answers()"
-              [pet]="pets.pet()"
-              [interactive]="!needsModeChoice()"
-              [autopilot]="true"
-              [disabled]="!canAnswer() || needsModeChoice()"
-              [submitted]="submitted()"
-              [outcomes]="walkwayOutcomes()"
-              [keys]="feedbackConfirmed() ? answerKeys() : null"
-              [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
-              [hasCourse]="courseLink() !== null"
-              [gradeLabel]="gradeLabel()"
-              [correctionVisible]="correctionVisible() === true"
-              [reward]="confirmedReward()"
-              [items]="attemptItems()"
-              [navigation]="view()?.navigation ?? 'FREE'"
-              [lockedQuestions]="lockedQuestions()"
-              [startIndex]="currentIndex()"
-              (current)="arcadeIndex.set($event)"
-              (answer)="answer($event.itemVersionId, $event.response)"
-              (committed)="fixAt($event)"
-              [delivery]="delivery()"
-              (exit)="submit()"
-              (seeResult)="showResultNow()"
-              (leave)="leaveDelivered()"
-            >
-              <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
-              <!-- Over the bare scene, with no plate: the way back and the clock (with its eye) on
-                   the left, the view on the right. -->
-              <div sceneCorner class="scene-controls">
-                @if (returnLink) {
-                  <generic-button
-                    class="scene-back"
-                    variant="ghost"
-                    size="sm"
-                    (click)="backToRoadmap()"
-                  >
+            <!-- No panel: one row under the navbar with the way back on the left, the challenge's title in
+             the middle and the time, the save status and the view on the right. -->
+            <header class="attempt-header" [class.practice]="practice()">
+              <div class="header-back">
+                @if (attemptClosed() && courseLink() && !preparing()) {
+                  <!-- A finished attempt goes back to its course, not to the unit it was opened from. -->
+                  <a genericButton variant="ghost" size="sm" [routerLink]="courseLink()">
+                    {{ 'theoretical.attempt.header.backToCourse' | t }}
+                  </a>
+                } @else if (returnLink && !preparing()) {
+                  <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
                     {{ backLabelKey | t }}
                   </generic-button>
+                } @else if (attemptClosed() && !preparing()) {
+                  <!-- A closed attempt (its items, its summary): the way out is the list of attempts, as in
+                   "Mis respuestas". -->
+                  <a
+                    genericButton
+                    variant="ghost"
+                    size="sm"
+                    [routerLink]="attemptsLink()"
+                    [queryParams]="attemptsQuery()"
+                  >
+                    {{ attemptsBackKey() | t }}
+                  </a>
                 }
-                <ng-container [ngTemplateOutlet]="status" />
-                <!-- Over the scene too the entry items are a button: the detail floats under it. -->
+              </div>
+              <div class="titles">
+                <h1 class="challenge-title" [attr.title]="title()">{{ title() }}</h1>
+              </div>
+              <div class="header-side">
+                @if (!preparing()) {
+                  <ng-container [ngTemplateOutlet]="status" />
+                  <ng-container [ngTemplateOutlet]="modeControl" />
+                }
+              </div>
+              <!-- With which equipped items the student entered, and once submitted which were spent:
+               a row of its own under the header, its detail floating under it. -->
+              @if (!preparing()) {
                 <app-attempt-items
+                  class="entry-items"
                   [courseId]="entryCourseId()"
                   [challengeId]="view()?.challengeId ?? null"
                   [attemptId]="attemptId()"
                   [settled]="submitted()"
                 />
-              </div>
-              <div sceneCornerEnd class="scene-controls">
-                <ng-container [ngTemplateOutlet]="modeControl" />
-              </div>
-            </app-arcade-walkway>
-          }
-          <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
-          @if (arcadeDetail(); as attempt) {
-            <div
-              #detail
-              class="attempt-detail"
-              [class.item-recap-open]="showItemRecap()"
-              tabindex="-1"
-            >
-              @if (!feedbackConfirmed()) {
-                <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
-              } @else if (showItemRecap()) {
-                <ng-container [ngTemplateOutlet]="itemsStage" />
-              } @else {
-                <ng-container [ngTemplateOutlet]="attemptOutcome" />
               }
-            </div>
+            </header>
           }
+        }
+
+        @if (loading()) {
+          <generic-page-loading
+            [title]="'theoretical.attempt.loading' | t"
+            [level]="2"
+            [loading]="true"
+          />
+        } @else if (loadError(); as message) {
+          <generic-callout tone="danger" [title]="'theoretical.attempt.loadErrorTitle' | t">
+            <p>{{ message }}</p>
+            <!-- An attempt the Motor says does not exist (a deleted or annulled one) cannot be
+               retried: the way out is the view that opened it, not another wait. -->
+            @if (returnLink) {
+              <generic-button variant="secondary" (click)="backToRoadmap()">
+                {{ backLabelKey | t }}
+              </generic-button>
+            }
+          </generic-callout>
         } @else {
-          @if (delivery() === 'idle') {
-            @if (result(); as attempt) {
-              @if (attempt.status !== 'OPEN') {
-                <div
-                  #detail
-                  class="attempt-detail"
-                  [class.item-recap-open]="showItemRecap()"
-                  tabindex="-1"
-                >
-                  @if (!feedbackConfirmed()) {
-                    <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
-                  } @else if (showItemRecap()) {
-                    <ng-container [ngTemplateOutlet]="itemsStage" />
-                  } @else {
-                    <ng-container [ngTemplateOutlet]="attemptOutcome" />
+          <!-- The arcade has no detail under the scene: a grade whose lives could not be confirmed
+             says so here, with the retry, instead of leaving the player still at the end. -->
+          @if (arcadeLifeWait()) {
+            <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+          }
+          @if (shownArcade()) {
+            <!-- HU74: the walkway's door asks to confirm itself, so "Entregar" submits right away.
+               Tracking the run makes "Jugar de nuevo" start a fresh walkway. -->
+            <!-- The scene waits for roadmap's world and pet, so the student never sees the meadow and
+               the drone first and the real ones swap in under their feet. -->
+            @if (!sceneReady()) {
+              <generic-page-loading
+                [title]="'theoretical.attempt.loading' | t"
+                [level]="2"
+                [loading]="true"
+              />
+            }
+            @for (run of sceneReady() ? [run()] : []; track run) {
+              <!-- HU74: levelKind (TOWER) has no layout yet: pass [levelLayout] here when the tower exists. -->
+              <app-arcade-walkway
+                [questions]="view()?.questions ?? []"
+                [world]="worlds.world()"
+                [answers]="answers()"
+                [pet]="pets.pet()"
+                [interactive]="!needsModeChoice()"
+                [autopilot]="true"
+                [disabled]="!canAnswer() || needsModeChoice()"
+                [deliveryClosed]="deadlineLocked()"
+                [submitted]="submitted()"
+                [outcomes]="walkwayOutcomes()"
+                [keys]="feedbackConfirmed() ? answerKeys() : null"
+                [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
+                [hasCourse]="courseLink() !== null"
+                [gradeLabel]="gradeLabel()"
+                [correctionVisible]="correctionVisible() === true"
+                [submittedAnswersVisible]="submittedAnswersVisible() === true"
+                [reward]="confirmedReward()"
+                [items]="attemptItems()"
+                [itemsLoading]="itemsLoading()"
+                [navigation]="view()?.navigation ?? 'FREE'"
+                [lockedQuestions]="lockedQuestions()"
+                [startIndex]="currentIndex()"
+                (current)="arcadeIndex.set($event)"
+                (answer)="answer($event.itemVersionId, $event.response)"
+                (committed)="fixAt($event)"
+                [delivery]="delivery()"
+                (exit)="submit()"
+                (seeResult)="showResultNow()"
+                (summary)="openDetail()"
+                (leave)="leaveDelivered()"
+              >
+                <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
+                <!-- Over the bare scene, with no plate: the way back and the clock (with its eye) on
+                   the left, the view on the right. -->
+                <div sceneCorner class="scene-controls">
+                  @if (returnLink) {
+                    <generic-button
+                      class="scene-back"
+                      variant="ghost"
+                      size="sm"
+                      (click)="backToRoadmap()"
+                    >
+                      {{ backLabelKey | t }}
+                    </generic-button>
                   }
+                  <ng-container [ngTemplateOutlet]="status" />
+                  <!-- Over the scene too the entry items are a button: the detail floats under it. -->
+                  <app-attempt-items
+                    [courseId]="entryCourseId()"
+                    [challengeId]="view()?.challengeId ?? null"
+                    [attemptId]="attemptId()"
+                    [settled]="submitted()"
+                  />
                 </div>
+                <div sceneCornerEnd class="scene-controls">
+                  <ng-container [ngTemplateOutlet]="modeControl" />
+                </div>
+              </app-arcade-walkway>
+            }
+            <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
+            @if (arcadeDetail(); as attempt) {
+              <div
+                #detail
+                class="attempt-detail"
+                [class.item-recap-open]="showItemRecap()"
+                tabindex="-1"
+              >
+                @if (!feedbackConfirmed()) {
+                  <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+                } @else if (showItemRecap()) {
+                  <ng-container [ngTemplateOutlet]="itemsStage" />
+                } @else {
+                  <ng-container [ngTemplateOutlet]="attemptOutcome" />
+                }
+              </div>
+            }
+          } @else {
+            @if (delivery() === 'idle') {
+              @if (result(); as attempt) {
+                @if (attempt.status !== 'OPEN') {
+                  <div
+                    #detail
+                    class="attempt-detail"
+                    [class.item-recap-open]="showItemRecap()"
+                    tabindex="-1"
+                  >
+                    @if (!feedbackConfirmed()) {
+                      <ng-container [ngTemplateOutlet]="lifeOutcomeWait" />
+                    } @else if (showItemRecap()) {
+                      <ng-container [ngTemplateOutlet]="itemsStage" />
+                    } @else {
+                      <ng-container [ngTemplateOutlet]="attemptOutcome" />
+                    }
+                  </div>
+                }
               }
             }
-          }
-          <ng-container [ngTemplateOutlet]="deliveryStatus" />
-          @if (stageShown() && currentQuestion(); as question) {
-            <!-- HU102: while the engine closes the attempt, and once it closed it, its notice replaces
+            <ng-container [ngTemplateOutlet]="deliveryStatus" />
+            @if (stageShown() && currentQuestion(); as question) {
+              <!-- HU102: while the engine closes the attempt, and once it closed it, its notice replaces
                  the questions. On its way, the delivery status above takes their place. -->
-            <!-- One question at a time: the questions' rail on the left and the question beside it. -->
-            <div class="stage">
-              <app-attempt-question-nav
-                class="stage-nav"
-                [items]="navItems()"
-                [current]="currentIndex()"
-                [free]="!forward()"
-                (go)="goTo($event)"
-              />
-              <app-attempt-stepper
-                class="stage-question"
-                [question]="question"
-                [position]="currentIndex() + 1"
-                [total]="view()?.questions?.length ?? 1"
-                [response]="answers()[question.itemVersionId]"
-                [gradeScale]="gradeScale()"
-                [disabled]="!canAnswer() || isFixed(question.itemVersionId) || needsModeChoice()"
-                [canGoBack]="canGoBack()"
-                [canDeliver]="canDeliver()"
-                [notice]="stageNotice()"
-                [noticeRetryable]="!submitError() && saveRetryable()"
-                [noticeRetrying]="saveState() === 'saving'"
-                (retry)="retrySave()"
-                (responseChange)="answer(question.itemVersionId, $event)"
-                (back)="back()"
-                (next)="next()"
-                (deliver)="askToSubmit()"
-              />
-            </div>
+              <!-- One question at a time: the questions' rail on the left and the question beside it. -->
+              <div class="stage">
+                <app-attempt-question-nav
+                  class="stage-nav"
+                  [items]="navItems()"
+                  [current]="currentIndex()"
+                  [free]="!forward()"
+                  (go)="goTo($event)"
+                />
+                <app-attempt-stepper
+                  class="stage-question"
+                  [question]="question"
+                  [position]="currentIndex() + 1"
+                  [total]="view()?.questions?.length ?? 1"
+                  [response]="answers()[question.itemVersionId]"
+                  [gradeScale]="gradeScale()"
+                  [disabled]="!canAnswer() || isFixed(question.itemVersionId) || needsModeChoice()"
+                  [canGoBack]="canGoBack()"
+                  [canDeliver]="canDeliver()"
+                  [submitTone]="practice() ? 'primary' : 'success'"
+                  [notice]="stageNotice()"
+                  [noticeRetryable]="!submitError() && saveRetryable()"
+                  [noticeRetrying]="saveState() === 'saving'"
+                  (retry)="retrySave()"
+                  (responseChange)="answer(question.itemVersionId, $event)"
+                  (back)="back()"
+                  (next)="next()"
+                  (deliver)="askToSubmit()"
+                />
+              </div>
+            }
+          }
+
+          <!-- Where the stage is on screen its errors sit in the bar of the question, out of the layout. -->
+          @if (!stageShown()) {
+            <footer class="attempt-footer">
+              @if (saveError(); as message) {
+                <generic-callout tone="danger" [title]="'theoretical.attempt.saveErrorTitle' | t">
+                  <p>{{ message }}</p>
+                  @if (saveRetryable()) {
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      [disabled]="saveState() === 'saving'"
+                      (click)="retrySave()"
+                    >
+                      {{ 'common.actions.retry' | t }}
+                    </generic-button>
+                  }
+                </generic-callout>
+              }
+              @if (submitError(); as message) {
+                <generic-callout tone="danger" [title]="'theoretical.attempt.submitErrorTitle' | t">
+                  <p>{{ message }}</p>
+                </generic-callout>
+              }
+            </footer>
           }
         }
 
-        <!-- Where the stage is on screen its errors sit in the bar of the question, out of the layout. -->
-        @if (!stageShown()) {
-          <footer class="attempt-footer">
-            @if (saveError(); as message) {
-              <generic-callout tone="danger" [title]="'theoretical.attempt.saveErrorTitle' | t">
-                <p>{{ message }}</p>
-                @if (saveRetryable()) {
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="saveState() === 'saving'"
-                    (click)="retrySave()"
-                  >
-                    {{ 'common.actions.retry' | t }}
-                  </generic-button>
-                }
-              </generic-callout>
-            }
-            @if (submitError(); as message) {
-              <generic-callout tone="danger" [title]="'theoretical.attempt.submitErrorTitle' | t">
-                <p>{{ message }}</p>
-              </generic-callout>
-            }
-          </footer>
-        }
-      }
-
-      <!-- Delivery: the kit's confirmation, irreversible, so the focus starts on "Seguir respondiendo".
+        <!-- Delivery: the kit's confirmation, irreversible, so the focus starts on "Seguir respondiendo".
+           The practice quiz is not: nothing is saved, so its confirm button is the primary one.
            It closes before the delivery runs; the arcade asks at its own door instead. -->
-      <generic-confirm-modal
-        destructive
-        [open]="delivery() === 'confirm'"
-        [title]="'theoretical.attempt.confirm.title' | t"
-        [message]="
-          noneAnswered()
-            ? ('theoretical.attempt.confirm.noneAnswered' | t)
-            : (lateNote() ?? ('theoretical.attempt.confirm.note' | t))
-        "
-        [confirmLabel]="
-          (noneAnswered()
-            ? 'theoretical.attempt.confirm.confirmAnyway'
-            : 'theoretical.attempt.confirm.confirm'
-          ) | t
-        "
-        [cancelLabel]="'theoretical.attempt.confirm.keep' | t"
-        (confirmed)="submit()"
-        (cancelled)="cancelSubmit()"
-      >
-        @if (unanswered() > 0 && !noneAnswered()) {
-          <p class="unanswered">
-            @if (unanswered() === 1) {
-              {{ 'theoretical.attempt.confirm.unansweredOne' | t }}
-            } @else {
-              {{ 'theoretical.attempt.confirm.unansweredMany' | t: { count: unanswered() } }}
-            }
-          </p>
-        }
-      </generic-confirm-modal>
+        <generic-confirm-modal
+          [destructive]="!practice()"
+          [open]="delivery() === 'confirm'"
+          [title]="'theoretical.attempt.confirm.title' | t"
+          [message]="
+            noneAnswered()
+              ? ('theoretical.attempt.confirm.noneAnswered' | t)
+              : (lateNote() ?? ('theoretical.attempt.confirm.note' | t))
+          "
+          [confirmLabel]="
+            (noneAnswered()
+              ? 'theoretical.attempt.confirm.confirmAnyway'
+              : 'theoretical.attempt.confirm.confirm'
+            ) | t
+          "
+          [cancelLabel]="'theoretical.attempt.confirm.keep' | t"
+          (confirmed)="submit()"
+          (cancelled)="cancelSubmit()"
+        >
+          @if (unanswered() > 0 && !noneAnswered()) {
+            <p class="unanswered">
+              @if (unanswered() === 1) {
+                {{ 'theoretical.attempt.confirm.unansweredOne' | t }}
+              } @else {
+                {{ 'theoretical.attempt.confirm.unansweredMany' | t: { count: unanswered() } }}
+              }
+            </p>
+          }
+        </generic-confirm-modal>
 
-      <!-- FORWARD_ONLY: moving on past an unanswered question fixes it with no answer, so ask first. -->
-      <generic-confirm-modal
-        [open]="forwardSkipPending()"
-        [title]="'theoretical.attempt.forwardSkip.title' | t"
-        [message]="'theoretical.attempt.forwardSkip.note' | t"
-        [confirmLabel]="'theoretical.attempt.forwardSkip.confirm' | t"
-        [cancelLabel]="'theoretical.attempt.forwardSkip.keep' | t"
-        (confirmed)="confirmForwardSkip()"
-        (cancelled)="cancelForwardSkip()"
-      />
+        <!-- FORWARD_ONLY: moving on past an unanswered question fixes it with no answer, so ask first. -->
+        <generic-confirm-modal
+          [open]="forwardSkipPending()"
+          [title]="'theoretical.attempt.forwardSkip.title' | t"
+          [message]="'theoretical.attempt.forwardSkip.note' | t"
+          [confirmLabel]="'theoretical.attempt.forwardSkip.confirm' | t"
+          [cancelLabel]="'theoretical.attempt.forwardSkip.keep' | t"
+          (confirmed)="confirmForwardSkip()"
+          (cancelled)="cancelForwardSkip()"
+        />
+      }
     </section>
 
     @if (needsModeChoice()) {
@@ -861,6 +1011,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         [open]="true"
         [dismissable]="false"
         [title]="'theoretical.attempt.modeChoice.title' | t"
+        (keydown.enter)="startWithEnter($event)"
       >
         <p class="mode-choice-hint">{{ 'theoretical.attempt.modeChoice.hint' | t }}</p>
         <app-presentation-mode-picker
@@ -1014,30 +1165,128 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         z-index: 2;
         padding-block: 0.25rem 0.75rem;
         border-block-end: 1px solid var(--tpi-border);
-        background: var(--tpi-bg);
+        /* The background of the panel it sits in (the kit publishes it for sticky page headers),
+           so it does not read as a darker band over the screen. */
+        background: var(--tpi-page-header-bg, var(--bg-surface));
       }
 
-      .result-header {
+      /* The header of a finished attempt, the same as the practical review's. */
+      .head {
         display: grid;
         justify-items: start;
         gap: var(--space-2);
         min-width: 0;
       }
 
-      .result-header-main {
+      .head-bar {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: var(--space-2) var(--space-5);
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
         width: 100%;
         min-width: 0;
       }
 
-      .result-title {
+      .back-button {
+        flex: none;
+        width: 2.75rem;
+        height: 2.75rem;
+        padding: 0;
+      }
+
+      .head-id {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        flex: 1 1 16rem;
+        gap: var(--space-1) var(--space-3);
+        min-width: 0;
+      }
+
+      .head-id generic-title {
+        --fs-h1: var(--fs-h2);
+      }
+
+      .head-subtitle {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-3);
+      }
+
+      .attempt-navigation {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+      }
+
+      .attempt-pill {
+        padding: 0 var(--space-2);
+        font-size: var(--fs-small);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .attempt-previous-icon {
+        transform: rotate(180deg);
+      }
+
+      /* At the ends the arrows stay focusable (a disabled control would drop the keyboard focus) but look inert. */
+      .attempt-navigation a[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .head-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+        margin-inline-start: auto;
+      }
+
+      /* Under 768px the title and the challenge stack, and the attempt navigation takes its own line. */
+      @media (width <= 48rem) {
+        .head-id {
+          flex-basis: 0;
+          flex-grow: 1;
+          flex-direction: column;
+          align-items: flex-start;
+        }
+
+        .head-meta {
+          flex: 1 1 100%;
+          justify-content: flex-end;
+          margin-inline-start: 0;
+        }
+      }
+
+      .head-subtitle generic-subtitle {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .title-row {
         display: flex;
         align-items: center;
         gap: var(--space-1);
+        min-width: 0;
+        flex-shrink: 0;
+        max-width: 100%;
+      }
+
+      .title-row generic-title {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      .title-row app-help-hint {
+        flex-shrink: 0;
+      }
+
+      .head generic-title:focus-visible {
+        outline: 3px solid var(--tpi-primary);
+        outline-offset: 4px;
       }
 
       .header-back {
@@ -1061,6 +1310,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         white-space: nowrap;
       }
 
+      /* The practice quiz names itself on the left and a size up: the title of the challenge is
+         what the student is doing, so it reads before the question under it. */
+      .attempt-header.practice .titles {
+        text-align: start;
+      }
+
+      .attempt-header.practice .challenge-title {
+        font-size: var(--fs-h2);
+      }
+
       /*
        * Over the summary of a delivered attempt the title is bigger and the two sides take the same
        * room, so it stays in the middle of the page whatever each side holds. While the student
@@ -1075,30 +1334,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         .attempt-page:has(> .attempt-detail) .attempt-header {
           grid-template-columns: minmax(auto, 1fr) minmax(0, 2fr) minmax(auto, 1fr);
         }
-      }
-
-      /*
-       * The practice quiz's notice over the arcade scene: at the top of the page, centered, and
-       * let through to the scene under it (it asks nothing).
-       */
-      .practice-float {
-        position: absolute;
-        inset-inline: 0;
-        inset-block-start: var(--space-3);
-        z-index: 5;
-        display: flex;
-        justify-content: center;
-        padding-inline: var(--space-4);
-        pointer-events: none;
-      }
-
-      .practice-notice {
-        margin-block-start: var(--space-2);
-      }
-
-      .practice-float .practice-notice {
-        max-width: 40rem;
-        margin-block-start: 0;
       }
 
       .practice-result-note {
@@ -1409,6 +1644,45 @@ export class AttemptPageComponent {
   /** The title of the challenge, from the engine; null until it arrives or when it does not. */
   readonly challengeTitle = signal<string | null>(null);
 
+  /** The student's attempts of this challenge in this course, in order; empty until the engine lists them. */
+  private readonly listedAttempts = signal<readonly ChallengeAttemptRef[]>([]);
+
+  /** How many attempts of the challenge the student used and has left; null while it is unknown. */
+  readonly challengeProgress = signal<ChallengeProgress | null>(null);
+
+  /** The number of this attempt in the engine's list, for when Motor does not say it. */
+  readonly listedAttemptNumber = computed(
+    () =>
+      this.listedAttempts().find(item => item.attemptId === this.attemptId())?.attemptNumber ??
+      null,
+  );
+
+  /**
+   * The attempt navigation of the header of a finished attempt: this attempt's number and, when
+   * the engine lists the attempts of the challenge, the links to the one before and the one after
+   * (null at the ends). Null when the number is unknown, so the header shows no pill at all.
+   */
+  protected readonly attemptNavigation = computed(() => {
+    const step = this.reward();
+    const motorNumber =
+      step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+        ? (step.facts?.attemptNumber ?? null)
+        : null;
+    const number = motorNumber ?? this.listedAttemptNumber();
+    if (number === null) return null;
+    const attempts = this.listedAttempts();
+    const index = attempts.findIndex(item => item.attemptId === this.attemptId());
+    const url = this.router.url.split('?')[0];
+    const link = (id: string | undefined): string | null =>
+      id ? url.replace(encodeURIComponent(this.attemptId()), encodeURIComponent(id)) : null;
+    return {
+      number,
+      linked: index >= 0,
+      previous: index > 0 ? link(attempts[index - 1]?.attemptId) : null,
+      next: index >= 0 ? link(attempts[index + 1]?.attemptId) : null,
+    };
+  });
+
   /** The heading of the page: the challenge's own title, or a generic one while there is none. */
   readonly title = computed(() =>
     this.practice()
@@ -1505,7 +1779,7 @@ export class AttemptPageComponent {
         reason: outcome.outcome === 'unknown' ? 'unverified' : undefined,
         facts: reward.facts,
         verdict: reward.verdict,
-        lifeOutcome: rewardLifeOutcome(outcome.outcome),
+        lifeOutcome: rewardLifeOutcome(outcome.outcome, outcome.reason),
         livesNow: reward.livesNow,
         maxLives: reward.maxLives,
         coins: reward.coins ?? undefined,
@@ -1516,11 +1790,11 @@ export class AttemptPageComponent {
       return {
         ...reward,
         lives: outcome.lifeDelta,
-        lifeOutcome: rewardLifeOutcome(outcome.outcome),
+        lifeOutcome: rewardLifeOutcome(outcome.outcome, outcome.reason),
       };
     }
     if (reward.kind === 'nothing' || reward.kind === 'timeout') {
-      return { ...reward, lifeOutcome: rewardLifeOutcome(outcome.outcome) };
+      return { ...reward, lifeOutcome: rewardLifeOutcome(outcome.outcome, outcome.reason) };
     }
     return reward;
   });
@@ -1529,6 +1803,12 @@ export class AttemptPageComponent {
     const outcome = this.resolvedLifeOutcome();
     return outcome ? canRetryLifeOutcome(outcome) : true;
   });
+  readonly lifeRetryLabelKey = computed(() => lifeOutcomeRetryLabelKey(this.resolvedLifeOutcome()));
+  readonly lifePendingTitleKey = computed(() =>
+    this.lifeGateLoading() || this.reward()?.kind === 'pending-manual'
+      ? 'practicalReview.states.lifePending.title'
+      : lifeOutcomePendingTitleKey(this.resolvedLifeOutcome()),
+  );
   readonly lifePendingBodyKey = computed(() =>
     this.reward()?.kind === 'pending-manual'
       ? 'attemptResult.reward.pendingManual'
@@ -1560,6 +1840,14 @@ export class AttemptPageComponent {
    * from Motor's `reservedItems` / `consumedItemIds` on the legacy rollout fallback.
    */
   readonly attemptItems = computed<AttemptItemsView | null>(() => {
+    // Under review nothing is spent yet: the items stay reserved until the professor grades.
+    if (this.result()?.status === 'UNDER_REVIEW') {
+      return { consumed: [], pending: true, awaitingReview: true };
+    }
+    // The correction ran out with no grade: the reservation is released, nothing was spent.
+    if (this.result()?.status === 'CORRECTION_EXPIRED') {
+      return { consumed: [], pending: false };
+    }
     const step = this.reward();
     if (
       step &&
@@ -1570,6 +1858,7 @@ export class AttemptPageComponent {
         return { consumed: [], pending: true };
       }
       if (step.itemsStatus === 'UNKNOWN') {
+        // No list to draw: the views say "not verifiable" from the status, never "unavailable".
         return null;
       }
       return {
@@ -1592,6 +1881,16 @@ export class AttemptPageComponent {
     }
     return null;
   });
+  /**
+   * The items are still being read: the correction or the movements run, or a delivered attempt has
+   * no final answer yet. A local attempt has no accounting to wait for.
+   */
+  readonly itemsLoading = computed(() => {
+    const kind = this.reward()?.kind;
+    if (kind === 'correcting' || kind === 'settling') return true;
+    const final = kind === 'settled' || kind === 'nothing' || kind === 'timeout';
+    return !this.local() && this.result()?.submitted === true && !final;
+  });
   /** The attempt was finished on this visit (handed in, or closed by the engine at the deadline). */
   private readonly finishedHere = signal(false);
   /** Fresh-submission item recap derived directly from the shared settlement without extra reads. */
@@ -1603,6 +1902,7 @@ export class AttemptPageComponent {
         ? (step.experienceBreakdown?.modifiers?.find(m => m.type === 'ITEM_XP_BOOST')?.bonusXp ??
           null)
         : null;
+    const noGain = noGainOf(step);
     if (
       (step.kind === 'settled' || step.kind === 'nothing' || step.kind === 'timeout') &&
       step.itemsStatus
@@ -1618,19 +1918,27 @@ export class AttemptPageComponent {
         maxCharges: item.maxCharges,
         bonusXp: item.itemEffect === 'BOOST_XP' ? bonusXp : null,
         name: item.itemName,
+        noGain: item.netChargesSpent > 0 && noGain(item.itemEffect ?? ''),
       }));
     }
     if ('legacyItems' in step && step.legacyItems) {
-      return step.legacyItems.consumed.map(item => ({
+      const { consumed, kept = [] } = step.legacyItems;
+      // The items it entered with: the ones it spent, then the ones it kept (a shield that did not
+      // have to absorb a failure), as the recap of the economic breakdown lists them.
+      return [
+        ...consumed.map(item => ({ item, used: true })),
+        ...kept.map(item => ({ item, used: false })),
+      ].map(({ item, used }) => ({
         id: item.id,
         effect: item.effect,
         kind: ITEM_RECAP_KINDS[item.effect] ?? 'chest',
-        used: true,
+        used,
         pending: false,
         remainingUses: item.remainingUses,
         maxCharges: item.maxCharges,
-        bonusXp: item.effect === 'BOOST_XP' ? bonusXp : null,
+        bonusXp: item.effect === 'BOOST_XP' && used ? bonusXp : null,
         name: item.name,
+        noGain: used && noGain(item.effect),
       }));
     }
     return [];
@@ -1644,9 +1952,17 @@ export class AttemptPageComponent {
   private readonly deliveryArrived = signal(false);
   /** The student left the items recap for the summary of the attempt. */
   private readonly recapSeen = signal(false);
+  /**
+   * A professor graded the attempt after it was delivered and the student has not seen what its
+   * items did: the recap is owed, here or the next time the attempt opens, until it is seen.
+   */
+  private readonly recapOwed = signal(false);
   /** With items, the attempt's page first is their recap; "Ver resumen" goes on from it. */
   readonly showItemRecap = computed(
-    () => this.finishedHere() && !this.recapSeen() && this.itemRecapItems().length > 0,
+    () =>
+      (this.finishedHere() || this.recapOwed()) &&
+      !this.recapSeen() &&
+      this.itemRecapItems().length > 0,
   );
 
   readonly attemptClosed = computed(() => (this.result()?.status ?? 'OPEN') !== 'OPEN');
@@ -1682,7 +1998,7 @@ export class AttemptPageComponent {
   readonly outcomeTabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'reward', label: this.i18n.t('theoretical.attempt.resultTabs.reward') },
+      { id: 'reward', label: this.i18n.t('practicalReview.tabs.summary.title') },
       { id: 'review', label: this.i18n.t('theoretical.attempt.resultTabs.review') },
     ];
   });
@@ -1781,6 +2097,9 @@ export class AttemptPageComponent {
   readonly showDetail = signal(false);
 
   private readonly detailBox = viewChild<ElementRef<HTMLElement>>('detail');
+
+  /** The closing screen of the deadline (HU102), focused once it shows. */
+  private readonly deadlineClosureBox = viewChild(AttemptDeadlineClosureComponent);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
@@ -1841,6 +2160,9 @@ export class AttemptPageComponent {
    * opened it, or the world of the roadmap. Null when the origin is unknown.
    */
   get returnLink(): AttemptReturnLink | null {
+    // The practice quiz has no world to go back to, even when it is opened from a course
+    // (`?courseId=`): its way back is the course page itself (see `attemptsLink`).
+    if (this.practice()) return null;
     return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
@@ -1863,6 +2185,14 @@ export class AttemptPageComponent {
     { requireSync: true },
   );
 
+  /** The onboarding tour opened this quiz (`?tour=1`): it announces the end and leads back. */
+  private readonly fromTour = toSignal(
+    this.route.queryParamMap.pipe(map(query => query.get('tour') === '1')),
+    { requireSync: true },
+  );
+  private tourAnnounced = false;
+  private readonly tourState = inject(StudentTourState);
+
   /** The course the attempt belongs to: where a finished attempt goes back to. */
   protected readonly courseLink = computed(() => {
     const courseId = this.entryCourseId();
@@ -1871,24 +2201,37 @@ export class AttemptPageComponent {
 
   /** "Mis intentos": the course's list when the attempt came from a course, or else the student's own. */
   protected readonly attemptsLink = computed(() => {
-    // The practice quiz has no list of attempts behind it: a new student goes back home.
-    if (this.practice()) return '/dashboard';
+    // The practice quiz has no list of attempts behind it: it goes back to the course it was
+    // opened from (the onboarding tour does), or else home.
+    if (this.practice()) return this.courseLink() ?? '/dashboard';
     const courseId = this.courseCohortId();
     return courseId ? `/courses/${encodeURIComponent(courseId)}/progress/attempts` : '/attempts';
   });
 
-  /** The label of the way back from a closed attempt: home for the practice quiz. */
-  protected readonly attemptsBackKey = computed(() =>
-    this.practice()
-      ? 'theoretical.attempt.practice.backHome'
-      : 'theoretical.attempt.review.backToAttempts',
-  );
+  /** The label of the way back from a closed attempt: the course or home for the practice quiz. */
+  protected readonly attemptsBackKey = computed(() => {
+    if (!this.practice()) return 'theoretical.attempt.review.backToAttempts';
+    return this.courseLink()
+      ? 'theoretical.attempt.practice.backCourse'
+      : 'theoretical.attempt.practice.backHome';
+  });
 
   /** The course's list opens filtered on this challenge. */
   protected readonly attemptsQuery = computed(() => {
     const challengeId = this.view()?.challengeId;
     return this.entryCourseId() && challengeId ? { challengeId } : null;
   });
+
+  /**
+   * Only here is the tour (and driver.js) loaded, by the state: a quiz that no tour opened never
+   * pays for it.
+   */
+  private announceTourDone(): void {
+    const course = this.entryCourseId();
+    if (this.tourAnnounced || !course) return;
+    this.tourAnnounced = true;
+    this.tourState.announce('theoryDone', course);
+  }
 
   /** Returns to the place the attempt came from, whichever view opened it. */
   backToRoadmap(): void {
@@ -1949,18 +2292,42 @@ export class AttemptPageComponent {
    */
   readonly correctionVisible = signal<boolean | null>(null);
 
-  /** Reads the keys the back reveals when the correction ends; the arcade review marks the options. */
-  private loadAnswerKeys(): void {
+  /**
+   * Whether the student can read the submitted answers, as the review says it: true too for an
+   * attempt that did not pass, whose correction is withheld. Null until the review answers.
+   */
+  readonly submittedAnswersVisible = signal<boolean | null>(null);
+
+  /** The verdict state of the last review read, so a confirmation reads a withheld review again. */
+  private answerKeysReadConfirmed: boolean | null = null;
+
+  /** The review read in flight, so a newer verdict state replaces it instead of racing it. */
+  private answerKeysRequest: Subscription | null = null;
+
+  /**
+   * Reads what the review allows: whether the correction and the submitted answers show, and the
+   * keys the back reveals when the correction ends (the arcade marks the options with them). A read
+   * already made for the same verdict state is not repeated; a failed one may be tried again.
+   * @param confirmed whether Motor already confirmed the verdict of the attempt
+   */
+  private loadAnswerKeys(confirmed: boolean): void {
     // A local attempt has no review to read from the back.
     if (this.answerKeys() !== null || this.local()) return;
-    this.attempts
+    if (this.answerKeysReadConfirmed === confirmed) return;
+    this.answerKeysReadConfirmed = confirmed;
+    this.answerKeysRequest?.unsubscribe();
+    this.answerKeysRequest = this.attempts
       .review(this.attemptId())
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: review => {
           this.correctionVisible.set(review.correctionVisible !== false);
-          // A professor who hid the correction gets no keys here either, even when revealed.
+          this.submittedAnswersVisible.set(
+            review.submittedAnswersVisible ?? review.correctionVisible !== false,
+          );
+          // A withheld or hidden correction gets no keys here either, even when revealed.
           if (!review.answersRevealed || review.correctionVisible === false) return;
+          this.reloadWithheldItems();
           const keys: Record<number, unknown> = {};
           for (const question of review.questions) {
             if (question.correctAnswer != null)
@@ -1968,7 +2335,30 @@ export class AttemptPageComponent {
           }
           this.answerKeys.set(keys);
         },
-        // Without the keys the review still opens, just without the marks.
+        // Without the keys the review still opens, just without the marks; the next verdict state
+        // reads it again.
+        error: () => {
+          this.answerKeysReadConfirmed = null;
+        },
+      });
+  }
+
+  /**
+   * The result read before Motor confirmed a pass came without its points per question; once the
+   * review sends the correction, the result is read again so the walkway gets its outcomes.
+   */
+  private reloadWithheldItems(): void {
+    const current = this.result();
+    if (!current || current.items.length > 0 || (this.view()?.questions.length ?? 0) === 0) return;
+    const attemptId = this.attemptId();
+    // error-toast-exempt: background refresh; the grade already shown stays.
+    this.attempts
+      .result(attemptId)
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          if (attemptId === this.attemptId()) this.result.set(result);
+        },
         error: () => undefined,
       });
   }
@@ -1986,7 +2376,8 @@ export class AttemptPageComponent {
       !this.loading() &&
       this.view() !== null &&
       !this.submitted() &&
-      this.chosenMode() === null,
+      this.chosenMode() === null &&
+      !this.deadlineLocked(),
   );
 
   /**
@@ -2104,7 +2495,13 @@ export class AttemptPageComponent {
       return null;
     }
     const scale = gradeScaleOf(result.gradeScale);
-    return `${formatInScale(result.grade ?? 0, scale, this.i18n.locale())} / ${scale}`;
+    // N-05: the grade Motor kept (rounded as the challenge says) once the settlement brings it,
+    // only while it is the rounding of ours: after a rectification it may be stale.
+    const step = this.reward();
+    const official =
+      step && 'facts' in step && step.facts ? (step.facts.officialScore ?? null) : null;
+    const shown = shownGradeOf(official, result.grade) ?? 0;
+    return `${formatInScale(shown, scale, this.i18n.locale())} / ${scale}`;
   });
 
   /**
@@ -2122,14 +2519,22 @@ export class AttemptPageComponent {
   );
 
   /**
-   * The result to show under the arcade walkway: once submitted, after the student
-   * asks for the detail, or at once when there is no grade to wait for. Null otherwise.
+   * The result to show under the arcade walkway once submitted: the same as the classic view, the
+   * recap of the items first and then the summary. While the student plays, only after "Ver
+   * resumen" on the final sign, whose "Mostrar corrección" opens the answers over the scene; behind
+   * the view picker, at once when there is no grade to wait for. An attempt opened again with no
+   * grade and no review (its correction ran out, it closed with no answers) has no final sign to
+   * lead there, so its detail shows at once. Null otherwise.
    */
   readonly arcadeDetail = computed(() => {
-    if (this.arcade()) return null;
     const result = this.result();
     if (!result?.submitted || this.delivery() !== 'idle') {
       return null;
+    }
+    if (this.arcade()) {
+      const signless =
+        !this.finishedHere() && result.status !== 'GRADED' && result.status !== 'UNDER_REVIEW';
+      return this.showDetail() || signless ? result : null;
     }
     return this.showDetail() || result.status !== 'GRADED' ? result : null;
   });
@@ -2230,6 +2635,12 @@ export class AttemptPageComponent {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
     });
+    // The practice quiz the tour sent the student to is done: a card says so and takes them back.
+    effect(() => {
+      if (!this.practice() || !this.fromTour() || !this.submitted()) return;
+      if (this.delivery() === 'sending') return;
+      untracked(() => this.announceTourDone());
+    });
     // The green tick comes once the delivery is in and the minimum spinner time has elapsed.
     effect(() => {
       if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
@@ -2237,10 +2648,15 @@ export class AttemptPageComponent {
     });
     // Under review the arcade already shows what was corrected, so it needs the review's visibility
     // too; without it the score and the detail stay hidden even when the professor shows them.
+    // The back withholds the correction until Motor confirms a pass, so a read made before that
+    // is repeated once the verdict is confirmed (`feedbackConfirmed`).
+    // The classic summary needs it as well: it offers "Ver mis respuestas" only when the answers
+    // show, and reads the result again once the correction is released.
     effect(() => {
       const status = this.result()?.status;
-      if (this.arcade() && (status === 'GRADED' || status === 'UNDER_REVIEW')) {
-        untracked(() => this.loadAnswerKeys());
+      const confirmed = this.feedbackConfirmed();
+      if (status === 'GRADED' || status === 'UNDER_REVIEW') {
+        untracked(() => this.loadAnswerKeys(confirmed));
       }
     });
     // The picker opens with the focus on its marked option; the kit's modal puts it on the dialog
@@ -2343,7 +2759,36 @@ export class AttemptPageComponent {
 
   /** "Entregar" on the last question: asks first, and tells how many are left unanswered. */
   askToSubmit(): void {
+    if (this.deadlineLocked()) return;
     this.delivery.set('confirm');
+  }
+
+  /**
+   * Enter goes on in the practice quiz, as «Siguiente» (or «Entregar», on the last question) does.
+   * Only there: a real attempt can fix an answer when it moves on, so a key must not do it. And only
+   * from where Enter has no other use: the page itself or an option, not a button, a field or an
+   * ordering item, which keep their own Enter.
+   * @param event the key press
+   */
+  protected onPracticeEnter(event: Event): void {
+    const key = event as KeyboardEvent;
+    if (!this.practice() || key.repeat || key.isComposing || key.defaultPrevented) return;
+    if (!this.stageShown() || this.needsModeChoice() || this.submitted() || this.submitting())
+      return;
+    if (this.delivery() !== 'idle' || !this.canAnswer()) return;
+    const target = key.target;
+    // The page itself, or an option of the question: nothing else has Enter to itself here.
+    const free =
+      !(target instanceof HTMLElement) ||
+      target === document.body ||
+      (target instanceof HTMLInputElement &&
+        (target.type === 'radio' || target.type === 'checkbox') &&
+        target.closest('app-attempt-stepper') !== null);
+    if (!free) return;
+    key.preventDefault();
+    const last = Math.max((this.view()?.questions.length ?? 1) - 1, 0);
+    if (this.currentIndex() < last) this.next();
+    else if (this.canDeliver()) this.askToSubmit();
   }
 
   /** "Seguir respondiendo": the student does not deliver yet. */
@@ -2359,13 +2804,14 @@ export class AttemptPageComponent {
    * (the backend would reject it): it stops answering and waits for the engine's closure.
    */
   timeUp(): void {
-    if (this.submitted() || this.submitting()) return;
+    if (this.submitted()) return;
+    // HU102: SUBMIT or CLOSE closes the attempt itself: the page locks first and then asks for the
+    // closure, even when a delivery is on its way (that one finishes and is reconciled with it).
     if (engineClosesAtTimeUp(this.view()?.onTimeLimit)) {
-      clearTimeout(this.timer);
-      this.delivery.set('idle');
       this.awaitEngineClosure();
       return;
     }
+    if (this.submitting()) return;
     this.submit();
   }
 
@@ -2386,24 +2832,45 @@ export class AttemptPageComponent {
   readonly closedByEngine = computed(() => this.result()?.status === 'CLOSED_BY_ENGINE');
 
   /**
-   * HU102: the result whose notice tells what the engine does at time up. The classic view shows
-   * it in its own detail once the result says so; before that (the result still reads OPEN, for
-   * instance when every request failed) and in the arcade, which has no such detail, it comes here.
-   */
-  readonly engineNotice = computed<AttemptResult | null>(() => {
-    const result = this.result();
-    if (!result || result.submitted || (!this.waitingForEngine() && !this.closedByEngine())) {
-      return null;
-    }
-    if (result.status === 'OPEN') return { ...result, status: 'DEADLINE_PASSED' };
-    return this.arcade() ? result : null;
-  });
-
-  /**
    * HU102: the page asked for the result for the whole wait and the engine has not closed the
    * attempt yet. The student is told so and can ask again.
    */
   readonly engineWaitTimedOut = signal(false);
+
+  /**
+   * HU102 (plazo): the time is up and the engine closes the attempt (SUBMIT or CLOSE, the policy it
+   * closes with). From then on the page is the closing screen alone: no game, no questions, no clock,
+   * no "Entregar", whatever the view and whatever the result says until the closure is known.
+   */
+  private readonly deadlineMode = signal<'SUBMIT' | 'CLOSE' | null>(null);
+
+  /** Whether the time is up under SUBMIT or CLOSE: the page stops answering and waits for the closure. */
+  readonly deadlineLocked = computed(() => this.deadlineMode() !== null);
+
+  /** Whether the student asked for the summary of an attempt the engine closed at the deadline. */
+  readonly deadlineSummaryOpen = signal(false);
+
+  /** Which screen of the closure shows, or null while the attempt is not locked by the deadline. */
+  readonly deadlineClosure = computed<DeadlineClosurePhase | null>(() => {
+    const mode = this.deadlineMode();
+    if (!mode) return null;
+    const result = this.result();
+    if (!result || result.status === 'OPEN' || result.status === 'DEADLINE_PASSED') {
+      if (this.engineWaitTimedOut()) return 'confirming';
+      return mode === 'CLOSE' ? 'closingClose' : 'closingSubmit';
+    }
+    if (!result.submitted) return 'closed';
+    if (result.status === 'UNDER_REVIEW') return 'underReview';
+    if (result.status === 'GRADED') return 'graded';
+    if (result.status === 'NO_ANSWERS') return 'noAnswers';
+    return 'delivered';
+  });
+
+  /** The one wait for the engine's closure of this attempt: a second one is not started. */
+  private engineClosure: Subscription | undefined;
+
+  /** The attempt whose settlement (what its delivery changed in the account) was started. */
+  private settledAttempt: string | null = null;
 
   /** HU102: asks again for the engine's closure after the wait ran out. */
   retryEngineWait(): void {
@@ -2416,12 +2883,13 @@ export class AttemptPageComponent {
   /**
    * A delivered attempt waiting for a teacher keeps its result open-ended: the correction can land
    * minutes later, on another screen. While the result says it is under review, the page reads it
-   * again, so the grade appears without a reload. Nothing else is re-read and a tick does nothing
-   * once the status changes; a read still running skips the tick.
+   * again, so the grade appears without a reload, in either view. Once graded, what the attempt
+   * changed in the account is read again and the recap of its items is owed, the same one a fresh
+   * delivery shows. A tick does nothing once the status changes; a read still running skips it.
    */
   private readonly manualReviewWatch = pollEvery(
     () => {
-      if (this.result()?.status !== 'UNDER_REVIEW' || this.arcade()) return;
+      if (this.result()?.status !== 'UNDER_REVIEW' || this.deadlineLocked()) return;
       const attemptId = this.attemptId();
       this.manualReviewRead.set(true);
       // error-toast-exempt: a background read nobody asked for; the next tick asks again.
@@ -2435,6 +2903,7 @@ export class AttemptPageComponent {
           next: result => {
             if (attemptId === this.attemptId() && result.status !== this.result()?.status) {
               this.result.set(result);
+              if (result.status === 'GRADED' && !this.local()) this.gradeArrived(attemptId);
             }
           },
           error: () => undefined,
@@ -2444,24 +2913,39 @@ export class AttemptPageComponent {
   );
 
   /**
+   * The professor graded the attempt while the page was open: the settlement runs again, now with
+   * the grade (the first one ended waiting for the professor), and the recap of the items is owed
+   * unless the student already saw it.
+   * @param attemptId the attempt just graded
+   */
+  private gradeArrived(attemptId: string): void {
+    this.recapSeen.set(false);
+    this.recapOwed.set(!recapAlreadySeen(attemptId));
+    this.startReward(attemptId);
+  }
+
+  /**
    * HU102: asks for the result every few seconds until the engine closes the attempt: with
    * SUBMIT it arrives graded (or under review) and the result shows in the page; with CLOSE it arrives
    * as CLOSED_BY_ENGINE. A failed request is skipped, the next one tries again. When the asking
    * runs out with the attempt still open, the page says so instead of waiting forever.
    */
   private awaitEngineClosure(): void {
+    this.lockForDeadline(this.view()?.onTimeLimit === 'CLOSE' ? 'CLOSE' : 'SUBMIT');
+    // One wait at a time: a wait still running answers the page; retrying starts it once it ran out.
+    if (this.engineClosure && !this.engineClosure.closed) return;
     this.finishedHere.set(true);
     const attemptId = this.attemptId();
     this.integrity.flushOnExit();
     const epoch = this.attemptEpoch;
     this.engineClosing.set(true);
     this.engineWaitTimedOut.set(false);
-    this.attempts
+    this.engineClosure = this.attempts
       .awaitEngineClosure(attemptId)
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
-          this.result.set(result);
+          this.applyResult(result);
           if (isClosedByEngine(result)) {
             this.closedAtTimeUp(attemptId, result);
           }
@@ -2492,7 +2976,10 @@ export class AttemptPageComponent {
     if (this.forward()) {
       this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
     }
-    this.showResultNow();
+    clearTimeout(this.phaseTimer);
+    this.deliveryArrived.set(false);
+    this.delivery.set('idle');
+    if (!this.local()) this.startSettlementOnce(attemptId);
   }
 
   /**
@@ -2509,6 +2996,8 @@ export class AttemptPageComponent {
 
   /** Marks a change and schedules the autosave after the last one. */
   private scheduleSave(): void {
+    // HU102: once the deadline locked the page, nothing more is saved: the closure reads what was saved.
+    if (this.deadlineLocked()) return;
     this.changes++;
     this.saveState.set('pending');
     clearTimeout(this.timer);
@@ -2641,6 +3130,19 @@ export class AttemptPageComponent {
     this.setMode(mode);
   }
 
+  /**
+   * Enter on an option of the picker starts with it, as «Empezar» does: the focus is on the marked
+   * option when the picker opens, and a radio has no use for the key. On a button Enter keeps doing
+   * what the button does.
+   * @param event the key press, from inside the picker
+   */
+  protected startWithEnter(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.type !== 'radio') return;
+    event.preventDefault();
+    this.chooseMode(this.pendingMode());
+  }
+
   private setMode(mode: ChosenMode): void {
     const entersArcade = mode === 'ARCADE' && this.chosenMode() !== 'ARCADE';
     this.chosenMode.set(mode);
@@ -2723,6 +3225,8 @@ export class AttemptPageComponent {
   /** Leaves the items recap for the summary of the attempt: the grade and its detail. */
   openSummary(): void {
     this.recapSeen.set(true);
+    this.recapOwed.set(false);
+    rememberRecapSeen(this.attemptId());
     this.openDetail();
   }
 
@@ -2759,6 +3263,7 @@ export class AttemptPageComponent {
       this.submitted() ||
       this.loading() ||
       !this.view() ||
+      this.deadlineLocked() ||
       // HU102: the engine hands in or closes this attempt itself; a submission would get a 409.
       this.waitingForEngine() ||
       this.closedByEngine();
@@ -2766,6 +3271,12 @@ export class AttemptPageComponent {
       // The kit already closed the confirmation: leaving 'confirm' would hide the questions and
       // keep the next "Entregar" from opening it again.
       if (this.delivery() === 'confirm') this.delivery.set('idle');
+      return;
+    }
+    // HU102: the deadline passed while the student was about to hand in: the engine closes the attempt,
+    // nothing is sent (the engine would refuse it).
+    if (engineClosesAtTimeUp(this.view()?.onTimeLimit) && this.deadlineReached()) {
+      this.awaitEngineClosure();
       return;
     }
     const canSave = this.canAnswer();
@@ -2819,7 +3330,7 @@ export class AttemptPageComponent {
       .subscribe({
         next: result => {
           this.submitting.set(false);
-          this.result.set(result);
+          this.applyResult(result);
           if (result.submitted) this.integrity.stop();
           if (this.forward() && result.submitted) {
             this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
@@ -2831,10 +3342,15 @@ export class AttemptPageComponent {
           }
           this.finishSending();
           // A real delivery shows what it changed in the account (a local attempt has no account).
-          if (!local && result.submitted) this.startReward(attemptId);
+          if (!local && result.submitted) this.startSettlementOnce(attemptId);
         },
         error: (error: unknown) => {
           this.submitting.set(false);
+          if (this.closesAtDeadlineAfter(error)) {
+            this.delivery.set('idle');
+            this.awaitEngineClosure();
+            return;
+          }
           this.delivery.set('idle');
           if (this.saveState() === 'saving') {
             this.saveState.set('error');
@@ -2842,6 +3358,69 @@ export class AttemptPageComponent {
           this.submitError.set(this.errorText(error, 'submit'));
         },
       });
+  }
+
+  /**
+   * HU102 (plazo): locks the page for the closing screen. It runs before the result is asked for, so
+   * nothing is answered, saved or sent once the time is up. A delivery already on its way finishes and
+   * is reconciled with the result.
+   * @param mode the policy the engine closes the attempt with
+   */
+  private lockForDeadline(mode: 'SUBMIT' | 'CLOSE'): void {
+    clearTimeout(this.timer);
+    clearTimeout(this.retryTimer);
+    if (this.delivery() === 'confirm') this.delivery.set('idle');
+    const first = this.deadlineMode() === null;
+    this.deadlineMode.set(mode);
+    if (first) {
+      afterNextRender(() => this.deadlineClosureBox()?.focus(), { injector: this.injector });
+    }
+  }
+
+  /**
+   * HU102: whether the deadline has passed by the backend's clock: the clock of the view plus the time
+   * since it arrived. False when the view does not say.
+   */
+  private deadlineReached(): boolean {
+    const view = this.view();
+    const received = this.viewReceivedAt();
+    const deadline = view?.closesAt ? Date.parse(view.closesAt) : Number.NaN;
+    const server = view?.serverTime ? Date.parse(view.serverTime) : Number.NaN;
+    if (Number.isNaN(deadline) || Number.isNaN(server) || received === null) return false;
+    return server + Date.now() - received >= deadline;
+  }
+
+  /**
+   * HU102: whether a failed delivery under SUBMIT or CLOSE is read from the engine's closure instead of
+   * shown: the deadline refused it, or it went unanswered once the deadline passed. It is never sent again.
+   * @param error the failed delivery
+   */
+  private closesAtDeadlineAfter(error: unknown): boolean {
+    if (!engineClosesAtTimeUp(this.view()?.onTimeLimit)) return false;
+    const status = httpStatusOf(error);
+    const unanswered = status === null || status === 0 || status >= 500;
+    return isDeadlinePassed(error) || (unanswered && this.deadlineReached());
+  }
+
+  /**
+   * A late answer never rebases a final state: once the engine closed the attempt without a submission, it stays so.
+   * @param result the answer that came
+   */
+  private applyResult(result: AttemptResult): void {
+    const current = this.result();
+    if (current && isClosedByEngine(current) && !isClosedByEngine(result)) return;
+    this.result.set(result);
+  }
+
+  /**
+   * Starts the settlement of an attempt's delivery once: a delivery the page sent and the closure it
+   * then reads do not both start it.
+   * @param attemptId the delivered attempt
+   */
+  private startSettlementOnce(attemptId: string): void {
+    if (this.settledAttempt === attemptId) return;
+    this.settledAttempt = attemptId;
+    this.startReward(attemptId);
   }
 
   /**
@@ -2913,7 +3492,9 @@ export class AttemptPageComponent {
     this.deliveryArrived.set(false);
     const tourNext = this.arcadeTourNext();
     this.delivery.set('idle');
-    if (!tourNext) {
+    // The arcade's final sign always takes over after the delivery (an attempt with no answers has
+    // its own sign too): the detail under the scene waits for its "Ver resumen".
+    if (!tourNext && !this.arcade()) {
       // Classic: the grade and the detail per question come at once, with no extra click.
       this.showDetail.set(true);
       this.revealDetail();
@@ -2939,6 +3520,11 @@ export class AttemptPageComponent {
     }
     this.engineClosing.set(false);
     this.engineWaitTimedOut.set(false);
+    this.engineClosure?.unsubscribe();
+    this.engineClosure = undefined;
+    this.deadlineMode.set(null);
+    this.deadlineSummaryOpen.set(false);
+    this.settledAttempt = null;
     this.draftSave = null;
     clearTimeout(this.timer);
     clearTimeout(this.phaseTimer);
@@ -2948,10 +3534,15 @@ export class AttemptPageComponent {
     this.result.set(null);
     this.courseId.set(this.route.snapshot.queryParamMap.get('courseId') ?? undefined);
     this.finishedHere.set(false);
+    this.recapOwed.set(false);
     this.deliveryArrived.set(false);
     this.recapSeen.set(false);
     this.answerKeys.set(null);
+    this.answerKeysReadConfirmed = null;
+    this.answerKeysRequest?.unsubscribe();
+    this.answerKeysRequest = null;
     this.correctionVisible.set(null);
+    this.submittedAnswersVisible.set(null);
     this.answers.set({});
     this.committed.set(new Set());
     this.showDetail.set(false);
@@ -2972,6 +3563,8 @@ export class AttemptPageComponent {
     this.chosenMode.set(storedMode(attemptId));
     this.pendingMode.set(readPreferredMode() ?? 'CLASSIC');
     this.challengeTitle.set(null);
+    this.listedAttempts.set([]);
+    this.challengeProgress.set(null);
     if (isDevAttempt(attemptId)) {
       this.loadDevAttempt(attemptId);
       return;
@@ -2981,15 +3574,27 @@ export class AttemptPageComponent {
       this.loadPracticeAttempt(attemptId);
       return;
     }
-    // The title is only the heading: when the engine cannot say it, the generic one stays.
+    // The title and the arrows of the header are only a convenience: when the engine cannot say
+    // them, the generic title stays and the header shows no way to the other attempts.
     this.attempts
-      .challengeTitle(attemptId)
+      .challengeAttempts(attemptId)
       .pipe(
         catchError(() => of(null)),
+        tap(info => {
+          this.challengeTitle.set(info?.title ?? null);
+          this.listedAttempts.set(info?.attempts ?? []);
+        }),
+        switchMap(info =>
+          info
+            ? this.attempts
+                .challengeProgress(info.courseId, info.challengeId)
+                .pipe(catchError(() => of(null)))
+            : of(null),
+        ),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),
       )
-      .subscribe(title => this.challengeTitle.set(title));
+      .subscribe(progress => this.challengeProgress.set(progress));
     forkJoin({
       view: this.attempts.view(attemptId),
       result: this.attempts.result(attemptId),
@@ -3024,14 +3629,28 @@ export class AttemptPageComponent {
           ) {
             this.startReward(attemptId, { deliveredAt: result.submittedAt });
           }
+          // Graded by hand after the student left: the recap of its items was never shown, so it
+          // comes first this time, once.
+          this.recapOwed.set(
+            result.status === 'GRADED' &&
+              result.correction === 'DEFERRED' &&
+              !recapAlreadySeen(attemptId),
+          );
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
           this.showDetail.set(result.submitted && !this.arcade());
           this.loading.set(false);
-          // HU102: opened in the seconds between the deadline and the engine's closure.
-          if (engineClosesAtTimeUp(view.onTimeLimit) && result.status === 'DEADLINE_PASSED') {
-            this.awaitEngineClosure();
+          // HU102: opened in the seconds between the deadline and the engine's closure, the closing
+          // screen waits for it. An attempt the engine closed without a submission has no review to
+          // show, so it keeps the closing screen. One that was delivered (even late) opens on its
+          // detail and its navigation between attempts, as always.
+          if (engineClosesAtTimeUp(view.onTimeLimit)) {
+            if (result.status === 'DEADLINE_PASSED') {
+              this.awaitEngineClosure();
+            } else if (result.status === 'CLOSED_BY_ENGINE') {
+              this.lockForDeadline(view.onTimeLimit === 'CLOSE' ? 'CLOSE' : 'SUBMIT');
+            }
           }
         },
         error: (error: unknown) => {

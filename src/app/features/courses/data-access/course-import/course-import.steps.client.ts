@@ -1,12 +1,45 @@
 import { Injectable, inject } from '@angular/core';
-import { catchError, map, of, switchMap, throwError, type Observable } from 'rxjs';
+import {
+  TimeoutError,
+  catchError,
+  defer,
+  map,
+  of,
+  retry,
+  switchMap,
+  throwError,
+  timeout,
+  timer,
+  type Observable,
+} from 'rxjs';
 
-import { HttpGenericService, errorStatus, skipErrorToast } from '../../../../core/http';
+import {
+  HttpGenericService,
+  errorBody,
+  errorCode,
+  errorStatus,
+  skipErrorToast,
+} from '../../../../core/http';
 import { pollUntil } from '../../../../core/http/polling';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
 import type { Challenge, ChallengeType } from '../../../challenges/types/challenge-response';
-import { challengeListEndpoint } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import type {
+  ChallengeContentStatus,
+  ChallengeProvisioningStatusResponse,
+  TemplateSyncRequest,
+} from '../../../challenges/practical-challenges/data-access/challenge-authoring.models';
+import {
+  ChallengeAuthoringService,
+  TEMPLATE_SOURCE_HEADER,
+  challengeListEndpoint,
+  contentStatusEndpoint,
+  templateFilesEndpoint,
+  templateRefsFromHeaders,
+  templateSyncEndpoint,
+} from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import type { WorkspaceFileDto } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import { isChallengeProvisioningConflict } from '../../../challenges/practical-challenges/data-access/challenge-provisioning.poller';
 import { CONTENTS_PATH } from '../../../challenges/theoretical-challenges/data-access/content-catalog.service';
 import type {
   ComposedContent,
@@ -19,7 +52,6 @@ import type {
 } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import { ITEMS_PATH } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 import type {
-  BackendAvailabilityRequest,
   BackendNodeResponse,
   BackendRoadmapResponse,
   BackendSyncJobResponse,
@@ -31,6 +63,7 @@ import type {
   PracticalChallengeCreateBody,
   RoadmapNodeCreateBody,
 } from './course-import.mapper';
+import type { CourseImportTemplateBase } from './course-import.template';
 
 /** Header of the Idempotency-Key the backend reads on the create endpoints. */
 const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
@@ -47,6 +80,27 @@ const SYNC_POLL_MS = 1000;
 const SYNC_MAX_POLLS = 300;
 const SYNC_TIMEOUT_MS = 300_000;
 
+/** Longest a practical publication waits for its repository and for the Motor to accept it. */
+export const COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS = 15 * 60_000;
+
+/** Provisioning reads: first wait and longest wait. */
+export const COURSE_IMPORT_PROVISIONING_POLL_INITIAL_MS = 2000;
+export const COURSE_IMPORT_PROVISIONING_POLL_MAX_MS = 5000;
+
+/** Publish retries while the Motor has not yet confirmed the content: first wait and longest wait. */
+export const COURSE_IMPORT_PUBLISH_RETRY_INITIAL_MS = 3000;
+export const COURSE_IMPORT_PUBLISH_RETRY_MAX_MS = 10_000;
+
+const BACKOFF_FACTOR = 1.5;
+
+/** 404 answers right after the creation that are still waited out (the status row may lag). */
+const MAX_PROVISIONING_NOT_FOUND = 5;
+
+/** Wait of the nth retry: grows by a factor from `initialMs`, never past `maxMs`. */
+function backoff(initialMs: number, maxMs: number, attempt: number): number {
+  return Math.min(maxMs, Math.round(initialMs * BACKOFF_FACTOR ** attempt));
+}
+
 /** Envelope of the Roadmap responses: the payload sits under `data`. */
 export interface CourseImportRoadmapEnvelope {
   readonly data: BackendRoadmapResponse;
@@ -62,20 +116,109 @@ export interface CourseImportNodeEnvelope {
   readonly data: BackendNodeResponse;
 }
 
+/** Body of a CONTENT node created after the import; its material is linked by `linkNodeContent`. */
+export interface ContentNodeCreateBody {
+  readonly type: 'CONTENT';
+  readonly name: string;
+  readonly sortOrder: number;
+  readonly mandatory: true;
+  readonly available: true;
+}
+
 /**
  * A practical challenge the Motor refuses to publish yet: its publication freeze was rejected, or the
  * status change was answered with a client error, because its template or hidden tests are missing or
  * its provisioning did not finish. It is work for the professor, not a failure of the import.
+ * `baselinePending` tells that the wait is for the bug-fix or refactoring baseline run, not the template.
  */
 export class CoursePublishNotReadyError extends Error {
-  constructor(readonly reason: unknown) {
+  constructor(
+    readonly reason: unknown,
+    readonly baselinePending = false,
+  ) {
     super('The challenge is not ready to be published');
     this.name = 'CoursePublishNotReadyError';
   }
 }
 
+/**
+ * A practical challenge the Motor refuses to publish for a reason waiting will not fix: its template
+ * version is pending, its content is incomplete, or its freeze was rejected with another diagnostic.
+ * The publication is not repeated; the teacher fixes the challenge and publishes it again.
+ */
+export class CoursePublishRefusedError extends Error {
+  /** @param code the backend diagnostic or problem code that refused the publication */
+  constructor(readonly code: string) {
+    super('The challenge publication was refused');
+    this.name = 'CoursePublishRefusedError';
+  }
+}
+
+/**
+ * The template of a practical challenge is still the base snapshot, or its `main` commit is not
+ * served yet: the repository is not really READY for its content, so the step waits for a new run.
+ */
+export class CoursePracticalTemplateNotReadyError extends Error {
+  constructor() {
+    super('The practical challenge template is not served yet');
+    this.name = 'CoursePracticalTemplateNotReadyError';
+  }
+}
+
+/**
+ * The repository of a practical challenge could not be provisioned: the backend marked it FAILED and
+ * it cannot be retried, or it failed again after the one retry the import makes.
+ */
+export class CoursePracticalProvisioningFailedError extends Error {
+  constructor(readonly errorCode: string | null) {
+    super('The practical challenge repository could not be provisioned');
+    this.name = 'CoursePracticalProvisioningFailedError';
+  }
+}
+
+/**
+ * The template branches moved while the template was being loaded, and the files that are there are
+ * not the document's. The base is stale: the run must read it again, so nothing is rotated.
+ */
+export class CoursePracticalTemplateStaleError extends Error {
+  constructor() {
+    super('The practical challenge template changed while it was being loaded');
+    this.name = 'CoursePracticalTemplateStaleError';
+  }
+}
+
+/**
+ * Sha of a branch that does not exist. The backend reads a missing ref as this value, so a missing
+ * `tests` branch is sent as it is. A missing `main` is never sent: a READY repository has one.
+ */
+const NO_COMMIT_SHA = '0'.repeat(40);
+
 /** Statuses that are an answer about the identity or the pace, not about the content. */
 const NOT_A_CONTENT_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
+
+/** Freeze diagnostic of a template whose provisioning has not finished: waiting can fix it. */
+const TEMPLATE_NOT_PROVISIONED = 'TEMPLATE_NOT_PROVISIONED';
+
+/**
+ * Freeze diagnostic of a bug-fix or refactoring practical whose baseline run is still pending right
+ * after it turned READY: waiting can fix it.
+ */
+const BASELINE_NOT_READY = 'BASELINE_NOT_READY';
+
+/** Freeze diagnostics that waiting can fix. A freeze with any other diagnostic is not transient. */
+const WAITING_DIAGNOSTICS: ReadonlySet<string> = new Set([
+  TEMPLATE_NOT_PROVISIONED,
+  BASELINE_NOT_READY,
+]);
+
+/** Motor's code for a challenge that cannot be published because something is missing. */
+const ENGINE_CHALLENGE_INCOMPLETE = 'ENGINE_CHALLENGE_INCOMPLETE';
+
+/** `params.reason` of an incomplete challenge that has no academic material linked. */
+const CHALLENGE_MATERIAL_MISSING = 'CHALLENGE_MATERIAL_MISSING';
+
+/** Code a freeze refusal carries when it has no diagnostic of its own. */
+const PUBLICATION_FREEZE_REJECTED = 'PUBLICATION_FREEZE_REJECTED';
 
 /**
  * One method per remote step of a course import. Each call takes the Idempotency-Key of its step (see
@@ -88,6 +231,7 @@ const NOT_A_CONTENT_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
 export class CourseImportStepsClient {
   private readonly httpService = inject(HttpGenericService);
   private readonly challenges = inject(ChallengesService);
+  private readonly authoring = inject(ChallengeAuthoringService);
 
   /**
    * Step `github:{ref}`: publishes a GITHUB_REPO material in its section. Courses resolves the step
@@ -255,31 +399,256 @@ export class CourseImportStepsClient {
   }
 
   /**
-   * Step `publish:{ref}`: publishes the challenge in the Motor and then enables its roadmap node, the
-   * same two things the manual editor does. Every call is repeatable: the status change of a
-   * practical freezes its publication first (see `ChallengesService.updateChallengeStatus`); when it
-   * is refused but the challenge is already PUBLISHED (an earlier attempt got that far) the step goes
-   * on to the node; and enabling an enabled node changes nothing.
-   * @param challengeId the Motor challenge
-   * @param type its type, which decides whether a publication freeze is asked
-   * @param nodeId the roadmap node of the challenge
-   * @throws CoursePublishNotReadyError when a practical cannot be published yet
+   * Post-import, not a Courses step: places a material (link, video or file) as a CONTENT node of a
+   * roadmap section (a unit or one of its subsections). The material is linked on its own call, see
+   * `linkNodeContent`.
+   * @param roadmapSectionId the roadmap section of the course section that holds the material
+   * @param body the node
+   * @param key the Idempotency-Key of the call
    */
-  publishChallenge(challengeId: string, type: ChallengeType, nodeId: string): Observable<void> {
+  createContentNode(
+    roadmapSectionId: string,
+    body: ContentNodeCreateBody,
+    key: string,
+  ): Observable<CourseImportNodeEnvelope> {
+    return this.httpService.post<CourseImportNodeEnvelope, ContentNodeCreateBody>(
+      `${ROADMAP_PATH}/sections/${encodeURIComponent(roadmapSectionId)}/nodes`,
+      body,
+      this.keyed(key),
+    );
+  }
+
+  /**
+   * Links a CONTENT node to the material Courses holds for it (`PATCH /roadmap/nodes/{id}/content`).
+   * @param nodeId the roadmap node
+   * @param contentId the Courses content (link, video or file) the node shows
+   */
+  linkNodeContent(nodeId: string, contentId: string): Observable<unknown> {
+    return this.httpService.patch<unknown, { contentId: string }>(
+      `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/content`,
+      { contentId },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Reads the roadmap of the course, with its sections, subsections and their nodes. Used after the
+   * import to place the materials and to skip the ones that already have a node.
+   * @param cohortId the course cohort
+   */
+  readRoadmap(cohortId: string): Observable<BackendRoadmapResponse> {
+    return this.httpService
+      .get<CourseImportRoadmapEnvelope>(`${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}`, {
+        context: skipErrorToast(),
+      })
+      .pipe(map(envelope => envelope.data));
+  }
+
+  /**
+   * Step `publish:{ref}`: publishes the challenge in the Motor. The roadmap node is created on and
+   * opens by itself once the challenge is published, so nothing touches the node here. Every call is
+   * repeatable: the status change of a practical freezes its publication first (see
+   * `ChallengesService.updateChallengeStatus`); when it is refused but the challenge is already
+   * PUBLISHED (an earlier attempt got that far) the step is done.
+   *
+   * A practical is published only once its repository is READY (see `awaitRepository`). A refusal
+   * that waiting can fix (the template is not provisioned yet) is asked again, up to the deadline
+   * (`COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS`); any other refusal stops at once.
+   * @param challengeId the Motor challenge
+   * @param type its type, which decides whether a publication freeze is asked and whether it is retried
+   * @throws CoursePublishNotReadyError when a practical is still not provisioned at the deadline
+   * @throws CoursePublishRefusedError when the Motor refuses the publication for a reason waiting will not fix
+   */
+  publishChallenge(challengeId: string, type: ChallengeType): Observable<void> {
+    return type === 'PRACTICAL'
+      ? this.publishPractical(challengeId, type)
+      : this.publishOnce(challengeId, type);
+  }
+
+  /**
+   * Waits until the repository of a practical challenge is READY: polls its provisioning status and
+   * retries a retryable failure once. Fails with `CoursePublishNotReadyError` at the deadline.
+   * @param challengeId the Motor challenge
+   * @throws CoursePracticalProvisioningFailedError when its repository cannot be provisioned
+   */
+  awaitRepository(challengeId: string): Observable<void> {
+    return this.awaitProvisioned(challengeId).pipe(
+      timeout({ first: COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS }),
+      catchError((error: unknown) =>
+        error instanceof TimeoutError
+          ? throwError(() => new CoursePublishNotReadyError(error))
+          : throwError(() => error),
+      ),
+    );
+  }
+
+  /**
+   * Reads the base template of a practical challenge with the commits it is served at. A snapshot,
+   * or a read without a `main` commit, is not the repository yet: it fails with
+   * `CoursePracticalTemplateNotReadyError`. A missing `tests` commit is the branch not existing.
+   * @param challengeId the Motor challenge
+   * @throws CoursePracticalTemplateNotReadyError when the template is not served yet
+   */
+  getTemplateFiles(challengeId: string): Observable<CourseImportTemplateBase> {
+    return this.httpService
+      .getResponse<WorkspaceFileDto[]>(templateFilesEndpoint(challengeId), {
+        context: skipErrorToast(),
+      })
+      .pipe(
+        map(response => {
+          const [main, tests] = templateRefsFromHeaders(response.headers);
+          const snapshot =
+            response.headers.get(TEMPLATE_SOURCE_HEADER)?.toUpperCase() === 'SNAPSHOT';
+          if (snapshot || main.sha === null) throw new CoursePracticalTemplateNotReadyError();
+          return {
+            files: response.body ?? [],
+            mainSha: main.sha,
+            testsSha: tests.sha ?? NO_COMMIT_SHA,
+          };
+        }),
+      );
+  }
+
+  /**
+   * Commits the template files of a practical challenge over the commits they were read at. The
+   * backend answers a stale commit with 409; the caller reads the template again.
+   * @param challengeId the Motor challenge
+   * @param body the composed files, the expected commits and the operation id
+   */
+  syncTemplate(challengeId: string, body: TemplateSyncRequest): Observable<void> {
+    return this.httpService
+      .post<unknown, TemplateSyncRequest>(templateSyncEndpoint(challengeId), body, {
+        context: skipErrorToast(),
+      })
+      .pipe(map((): void => undefined));
+  }
+
+  /**
+   * Reads whether the authoring content of a practical challenge is complete, and what is missing.
+   * @param challengeId the Motor challenge
+   */
+  contentStatus(challengeId: string): Observable<ChallengeContentStatus> {
+    return this.httpService.get<ChallengeContentStatus>(contentStatusEndpoint(challengeId), {
+      context: skipErrorToast(),
+    });
+  }
+
+  /**
+   * Archives a challenge the import created and no longer uses, such as a life recovery challenge
+   * from a document written before the roadmap took over recovery nodes. A challenge already
+   * ARCHIVED (an earlier run got that far) counts as archived.
+   * @param challengeId the Motor challenge
+   * @param type its type
+   */
+  archiveChallenge(challengeId: string, type: ChallengeType): Observable<void> {
     return this.challenges
-      .updateChallengeStatus(challengeId, 'PUBLISHED', undefined, undefined, type)
+      .updateChallengeStatus(
+        challengeId,
+        'ARCHIVED',
+        undefined,
+        { context: skipErrorToast() },
+        type,
+      )
       .pipe(
         map((): void => undefined),
-        catchError((error: unknown) => this.publishedOrRefused(challengeId, type, error)),
-        switchMap(() =>
-          this.httpService.patch<CourseImportNodeEnvelope, BackendAvailabilityRequest>(
-            `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/availability`,
-            { available: true },
-            { context: skipErrorToast() },
+        catchError((error: unknown) =>
+          this.challenges.getChallenge(challengeId, { context: skipErrorToast() }).pipe(
+            catchError(() => throwError(() => error)),
+            switchMap(current =>
+              current.status === 'ARCHIVED' ? of(undefined) : throwError(() => error),
+            ),
           ),
         ),
-        map((): void => undefined),
       );
+  }
+
+  private publishOnce(challengeId: string, type: ChallengeType): Observable<void> {
+    return (
+      this.challenges
+        // The import asks again itself while the template or the baseline is not ready, so the service does not wait.
+        .updateChallengeStatus(challengeId, 'PUBLISHED', undefined, undefined, type, false)
+        .pipe(
+          map((): void => undefined),
+          catchError((error: unknown) => this.publishedOrRefused(challengeId, type, error)),
+        )
+    );
+  }
+
+  /**
+   * Publishes a practical, asking again while its template or its baseline is not ready, up to the
+   * deadline. At the deadline the last wait is reported, so a baseline still running keeps its own text.
+   */
+  private publishPractical(challengeId: string, type: ChallengeType): Observable<void> {
+    return defer(() => {
+      let lastWait: CoursePublishNotReadyError | null = null;
+      return this.publishOnce(challengeId, type).pipe(
+        retry({
+          delay: (error: unknown, count: number) => {
+            if (!(error instanceof CoursePublishNotReadyError)) return throwError(() => error);
+            lastWait = error;
+            return timer(
+              backoff(
+                COURSE_IMPORT_PUBLISH_RETRY_INITIAL_MS,
+                COURSE_IMPORT_PUBLISH_RETRY_MAX_MS,
+                count - 1,
+              ),
+            );
+          },
+        }),
+        timeout({ first: COURSE_IMPORT_PRACTICAL_PUBLISH_TIMEOUT_MS }),
+        catchError((error: unknown) =>
+          error instanceof TimeoutError
+            ? throwError(() => lastWait ?? new CoursePublishNotReadyError(error))
+            : throwError(() => error),
+        ),
+      );
+    });
+  }
+
+  /**
+   * Polls the provisioning status until READY. A retryable FAILED is retried once per call; any other
+   * FAILED is an error. A 409 `challenge-provisioning` (and a few early 404) mean "still going".
+   */
+  private awaitProvisioned(challengeId: string): Observable<void> {
+    return defer(() => {
+      let retried = false;
+      let notFound = 0;
+      const poll = (attempt: number): Observable<void> => {
+        const next = (): Observable<void> =>
+          timer(
+            backoff(
+              COURSE_IMPORT_PROVISIONING_POLL_INITIAL_MS,
+              COURSE_IMPORT_PROVISIONING_POLL_MAX_MS,
+              attempt,
+            ),
+          ).pipe(switchMap(() => poll(attempt + 1)));
+        return this.authoring.provisioningStatus(challengeId).pipe(
+          catchError((error: unknown) => {
+            if (isChallengeProvisioningConflict(error)) return of(null);
+            if (errorStatus(error) === 404 && ++notFound <= MAX_PROVISIONING_NOT_FOUND) {
+              return of(null);
+            }
+            return throwError(() => error);
+          }),
+          switchMap((status: ChallengeProvisioningStatusResponse | null) => {
+            if (status === null || status.status === 'PROVISIONING') return next();
+            if (status.status === 'READY') return of(undefined);
+            if (!status.retryable || retried) {
+              return throwError(() => new CoursePracticalProvisioningFailedError(status.errorCode));
+            }
+            retried = true;
+            return this.authoring.retryProvisioning(challengeId).pipe(
+              // 409 challenge-not-failed: the repository already moved on, so read it again.
+              catchError((error: unknown) =>
+                errorStatus(error) === 409 ? of(undefined) : throwError(() => error),
+              ),
+              switchMap(() => next()),
+            );
+          }),
+        );
+      };
+      return poll(0);
+    });
   }
 
   /** A refused publication is fine when the challenge is already published; else it is the refusal. */
@@ -288,19 +657,11 @@ export class CourseImportStepsClient {
     type: ChallengeType,
     error: unknown,
   ): Observable<void> {
-    const status = errorStatus(error);
-    const notReady =
-      type === 'PRACTICAL' &&
-      (error instanceof PublicationFreezeRejectedError ||
-        (status >= 400 && status < 500 && !NOT_A_CONTENT_REFUSAL.has(status)));
+    const refusal = type === 'PRACTICAL' ? practicalRefusalOf(error) : null;
     return this.challenges.getChallenge(challengeId, { context: skipErrorToast() }).pipe(
       map(current => current.status === 'PUBLISHED'),
       catchError(() => of(false)),
-      switchMap(published =>
-        published
-          ? of(undefined)
-          : throwError(() => (notReady ? new CoursePublishNotReadyError(error) : error)),
-      ),
+      switchMap(published => (published ? of(undefined) : throwError(() => refusal ?? error))),
     );
   }
 
@@ -310,4 +671,47 @@ export class CourseImportStepsClient {
   } {
     return { headers: { [IDEMPOTENCY_KEY_HEADER]: key }, context: skipErrorToast() };
   }
+}
+
+/**
+ * Classifies a refused publication of a practical. Waiting fixes a repository that is not READY yet
+ * (a 409 `challenge-provisioning`) and a freeze whose diagnostics are all waiting ones: a template not
+ * provisioned yet (TEMPLATE_NOT_PROVISIONED) or a bug-fix/refactoring baseline still running
+ * (BASELINE_NOT_READY). Those are `CoursePublishNotReadyError`. Any other refusal of the content or the
+ * template, including a freeze that mixes a waiting diagnostic with another one, is
+ * `CoursePublishRefusedError`, which only the teacher can fix. Identity, pace and network or server
+ * failures are not refusals of the content: `null`, so they keep their own handling.
+ */
+function practicalRefusalOf(error: unknown): Error | null {
+  if (isChallengeProvisioningConflict(error)) return new CoursePublishNotReadyError(error);
+  if (error instanceof PublicationFreezeRejectedError) {
+    const { diagnostics } = error;
+    const waitingOnly =
+      diagnostics.length > 0 &&
+      diagnostics.every(diagnostic => WAITING_DIAGNOSTICS.has(diagnostic));
+    if (waitingOnly) {
+      return new CoursePublishNotReadyError(error, diagnostics.includes(BASELINE_NOT_READY));
+    }
+    const other = diagnostics.find(diagnostic => !WAITING_DIAGNOSTICS.has(diagnostic));
+    return new CoursePublishRefusedError(other ?? diagnostics[0] ?? PUBLICATION_FREEZE_REJECTED);
+  }
+  const status = errorStatus(error);
+  if (status < 400 || status >= 500 || NOT_A_CONTENT_REFUSAL.has(status)) return null;
+  const code = errorCode(error);
+  // Motor names why a challenge is incomplete: missing material is not missing tests.
+  if (
+    code === ENGINE_CHALLENGE_INCOMPLETE &&
+    incompleteReasonOf(error) === CHALLENGE_MATERIAL_MISSING
+  ) {
+    return new CoursePublishRefusedError(CHALLENGE_MATERIAL_MISSING);
+  }
+  return new CoursePublishRefusedError(code ?? `HTTP_${status}`);
+}
+
+/** The `params.reason` Motor sends with `ENGINE_CHALLENGE_INCOMPLETE`, or null. */
+function incompleteReasonOf(error: unknown): string | null {
+  const params = errorBody(error)?.['params'];
+  if (typeof params !== 'object' || params === null) return null;
+  const reason = (params as Record<string, unknown>)['reason'];
+  return typeof reason === 'string' ? reason : null;
 }

@@ -1,10 +1,8 @@
-import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
-  Injector,
   afterNextRender,
   afterRenderEffect,
   computed,
@@ -15,40 +13,37 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
+import { catchError, forkJoin, from, map, mergeMap, of, toArray } from 'rxjs';
 
 import {
-  GenericAttendanceItem,
+  GenericAttendanceCourse,
   GenericAttendanceWidget,
-  GenericBackpackGroup,
+  GenericBackpackCourse,
   GenericBackpackWidget,
   GenericButtonStyle,
+  GenericCalendarEvent,
+  GenericCalendarWidget,
   GenericCourseCard,
-  GenericDrawer,
+  GenericDashboardLayoutItem,
   GenericEmptyState,
-  GenericGradedWorkItem,
+  GenericGradeEntry,
   GenericGradedWorkWidget,
+  GenericGradesCourse,
   GenericIcon,
   GenericPendingSurvey,
   GenericPendingSurveysWidget,
   GenericSkeleton,
   GenericTitle,
-  GenericWidgetGrid,
-  GenericWidgetLabels,
-  GenericWidgetPicker,
-  GenericWidgetPickerOption,
-  GenericWidgetPickerSelection,
-  GenericWidgetSize,
 } from '@2026-p4-fe/ui';
 
-import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import {
   AttemptLifeOutcomeService,
@@ -66,51 +61,59 @@ import {
   xpPercent,
 } from '../../../courses/data-access/student-courses.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
-import { pickPendingSurvey } from '../../../courses/data-access/survey-deadline';
-import { PendingSurveyNoticeComponent } from '../../../courses/ui/pending-survey-notice/pending-survey-notice.component';
 import {
-  HOME_WIDGET_KINDS,
-  HomeWidget,
-  HomeWidgetKind,
-  attendancePercent,
-  groupBackpack,
-  nextWidgetSize,
-  parseWidgetLayout,
-} from '../../data-access/home-widgets';
+  SURVEY_GRACE_DAYS,
+  pickPendingSurvey,
+  surveyDaysLeft,
+} from '../../../courses/data-access/survey-deadline';
+import { PendingSurveyNoticeComponent } from '../../../courses/ui/pending-survey-notice/pending-survey-notice.component';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import type { Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { StudentTourService } from '../../../student-tour/student-tour.service';
+import { parseWidgetLayout } from '../../data-access/home-widgets';
+import { HomeBackpack3dComponent } from '../home-backpack-3d/home-backpack-3d.component';
+import { HomeBentoComponent, HomeWidgetTemplate } from '../home-bento/home-bento.component';
 
+const KEY = 'homeSummary.student';
+/** Wheel ticks closer than this belong to the same gesture (a mouse wheel spin, a trackpad swipe). */
+const WHEEL_GESTURE_GAP_MS = 300;
+/** The 0.21 home saved its widgets under the same key: parseWidgetLayout migrates them. */
 const STORAGE_FEATURE = 'student-home';
 const LAYOUT_KEY = 'widgets';
-const KEY = 'homeSummary.student';
+/** Attendance needed to keep a course regular; the widget shows how far each course is. */
+const ATTENDANCE_MINIMUM = 70;
+/** Points over the minimum where a course is already "near" it. */
+const ATTENDANCE_NEAR_MARGIN = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Roadmaps read at the same time for the calendar. */
+const ROADMAP_READS_AT_ONCE = 2;
 
-/** Where the "see all" action of each widget goes; attendance has no page across courses. */
-const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
-  grades: '/attempts',
-  surveys: '/courses/surveys',
-  backpack: '/accounting/inventory',
-};
+/** Sections the student sees, with their subsections, flattened. */
+function visibleSections(sections: readonly Section[]): Section[] {
+  return sections
+    .filter(section => section.visible !== false)
+    .flatMap(section => [section, ...visibleSections(section.subsections ?? [])]);
+}
 
-/** Student home: the courses of the student and the widgets they chose for their summary. */
+/** Student home: the greeting, the pending survey reminder, the courses and "Mi resumen". */
 @Component({
   selector: 'app-student-home',
   standalone: true,
   imports: [
-    CdkDrag,
-    CdkDropList,
     GenericAttendanceWidget,
     GenericBackpackWidget,
     GenericButtonStyle,
+    GenericCalendarWidget,
     GenericCourseCard,
-    GenericDrawer,
     GenericEmptyState,
     GenericGradedWorkWidget,
     GenericIcon,
     GenericPendingSurveysWidget,
     GenericSkeleton,
     GenericTitle,
-    GenericWidgetGrid,
-    GenericWidgetPicker,
-    OverlayFocusDirective,
+    HomeBackpack3dComponent,
+    HomeBentoComponent,
+    HomeWidgetTemplate,
     PendingSurveyNoticeComponent,
     TPipe,
     VisionColorPipe,
@@ -120,20 +123,29 @@ const WIDGET_LINKS: Partial<Record<HomeWidgetKind, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudentHomeComponent {
+  private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly route = inject(ActivatedRoute);
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
-  private readonly storage = inject(OrganizationScopedStorageService);
   private readonly statsService = inject(CourseStudentStatsService);
+  private readonly tour = inject(StudentTourService);
+  private readonly storage = inject(OrganizationScopedStorageService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly lifeOutcomes = inject(AttemptLifeOutcomeService);
   private readonly attendanceService = inject(AttendanceService);
   private readonly accounting = inject(AccountingApiService);
-  private readonly announcer = inject(LiveAnnouncer);
-  private readonly injector = inject(Injector);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly tour = inject(StudentTourService);
+  private readonly roadmapData = inject(RoadmapDataPort);
 
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
+
+  protected readonly greeting = computed(() => {
+    this.i18n.lang();
+    const firstName = this.auth.currentUser()?.firstName?.trim();
+    if (!firstName) return this.i18n.t('dashboard.greeting');
+    return this.i18n.t('dashboard.greetingNamed', { name: firstName });
+  });
 
   // ── Courses ──────────────────────────────────────────────
 
@@ -155,16 +167,37 @@ export class StudentHomeComponent {
   private readonly track = viewChild<ElementRef<HTMLElement>>('track');
   protected readonly atStart = signal(true);
   protected readonly atEnd = signal(true);
+  private pendingScrollLeft: number | null = null;
+  private pendingScrollUntil = 0;
+  private tourStartHandled = false;
+  /** Time stamp of the last wheel tick that scrolled the page rather than the carousel. */
+  private lastPageWheelAt = Number.NEGATIVE_INFINITY;
 
   constructor() {
+    // A wheel gesture that starts on the page keeps scrolling the page when the pointer crosses the
+    // carousel; only one that starts on the carousel moves it sideways (see onTrackWheel).
     afterNextRender(() => {
+      const onPageWheel = (event: WheelEvent): void => {
+        if (!this.track()?.nativeElement.contains(event.target as Node)) {
+          this.lastPageWheelAt = event.timeStamp;
+        }
+      };
+      document.addEventListener('wheel', onPageWheel, { passive: true });
+      this.destroyRef.onDestroy(() => document.removeEventListener('wheel', onPageWheel));
+    });
+    afterRenderEffect(() => {
+      if (this.tourStartHandled || this.statsLoading()) return;
+      this.tourStartHandled = true;
       const hasCourses = this.cohorts().length > 0;
       if (this.tour.startIfPending(hasCourses)) return;
-      // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL.
-      const url = this.router.parseUrl(this.router.url);
-      if (url.queryParams['tour'] !== '1') return;
-      delete url.queryParams['tour'];
-      void this.router.navigateByUrl(url, { replaceUrl: true });
+      // `?tour=1` opens it on demand (manual testing, links from help), then leaves the URL. It is
+      // read from the route: on a hard load `router.url` is not set yet when the page first renders.
+      if (this.route.snapshot.queryParamMap.get('tour') !== '1') return;
+      void this.router.navigate([], {
+        queryParams: { tour: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
       this.tour.start(hasCourses);
     });
     // The arrows only show when the row overflows, and each one dims at its end.
@@ -180,20 +213,76 @@ export class StudentHomeComponent {
     });
   }
 
+  private prefersReducedMotion(): boolean {
+    return (
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
   protected updateEdges(): void {
     const el = this.track()?.nativeElement;
     if (!el) return;
+    if (this.pendingScrollLeft !== null && Math.abs(el.scrollLeft - this.pendingScrollLeft) <= 2) {
+      this.pendingScrollLeft = null;
+      this.pendingScrollUntil = 0;
+    }
     this.atStart.set(el.scrollLeft <= 1);
     this.atEnd.set(el.scrollLeft + el.clientWidth >= el.scrollWidth - 1);
   }
 
   protected scrollCourses(direction: 1 | -1): void {
     const el = this.track()?.nativeElement;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const now = Date.now();
+    // Rapid clicks accumulate from the target rather than canceling smooth scroll mid-card.
+    const base =
+      this.pendingScrollLeft !== null && now < this.pendingScrollUntil
+        ? this.pendingScrollLeft
+        : el.scrollLeft;
     // The arrow at its end stays focusable (aria-disabled), so a click there does nothing.
-    if (!el || (direction === -1 ? this.atStart() : this.atEnd())) return;
-    const reduce =
-      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    el.scrollBy({ left: direction * el.clientWidth, behavior: reduce ? 'auto' : 'smooth' });
+    if (direction === -1 ? base <= 1 : base >= maxScroll - 1) return;
+
+    const reduce = this.prefersReducedMotion();
+    const firstCard = el.querySelector<HTMLElement>(':scope > li');
+    const gap = Number.parseFloat(getComputedStyle(el).columnGap) || 0;
+    const step = firstCard ? firstCard.getBoundingClientRect().width + gap : el.clientWidth;
+    const next = Math.min(Math.max(0, base + direction * step), maxScroll);
+
+    this.pendingScrollLeft = reduce ? null : next;
+    this.pendingScrollUntil = reduce ? 0 : now + 600;
+
+    if (typeof el.scrollTo === 'function') {
+      el.scrollTo({ left: next, behavior: reduce ? 'auto' : 'smooth' });
+    } else if (typeof el.scrollBy === 'function') {
+      el.scrollBy({ left: next - el.scrollLeft, behavior: reduce ? 'auto' : 'smooth' });
+    }
+  }
+
+  /**
+   * Translates vertical mouse-wheel ticks inside the carousel into horizontal scrolling while
+   * there is room in that direction, releasing vertical page scroll at either end. A gesture that
+   * was already scrolling the page (ticks less than WHEEL_GESTURE_GAP_MS apart) is left to the
+   * page, so scrolling down the home never gets caught by the carousel on the way.
+   */
+  protected onTrackWheel(event: WheelEvent): void {
+    const el = this.track()?.nativeElement;
+    if (!el || el.scrollWidth <= el.clientWidth + 1) return;
+    if (Math.abs(event.deltaX) >= Math.abs(event.deltaY) || event.deltaY === 0) return;
+    if (event.timeStamp - this.lastPageWheelAt < WHEEL_GESTURE_GAP_MS) {
+      this.lastPageWheelAt = event.timeStamp;
+      return;
+    }
+    const canScroll = event.deltaY > 0 ? !this.atEnd() : !this.atStart();
+    if (!canScroll) {
+      // The carousel is at its end: the rest of this gesture belongs to the page.
+      this.lastPageWheelAt = event.timeStamp;
+      return;
+    }
+    event.preventDefault();
+    this.pendingScrollLeft = null;
+    this.pendingScrollUntil = 0;
+    el.scrollBy({ left: event.deltaY, behavior: 'auto' });
   }
 
   /** Kit category of a course, fixed by its id so it matches "Mis cursos". */
@@ -242,203 +331,67 @@ export class StudentHomeComponent {
     });
   }
 
-  // ── Widgets ──────────────────────────────────────────────
+  // ── Survey reminder ──────────────────────────────────────
 
-  // Re-read when the organization or account scope resolves or changes, so a late scope
-  // never leaves an empty grid whose next save would overwrite the stored layout.
-  protected readonly layout = linkedSignal<HomeWidget[]>(() => {
-    this.storage.scope();
-    return parseWidgetLayout(this.storage.getItem(STORAGE_FEATURE, LAYOUT_KEY));
-  });
-  protected readonly pickerOpen = signal(false);
-
-  private has(kind: HomeWidgetKind): boolean {
-    return this.layout().some(widget => widget.id === kind);
-  }
-
-  protected readonly pickerOptions = computed<GenericWidgetPickerOption[]>(() =>
-    HOME_WIDGET_KINDS.filter(kind => !this.has(kind)).map(kind => ({
-      id: kind,
-      title: this.i18n.t(`${KEY}.widgets.${kind}.title`),
-      description: this.i18n.t(`${KEY}.widgets.${kind}.description`),
-    })),
-  );
-
-  protected addWidget(selection: GenericWidgetPickerSelection): void {
-    const id = HOME_WIDGET_KINDS.find(kind => kind === selection.id);
-    if (!id || this.has(id)) return;
-    this.saveLayout([...this.layout(), { id, size: selection.size }]);
-    this.pickerOpen.set(false);
-  }
-
-  protected resizeWidget(id: HomeWidgetKind): void {
-    this.saveLayout(
-      this.layout().map(widget =>
-        widget.id === id ? { ...widget, size: nextWidgetSize(widget.size) } : widget,
-      ),
-    );
-  }
-
-  protected removeWidget(id: HomeWidgetKind): void {
-    const index = this.layout().findIndex(widget => widget.id === id);
-    const layout = this.layout().filter(widget => widget.id !== id);
-    this.saveLayout(layout);
-    void this.announcer.announce(
-      this.i18n.t(`${KEY}.widgets.removed`, { title: this.titleOf(id) }),
-    );
-    // The menu that removed it is gone; focus the widget now in its place, or the empty box.
-    const next = layout[Math.min(index, layout.length - 1)];
-    this.focusAfterRender(
-      next ? `[data-widget="${next.id}"] .grip` : 'generic-widget-grid[empty] button',
-    );
-  }
-
-  private focusAfterRender(selector: string): void {
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
-      injector: this.injector,
-    });
-  }
-
-  /** A widget dropped in another place of the grid. */
-  protected dropWidget(event: CdkDragDrop<unknown>): void {
-    if (event.previousIndex === event.currentIndex) return;
-    const layout = [...this.layout()];
-    moveItemInArray(layout, event.previousIndex, event.currentIndex);
-    this.saveLayout(layout);
-  }
-
-  /** Keyboard alternative to dragging: the arrows on the grip move the widget one place. */
-  protected onGripKey(event: KeyboardEvent, id: HomeWidgetKind): void {
-    const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
-    // Alt/Ctrl/Meta + arrow belong to the browser (back, forward, word jumps).
-    if (!step || event.altKey || event.ctrlKey || event.metaKey) return;
-    event.preventDefault();
-    const layout = [...this.layout()];
-    const from = layout.findIndex(widget => widget.id === id);
-    if (from < 0) return;
-    // At either end it stays put, and the announcement says where it is.
-    const to = Math.min(Math.max(from + step, 0), layout.length - 1);
-    if (to !== from) {
-      moveItemInArray(layout, from, to);
-      this.saveLayout(layout);
-      // Moving the widget in the DOM drops focus; give it back to the same grip.
-      this.focusAfterRender(`[data-widget="${id}"] .grip`);
-    }
-    void this.announcer.announce(
-      this.i18n.t(`${KEY}.widgets.moved`, {
-        title: this.titleOf(id),
-        position: to + 1,
-        total: layout.length,
-      }),
-    );
-  }
-
-  protected moveLabelOf(id: HomeWidgetKind, index: number): string {
-    return this.i18n.t(`${KEY}.widgets.move`, {
-      title: this.titleOf(id),
-      position: index + 1,
-      total: this.layout().length,
-    });
-  }
-
-  /** Example data of the picker previews, with the student's own course names when there are. */
-  protected readonly samples = computed(() => {
-    const t = (key: string): string => this.i18n.t(`${KEY}.widgets.preview.${key}`);
-    const names = this.courses().map(course => course.name);
-    const course = (index: number): string => names[index] ?? t('course');
-    return {
-      grades: [
-        { id: 'g1', title: t('grade1'), subtitle: course(0), score: 95, maxScore: 100 },
-        { id: 'g2', title: t('grade2'), subtitle: course(1), score: 78, maxScore: 100 },
-      ] satisfies GenericGradedWorkItem[],
-      attendance: [
-        { id: 'a1', course: course(0), percent: 92, category: 1 },
-        { id: 'a2', course: course(1), percent: 75, category: 2 },
-      ] satisfies GenericAttendanceItem[],
-      surveys: [
-        { id: 's1', title: t('survey'), detail: course(0) },
-      ] satisfies GenericPendingSurvey[],
-      backpack: [
-        {
-          id: 'b1',
-          course: course(0),
-          category: 1,
-          items: [
-            { id: 'i1', label: t('item1'), quantity: 2 },
-            { id: 'i2', label: t('item2'), quantity: 1 },
-          ],
-        },
-      ] satisfies GenericBackpackGroup[],
-    };
+  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() => true);
+  /** The survey the reminder talks about: the same one "Mis cursos" picks (see survey-deadline). */
+  protected readonly surveyNotice = computed(() => {
+    const pending = this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : [];
+    return pickPendingSurvey(pending, new Date()) ?? null;
   });
 
-  protected openWidgetPage(id: HomeWidgetKind): void {
-    const link = WIDGET_LINKS[id];
-    if (link) void this.router.navigateByUrl(link);
-  }
+  // ── Mi resumen ───────────────────────────────────────────
 
-  protected actionLabelOf(id: HomeWidgetKind): string {
-    return WIDGET_LINKS[id] ? this.i18n.t(`${KEY}.widgets.${id}.action`) : '';
-  }
+  // Re-read when the organization or account scope resolves or changes, so a late scope never
+  // leaves the default layout whose next save would overwrite the stored one. On logout the scope
+  // drops the account while the home is still on screen: the board keeps what it shows, instead
+  // of falling back to the default and animating the change on the way out.
+  protected readonly layout = linkedSignal<string, readonly GenericDashboardLayoutItem[]>({
+    source: this.storage.scope,
+    computation: (_scope, previous) =>
+      previous && this.tokenStore.userId() === null
+        ? previous.value
+        : parseWidgetLayout(this.storage.getItem(STORAGE_FEATURE, LAYOUT_KEY), 'student'),
+  });
 
-  private saveLayout(layout: HomeWidget[]): void {
+  protected saveLayout(layout: readonly GenericDashboardLayoutItem[]): void {
     this.layout.set(layout);
     this.storage.setItem(STORAGE_FEATURE, LAYOUT_KEY, JSON.stringify(layout));
   }
 
-  protected readonly widgetLabels = computed<GenericWidgetLabels>(() => ({
-    menu: (title: string): string => this.i18n.t(`${KEY}.widgets.menu`, { title }),
-    resize: this.i18n.t(`${KEY}.widgets.resize`),
-    remove: this.i18n.t(`${KEY}.widgets.remove`),
-    sizes: {
-      mini: this.i18n.t(`${KEY}.widgets.sizes.mini`),
-      medium: this.i18n.t(`${KEY}.widgets.sizes.medium`),
-      large: this.i18n.t(`${KEY}.widgets.sizes.large`),
-    },
-  }));
+  protected readonly lang = this.i18n.lang;
 
-  protected readonly pickerLabels = computed(() => {
-    const sizes: Record<GenericWidgetSize, string> = {
-      mini: this.i18n.t(`${KEY}.widgets.sizes.mini`),
-      medium: this.i18n.t(`${KEY}.widgets.sizes.medium`),
-      large: this.i18n.t(`${KEY}.widgets.sizes.large`),
-    };
-    return {
-      sizeGroup: (title: string): string => this.i18n.t(`${KEY}.widgets.sizeGroup`, { title }),
-      sizes,
-      add: this.i18n.t(`${KEY}.widgets.addOne`),
-      addFor: (title: string, size: string): string =>
-        this.i18n.t(`${KEY}.widgets.addFor`, { title, size }),
-      empty: this.i18n.t(`${KEY}.widgets.allAdded`),
-    };
-  });
-
-  /** Texts every widget needs: its empty message and the name of its loading state. */
-  protected labelsOf(id: HomeWidgetKind): { empty: string; loading: string } {
-    return {
-      empty: this.i18n.t(`${KEY}.widgets.${id}.empty`),
-      loading: this.i18n.t(`${KEY}.widgets.loading`, {
-        title: this.i18n.t(`${KEY}.widgets.${id}.title`),
-      }),
-    };
-  }
-
-  protected titleOf(id: HomeWidgetKind): string {
+  protected widgetTitle(id: string): string {
     return this.i18n.t(`${KEY}.widgets.${id}.title`);
   }
 
-  private courseNameOf(cohortId: string): string {
-    return this.courses().find(course => course.id === cohortId)?.name ?? '';
-  }
+  // Memoized presence, so moving or resizing a widget never re-fires its reads.
+  private readonly hasGrades = computed(() => this.layout().some(item => item.id === 'grades'));
+  private readonly hasAttendance = computed(() =>
+    this.layout().some(item => item.id === 'attendance'),
+  );
+  private readonly hasBackpack = computed(() => this.layout().some(item => item.id === 'backpack'));
+  private readonly hasCalendar = computed(() => this.layout().some(item => item.id === 'calendar'));
 
-  // Each widget reads its data only while it is on the home. A widget that cannot load shows
+  /**
+   * Courses a per-course widget reads: the validated ones. A pending one is skipped, since Course
+   * and Accounting answer 403 for it, and nothing is read until it is known which are pending.
+   */
+  private readonly validatedCourses = computed<StudentCourse[] | undefined>(() => {
+    const pending = this.statsService.pendingCourseIds();
+    if (!pending) return undefined;
+    return this.courses().filter(course => !pending.has(course.id));
+  });
+  private readonly waitsForCourses = computed(() => this.validatedCourses() === undefined);
+
+  // Each widget reads its data only while it is on the board. A widget that cannot load shows
   // its empty state and the rest of the home stays usable, so these reads are quiet.
 
   // error-toast-exempt: a failed read leaves the grades widget empty on purpose.
   private readonly gradedAttempts = inject(MyAttemptsService).resource(
     () =>
-      this.has('grades')
-        ? { page: 0, size: 10, search: '', status: 'COMPLETED', type: '' }
+      this.hasGrades()
+        ? ({ page: 0, size: 30, search: '', status: 'COMPLETED', type: '' } as const)
         : undefined,
     skipErrorToast,
   );
@@ -466,109 +419,132 @@ export class StudentHomeComponent {
   protected readonly gradesLoading = computed(
     () => this.gradedAttempts.isLoading() || this.confirmedGrades.isLoading(),
   );
-  protected readonly grades = computed<GenericGradedWorkItem[]>(() => {
+  /** Confirmed grades by course, oldest first (the widget reads the last one as the latest). */
+  private readonly gradesByCourse = computed(() => {
     const confirmed = this.confirmedGrades.hasValue() ? this.confirmedGrades.value() : [];
-    return this.gradeCandidates()
-      .filter(attempt => confirmed.includes(attempt.detail.attemptId))
-      .map(attempt => {
-        const day = attempt.detail.completedAt ?? attempt.detail.submittedAt;
-        const course = this.courseNameOf(attempt.courseId);
-        return {
-          id: attempt.detail.attemptId,
-          title: attempt.title ?? this.i18n.t(`${KEY}.widgets.grades.untitled`),
-          subtitle: day ? `${course} · ${this.format.date(day)}` : course,
-          score: attempt.detail.effectiveScore ?? attempt.detail.score,
-          maxScore: 100,
-        };
+    const byCourse = new Map<string, GenericGradeEntry[]>();
+    for (const attempt of this.gradeCandidates()) {
+      if (!confirmed.includes(attempt.detail.attemptId)) continue;
+      const day = attempt.detail.completedAt ?? attempt.detail.submittedAt;
+      const entries = byCourse.get(attempt.courseId) ?? [];
+      entries.push({
+        id: attempt.detail.attemptId,
+        title: attempt.title ?? this.i18n.t(`${KEY}.widgets.grades.untitled`),
+        score: attempt.detail.effectiveScore ?? attempt.detail.score,
+        max: 100,
+        date: day ? new Date(day) : new Date(0),
       });
+      byCourse.set(attempt.courseId, entries);
+    }
+    for (const entries of byCourse.values()) {
+      entries.sort((a, b) => a.date.getTime() - b.date.getTime());
+    }
+    return byCourse;
+  });
+  protected readonly gradesCourses = computed<GenericGradesCourse[]>(() =>
+    (this.validatedCourses() ?? []).map(course => {
+      const scores = (this.gradesByCourse().get(course.id) ?? []).flatMap(entry =>
+        entry.score === null ? [] : [entry.score],
+      );
+      return {
+        id: course.id,
+        name: course.name,
+        average: scores.length
+          ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)
+          : null,
+      };
+    }),
+  );
+  protected readonly gradesCourseId = signal('');
+  protected readonly grades = computed<GenericGradeEntry[]>(() => {
+    const id = this.gradesCourseId() || this.gradesCourses()[0]?.id;
+    return id ? (this.gradesByCourse().get(id) ?? []) : [];
   });
 
-  /**
-   * Courses a per-course widget reads: the ones whose enrollment is validated. A pending one is
-   * skipped, since Course and Accounting answer 403 for it, and nothing is read until it is known
-   * which ones are pending.
-   */
-  private readonly cohortIdsFor = (kind: HomeWidgetKind) => (): string[] | undefined => {
-    const pending = this.statsService.pendingCourseIds();
-    if (!this.has(kind) || !pending) return undefined;
-    return this.cohorts()
-      .map(cohort => cohort.id)
-      .filter(id => !pending.has(id));
-  };
-
-  /** A per-course widget on the home that still waits to know which courses are pending. */
-  private waitsForCourses(kind: HomeWidgetKind): boolean {
-    return this.has(kind) && this.statsService.pendingCourseIds() === undefined;
-  }
-
   private readonly attendanceHistory = rxResource({
-    params: this.cohortIdsFor('attendance'),
+    params: () => (this.hasAttendance() ? this.validatedCourses() : undefined),
     stream: ({ params }) =>
       params.length
         ? forkJoin(
-            params.map(id =>
+            params.map(course =>
               // error-toast-exempt: a course whose attendance cannot be read is left out.
-              this.attendanceService.getMyHistory(id).pipe(
-                map(history => ({ id, history })),
+              this.attendanceService.getMyHistory(course.id).pipe(
+                map(history => ({ course, history })),
                 catchError(() => of(null)),
               ),
             ),
           )
         : of([]),
   });
-  protected readonly attendance = computed<GenericAttendanceItem[]>(() => {
-    if (!this.attendanceHistory.hasValue()) return [];
-    return this.courses().flatMap(course => {
-      const entry = (this.attendanceHistory.value() ?? []).find(item => item?.id === course.id);
-      const percent = entry ? attendancePercent(entry.history) : null;
-      if (!entry || percent === null) return [];
+  protected readonly attendanceLoading = computed(
+    () => (this.hasAttendance() && this.waitsForCourses()) || this.attendanceHistory.isLoading(),
+  );
+  protected readonly attendanceMinimum = ATTENDANCE_MINIMUM;
+  protected readonly attendance = computed<GenericAttendanceCourse[]>(() =>
+    (this.attendanceHistory.hasValue() ? this.attendanceHistory.value() : []).flatMap(entry => {
+      if (!entry || entry.history.classesGiven <= 0) return [];
+      const { history, course } = entry;
+      const percent = Math.round(
+        history.attendancePercent ??
+          ((history.classesGiven - history.absences) / history.classesGiven) * 100,
+      );
+      const status =
+        history.flagged || percent < ATTENDANCE_MINIMUM
+          ? 'alert'
+          : percent < ATTENDANCE_MINIMUM + ATTENDANCE_NEAR_MARGIN
+            ? 'near'
+            : 'ok';
       return [
         {
           id: course.id,
-          course: course.name,
+          name: course.name,
           percent,
-          detail: this.i18n.t(`${KEY}.widgets.attendance.detail`, {
-            absences: entry.history.absences,
-            classes: entry.history.classesGiven,
-          }),
-          category: this.categoryOf(course.id),
+          absences: history.absences,
+          classes: history.classesGiven,
+          status,
         },
       ];
-    });
-  });
-  protected readonly attendanceLabels = computed(() => ({
-    ...this.labelsOf('attendance'),
-    barFor: (course: string): string => this.i18n.t(`${KEY}.widgets.attendance.barFor`, { course }),
-  }));
-
-  // Always read: the reminder at the top shows even when the surveys widget is not on the home.
-  private readonly pendingSurveys = inject(SurveysService).pendingSurveysResource(() => true);
-  /** The survey the reminder talks about: the same one "Mis cursos" picks (see survey-deadline). */
-  protected readonly surveyNotice = computed(() => {
-    const pending = this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : [];
-    return pickPendingSurvey(pending, new Date()) ?? null;
-  });
-  protected readonly surveys = computed<GenericPendingSurvey[]>(() =>
-    (this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : []).map(survey => ({
-      id: survey.surveyId,
-      title: survey.title,
-      detail: survey.subjectName,
-    })),
+    }),
   );
-  protected readonly surveysLabels = computed(() => ({
-    ...this.labelsOf('surveys'),
-    pending: this.i18n.t(`${KEY}.widgets.surveys.pending`),
-    subtitle: this.i18n.t(`${KEY}.widgets.surveys.subtitle`),
-  }));
+
+  /** Pending surveys with a known archive date: the widget needs the day each one closes. */
+  protected readonly surveys = computed<GenericPendingSurvey[]>(() => {
+    const now = new Date();
+    return (this.pendingSurveys.hasValue() ? (this.pendingSurveys.value() ?? []) : []).flatMap(
+      survey => {
+        const daysLeft = surveyDaysLeft(survey.archivedAt, now);
+        if (daysLeft === null || !survey.archivedAt) return [];
+        return [
+          {
+            id: survey.surveyId,
+            course: survey.subjectName,
+            closesAt: new Date(Date.parse(survey.archivedAt) + SURVEY_GRACE_DAYS * DAY_MS),
+            daysLeft,
+            anonymous: false,
+          },
+        ];
+      },
+    );
+  });
+  protected readonly surveysLoading = this.pendingSurveys.isLoading;
+
+  protected openSurvey(surveyId: string): void {
+    const survey = this.pendingSurveys.value()?.find(item => item.surveyId === surveyId);
+    if (survey) void this.router.navigate(['/courses', survey.cohortId, 'survey']);
+  }
 
   private readonly inventories = rxResource({
-    params: this.cohortIdsFor('backpack'),
+    params: () => (this.hasBackpack() ? this.validatedCourses() : undefined),
     stream: ({ params }) =>
       params.length
         ? forkJoin(
-            params.map(id =>
-              this.accounting.getMyItems(id).pipe(
-                map(inventory => ({ id, items: groupBackpack(inventory.items ?? []) })),
+            params.map(course =>
+              this.accounting.getMyItems(course.id).pipe(
+                map(inventory => ({
+                  id: course.id,
+                  name: course.name,
+                  items: (inventory.items ?? []).filter(item => item.status !== 'CONSUMED').length,
+                })),
                 // error-toast-exempt: a course whose items cannot be read is left out.
                 catchError(() => of(null)),
               ),
@@ -576,39 +552,104 @@ export class StudentHomeComponent {
           )
         : of([]),
   });
-  protected readonly backpack = computed<GenericBackpackGroup[]>(() => {
-    if (!this.inventories.hasValue()) return [];
-    return this.courses().flatMap(course => {
-      const entry = (this.inventories.value() ?? []).find(item => item?.id === course.id);
-      return entry?.items.length
-        ? [
-            {
-              id: course.id,
-              course: course.name,
-              category: this.categoryOf(course.id),
-              items: entry.items,
-            },
-          ]
-        : [];
-    });
-  });
-  protected readonly backpackLabels = computed(() => ({
-    ...this.labelsOf('backpack'),
-    total: (count: number): string => this.i18n.t(`${KEY}.widgets.backpack.total`, { count }),
-    more: (count: number): string => this.i18n.t(`${KEY}.widgets.backpack.more`, { count }),
-    itemsOf: (course: string): string => this.i18n.t(`${KEY}.widgets.backpack.itemsOf`, { course }),
-  }));
-
-  protected readonly gradesLabels = computed(() => ({
-    ...this.labelsOf('grades'),
-    delivered: this.i18n.t(`${KEY}.widgets.grades.delivered`),
-  }));
-
-  protected readonly attendanceLoading = computed(
-    () => this.waitsForCourses('attendance') || this.attendanceHistory.isLoading(),
-  );
-  protected readonly surveysLoading = this.pendingSurveys.isLoading;
   protected readonly backpackLoading = computed(
-    () => this.waitsForCourses('backpack') || this.inventories.isLoading(),
+    () => (this.hasBackpack() && this.waitsForCourses()) || this.inventories.isLoading(),
   );
+  protected readonly backpack = computed<GenericBackpackCourse[]>(() =>
+    (this.inventories.hasValue() ? this.inventories.value() : []).flatMap(entry =>
+      entry ? [entry] : [],
+    ),
+  );
+  protected readonly backpackCourseId = signal('');
+  /** Course the widget shows (the widget falls back to the first one), for its 3D backpack. */
+  protected readonly backpackCourseName = computed(() => {
+    const courses = this.backpack();
+    return (courses.find(course => course.id === this.backpackCourseId()) ?? courses[0])?.name;
+  });
+
+  // The roadmap of every course is a large read: at most 2 at a time, and only with the
+  // calendar on the board.
+  private readonly roadmaps = rxResource({
+    params: () => (this.hasCalendar() ? this.validatedCourses() : undefined),
+    stream: ({ params }) =>
+      from(params).pipe(
+        mergeMap(
+          course =>
+            this.roadmapData.getRoadmap(course.id, undefined, { quiet: true }).pipe(
+              map(roadmap => ({ course, roadmap })),
+              // error-toast-exempt: a course whose roadmap cannot be read is left out.
+              catchError(() => of(null)),
+            ),
+          ROADMAP_READS_AT_ONCE,
+        ),
+        toArray(),
+      ),
+  });
+  protected readonly calendarLoading = computed(
+    () => (this.hasCalendar() && this.waitsForCourses()) || this.roadmaps.isLoading(),
+  );
+  protected readonly calendarMonth = signal<Date | string | null>(new Date());
+  protected readonly today = new Date();
+  /** Closing dates of the visible roadmap nodes, and of the pending surveys. */
+  protected readonly calendarEvents = computed<GenericCalendarEvent[]>(() => {
+    const closings = (this.roadmaps.hasValue() ? this.roadmaps.value() : []).flatMap(entry =>
+      entry
+        ? visibleSections(entry.roadmap.sections).flatMap(section =>
+            section.activities.flatMap(activity =>
+              activity.availableUntil
+                ? [
+                    {
+                      date: new Date(activity.availableUntil),
+                      type: 'close' as const,
+                      title: activity.name,
+                      detail: entry.course.name,
+                    },
+                  ]
+                : [],
+            ),
+          )
+        : [],
+    );
+    const surveys = this.surveys().map(survey => ({
+      date: survey.closesAt,
+      type: 'survey' as const,
+      title: this.i18n.t(`${KEY}.widgets.calendar.surveyCloses`),
+      detail: survey.course,
+    }));
+    return [...closings, ...surveys];
+  });
+
+  /** Some widget on the board still reads its data, or waits to know which courses it reads. */
+  private readonly widgetsLoading = computed(() => {
+    const on = new Set(this.layout().map(item => item.id));
+    return (
+      (on.size > 0 && this.waitsForCourses()) ||
+      (on.has('grades') && this.gradesLoading()) ||
+      (on.has('attendance') && this.attendanceLoading()) ||
+      (on.has('surveys') && this.surveysLoading()) ||
+      (on.has('backpack') && this.backpackLoading()) ||
+      (on.has('calendar') && this.calendarLoading())
+    );
+  });
+  /**
+   * First load of the home: the course cards and the board stay as skeletons until the stats of
+   * the courses and the first data of every widget are in, so the whole home shows up at once.
+   * Once shown it stays: a later read (another course, a new widget) uses its own skeleton.
+   */
+  protected readonly homeLoading = linkedSignal<boolean, boolean>({
+    source: computed(() => this.statsLoading() || this.widgetsLoading()),
+    computation: (loading, previous) => previous?.value !== false && loading,
+  });
+
+  protected openGrades(): void {
+    void this.router.navigateByUrl('/attempts');
+  }
+
+  protected openAttendance(courseId: string): void {
+    void this.router.navigate(['/courses', courseId, 'progress', 'attendance']);
+  }
+
+  protected openBackpack(courseId: string): void {
+    void this.router.navigate(['/accounting', 'inventory'], { queryParams: { course: courseId } });
+  }
 }

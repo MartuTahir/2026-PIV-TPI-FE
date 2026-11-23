@@ -46,6 +46,12 @@ export type CourseImportKey =
   | 'frontend'
   | 'persistence'
   | 'practicalType'
+  | 'template'
+  | 'starterFiles'
+  | 'visibleTests'
+  | 'hiddenTests'
+  | 'path'
+  | 'content'
   | 'livesPolicy'
   | 'questions'
   | 'options'
@@ -104,6 +110,12 @@ export const COURSE_IMPORT_KEY_ALIASES: Readonly<Record<CourseImportKey, readonl
   frontend: [],
   persistence: ['persistencia'],
   practicalType: ['tipoPractico', 'tipoPratico'],
+  template: ['plantilla', 'modelo'],
+  starterFiles: ['codigoBase'],
+  visibleTests: ['testsVisibles', 'testesVisiveis'],
+  hiddenTests: ['testsOcultos', 'testesOcultos'],
+  path: ['ruta', 'caminho'],
+  content: ['contenido', 'conteudo'],
   livesPolicy: ['politicaVidas', 'politicaDasVidas'],
   questions: ['preguntas', 'perguntas'],
   options: ['opciones', 'opcoes'],
@@ -202,7 +214,7 @@ const ENUM_ALIASES: Readonly<
     SQL: [],
     CSHARP: ['C#'],
   },
-  frontend: { NONE: [], ANGULAR: [], TYPESCRIPT: [], JAVASCRIPT: [], STATIC: [] },
+  frontend: { NONE: [], ANGULAR: [], TYPESCRIPT: [], JAVASCRIPT: [] },
   persistence: { NONE: [], H2: [] },
   // Lives policy of a roadmap node (`LivesPolicy` of tpi-roadmap).
   livesPolicy: {

@@ -17,6 +17,7 @@ interface PreviewState {
   draft: WritableSignal<RankingSettings | undefined>;
   displayedPreview: WritableSignal<BackendStudentRankingView | undefined>;
   rows: Signal<GenericTableRow[]>;
+  fieldOptions: readonly { field: string; label: string }[];
   previewFieldHidden(row: GenericTableRow, key: string): boolean;
 }
 
@@ -60,6 +61,37 @@ describe('ranking settings threshold-only preview', () => {
     },
   });
 
+  it.each(['COMPACT', 'FULL'] as const)(
+    'keeps two tied first positions in the %s preview',
+    visibility => {
+      const stats = {
+        level: 1,
+        badges: 0,
+        lostLives: 0,
+        completedExercises: 0,
+        mandatoryPassedPct: 0,
+        tiebreak: 'shared' as const,
+      };
+      const me = {
+        studentId: 'me',
+        position: 1,
+        percentile: 100,
+        zone: 'none' as const,
+        xpTotal: 0,
+        stats,
+      };
+      page.displayedPreview.set({
+        ...preview(),
+        visibility,
+        me,
+        totalEnrolled: 2,
+        cutoffs: null,
+        list: [me, { ...me, studentId: 'peer' }],
+      });
+      expect(page.rows().map(item => item['position'])).toEqual([1, 1]);
+    },
+  );
+
   it('uses the backend cutoff positions without requiring student stats or visible candidates', () => {
     page.displayedPreview.set(preview());
 
@@ -76,6 +108,14 @@ describe('ranking settings threshold-only preview', () => {
     expect(page.rows().map(row => row['id'])).toEqual(['p10']);
   });
 
+  it('uses the view mode to control peer names', () => {
+    expect(page.fieldOptions.map(option => option.field)).not.toContain('NAME');
+    page.displayedPreview.set({ ...preview(), visibility: 'COMPACT' });
+    expect(page.previewFieldHidden({ id: 'peer' }, 'name')).toBe(true);
+    page.displayedPreview.set({ ...preview(), visibility: 'FULL' });
+    expect(page.previewFieldHidden({ id: 'peer' }, 'name')).toBe(false);
+  });
+
   it('updates blurred fields from the unsaved teacher selection', () => {
     page.draft.set({
       visibility: 'COMPACT',
@@ -83,7 +123,7 @@ describe('ranking settings threshold-only preview', () => {
       compactHiddenFields: ['NAME', 'LEVEL'],
       fullHiddenFields: [],
     });
-    page.displayedPreview.set({ ...preview(), hiddenFields: [] });
+    page.displayedPreview.set({ ...preview(), visibility: 'COMPACT', hiddenFields: [] });
     const peer = { id: 'peer' };
 
     expect(page.previewFieldHidden(peer, 'name')).toBe(true);
@@ -92,6 +132,6 @@ describe('ranking settings threshold-only preview', () => {
     expect(page.previewFieldHidden({ id: 'self' }, 'name')).toBe(false);
 
     page.draft.update(settings => ({ ...settings!, compactHiddenFields: [] }));
-    expect(page.previewFieldHidden(peer, 'name')).toBe(false);
+    expect(page.previewFieldHidden(peer, 'name')).toBe(true);
   });
 });

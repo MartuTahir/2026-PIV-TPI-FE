@@ -38,6 +38,7 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import {
@@ -57,6 +58,9 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 const VIEW_KEY = 'tpi.view.courses.myAttempts';
+
+/** The list refreshes itself; page, filters and search live in signals and are kept. */
+const ATTEMPTS_POLL_MS = 15_000;
 const ALL = 'ALL';
 const STATE_FILTERS: GradeCellState[] = ['passed', 'failed', 'pendingCorrection', 'inProgress'];
 const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
@@ -190,15 +194,6 @@ const SEARCH_DEBOUNCE_MS = 300;
             </generic-button>
           }
         </div>
-        <generic-button
-          class="refresh-attempts"
-          variant="quiet"
-          size="md"
-          [disabled]="history.isLoading()"
-          (click)="history.reload()"
-        >
-          {{ 'courses.attempts.refresh' | t }}
-        </generic-button>
         <generic-view-toggle
           size="control"
           [mode]="mode()"
@@ -524,7 +519,12 @@ export class CohortAttemptsPageComponent {
   });
 
   constructor() {
-    afterNextRender(() => this.heading().nativeElement.focus());
+    afterNextRender(() => this.heading().nativeElement.focus({ preventScroll: true }));
+
+    pollEvery(() => this.history.reload(), {
+      intervalMs: ATTEMPTS_POLL_MS,
+      isBusy: () => this.history.isLoading(),
+    });
 
     // Debounce search typing ~300ms before it updates debouncedSearch; reset page synchronously with debounced update
     effect(onCleanup => {

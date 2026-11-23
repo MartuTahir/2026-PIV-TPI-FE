@@ -1,14 +1,8 @@
 import { formatCents, GradeScale } from './grade-scale';
 
-/**
- * Points of one question of a quiz being composed: what the professor sees in its field and
- * whether that value is fixed by hand or filled in automatically.
- */
+/** Points of one question of a quiz being composed: the value its row shows, in the quiz scale ("12,5"). */
 export interface QuizPointsEntry {
-  /** The points as typed, in the quiz scale ("12,5"). */
   pointsInput: string;
-  /** True once the professor typed the value: it stays put while the rest is redistributed. */
-  locked: boolean;
 }
 
 /** Up to 3 integer digits and 2 decimals, with comma or dot. */
@@ -22,14 +16,6 @@ export const POINTS_PATTERN = /^-?\d{1,3}([.,]\d{1,2})?$/;
 export const toCents = (raw: string): number => {
   const parsed = Number(raw.replace(',', '.'));
   return Number.isFinite(parsed) ? Math.round(parsed * 100) : 0;
-};
-
-/** Cents a fixed value takes from the pool: only a valid, positive amount counts. */
-const fixedCents = (raw: string): number => {
-  const trimmed = raw.trim();
-  if (!POINTS_PATTERN.test(trimmed)) return 0;
-  const cents = toCents(trimmed);
-  return cents > 0 ? cents : 0;
 };
 
 /** Maximum accepted rounding shortfall from the full score: 0,05 points, in cents. */
@@ -67,51 +53,6 @@ export const isWithinSumTolerance = (
   (allowOvershoot || totalCents <= fullScoreCents) &&
   Math.abs(totalCents - fullScoreCents) * (100 / scale) <= sumToleranceCents(questions);
 
-/** The value of the points select that opens the free-typed points: not a number, so it never clashes with one. */
-export const CUSTOM_POINTS_VALUE = 'custom';
-
-/** Steps a scale offers in its points select: the step is the scale over this, so both scales get 20. */
-const POINTS_STEPS_PER_SCALE = 20;
-
-/** The shares of the full score the points select offers, in ten-thousandths: 3333 is 33,33 %, not a third. */
-const POINTS_SHARES = [1000, 2000, 2500, 3333, 5000, 7500, 10000];
-
-/**
- * The step of the points select in cents of the scale: 0,50 on a scale of 10, 5 on a scale of 100.
- * @param scale the scale the points are typed in
- * @returns the step in cents of the scale
- */
-export const pointsStepCents = (scale: GradeScale): number =>
-  (scale * 100) / POINTS_STEPS_PER_SCALE;
-
-/**
- * The values a question's points can take from its select: a step of the scale up to the most the
- * question may take, the usual shares of the full score (10 %, 25 %, 33,33 %...), the even share when
- * it fits, and the current value even when it is off the list.
- * @param currentCents the value the question has now, in cents of the scale; null when it has none
- * @param maxCents the most the question may take, in cents of the scale
- * @param evenShareCents the even share of the full score, in cents of the scale
- * @param scale the scale the points are typed in
- * @returns the values in cents, ascending and without repeats
- */
-export function pointsChoices(
-  currentCents: number | null,
-  maxCents: number,
-  evenShareCents: number,
-  scale: GradeScale,
-): number[] {
-  const choices = new Set<number>();
-  const offer = (cents: number): void => {
-    if (cents > 0 && cents <= maxCents) choices.add(cents);
-  };
-  const step = pointsStepCents(scale);
-  for (let cents = step; cents <= maxCents; cents += step) offer(cents);
-  for (const share of POINTS_SHARES) offer(Math.round((scale * 100 * share) / 10000));
-  offer(evenShareCents);
-  if (currentCents !== null && currentCents > 0) choices.add(currentCents);
-  return [...choices].sort((a, b) => a - b);
-}
-
 /** Why the text of a points value is not one: empty, not of the pattern, or not above 0. */
 export type PointsFormatProblem = 'empty' | 'invalid' | 'notPositive';
 
@@ -128,43 +69,32 @@ export const pointsFormatProblem = (raw: string): PointsFormatProblem | null => 
 };
 
 /**
- * Splits what the fixed questions leave of the full score between the automatic ones, each one
- * getting the same amount rounded to the cent. The editor accepts a small shortfall (33,33 x 3 is
- * 99,99), then adds its residual cent to the final question in the save request.
- * Fixed values are never touched. With nothing left, the automatic questions get 0 and the quiz
- * reports it.
+ * Splits the full score evenly between the questions, each one getting the same amount rounded to
+ * the cent. The editor accepts a small shortfall (33,33 x 3 is 99,99), then adds its residual cent
+ * to the final question in the save request. Nothing is typed by hand.
  * @param entries the questions, in order
  * @param fullScore the full score of the quiz, in cents
- * @param locale the locale the filled-in points are written in
- * @returns the same entries with the automatic points filled in
+ * @param locale the locale the points are written in
+ * @returns the same entries with their points set
  */
 export function rebalancePoints<T extends QuizPointsEntry>(
   entries: readonly T[],
   fullScore: number,
   locale?: string,
 ): T[] {
-  const automatic = entries.filter(entry => !entry.locked).length;
-  if (automatic === 0) return [...entries];
-  const fixed = entries.reduce(
-    (sum, entry) => sum + (entry.locked ? fixedCents(entry.pointsInput) : 0),
-    0,
-  );
-  const pool = Math.max(0, fullScore - fixed);
-  // Half up, in whole cents: (2 x pool + automatic) / (2 x automatic), rounded down.
-  const share = Math.floor((2 * pool + automatic) / (2 * automatic));
+  const count = entries.length;
+  if (count === 0) return [];
+  // Half up, in whole cents: (2 x pool + count) / (2 x count), rounded down.
+  const share = Math.floor((2 * fullScore + count) / (2 * count));
   // With many questions the equal rounded shares can drift past what the backend accepts (22 x 4,55);
   // only then the leftover cents are handed out one by one so the total stays exact.
-  const allowedDrift = Math.floor(
-    (fullScore * sumToleranceCents(entries.length)) / FULL_SCORE_CENTS,
-  );
-  // A rounded share may land above the score (e.g. 6 x 16,67). The composer may accept a
-  // small shortfall caused by rounding, but an overshoot is never valid, so distribute those
-  // leftover cents instead of producing a total the save validator will reject.
-  const spread = share * automatic > pool || Math.abs(share * automatic - pool) > allowedDrift;
-  const base = Math.floor(pool / automatic);
-  let leftover = pool - base * automatic;
+  const allowedDrift = Math.floor((fullScore * sumToleranceCents(count)) / FULL_SCORE_CENTS);
+  // A rounded share may land above the score (e.g. 6 x 16,67). A small shortfall is accepted, but an
+  // overshoot never is, so distribute those leftover cents instead of a total the save rejects.
+  const spread = share * count > fullScore || Math.abs(share * count - fullScore) > allowedDrift;
+  const base = Math.floor(fullScore / count);
+  let leftover = fullScore - base * count;
   return entries.map(entry => {
-    if (entry.locked) return entry;
     const cents = spread ? base + (leftover > 0 ? 1 : 0) : share;
     if (spread && leftover > 0) leftover--;
     return { ...entry, pointsInput: formatCents(cents, locale) };

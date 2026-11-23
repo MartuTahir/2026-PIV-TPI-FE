@@ -48,6 +48,16 @@ describe('ArcadeFinishSignComponent', () => {
     expect(host.querySelector('.finish-score')).toBeNull();
   });
 
+  it('still says the professor has to grade when the withheld result gives no count', () => {
+    fixture.componentRef.setInput('awaitingReview', true);
+    fixture.componentRef.setInput('pendingCount', 0);
+    fixture.detectChanges();
+
+    const review = (fixture.nativeElement as HTMLElement).querySelector('.finish-review');
+    expect(review?.textContent).toContain('Falta que el profesor corrija tus respuestas abiertas.');
+    expect(review?.textContent).not.toMatch(/\d/);
+  });
+
   it.each([false, true])(
     'puts the secondary way out before the main detail action (desert=%s)',
     desert => {
@@ -60,10 +70,26 @@ describe('ArcadeFinishSignComponent', () => {
       expect(buttons.map(button => button.className.includes('finish-back'))).toEqual([
         true,
         false,
+        false,
       ]);
-      expect(buttons[1].classList.contains('finish-detail')).toBe(true);
+      expect(buttons[1].classList.contains('finish-summary')).toBe(true);
+      expect(buttons[2].classList.contains('finish-detail')).toBe(true);
     },
   );
+
+  it.each([false, true])('offers the summary of the attempt (desert=%s)', desert => {
+    fixture.componentRef.setInput('themedActions', desert);
+    const summary = vi.fn();
+    fixture.componentInstance.summary.subscribe(summary);
+    fixture.detectChanges();
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.finish-summary',
+    )!;
+    expect(button.textContent).toContain('Ver resumen');
+    button.click();
+    expect(summary).toHaveBeenCalledTimes(1);
+  });
 
   it.each([false, true])(
     'always offers the way out, the course when it is known, else the home, with desert=%s',
@@ -222,7 +248,7 @@ describe('ArcadeFinishSignComponent', () => {
       expect(chips[0]?.textContent).toContain('XP');
     });
 
-    it('shows not-verifiable wording instead of 0 when coins or lives are UNKNOWN', () => {
+    it('shows unreadable coins and not-verifiable lives instead of 0 when they are UNKNOWN', () => {
       fixture.componentRef.setInput('reward', {
         kind: 'settled',
         coins: null,
@@ -236,8 +262,8 @@ describe('ArcadeFinishSignComponent', () => {
 
       const chips = Array.from(host().querySelectorAll('.reward-chip'));
       expect(chips.length).toBe(2);
-      expect(chips[0]?.textContent).toContain('No verificable.');
-      expect(chips[0]?.textContent).toContain('monedas');
+      expect(chips[0]?.textContent).toContain('No pudimos leer tus monedas de este intento.');
+      expect(chips[0]?.textContent).not.toContain('No verificable.');
       expect(chips[1]?.textContent).toContain('No verificable.');
       expect(chips[1]?.textContent).toContain('vidas');
     });
@@ -279,13 +305,33 @@ describe('ArcadeFinishSignComponent', () => {
       );
     });
 
-    it('says no item was consumed, in the words of the classic summary', () => {
+    it('says the student entered without items, with no list title, when Motor lists none', () => {
       fixture.componentRef.setInput('items', { consumed: [], pending: false });
       fixture.detectChanges();
 
-      expect(host().querySelector('.finish-items')?.textContent).toContain(
-        'No se consumieron ítems en este intento.',
-      );
+      const finishItems = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(finishItems).toContain('Entraste sin ítems en este intento.');
+      expect(finishItems).not.toContain('Ítems consumidos');
+      expect(finishItems).not.toContain('No pudimos leer');
+    });
+
+    it('says the items are not verifiable, not unavailable, when the settlement cannot tell them', () => {
+      fixture.componentRef.setInput('reward', { kind: 'nothing', itemsStatus: 'UNKNOWN' });
+      fixture.componentRef.setInput('items', null);
+      fixture.detectChanges();
+
+      const finishItems = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(finishItems).toContain('No verificable.');
+      expect(finishItems).not.toContain('No pudimos leer');
+    });
+
+    it('keeps the list title while the items load', () => {
+      fixture.componentRef.setInput('itemsLoading', true);
+      fixture.detectChanges();
+
+      const finishItems = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(finishItems).toContain('Ítems consumidos');
+      expect(finishItems).not.toContain('Entraste sin ítems');
     });
 
     it('does not say it is still confirming once the prize is settled, it says there is no news', () => {
@@ -307,6 +353,57 @@ describe('ArcadeFinishSignComponent', () => {
       expect(text).toContain('Escudo');
       expect(text).toContain('Se consumió el ítem.');
       expect(host().querySelector('.finish-items generic-item-icon')).not.toBeNull();
+    });
+
+    it('says the shield kept the life of a failed attempt with nothing else to move', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'nothing',
+        verdict: 'failed',
+        // Motor confirmed the life with SHIELD_APPLIED: the page passes it on as `shielded`.
+        lifeOutcome: 'shielded',
+        coinsUnavailable: false,
+        livesNow: 3,
+        maxLives: 3,
+      });
+      fixture.componentRef.setInput('items', {
+        consumed: [{ ...shield, remainingUses: 1, maxCharges: 2 }],
+        pending: false,
+      });
+      fixture.detectChanges();
+
+      const text = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(text).toContain('No perdiste una vida: el escudo la protegió.');
+      expect(text).not.toContain('Se consumió una carga');
+    });
+
+    it('says a boost had nothing to multiply, as the items recap does', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'nothing',
+        verdict: 'failed',
+        xp: 0,
+        lifeOutcome: 'lost',
+        coinsUnavailable: false,
+        livesNow: 2,
+        maxLives: 3,
+      });
+      fixture.componentRef.setInput('items', {
+        consumed: [
+          {
+            id: 'i2',
+            effect: 'BOOST_COINS',
+            name: 'moneditas',
+            art: { kind: 'coin-boost', tier: 1 },
+            remainingUses: 0,
+            maxCharges: 3,
+          },
+        ],
+        pending: false,
+      });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-items')?.textContent).toContain(
+        'No ganaste monedas en este intento, así que el boost no tuvo nada para multiplicar.',
+      );
     });
 
     it('waits for the summary before saying anything about the items', () => {

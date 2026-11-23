@@ -2,7 +2,6 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
@@ -16,9 +15,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import {
   GenericButton,
   GenericCallout,
-  GenericConfirmModal,
-  GenericDataItem,
-  GenericDataList,
   GenericDisclosure,
   GenericEmptyState,
   GenericInput,
@@ -34,10 +30,7 @@ import { AppDateTimePipe, RegionalFormatService } from '../../../../../../core/f
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import {
-  creditRangeIsValid,
-  formatCreditDecimal,
-} from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
+import { creditRangeIsValid } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
 
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
@@ -45,25 +38,18 @@ import { cohortStatusAndDates } from '../../../16-teacher-panel/data-access/teac
 import {
   AdminCourseCreditQuery,
   AdminCourseCreditSummary,
-  AdminCreditPolicy,
+  CourseCreditCosts,
   CourseCreditGroup,
 } from '../../data-access/admin-ai-credit.models';
-import {
-  ADMIN_CREDIT_BALANCE_KEYS,
-  creditBalanceIsZero,
-  creditFinanceDiscrepancies,
-  creditUsdText,
-} from '../../data-access/admin-ai-credit-format';
+import { costIsUnpriced, creditUsdText } from '../../data-access/admin-ai-credit-format';
 import { AdminAiCreditsService } from '../../data-access/admin-ai-credits.service';
 import { domainLabel } from '../../data-access/ai-domain-labels';
 import { ConsumptionProblem, toConsumptionProblem } from '../../data-access/consumption-error';
 import { AI_CONSUMPTION_HELP_TOPICS } from '../../help-topics';
-import { AdminCreditAmountComponent } from '../../ui/admin-credit-amount/admin-credit-amount.component';
 import { AdminCreditTokenUsageComponent } from '../../ui/admin-credit-token-usage/admin-credit-token-usage.component';
 import { ConsumptionPageHeadComponent } from '../../ui/consumption-page-head/consumption-page-head.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { CourseBudgetManagerComponent } from '../course-budget-manager/course-budget-manager.component';
-import { CourseCreditEconomyAdminComponent } from '../course-credit-economy-admin/course-credit-economy-admin.component';
 
 /**
  * Milliseconds between the silent reads of the course accounts (`pollEvery`: no button, no
@@ -84,16 +70,13 @@ interface FeatureRow extends GenericTableRow {
 
 /**
  * Course Credits screen and the routed physical usage detail of Course Consumption.
- * Credits shows the current course budget and student balances. The usage detail shows the
+ * Credits shows the course credits and their sale in Market. The usage detail shows the
  * physical usage of the selected period, in total and by feature. Both URLs keep the course.
  *
- * - The budget and its editor are `CourseBudgetManagerComponent`, the same one Curso → IA →
- *   Créditos shows to an ADMIN, so both routes write the budget the same way.
- * - The recorded totals of the answer are not shown: they are already inside the balance, and the
- *   admin supervises the course, not each settlement.
- * - The balance is current: the period only filters the physical usage.
- * - The conversion is said in one line from the summary itself; the full policy (formula) is read
- *   only when its disclosure opens, since every read is audited.
+ * - Credits (G03 LF2) is `CourseBudgetManagerComponent` alone, the same one Curso → IA →
+ *   Créditos shows to an ADMIN: the course credits in credits, the four figures and the Market
+ *   sale. Student balances, the credit policy and the economy V2 panel are not shown.
+ * - The usage detail reads the course summary; the period only filters the physical usage.
  * - There is no refresh button: the summary is read again when the course or the period changes,
  *   and a failure offers its own retry.
  * - Nothing is computed: amounts are the decimal strings the service sent, null is unknown.
@@ -107,8 +90,6 @@ interface FeatureRow extends GenericTableRow {
     GenericButton,
     PageComponent,
     GenericCallout,
-    GenericConfirmModal,
-    GenericDataList,
     GenericDisclosure,
     GenericEmptyState,
     GenericInput,
@@ -118,11 +99,9 @@ interface FeatureRow extends GenericTableRow {
     HelpHintComponent,
     CoursePickerComponent,
     ConsumptionStateComponent,
-    AdminCreditAmountComponent,
     AdminCreditTokenUsageComponent,
     TPipe,
     CourseBudgetManagerComponent,
-    CourseCreditEconomyAdminComponent,
   ],
   templateUrl: './ai-credits-course-page.component.html',
   styleUrl: './ai-credits-course-page.component.css',
@@ -135,19 +114,11 @@ export class AiCreditsCoursePageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(AdminAiCreditsService);
   private readonly catalog = inject(AdminCourseCatalogService);
-  private readonly destroyRef = inject(DestroyRef);
   readonly usageDetail = this.route.snapshot.data?.['usageDetail'] === true;
 
   protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
-  protected readonly balanceKeys = ADMIN_CREDIT_BALANCE_KEYS;
 
   private readonly budgetManager = viewChild(CourseBudgetManagerComponent);
-  private readonly economyAdmin = viewChild(CourseCreditEconomyAdminComponent);
-  /** Typed values of the credit economy panel are about to be dropped: asks first. */
-  readonly economyDiscardOpen = signal(false);
-  private economyDecision: ((allow: boolean) => void) | null = null;
-
-  /** Course on display; empty until the admin picks one. */
   readonly courseCohortId = signal(
     this.route.snapshot.paramMap?.get('courseId') ??
       this.route.snapshot.queryParamMap.get('course') ??
@@ -163,12 +134,6 @@ export class AiCreditsCoursePageComponent {
     const context = cohortStatusAndDates(course, this.i18n.locale(), this.i18n, this.format);
     return `${course.name} · ${context}`;
   });
-  /** The economy reads MANAGED: the budget editor stays, with a note on what a change does. */
-  readonly economyManaged = computed(() => this.economyAdmin()?.managed() ?? false);
-  /** MANAGED with an approved teacher contribution: the total is managed by contributions. */
-  readonly economyTeacherFunded = computed(() => this.economyAdmin()?.teacherFunded() ?? false);
-
-  /** Days typed in the period form, applied only when valid. */
   readonly fromDraft = signal('');
   readonly toDraft = signal('');
   /** Whether the typed period is invalid; shown after "Aplicar". */
@@ -176,11 +141,9 @@ export class AiCreditsCoursePageComponent {
   /** Period applied to the summary; empty lets the service use the current month. */
   readonly range = signal<{ from?: string; to?: string }>({});
 
-  /** Whether the policy disclosure was opened: the full policy is read only then. */
-  readonly policyOpen = signal(false);
-
+  /** The summary is read for the usage detail only: Credits shows no student balances. */
   readonly query = computed<AdminCourseCreditQuery | undefined>(() => {
-    const courseCohortId = this.courseCohortId();
+    const courseCohortId = this.usageDetail ? this.courseCohortId() : '';
     return courseCohortId ? { courseCohortId, ...this.range() } : undefined;
   });
 
@@ -204,51 +167,31 @@ export class AiCreditsCoursePageComponent {
     return error ? toConsumptionProblem(error) : null;
   });
 
-  /** Required financial amounts that arrived as null: a contract discrepancy, never a zero. */
-  readonly discrepancies = computed(() => {
-    const summary = this.summaryData();
-    return summary ? creditFinanceDiscrepancies(summary.financial) : [];
-  });
-
-  /** Whether no student of the course has an economic account yet. */
-  readonly noAccounts = computed(() => this.summaryData()?.financial.studentAccounts === 0);
-
-  /** Unknown or missing amounts never count as a zero balance. */
-  readonly balanceIsZero = computed(() => {
-    const summary = this.summaryData();
-    return !!summary && creditBalanceIsZero(summary.financial.balance);
-  });
-
-  /** Quality warnings that apply, shown even while the breakdown is closed. */
-  readonly qualityWarnings = computed(() => {
-    const quality = this.summaryData()?.financial.financialQuality;
-    if (!quality) {
-      return [];
-    }
-    const warnings: { key: string; count?: number }[] = [];
-    if (quality.hasEstimatedSettlements) {
-      warnings.push({ key: 'estimated' });
-    }
-    if (quality.hasPartialSettlements) {
-      warnings.push({ key: 'partial' });
-    }
-    if (quality.pendingAttempts > 0) {
-      warnings.push({ key: 'pending', count: quality.pendingAttempts });
-    }
-    return warnings;
-  });
-
-  /** Physical cost of the period: the full one, or the known part marked incomplete. */
   readonly physicalCost = computed(() => {
     this.i18n.lang();
     const costs = this.summaryData()?.physical.totals.costs;
     if (!costs) {
       return null;
     }
+    if (costIsUnpriced(costs)) {
+      return {
+        value: this.i18n.t('admin.aiConsumption.credits.course.costUnpriced'),
+        complete: false,
+        unpriced: true,
+      };
+    }
     const unknown = this.i18n.t('admin.aiConsumption.credits.amount.unknown');
     return costs.costUsd !== null
-      ? { value: creditUsdText(costs.costUsd, this.i18n.locale(), unknown), complete: true }
-      : { value: creditUsdText(costs.knownCostUsd, this.i18n.locale(), unknown), complete: false };
+      ? {
+          value: creditUsdText(costs.costUsd, this.i18n.locale(), unknown),
+          complete: true,
+          unpriced: false,
+        }
+      : {
+          value: creditUsdText(costs.knownCostUsd, this.i18n.locale(), unknown),
+          complete: false,
+          unpriced: false,
+        };
   });
 
   /** The features of the course with usage, as the service listed them. */
@@ -256,17 +199,6 @@ export class AiCreditsCoursePageComponent {
     this.i18n.lang();
     const groups = this.summaryData()?.physical.domains ?? [];
     return groups.map(group => this.featureRow(group));
-  });
-
-  /** The conversion in one line, from the summary; a hint to open the policy before it arrives. */
-  readonly policySummary = computed(() => {
-    this.i18n.lang();
-    const policy = this.summaryData()?.policy;
-    return policy
-      ? this.i18n.t('admin.aiConsumption.credits.policy.conversionValue', {
-          factor: formatCreditDecimal(policy.factor, this.i18n.locale()),
-        })
-      : this.i18n.t('admin.aiConsumption.credits.policy.summary');
   });
 
   /** Columns of the features table: the numbers right-aligned, as on the Funcionalidades screen. */
@@ -282,20 +214,8 @@ export class AiCreditsCoursePageComponent {
     ];
   });
 
-  // ── Policy ──
-  private readonly policy = this.service.policyResource(() => this.policyOpen());
-  readonly policyData = computed<AdminCreditPolicy | undefined>(() =>
-    this.policy.error() || !this.policy.hasValue() ? undefined : this.policy.value(),
-  );
-  readonly policyLoading = computed(() => this.policy.isLoading());
-  readonly policyProblem = computed<ConsumptionProblem | null>(() => {
-    const error = this.policy.error();
-    return error ? toConsumptionProblem(error) : null;
-  });
-
   constructor() {
     if (this.usageDetail) this.catalog.ensureLoaded();
-    this.destroyRef.onDestroy(() => this.economyDecision?.(false));
     // The router reuses this screen when only the course changes, so the course follows the URL.
     const courseParams = this.usageDetail ? this.route.paramMap : this.route.queryParamMap;
     courseParams?.pipe(takeUntilDestroyed()).subscribe(params => {
@@ -329,51 +249,30 @@ export class AiCreditsCoursePageComponent {
   }
 
   /**
-   * Picks a course. A budget write or check in flight keeps the current one; a budget draft or
-   * typed values of the credit economy panel are offered for discarding first.
+   * Picks a course. A budget write or check in flight keeps the current one; a budget draft is
+   * offered for discarding first.
    *
    * @param courseCohortId course picked; empty for none.
    */
   selectCourse(courseCohortId: string): void {
     if (courseCohortId === this.courseCohortId()) return;
     const manager = this.budgetManager();
-    if (!manager?.needsLeaveCheck() && !this.economyAdmin()?.dirty()) {
+    if (!manager?.needsLeaveCheck()) {
       this.courseCohortId.set(courseCohortId);
       return;
     }
-    void (manager ? manager.confirmSwitch() : Promise.resolve(true))
-      .then(allow => (allow ? this.confirmEconomyDiscard() : false))
-      .then(allow => {
-        if (allow) this.courseCohortId.set(courseCohortId);
-      });
+    void manager.confirmSwitch().then(allow => {
+      if (allow) this.courseCohortId.set(courseCohortId);
+    });
   }
 
   /**
-   * Uses the shared route guard; query changes also run it on this route. The budget decides
-   * first (a write in flight holds the admin), then typed values of the credit economy panel.
+   * Uses the shared route guard; query changes also run it on this route. The budget decides: a
+   * write in flight holds the admin, a draft is offered for discarding.
    */
   canLeave(): Promise<boolean> {
     const manager = this.budgetManager();
-    return (manager ? manager.canLeave() : Promise.resolve(true)).then(allow =>
-      allow ? this.confirmEconomyDiscard() : false,
-    );
-  }
-
-  decideEconomyDiscard(allow: boolean): void {
-    this.economyDiscardOpen.set(false);
-    const resolve = this.economyDecision;
-    this.economyDecision = null;
-    resolve?.(allow);
-  }
-
-  /** Asks before dropping what was typed in the credit economy panel; nothing typed passes. */
-  private confirmEconomyDiscard(): Promise<boolean> {
-    if (!this.economyAdmin()?.dirty()) return Promise.resolve(true);
-    if (this.economyDecision) return Promise.resolve(false);
-    this.economyDiscardOpen.set(true);
-    return new Promise(resolve => {
-      this.economyDecision = resolve;
-    });
+    return manager ? manager.canLeave() : Promise.resolve(true);
   }
 
   /** Applies the typed period when both days are valid, or both are empty. */
@@ -408,44 +307,6 @@ export class AiCreditsCoursePageComponent {
     }
   }
 
-  /**
-   * An accepted command of the credit economy panel may move the pool and the accounts: both are
-   * read now instead of on the next poll.
-   */
-  onEconomyChanged(): void {
-    this.budgetManager()?.refresh();
-    this.reloadSummary();
-  }
-
-  /** Reads the policy again after a failure. */
-  retryPolicy(): void {
-    this.policy.reload();
-  }
-
-  /**
-   * The policy as label-value pairs: the conversion with the locale's grouping, the version, the
-   * formula and the precision. Rounding implementation details are not part of the admin UI.
-   *
-   * @param policy policy as the service sent it.
-   * @returns the pairs to list.
-   */
-  policyItems(policy: AdminCreditPolicy): GenericDataItem[] {
-    this.i18n.lang();
-    const t = (key: string, params?: Record<string, string | number>): string =>
-      this.i18n.t('admin.aiConsumption.credits.policy.' + key, params);
-    return [
-      {
-        label: t('conversion'),
-        value: t('conversionValue', {
-          factor: formatCreditDecimal(policy.factor, this.i18n.locale()),
-        }),
-      },
-      { label: t('version'), value: policy.version },
-      { label: t('formula'), value: policy.formula, wide: true },
-      { label: t('scale'), value: t('scaleValue', { scale: policy.exactScale }) },
-    ];
-  }
-
   private featureRow(group: CourseCreditGroup): FeatureRow {
     const locale = this.i18n.locale();
     const unknown = this.i18n.t('admin.aiConsumption.credits.amount.unknown');
@@ -464,13 +325,20 @@ export class AiCreditsCoursePageComponent {
               value: numbers.format(usage.knownTokensTotal),
             })
           : numbers.format(usage.tokensTotal),
-      cost:
-        costs.costUsd === null
-          ? this.i18n.t('admin.aiConsumption.credits.course.partialValue', {
-              value: creditUsdText(costs.knownCostUsd, locale, unknown),
-            })
-          : creditUsdText(costs.costUsd, locale, unknown),
+      cost: this.featureCost(costs, locale, unknown),
     };
+  }
+
+  /** Cost of a feature: exact, its known part marked incomplete, or unpriced; never a false zero. */
+  private featureCost(costs: CourseCreditCosts, locale: string, unknown: string): string {
+    if (costIsUnpriced(costs)) {
+      return this.i18n.t('admin.aiConsumption.credits.course.costUnpriced');
+    }
+    return costs.costUsd === null
+      ? this.i18n.t('admin.aiConsumption.credits.course.partialValue', {
+          value: creditUsdText(costs.knownCostUsd, locale, unknown),
+        })
+      : creditUsdText(costs.costUsd, locale, unknown);
   }
 }
 

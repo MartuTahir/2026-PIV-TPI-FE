@@ -871,6 +871,74 @@ describe('TechnologySelectionStore', () => {
         http.match(URL);
       });
 
+      it('hides every stack of another technology under refactoring once C# is ticked', async () => {
+        fakeLanguageCatalog().options.set([
+          option('java', {
+            language: 'JAVA',
+            combinations: [pair('REFACTORING', true), pair('BUG_FIXING', true)],
+          }),
+          option('csharp', {
+            language: 'CSHARP',
+            combinations: [pair('REFACTORING', true), pair('BUG_FIXING', true)],
+          }),
+        ]);
+        store.challengeType.set('REFACTORING');
+        await readStacks({
+          max_components: 3,
+          capabilities: [],
+          web_stacks: [
+            {
+              stack_id: 'spring-boot-h2',
+              technology_id: 'java',
+              persistence: 'jpa_h2',
+              available: true,
+            },
+            {
+              stack_id: 'spring-boot',
+              technology_id: 'java',
+              persistence: 'none',
+              available: true,
+            },
+            {
+              stack_id: 'aspnet-core',
+              technology_id: 'csharp',
+              persistence: 'none',
+              available: true,
+            },
+          ],
+        });
+
+        store.toggle('csharp', true);
+
+        expect(ids()).toEqual([]);
+        http.match(URL);
+      });
+
+      it('hides the ASP.NET stacks for bug fixing and refactoring even with nothing ticked', async () => {
+        store.challengeType.set('BUG_FIXING');
+        await readStacks(BOTH);
+        expect(ids()).toEqual(['spring-boot']);
+
+        store.challengeType.set('REFACTORING');
+        expect(ids()).not.toContain('aspnet-core');
+        expect(ids()).not.toContain('aspnet-core-efcore-sqlite');
+        http.match(URL);
+      });
+
+      it('hides what the backend publishes as unsupported for the type', async () => {
+        store.challengeType.set('ALGORITHMS');
+        await readStacks({
+          ...BOTH,
+          web_stacks: [
+            { ...BOTH.web_stacks[0], unsupported_challenge_types: ['ALGORITHMS'] },
+            { ...BOTH.web_stacks[1], unsupported_challenge_types: [] },
+          ],
+        });
+
+        expect(ids()).toEqual(['aspnet-core']);
+        http.match(URL);
+      });
+
       describe('the final check before creation', () => {
         const check = async (answer: object): Promise<boolean | undefined> => {
           let outcome: boolean | undefined;
@@ -1249,28 +1317,57 @@ describe('TechnologySelectionStore', () => {
       expect(store.chosenStackId()).toBe('spring-boot');
     });
 
-    it('drops the database of the previous stack when switching to one without it', async () => {
+    it('unticks the database when a stack without it is chosen, straight from the one with it', async () => {
       await readStacks();
       store.chooseStack('spring-boot-jpa-h2');
       await settlePick();
       expect(store.selection()).toEqual(['java', 'h2']);
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
 
-      // With the database in the pick, the stack that carries none is not offered: the author
-      // removes the database first instead of losing that choice when switching stacks.
-      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
+    });
+
+    it('moves to the stack without the database when the database row is unticked', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
 
       store.toggle('h2', false);
       await settlePick();
-      expect(store.chosenStackId()).toBeNull();
-      expect(store.stackBlocks()['spring-boot']).toBeNull();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
     });
 
-    it('blocks the database row while the chosen stack brings none', async () => {
+    it('moves to the stack with the database when the database row is ticked', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot');
+      await settlePick();
+      expect(store.technologyBlocks()['h2']).toBeNull();
+
+      store.toggle('h2', true);
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot-jpa-h2');
+      expect(store.selection()).toEqual(['java', 'h2']);
+    });
+
+    it('keeps the database row off for refactoring, which refuses Spring Boot with JPA/H2', async () => {
+      store.challengeType.set('REFACTORING');
       await readStacks();
       store.chooseStack('spring-boot');
       await settlePick();
 
-      expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+      expect(store.technologyBlocks()['h2']).toBe('CHALLENGE_TYPE_UNSUPPORTED');
+      store.toggle('h2', true);
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
     });
 
     it('blocks a technology that stands alone once another one is picked', async () => {
@@ -1303,14 +1400,18 @@ describe('TechnologySelectionStore', () => {
       await settlePick();
     });
 
-    it('blocks a stack without a database when the project already picked one', async () => {
+    it('offers both Spring stacks once the database is ticked without a stack', async () => {
       await readStacks();
       store.toggle('java', true);
       store.toggle('h2', true);
       await settlePick();
 
-      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
       expect(store.stackBlocks()['spring-boot-jpa-h2']).toBeNull();
+
+      store.chooseStack('spring-boot');
+      await settlePick();
+      expect(store.selection()).toEqual(['java']);
     });
 
     describe('the database a stack carries', () => {
@@ -1351,11 +1452,11 @@ describe('TechnologySelectionStore', () => {
         expect(composition.stackId).toBe('spring-boot-jpa-h2');
       });
 
-      it('keeps blocking the database row of a stack that carries none', async () => {
+      it('lets the database row of a stack that carries none switch it to its twin', async () => {
         await pickWithStack('spring-boot');
         http.match(URL);
 
-        expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+        expect(store.technologyBlocks()['h2']).toBeNull();
       });
 
       it('keeps sending the database when no stack carries it', async () => {
@@ -1371,6 +1472,123 @@ describe('TechnologySelectionStore', () => {
 
         expect(store.resolved()).toBe(false);
       });
+    });
+  });
+
+  describe('SQL under a project modality', () => {
+    const PROJECT = 'ALGORITHMS_WITH_AUTOMATIC_TESTS';
+    const JAVA = option('java', { language: 'JAVA', combinations: [pair(PROJECT, true)] });
+    const CSHARP = option('csharp', { language: 'CSHARP', combinations: [pair(PROJECT, true)] });
+    const SQL = option('sql-query', {
+      language: 'SQL',
+      kind: 'neutral',
+      combinations: [pair('SQL_QUERY', true)],
+    });
+    const H2 = option('h2', {
+      language: 'JAVA',
+      kind: 'persistence',
+      combinations: [pair(PROJECT, true)],
+    });
+
+    beforeEach(() => {
+      fakeLanguageCatalog().options.set([JAVA, CSHARP, SQL, H2]);
+      store.challengeType.set(PROJECT);
+    });
+
+    it('offers SQL while nothing is picked, so SQL alone can be chosen from the modality', () => {
+      expect(store.offeredOptions().map(entry => entry.id)).toContain('sql-query');
+    });
+
+    it('stops offering SQL once another technology that carries no database is picked', async () => {
+      store.toggle('csharp', true);
+      await settle();
+      http.match(URL);
+
+      expect(store.offeredOptions().map(entry => entry.id)).not.toContain('sql-query');
+    });
+
+    it('offers SQL, as the database of the stack, while a stack that carries SQLite is chosen', async () => {
+      store.openStacks();
+      await settle();
+      http.expectOne(STACKS_URL).flush({
+        max_components: 3,
+        capabilities: [],
+        web_stacks: [
+          {
+            stack_id: 'aspnet-core-efcore-sqlite',
+            technology_id: 'csharp',
+            framework: 'aspnet_core',
+            persistence: 'efcore_sqlite',
+            mode: 'HTTP_SERVICE',
+            available: true,
+          },
+        ],
+      });
+      await settle();
+      store.chooseStack('aspnet-core-efcore-sqlite');
+      await settle();
+      http.match(URL);
+
+      expect(store.chosenStackId()).toBe('aspnet-core-efcore-sqlite');
+      expect(store.offeredOptions().map(entry => entry.id)).toContain('sql-query');
+    });
+  });
+
+  describe('a language with no combination to create', () => {
+    const javascript = (combinations: TechnologyOption['combinations']): TechnologyOption =>
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual', combinations });
+
+    it('is not offered under a type for which the catalog publishes no pair for it', () => {
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA', combinations: [pair('REFACTORING', true)] }),
+        javascript([pair('ALGORITHMS', true)]),
+      ]);
+      store.challengeType.set('REFACTORING');
+
+      expect(store.offeredOptions().map(entry => entry.id)).toEqual(['java']);
+    });
+
+    it('is not offered when the catalog publishes it no pair at all', () => {
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA', combinations: [pair('REFACTORING', true)] }),
+        javascript([]),
+      ]);
+      store.challengeType.set('REFACTORING');
+
+      expect(store.offeredOptions().map(entry => entry.id)).toEqual(['java']);
+    });
+
+    it('is offered under a type for which the catalog publishes an available pair', () => {
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA', combinations: [pair('REFACTORING', true)] }),
+        javascript([pair('REFACTORING', true)]),
+      ]);
+      store.challengeType.set('REFACTORING');
+
+      expect(store.offeredOptions().map(entry => entry.id)).toEqual(['java', 'javascript']);
+    });
+
+    // The backend accepts a standalone JavaScript refactoring as either function: the Java frontend
+    // pairs say nothing about the function of a language written alone.
+    it('keeps both functions when the Java pairs of the type take no frontend', async () => {
+      fakeLanguageCatalog().options.set([
+        option('java', {
+          language: 'JAVA',
+          combinations: [
+            pair('REFACTORING', true),
+            { ...pair('REFACTORING', false, 'no frontend'), frontendKind: 'angular' },
+          ],
+        }),
+        javascript([pair('REFACTORING', true)]),
+      ]);
+      store.challengeType.set('REFACTORING');
+      store.toggle('javascript', true);
+      await settle();
+      http.match(URL);
+
+      expect(store.functionBlocks()).toEqual([]);
+      await settle();
+      http.match(URL);
     });
   });
 

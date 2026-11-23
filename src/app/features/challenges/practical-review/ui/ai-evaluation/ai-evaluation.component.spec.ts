@@ -257,6 +257,21 @@ describe('AiEvaluationComponent', () => {
     expect(host.textContent).not.toContain('/ 100');
   });
 
+  it.each([
+    ['AI_NOT_ALLOWED', 'este intento no permitía el uso de IA'],
+    ['EVALUATION_FAILED', 'la evaluación automática no pudo completarse'],
+    ['EVALUATION_TIMED_OUT', 'la evaluación tardó demasiado y no se completó'],
+  ])('says why the evaluation of %s has no grade', (reason, text) => {
+    const host = render({
+      status: 'NOT_EVALUATED',
+      notEvaluatedReason: reason,
+      score: null,
+      evaluatedAt: null,
+      dimensions: [],
+    });
+    expect(host.textContent).toContain(`No se evaluó el uso de IA: ${text}`);
+  });
+
   it('says a not evaluated attempt without a known reason in general words', () => {
     const host = render({
       status: 'NOT_EVALUATED',
@@ -282,5 +297,52 @@ describe('AiEvaluationComponent', () => {
   it('keeps showing the score of an evaluation whose status is DONE', () => {
     const host = render({ status: 'DONE' });
     expect(host.textContent).toContain('0 / 100');
+  });
+});
+
+describe('AiEvaluationComponent: grade under review', () => {
+  const held: AiEvaluation = {
+    attemptId: 'a1',
+    courseCohortId: 'course',
+    status: 'UNDER_REVIEW',
+    score: null,
+    currentScore: null,
+    rubricVersionId: 'rubric',
+    evaluatedAt: null,
+    dimensions: [],
+  };
+
+  const render = (patch: Partial<AiEvaluation>, staffView = false): HTMLElement => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSystemSettingsTesting(),
+        provideFakeI18n(
+          spanishSubset('practicalReview.aiEvaluation', 'practicalReview.resultBreakdown'),
+        ),
+      ],
+    });
+    const fixture = TestBed.createComponent(AiEvaluationComponent);
+    fixture.componentRef.setInput('evaluation', { ...held, ...patch });
+    fixture.componentRef.setInput('staffView', staffView);
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  };
+
+  it('tells the student the grade is under review by their teacher, with no number', () => {
+    const host = render({});
+    expect(host.textContent).toContain('Tu nota de uso de IA está en revisión por tu docente.');
+    expect(host.textContent).not.toContain('/ 100');
+    expect(host.textContent).not.toContain('todavía está en curso');
+  });
+
+  it('reads the review state of the learner view even when the status says done', () => {
+    const host = render({ status: 'DONE', reviewState: 'UNDER_REVIEW' });
+    expect(host.textContent).toContain('está en revisión por tu docente');
+  });
+
+  it('tells the teacher the grade is held for them instead', () => {
+    const host = render({}, true);
+    expect(host.textContent).toContain('La nota de la IA está retenida');
+    expect(host.textContent).not.toContain('por tu docente');
   });
 });

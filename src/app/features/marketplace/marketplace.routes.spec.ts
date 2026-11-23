@@ -120,6 +120,13 @@ function setup(
           path: 'marketplace',
           children: blankRoutes(MARKETPLACE_ROUTES),
         },
+        {
+          path: 'o/:slug',
+          children: [
+            ...courseMarketRoutes(),
+            { path: 'marketplace', children: blankRoutes(MARKETPLACE_ROUTES) },
+          ],
+        },
       ]),
       { provide: TokenStoreService, useValue: stubStore(roles) },
       {
@@ -248,6 +255,14 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     expect(router.url).toBe(redirectedUrl);
   });
 
+  it('keeps the organization prefix of the legacy URL', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/o/tup/marketplace/course/c-1/goals?returnTo=%2Fx');
+
+    expect(router.url).toBe('/o/tup/courses/c-1/market/goals?returnTo=%2Fx');
+  });
+
   it('redirects /courses/:cohortId/market/chests/publish to /chests/new', async () => {
     const router = setup(['PROFESSOR']);
     const harness = await RouterTestingHarness.create();
@@ -274,6 +289,126 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     while (leaf.firstChild) leaf = leaf.firstChild;
     expect(leaf.routeConfig?.canDeactivate).toEqual([unsavedChangesGuard]);
   });
+
+  it.each([
+    [
+      '/courses/c-1/market/auctions/new',
+      {
+        embedded: true,
+        editorKind: 'auction',
+        editorTitleKey: 'marketplace.professor.auctions.form.createTitle',
+        returnTo: 'auctions',
+      },
+    ],
+    [
+      '/courses/c-1/market/goals/publish',
+      {
+        embedded: true,
+        editorKind: 'goal',
+        editorTitleKey: 'marketplace.goals.manage.createTitle',
+        returnTo: 'goals',
+      },
+    ],
+    [
+      '/courses/c-1/market/chests/new',
+      {
+        embedded: true,
+        editorKind: 'chest',
+        editorTitleKey: 'marketplace.chests.manage.createTitle',
+        returnTo: 'chests',
+      },
+    ],
+  ])('configures embedded create route at %s with drawer data', async (url, expectedData) => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+
+    let leaf = router.routerState.snapshot.root;
+    while (leaf.firstChild) leaf = leaf.firstChild;
+    expect(leaf.data).toEqual(expect.objectContaining(expectedData));
+  });
+
+  it.each([
+    [
+      '/courses/c-1/market/auctions/a-1/edit',
+      {
+        embedded: true,
+        editorTitleKey: 'marketplace.professor.auctions.form.editTitle',
+        returnTo: 'auctions',
+      },
+      { auctionId: 'a-1' },
+    ],
+    [
+      '/courses/c-1/market/goals/g-1/edit',
+      {
+        embedded: true,
+        editorTitleKey: 'marketplace.goals.manage.editTitle',
+        returnTo: 'goals',
+      },
+      { goalId: 'g-1' },
+    ],
+    [
+      '/courses/c-1/market/chests/ch-1/edit',
+      {
+        embedded: true,
+        editorTitleKey: 'marketplace.chests.manage.editTitle',
+        returnTo: 'chests',
+      },
+      { chestId: 'ch-1' },
+    ],
+  ])(
+    'opens the edit route %s in the section drawer, without a kind',
+    async (url, expectedData, expectedParams) => {
+      const router = setup(['PROFESSOR']);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url);
+
+      let leaf = router.routerState.snapshot.root;
+      while (leaf.firstChild) leaf = leaf.firstChild;
+      expect(leaf.data).toEqual(expect.objectContaining(expectedData));
+      expect(leaf.data['editorKind']).toBeUndefined();
+      expect(leaf.params).toEqual(expect.objectContaining(expectedParams));
+      // The list stays the parent: it hosts the drawer.
+      expect(leaf.parent?.routeConfig?.path).toBe('');
+    },
+  );
+
+  it.each([
+    [
+      '/courses/c-1/market/auctions/a-1',
+      'marketplace.professor.auctions.detail.titleFallback',
+      'auctions',
+      { auctionId: 'a-1' },
+    ],
+    [
+      '/courses/c-1/market/goals/g-1',
+      'marketplace.goals.manage.detail.titleFallback',
+      'goals',
+      { goalId: 'g-1' },
+    ],
+    [
+      '/courses/c-1/market/chests/ch-1',
+      'marketplace.chests.manage.detail.titleFallback',
+      'chests',
+      { chestId: 'ch-1' },
+    ],
+  ])(
+    'opens the detail route %s in the section drawer, over the list',
+    async (url, editorTitleKey, returnTo, expectedParams) => {
+      const router = setup(['PROFESSOR']);
+      const harness = await RouterTestingHarness.create();
+      await harness.navigateByUrl(url);
+
+      let leaf = router.routerState.snapshot.root;
+      while (leaf.firstChild) leaf = leaf.firstChild;
+      expect(leaf.data).toEqual(
+        expect.objectContaining({ embedded: true, editorTitleKey, returnTo }),
+      );
+      expect(leaf.data['editorKind']).toBeUndefined();
+      expect(leaf.params).toEqual(expect.objectContaining(expectedParams));
+      expect(leaf.parent?.routeConfig?.path).toBe('');
+    },
+  );
 
   it('keeps cohortProfessorGuard on the real course market route', () => {
     expect(courseMarketRoute().canActivate).toContain(cohortProfessorGuard);
@@ -354,16 +489,16 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
     ).trim();
   }
 
-  it('keeps the "Vitrinas" heading at /marketplace/manage', async () => {
-    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Vitrinas');
+  it('keeps the "Tienda" heading at /marketplace/manage', async () => {
+    expect(await headingAt('/marketplace/manage', ['PROFESSOR'])).toBe('Tienda');
   });
 
-  it('shows the "Vitrinas" heading at /marketplace for a PROFESSOR', async () => {
-    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Vitrinas');
+  it('shows the "Tienda" heading at /marketplace for a PROFESSOR', async () => {
+    expect(await headingAt('/marketplace', ['PROFESSOR'])).toBe('Tienda');
   });
 
-  it('shows the "Economía" heading at /marketplace for a STUDENT', async () => {
-    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Economía');
+  it('shows the "Tienda" heading at /marketplace for a STUDENT', async () => {
+    expect(await headingAt('/marketplace', ['STUDENT'])).toBe('Tienda');
   });
 
   it('asks Cursos only for the ACTIVE cohorts of a STUDENT at /marketplace', async () => {
@@ -436,7 +571,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
   }
 
   it('shows the breadcrumb trail for /marketplace/manage', async () => {
-    expect(await trailAt('/marketplace/manage')).toEqual(['Gestión']);
+    expect(await trailAt('/marketplace/manage')).toEqual(['Tienda', 'Gestión']);
   });
 
   it.each([
@@ -449,7 +584,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
     ],
     [
       '/marketplace/manage/c-1/goals/g-1/edit',
-      ['Mis cursos', 'Economía', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
+      ['Mis cursos', 'Economía', 'Metas colectivas', 'Editar meta colectiva'],
     ],
     ['/marketplace/manage/c-1/sales', ['Mis cursos', 'Economía', 'Movimientos']],
     ['/marketplace/manage/c-1/auctions', ['Mis cursos', 'Economía', 'Subastas']],
@@ -459,7 +594,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
     ],
     [
       '/marketplace/manage/c-1/auctions/a-1/edit',
-      ['Mis cursos', 'Economía', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
+      ['Mis cursos', 'Economía', 'Subastas', 'Editar subasta'],
     ],
     ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Economía', 'Cofres']],
     ['/marketplace/manage/c-1/chests/new', ['Mis cursos', 'Economía', 'Cofres', 'Crear cofre']],
@@ -470,7 +605,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
     ],
     [
       '/marketplace/manage/c-1/chests/ch-1/edit',
-      ['Mis cursos', 'Economía', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
+      ['Mis cursos', 'Economía', 'Cofres', 'Editar cofre'],
     ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);

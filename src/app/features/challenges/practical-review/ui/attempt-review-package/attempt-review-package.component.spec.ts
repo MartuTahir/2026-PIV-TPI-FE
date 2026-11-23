@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -36,10 +36,19 @@ const PACKAGE: AttemptReviewPackage = {
   sql: null,
 };
 
+const ACTIVE_SESSION = {
+  active: true,
+  expiresAt: '2099-01-01T02:00:00Z',
+  extendableAt: '2099-01-01T01:45:00Z',
+  canExtend: true,
+  maxExpiresAt: '2099-01-01T04:00:00Z',
+} as const;
+
 const SESSION: AttemptReviewSession = {
   code: '7KQX-M2XP',
   expiresAt: '2099-01-01T00:00:00Z',
-  launchUri: 'tpi-assessment://review?code=7KQX-M2XP',
+  launchUri: 'tpi-assessment://review?code=7KQX-M2XP&ticket=ticket.payload',
+  ticket: 'ticket.payload',
   downloadUrl: null,
   windowsLaunchCommand: null,
   unixLaunchCommand: null,
@@ -108,13 +117,44 @@ describe('AttemptReviewPackageComponent', () => {
     expect(readId()).toBe('a1');
   });
 
-  it('summarizes the frozen commit and the tests of the package', () => {
+  it('keeps the desktop action inside the package disclosure', () => {
+    expect(root().querySelector('[data-testid="review-desktop-open"]')).toBeNull();
+    expect(
+      root().querySelector('generic-disclosure app-attempt-review-desktop-action'),
+    ).not.toBeNull();
+  });
+
+  it('shows the live review bar inside the disclosure, above the code', () => {
+    fixture.componentRef.setInput('sessionStatus', ACTIVE_SESSION);
+    fixture.componentRef.setInput('sessionNow', Date.parse('2099-01-01T01:50:00Z'));
+    const extended: void[] = [];
+    fixture.componentInstance.extendSession.subscribe(() => extended.push(undefined));
+    fixture.detectChanges();
+
+    const bar = root().querySelector('generic-disclosure app-review-session-bar .session-bar');
+    expect(bar).not.toBeNull();
+    expect(bar?.textContent).toContain('Revisión abierta · vence en');
+    expect(bar?.querySelector('.session-bar-action')).not.toBeNull();
+    bar?.querySelector<HTMLElement>('.session-bar-action')?.click();
+    expect(extended).toHaveLength(1);
+  });
+
+  it('hides the desktop action when the delivery cannot run in the desktop app', () => {
+    packageValue.set({ ...PACKAGE, submittedSha: null });
+    fixture.detectChanges();
+    expect(root().querySelector('app-attempt-review-desktop-action')).toBeNull();
+
+    packageValue.set({ ...PACKAGE, reviewMode: 'TESTS_ONLY' });
+    fixture.detectChanges();
+    expect(root().querySelector('app-attempt-review-desktop-action')).toBeNull();
+  });
+
+  it('summarizes the package without a second test breakdown', () => {
     expect(textOf(root())).toContain('Paquete de entrega');
-    expect(textOf(root())).toContain('Commit 0123456');
     expect(textOf(root())).toContain('9 de 10 pruebas');
-    expect(textOf(root())).toContain('Ejecución en Desktop');
-    expect(textOf(root())).toContain('0123456');
-    expect(textOf(root())).toContain('9 / 10');
+    expect(textOf(root())).toContain('Revisión en la app de escritorio');
+    expect(root().querySelector('generic-data-list')).toBeNull();
+    expect(textOf(root())).not.toContain('9 / 10');
   });
 
   it('offers the desktop run only for a review mode that can execute it', () => {
@@ -124,7 +164,7 @@ describe('AttemptReviewPackageComponent', () => {
     fixture.detectChanges();
 
     expect(root().querySelector('app-attempt-review-desktop-action')).toBeNull();
-    expect(textOf(root())).not.toContain('Ejecución en Desktop');
+    expect(textOf(root())).not.toContain('Revisión en la app de escritorio');
   });
 
   it('tells the package failure in place and retries the read', () => {
@@ -151,6 +191,44 @@ describe('AttemptReviewPackageComponent', () => {
     expect(textOf(root())).toContain('Todavía no hay una entrega para revisar');
   });
 
+  it('does not open the desktop when the details close while the code is on its way', () => {
+    const pendingSession = new Subject<AttemptReviewSession>();
+    createSession.mockReturnValue(pendingSession.asObservable());
+
+    fixture.componentInstance.prepareSession();
+    fixture.detectChanges();
+    expect(createSession).toHaveBeenCalledWith('a1');
+
+    fixture.componentInstance.onOpenChange(false);
+    fixture.detectChanges();
+
+    pendingSession.next(SESSION);
+    pendingSession.complete();
+    fixture.detectChanges();
+
+    expect(openDeepLink).not.toHaveBeenCalled();
+    expect(textOf(root())).not.toContain('7KQX-M2XP');
+  });
+
+  it('asks for the one-time code again after closing and reopening the details', () => {
+    const pendingSession = new Subject<AttemptReviewSession>();
+    createSession.mockReturnValueOnce(pendingSession.asObservable());
+
+    fixture.componentInstance.prepareSession();
+    fixture.detectChanges();
+    fixture.componentInstance.onOpenChange(false);
+    fixture.detectChanges();
+    pendingSession.next(SESSION);
+    pendingSession.complete();
+    fixture.detectChanges();
+
+    fixture.componentInstance.prepareSession();
+    fixture.detectChanges();
+
+    expect(createSession).toHaveBeenCalledTimes(2);
+    expect(openDeepLink).toHaveBeenCalledWith(SESSION.launchUri);
+  });
+
   it('asks for the one-time code and hands its deep link to the operating system', () => {
     fixture.componentInstance.prepareSession();
     fixture.detectChanges();
@@ -165,7 +243,7 @@ describe('AttemptReviewPackageComponent', () => {
     fixture.componentInstance.prepareSession();
     fixture.detectChanges();
 
-    expect(textOf(root())).toContain('No pudimos preparar la ejecución');
+    expect(textOf(root())).toContain('No pudimos preparar la revisión');
     expect(textOf(root())).toContain('Volvé a intentarlo en unos minutos.');
     expect(textOf(root())).not.toContain('backend said no');
   });

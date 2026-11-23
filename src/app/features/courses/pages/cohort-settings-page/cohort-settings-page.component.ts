@@ -73,7 +73,10 @@ import {
   GitLinkResult,
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
-import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
+import {
+  CohortSettingsFormComponent,
+  type CohortSettingsSection,
+} from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import { CohortStreakSettingsPanelComponent } from './cohort-streak-settings-panel.component';
 import {
   CourseCohortFormModalComponent,
@@ -84,6 +87,7 @@ import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadm
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { ItemCategoryService } from '../../../challenges/theoretical-challenges/data-access/item-category.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -238,6 +242,7 @@ function deleteCohortErrorKey(status: number): string {
       @if (cohort(); as current) {
         <app-cohort-settings-form
           [settings]="settings()"
+          [initialSection]="initialSection"
           (dirtyChange)="formDirty.set($event)"
           [initialStartDate]="current.startDate"
           [initialEndDate]="current.endDate"
@@ -282,16 +287,16 @@ function deleteCohortErrorKey(status: number): string {
               [cohortName]="cohortName()"
               [endDate]="current.endDate"
               [endsInFuture]="endsInFuture()"
-              [canWrite]="facade.canWrite()"
+              [canWrite]="facade.canArchiveCohort()"
               [archiving]="isArchiving()"
               [archiveError]="archiveError()"
-              [finalStatusMissing]="archiveMissingFinalStatus() && facade.canWrite()"
+              [finalStatusMissing]="archiveMissingFinalStatus() && facade.canArchiveCohort()"
               [(confirmationOpen)]="isArchiveConfirmationOpen"
               (archive)="archiveCohort()"
               (goToFinalStatus)="openFinalStatus()"
             />
 
-            @if (current.status !== 'ARCHIVED' && facade.canWrite()) {
+            @if (current.status !== 'ARCHIVED' && facade.canChangeCohortLifecycle()) {
               <article class="danger-item delete-card">
                 <div class="card-title">
                   <generic-icon name="trash" [size]="20" />
@@ -464,6 +469,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
   private readonly questionBank = inject(TheoryBankService);
+  private readonly questionCategories = inject(ItemCategoryService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -474,6 +480,9 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   protected readonly streakPanel = viewChild(CohortStreakSettingsPanelComponent);
 
   readonly cohort = this.facade.cohort;
+  /** The section the address asks to open (`#integrations` from the course import), if any. */
+  protected readonly initialSection: CohortSettingsSection | null =
+    this.route.snapshot.fragment === 'integrations' ? 'integrations' : null;
   /** External groups of the cohort, read to summarize the integrations while closed. */
   private readonly groupsResource = this.externalGroups.watch(
     computed(() => this.cohort()?.id ?? ''),
@@ -637,8 +646,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (status === 'ARCHIVED') return 'neutral';
     return 'gold';
   });
-  /** The Gestor and professors with write access on the cohort can activate it. */
-  readonly canActivate = computed(() => this.facade.canWrite());
+  /** The lifecycle permission or a teaching assignment permits activation. */
+  readonly canActivate = this.facade.canChangeCohortLifecycle;
   /** Unsaved changes reported by the configuration form, rendered once the cohort is loaded. */
   protected readonly formDirty = signal(false);
   /** Whether the form holds changes that were not saved. */
@@ -651,12 +660,12 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   /** Why the form cannot be edited, or an empty string when it can. */
   readonly readOnlyReason = computed(() => {
     this.i18n.lang();
-    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.hasWriteRole());
+    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.canConfigureCohort());
     return key ? this.i18n.t(key) : '';
   });
 
   /** Whether the form is locked, also while the cohort reloads (which shows no reason). */
-  readonly readOnly = computed(() => !this.facade.canWrite());
+  readonly readOnly = computed(() => !this.facade.canConfigureCohort());
 
   readonly isLeaveConfirmationOpen = signal(false);
   /** URL the router was heading to when the leave confirmation opened. */
@@ -822,7 +831,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
   archiveCohort(): void {
     const currentCohort = this.cohort();
-    if (!currentCohort || this.isArchiving()) return;
+    if (!currentCohort || !this.facade.canArchiveCohort() || this.isArchiving()) return;
 
     this.isArchiving.set(true);
     this.archiveError.set('');
@@ -1017,6 +1026,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
                         switchMap(questions =>
                           cloneSelectedCourseQuestions(
                             this.questionBank,
+                            this.questionCategories,
+                            event.originCohortId,
                             questions,
                             new Set(event.selection?.questionIds ?? []),
                             clonedCohort.id,
@@ -1087,14 +1098,15 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   }
 
   openDeleteModal(): void {
-    if (this.cohort()?.status === 'ARCHIVED' || !this.facade.canWrite()) return;
+    if (this.cohort()?.status === 'ARCHIVED' || !this.facade.canChangeCohortLifecycle()) return;
     this.deleteError.set('');
     this.isDeleteModalOpen.set(true);
   }
 
   confirmDeactivateDraft(): void {
     const current = this.cohort();
-    if (!current || current.status === 'ARCHIVED' || !this.facade.canWrite()) return;
+    if (!current || current.status === 'ARCHIVED' || !this.facade.canChangeCohortLifecycle())
+      return;
     this.isDeleting.set(true);
     this.deleteError.set('');
     this.service
@@ -1108,7 +1120,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
           // A toast, because the page is left right away: a callout here would never be seen.
           this.toast.success(
             this.i18n.t('courses.list.courseDeletedTitle'),
-            this.i18n.t('courses.list.draftDeactivated', { name: current.courseBaseName }),
+            this.i18n.t('courses.list.draftDeactivated', { name: cohortDisplayName(current) }),
           );
           void this.router.navigate(['/courses']);
         },

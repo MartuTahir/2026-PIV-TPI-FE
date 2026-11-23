@@ -140,28 +140,6 @@
   flex-shrink: 0;
 }
 
-/* Visual content of the kit popover trigger: the kit owns the button and its focus/overlay. */
-.save-trigger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  height: 38px;
-  padding: 0 var(--space-4);
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-control);
-  color: var(--on-accent-primary);
-  background: var(--accent-primary-fill);
-  font: inherit;
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.save-trigger:hover {
-  filter: brightness(1.08);
-}
-
 /* The exit is held by the pending prompt: still interactive to explain why, visually muted. */
 .exit-blocked {
   display: inline-flex;
@@ -206,7 +184,6 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-4);
 }
 
 .save-prompt-actions {
@@ -450,6 +427,11 @@
   outline-offset: 2px;
 }
 
+.risk-banner {
+  flex: none;
+  margin: var(--space-1) var(--space-2);
+}
+
 .code-editor {
   flex: 1;
   min-width: 0;
@@ -622,9 +604,16 @@
 
 .creation-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   padding: 0.75rem;
+  overflow-wrap: anywhere;
   border-bottom: 1px solid var(--tpi-border);
+}
+
+.creation-directory-actions {
+  display: flex;
+  justify-content: flex-start;
 }
 
 .creation-actions {

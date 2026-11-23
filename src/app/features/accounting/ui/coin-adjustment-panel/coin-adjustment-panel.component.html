@@ -39,12 +39,12 @@
         [disabled]="busy()"
         [value]="description()"
         (valueChange)="description.set($event)"
+        (focusout)="descriptionTouched.set(true)"
       />
     }
 
     <generic-input
-      #amountField
-      type="number"
+      type="text"
       inputmode="numeric"
       autocomplete="off"
       [label]="'accounting.coinAdjustment.amount.label' | t"
@@ -55,8 +55,8 @@
       [required]="true"
       [disabled]="busy()"
       [value]="amountText()"
-      (keydown)="blockNonWholeKey($event)"
       (valueChange)="typeAmount($event)"
+      (focusout)="amountTouched.set(true)"
     />
   </div>
 
@@ -181,7 +181,12 @@
       <generic-callout
         tone="warning"
         density="compact"
-        [title]="'accounting.coinAdjustment.skipped.title' | t: { count: shownSkipped().length }"
+        [title]="
+          (shownSkipped().length === 1
+            ? 'accounting.coinAdjustment.skipped.titleOne'
+            : 'accounting.coinAdjustment.skipped.title'
+          ) | t: { count: shownSkipped().length }
+        "
       >
         <!-- Closed at first: the arrow opens who was left out and why. -->
         <ul class="skipped" id="coin-adjustment-skipped" [hidden]="!skippedOpen()">
@@ -216,7 +221,12 @@
 
   <footer class="footer">
     <p class="summary" aria-live="polite">
-      {{ 'accounting.coinAdjustment.summary.selected' | t: { count: selectedCount() } }}
+      {{
+        (selectedCount() === 1
+          ? 'accounting.coinAdjustment.summary.selectedOne'
+          : 'accounting.coinAdjustment.summary.selected'
+        ) | t: { count: selectedCount() }
+      }}
       @if (total() !== null && selectedCount()) {
         ·
         {{

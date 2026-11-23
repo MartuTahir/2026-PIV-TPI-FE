@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   DestroyRef,
   ElementRef,
@@ -28,13 +29,16 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { scrollPageToTop } from '../../../../core/utils/scroll-to-top';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import {
   ChestStudentPrize,
   ChestStudentView,
   OrderChestReward,
   isCoinsPrize,
+  isXpPrize,
   toChestOrderStatusEvent,
 } from '../../data-access/chest.models';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
@@ -44,7 +48,10 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { chestErrorMessage, marketErrorMessage } from '../../data-access/market-api-error';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
-import { ChestSpinRound } from '../../ui/chest-roulette/chest-roulette.component';
+import {
+  ChestSpinRound,
+  ROULETTE_WINNER_ART,
+} from '../../ui/chest-roulette/chest-roulette.component';
 import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -170,27 +177,25 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
             (prizeRetried)="retryLoadPrize()"
             (stopped)="onRouletteStopped($event)"
           >
-            @if (totalChests() > pageSizeOptions[0]) {
-              <div class="pagination-wrapper">
-                <generic-pagination
-                  [page]="page()"
-                  [pageSize]="pageSize()"
-                  [pageSizeOptions]="pageSizeOptions"
-                  allowCustomPageSize
-                  [total]="totalChests()"
-                  [noun]="'marketplace.chests.student.noun' | t"
-                  [showingLabel]="'common.pagination.showing' | t"
-                  [ofLabel]="'common.pagination.of' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                  [navLabel]="'common.pagination.nav' | t"
-                  [previousLabel]="'common.pagination.previous' | t"
-                  [nextLabel]="'common.pagination.next' | t"
-                  [pageLabel]="'common.pagination.page' | t"
-                  (pageChange)="onPageChange($event)"
-                  (pageSizeChange)="setPageSize($event)"
-                />
-              </div>
-            }
+            <div class="pagination-wrapper">
+              <generic-pagination
+                [page]="page()"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
+                [total]="totalChests()"
+                [noun]="'marketplace.chests.student.noun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="setPageSize($event)"
+              />
+            </div>
           </app-chests-view>
         }
       </ng-template>
@@ -206,6 +211,7 @@ export class CourseChestsStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
   private readonly walletFlight = inject(WalletFlightService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -266,6 +272,14 @@ export class CourseChestsStudentPageComponent {
     const prize = this.wonPrize();
     return prize != null && isCoinsPrize(prize);
   });
+  /**
+   * The drawn prize is XP: Roadmap adds it to the student's progress a few seconds later (DEC-033).
+   * The header shows no XP, so nothing is read again for it.
+   */
+  readonly wonXp = computed(() => {
+    const prize = this.wonPrize();
+    return prize != null && isXpPrize(prize);
+  });
 
   /** Balance the drawn coins should leave: the one before the opening, minus the price, plus them. */
   private readonly coinsCreditTarget = signal<number | null>(null);
@@ -298,6 +312,19 @@ export class CourseChestsStudentPageComponent {
       const id = this.chestInAddress();
       untracked(() => this.followAddress(id));
     });
+
+    // Chests reload silently in the background so newly created chests or state changes
+    // appear without pressing F5. Polling is paused while a purchase, roulette or order
+    // is in progress.
+    pollEvery(
+      () => {
+        this.chestsResource.reload();
+      },
+      {
+        intervalMs: MARKET_LIST_POLL_MS,
+        isBusy: () => this.chestsResource.isLoading() || this.isBusy(),
+      },
+    );
   }
 
   protected readonly isBusy = computed(
@@ -394,6 +421,8 @@ export class CourseChestsStudentPageComponent {
     this.announcement.set(this.i18n.t('marketplace.chests.student.spinning'));
     const account = this.headerData.accountOf(this.courseId());
     this.livesFullAtOpen.set(!!account && account.currentLives >= account.maxLives);
+    // Flush the disabled state onto the DOM button synchronously on the first click (zoneless).
+    this.cdr.detectChanges();
 
     const idempotencyKey = this.purchaseKeys.get(chest.chestId) ?? generateUuidV4();
     this.purchaseKeys.set(chest.chestId, idempotencyKey);
@@ -476,6 +505,7 @@ export class CourseChestsStudentPageComponent {
     if (!orderId || !chest || this.isBusy()) return;
 
     this.tracking.set(true);
+    this.cdr.detectChanges();
     this.chestsService.getOrder(orderId).subscribe({
       next: detail => {
         this.tracking.set(false);
@@ -520,14 +550,21 @@ export class CourseChestsStudentPageComponent {
     this.announcement.set(
       this.wonCoins()
         ? `${won} ${this.i18n.t('marketplace.chests.student.coinsCreditedSoon')}`
-        : won,
+        : this.wonXp()
+          ? `${won} ${this.i18n.t('marketplace.chests.student.xpCreditedSoon')}`
+          : won,
     );
-    if (!this.lifeNotCredited()) {
-      this.walletFlight.fly({
-        kind: this.prizeKind(prize),
-        tier: prize.iconShape ?? 1,
-        variant: this.prizeIconVariant(prize.iconVariant),
-      });
+    // XP does not go to the wallet of the header, so it does not fly there. The prize takes off
+    // from the tile the roulette stopped on, read now, before the result re-renders the view.
+    if (!this.lifeNotCredited() && !this.wonXp()) {
+      this.walletFlight.fly(
+        {
+          kind: this.prizeKind(prize),
+          tier: prize.iconShape ?? 1,
+          variant: this.prizeIconVariant(prize.iconVariant),
+        },
+        this.host.nativeElement.querySelector(ROULETTE_WINNER_ART),
+      );
     }
 
     this.headerData.reloadAccount();

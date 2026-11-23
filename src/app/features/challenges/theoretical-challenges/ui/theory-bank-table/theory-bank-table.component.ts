@@ -233,6 +233,13 @@ interface BankTableSortEvent {
         [actions]="actions()"
         [actionsHeader]="'theoryBankUi.table.actions' | t"
         [selectedRowKey]="selectedKey()"
+        [selectable]="selectable()"
+        [selectedRowKeys]="checkedKeys()"
+        [selectAllLabel]="'theoryBankUi.bulk.selectAllRows' | t"
+        [selectRowLabel]="selectRowLabel"
+        [selectionDisabled]="lockRow"
+        [selectionAnnouncementLabel]="announce"
+        (selectionChange)="onSelection($event)"
         (rowClick)="onRowClick($event)"
         (actionClick)="onAction($event.action, $event.row)"
         (sortChange)="onHeaderSort($event)"
@@ -297,6 +304,50 @@ export class TheoryBankTableComponent {
 
   /** Emitted with the order a sortable header asks the server for. */
   readonly sortChange = output<BankSort>();
+
+  /** Shows a checkbox per row and a header one to take the whole page, for a bulk action. */
+  readonly selectable = input(false);
+
+  /** Locks the checkboxes while the page runs an action on the selection. */
+  readonly selectionLocked = input(false);
+
+  /** The ids of the questions of this page the page has selected. */
+  readonly checkedIds = input<readonly number[]>([]);
+
+  /** Emitted with the ids of the questions of this page that are ticked now. */
+  readonly selectionChange = output<number[]>();
+
+  /**
+   * What a screen reader hears when the number of selected questions changes.
+   * @param count how many are selected on this page
+   * @returns the sentence
+   */
+  selectionAnnouncement(count: number): string {
+    return this.i18n.t(count === 1 ? 'theoryBankUi.bulk.countOne' : 'theoryBankUi.bulk.countMany', {
+      n: count,
+    });
+  }
+
+  /** The ids as the kit keys its rows. */
+  protected readonly checkedKeys = computed(() => this.checkedIds().map(String));
+
+  /** The kit asks per row; while the page runs an action none of them can be ticked. */
+  protected readonly lockRow = (): boolean => this.selectionLocked();
+
+  /** Accessible name of the checkbox of a row: its question. */
+  protected readonly selectRowLabel = (row: GenericTableRow): string =>
+    this.i18n.t('theoryBankUi.bulk.selectRow', { statement: String(row['statement'] ?? '') });
+
+  /** The kit asks for the sentence by count; it lives in {@link selectionAnnouncement}. */
+  protected readonly announce = (count: number): string => this.selectionAnnouncement(count);
+
+  /**
+   * Forwards the ticked rows of this page, as ids.
+   * @param keys the row keys the kit reports as selected
+   */
+  onSelection(keys: string[]): void {
+    this.selectionChange.emit(keys.map(Number));
+  }
 
   /** The kit table, to show on its headers the order the server applied. */
   private readonly grid = viewChild(GenericTable);

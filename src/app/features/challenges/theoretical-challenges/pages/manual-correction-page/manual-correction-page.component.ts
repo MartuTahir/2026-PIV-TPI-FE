@@ -29,9 +29,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericDrawer,
-  GenericDisclosure,
   GenericSearchField,
-  GenericProgress,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
@@ -68,6 +66,7 @@ import {
 } from '../../data-access/manual-correction.models';
 import {
   SuggestionView,
+  aiUnavailableNoticeKeys,
   canAcceptSuggestion,
   isSuspectAnswer,
   suggestionView,
@@ -75,6 +74,8 @@ import {
 import { CorrectionGradeFormComponent } from '../../ui/correction-grade-form/correction-grade-form.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
 import { CorrectionReanalysisComponent } from '../../ui/correction-reanalysis/correction-reanalysis.component';
+import { KeyTermsAdjustment } from '../../data-access/key-terms-adjustment';
+import { KeyTermsPanelComponent } from '../../ui/key-terms-panel/key-terms-panel.component';
 import {
   CORRECTION_HISTORY_AVAILABLE,
   MAX_REANALYSIS_CONTEXT_LENGTH,
@@ -146,6 +147,9 @@ interface QuestionBlock {
 /** The state of an answer in the rail: graded, still to grade, or pending but worth a second look. */
 type RailState = 'done' | 'pending' | 'flagged';
 
+/** What the rail lists: every answer, only the ones to grade, or only the graded ones. */
+type RailFilter = 'all' | 'pending' | 'graded';
+
 /** One row of the answer rail, ready to draw. */
 interface RailRow {
   readonly id: string;
@@ -207,9 +211,7 @@ interface GroupDeadline {
     GenericEmptyState,
     GenericIcon,
     GenericDrawer,
-    GenericDisclosure,
     GenericSearchField,
-    GenericProgress,
     GenericSegmented,
     GenericSkeleton,
     GenericSpinner,
@@ -217,6 +219,7 @@ interface GroupDeadline {
     CorrectionGradeFormComponent,
     CorrectionSuggestionComponent,
     CorrectionReanalysisComponent,
+    KeyTermsPanelComponent,
     TPipe,
   ],
   template: `
@@ -229,6 +232,7 @@ interface GroupDeadline {
             genericButton
             variant="ghost"
             size="sm"
+            data-own-back
             [routerLink]="back().commands"
             [queryParams]="back().queryParams"
           >
@@ -277,42 +281,29 @@ interface GroupDeadline {
         />
       } @else if (selectedGroup(); as group) {
         <section class="focus" aria-labelledby="focus-title" [style.--bar-height.px]="barHeight()">
-          <!-- One slim sticky bar: the way back, what is being graded with its deadlines, the
-               progress and the refresh, so the answer gets the height of the screen. -->
+          <!-- One sticky bar: where the professor is (the question, the answer and the progress), how to
+               step through the answers, and the rubric at hand. Above it, the way back and the deadlines. -->
           <header class="focus-bar">
-            <div class="focus-back">
-              <a
-                genericButton
-                variant="quiet"
-                size="sm"
-                [routerLink]="back().commands"
-                [queryParams]="back().queryParams"
-              >
-                <generic-icon name="arrow-left" [size]="14" label="" />
-                {{ back().labelKey | t }}
-              </a>
-            </div>
-            <div class="bar-heading">
-              <h2 id="focus-title">
+            <div class="bar-context">
+              <div class="focus-back">
+                <a
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  data-own-back
+                  [routerLink]="back().commands"
+                  [queryParams]="back().queryParams"
+                >
+                  <generic-icon name="arrow-left" [size]="14" label="" />
+                  {{ back().labelKey | t }}
+                </a>
+              </div>
+              <h2 id="focus-title" class="bar-title">
                 {{ 'manualCorrection.focus.barTitle' | t: { title: titleOf(group) } }}
               </h2>
-              @if (teacherDueOf(group) || dueOf(group)) {
+              @if (dueOf(group)) {
                 <p class="bar-meta">
-                  <!-- Only how much time is left; the exact dates live in each badge's tooltip. -->
-                  @if (teacherDueOf(group); as teacher) {
-                    <generic-badge
-                      tone="gold"
-                      appearance="soft"
-                      size="sm"
-                      [explanation]="
-                        'manualCorrection.focus.teacherDueExplanation' | t: { when: teacher.when }
-                      "
-                    >
-                      {{
-                        'manualCorrection.focus.teacherDueBadge' | t: { timeLeft: teacher.timeLeft }
-                      }}
-                    </generic-badge>
-                  }
+                  <!-- Only how much time is left; the exact date lives in the badge's tooltip. -->
                   @if (dueOf(group); as due) {
                     <generic-badge
                       tone="neutral"
@@ -327,74 +318,82 @@ interface GroupDeadline {
                   }
                 </p>
               }
-            </div>
-            <!-- The one counter of the page: what is done, and what still needs a second look. -->
-            <div class="bar-progress">
-              <p class="status-line">
-                {{
-                  'manualCorrection.group.progress'
-                    | t: { done: group.gradedCount, total: group.answers.length }
-                }}
-                @if (flaggedCount() > 0) {
-                  <span class="status-flagged">
-                    · {{ 'manualCorrection.focus.flaggedCount' | t: { count: flaggedCount() } }}
-                  </span>
-                }
-              </p>
-              <generic-progress
-                class="group-progress"
-                tone="success"
+              <generic-button
+                class="bar-refresh"
+                variant="ghost"
                 size="sm"
-                [value]="group.gradedCount"
-                [max]="group.answers.length"
-                [ariaLabel]="'manualCorrection.group.progressLabel' | t"
-                [valueText]="
-                  'manualCorrection.group.progress'
-                    | t: { done: group.gradedCount, total: group.answers.length }
-                "
-                [showValue]="false"
-              />
+                [disabled]="pending.isLoading()"
+                (click)="service.reload()"
+              >
+                {{
+                  (pending.isLoading()
+                    ? 'manualCorrection.refreshingState'
+                    : 'manualCorrection.refreshState'
+                  ) | t
+                }}
+              </generic-button>
             </div>
-            <generic-button
-              class="bar-refresh"
-              variant="ghost"
-              size="sm"
-              [disabled]="pending.isLoading()"
-              (click)="service.reload()"
-            >
-              {{
-                (pending.isLoading()
-                  ? 'manualCorrection.refreshingState'
-                  : 'manualCorrection.refreshState'
-                ) | t
-              }}
-            </generic-button>
+
+            <!-- The question being graded, with its number, and its statement and model answer at
+                 hand; the answers are picked in the rail. -->
+            <div class="bar-main">
+              @if (questions()[0]; as question) {
+                <div class="bar-question">
+                  <p
+                    class="statement-text is-clamped"
+                    [id]="'statement-' + question.first.correctionId"
+                  >
+                    <span class="bar-number" data-question-number>
+                      {{
+                        'manualCorrection.focus.questionNumber'
+                          | t: { position: activeQuestionPosition() || 1 }
+                      }}
+                    </span>
+                    {{ question.first.statement | statementText }}
+                  </p>
+                </div>
+              }
+              @if (questions()[0]) {
+                <button
+                  genericButton
+                  type="button"
+                  size="sm"
+                  class="rubric-toggle"
+                  data-rubric-toggle
+                  [variant]="rubricShown() ? 'primary' : 'secondary'"
+                  [attr.aria-expanded]="rubricShown()"
+                  aria-controls="rubric-panel"
+                  (click)="rubricShown.set(!rubricShown())"
+                >
+                  <generic-icon name="book" [size]="14" label="" />
+                  {{ 'manualCorrection.focus.statementTitle' | t }}
+                </button>
+              }
+            </div>
           </header>
 
           <div class="focus-layout">
             <!-- Every answer of the challenge, with its state: jump to one, or step with Previous / Next. -->
             <nav class="answer-rail" [attr.aria-label]="'manualCorrection.focus.stripLabel' | t">
-              <div class="rail-head">
-                <h3 class="rail-title">{{ 'manualCorrection.focus.railTitle' | t }}</h3>
-                <span class="rail-count">{{ group.answers.length }}</span>
-              </div>
               <generic-segmented
                 class="rail-filter"
                 size="sm"
                 [label]="'manualCorrection.focus.filterLabel' | t"
                 [options]="railFilterOptions()"
                 [value]="railFilter()"
-                (valueChange)="railFilter.set($event === 'pending' ? 'pending' : 'all')"
+                (valueChange)="setRailFilter($event)"
               />
               <generic-search-field
                 class="rail-search"
                 size="sm"
-                [showLabel]="true"
                 [label]="'manualCorrection.focus.searchLabel' | t"
                 [placeholder]="'manualCorrection.focus.searchPlaceholder' | t"
                 [clearLabel]="'manualCorrection.focus.searchClear' | t"
                 [(value)]="railQuery"
               />
+              <p class="rail-count">
+                {{ 'manualCorrection.focus.studentsCount' | t: { count: railRows().length } }}
+              </p>
               @if (railQuery().trim() && railRows().length === 0) {
                 <p class="rail-empty">{{ 'manualCorrection.focus.searchEmpty' | t }}</p>
               }
@@ -413,19 +412,18 @@ interface GroupDeadline {
                       [attr.aria-label]="row.label"
                       (click)="select(row.id)"
                     >
-                      @if (row.state === 'flagged') {
-                        <generic-icon class="rail-flag" name="alert" [size]="14" label="" />
-                      } @else {
-                        <span class="rail-dot" [class.is-done]="row.state === 'done'"></span>
-                      }
+                      <span aria-hidden="true">
+                        <generic-avatar [name]="row.name" size="sm" />
+                      </span>
                       <span class="rail-name">{{ row.name }}</span>
                       @if (row.graded; as done) {
-                        <span class="rail-score">
-                          {{
-                            'manualCorrection.focus.chipScore'
-                              | t: { points: done.points, scale: row.max }
-                          }}
+                        <span class="rail-pill rail-score">{{ done.points }}</span>
+                      } @else if (row.state === 'flagged') {
+                        <span class="rail-pill rail-review">
+                          {{ 'manualCorrection.focus.legendReview' | t }}
                         </span>
+                      } @else {
+                        <span class="rail-dot"></span>
                       }
                     </button>
                   </li>
@@ -441,7 +439,7 @@ interface GroupDeadline {
                   {{ 'manualCorrection.focus.legendPending' | t }}
                 </li>
                 <li>
-                  <generic-icon class="rail-flag" name="alert" [size]="14" label="" />
+                  <span class="rail-dot is-review"></span>
                   {{ 'manualCorrection.focus.legendReview' | t }}
                 </li>
               </ul>
@@ -457,6 +455,33 @@ interface GroupDeadline {
               </div>
 
               @for (question of questions(); track question.first.correctionId) {
+                <!-- The whole statement, its instructions and the rubric, at hand from the bar. -->
+                @if (rubricShown()) {
+                  <generic-card class="rubric-panel" padding="md" id="rubric-panel">
+                    <section class="rubric-body" aria-labelledby="rubric-panel-title">
+                      <h3 id="rubric-panel-title" class="panel-title">
+                        {{ 'manualCorrection.focus.statementTitle' | t }}
+                      </h3>
+                      <p class="statement-full">{{ question.first.statement | statementText }}</p>
+                      @if (hasStatementBlocks(question.first.statement)) {
+                        <app-statement-view
+                          [statement]="question.first.statement"
+                          [showText]="false"
+                        />
+                      }
+                      @if (hasOwnInstructions(question.first)) {
+                        <p class="instructions">
+                          {{ 'manualCorrection.instructions' | t }}
+                          {{ question.first.instructions }}
+                        </p>
+                      }
+                      @if (hasCriteria(question.first)) {
+                        <h3 class="panel-title">{{ 'manualCorrection.focus.modelAnswer' | t }}</h3>
+                        <p class="rubric-text">{{ question.first.rubric }}</p>
+                      }
+                    </section>
+                  </generic-card>
+                }
                 <section
                   class="question"
                   [attr.aria-label]="question.first.statement | statementText"
@@ -467,128 +492,14 @@ interface GroupDeadline {
                       [attr.data-correction]="answer.item.correctionId"
                     >
                       <div class="correction-content" data-correction-content>
-                        <div class="answer-nav">
-                          <button
-                            genericButton
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            data-answer-prev
-                            [disabled]="!previousId()"
-                            [attr.aria-label]="'manualCorrection.focus.previousLabel' | t"
-                            (click)="select(previousId())"
-                          >
-                            <generic-icon name="arrow-left" [size]="14" label="" />
-                            {{ 'manualCorrection.focus.previous' | t }}
-                          </button>
-                          <p class="answer-position">
-                            {{
-                              'manualCorrection.focus.position'
-                                | t: { position: activePosition(), total: group.answers.length }
-                            }}
-                          </p>
-                          <button
-                            genericButton
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            data-answer-next
-                            [disabled]="!nextId()"
-                            [attr.aria-label]="'manualCorrection.focus.nextLabel' | t"
-                            (click)="select(nextId())"
-                          >
-                            {{ 'manualCorrection.focus.next' | t }}
-                            <generic-icon name="arrow-right" [size]="14" label="" />
-                          </button>
-                        </div>
-
-                        <!-- The statement open, clamped to a few lines; the toggle opens the rest of it. -->
-                        <div class="question-statement">
-                          <div class="question-meta">
-                            @if (allQuestions().length > 1) {
-                              <generic-badge
-                                class="question-position"
-                                tone="primary"
-                                appearance="soft"
-                                size="sm"
-                              >
-                                {{
-                                  'manualCorrection.focus.questionPosition'
-                                    | t
-                                      : {
-                                          position: activeQuestionPosition(),
-                                          total: allQuestions().length,
-                                        }
-                                }}
-                              </generic-badge>
-                            }
-                            <generic-badge tone="neutral" appearance="outline" size="sm">
-                              {{
-                                'manualCorrection.worth'
-                                  | t
-                                    : {
-                                        max: maxOf(question.first),
-                                        scale: question.first.gradeScale,
-                                      }
-                              }}
-                            </generic-badge>
-                          </div>
-                          <p
-                            class="statement-text"
-                            [id]="'statement-' + answer.item.correctionId"
-                            [class.is-clamped]="!statementOpen()"
-                          >
-                            {{ question.first.statement | statementText }}
-                          </p>
-                          @if (statementOpen()) {
-                            <app-statement-view
-                              [statement]="question.first.statement"
-                              [showText]="false"
-                            />
-                          }
-                          @if (hasOwnInstructions(question.first)) {
-                            <p class="instructions">
-                              {{ 'manualCorrection.instructions' | t }}
-                              {{ question.first.instructions }}
-                            </p>
-                          }
-                          <!-- Only when there is more to see: lines past the third, or code to read. -->
-                          @if (
-                            statementOpen() ||
-                            statementOverflows() ||
-                            hasStatementBlocks(question.first.statement)
-                          ) {
-                            <button
-                              genericButton
-                              type="button"
-                              variant="quiet"
-                              size="sm"
-                              class="statement-toggle"
-                              [class.is-open]="statementOpen()"
-                              data-statement-toggle
-                              [attr.aria-expanded]="statementOpen()"
-                              [attr.aria-controls]="'statement-' + answer.item.correctionId"
-                              (click)="statementOpen.set(!statementOpen())"
-                            >
-                              {{
-                                (statementOpen()
-                                  ? 'manualCorrection.focus.hideStatement'
-                                  : 'manualCorrection.focus.showStatement'
-                                ) | t
-                              }}
-                              <generic-icon name="chevron" [size]="14" label="" />
-                            </button>
-                          }
-                        </div>
-
-                        <!-- What the student wrote: the hero of the page, with its own tinted frame. -->
-                        <generic-card class="answer-box" padding="md" outlineColor="primary">
+                        <!-- What the student wrote: the hero of the page, with who wrote it and its alerts. -->
+                        <generic-card class="answer-box" padding="md">
                           <div class="answer-card-body">
                             <header class="answer-head">
                               @if (studentOf(answer.item); as student) {
                                 <span class="answer-identity">
                                   <span aria-hidden="true">
-                                    <generic-avatar [name]="student" size="sm" />
+                                    <generic-avatar [name]="student" size="md" />
                                   </span>
                                   <span class="student">{{ student }}</span>
                                 </span>
@@ -628,26 +539,141 @@ interface GroupDeadline {
 
                         <!-- HU96: the AI suggestion right under the answer, with what can be done with it. -->
                         @if (aiNoteOf(answer); as note) {
-                          <p class="ai-note">
+                          <p class="ai-note" data-ai-note>
                             <generic-icon name="bot" [size]="16" label="" />
                             <span>
-                              {{ note | t }}
+                              @for (key of note; track key; let first = $first) {
+                                @if (!first) {
+                                  &ngsp;
+                                }
+                                {{ key | t }}
+                              }
                             </span>
                           </p>
+                          <!-- The wait for the suggestion reached its limit: a way to read it again. -->
+                          @if (suggestionStalled(answer)) {
+                            <div class="ai-note-actions">
+                              <generic-button
+                                variant="secondary"
+                                size="sm"
+                                data-suggestion-refresh
+                                [disabled]="service.pending.isLoading()"
+                                (click)="refreshSuggestion()"
+                              >
+                                {{ 'manualCorrection.suggestion.refresh' | t }}
+                              </generic-button>
+                            </div>
+                          }
                         } @else if (hasAiBlock(answer)) {
-                          <generic-card padding="md" outlineColor="secondary">
+                          @let view = viewOf(answer.item);
+                          <generic-card class="ai-card" padding="md">
                             <section
                               class="ai-block"
                               [attr.aria-labelledby]="'ai-title-' + answer.item.correctionId"
                             >
-                              <h3 class="ai-title" [id]="'ai-title-' + answer.item.correctionId">
-                                <generic-icon name="bot" [size]="16" label="" />
-                                {{ 'manualCorrection.suggestion.title' | t }}
-                              </h3>
+                              <header class="ai-head">
+                                <!-- Who suggested it: the AI, or the key terms (no AI involved). -->
+                                <h3
+                                  class="ai-title"
+                                  data-ai-title
+                                  [id]="'ai-title-' + answer.item.correctionId"
+                                >
+                                  <span class="ai-mark" aria-hidden="true">
+                                    <generic-icon
+                                      [name]="view.kind === 'terms' ? 'key' : 'bot'"
+                                      [size]="16"
+                                      label=""
+                                    />
+                                  </span>
+                                  {{
+                                    (view.kind === 'terms'
+                                      ? 'manualCorrection.suggestion.queueTitleTerms'
+                                      : 'manualCorrection.suggestion.queueTitle'
+                                    ) | t
+                                  }}
+                                </h3>
+                                @if (view.kind === 'rubric') {
+                                  <generic-badge
+                                    [tone]="view.met ? 'success' : 'danger'"
+                                    appearance="soft"
+                                    size="sm"
+                                  >
+                                    {{
+                                      (view.met
+                                        ? 'manualCorrection.suggestion.rubricMet'
+                                        : 'manualCorrection.suggestion.rubricNotMet'
+                                      ) | t
+                                    }}
+                                  </generic-badge>
+                                }
+                                <span class="ai-head-end">
+                                  <span class="ai-private">
+                                    <generic-icon name="eye" [size]="14" label="" />
+                                    {{ 'manualCorrection.suggestion.privateShort' | t }}
+                                  </span>
+                                  @if (canRequestReanalysis(answer)) {
+                                    <generic-button
+                                      variant="secondary"
+                                      size="sm"
+                                      data-reanalysis-request
+                                      [disabled]="busy()"
+                                      (click)="startReanalysis(answer.item.correctionId)"
+                                    >
+                                      <generic-icon name="redo" [size]="14" label="" />
+                                      {{ 'manualCorrection.reanalysis.requestShort' | t }}
+                                    </generic-button>
+                                  }
+                                </span>
+                              </header>
+                              <ng-template #aiActions>
+                                @if (!answer.graded) {
+                                  @let points = acceptablePoints(answer.item);
+                                  @if (points && canCorrect()) {
+                                    <!-- While a new analysis runs, the suggestion on screen is the old one. -->
+                                    <generic-button
+                                      variant="primary"
+                                      [disabled]="busy() || isReanalyzing(answer.item)"
+                                      (click)="accept(answer.item)"
+                                    >
+                                      {{
+                                        submitting() === answer.item.correctionId
+                                          ? ('manualCorrection.saving' | t)
+                                          : ('manualCorrection.feedback.acceptShort'
+                                            | t: { points })
+                                      }}
+                                    </generic-button>
+                                  }
+                                  <!-- By key terms there is no grade to settle: it fills the grade field to save. -->
+                                  @let termsPoints = termsPointsOf(answer.item);
+                                  @if (termsPoints && canCorrect()) {
+                                    <!-- ui-review: never next to "Aceptar N" above, shown only for an AI (rubric) suggestion -->
+                                    <generic-button
+                                      variant="primary"
+                                      data-accept-terms
+                                      [disabled]="busy()"
+                                      (click)="
+                                        useTermsPoints(answer.item.correctionId, termsPoints)
+                                      "
+                                    >
+                                      {{ 'manualCorrection.feedback.acceptSuggestion' | t }}
+                                    </generic-button>
+                                  }
+                                  @if (justificationOf(answer.item)) {
+                                    <generic-button
+                                      variant="secondary"
+                                      (click)="useAsBase(answer.item)"
+                                    >
+                                      {{ 'manualCorrection.feedback.copyToFeedback' | t }}
+                                    </generic-button>
+                                  }
+                                }
+                              </ng-template>
                               <app-correction-suggestion
-                                [view]="viewOf(answer.item)"
+                                layout="panels"
+                                [view]="view"
                                 [max]="maxOf(answer.item)"
                                 [suspect]="isSuspect(answer.item)"
+                                [actions]="aiActions"
                               />
                               <!-- HU96: no date per answer (HU56); the bar has it. -->
                               @if (answer.item.handedToAi && !answer.graded) {
@@ -671,42 +697,11 @@ interface GroupDeadline {
                                   </generic-callout>
                                 }
                               }
-                              @if (!answer.graded) {
-                                @let points = acceptablePoints(answer.item);
-                                @if (points || justificationOf(answer.item)) {
-                                  <div class="ai-actions">
-                                    @if (points && canCorrect()) {
-                                      <!-- While a new analysis runs, the suggestion on screen is the old one. -->
-                                      <generic-button
-                                        variant="primary"
-                                        size="sm"
-                                        [disabled]="busy() || isReanalyzing(answer.item)"
-                                        (click)="accept(answer.item)"
-                                      >
-                                        {{
-                                          submitting() === answer.item.correctionId
-                                            ? ('manualCorrection.saving' | t)
-                                            : ('manualCorrection.feedback.acceptPoints'
-                                              | t: { points, scale: maxOf(answer.item) })
-                                        }}
-                                      </generic-button>
-                                    }
-                                    @if (justificationOf(answer.item)) {
-                                      <generic-button
-                                        variant="quiet"
-                                        size="sm"
-                                        (click)="useAsBase(answer.item)"
-                                      >
-                                        {{ 'manualCorrection.feedback.useAsBase' | t }}
-                                      </generic-button>
-                                    }
-                                  </div>
-                                }
-                              }
                               @if (showsReanalysis(answer)) {
                                 <app-correction-reanalysis
                                   [reanalysis]="reanalysisOf(answer.item)"
                                   [canAct]="canReanalyze(answer)"
+                                  [showRequest]="false"
                                   [open]="reanalysisOpen() === answer.item.correctionId"
                                   [context]="reanalysisContexts()[answer.item.correctionId] ?? ''"
                                   [maxContextLength]="maxReanalysisContextLength"
@@ -725,11 +720,29 @@ interface GroupDeadline {
                             </section>
                           </generic-card>
                         }
+                        <!-- The key terms of the question (llm 4.109.0), also under the "no material" note. -->
+                        @if (canCorrect() && !answer.graded) {
+                          <app-key-terms-panel
+                            [view]="viewOf(answer.item)"
+                            [waitEnded]="suggestionWaitEnded()"
+                            [open]="keyTerms.openFor() === answer.item.correctionId"
+                            [loading]="keyTerms.loading()"
+                            [terms]="keyTerms.editorTerms()"
+                            [own]="keyTerms.own()"
+                            [saving]="keyTerms.saving()"
+                            [error]="keyTerms.error()"
+                            [confirmation]="keyTerms.confirmationOf(answer.item.correctionId)"
+                            [disabled]="busy()"
+                            (opened)="keyTerms.open(answer.item.correctionId, viewOf(answer.item))"
+                            (closed)="keyTerms.close()"
+                            (saved)="keyTerms.save(answer.item.correctionId, $event)"
+                          />
+                        }
                       </div>
 
-                      <!-- The grade card: the grade first, then the feedback, and the rubric closing it. -->
+                      <!-- The grade card: the grade, the feedback and the save. -->
                       <div class="correction-editor" data-grading-panel appStickyFit>
-                        <generic-card padding="md" outlineColor="success">
+                        <generic-card padding="md">
                           <div class="grade-card-body">
                             @if (answer.graded?.challengeGraded) {
                               <p class="graded-note">
@@ -757,17 +770,6 @@ interface GroupDeadline {
                               (settle)="settle(answer.item)"
                               (historyRequested)="openHistory(answer.item)"
                             />
-                            <!-- The rubric by the grade, open on a wide screen; folded on a narrow one. -->
-                            @if (hasCriteria(question.first)) {
-                              <generic-disclosure
-                                class="rubric-card"
-                                density="compact"
-                                [open]="rubricOpen"
-                                [title]="'manualCorrection.focus.rubric' | t"
-                              >
-                                <p class="rubric-text">{{ question.first.rubric }}</p>
-                              </generic-disclosure>
-                            }
                           </div>
                         </generic-card>
                       </div>
@@ -972,7 +974,7 @@ interface GroupDeadline {
        */
       .focus {
         --bar-top: var(--page-sticky-top, var(--shell-header-height));
-        --bar-height: 4.5rem;
+        --bar-height: 7rem;
         --rail-top: calc(var(--bar-top) + var(--bar-height) + var(--space-4));
 
         display: grid;
@@ -980,102 +982,98 @@ interface GroupDeadline {
         min-width: 0;
       }
 
-      /* A quiet button, not an underlined link; the chevron turns when the statement is open. */
-      /* Pull the quiet button back by its own inline padding so its label lines up with the
-         badges and the statement above it. */
-      .statement-toggle {
-        justify-self: start;
-        margin-inline-start: calc(-1 * var(--space-3));
-      }
-
-      .statement-toggle generic-icon {
-        transition: transform 150ms ease-out;
-      }
-
-      .statement-toggle.is-open generic-icon {
-        transform: rotate(180deg);
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .statement-toggle generic-icon {
-          transition: none;
-        }
-      }
-
-      /* One slim bar: back, name and deadlines, then progress and refresh at the end. */
+      /* The sticky bar: a slim line with the way back and the deadline, then the question and the
+         rubric. The answers are picked in the rail. */
       .focus-bar {
         position: sticky;
         top: var(--bar-top);
         z-index: var(--z-sticky);
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2) var(--space-4);
-        padding-block: var(--space-2);
+        display: grid;
+        gap: var(--space-2);
+        padding-block: var(--space-2) var(--space-3);
         /* Not a card: page background so the sticky bar still hides what scrolls under it,
            and one divider below it. */
         background: var(--tpi-bg);
         border-block-end: 1px solid var(--tpi-border);
       }
 
-      .focus-bar .focus-back {
-        flex: none;
-      }
-
-      .bar-refresh {
-        flex: none;
-      }
-
-      .bar-heading {
-        display: grid;
-        flex: 1 1 18rem;
-        gap: var(--space-1);
-        min-width: 0;
-      }
-
-      /* A long title wraps instead of being cut, so it can be read at 320px or 200% zoom. */
-      .bar-heading h2 {
-        margin: 0;
-        font-size: var(--fs-h3);
-        line-height: 1.2;
-        overflow-wrap: anywhere;
-      }
-
-      /* Both deadlines and the question on one small line, apart from each other. */
-      .bar-meta {
+      .bar-context {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: var(--space-1) var(--space-3);
+      }
+
+      .bar-context .focus-back,
+      .bar-refresh {
+        flex: none;
+      }
+
+      .bar-refresh {
+        margin-inline-start: auto;
+      }
+
+      /* A long title wraps instead of being cut, so it can be read at 320px or 200% zoom. */
+      .bar-title {
+        margin: 0;
+        font-size: var(--fs-body);
+        line-height: 1.2;
+        color: var(--tpi-text-secondary);
+        overflow-wrap: anywhere;
+      }
+
+      .bar-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-1) var(--space-2);
         margin: 0;
         font-size: var(--fs-small);
         color: var(--tpi-text-secondary);
       }
 
-      /* Where you are: the one counter and its bar. */
-      .bar-progress {
-        display: grid;
-        flex: 0 1 16rem;
-        gap: var(--space-1);
-        min-width: 10rem;
+      /* Inline room so the question and the button do not touch the edges of the bar. */
+      .bar-main {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-4);
+        padding-inline: var(--space-4);
       }
 
-      .status-line {
-        margin: 0;
-        font-size: var(--fs-small);
+      .bar-number {
+        color: var(--tpi-text-secondary);
         font-variant-numeric: tabular-nums;
-        font-weight: 600;
-        color: var(--tpi-text);
       }
 
-      .status-flagged {
-        font-weight: 400;
-        color: var(--tpi-text-secondary);
+      /* The question on one line, its statement cut with an ellipsis. */
+      .bar-question {
+        display: flex;
+        flex: 1 1 18rem;
+        align-items: center;
+        gap: var(--space-3);
+        min-width: 0;
       }
 
+      .bar-question .statement-text {
+        min-width: 0;
+        margin: 0;
+        font-size: var(--fs-h3);
+        font-weight: 700;
+        line-height: 1.3;
+        white-space: normal;
+      }
+
+      .bar-question .statement-text.is-clamped {
+        -webkit-line-clamp: 1;
+        line-clamp: 1;
+      }
+
+      /* 20rem: the filter (Todas · Pendientes · Corregidas, with three-digit counts) fits the rail
+         without a sideways scroll; 15rem cut it. */
       .focus-layout {
         display: grid;
-        grid-template-columns: 15rem minmax(0, 1fr);
+        grid-template-columns: 20rem minmax(0, 1fr);
         align-items: start;
         gap: var(--space-4);
         min-width: 0;
@@ -1094,20 +1092,13 @@ interface GroupDeadline {
         border-inline-end: 1px solid var(--tpi-border);
       }
 
-      .rail-head {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: var(--space-2);
-      }
-
-      .rail-title {
-        margin: 0;
-        font-size: var(--fs-small);
-        font-weight: 600;
+      /* The filter sits centred over the rail. */
+      .rail-filter {
+        justify-self: center;
       }
 
       .rail-count {
+        margin: 0;
         font-size: var(--fs-small);
         font-variant-numeric: tabular-nums;
         color: var(--tpi-text-secondary);
@@ -1115,20 +1106,24 @@ interface GroupDeadline {
 
       .rail-list {
         display: grid;
-        gap: var(--space-1);
+        gap: var(--space-2);
         margin: 0;
         padding: 0;
         list-style: none;
       }
 
-      /* Dot, name and score on one row; the current one takes the primary tint. */
+      /* Avatar, name and the grade or what it needs, in a bordered row; the current one is tinted. */
       .rail-row {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr) auto;
         align-items: center;
-        justify-content: stretch;
         gap: var(--space-2);
+        justify-content: stretch;
         width: 100%;
+        min-height: 3rem;
+        padding: var(--space-2) var(--space-3);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--radius-control);
         font-weight: 400;
         text-align: start;
       }
@@ -1146,12 +1141,25 @@ interface GroupDeadline {
         white-space: nowrap;
       }
 
-      .rail-score {
+      .rail-pill {
+        padding: 0.1rem var(--space-2);
+        border-radius: 999px;
+        font-size: var(--fs-small);
+        font-weight: 600;
         font-variant-numeric: tabular-nums;
-        color: var(--tpi-text-secondary);
       }
 
-      /* Graded is a filled dot, pending an outline; the one to review has its own shape. */
+      .rail-score {
+        background: var(--tpi-surface-alt);
+        color: var(--tpi-success);
+      }
+
+      .rail-review {
+        background: var(--tpi-warning-soft);
+        color: var(--tpi-warning);
+      }
+
+      /* Graded is a filled dot, pending an outline, to review a warm square. */
       .rail-dot {
         display: inline-block;
         flex: none;
@@ -1166,9 +1174,10 @@ interface GroupDeadline {
         border-color: var(--tpi-success);
       }
 
-      .rail-flag {
-        flex: none;
-        color: var(--tpi-warning);
+      .rail-dot.is-review {
+        background: var(--tpi-warning);
+        border-color: var(--tpi-warning);
+        border-radius: 2px;
       }
 
       .rail-empty {
@@ -1239,35 +1248,6 @@ interface GroupDeadline {
         min-width: 0;
       }
 
-      .answer-nav {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--space-2);
-      }
-
-      .answer-position {
-        margin: 0;
-        font-size: var(--fs-small);
-        font-variant-numeric: tabular-nums;
-        color: var(--tpi-text-secondary);
-      }
-
-      .question-statement {
-        display: grid;
-        justify-items: start;
-        gap: var(--space-2);
-        min-width: 0;
-        padding-inline-start: var(--space-3);
-      }
-
-      .question-meta {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--space-2);
-      }
-
       .statement-text {
         max-width: 75ch;
         margin: 0;
@@ -1283,6 +1263,28 @@ interface GroupDeadline {
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 3;
         line-clamp: 3;
+      }
+
+      /* The whole statement and the rubric, opened from the bar. */
+      .rubric-panel {
+        display: block;
+        min-width: 0;
+      }
+
+      .rubric-body {
+        display: grid;
+        gap: var(--space-2);
+      }
+
+      .panel-title {
+        margin: 0;
+        font-size: var(--fs-body);
+      }
+
+      .statement-full {
+        margin: 0;
+        overflow-wrap: anywhere;
+        white-space: pre-line;
       }
 
       .instructions {
@@ -1329,10 +1331,12 @@ interface GroupDeadline {
         margin-inline-start: auto;
       }
 
-      /* The answer is the hero: the largest text of the column, a readable measure, no scroll of its own. */
+      /* The answer is the hero: the largest text of the column, in its own darker box. */
       .answer-text {
-        max-width: 72ch;
         margin: 0;
+        padding: var(--space-4) var(--space-5);
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface-alt);
         font-size: var(--fs-lead);
         line-height: 1.7;
         overflow-wrap: anywhere;
@@ -1359,27 +1363,63 @@ interface GroupDeadline {
         flex: none;
       }
 
-      /* HU96: the AI suggestion, then what can be done with it, in a kit card with the secondary outline. */
+      /* The refresh of a suggestion that is taking long, aligned with the text of its note. */
+      .ai-note-actions {
+        margin-top: var(--space-2);
+        padding-left: calc(16px + var(--space-2));
+      }
+
+      /* HU96: the AI suggestion: its header, the points with the actions, then why and by criterion. */
+      .ai-card {
+        display: block;
+        min-width: 0;
+      }
+
       .ai-block {
         display: grid;
-        gap: var(--space-3);
+        gap: var(--space-4);
         min-width: 0;
+      }
+
+      .ai-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--space-2) var(--space-3);
       }
 
       .ai-title {
         display: flex;
         align-items: center;
-        gap: var(--space-2);
+        gap: var(--space-3);
         margin: 0;
-        font-size: var(--fs-small);
-        font-weight: 600;
+        font-size: var(--fs-h3);
       }
 
-      .ai-actions {
+      .ai-mark {
+        display: inline-grid;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        border-radius: var(--radius-control);
+        background: var(--tpi-surface-alt);
+        color: var(--tpi-primary);
+      }
+
+      .ai-head-end {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: var(--space-2);
+        gap: var(--space-3);
+        margin-inline-start: auto;
+      }
+
+      .ai-private {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
       }
 
       /*
@@ -1403,17 +1443,6 @@ interface GroupDeadline {
         margin: 0;
         font-size: var(--fs-small);
         color: var(--tpi-text-secondary);
-      }
-
-      .rubric-card {
-        display: block;
-        min-width: 0;
-      }
-
-      .rubric-text {
-        margin: 0;
-        overflow-wrap: anywhere;
-        white-space: pre-line;
       }
 
       @media (max-width: 70rem) {
@@ -1569,14 +1598,19 @@ export class ManualCorrectionPageComponent {
     // Past the limit the polling stops and the card says so, with a way to read it again.
     effect(onCleanup => {
       this.reanalysisPollRound();
+      this.suggestionPollRound();
       this.reanalysisPollEnded.set(false);
-      if (!this.reanalysisRunning()) return;
+      this.suggestionWaitEnded.set(false);
+      if (!this.reanalysisRunning() && !this.suggestionRunning()) return;
       const startedAt = Date.now();
       const stop = pollEvery(
         () => {
           if (Date.now() - startedAt >= REANALYSIS_POLL_LIMIT_MS) {
             stop();
-            this.reanalysisPollEnded.set(true);
+            // Each wait says it ended on its own: a suggestion that never comes must not make the
+            // card of an analysis say it is taking long, nor the other way round.
+            this.reanalysisPollEnded.set(this.reanalysisRunning());
+            this.suggestionWaitEnded.set(this.suggestionRunning());
             return;
           }
           this.service.reload();
@@ -1764,29 +1798,8 @@ export class ManualCorrectionPageComponent {
     return group.answers.find(answer => answer.item.correctionId === id) ?? null;
   });
 
-  /** Place of the answer on screen in its challenge, 1-based; 0 when every answer is graded. */
-  protected readonly activePosition = computed(() => {
-    const active = this.activeAnswer();
-    const answers = this.selectedGroup()?.answers ?? [];
-    return active
-      ? answers.findIndex(answer => answer.item.correctionId === active.item.correctionId) + 1
-      : 0;
-  });
-
-  /** The answer before and after the one on screen, pending or graded; null at either end. */
-  private neighbourId(step: -1 | 1): string | null {
-    const answers = this.selectedGroup()?.answers ?? [];
-    // With nothing on screen (all graded) "previous" is the last answer.
-    const position = this.activeAnswer() ? this.activePosition() - 1 : answers.length;
-    return answers[position + step]?.item.correctionId ?? null;
-  }
-
-  protected readonly previousId = computed(() => this.neighbourId(-1));
-  protected readonly nextId = computed(() => this.neighbourId(1));
-
-  /** The rubric starts open beside the grade on a wide screen, folded under the form on a narrow one. */
-  protected readonly rubricOpen =
-    typeof matchMedia !== 'function' || matchMedia('(min-width: 70rem)').matches;
+  /** The whole statement and the rubric, opened from the bar's "Rúbrica"; closed to start. */
+  protected readonly rubricShown = signal(false);
 
   /** The short confirmation of the last save, read out politely; null when there is none. */
   protected readonly confirmation = signal<string | null>(null);
@@ -1795,23 +1808,41 @@ export class ManualCorrectionPageComponent {
   protected readonly statementOpen = signal(false);
 
   /** The view of the rail: every answer (`all`) or only the ones still to grade (`pending`). */
-  protected readonly railFilter = signal<'all' | 'pending'>('all');
+  protected readonly railFilter = signal<RailFilter>('all');
+
+  /**
+   * Changes the view of the rail.
+   * @param value the option picked: every answer, the pending ones or the graded ones
+   */
+  protected setRailFilter(value: string): void {
+    this.railFilter.set(value === 'pending' || value === 'graded' ? value : 'all');
+  }
 
   /** Free text that narrows the rail to the answers whose student name (or fallback label) matches. */
   protected readonly railQuery = signal('');
 
   protected readonly railFilterOptions = computed((): GenericSegmentedOption[] => {
     this.i18n.lang();
+    const group = this.selectedGroup();
+    const total = group?.answers.length ?? 0;
+    const pending = group?.pending.length ?? 0;
     return [
-      { value: 'all', label: this.i18n.t('manualCorrection.focus.filterAll') },
-      { value: 'pending', label: this.i18n.t('manualCorrection.focus.filterPending') },
+      {
+        value: 'all',
+        label: this.i18n.t('manualCorrection.focus.filterAllCount', { count: total }),
+      },
+      {
+        value: 'pending',
+        label: this.i18n.t('manualCorrection.focus.filterPendingCount', { count: pending }),
+      },
+      {
+        value: 'graded',
+        label: this.i18n.t('manualCorrection.focus.filterGradedCount', {
+          count: group?.gradedCount ?? 0,
+        }),
+      },
     ];
   });
-
-  /** How many answers still to grade need a second look: a suspect answer or an open integrity alert. */
-  protected readonly flaggedCount = computed(
-    () => (this.selectedGroup()?.pending ?? []).filter(item => this.isFlagged(item)).length,
-  );
 
   /**
    * The rows of the rail: every answer of the challenge in its fixed place, with who wrote it and its
@@ -1822,12 +1853,13 @@ export class ManualCorrectionPageComponent {
     const group = this.selectedGroup();
     if (!group) return [];
     const currentId = this.activeAnswer()?.item.correctionId;
-    const pendingOnly = this.railFilter() === 'pending';
+    const filter = this.railFilter();
     const query = foldText(this.railQuery().trim());
     return group.answers.flatMap((entry, index): RailRow[] => {
       const id = entry.item.correctionId;
       const current = id === currentId;
-      if (pendingOnly && entry.graded && !current) return [];
+      if (filter === 'pending' && entry.graded && !current) return [];
+      if (filter === 'graded' && !entry.graded && !current) return [];
       const position = index + 1;
       const name =
         this.studentOf(entry.item) ??
@@ -1930,6 +1962,7 @@ export class ManualCorrectionPageComponent {
     return question ? [{ ...question, answers: [active] }] : [];
   });
 
+  /** Number of the question on screen in the challenge, 1-based; 0 when none is on screen. */
   protected readonly activeQuestionPosition = computed(() => {
     const active = this.activeAnswer();
     return (
@@ -2094,19 +2127,6 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
-   * HU96: the professor's own deadline of a group, only while it is ahead. After
-   * it the answers go to the AI and only the cutoff of {@link dueOf} is left.
-   * @param group the group
-   * @returns the deadline, how long is left and the local date, or null
-   */
-  protected teacherDueOf(group: QueueGroup): GroupDeadline | null {
-    if (!group.teacherDueAt || new Date(group.teacherDueAt).getTime() <= this.now()) {
-      return null;
-    }
-    return this.deadlineAt(group.teacherDueAt);
-  }
-
-  /**
    * HU96: moves the clock and, when a professor deadline was crossed since the last tick, reads
    * the queue again, so the handed answers show it without a reload. It reads again once the
    * service's sweep has surely marked them, since the mark is not instant.
@@ -2220,6 +2240,13 @@ export class ManualCorrectionPageComponent {
     () => this.submitting() !== null || this.reanalysisSending() !== null,
   );
 
+  /** The key terms of the answer being adjusted (llm 4.109.0); a save reads the queue again. */
+  protected readonly keyTerms = new KeyTermsAdjustment(() => {
+    // A new save starts the wait again, also after the limit of a previous one.
+    this.suggestionPollRound.update(round => round + 1);
+    this.service.reload();
+  });
+
   /**
    * The answer whose context for the AI is open, if any: one at a time. Closed when a read of the
    * queue says that answer no longer takes a new analysis, so it never comes back by itself.
@@ -2271,6 +2298,12 @@ export class ManualCorrectionPageComponent {
    */
   protected readonly reanalysisPollEnded = signal(false);
 
+  /** The wait for a suggestion on its way reached its limit: the key terms button opens again. */
+  protected readonly suggestionWaitEnded = signal(false);
+
+  /** Bumped when key terms are saved, to wait for the new suggestion from zero. */
+  private readonly suggestionPollRound = signal(0);
+
   /** Bumped to start the polling again from zero. */
   private readonly reanalysisPollRound = signal(0);
 
@@ -2286,6 +2319,16 @@ export class ManualCorrectionPageComponent {
     () =>
       !this.service.pending.error() &&
       this.items().some(item => this.reanalysisOf(item)?.status === 'REQUESTED'),
+  );
+
+  /**
+   * Whether the suggestion of some answer is on its way, e.g. after the key terms were adjusted and
+   * the pending answers are corrected again: the queue is read until it arrives.
+   */
+  private readonly suggestionRunning = computed(
+    () =>
+      !this.service.pending.error() &&
+      this.items().some(item => this.viewOf(item).kind === 'requested'),
   );
 
   /**
@@ -2475,7 +2518,7 @@ export class ManualCorrectionPageComponent {
       new Map(
         this.items().map(item => [
           item.correctionId,
-          suggestionView(item.suggestion, item.gradeScale, this.i18n.locale()),
+          suggestionView(item.suggestion, item.gradeScale, this.i18n.locale(), item.points),
         ]),
       ),
   );
@@ -2589,6 +2632,37 @@ export class ManualCorrectionPageComponent {
   }
 
   /**
+   * The points of a suggestion by key terms, which "Aceptar sugerencia" puts in the grade field. Only
+   * for an answer without a grade; the professor still saves it.
+   * @param item the answer
+   * @returns the suggested points on the content's scale, or null when it is not by key terms
+   */
+  protected termsPointsOf(item: PendingCorrection): string | null {
+    const view = this.viewOf(item);
+    return !isAlreadySettled(item) && view.kind === 'terms' ? view.points : null;
+  }
+
+  /**
+   * Fills the grade field with the points suggested by key terms and moves the focus to it, so the
+   * professor checks them and saves.
+   * @param correctionId the answer
+   * @param points the suggested points, as the grade field takes them
+   */
+  protected useTermsPoints(correctionId: string, points: string): void {
+    if (!this.canCorrect()) return;
+    this.type(correctionId, points);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `[data-correction="${CSS.escape(correctionId)}"] app-correction-grade-form input`,
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /**
    * The AI justification "Usar como base" copies, only with a rubric suggestion (HU123).
    * @param item the answer
    * @returns the justification, or null
@@ -2596,6 +2670,36 @@ export class ManualCorrectionPageComponent {
   protected justificationOf(item: PendingCorrection): string | null {
     const view = this.viewOf(item);
     return view.kind === 'rubric' && view.justification ? view.justification : null;
+  }
+
+  /**
+   * Whether the header of the AI card offers a new analysis: the service would take one and the
+   * panel for it is not open yet.
+   * @param answer the answer on screen
+   */
+  protected canRequestReanalysis(answer: QueueAnswer): boolean {
+    return (
+      this.canReanalyze(answer) &&
+      this.reanalysisOf(answer.item)?.available === true &&
+      this.reanalysisOpen() !== answer.item.correctionId
+    );
+  }
+
+  /**
+   * Opens the context for a new analysis from the header of the AI card, and puts the focus in it.
+   * @param correctionId the answer
+   */
+  protected startReanalysis(correctionId: string): void {
+    this.toggleReanalysis(correctionId, true);
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            `[data-correction="${correctionId}"] .reanalysis-panel textarea`,
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /**
@@ -2665,9 +2769,11 @@ export class ManualCorrectionPageComponent {
    * HU96: the one-line note shown instead of the AI card when the suggestion leaves nothing to act on:
    * no suggestion to accept or read, no suspect answer and no handoff to warn about.
    * @param answer the answer, graded in this visit or not
-   * @returns the text key of the note, or null when the full card is needed
+   * Without a suggestion, it says why the AI could not grade it and what to do.
+   * @param answer the answer, graded in this visit or not
+   * @returns the text keys of the note in order, or null when the full card is needed
    */
-  protected aiNoteOf(answer: QueueAnswer): string | null {
+  protected aiNoteOf(answer: QueueAnswer): readonly string[] | null {
     if (
       this.isSuspect(answer.item) ||
       (answer.item.handedToAi && !answer.graded) ||
@@ -2675,10 +2781,35 @@ export class ManualCorrectionPageComponent {
     ) {
       return null;
     }
-    const kind = this.viewOf(answer.item).kind;
-    return kind === 'requested' || kind === 'unavailable' || kind === 'noMaterial'
-      ? `manualCorrection.suggestion.${kind}`
+    const view = this.viewOf(answer.item);
+    if (view.kind === 'unavailable') {
+      return aiUnavailableNoticeKeys(view);
+    }
+    if (this.suggestionStalled(answer)) {
+      return ['manualCorrection.suggestion.requested', 'manualCorrection.suggestion.stalled'];
+    }
+    return view.kind === 'requested' || view.kind === 'noMaterial'
+      ? [`manualCorrection.suggestion.${view.kind}`]
       : null;
+  }
+
+  /**
+   * Whether the page stopped waiting for this answer's suggestion: it is still on its way, but past
+   * the limit of the polling. The service keeps retrying the AI for a while.
+   * @param answer the answer, graded in this visit or not
+   * @returns true for an ungraded answer whose suggestion is still being prepared
+   */
+  protected suggestionStalled(answer: QueueAnswer): boolean {
+    return (
+      !answer.graded && this.suggestionWaitEnded() && this.viewOf(answer.item).kind === 'requested'
+    );
+  }
+
+  /** Reads the queue now and waits again for the suggestions still on their way. */
+  protected refreshSuggestion(): void {
+    this.suggestionWaitEnded.set(false);
+    this.suggestionPollRound.update(round => round + 1);
+    this.service.reload();
   }
 
   /**

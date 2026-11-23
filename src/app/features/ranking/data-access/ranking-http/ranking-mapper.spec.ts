@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_AVATAR_DANCE } from '../../../harbor/data-access/avatar-dances';
 import { defaultAvatar } from '../../../roadmap/data-access/avatar/avatar.models';
 import { inRiskRegularity, isCandidatePromotion } from '../../domain/ranking.rules';
 import { placeholderAvatar } from '../placeholder-avatar';
@@ -35,7 +36,10 @@ describe('public podium celebration', () => {
       studentView({ list: [row(1), row(2, { celebrationDance: '../other' })] }),
       SELF,
     ) as StudentRankingView;
-    expect(mapped.list.map(item => item.celebrationDance)).toEqual(['samba', 'samba']);
+    expect(mapped.list.map(item => item.celebrationDance)).toEqual([
+      DEFAULT_AVATAR_DANCE,
+      DEFAULT_AVATAR_DANCE,
+    ]);
   });
 });
 
@@ -76,6 +80,80 @@ function studentView(over: Partial<BackendStudentRankingView> = {}): BackendStud
 }
 
 describe('toRankingView — student view', () => {
+  it('maps the row number independently of the shared place for a peer and the student', () => {
+    const me = own(16, { displayPosition: 17 });
+    const peer = row(16, { displayPosition: 18 });
+    const view = toRankingView(studentView({ me, list: [me, peer] }), SELF) as StudentRankingView;
+
+    expect(view.me).toMatchObject({ position: 16, displayPosition: 17, percentile: 50 });
+    expect(view.list[1]).toMatchObject({ position: 16, displayPosition: 18, percentile: 50 });
+    expect(view.list[1]).not.toHaveProperty('studentId');
+  });
+
+  it('numbers an entire legacy student list in official order and preserves its standings', () => {
+    const list = Array.from({ length: 23 }, (_, index) =>
+      index >= 15 ? row(16, { percentile: 35, zone: 'none' }) : row(index + 1),
+    );
+    const view = toRankingView(
+      studentView({ visibility: 'FULL', totalEnrolled: 23, list }),
+      SELF,
+    ) as StudentRankingView;
+
+    const tie = view.list.slice(15);
+    expect(tie.map(row => row.displayPosition)).toEqual([16, 17, 18, 19, 20, 21, 22, 23]);
+    expect(
+      tie.every(row => row.position === 16 && row.percentile === 35 && row.zone === 'none'),
+    ).toBe(true);
+  });
+
+  it.each(['FULL', 'COMPACT'] as const)(
+    'leaves the number absent in a partial %s ranking from an older server',
+    visibility => {
+      const view = toRankingView(
+        studentView({ visibility, totalEnrolled: 23, list: [row(16), row(16)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      expect(view.list.map(row => row.displayPosition)).toEqual([undefined, undefined]);
+    },
+  );
+
+  it('numbers a visible compact tie after a rank change from an older API', () => {
+    const me = own(3);
+    const view = toRankingView(
+      studentView({ visibility: 'COMPACT', totalEnrolled: 4, me, list: [row(2), row(3), me] }),
+      SELF,
+    ) as StudentRankingView;
+    expect(view.list.map(item => [item.position, item.displayPosition])).toEqual([
+      [2, 2],
+      [3, 3],
+      [3, 4],
+    ]);
+    expect(view.me).toMatchObject({ position: 3, displayPosition: 4, zone: 'none' });
+  });
+
+  it.each([
+    { total: 2, list: [row(1), own(1)], expected: [1, 2] },
+    { total: 7, list: [row(3), row(3), own(3)], expected: [5, 6, 7] },
+    {
+      total: 23,
+      list: [row(16), own(16, { displayPosition: 18 }), row(16)],
+      expected: [17, 18, 19],
+    },
+    { total: 23, list: [row(16), own(16), row(16)], expected: [undefined, undefined, undefined] },
+  ])(
+    'only derives row numbers when the compact window can be located (%s)',
+    ({ total, list, expected }) => {
+      const me = list.find(item => item.studentId === ME)!;
+      const view = toRankingView(
+        studentView({ visibility: 'COMPACT', totalEnrolled: total, list, me }),
+        SELF,
+      ) as StudentRankingView;
+      expect(view.list.map(item => item.displayPosition)).toEqual(expected);
+      expect(view.list.map(item => item.position)).toEqual(list.map(item => item.position));
+    },
+  );
+
   it('keeps the server disclosure flags and the own identity when peer data is redacted', () => {
     const peer = row(1, {
       studentId: undefined,
@@ -166,6 +244,35 @@ describe('toRankingView — student view', () => {
       expect(other).not.toHaveProperty('fileNumber');
       expect(other.photoUrl ?? null).toBeNull();
       expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
+    it('keeps a row of somebody else anonymous with COMPACT visibility', () => {
+      const view = toRankingView(
+        studentView({ visibility: 'COMPACT', list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toHaveProperty('pseudonym');
+      expect(other).not.toHaveProperty('studentId');
+      expect(other).not.toHaveProperty('name');
+      expect(JSON.stringify(other)).not.toMatch(/Mateo|Delgado|12345|mateo\.png|aaaaaaaa/);
+    });
+
+    it('maps the public peer profile with FULL visibility', () => {
+      const view = toRankingView(
+        studentView({ visibility: 'FULL', list: [leaked(1), own(2), row(3)] }),
+        SELF,
+      ) as StudentRankingView;
+
+      const other = view.list[0];
+      expect(other).toMatchObject({
+        studentId: OTHER,
+        name: 'Mateo',
+        lastName: 'Delgado',
+        photoUrl: 'https://cdn.example/mateo.png',
+        fileNumber: '',
+      });
     });
 
     it('still identifies the own row of the same list', () => {

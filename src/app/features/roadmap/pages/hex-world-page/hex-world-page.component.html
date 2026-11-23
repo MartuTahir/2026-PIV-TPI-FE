@@ -33,7 +33,7 @@
   <!-- The unit waits for others: why it is closed, where it sits in the course order
        (edited in the course list) and what the student has to do next. -->
   <generic-empty-state
-    [title]="'hexWorld.unitLockedTitle' | t"
+    [title]="(isZone() ? 'hexWorld.zoneLockedTitle' : 'hexWorld.unitLockedTitle') | t"
     [description]="unitLockDescription() || lockText"
   >
     <a
@@ -56,6 +56,20 @@
       <generic-title [level]="1">{{ title() || ('hexWorld.pageHeading' | t) }}</generic-title>
     </div>
     <canvas #cv class="hex-canvas"></canvas>
+    @if (
+      !loading() &&
+      !settingsOpen() &&
+      !inShop() &&
+      !reading() &&
+      !challenge() &&
+      !dialogue() &&
+      !feedback() &&
+      !chestCourseId()
+    ) {
+      @if (currentLayout(); as minimapLayout) {
+        <app-world-minimap [layout]="minimapLayout" [readFrame]="readMinimap" />
+      }
+    }
     <app-avatar-emotes
       [suspended]="inShop() || !!reading() || !!challenge() || !!dialogue()"
       [anchor]="headPoint"
@@ -178,11 +192,13 @@
       [open]="contentsOpen()"
       (openChange)="contentsOpen.set($event)"
       [triggerLabel]="'nodeMenu.toggle' | t: { count: unitEntries().length }"
-      [panelLabel]="'hexWorld.contentsTitle' | t"
+      [panelLabel]="(isZone() ? 'hexWorld.zoneContentsTitle' : 'hexWorld.contentsTitle') | t"
       placement="bottom"
       alignment="start"
       [width]="300"
       [animateClose]="false"
+      [closeOnOutsideClick]="false"
+      [closeOnFocusOut]="false"
     >
       <span popoverTrigger class="node-menu-trigger">
         <generic-icon name="book" [size]="16" />
@@ -194,12 +210,12 @@
         #contentsPanel
         id="unit-contents-panel"
         class="node-menu-surface"
-        [attr.aria-label]="'hexWorld.contentsTitle' | t"
+        [attr.aria-label]="(isZone() ? 'hexWorld.zoneContentsTitle' : 'hexWorld.contentsTitle') | t"
       >
         <!-- Titled like the toggle that opens it, with the close control on the same row. -->
         <div class="hud-contents-head">
           <generic-title [level]="2" class="hud-title">
-            {{ 'hexWorld.contentsTitle' | t }}
+            {{ (isZone() ? 'hexWorld.zoneContentsTitle' : 'hexWorld.contentsTitle') | t }}
           </generic-title>
           <!-- To the left, inside the panel: its own scroll clips anything that leaves it. -->
           @if (contentsOpen()) {
@@ -286,7 +302,10 @@
         }
         @if (unitContent.isLoading()) {
           <div aria-busy="true">
-            <generic-spinner size="sm" [label]="'hexWorld.contentsLoading' | t" />
+            <generic-spinner
+              size="sm"
+              [label]="(isZone() ? 'hexWorld.zoneContentsLoading' : 'hexWorld.contentsLoading') | t"
+            />
           </div>
         } @else if (unitContent.error()) {
           <generic-callout tone="danger" [title]="'hexWorld.contentsErrorTitle' | t">
@@ -303,11 +322,18 @@
           </generic-button>
         } @else if (unitContent.hasValue()) {
           @if (unitLocked()) {
-            <generic-callout tone="warning" [title]="'hexWorld.lockedTitle' | t">
+            <generic-callout
+              tone="warning"
+              [title]="(isZone() ? 'hexWorld.zoneLockedTitle' : 'hexWorld.lockedTitle') | t"
+            >
               <p>
                 {{
-                  (unitOutOfLives() ? 'roadmapLabels.blockReason.no_lives' : 'hexWorld.lockedBody')
-                    | t
+                  (unitOutOfLives()
+                    ? 'roadmapLabels.blockReason.no_lives'
+                    : isZone()
+                      ? 'hexWorld.zoneLockedBody'
+                      : 'hexWorld.lockedBody'
+                  ) | t
                 }}
               </p>
               @if (unitLockedNextStep(); as nextStepText) {
@@ -318,7 +344,9 @@
             </generic-callout>
           }
           @if (unitEntries().length === 0) {
-            <p class="hud-text">{{ 'hexWorld.noNodes' | t }}</p>
+            <p class="hud-text">
+              {{ (isZone() ? 'hexWorld.noNodesZone' : 'hexWorld.noNodesUnit') | t }}
+            </p>
           } @else if (contentsOpen()) {
             <!-- Only while the panel is open: this content is projected into the popover, so it would
                  outlive it, and a tooltip under the pointer when it closes would stay on screen. -->
@@ -349,6 +377,7 @@
       [names]="visibleNodeNames()"
       (dismissed)="closeNodeMenuDetail()"
       (navigate)="navigateFromNodeMenu($event)"
+      (read)="readFromNodeMenu($event)"
     />
 
     @if (dialogue(); as talk) {
@@ -363,7 +392,27 @@
         [frame]="talk.frame"
         (choose)="onTalkChoice($event)"
       />
-    } @else if (atCastle()) {
+    } @else if (interactionTarget()?.kind === 'boundary' ? shownBoundary() : null; as sign) {
+      <!-- HU-64: the sign of the unit's start or end shows the text the teacher wrote, nothing else. -->
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        <p class="hud-icon" aria-hidden="true">
+          <generic-icon [name]="sign.boundary === 'start' ? 'map' : 'trophy'" [size]="36" />
+        </p>
+        <generic-title [level]="2" class="hud-title">{{ sign.node.name }}</generic-title>
+        @if (sign.node.description?.trim()) {
+          <p class="hud-text hud-boundary-text">{{ sign.node.description }}</p>
+        } @else {
+          <p class="hud-text">
+            {{
+              (sign.boundary === 'start'
+                ? 'hexWorld.boundary.startFallback'
+                : 'hexWorld.boundary.endFallback'
+              ) | t
+            }}
+          </p>
+        }
+      </aside>
+    } @else if (interactionTarget()?.kind === 'castle') {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {
           <p class="hud-icon hud-icon-bounce">🏆</p>
@@ -426,7 +475,14 @@
       </aside>
     } @else if (reading()) {
       <aside class="hud-panel hud-panel-reading" aria-live="polite">
-        <p class="hud-icon">{{ emoji(reading()!.type) }}</p>
+        <!-- The same icon the world floats over the node; still, like the challenges' icons, and drawn once. -->
+        <div class="hud-icon hud-icon-3d">
+          @for (kind of [readingKind()]; track kind) {
+            @if (kind) {
+              <app-icon-3d [model]="contentIconModelOf(kind)" [size]="56" />
+            }
+          }
+        </div>
         <generic-title [level]="2" class="hud-title">{{ reading()!.title }}</generic-title>
         @if (textReading(reading()!)) {
           <div class="hud-reading">
@@ -540,7 +596,9 @@
           <app-icon-3d [iconKey]="towerIcon(challenge()!.moduleId)" [size]="40" />
         </p>
         <generic-title [level]="2" class="hud-title">
-          {{ 'hexWorld.challengeTitle' | t: { title: challenge()!.title } }}
+          {{
+            lockedChallengeTitle() ?? ('hexWorld.challengeTitle' | t: { title: challenge()!.title })
+          }}
         </generic-title>
         @if (isStudentSession()) {
           <!-- Only towers without a challenge of the Motor open this panel for a student. -->
@@ -577,9 +635,14 @@
           {{ 'hexWorld.keepExploring' | t }}
         </generic-button>
       </aside>
-    } @else if (shownAnnex(); as annex) {
+    } @else if (interactionTarget()?.kind === 'attachment' ? shownAnnex() : null; as annex) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
-        <p class="hud-icon">{{ emoji(annex.type) }}</p>
+        <!-- The icon the world floats over this node; still, like the challenges' icons, and drawn once. -->
+        <div class="hud-icon hud-icon-3d">
+          @for (kind of [chestKindOf(annex)]; track kind) {
+            <app-icon-3d [model]="contentIconModelOf(kind)" [size]="56" />
+          }
+        </div>
         @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
              the unlock rule. A locked one only says it exists: no title and no reading. -->
@@ -602,6 +665,16 @@
               [lockedTitle]="contentAvailabilityCopy()?.title"
               [lockedBody]="contentAvailabilityCopy()?.body"
             />
+            @if (lockedContentEntry(); as locked) {
+              <app-locked-node-reason
+                class="hud-text"
+                [node]="locked"
+                [nodes]="unitEntries()"
+                [names]="visibleNodeNames()"
+                [fogged]="foggedNodeInfo()"
+                [prerequisiteIds]="prerequisiteIdsByNode()"
+              />
+            }
             @if (unlockedNodeDetail(); as d) {
               <!-- One action per card: the material opens from the reading panel (T-33.4). -->
               <generic-button
@@ -669,7 +742,7 @@
           </generic-button>
         }
       </aside>
-    } @else if (nearTower()) {
+    } @else if (interactionTarget()?.kind === 'tower') {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">
           @if (
@@ -681,7 +754,22 @@
             <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
           }
         </p>
-        <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
+        <!-- HU-05 CA2: a locked tower says what is missing, never its own name. -->
+        @if (lockedTowerEntry(); as locked) {
+          <generic-title [level]="2" class="hud-title">
+            {{ 'hexWorld.lockedNode.challengeTitle' | t }}
+          </generic-title>
+          <app-locked-node-reason
+            class="hud-text"
+            [node]="locked"
+            [nodes]="unitEntries()"
+            [names]="visibleNodeNames()"
+            [fogged]="foggedNodeInfo()"
+            [prerequisiteIds]="prerequisiteIdsByNode()"
+          />
+        } @else {
+          <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
+        }
         @if (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY') {
           <p class="hud-text">{{ 'roadmapLabels.livesPolicy.RECOVERY' | t }}</p>
           <p class="hud-hint">{{ 'hexWorld.recoveryAvailability' | t }}</p>
@@ -716,7 +804,12 @@
           } @else if (towerDisplayState(nearTower()!.moduleId) === 'pending') {
             <div role="status">
               <generic-callout tone="info">
-                {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
+                {{
+                  (countedAttemptState(nearTower()!) === 'RESULTS_HIDDEN'
+                    ? 'studentNodeStatus.resultPending'
+                    : 'hexWorld.feedback.state.PENDING_CORRECTION'
+                  ) | t
+                }}
               </generic-callout>
             </div>
             @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {
@@ -879,7 +972,7 @@
           </div>
         }
       </aside>
-    } @else if (nearNpc(); as npc) {
+    } @else if (interactionTarget()?.kind === 'npc' ? nearNpc() : null; as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
         [characterName]="
@@ -889,7 +982,7 @@
         "
         (talk)="openTalk()"
       />
-    } @else if (nearRewardChest() && isStudentSession()) {
+    } @else if (interactionTarget()?.kind === 'chest') {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (chestStatus() && chestStatus()!.enabled === false) {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
@@ -897,7 +990,11 @@
         } @else if (chestStatus() && !chestStatus()!.available) {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.title' | t }}</generic-title>
           <p class="hud-hint">
-            {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+            @if (chestStatus()?.showCountdown !== false) {
+              {{ 'chestGame.cooldownActive' | t: { time: formattedCooldownTime() } }}
+            } @else {
+              {{ 'chestGame.cooldownHidden' | t }}
+            }
           </p>
         } @else {
           <generic-title [level]="2" class="hud-title">{{ 'chestGame.prompt' | t }}</generic-title>
@@ -910,9 +1007,9 @@
           </generic-button>
         }
       </aside>
-    } @else if (nearMarket()) {
+    } @else if (interactionTarget()?.kind === 'market') {
       <app-market-access mode="enter-shop" (enterShop)="enterShop()" />
-    } @else if (nearPortal(); as portal) {
+    } @else if (interactionTarget()?.kind === 'portal' ? nearPortal() : null; as portal) {
       <!-- The portal to a zone of the unit (HU-58): its small island, or what it still waits for -->
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         <p class="hud-icon">🌀</p>
@@ -970,7 +1067,7 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <app-avatar-run-loader [biome]="currentBiome()" />
+        <app-avatar-run-loader bare [biome]="currentBiome()" />
       </div>
     }
     @if (error()) {

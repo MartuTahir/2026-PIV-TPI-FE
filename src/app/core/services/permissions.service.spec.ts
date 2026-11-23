@@ -118,7 +118,11 @@ const EXPECTED: Record<Role, Capability[]> = {
     'sendStudentNotices',
     'readCourseContent',
     'readCourseAttendance',
+    'writeCourseAttendance',
+    'writeSectionSettings',
+    'writeContentRepository',
     'configureCohortParameters',
+    'createCourseCohort',
     'requestWhitelist',
     'managePersonalAiKeys',
     'manageStudentKeyPolicy',
@@ -126,9 +130,13 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readTheoreticalBank',
     'manageChallengeGitAuthorizations',
     'viewPersonalGitCredentials',
+    'manageAgentAccess',
     'manageChallengeVariants',
     'readChallengeVariants',
     'recalculateGrades',
+    'retestAttempts',
+    'readAssistantUsageBudget',
+    'editAssistantUsageBudget',
     'readBugFixBaseline',
     'runBugFixBaseline',
     'readRefactoringBaseline',
@@ -180,6 +188,15 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
+    'writeCourseAttendance',
+    'writeSectionSettings',
+    'writeContentRepository',
+    'createCourseCohort',
+    'manageAnyCohort',
+    'manageAnyCohortParticipants',
+    'manageAnyCohortGroups',
+    'inviteProfessorsToAnyCohort',
+    'changeAnyCohortLifecycle',
     'readUsers',
     'managePersonalAiKeys',
     'manageStudentKeyPolicy',
@@ -215,6 +232,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageStudentKeyPolicy',
     'useHelpChat',
     'editRoadmap',
+    'readCourseContent',
+    'readCourseAttendance',
     'sendStudentNotices',
     'readUsers',
     'manageUsers',
@@ -264,13 +283,11 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readAdministrativeAudit',
     'readUsersAudit',
     'editCourseCatalog',
-    'createSubject',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
     'followSourcesFreshness',
     'viewPlatformTeacherPanel',
     'exportOrganizationSummary',
-    'openTeacherPanel',
     'readCohortCommunityStats',
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
@@ -333,6 +350,67 @@ describe('PermissionsService · capability table', () => {
     expect(permissions.can('viewIaGovernanceAlerts')).toBe(false);
     expect(permissions.can('openBackoffice')).toBe(false);
     expect(permissions.can('readPlatformAccounts')).toBe(true);
+  });
+});
+
+describe('Courses organization-wide administrator scopes', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('requires both the operation permission and global scope for each ADMIN action', () => {
+    const allGrants = [
+      'course.cohort.read',
+      'course.cohort-scope.read',
+      'course.cohort.write',
+      'course.content.write',
+      'course.groups.write',
+      'course.professor-invitation.write',
+      'course.cohort-management.write',
+      'course.cohort-content.write',
+      'course.cohort-lifecycle.write',
+      'course.cohort-archive.write',
+      'course.cohort-creation.write',
+      'course.cohort.configure',
+      'course.course-base.write',
+      'course.attendance.write',
+      'course.section-settings.write',
+      'course.content-repository.write',
+      'theoretical-challenge.item.write',
+    ];
+    const permissions = permissionsFor('ADMIN', 'ready', allGrants);
+
+    expect(permissions.can('listOwnCohorts')).toBe(true);
+    expect(permissions.can('readCohortById')).toBe(true);
+    expect(permissions.can('writeAnyCohortContent')).toBe(true);
+    expect(permissions.can('manageAnyCohortParticipants')).toBe(true);
+    expect(permissions.can('manageAnyCohortGroups')).toBe(true);
+    expect(permissions.can('inviteProfessorsToAnyCohort')).toBe(true);
+    expect(permissions.can('changeAnyCohortLifecycle')).toBe(true);
+    expect(permissions.can('archiveAnyCohort')).toBe(true);
+    expect(permissions.can('createCourseCohort')).toBe(true);
+    expect(permissions.can('createSubject')).toBe(true);
+    expect(permissions.can('writeCourseAttendance')).toBe(true);
+    expect(permissions.can('writeSectionSettings')).toBe(true);
+    expect(permissions.can('writeContentRepository')).toBe(true);
+    expect(permissions.can('writeTheoreticalBank')).toBe(true);
+  });
+
+  it('fails closed for ADMIN when the snapshot is loading or an operation scope is missing', () => {
+    const loading = permissionsFor('ADMIN', 'loading', ['course.cohort-content.write']);
+    expect(loading.can('writeAnyCohortContent')).toBe(false);
+    expect(loading.can('createSubject')).toBe(false);
+    expect(loading.can('writeTheoreticalBank')).toBe(false);
+    expect(loading.can('writeSectionSettings')).toBe(false);
+    expect(loading.can('writeContentRepository')).toBe(false);
+    TestBed.resetTestingModule();
+
+    const missingScope = permissionsFor('ADMIN', 'ready', ['course.cohort.write']);
+    expect(missingScope.can('writeAnyCohortContent')).toBe(false);
+    expect(missingScope.can('changeAnyCohortLifecycle')).toBe(false);
+    expect(missingScope.can('archiveAnyCohort')).toBe(false);
+    TestBed.resetTestingModule();
+
+    const missingOperation = permissionsFor('ADMIN', 'ready', ['course.cohort-content.write']);
+    expect(missingOperation.can('writeAnyCohortContent')).toBe(false);
   });
 });
 
@@ -990,6 +1068,9 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageChallengeVariants', 'practical-challenge.challenge.write'],
     ['readChallengeVariants', 'practical-challenge.challenge.read'],
     ['recalculateGrades', 'practical-challenge.rubric.write'],
+    ['retestAttempts', 'practical-challenge.regrade.read'],
+    ['readAssistantUsageBudget', 'practical-challenge.rubric.read'],
+    ['editAssistantUsageBudget', 'practical-challenge.rubric.write'],
     ['readTheoreticalChallenges', 'theoretical-challenge.content.read'],
     ['writeTheoreticalQuizzes', 'theoretical-challenge.content.write'],
     ['viewOwnWallet', 'course.enrollment.self'],
@@ -1392,11 +1473,11 @@ describe('PermissionsService · teacher panel tab of the course', () => {
     );
   });
 
-  it('keeps the tab away from an ADMIN with the code, who keeps the panel in the Backoffice', () => {
+  it('keeps the tab away from an ADMIN with the code, who has no teacher panel at all', () => {
     const admin = permissionsFor('ADMIN', 'ready', [COURSE_CODE]);
 
     expect(admin.can('viewCourseTeacherPanel')).toBe(false);
-    expect(admin.can('viewTeacherPanel')).toBe(true);
+    expect(admin.can('openTeacherPanel')).toBe(false);
   });
 
   it('keeps the tab closed to a ready snapshot without the code, as the Backoffice answers 403', () => {
@@ -1476,13 +1557,11 @@ describe('PermissionsService · teacher panel entry', () => {
   const COURSE_CODE = 'backoffice.reports.read';
   const AGGREGATE_CODE = 'backoffice.org-reports.read';
 
-  it('opens the panel to an ADMIN that only holds the organization-wide report code', () => {
+  it('keeps the panel closed to an ADMIN that only holds the organization-wide report code', () => {
     const admin = permissionsFor('ADMIN', 'ready', [AGGREGATE_CODE]);
 
-    expect(admin.can('openTeacherPanel')).toBe(true);
-    // The course panel stays closed: its endpoint asks the course code, not the aggregate one.
-    expect(admin.can('viewTeacherPanel')).toBe(false);
-    expect(admin.can('viewPlatformTeacherPanel')).toBe(true);
+    // The panel is a screen of the PROFESSOR and the GESTOR: the ADMIN reads the academic summary.
+    expect(admin.can('openTeacherPanel')).toBe(false);
   });
 
   it('opens the panel to an account that only holds the course report code', () => {
@@ -1493,12 +1572,10 @@ describe('PermissionsService · teacher panel entry', () => {
     expect(professor.can('viewPlatformTeacherPanel')).toBe(false);
   });
 
-  it('opens the panel to an ADMIN that holds both codes', () => {
+  it('keeps the panel closed to an ADMIN that holds both codes, whatever the snapshot says', () => {
     const admin = permissionsFor('ADMIN', 'ready', [COURSE_CODE, AGGREGATE_CODE]);
 
-    expect(admin.can('openTeacherPanel')).toBe(true);
-    expect(admin.can('viewTeacherPanel')).toBe(true);
-    expect(admin.can('viewPlatformTeacherPanel')).toBe(true);
+    expect(admin.can('openTeacherPanel')).toBe(false);
   });
 
   it('keeps the panel closed to a ready snapshot with neither report code', () => {
@@ -1520,7 +1597,7 @@ describe('PermissionsService · teacher panel entry', () => {
 
   it('falls back to the role table while the snapshot is loading or failed', () => {
     for (const state of ['loading', 'error'] as const) {
-      expect(permissionsFor('ADMIN', state).can('openTeacherPanel')).toBe(true);
+      expect(permissionsFor('ADMIN', state).can('openTeacherPanel')).toBe(false);
       TestBed.resetTestingModule();
       // The panel of their courses, never the one of every course
       const professor = permissionsFor('PROFESSOR', state);
@@ -1536,11 +1613,11 @@ describe('PermissionsService · teacher panel entry', () => {
   });
 
   it('follows the snapshot from loading to ready and when a grant is withdrawn', () => {
-    const { permissions, state, granted } = permissionsOverSnapshot('ADMIN');
+    const { permissions, state, granted } = permissionsOverSnapshot('PROFESSOR');
 
     expect(permissions.can('openTeacherPanel')).toBe(true);
 
-    granted.set(new Set([AGGREGATE_CODE]));
+    granted.set(new Set([COURSE_CODE]));
     state.set('ready');
     expect(permissions.can('openTeacherPanel')).toBe(true);
 
@@ -1548,8 +1625,10 @@ describe('PermissionsService · teacher panel entry', () => {
     expect(permissions.can('openTeacherPanel')).toBe(false);
   });
 
-  it('is derived from the two capabilities, so its role table is their union', () => {
-    for (const role of ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+  it('is derived from the two capabilities, so its role table is their union, but for the ADMIN', () => {
+    expect(permissionsFor('ADMIN').can('openTeacherPanel')).toBe(false);
+    TestBed.resetTestingModule();
+    for (const role of ['STUDENT', 'PROFESSOR', 'GESTOR'] as const) {
       const permissions = permissionsFor(role);
       expect(permissions.can('openTeacherPanel')).toBe(
         permissions.can('viewTeacherPanel') || permissions.can('viewPlatformTeacherPanel'),

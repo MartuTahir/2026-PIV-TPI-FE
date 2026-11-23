@@ -47,6 +47,9 @@ interface GroupView extends Omit<BackofficeGroup, 'sections'> {
   imports: [GenericNavTabs, RouterOutlet, TPipe, AdminNotificationCenterComponent],
   providers: [BackofficeStatusService, CourseLookupService],
   template: `
+    @if (groupTitleKey(); as titleKey) {
+      <p class="shell-page-title" aria-hidden="true">{{ titleKey | t }}</p>
+    }
     @if (activeGroup() && !onDetail() && tabs().length > 1) {
       <header class="section-header">
         <generic-nav-tabs
@@ -80,6 +83,16 @@ export class BackofficeShellComponent {
   );
   private readonly routePrefix = computed(() => organizationPathPrefix(this.url()));
   private readonly featurePath = computed(() => stripOrganizationRoutePrefix(this.url()));
+  readonly isHome = computed(
+    () => this.featurePath() === '/admin' || this.featurePath() === '/admin/',
+  );
+  readonly groupTitleKey = computed<string | null>(() => {
+    const group = this.activeGroup();
+    if (!group || this.isHome() || this.onDetail()) {
+      return null;
+    }
+    return group.titleKey ?? group.labelKey;
+  });
 
   private scopeRoute(path: string): string {
     return scopeOrganizationPath(this.routePrefix(), path);

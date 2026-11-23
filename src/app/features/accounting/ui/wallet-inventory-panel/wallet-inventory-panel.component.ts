@@ -1,13 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericButton,
-  GenericCard,
-  GenericIcon,
-  GenericItemIcon,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
+import { ItemIcon3dComponent } from '../../../marketplace/ui/item-icon-3d/item-icon-3d.component';
 import { countUnits } from '../../data-access/accounting-stock';
 import {
   BAG_ROWS,
@@ -37,7 +32,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
     GenericButton,
     GenericCard,
     GenericIcon,
-    GenericItemIcon,
+    ItemIcon3dComponent,
     HelpHintComponent,
   ],
   template: `
@@ -58,7 +53,10 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
           <p class="subhead">
             <span>{{ 'accounting.panel.equipped' | t }}</span>
             <span class="muted">
-              {{ 'accounting.panel.items' | t: { count: placedCount() } }}
+              {{
+                (placedCount() === 1 ? 'accounting.panel.itemsOne' : 'accounting.panel.items')
+                  | t: { count: placedCount() }
+              }}
             </span>
           </p>
           <div class="compartments">
@@ -87,7 +85,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
                         [attr.data-glow]="cell.glow"
                         [attr.aria-label]="cell.label"
                       >
-                        <generic-item-icon
+                        <app-item-icon-3d
                           [kind]="item.art.kind"
                           [tier]="item.art.tier"
                           [variant]="item.art.variant ?? 'default'"

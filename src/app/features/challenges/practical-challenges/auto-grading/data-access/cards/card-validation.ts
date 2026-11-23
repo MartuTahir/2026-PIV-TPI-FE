@@ -1,5 +1,6 @@
 import { SCORING_MODES, TestCard, TestCardScoring } from './test-card.model';
 import { MAX_SLUG_LENGTH } from './slug';
+import { MAX_WEIGHT, WEIGHT_DECIMALS } from '../totals/grading-totals';
 
 /**
  * Error code of the card name.
@@ -13,9 +14,9 @@ export type CardIdError =
   'required' | 'tooLong' | 'format' | 'trailingDot' | 'duplicate' | 'retired';
 
 /**
- * Error code of the points: missing, or below 1. Decimals are valid.
+ * Error code of the weight: missing, below 1, above 100 or with more than 5 decimals.
  */
-export type CardPointsError = 'required' | 'min';
+export type CardPointsError = 'required' | 'min' | 'max' | 'decimals';
 
 /**
  * Error code of the scoring mode.
@@ -121,15 +122,22 @@ function idError(id: string, duplicated: boolean, retired: boolean): CardIdError
 }
 
 /**
- * First error of the points.
- * @param points points of the card
- * @returns the error code, or undefined when the weight is at least 1 (decimals are valid)
+ * First error of the weight.
+ * @param points weight of the card, a percentage
+ * @returns the error code, or undefined when the weight is from 1 to 100 with up to 5 decimals
  */
 function pointsError(points: number | null): CardPointsError | undefined {
   if (points === null) {
     return 'required';
   }
-  return points < 1 ? 'min' : undefined;
+  if (points < 1) {
+    return 'min';
+  }
+  if (points > MAX_WEIGHT) {
+    return 'max';
+  }
+  const factor = 10 ** WEIGHT_DECIMALS;
+  return Math.round(points * factor) / factor === points ? undefined : 'decimals';
 }
 
 /**

@@ -58,10 +58,15 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { WholeNumberFieldDirective } from '../../../../core/ui/whole-number-field/whole-number-field.directive';
+import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
   persistViewMode,
   readPersistedViewMode,
@@ -93,8 +98,12 @@ import {
   badgeDescription,
   badgeName,
   nodeRule,
+  ruleKey,
 } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryEventsService } from '../../data-access/recovery/recovery-events.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { debounceBurst } from '../../data-access/recovery/event-burst';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-catalog-card.component';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
@@ -277,6 +286,8 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericTextarea,
     GenericTitle,
     GenericViewToggle,
+    WholeNumberFieldDirective,
+    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
   ],
@@ -294,6 +305,8 @@ export class BadgesCatalogPageComponent {
   protected readonly isStudent = computed(() => this.roles.role() === 'STUDENT');
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
+  private readonly events = inject(RecoveryEventsService);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly permissions = inject(PermissionsService);
 
@@ -337,7 +350,67 @@ export class BadgesCatalogPageComponent {
     () => !this.isStudent() && !!this.courseCohortId() && this.store.roadmapStatus() === 'loading',
   );
 
+  private readonly accounting = inject(AccountingService, { optional: true });
+
   constructor() {
+    effect(onCleanup => {
+      const courseId = this.courseCohortId();
+      const studentId = this.auth.currentUser()?.id;
+      if (!this.isStudent() || !courseId || !studentId) return;
+      const unsubscribe = this.events.subscribe(courseId, (type, payload) => {
+        if (
+          type === 'resync' ||
+          (type === 'badges_changed' && isBadgeEventForStudent(payload, studentId))
+        )
+          this.studentBadgeRefresh.update(count => count + 1);
+      });
+      onCleanup(unsubscribe);
+    });
+    effect(onCleanup => {
+      const courseId = this.courseCohortId();
+      if (this.isStudent() || !this.permissions.can('manageBadges') || !courseId) return;
+      const reloadStats = debounceBurst(() => {
+        if (this.statsOpen()) this.stats.reload();
+      });
+      const unsubscribe = this.events.subscribe(courseId, (type, payload) => {
+        if (type === 'resync') {
+          this.catalog.reload();
+          reloadStats();
+          return;
+        }
+        if (type !== 'badges_changed') return;
+        // `awarded` reaches staff each time a student earns a badge: it moves the statistics, not the catalog.
+        if (!isAwardedEvent(payload)) this.catalog.reload();
+        reloadStats();
+      });
+      onCleanup(() => {
+        unsubscribe();
+        reloadStats.cancel();
+      });
+    });
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      if (!this.isStudent()) return [];
+      const cohortId = this.courseCohortId();
+      if (!cohortId) return [];
+      const userAccounting = this.accounting?.userAccounting;
+      const courseName = userAccounting
+        ? valueOr(userAccounting, undefined)
+            ?.courses.find(c => c.courseId === cohortId)
+            ?.courseName.trim()
+        : undefined;
+      const label = courseName && courseName.length > 0 ? courseName : null;
+      return [
+        { label: this.i18n.t('navbar.items.dashboard'), path: '/dashboard' },
+        ...(label
+          ? [
+              {
+                label,
+                path: `/courses/${cohortId}/general`,
+              },
+            ]
+          : []),
+      ];
+    }, 'before');
     effect(() => {
       this.openRoadmap();
     });
@@ -349,6 +422,7 @@ export class BadgesCatalogPageComponent {
 
   /** Cards or list of «Mis insignias»; the toggle sits in the header, next to the title. */
   protected readonly mineView = signal<ViewMode>(readPersistedViewMode(MINE_VIEW_KEY, 'cards'));
+  protected readonly studentBadgeRefresh = signal(0);
 
   protected onMineViewChange(mode: ViewMode): void {
     this.mineView.set(mode);
@@ -484,10 +558,28 @@ export class BadgesCatalogPageComponent {
   /** i18n key of the last failure of turning a badge off or on, shown in a danger callout. */
   protected readonly visibilityErrorKey = signal<string | null>(null);
 
+  /** Badge the professor asked to hide and has not confirmed yet; null when no question is open. */
+  protected readonly hideTarget = signal<BadgeCatalog | null>(null);
+
+  /** Showing a badge again is immediate; hiding it first asks, because students stop seeing it. */
+  protected requestVisibility(badge: BadgeCatalog): void {
+    if (badge.hidden) {
+      this.changeVisibility(badge, false);
+      return;
+    }
+    this.hideTarget.set(badge);
+  }
+
+  protected confirmHide(): void {
+    const badge = this.hideTarget();
+    this.hideTarget.set(null);
+    if (badge) this.changeVisibility(badge, true);
+  }
+
   /**
    * Turns a system badge off in the course or back on, then reloads the catalog. Off, it is not
-   * awarded nor shown to the students; what they already earned stays. It is reversible, so it
-   * asks for no confirmation.
+   * awarded nor shown to the students; what they already earned stays. Hiding is confirmed in
+   * `requestVisibility`; this does the change.
    */
   protected changeVisibility(badge: BadgeCatalog, hidden: boolean): void {
     if (this.changingVisibility()) return;
@@ -718,7 +810,7 @@ export class BadgesCatalogPageComponent {
     if (criterion === 'SPECIFIC_MANDATORY_NODE' && node) {
       return nodeRule(this.i18n, criterion, node);
     }
-    return this.i18n.t(`badges.rule.${criterion}`, {
+    return this.i18n.t(ruleKey(criterion, this.valueCriterion()), {
       value: this.valueCriterion() ?? '…',
       node: node?.name ?? '…',
     });
@@ -1065,7 +1157,10 @@ export class BadgesCatalogPageComponent {
       const name =
         savedBadge?.name ??
         (s.criterion === 'MAX_STREAK' && value !== null
-          ? this.i18n.t('badges.suggested.streakName', { value })
+          ? this.i18n.t(
+              value === 1 ? 'badges.suggested.streakNameOne' : 'badges.suggested.streakName',
+              { value },
+            )
           : defaultName);
       return {
         key: s.key,
@@ -1076,7 +1171,7 @@ export class BadgesCatalogPageComponent {
         value,
         max,
         valueLabel: this.i18n.t(`badges.suggested.valueLabel.${s.criterion}`),
-        rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: value ?? '…', node: '' }),
+        rule: this.i18n.t(ruleKey(s.criterion, value), { value: value ?? '…', node: '' }),
         exists: savedBadge !== undefined,
       };
     });
@@ -1505,9 +1600,49 @@ export class BadgesCatalogPageComponent {
     };
   });
 
+  /** Row the table reported for the click that is still bubbling up to the table itself. */
+  private clickedRow: GenericTableRow | null = null;
+
+  /**
+   * The table reports the click on a row, buttons and links of the row included. The click reaches
+   * the table element right after, where `openRememberedRow` sees what was really clicked.
+   */
+  protected rememberRow(row: GenericTableRow): void {
+    this.clickedRow = row;
+  }
+
+  /** A click on the row itself opens its detail, like a card; a click on a control inside it does not. */
+  protected openRememberedRow(event: Event): void {
+    const row = this.clickedRow;
+    this.clickedRow = null;
+    const onControl = (event.target as Element | null)?.closest(
+      'a, button, input, select, textarea, label, app-help-hint',
+    );
+    const badge = row ? this.badgeOf(row) : undefined;
+    if (badge && !onControl) this.openDetail(badge);
+  }
+
+  /** Opens the detail of a badge named by its id, from the statistics. */
+  protected openDetailById(badgeId: string): void {
+    const badge = this.badges().find(b => b.badgeId === badgeId);
+    if (badge) this.openDetail(badge);
+  }
+
   protected openDetail(badge: BadgeCatalog): void {
     this.detailId.set(badge.badgeId);
     this.detailOpen.set(true);
+  }
+
+  /** Goes from the detail to the question that confirms deleting the same badge. */
+  protected removeFromDetail(badge: BadgeCatalog): void {
+    this.detailOpen.set(false);
+    this.askRemove(badge);
+  }
+
+  /** Hides or shows the badge of the detail; hiding asks first, as in the list. */
+  protected changeVisibilityFromDetail(badge: BadgeCatalog): void {
+    this.detailOpen.set(false);
+    this.requestVisibility(badge);
   }
 
   /** Goes from the detail to the editor of the same badge. */
@@ -1537,4 +1672,16 @@ export class BadgesCatalogPageComponent {
   }
 
   private readonly paintedIcons = new Map<string, GenericIcon>();
+}
+
+/** A badge was earned by a student: Roadmap sends `change: awarded`; a catalog edit sends `catalog`. */
+function isAwardedEvent(payload: unknown): boolean {
+  return (payload as { change?: unknown } | null)?.change === 'awarded';
+}
+
+/** Only an award for this student (or a course-wide catalog event) invalidates their badges. */
+function isBadgeEventForStudent(payload: unknown, studentId: string): boolean {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const eventStudentId = (payload as { student_id?: unknown }).student_id;
+  return eventStudentId === undefined || eventStudentId === studentId;
 }

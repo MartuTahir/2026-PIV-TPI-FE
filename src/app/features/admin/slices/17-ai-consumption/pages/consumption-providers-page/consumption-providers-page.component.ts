@@ -72,6 +72,26 @@ type SortDirection = 'asc' | 'desc';
 
 const DEFAULT_SORT = 'name-asc';
 
+/**
+ * Order of the keys table that matches an order of the providers, by field. The fields the keys
+ * do not have (status, % consumed) are left out: with them the keys keep their own order.
+ */
+const KEY_SORT_FIELDS: Readonly<Record<string, string>> = {
+  name: 'key',
+  funded: 'funded',
+  consumed: 'consumed',
+  remaining: 'remaining',
+  periodSpent: 'periodSpent',
+  lastUpdate: 'lastMovement',
+};
+
+/** The order of the keys that matches `sort` of the providers, or null when there is none. */
+function keySortFor(sort: string): string | null {
+  const { field, direction } = parseSort(sort);
+  const keyField = KEY_SORT_FIELDS[field];
+  return keyField ? `${keyField}-${direction}` : null;
+}
+
 /** How long the search waits before it updates the URL and the server-side credential query. */
 export const SEARCH_DEBOUNCE_MS = 350;
 
@@ -116,7 +136,9 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
  * calls) is shown apart, since it has no balance to come off. "Gasto del período" is what the
  * keys spent between the dates of the filter (the current month by default), per key and summed
  * by provider; the balances do not depend on it. The view (`view=cards`), period (`from`, `to`),
- * search, status and sort filters live in the URL; the search filters the keys too.
+ * search, status and sort filters live in the URL. The search box filters both lists, providers
+ * and keys, and says so; the order picked for the providers also orders the keys, which can then
+ * be reordered on their own column titles.
  */
 @Component({
   selector: 'app-consumption-providers-page',
@@ -483,11 +505,18 @@ export class ConsumptionProvidersPageComponent {
       ? sort
       : 'key-asc';
   });
+  /** Search applied to the keys: the one in the URL, written after the typing pause. */
+  private readonly keySearch = computed(() => (this.queryParamMap().get('search') ?? '').trim());
+
+  /**
+   * Query of the keys. It only changes when one of its values does: a URL change that is not about
+   * the keys (view, page or status of the providers) must not ask for them again.
+   */
   readonly credentialsQuery = computed<CredentialsQuery>(() => ({
     ...this.filters(),
     page: this.keyPage(),
     size: this.keyPageSize(),
-    q: (this.queryParamMap().get('search') ?? '').trim(),
+    q: this.keySearch(),
     sort: this.keySort(),
   }));
 
@@ -652,8 +681,17 @@ export class ConsumptionProvidersPageComponent {
     this.navigate({ status: status !== 'all' ? status : null, page: null });
   }
 
+  /**
+   * Orders the providers and, when the keys have the same field, the keys too: one order picked,
+   * one order on the whole screen. An order only the providers have leaves the keys as they are.
+   */
   onSortChange(sort: string): void {
-    this.navigate({ sort: sort !== DEFAULT_SORT ? sort : null, page: null });
+    const keySort = keySortFor(sort);
+    this.navigate({
+      sort: sort !== DEFAULT_SORT ? sort : null,
+      page: null,
+      ...(keySort ? { keys_sort: keySort === 'key-asc' ? null : keySort, keys_page: null } : {}),
+    });
   }
 
   /** A click on a column title: ascending first, flipped when it already orders the list. */

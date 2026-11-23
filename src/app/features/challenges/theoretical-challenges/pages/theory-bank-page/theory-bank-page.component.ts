@@ -14,15 +14,18 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { rxResource } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericComboboxOption,
   GenericConfirmModal,
   GenericDataItem,
   GenericDataList,
@@ -47,7 +50,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { RegionalFormatService } from '../../../../../core/format';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
-import { errorCodeMessage } from '../../../../../core/http';
+import { errorCode, errorCodeMessage, errorStatus } from '../../../../../core/http';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
@@ -66,12 +69,23 @@ import {
   ALL_CATEGORIES,
   CATEGORY_READ_ONLY_KEY,
   ItemCategory,
+  MAX_CATEGORIES_PER_ITEM,
   UNCATEGORIZED,
+  categoryLabels,
   categoryRows,
   hasParent,
+  inTreeOrder,
   isCategoryReadOnly,
 } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
+import {
+  BULK_SELECTION_CAP,
+  BulkCategoryMode,
+  BulkOutcome,
+  categoriesAfter,
+  groupFailures,
+  runBulk,
+} from '../../data-access/bank-bulk-actions';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PAGE_SIZE_OPTIONS, parsePageSize } from '../../../../../core/pagination';
 import { CourseTabHeaderComponent } from '../../../../../shared/ui/course-tab-header/course-tab-header.component';
@@ -96,10 +110,14 @@ import {
   formatVersion,
 } from '../../ui/theory-bank-table/theory-bank-table.component';
 import { TheoryBankCardsComponent } from '../../ui/theory-bank-cards/theory-bank-cards.component';
+import {
+  BulkCap,
+  BulkProgress,
+  TheoryBankBulkBarComponent,
+} from '../../ui/theory-bank-bulk-bar/theory-bank-bulk-bar.component';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
 import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-item-form.component';
 import { arrowPaging } from '../../ui/arrow-paging';
-import { windowFitHeight } from '../../ui/window-fit';
 import { foldText } from '../../../../../core/utils/fold-text';
 
 /** Select value that stands for "every type". */
@@ -113,9 +131,6 @@ export const SEARCH_DELAY_MS = 500;
 
 /** Minimum characters required to trigger automatic live search. */
 export const SEARCH_MIN_LENGTH = 2;
-
-/** Wait after the results area changes size before asking for a page of the new size. */
-export const CAPACITY_DELAY_MS = 200;
 
 /** How long a question just created or saved stays marked in the list if nothing is touched. */
 export const HIGHLIGHT_MS = 6000;
@@ -164,6 +179,15 @@ export const ROW_ACTIONS = {
   discard: 'discard',
 } as const;
 
+/** What a bulk action does, which decides how a refusal is explained. */
+type BulkKind = 'categories' | 'delete';
+
+/** What the last bulk action could not do: a title and, per reason, how many questions it hit. */
+interface BulkReport {
+  title: string;
+  groups: { reason: string; count: number }[];
+}
+
 /** HU120: the options of the "Nueva pregunta" menu of a course with AI. */
 const NEW_QUESTION_BY_HAND = 'by-hand';
 const NEW_QUESTION_WITH_AI = 'with-ai';
@@ -194,6 +218,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
   selector: 'app-theory-bank-page',
   imports: [
     CourseTabHeaderComponent,
+    TheoryBankBulkBarComponent,
     TheoryBankCardsComponent,
     TheoryBankTableComponent,
     TheoryQuestionViewComponent,
@@ -220,18 +245,14 @@ export const parseSortOption = (value: string): BankSort | undefined => {
   ],
   template: `
     <!-- The breadcrumb places the bank; no tab bar of the theory challenges on top of it. -->
-    <section
-      class="bank-page"
-      [style.height.px]="frameHeight()"
-      [attr.aria-busy]="items.isLoading()"
-    >
+    <section class="bank-page" [attr.aria-busy]="items.isLoading()">
       <app-course-tab-header
         [heading]="'theoryBankUi.title' | t"
         [description]="'theoryBankUi.subtitle' | t"
       >
         <ng-container ngProjectAs="[actions]">
           <!-- HU111: the bank is always that of a course, read from the route. -->
-          @if (cohortId()) {
+          @if (cohortId() && canWriteBank()) {
             <!-- HU110: the categories are the course's; the bank without a course has none. -->
             <button
               genericButton
@@ -343,7 +364,8 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </p>
       }
 
-      <!-- What is left of the window holds as many questions as fit: the page never scrolls. -->
+      <!-- Both views show the questions the professor picks per page and grow with them: the page
+           scrolls, never an inner box. The area is measured only for the columns of the cards. -->
       <div
         class="bank-results"
         genericFitPage
@@ -369,6 +391,45 @@ export const parseSortOption = (value: string): BankSort | undefined => {
             </div>
           </generic-callout>
         }
+        <!-- The questions ticked in the list, and what can be done with them together. -->
+        @if (canWriteBank() && viewMode() === 'list' && selectedCount() > 0) {
+          <app-theory-bank-bulk-bar
+            class="bulk-bar"
+            [count]="selectedCount()"
+            [matching]="totalItems()"
+            [filtered]="activeFilterCount() > 0"
+            [busy]="bulkBusy() || selectingAll()"
+            [progress]="bulkProgress()"
+            [capped]="bulkCap()"
+            [categories]="bulkCategoryOptions()"
+            [removable]="bulkRemovableOptions()"
+            (clear)="clearSelection()"
+            (selectMatching)="selectAllMatching()"
+            (addToCategory)="bulkCategory($event, 'add')"
+            (removeFromCategory)="bulkCategory($event, 'remove')"
+            (remove)="askBulkDelete()"
+          />
+        }
+        <!-- What a bulk action could not do, and why; the ones that failed stay selected. -->
+        @if (bulkReport(); as report) {
+          <generic-callout class="bulk-report" tone="warning" [live]="true" [title]="report.title">
+            <ul class="bulk-report-list">
+              @for (group of report.groups; track group.reason) {
+                <li>
+                  {{
+                    'theoryBankUi.bulk.failedReason' | t: { n: group.count, reason: group.reason }
+                  }}
+                </li>
+              }
+            </ul>
+            <p>{{ 'theoryBankUi.bulk.failedHint' | t }}</p>
+            <div action>
+              <generic-button variant="ghost" size="sm" (click)="bulkReport.set(null)">
+                {{ 'theoryBankUi.bulk.dismiss' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        }
         <!-- Loading, or still measuring how many questions fit before asking for them. -->
         @if ((items.isLoading() || !service.pageSizeMeasured()) && !lastPage()) {
           <div class="bank-skeleton" aria-hidden="true">
@@ -389,7 +450,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
                 {{ 'common.actions.clearFilters' | t }}
               </generic-button>
-            } @else if (cohortId()) {
+            } @else if (cohortId() && canWriteBank()) {
               @if (offersGenerator()) {
                 <generic-dropdown
                   action
@@ -434,19 +495,23 @@ export const parseSortOption = (value: string): BankSort | undefined => {
                 [actions]="rowActions()"
                 [selectedId]="markedId()"
                 [sort]="service.sort()"
+                [selectable]="canWriteBank()"
+                [checkedIds]="pageCheckedIds()"
+                [selectionLocked]="bulkBusy()"
+                (selectionChange)="onSelectionChange($event)"
                 (sortChange)="onSortChange($event)"
                 (rowClick)="openPreview($event)"
                 (action)="onRowAction($event)"
               />
             }
-            @if (totalItems() > pageSize() || viewMode() === 'list') {
+            @if (totalItems() > 0) {
               <div class="pagination">
                 <generic-pagination
                   [page]="currentPage()"
                   (pageChange)="goToPage($event)"
                   [total]="totalItems()"
                   [pageSize]="pageSize()"
-                  [pageSizeOptions]="viewMode() === 'list' ? listPageSizeOptions() : []"
+                  [pageSizeOptions]="listPageSizeOptions()"
                   allowCustomPageSize
                   (pageSizeChange)="onListPageSizeChange($event)"
                   [noun]="'theoryBankUi.questionsNoun' | t"
@@ -513,7 +578,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         </div>
       }
       <div footer class="preview-actions">
-        @if (previewing(); as item) {
+        @if (canWriteBank() && previewing(); as item) {
           <a genericButton variant="primary" [routerLink]="editLink(item)">
             {{ 'theoryBankUi.actions.edit' | t }}
           </a>
@@ -522,23 +587,25 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     </generic-drawer>
 
     <!-- HU110: the categories of the course, created, renamed and deleted without leaving the bank. -->
-    <app-item-categories-drawer
-      [(open)]="managerOpen"
-      (renamed)="service.reload()"
-      (deleted)="onCategoryDeleted($event)"
-    />
+    @if (canWriteBank()) {
+      <app-item-categories-drawer
+        [(open)]="managerOpen"
+        (renamed)="service.reload()"
+        (deleted)="onCategoryDeleted($event)"
+      />
+    }
 
     <!-- HU110: the categories of one question, from its row; saving them creates no version. -->
     <generic-drawer
       side="right"
       size="md"
-      [open]="assigning() !== null"
+      [open]="canWriteBank() && assigning() !== null"
       [title]="'theoryBankUi.categories.assignTitle' | t"
       [subtitle]="assigning()?.statement ?? ''"
       [closeLabel]="'theoryBankUi.close' | t"
       (closed)="assigning.set(null)"
     >
-      @if (assigning()) {
+      @if (canWriteBank() && assigning()) {
         <div class="assign-body">
           @if (assignError()) {
             <generic-callout tone="danger" [title]="'theoryBankUi.categories.assignFailed' | t">
@@ -569,7 +636,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
     <!-- Logical deletion (HU59 #3023) from the list, without opening the editor. -->
     <generic-confirm-modal
       destructive
-      [open]="discarding() !== null"
+      [open]="canWriteBank() && discarding() !== null"
       [title]="'theoryBankUi.editor.discardConfirm.title' | t"
       [message]="'theoryBankUi.editor.discardConfirm.message' | t"
       [confirmLabel]="'theoryBankUi.editor.discardConfirm.confirm' | t"
@@ -581,12 +648,27 @@ export const parseSortOption = (value: string): BankSort | undefined => {
         <blockquote class="question-quote">{{ item.statement }}</blockquote>
       }
     </generic-confirm-modal>
+
+    <!-- The same, for every selected question at once: it says how many are in use in quizzes. -->
+    <generic-confirm-modal
+      destructive
+      [open]="canWriteBank() && bulkConfirmingDelete()"
+      [title]="'theoryBankUi.bulk.deleteTitle' | t"
+      [message]="bulkDeleteMessage()"
+      [confirmLabel]="'theoryBankUi.bulk.deleteConfirm' | t"
+      [cancelLabel]="'theoryBankUi.editor.cancel' | t"
+      (confirmed)="confirmBulkDelete()"
+      (cancelled)="bulkConfirmingDelete.set(false)"
+    >
+      @if (bulkUsedCount() > 0) {
+        <p>{{ 'theoryBankUi.bulk.deleteUsedNote' | t: { used: bulkUsedCount() } }}</p>
+      }
+    </generic-confirm-modal>
   `,
   styleUrls: ['./theory-bank-page.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   // The first touch of the list ends the "just created" mark, so it is not shown again later.
   host: {
-    'data-fit-viewport': '',
     '(click)': 'onInteraction($event)',
     '(keydown)': 'onInteraction($event)',
   },
@@ -621,6 +703,8 @@ export class TheoryBankPageComponent implements OnInit {
   );
 
   private readonly permissions = inject(PermissionsService);
+  /** Item writing is separate from the read permission that opens the course bank. */
+  protected readonly canWriteBank = computed(() => this.permissions.can('writeTheoreticalBank'));
 
   /**
    * The generator is offered only where its route would let the session in: enabled, in a course
@@ -633,6 +717,7 @@ export class TheoryBankPageComponent implements OnInit {
   /** HU120: how a new question can be made in a course with AI. */
   protected readonly newQuestionMenu = computed((): GenericMenuItem[] => {
     this.i18n.lang();
+    if (!this.canWriteBank()) return [];
     return [
       { id: NEW_QUESTION_BY_HAND, label: this.i18n.t('theoryBankUi.newQuestionByHand') },
       { id: NEW_QUESTION_WITH_AI, label: this.i18n.t('theoryBankUi.generate') },
@@ -644,6 +729,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param item the option picked in the "Nueva pregunta" menu
    */
   protected createQuestion(item: GenericMenuItem): void {
+    if (!this.canWriteBank()) return;
     if (item.id === NEW_QUESTION_WITH_AI) {
       this.openGenerator();
       return;
@@ -680,11 +766,9 @@ export class TheoryBankPageComponent implements OnInit {
   /** One-based page of the URL. */
   readonly page = input<string | undefined>();
 
-  /** Professor-selected table page size; cards use the measured viewport capacity instead. */
+  /** Questions per page, as the professor picks them: the rows of the table or the cards. */
   readonly listPageSize = signal(BANK_LIST_PAGE_SIZE);
-  /** Once the professor picks a table size, viewport changes no longer override that choice. */
-  readonly listPageSizeSelected = signal(false);
-  /** Keep the auto-fit size available until the professor chooses a stable table size. */
+  /** The standard sizes, plus a typed one (35) so the selector can show it. */
   readonly listPageSizeOptions = computed(() =>
     [...new Set([...PAGE_SIZE_OPTIONS.list, this.listPageSize()])].sort(
       (left, right) => left - right,
@@ -704,12 +788,8 @@ export class TheoryBankPageComponent implements OnInit {
   setViewMode(mode: ViewMode): void {
     if (mode === this.viewMode()) return;
     this.viewMode.set(mode);
-    if (mode === 'list') {
-      clearTimeout(this.capacityTimer);
-      if (this.listPageSizeSelected()) {
-        this.service.setPageSize(this.listPageSize());
-      }
-    }
+    // The cards have no checkboxes: what was selected would be out of sight.
+    if (mode === 'cards') this.clearSelection();
     try {
       localStorage.setItem(VIEW_KEY, mode);
     } catch {
@@ -881,51 +961,31 @@ export class TheoryBankPageComponent implements OnInit {
   /** Zero-based page currently listed. */
   readonly currentPage = this.service.currentPage;
 
-  /** Questions per page: as many as fit what the window leaves, measured by the results area. */
+  /** Questions per page: what the professor picked in the selector, in both views. */
   readonly pageSize = this.service.pageSize;
 
-  /** The bank takes what the window leaves below the course header: the page never scrolls. */
-  readonly frameHeight = windowFitHeight();
-
-  /** Columns of the cards, as many as the measure fits; the list has one. */
+  /** Columns of the cards, as many as the width fits; the list has one. */
   readonly cardColumns = signal(1);
 
-  /** Size of one question in the current view, for measuring how many fit. */
+  /** Size of one question in the current view, for measuring how many columns fit. */
   readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
 
   /**
-   * Lists as many questions as fit the results area, and lays the cards out in its columns.
-   * @param capacity rows and columns that fit, measured by the area
+   * Lays the cards out in as many columns as the width fits. The rows are not measured: the area
+   * grows with the questions picked, so its height would only feed itself back.
+   * @param capacity columns that fit, measured by the area
    */
   onCapacity(capacity: GenericPageCapacity): void {
     this.cardColumns.set(capacity.columns);
-    clearTimeout(this.capacityTimer);
-    if (this.viewMode() === 'list' && this.listPageSizeSelected()) {
-      return;
-    }
-    if (this.viewMode() === 'list') {
-      this.listPageSize.set(capacity.pageSize);
-    }
-    if (this.service.pageSizeMeasured()) {
-      // While the window is being resized, ask for the new size once it settles.
-      this.capacityTimer = setTimeout(
-        () => this.service.setPageSize(capacity.pageSize),
-        CAPACITY_DELAY_MS,
-      );
-    } else {
-      this.service.setPageSize(capacity.pageSize);
-    }
+    // The first measure also tells the service the page size is settled, so the list loads.
+    this.service.setPageSize(this.listPageSize());
   }
 
-  private capacityTimer: ReturnType<typeof setTimeout> | undefined;
-
-  /** Changes the table page size and returns to its first page. */
+  /** Changes the questions per page and returns to the first page. */
   onListPageSizeChange(size: number): void {
     const valid = parsePageSize(size, this.listPageSize());
     if (valid === this.listPageSize()) return;
-    clearTimeout(this.capacityTimer);
     this.listPageSize.set(valid);
-    this.listPageSizeSelected.set(true);
     this.service.setPageSize(valid);
     this.service.goToPage(0);
     this.results()?.nativeElement.focus();
@@ -1013,6 +1073,77 @@ export class TheoryBankPageComponent implements OnInit {
   readonly assignedIds = signal<number[]>([]);
   readonly assignError = signal('');
 
+  /** The questions ticked for a bulk action, across every page, by id. */
+  private readonly selection = signal<ReadonlyMap<number, TheoryItemSummary>>(new Map());
+
+  /** How many questions are selected for a bulk action, across every page. */
+  readonly selectedCount = computed(() => this.selection().size);
+
+  /** The selected questions; the ones on this page as the list shows them now. */
+  private readonly selectedItems = computed((): TheoryItemSummary[] => {
+    const onPage = new Map(this.pageItems().map(item => [item.itemId, item]));
+    return [...this.selection()].map(([id, stored]) => onPage.get(id) ?? stored);
+  });
+
+  /** The selected questions of the page on screen: the ones its table shows ticked. */
+  readonly pageCheckedIds = computed(() =>
+    this.pageItems()
+      .map(item => item.itemId)
+      .filter(id => this.selection().has(id)),
+  );
+
+  /** A bulk action is running: no other one is started meanwhile. */
+  readonly bulkBusy = signal(false);
+  /** Whether the whole list of the filter is being fetched to select it. */
+  readonly selectingAll = signal(false);
+  private matching: Subscription | undefined;
+  /** How far the running bulk action got. */
+  readonly bulkProgress = signal<BulkProgress | null>(null);
+  /** Set when «select all of the filter» was cut to the limit. */
+  readonly bulkCap = signal<BulkCap | null>(null);
+  /** What the last bulk action could not do; closed by the professor. */
+  readonly bulkReport = signal<BulkReport | null>(null);
+  /** The bulk delete waits for its confirmation. */
+  readonly bulkConfirmingDelete = signal(false);
+
+  /** The categories of the course a bulk action can add to or take out of; a subcategory says its parent. */
+  readonly bulkCategoryOptions = computed((): GenericSelectOption[] => {
+    if (!this.cohortId()) return [];
+    const labels = categoryLabels(this.categories());
+    return inTreeOrder(this.categories()).map(category => ({
+      value: String(category.id),
+      label: labels.get(category.id) ?? category.name,
+    }));
+  });
+
+  /** The categories the selected questions have, to take out of, each with how many have it. */
+  readonly bulkRemovableOptions = computed((): GenericComboboxOption[] => {
+    const held = new Map<number, number>();
+    for (const item of this.selectedItems()) {
+      for (const category of item.categories ?? []) {
+        held.set(category.id, (held.get(category.id) ?? 0) + 1);
+      }
+    }
+    return this.bulkCategoryOptions()
+      .filter(option => held.has(Number(option.value)))
+      .map(option => ({
+        value: option.value,
+        label: option.label,
+        badge: String(held.get(Number(option.value))),
+      }));
+  });
+
+  /** How many of the selected questions some quiz holds a copy of. */
+  readonly bulkUsedCount = computed(
+    () => this.selectedItems().filter(item => item.usedInContents > 0).length,
+  );
+
+  /** What the confirmation of the bulk delete says. */
+  readonly bulkDeleteMessage = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t('theoryBankUi.bulk.deleteMessage', { n: this.selectedCount() });
+  });
+
   /** The question open in the side panel, or null. */
   readonly previewing = signal<TheoryItemSummary | null>(null);
 
@@ -1082,8 +1213,10 @@ export class TheoryBankPageComponent implements OnInit {
   readonly rowActions = computed((): GenericTableAction[] => {
     this.i18n.lang();
     const label = (key: string): string => this.i18n.t(`theoryBankUi.actions.${key}`);
+    const actions: GenericTableAction[] = [{ id: ROW_ACTIONS.view, label: label('view') }];
+    if (!this.canWriteBank()) return actions;
     return [
-      { id: ROW_ACTIONS.view, label: label('view') },
+      ...actions,
       { id: ROW_ACTIONS.edit, label: label('edit') },
       { id: ROW_ACTIONS.duplicate, label: label('duplicate') },
       // The categories belong to a course: the bank without one has none to assign.
@@ -1197,6 +1330,15 @@ export class TheoryBankPageComponent implements OnInit {
         queryParamsHandling: 'merge',
       });
       this.location.replaceState(this.router.serializeUrl(url));
+    });
+
+    // Another search, filter or course lists other questions: what was selected no longer applies.
+    effect(() => {
+      this.service.search();
+      this.service.selectedType();
+      this.service.selectedCategory();
+      this.cohortId();
+      untracked(() => this.clearSelection());
     });
 
     this.destroyRef.onDestroy(() => {
@@ -1334,6 +1476,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param removedIds the category deleted and its subcategories
    */
   onCategoryDeleted(removedIds: readonly number[]): void {
+    if (!this.canWriteBank()) return;
     const selected = this.service.selectedCategory();
     if (selected !== undefined && removedIds.includes(Number(selected))) {
       this.service.filterByCategory(undefined);
@@ -1346,6 +1489,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param action the action and the question of its row
    */
   onRowAction({ id, item }: BankRowAction): void {
+    if (id !== ROW_ACTIONS.view && !this.canWriteBank()) return;
     switch (id) {
       case ROW_ACTIONS.view:
         this.openPreview(item);
@@ -1389,6 +1533,187 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
+   * The table of the page tells which of its questions are ticked: those replace what was ticked
+   * on this page, and the questions ticked on other pages stay.
+   * @param ticked the ids ticked on the page now
+   */
+  onSelectionChange(ticked: number[]): void {
+    // The run in progress decides what stays selected: a tick now would be dropped when it ends.
+    if (this.bulkBusy()) return;
+    const onPage = new Map(this.pageItems().map(item => [item.itemId, item]));
+    this.selection.update(current => {
+      const next = new Map([...current].filter(([id]) => !onPage.has(id)));
+      for (const id of ticked) {
+        const item = onPage.get(id);
+        if (item) next.set(id, item);
+      }
+      return next;
+    });
+    this.bulkCap.set(null);
+  }
+
+  /** Drops the whole selection, from every page, and any fetch that was going to fill it. */
+  clearSelection(): void {
+    this.matching?.unsubscribe();
+    this.selection.set(new Map());
+    this.bulkCap.set(null);
+  }
+
+  /** Selects every question the search and the filters find, up to the limit of a bulk action. */
+  selectAllMatching(): void {
+    if (this.bulkBusy() || this.selectingAll()) return;
+    this.selectingAll.set(true);
+    this.matching = this.service
+      .fetchAll({
+        type: this.service.selectedType(),
+        q: this.service.search(),
+        category: this.service.selectedCategory(),
+        cohortId: this.cohortId(),
+      })
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.selectingAll.set(false)),
+      )
+      .subscribe({
+        next: found => {
+          // ponytail: fetchAll reads every page before the cut; a limit in the service when banks outgrow a few hundred.
+          const taken = found.slice(0, BULK_SELECTION_CAP);
+          this.selection.set(new Map(taken.map(item => [item.itemId, item] as const)));
+          this.bulkCap.set(
+            found.length > BULK_SELECTION_CAP
+              ? { max: BULK_SELECTION_CAP, total: found.length }
+              : null,
+          );
+        },
+        error: () => this.toast.error(this.i18n.t('theoryBankUi.bulk.matchingFailed')),
+      });
+  }
+
+  /**
+   * Adds the selected questions to a category, or takes them out of it. Each one gets its whole new
+   * set of categories; the ones already in the target state are not called.
+   * @param categoryId the category
+   * @param mode whether to add the questions to it or take them out
+   */
+  bulkCategory(categoryId: number, mode: BulkCategoryMode): void {
+    if (!this.canWriteBank() || this.bulkBusy()) return;
+    const name = this.categories().find(category => category.id === categoryId)?.name ?? '';
+    const changes = new Map<number, number[]>();
+    for (const item of this.selectedItems()) {
+      const next = categoriesAfter(
+        (item.categories ?? []).map(category => category.id),
+        categoryId,
+        mode,
+      );
+      if (next) changes.set(item.itemId, next);
+    }
+    this.runBulkAction(
+      [...changes.keys()],
+      id => this.categoryService.assign(id, changes.get(id) ?? [], false),
+      this.selectedCount() - changes.size,
+      'categories',
+      ok =>
+        this.i18n.t(mode === 'add' ? 'theoryBankUi.bulk.doneAdd' : 'theoryBankUi.bulk.doneRemove', {
+          category: name,
+          ok,
+        }),
+    );
+  }
+
+  /** Asks before deleting the selected questions. */
+  askBulkDelete(): void {
+    if (this.canWriteBank() && !this.bulkBusy()) this.bulkConfirmingDelete.set(true);
+  }
+
+  /** The professor confirmed: every selected question leaves the bank. */
+  confirmBulkDelete(): void {
+    this.bulkConfirmingDelete.set(false);
+    if (!this.canWriteBank() || this.bulkBusy()) return;
+    this.runBulkAction(
+      [...this.selection().keys()],
+      id => this.service.deleteItem(id, false),
+      0,
+      'delete',
+      ok => this.i18n.t('theoryBankUi.bulk.doneDelete', { ok }),
+    );
+  }
+
+  /**
+   * Runs one call per question, a few at a time, and says how it went once all are done.
+   * @param ids the questions to call for
+   * @param task the call for one question
+   * @param skipped the selected questions that needed no call, which count as done
+   * @param kind what is being done, for the reason of a refusal
+   * @param done the sentence of a run without failures, from how many were done
+   */
+  private runBulkAction(
+    ids: number[],
+    task: (id: number) => Observable<unknown>,
+    skipped: number,
+    kind: BulkKind,
+    done: (ok: number) => string,
+  ): void {
+    this.bulkBusy.set(true);
+    this.bulkReport.set(null);
+    this.bulkProgress.set(null);
+    runBulk(ids, task, (finished, total) => this.bulkProgress.set({ done: finished, total }))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(outcomes => this.finishBulk(outcomes, skipped, kind, done));
+  }
+
+  /**
+   * What is left after a bulk action: the ones done leave the selection, the failed ones stay for
+   * a retry, the list and the categories load once, and the professor is told how it went.
+   */
+  private finishBulk(
+    outcomes: BulkOutcome[],
+    skipped: number,
+    kind: BulkKind,
+    done: (ok: number) => string,
+  ): void {
+    const failed = new Set(outcomes.flatMap(outcome => (outcome.ok ? [] : [outcome.id])));
+    const ok = outcomes.length - failed.size + skipped;
+    this.bulkBusy.set(false);
+    this.bulkProgress.set(null);
+    this.bulkCap.set(null);
+    this.selection.update(current => new Map([...current].filter(([id]) => failed.has(id))));
+    const open = this.previewing()?.itemId;
+    if (kind === 'delete' && open !== undefined && !failed.has(open)) this.closePreview();
+    this.service.reload();
+    this.categoryService.reload();
+    if (failed.size === 0) {
+      this.toast.success(done(ok));
+      return;
+    }
+    this.bulkReport.set({
+      title: this.i18n.t('theoryBankUi.bulk.failedTitle', { ok, failed: failed.size }),
+      groups: groupFailures(outcomes, error => this.failureReason(error, kind)).map(group => ({
+        reason: group.reason,
+        count: group.ids.length,
+      })),
+    });
+  }
+
+  /**
+   * Why one question of a bulk action was refused, in words of the professor.
+   * @param error the failed call
+   * @param kind what was being done
+   * @returns a short reason, to group the failures that share it
+   */
+  private failureReason(error: unknown, kind: BulkKind): string {
+    if (kind === 'categories' && isCategoryReadOnly(error)) {
+      return this.i18n.t(CATEGORY_READ_ONLY_KEY);
+    }
+    if (errorCode(error) === 'THEORY_ITEM_CATEGORY_LIMIT_EXCEEDED') {
+      return this.i18n.t('theoryBankUi.bulk.reason.limit', { max: MAX_CATEGORIES_PER_ITEM });
+    }
+    const status = errorStatus(error);
+    if (status === 409 && kind === 'delete') return this.i18n.t('theoryBankUi.bulk.reason.copy');
+    if (status === 404) return this.i18n.t('theoryBankUi.bulk.reason.gone');
+    return errorCodeMessage(error, this.i18n) ?? this.i18n.t('theoryBankUi.bulk.reason.generic');
+  }
+
+  /**
    * Where a question is edited, inside the course when the bank is one.
    * @param item the question
    * @returns the router commands of its editor
@@ -1402,6 +1727,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param item the question to copy
    */
   duplicate(item: TheoryItemSummary): void {
+    if (!this.canWriteBank()) return;
     const cohortId = this.cohortId();
     if (!cohortId) {
       // The bank lives in a course (HU111): without one there is nowhere to create the copy.
@@ -1418,6 +1744,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param item the question
    */
   openCategories(item: TheoryItemSummary): void {
+    if (!this.canWriteBank()) return;
     this.closePreview();
     this.assignError.set('');
     this.assignedIds.set((item.categories ?? []).map(category => category.id));
@@ -1429,7 +1756,7 @@ export class TheoryBankPageComponent implements OnInit {
    * @param item the question
    */
   askDiscard(item: TheoryItemSummary): void {
-    if (!this.discardBusy()) {
+    if (this.canWriteBank() && !this.discardBusy()) {
       this.discarding.set(item);
     }
   }
@@ -1438,7 +1765,7 @@ export class TheoryBankPageComponent implements OnInit {
   confirmDiscard(): void {
     const item = this.discarding();
     this.discarding.set(null);
-    if (!item) return;
+    if (!this.canWriteBank() || !item) return;
     this.discardBusy.set(true);
     this.service.deleteItem(item.itemId).subscribe({
       next: () => {
@@ -1462,7 +1789,7 @@ export class TheoryBankPageComponent implements OnInit {
   /** HU110: saves the categories of the question; its version does not change. */
   saveAssignment(): void {
     const item = this.assigning();
-    if (!item) return;
+    if (!this.canWriteBank() || !item) return;
     this.assignError.set('');
     this.categoryBusy.set(true);
     this.categoryService.assign(item.itemId, this.assignedIds()).subscribe({

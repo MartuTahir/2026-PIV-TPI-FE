@@ -29,6 +29,7 @@ import { ChallengeRetestPageComponent } from './challenge-retest-page.component'
 
 const CHALLENGE = 'challenge-1';
 const POLL_MS = 3000;
+const IDLE_POLL_MS = 20000;
 
 const candidate = (
   attemptId: string,
@@ -119,15 +120,14 @@ const item = (overrides: Partial<RetestItem> = {}): RetestItem => ({
 /** The protected members the specs drive, as the template does. */
 interface PageInternals {
   readonly reason: { set(value: string): void };
-  readonly reinfer: { set(value: boolean): void };
-  readonly rubricCurrent: { set(value: boolean): void };
+  readonly planText: () => string;
   readonly selected: () => ReadonlySet<string>;
   readonly excluded: { set(value: ReadonlySet<string>): void };
   readonly batch: { set(value: RetestBatch | null): void; (): RetestBatch | null };
   readonly failure: () => string | null;
+  readonly pollFailed: () => boolean;
   readonly loadFailed: () => boolean;
   readonly candidates: () => readonly RetestCandidate[];
-  readonly reasonError: () => string;
   readonly confirmResult: () => string;
   readonly selectedCount: () => string;
   readonly liveStatus: () => string;
@@ -136,7 +136,6 @@ interface PageInternals {
   selectOutdated(): void;
   clearSelection(): void;
   request(): void;
-  authorizeAi(): void;
   retryItem(attemptId: string): void;
   confirm(): void;
   openFromList(batchId: string): void;
@@ -151,7 +150,7 @@ describe('ChallengeRetestPageComponent', () => {
     batches: ReturnType<typeof vi.fn>;
     request: ReturnType<typeof vi.fn>;
     batch: ReturnType<typeof vi.fn>;
-    authorizeAi: ReturnType<typeof vi.fn>;
+    plan: ReturnType<typeof vi.fn>;
     retry: ReturnType<typeof vi.fn>;
     confirm: ReturnType<typeof vi.fn>;
     gradeReview: ReturnType<typeof vi.fn>;
@@ -206,7 +205,16 @@ describe('ChallengeRetestPageComponent', () => {
       batches: vi.fn(() => of({ batches: [] })),
       request: vi.fn(() => of(batch({ summary: null }))),
       batch: vi.fn(() => of(batch())),
-      authorizeAi: vi.fn(() => of(batch())),
+      plan: vi.fn(() =>
+        of({
+          publishedRevision: 3,
+          outdated: 2,
+          sandboxOnly: 1,
+          mayNeedAi: 1,
+          maxAiCalls: 2,
+          skippedByReason: {},
+        }),
+      ),
       retry: vi.fn(() => of(batch())),
       confirm: vi.fn(() => of(batch({ confirmedAt: '2026-10-30T13:00:00Z' }))),
       gradeReview: vi.fn(),
@@ -223,6 +231,7 @@ describe('ChallengeRetestPageComponent', () => {
           useValue: {
             date: (): string => '30/10/2026',
             dateTime: (): string => '30/10/2026 09:00',
+            timeWithSeconds: (): string => '09:00:05',
           },
         },
         {
@@ -261,13 +270,9 @@ describe('ChallengeRetestPageComponent', () => {
     expect(page.candidates().length).toBe(4);
   });
 
-  it('selects only the eligible attempts graded with older tests, and the older rubric ones when the current rubric applies', () => {
+  it('selects only the eligible attempts graded with an older version of the tests or of the rubric', () => {
     create();
 
-    page.selectOutdated();
-    expect([...page.selected()]).toEqual(['a1']);
-
-    page.rubricCurrent.set(true);
     page.selectOutdated();
     expect([...page.selected()].sort()).toEqual(['a1', 'a2']);
 
@@ -276,30 +281,31 @@ describe('ChallengeRetestPageComponent', () => {
   });
 
   it('counts the selection in the singular and in the plural', () => {
+    service.candidates.mockReturnValueOnce(
+      of({ candidates: [candidate('a1', { outdated: true })] }),
+    );
     create();
     page.selectOutdated();
     expect(page.selectedCount()).toBe('1 elegido');
 
-    page.rubricCurrent.set(true);
+    page.loadCandidates();
     page.selectOutdated();
     expect(page.selectedCount()).toBe('2 elegidos');
   });
 
-  it('does not ask for a batch without a reason', () => {
+  it('asks for a batch without a reason, which is optional', () => {
     create();
 
     page.request();
 
-    expect(service.request).not.toHaveBeenCalled();
-    expect(page.reasonError()).not.toBe('');
+    const [, body] = service.request.mock.calls[0] as [string, CreateRetestRequest, string];
+    expect(body.reason).toBeUndefined();
   });
 
-  it('asks for the chosen attempts with the options of the professor', () => {
+  it('asks for the chosen attempts and the reason the professor wrote', () => {
     create();
     page.selectOutdated();
     page.reason.set('  Fixed case 3  ');
-    page.reinfer.set(true);
-    page.rubricCurrent.set(true);
 
     page.request();
 
@@ -309,12 +315,7 @@ describe('ChallengeRetestPageComponent', () => {
       string,
     ];
     expect(challengeId).toBe(CHALLENGE);
-    expect(body).toEqual({
-      attemptIds: ['a1'],
-      reason: 'Fixed case 3',
-      llmPolicy: 'REINFER_CHANGED',
-      rubricMode: 'CURRENT',
-    });
+    expect(body).toEqual({ attemptIds: ['a1', 'a2'], reason: 'Fixed case 3' });
   });
 
   it('asks for every outdated attempt when none is chosen', () => {
@@ -325,24 +326,50 @@ describe('ChallengeRetestPageComponent', () => {
 
     const [, body] = service.request.mock.calls[0] as [string, CreateRetestRequest, string];
     expect(body.attemptIds).toBeUndefined();
-    expect(body.llmPolicy).toBe('KEEP');
-    expect(body.rubricMode).toBe('PINNED');
+    expect(Object.keys(body)).not.toContain('llmPolicy');
+    expect(Object.keys(body)).not.toContain('rubricMode');
   });
 
-  it('reuses the idempotency key for the same intention and takes a new one when it changes', () => {
+  it('shows what the system decided, with no switch and no step to authorize the AI', () => {
+    create();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(service.plan).toHaveBeenCalledWith(CHALLENGE);
+    expect(page.planText()).toContain('versión 3');
+    expect(page.planText()).toContain('sandbox');
+    expect(page.planText()).toContain('2 llamadas');
+    expect(root.querySelectorAll('generic-switch').length).toBe(0);
+    expect(root.textContent).not.toContain('Autorizar');
+  });
+
+  it('reuses the idempotency key for a retry of the same intention and takes a new one when it changes', () => {
     create();
     page.reason.set('Fixed case 3');
+    service.request
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
 
     page.request();
-    page.batch.set(null);
     page.request();
-    page.batch.set(null);
     page.reason.set('Another reason');
     page.request();
 
     const keys = service.request.mock.calls.map(call => (call as [string, unknown, string])[2]);
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('takes a new idempotency key once a batch was created for the same intention', () => {
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    page.batch.set(null);
+    page.request();
+
+    const keys = service.request.mock.calls.map(call => (call as [string, unknown, string])[2]);
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it('explains a conflict and a missing challenge instead of a generic failure', () => {
@@ -362,7 +389,7 @@ describe('ChallengeRetestPageComponent', () => {
     expect(page.failure()).toBe('challengeRetest.request.failed');
   });
 
-  it('keeps reading the batch while it runs and stops when nothing can change by itself', async () => {
+  it('reads the batch often while it runs, slowly while it waits for the professor', async () => {
     const running = batch({ summary: summary({ running: 1, finished: false }) });
     service.batch
       .mockReturnValueOnce(of(running))
@@ -380,6 +407,44 @@ describe('ChallengeRetestPageComponent', () => {
 
     expect(readsWhenFinished).toBe(3);
     expect(service.batch.mock.calls.length).toBe(readsWhenFinished);
+
+    await vi.advanceTimersByTimeAsync(IDLE_POLL_MS);
+    expect(service.batch.mock.calls.length).toBe(readsWhenFinished + 1);
+  });
+
+  it('stops reading a batch once it is confirmed', async () => {
+    service.batch.mockReturnValue(of(batch({ confirmedAt: '2026-10-30T13:00:00Z' })));
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    await vi.advanceTimersByTimeAsync(0);
+    const reads = service.batch.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(IDLE_POLL_MS * 3);
+
+    expect(service.batch.mock.calls.length).toBe(reads);
+  });
+
+  it('keeps the last batch when a read fails, says so and recovers by itself', async () => {
+    const running = batch({ summary: summary({ running: 1, finished: false }) });
+    service.batch
+      .mockReturnValueOnce(of(running))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 502 })))
+      .mockReturnValue(of(running));
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+
+    expect(page.pollFailed()).toBe(true);
+    expect(page.batch()?.batchId).toBe('batch-1');
+    expect(page.failure()).toBeNull();
+
+    await vi.advanceTimersByTimeAsync(POLL_MS * 2);
+
+    expect(page.pollFailed()).toBe(false);
   });
 
   it('keeps polling an open batch that arrived without confirmed_at while the AI is scoring', async () => {
@@ -404,7 +469,7 @@ describe('ChallengeRetestPageComponent', () => {
     expect(service.batch).toHaveBeenCalledTimes(2);
   });
 
-  it('shows "sin nota nueva" while the AI scores and the new grade when it finishes', async () => {
+  it('says the grade is coming while the AI scores and shows it when it finishes', async () => {
     const aiRunning = wireOpenBatch({
       summary: summary({ finished: true }),
       items: [
@@ -435,22 +500,33 @@ describe('ChallengeRetestPageComponent', () => {
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
     const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text()).toContain('Sin nota nueva');
+    expect(text()).toContain('Esperando el resultado');
+    expect(text()).toContain('La IA está puntuando');
 
     await vi.advanceTimersByTimeAsync(POLL_MS);
     fixture.detectChanges();
 
     expect(text()).toContain('33.89');
-    expect(text()).not.toContain('Sin nota nueva');
+    expect(text()).not.toContain('Esperando el resultado');
   });
 
-  it('authorizes the AI spend of the batch and watches it while the AI scores', () => {
+  it('tells a read-only teacher that acting on the batch is up to a professor of the cohort', () => {
     create();
-    page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 3, finished: false }) }));
+    page.batch.set(batch());
+    service.confirm.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })));
 
-    page.authorizeAi();
+    page.confirm();
 
-    expect(service.authorizeAi).toHaveBeenCalledWith(CHALLENGE, 'batch-1');
+    expect(page.failure()).toBe('challengeRetest.request.forbidden');
+  });
+
+  it('does not confirm a finished batch while the AI is still scoring an attempt', () => {
+    create();
+    page.batch.set(batch({ items: [item({ aiState: 'RUNNING' })] }));
+
+    page.confirm();
+
+    expect(service.confirm).not.toHaveBeenCalled();
   });
 
   it('retries a failed attempt of the batch and keeps watching it', () => {
@@ -653,17 +729,17 @@ describe('ChallengeRetestPageComponent', () => {
     );
 
     expect(region).not.toBeNull();
-    expect(region?.textContent).toContain('Corrigiendo los intentos');
-    expect(page.liveStatus()).toContain('Corrigiendo los intentos');
+    expect(region?.textContent).toContain('Corriendo los intentos');
+    expect(page.liveStatus()).toContain('Corriendo los intentos');
 
     page.batch.set(batch({ items: [item({ aiState: 'RUNNING' })] }));
     expect(page.liveStatus()).toContain('La IA está puntuando');
 
     page.batch.set(batch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }));
-    expect(page.liveStatus()).toContain('La IA espera tu autorización');
+    expect(page.liveStatus()).toContain('La IA va a puntuar');
 
     page.batch.set(batch());
-    expect(page.liveStatus()).toContain('El lote terminó');
+    expect(page.liveStatus()).toContain('Listo para confirmar');
 
     page.batch.set(
       batch({ confirmedAt: '2026-10-30T13:00:00Z', items: [item({ status: 'UNCHANGED' })] }),

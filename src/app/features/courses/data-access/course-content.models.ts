@@ -11,7 +11,8 @@
  * Kind of content: a file stored in the object storage, an external address, or a public
  * GitHub repository pinned to one commit.
  */
-export type CourseContentType = 'FILE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
+export type CourseContentType =
+  'FILE' | 'HTML_INTERACTIVE' | 'LINK' | 'VIDEO_EXTERNAL' | 'GITHUB_REPO';
 
 /** The commit a GITHUB_REPO content is pinned to; what students browse is that commit. */
 export interface CourseContentRepository {
@@ -29,6 +30,12 @@ export interface CourseContentRepository {
 
 /** PENDING while the file is being uploaded; READY once it is available. */
 export type CourseContentStatus = 'PENDING' | 'READY';
+
+/**
+ * Whether the AI tutor can use a content: PENDING while llm-service prepares it, INDEXED once it
+ * can, FAILED when it could not.
+ */
+export type CourseContentIndexingStatus = 'PENDING' | 'INDEXED' | 'FAILED';
 
 /** Content as returned by GET /course-cohorts/{id}/contents. */
 export interface CourseContent {
@@ -50,6 +57,10 @@ export interface CourseContent {
   size: number | null;
   status: CourseContentStatus;
   createdDatetime: string;
+  /** Absent or null when the content is not announced to the AI tutor (it does not apply). */
+  indexingStatus?: CourseContentIndexingStatus | null;
+  /** Only with FAILED: the code llm-service reported, e.g. `INVALID_FILE`. */
+  indexingFailureReason?: string | null;
   /** Optional note the teacher writes about the content. */
   description?: string | null;
   /** Revision of the content, sent back as the quoted `If-Match` of an edit. */
@@ -292,6 +303,8 @@ export function contentIconName(item: CourseContent): 'pdf' | 'video' | 'link' |
       return 'folder';
     case 'FILE':
       return item.contentType === 'application/pdf' ? 'pdf' : 'folder';
+    case 'HTML_INTERACTIVE':
+      return 'folder';
   }
 }
 

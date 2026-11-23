@@ -33,11 +33,13 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CourseContent } from '../../data-access/course-content.models';
+import { indexingOf } from '../../data-access/course-content-indexing';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { ChallengeAudienceService } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.service';
 import { SectionLoadTracker } from './section-load-tracker';
 import { studentSegmentsOf } from './student-node-segments';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
@@ -106,7 +108,9 @@ const looseContentKey = (contentId: string): string => `content:${contentId}`;
 
 /** Opened through Courses, by its id: a file or a repository, each in its own viewer. */
 function opensThroughCourses(content: CourseContent): boolean {
-  return content.type === 'FILE' || content.type === 'GITHUB_REPO';
+  return (
+    content.type === 'FILE' || content.type === 'HTML_INTERACTIVE' || content.type === 'GITHUB_REPO'
+  );
 }
 
 /** How a roadmap node reads a resource: a repository is read in Courses, like a file. */
@@ -295,6 +299,18 @@ export class SectionResourcesContainerComponent {
     this.viewerActivities().filter(isChallengeNode),
   );
 
+  /**
+   * The theoretical challenges of this unit that the student's audience leaves out, read once for
+   * the unit. A student only: a teacher or an author is not checked and sees no lock.
+   */
+  private readonly audienceRestricted = inject(ChallengeAudienceService).restrictedChallenges(() =>
+    this.cohortFacade?.isStudent() === true && !this.permissions.can('authorChallenges')
+      ? this.challengeNodes().flatMap(node =>
+          node.type === 'theoretical-challenge' && node.challengeId ? [node.challengeId] : [],
+        )
+      : [],
+  );
+
   /** Completed roadmap nodes do not open a new attempt until the student chooses to repeat them. */
   readonly completedNodeIds = computed(
     () => new Set([...(this.store?.completedNodeIds() ?? []), ...this.markedKeys()]),
@@ -306,6 +322,7 @@ export class SectionResourcesContainerComponent {
 
   studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' | 'loading' {
     if (this.completedNodeIds().has(node.id)) return 'resolved';
+    if (this.isAudienceRestricted(node)) return 'blocked';
     const progress = this.store?.progress();
     // Until the student's progress arrives every node reads as available: opening one would let
     // them into a challenge that is actually locked. The store knows whether that read is in
@@ -316,6 +333,7 @@ export class SectionResourcesContainerComponent {
     if (
       node.available === false ||
       node.challengeUnavailable ||
+      node.challengePublished === false ||
       nodeProgress?.status === 'locked' ||
       (!!progress && !nodeProgress)
     ) {
@@ -341,10 +359,32 @@ export class SectionResourcesContainerComponent {
     return node.livesPolicy === 'RECOVERY';
   }
 
+  /** Whether the student's audience leaves this challenge out: it is locked, not merely unread. */
+  isAudienceRestricted(node: Activity): boolean {
+    return node.challengeId !== undefined && this.audienceRestricted().has(node.challengeId);
+  }
+
   /** Why a blocked node is blocked, from the student's progress; empty when the server does not say. */
   blockedDetail(node: Activity): string {
-    const reason =
-      this.progressNodesById().get(node.id)?.blockReason ?? this.entryRefusalOf()(node);
+    if (this.isAudienceRestricted(node)) {
+      this.i18n.lang();
+      return this.i18n.t('challengeAudience.restrictedLocked');
+    }
+    const progressNode = this.progressNodesById().get(node.id);
+    const reason = progressNode?.blockReason ?? this.entryRefusalOf()(node);
+    if (node.livesPolicy === 'RECOVERY' && reason === 'lives_available') {
+      return this.i18n.t('unitNodeList.recoveryWaiting');
+    }
+    // A pure XP gate has no missing element to name: show the XP it still needs, as the world does.
+    if (reason === 'prerequisite_pending' || reason === 'unit_prerequisite_pending') {
+      const missing = progressNode?.missing ?? progressNode?.unitMissing;
+      const xp = missing?.missingXp ?? 0;
+      const elements = missing?.missingElements?.length ?? 0;
+      const groups = missing?.missingGroups?.length ?? 0;
+      if (xp > 0 && elements === 0 && groups === 0) {
+        return this.i18n.t('unitNodeList.missingXp', { xp });
+      }
+    }
     return reason ? this.blockReasonLabel(reason) : '';
   }
 
@@ -726,6 +766,7 @@ export class SectionResourcesContainerComponent {
           // This page, with its unit and its fragment: the attempt and the introduction return
           // here and not to the 3D world, which they were not opened from.
           returnUrl: this.returnUrlOf(sectionId),
+          sectionTitle: this.sectionTitle().trim() || undefined,
         },
       },
     );
@@ -796,11 +837,16 @@ export class SectionResourcesContainerComponent {
    */
   viewChallenge(node: Activity): void {
     if (!node.challengeId) return;
+    const roadmapUnitId = this.roadmapUnitId();
+    const roadmapId = this.store?.roadmapId();
     void this.router.navigate(['/challenges', node.challengeId, 'view'], {
       queryParams: {
         origin: 'course',
         courseCohortId: this.courseCohortId(),
         sectionId: this.courseSectionId(),
+        nodeId: node.id,
+        ...(roadmapUnitId ? { nodeUnitId: roadmapUnitId } : {}),
+        ...(roadmapId ? { roadmapId } : {}),
         returnUrl: this.router.url,
       },
     });
@@ -855,7 +901,7 @@ export class SectionResourcesContainerComponent {
     const theoryNodes = unit.activities.filter(a => a.type === 'theory');
     for (const content of this.contents()) {
       const node = theoryNodes.find(n =>
-        content.type === 'FILE'
+        content.type === 'FILE' || content.type === 'HTML_INTERACTIVE'
           ? n.contentId === content.id
           : !!content.externalUrl && n.resourceUrl === content.externalUrl,
       );
@@ -898,7 +944,7 @@ export class SectionResourcesContainerComponent {
   );
 
   /** Reads the section's files again after a change, from whichever read supplies them. */
-  private reloadContents(): void {
+  protected reloadContents(): void {
     if (this.usesSharedContents()) {
       this.contentsChanged.emit();
     } else {
@@ -916,11 +962,15 @@ export class SectionResourcesContainerComponent {
     this.i18n.lang();
     return this.contents().map(content => {
       const htmlPage = isHtmlPage(content);
-      const richContentFormat = htmlPage
-        ? 'html'
-        : contentPreviewKindOf(content) === 'markdown'
-          ? 'markdown'
-          : undefined;
+      const richContentFormat =
+        content.type === 'HTML_INTERACTIVE'
+          ? 'interactive'
+          : htmlPage
+            ? 'html'
+            : contentPreviewKindOf(content) === 'markdown'
+              ? 'markdown'
+              : undefined;
+      const indexing = indexingOf(content);
       return {
         id: content.id,
         courseSectionId: content.courseSectionId,
@@ -937,6 +987,7 @@ export class SectionResourcesContainerComponent {
           : contentDetails(this.i18n, content),
         url: opensThroughCourses(content) ? null : content.externalUrl,
         ...(richContentFormat ? { richContentFormat } : {}),
+        ...(indexing ? { indexing } : {}),
         // A repository opens its folders under its own row, without leaving the page.
         ...(content.type === 'GITHUB_REPO'
           ? {
@@ -1069,17 +1120,29 @@ export class SectionResourcesContainerComponent {
     // resources already carry enough metadata to keep Markdown/HTML navigation responsive.
     const resource = this.resources().find(item => item.id === contentId);
     if (!resource?.richContentFormat) return;
+    if (resource.richContentFormat === 'interactive') {
+      const tree = this.router.createUrlTree(
+        ['/courses', this.courseCohortId(), 'general', 'interactive', contentId],
+        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+      );
+      window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const sectionId = resource.courseSectionId ?? this.courseSectionId();
+    const returnUrl = sectionId ? this.returnUrlOf(sectionId) : this.router.url;
+    const sectionTitle = this.sectionTitle().trim() || undefined;
     if (resource.richContentFormat === 'html') {
       void this.router.navigate(
         ['/courses', this.courseCohortId(), 'general', 'pages', contentId],
-        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+        { queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle } },
       );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', contentId], {
       queryParams: {
-        sectionId: resource.courseSectionId ?? undefined,
-        returnUrl: this.router.url,
+        sectionId: sectionId || undefined,
+        returnUrl,
+        sectionTitle,
       },
     });
   }
@@ -1124,14 +1187,34 @@ export class SectionResourcesContainerComponent {
   openFile(content: CourseContent): void {
     // A reading the server locks does not open from the list either.
     const rows = this.resourceEntries().filter(entry => entry.content.id === content.id);
-    if (rows.length && rows.every(entry => entry.info?.state === 'blocked')) return;
+    // Roadmap progress is only an access restriction for the student viewing the course. Editors
+    // and professors may open course materials even when the corresponding reading is locked.
+    if (
+      this.cohortFacade?.isStudent() === true &&
+      rows.length > 0 &&
+      rows.every(entry => entry.info?.state === 'blocked')
+    ) {
+      return;
+    }
+    const sectionId = content.courseSectionId ?? this.courseSectionId();
+    const returnUrl = sectionId ? this.returnUrlOf(sectionId) : this.router.url;
+    const sectionTitle = this.sectionTitle().trim() || undefined;
     if (content.type === 'GITHUB_REPO') {
       void this.router.navigate(['/courses', this.courseCohortId(), 'repositories', content.id], {
         queryParams: {
-          sectionId: content.courseSectionId ?? undefined,
-          returnUrl: this.router.url,
+          sectionId: sectionId || undefined,
+          returnUrl,
+          sectionTitle,
         },
       });
+      return;
+    }
+    if (content.type === 'HTML_INTERACTIVE') {
+      const tree = this.router.createUrlTree(
+        ['/courses', this.courseCohortId(), 'general', 'interactive', content.id],
+        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+      );
+      window.open(this.router.serializeUrl(tree), '_blank', 'noopener,noreferrer');
       return;
     }
     const previewKind = contentPreviewKindOf(content);
@@ -1141,12 +1224,12 @@ export class SectionResourcesContainerComponent {
     if (isHtmlPage(content)) {
       void this.router.navigate(
         ['/courses', this.courseCohortId(), 'general', 'pages', content.id],
-        { queryParams: { sectionId: content.courseSectionId ?? undefined } },
+        { queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle } },
       );
       return;
     }
     void this.router.navigate(['/courses', this.courseCohortId(), 'files', content.id], {
-      queryParams: { sectionId: content.courseSectionId ?? undefined, returnUrl: this.router.url },
+      queryParams: { sectionId: sectionId || undefined, returnUrl, sectionTitle },
     });
   }
 }

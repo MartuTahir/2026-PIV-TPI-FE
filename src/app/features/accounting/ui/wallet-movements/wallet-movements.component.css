@@ -130,7 +130,8 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.items-failed {
+.totals-failed,
+.xp-incomplete {
   display: block;
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--border-subtle);
@@ -281,8 +282,9 @@
   justify-content: flex-end;
 }
 
-/* The total balance under the amount: secondary, so the amount still reads first. */
-.balance {
+/* The total balance (or "Sin cambios") under the amount: secondary, so the amount reads first. */
+.balance,
+.unchanged {
   display: block;
   color: var(--text-muted);
   font-size: var(--fs-micro);

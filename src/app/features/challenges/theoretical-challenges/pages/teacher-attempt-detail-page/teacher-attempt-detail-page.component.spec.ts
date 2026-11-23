@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,10 @@ import {
 } from '../../../../courses/data-access/pending-corrections.service';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
+import { AppealQueueService } from '../../data-access/appeal-queue.service';
+import type { PendingAppeal } from '../../data-access/appeal.models';
 import type { PendingCorrection as QueueAnswer } from '../../data-access/manual-correction.models';
+import { KeyTermsEditorComponent } from '../../ui/key-terms-editor/key-terms-editor.component';
 import {
   TeacherAttemptDetailPageComponent,
   studentNameOf,
@@ -34,6 +38,15 @@ const NAMES_URL = '/api/users/profile/mini/by-ids';
  * The review as the back sends it (snake_case, TeacherAttemptReviewResponse): two open answers of
  * 50 points each, on 100. Each question with a manual correction gets its id in `corrections`.
  */
+/** O-2: the pending appeals of the challenge; none unless a test says so. */
+const pendingAppeals = signal<PendingAppeal[] | undefined>([]);
+const appealQueue = {
+  pending: (): { hasValue: () => boolean; value: typeof pendingAppeals } => ({
+    hasValue: (): boolean => pendingAppeals() !== undefined,
+    value: pendingAppeals,
+  }),
+};
+
 const reviewBody = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   attempt_id: 'att-1',
   status: 'GRADED',
@@ -150,6 +163,27 @@ const suggested = (
   ...overrides,
 });
 
+/** An answer of the queue whose suggestion found no material to compare it with (HU91). */
+const withoutMaterial = (
+  correctionId: string,
+  overrides: Partial<QueueAnswer> = {},
+): QueueAnswer => {
+  const base = suggested(correctionId, 0);
+  return {
+    ...base,
+    suggestion: {
+      ...base.suggestion!,
+      correct: false,
+      suggestedPoints: null,
+      reviewReason: 'NO_SUPPORT',
+      correctionPath: 'NO_AI',
+      aiOutcome: 'NOT_APPLIED',
+      justification: null,
+    },
+    ...overrides,
+  };
+};
+
 describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   const cohortValue = signal<{ id: string } | null>({ id: 'cohort-1' });
   const canWriteValue = signal(true);
@@ -162,7 +196,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   const ui = (): {
     typePoints(itemVersionId: number, text: string): void;
     typeTotal(text: string): void;
-    reason: { set(value: string): void };
+    typeFeedback(itemVersionId: number, text: string): void;
+    reason: { set(value: string): void; (): string };
     correct(): void;
     confirmAnnulmentCorrect(): void;
     cancelAnnulmentCorrect(): void;
@@ -214,12 +249,14 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     cohortValue.set({ id: 'cohort-1' });
     canWriteValue.set(true);
     cohortError.set(null);
+    pendingAppeals.set([]);
     TestBed.configureTestingModule({
       imports: [TeacherAttemptDetailPageComponent],
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
         { provide: ManualCorrectionService, useValue: manualCorrection },
+        { provide: AppealQueueService, useValue: appealQueue },
         {
           provide: CohortContextFacade,
           useValue: {
@@ -266,7 +303,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     const scroll = save.scrollIntoView;
     host.querySelector<HTMLButtonElement>('.save-hint button')!.click();
 
-    expect(scroll).toHaveBeenCalled();
+    // `nearest`: centering the last block of the page would scroll the shell and leave the screen half empty.
+    expect(scroll).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
   });
 
   it('keeps the review on screen while it reloads after a save, so the scroll does not jump', async () => {
@@ -319,6 +357,55 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     expect(text()).toContain('Alumno sin nombre disponible');
   });
 
+  it('sums up the attempt in its header: the grade, how many questions and how many to grade', async () => {
+    const body = reviewBody();
+    const questions = body['questions'] as Record<string, unknown>[];
+    questions[1] = { ...questions[1], points_obtained: null, outcome: 'PENDING' };
+    await open(body);
+
+    const flat = (element: Element | null): string =>
+      element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    const stats = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.summary-stats > div'),
+    ).map(stat => [flat(stat.querySelector('dt')), flat(stat.querySelector('dd'))]);
+    expect(stats).toEqual([
+      ['Nota total efectiva', '72,50/ 100'],
+      ['Preguntas', `${questions.length}`],
+      ['Por corregir', '1'],
+    ]);
+    expect(text()).toContain('Entrega pendiente de corrección');
+  });
+
+  it('keeps the activity signals in a closed section that counts them and says they are no proof', async () => {
+    await open(
+      reviewBody({
+        integrity_flags: [
+          { flag_id: 'f-1', code: 'EXTERNAL_PASTE', severity: 'REVIEW', status: 'OPEN' },
+          { flag_id: 'f-2', code: 'TYPING_TOO_FAST', severity: 'REVIEW', status: 'OPEN' },
+        ],
+      }),
+    );
+
+    const host = fixture.nativeElement as HTMLElement;
+    const section = host.querySelector('.indicators');
+    const rows = Array.from(section?.querySelectorAll('.flag') ?? []).map(row =>
+      row.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(section?.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+    expect(section?.textContent).toContain('Indicadores de actividad');
+    expect(section?.textContent).toContain('No constituyen por sí solas una prueba');
+    expect(rows).toEqual([
+      'Pegado desde afuera Detectado',
+      'Escritura a velocidad inusual Detectado',
+    ]);
+  });
+
+  it('leaves the activity section out when the attempt has no signals', async () => {
+    await open();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.indicators')).toBeNull();
+  });
+
   it('refuses a points value above the question maximum without calling the backend', async () => {
     await open();
 
@@ -368,6 +455,14 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
     expect(text()).toContain('Con estos puntajes la nota total quedaría en 75,00.');
     expect(text()).not.toContain('Sin cambios en los puntajes.');
+    // The total field is for a rectification: it does not take the preview by itself.
+    const total = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '.total-input input',
+    );
+    expect(total?.value).toBe('');
+    ui().correct();
+    http.expectNone(TOTAL_URL);
+    await answerPending(reviewBody());
   });
 
   it('keeps the grade still and warns when the grade is adjusted by hand', async () => {
@@ -475,7 +570,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     ui().reason.set('Error al sumar');
     ui().correct();
 
-    expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 45, 'Error al sumar');
+    expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 45, 'Error al sumar', null);
     http.expectNone(TOTAL_URL);
     await answerPending(reviewBody());
   });
@@ -503,7 +598,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     fixture.detectChanges();
     ui().correct();
 
-    expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 45, expect.any(String));
+    expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 45, expect.any(String), null);
     const request = http.expectOne(TOTAL_URL);
     expect(request.request.body).toEqual({ grade: 80, reason: 'Error al sumar' });
     request.flush({ grade: 80, grade_revision: 2, audit_id: 'a-8', changed: true });
@@ -588,7 +683,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
   /** Opens the "Historial de rectificaciones" disclosure of the card. */
   const openHistory = (): void => {
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLElement>('generic-disclosure button')!
+      .querySelector<HTMLElement>('.rectify generic-disclosure button')!
       .click();
     fixture.detectChanges();
     TestBed.tick();
@@ -601,7 +696,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     // Closed: the authors are not asked for until the professor opens it.
     expect(
       (fixture.nativeElement as HTMLElement)
-        .querySelector('generic-disclosure button')
+        .querySelector('.rectify generic-disclosure button')
         ?.getAttribute('aria-expanded'),
     ).toBe('false');
     http.expectNone(NAMES_URL);
@@ -670,7 +765,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       queueAnswers.set([suggested('c-1', 45)]);
       await open();
 
-      expect(text()).toContain('Sugerencia de la IA');
+      expect(text()).toContain('Evaluación de la IA');
       expect(text()).toContain('Justificación de c-1');
       click('Usar la sugerencia');
       // Nothing is sent until «Guardar cambios».
@@ -681,7 +776,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       // `accept-suggestion` keeps the exact grade suggested and the audit of an accepted
       // suggestion (HU123); it is not a manual grade.
       expect(manualCorrection.acceptSuggestion).toHaveBeenCalledTimes(1);
-      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1');
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', null);
       expect(manualCorrection.settle).not.toHaveBeenCalled();
       expect(queueReload).toHaveBeenCalled();
       http.match(() => true);
@@ -696,7 +791,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       ui().correct();
 
       expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalled();
-      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 40, null);
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 40, null, null);
       http.match(() => true);
     });
 
@@ -707,8 +802,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       click('Usar las 2 sugerencias');
       ui().correct();
 
-      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1');
-      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-2');
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', null);
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-2', null);
       expect(manualCorrection.settle).not.toHaveBeenCalled();
       http.match(() => true);
     });
@@ -724,8 +819,8 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       ui().useAllSuggestions();
       ui().correct();
 
-      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1');
-      expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 5, null);
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', null);
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-2', 5, null, null);
       expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalledWith('c-2');
       http.match(() => true);
     });
@@ -761,7 +856,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       queueAnswers.set([byTerms]);
       await open(reviewBody({ answers_revealed: false }));
 
-      expect(text()).toContain('Sugerencia de la IA');
+      expect(text()).toContain('Evaluación de la IA');
       expect(text()).not.toContain('clave-encontrada');
       expect(text()).not.toContain('clave-faltante');
     });
@@ -810,8 +905,243 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       queueAnswers.set([suggested('c-1', 45, { suggestion: null })]);
       await open();
 
-      expect(text()).not.toContain('Sugerencia de la IA');
+      expect(text()).not.toContain('Evaluación de la IA');
       expect(host().querySelector('app-correction-suggestion')).toBeNull();
+      expect(hasButton('Usar la justificación de la IA')).toBe(false);
+    });
+
+    describe('the key terms of the question (llm 4.109.0)', () => {
+      const KEY_TERMS_URL = '/api/theoretical-challenge/corrections/c-1/key-terms';
+      const editor = (): KeyTermsEditorComponent | undefined =>
+        fixture.debugElement.query(By.directive(KeyTermsEditorComponent))?.componentInstance as
+          KeyTermsEditorComponent | undefined;
+
+      it('offers them under a suggestion without material, reads them only once opened', async () => {
+        queueAnswers.set([withoutMaterial('c-1')]);
+        await open();
+
+        expect(hasButton('Ajustar términos clave')).toBe(true);
+        http.expectNone(KEY_TERMS_URL);
+
+        click('Ajustar términos clave');
+        TestBed.tick();
+        http
+          .expectOne(request => request.method === 'GET' && request.url === KEY_TERMS_URL)
+          .flush({ content_item_id: 7, key_terms: [], revision: 0, requested: 0 });
+        await settled();
+        fixture.detectChanges();
+
+        expect(editor()?.initial()).toEqual([]);
+        http.match(() => true);
+      });
+
+      it('saves them for every answer of the question and reads the queue again', async () => {
+        queueAnswers.set([withoutMaterial('c-1')]);
+        await open();
+        click('Ajustar términos clave');
+        TestBed.tick();
+        http
+          .expectOne(request => request.method === 'GET' && request.url === KEY_TERMS_URL)
+          .flush({ content_item_id: 7, key_terms: [], revision: 0, requested: 0 });
+        await settled();
+        fixture.detectChanges();
+
+        editor()?.saved.emit([{ term: 'polimorfismo', synonyms: ['polimórfico'] }]);
+        const save = http.expectOne(
+          request => request.method === 'PUT' && request.url === KEY_TERMS_URL,
+        );
+        expect(save.request.body).toEqual({
+          key_terms: [{ term: 'polimorfismo', synonyms: ['polimórfico'] }],
+        });
+        save.flush({
+          content_item_id: 7,
+          key_terms: [{ term: 'polimorfismo', synonyms: ['polimórfico'] }],
+          revision: 1,
+          requested: 2,
+        });
+        await settled();
+        fixture.detectChanges();
+
+        expect(queueReload).toHaveBeenCalled();
+        expect(text()).toContain('2 entregas pendientes se vuelven a corregir');
+        expect(editor()).toBeUndefined();
+        http.match(() => true);
+      });
+
+      describe('while a suggestion is on its way', () => {
+        const onItsWay = (correctionId: string): QueueAnswer => {
+          const base = suggested(correctionId, 0);
+          return { ...base, suggestion: { ...base.suggestion!, status: 'REQUESTED' } };
+        };
+        const keyTermsButton = (): HTMLButtonElement | null =>
+          host().querySelector<HTMLButtonElement>('[data-key-terms-open] button');
+
+        it('shows the button waiting, reads the queue every 5 s and stops once it arrives', async () => {
+          vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+          try {
+            queueAnswers.set([onItsWay('c-1')]);
+            await open();
+            queueReload.mockClear();
+
+            expect(keyTermsButton()?.disabled).toBe(true);
+            expect(host().querySelector('[data-key-terms-open] ~ generic-spinner')).not.toBeNull();
+            vi.advanceTimersByTime(5_000);
+            expect(queueReload).toHaveBeenCalledTimes(1);
+
+            queueAnswers.set([withoutMaterial('c-1')]);
+            fixture.detectChanges();
+            vi.advanceTimersByTime(20_000);
+
+            expect(queueReload).toHaveBeenCalledTimes(1);
+            expect(keyTermsButton()?.disabled).toBe(false);
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+
+        it('stops reading after 3 minutes and lets the professor adjust the terms again', async () => {
+          vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+          try {
+            queueAnswers.set([onItsWay('c-1')]);
+            await open();
+            queueReload.mockClear();
+
+            vi.advanceTimersByTime(180_000);
+            fixture.detectChanges();
+            const calls = queueReload.mock.calls.length;
+            vi.advanceTimersByTime(60_000);
+
+            expect(queueReload.mock.calls.length).toBe(calls);
+            expect(keyTermsButton()?.disabled).toBe(false);
+            expect(host().querySelector('[data-key-terms-open] ~ generic-spinner')).toBeNull();
+          } finally {
+            vi.useRealTimers();
+          }
+        });
+      });
+
+      it('offers them whatever the suggestion, also one of the AI', async () => {
+        queueAnswers.set([suggested('c-1', 45)]);
+        await open();
+
+        expect(text()).toContain('Evaluación de la IA');
+        expect(hasButton('Ajustar términos clave')).toBe(true);
+      });
+
+      it('offers none for an answer that already has a grade', async () => {
+        queueAnswers.set([withoutMaterial('c-1', { currentScore: 30 })]);
+        await open();
+
+        expect(text()).toContain('Evaluación de la IA');
+        expect(hasButton('Ajustar términos clave')).toBe(false);
+      });
+
+      it('offers none to who can only read the course', async () => {
+        queueAnswers.set([withoutMaterial('c-1')]);
+        canWriteValue.set(false);
+        create();
+        fixture.componentRef.setInput('attemptId', 'att-1');
+        fixture.componentRef.setInput('cohortId', 'cohort-1');
+        fixture.detectChanges();
+        await answerPending();
+
+        expect(text()).toContain('Evaluación de la IA');
+        expect(hasButton('Ajustar términos clave')).toBe(false);
+      });
+    });
+
+    it('puts the AI justification in the field for the student only when asked, never in the reason', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      const field = (): HTMLTextAreaElement | null =>
+        host().querySelector<HTMLTextAreaElement>('.feedback-input textarea');
+      expect(text()).toContain('Justificación para el alumno');
+      expect(field()?.value).toBe('');
+      expect(host().querySelector('.rectify')?.textContent).not.toContain(
+        'Usar la justificación de la IA',
+      );
+
+      click('Usar la justificación de la IA');
+      expect(field()?.value).toBe('Justificación de c-1');
+      expect(ui().reason()).toBe('');
+
+      click('Usar la sugerencia');
+      ui().correct();
+
+      expect(manualCorrection.acceptSuggestion).toHaveBeenCalledWith('c-1', 'Justificación de c-1');
+      http.match(() => true);
+    });
+
+    it('sends the justification the professor writes with the grade', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      ui().typeFeedback(1, 'Faltó la relación con las salidas.');
+      ui().typePoints(1, '40');
+      ui().correct();
+
+      expect(manualCorrection.settle).toHaveBeenCalledWith(
+        'c-1',
+        40,
+        null,
+        'Faltó la relación con las salidas.',
+      );
+      http.match(() => true);
+    });
+
+    it('saves the justification of a graded question alone, with the points it already has', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      click('Usar la justificación de la IA');
+      ui().correct();
+
+      expect(manualCorrection.settle).toHaveBeenCalledTimes(1);
+      expect(manualCorrection.settle).toHaveBeenCalledWith(
+        'c-1',
+        36.25,
+        null,
+        'Justificación de c-1',
+      );
+      expect(manualCorrection.acceptSuggestion).not.toHaveBeenCalled();
+      http.match(() => true);
+    });
+
+    it('sends the justification with points typed equal to the saved ones', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      await open();
+
+      ui().typePoints(1, '36,25');
+      ui().typeFeedback(1, 'Bien explicado.');
+      ui().correct();
+
+      expect(manualCorrection.settle).toHaveBeenCalledWith('c-1', 36.25, null, 'Bien explicado.');
+      http.match(() => true);
+    });
+
+    it('sends nothing when the justification is the one already saved', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      const review = reviewBody();
+      (review['questions'] as Record<string, unknown>[])[0]['teacher_feedback'] = 'Ya escrita';
+      await open(review);
+
+      ui().typeFeedback(1, ' Ya escrita ');
+      ui().correct();
+
+      expect(manualCorrection.settle).not.toHaveBeenCalled();
+      http.match(() => true);
+    });
+
+    it('keeps the justification the answer already has instead of the AI one', async () => {
+      queueAnswers.set([suggested('c-1', 45)]);
+      const review = reviewBody();
+      (review['questions'] as Record<string, unknown>[])[0]['teacher_feedback'] = 'Ya escrita';
+      await open(review);
+
+      const field = host().querySelector<HTMLTextAreaElement>('.feedback-input textarea');
+      expect(field?.value).toBe('Ya escrita');
+      http.match(() => true);
     });
   });
 
@@ -842,7 +1172,9 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
       expect(heading()).toBe('Corregir el intento');
       expect(text()).not.toContain('Historial de rectificaciones');
-      expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.rectify generic-disclosure'),
+      ).toBeNull();
       expect(text()).toContain(
         'Opcional. Si cambiás un puntaje ya asentado, el cambio queda en el historial de rectificaciones.',
       );
@@ -873,7 +1205,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
 
       expect(heading()).toBe('Corregir el intento');
       expect(
-        (fixture.nativeElement as HTMLElement).querySelector('generic-disclosure'),
+        (fixture.nativeElement as HTMLElement).querySelector('.rectify generic-disclosure'),
       ).not.toBeNull();
     });
 
@@ -915,7 +1247,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       }),
     );
 
-    expect(text()).toContain('Respuesta correcta');
+    expect(text()).toContain('Respuesta esperada / Rúbrica');
     expect(text()).toContain('Opción B');
   });
 
@@ -946,6 +1278,33 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
     http.match(() => true);
   });
 
+  describe('O-2: an answer with an appeal the professor has not resolved', () => {
+    const appeal = (correctionId: string): PendingAppeal =>
+      ({ appealId: `a-${correctionId}`, correctionId }) as PendingAppeal;
+
+    it('says so and links to the appeals of the course', async () => {
+      pendingAppeals.set([appeal('c-2'), appeal('other-attempt')]);
+      create();
+      fixture.componentRef.setInput('attemptId', 'att-1');
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+      await answerPending();
+
+      expect(text()).toContain('Una respuesta de este intento tiene una apelación sin resolver.');
+      const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+        'a[href="/courses/cohort-1/grades/appeals"]',
+      );
+      expect(link?.textContent).toContain('Ir a Apelaciones');
+    });
+
+    it('says nothing when no answer of the attempt was appealed', async () => {
+      pendingAppeals.set([appeal('other-attempt')]);
+      await open();
+
+      expect(text()).not.toContain('Apelación pendiente');
+    });
+  });
+
   describe('a professor who can only read in the course', () => {
     it('sees the delivery and its history, with nothing to type in and nothing to send', async () => {
       canWriteValue.set(false);
@@ -967,7 +1326,7 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
         ),
       ).toBe(false);
       // The history is for everyone.
-      expect(root.querySelector('generic-disclosure')).not.toBeNull();
+      expect(root.querySelector('.rectify generic-disclosure')).not.toBeNull();
     });
 
     it('does not claim read-only while the course loads', async () => {
@@ -1019,13 +1378,22 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       submittedAt: null,
     });
     const scope = { cohortId: 'cohort-1', challenges: [], students: new Map<string, string>() };
+    const pendingQuery = {
+      cohortId: 'cohort-1',
+      page: 0,
+      size: 20,
+      sort: 'submitted_at_asc' as const,
+      challengeIds: [],
+      studentIds: [],
+      matchAny: false,
+    };
     const bar = (): Element | null =>
       (fixture.nativeElement as HTMLElement).querySelector('app-pending-correction-bar nav');
 
     /** The bar re-reads the pending list; answer it from memory so no request leaves the test. */
     const stubPendingRead = (): void => {
-      vi.spyOn(TestBed.inject(PendingCorrectionsService), 'load').mockReturnValue(
-        of({ items: [pending('att-1'), pending('att-2')], failedChallenges: 0 }),
+      vi.spyOn(TestBed.inject(PendingCorrectionsService), 'page').mockReturnValue(
+        of({ items: [pending('att-1'), pending('att-2')], total: 2 }),
       );
     };
 
@@ -1039,7 +1407,12 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       stubPendingRead();
       await open();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('att-1'), pending('att-2')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('att-1'), pending('att-2')],
+        2,
+      );
       fixture.detectChanges();
 
       expect(bar()?.textContent).toContain('Pendiente 1 de 2');
@@ -1049,7 +1422,12 @@ describe('TeacherAttemptDetailPageComponent (10.2, 10.3b, 10.6)', () => {
       stubPendingRead();
       await open();
 
-      TestBed.inject(PendingCorrectionQueue).start(scope, [pending('att-8'), pending('att-9')]);
+      TestBed.inject(PendingCorrectionQueue).start(
+        scope,
+        pendingQuery,
+        [pending('att-8'), pending('att-9')],
+        2,
+      );
       fixture.detectChanges();
 
       expect(bar()).toBeNull();

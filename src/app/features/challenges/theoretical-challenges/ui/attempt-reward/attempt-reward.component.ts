@@ -5,7 +5,7 @@ import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 import {
   AttemptItemsView,
   LifeOutcome,
-  itemsPendingNoteKey,
+  itemsNoteKey,
   itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
@@ -19,7 +19,7 @@ import {
   spentBreakdownItems,
 } from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
-import { ItemRow, itemRowsOf } from '../../data-access/item-rows';
+import { ItemRow, itemRowsOf, noGainOf } from '../../data-access/item-rows';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -172,11 +172,14 @@ interface RewardView {
                   {{ 'attemptResult.reward.coinsLabel' | t }}
                 </dt>
                 @if (v.coinsStatus === 'UNKNOWN') {
-                  <dd class="hint">{{ 'attemptResult.reward.notVerifiable' | t }}</dd>
+                  <dd class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</dd>
                 } @else if (v.coinsStatus === 'PENDING') {
                   <dd class="hint">{{ 'attemptResult.reward.confirming' | t }}</dd>
                 } @else if (v.coinsStatus === 'CONFIRMED' && v.coins !== null) {
                   <dd class="res-num amount-coins">{{ signed(v.coins) }}</dd>
+                } @else if (v.coinsUnavailable) {
+                  <!-- Coins that could not be read are final: never "not confirmed yet". -->
+                  <dd class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</dd>
                 } @else if (v.coins === null) {
                   <dd class="hint">
                     {{
@@ -186,8 +189,6 @@ interface RewardView {
                       ) | t
                     }}
                   </dd>
-                } @else if (v.coinsUnavailable) {
-                  <dd class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</dd>
                 } @else if (v.coins > 0) {
                   <dd class="res-num amount-coins">{{ signed(v.coins) }}</dd>
                 } @else {
@@ -305,7 +306,7 @@ interface RewardView {
                 <p class="status">{{ 'attemptResult.reward.items.unavailable' | t }}</p>
               } @else if (itemRows().length === 0) {
                 <p class="status items-none">
-                  {{ pendingNote() ?? 'attemptResult.reward.items.none' | t }}
+                  {{ pendingNote() ?? 'attemptResult.reward.items.noneEntered' | t }}
                 </p>
               } @else {
                 <ul class="lines items">
@@ -698,7 +699,7 @@ export class AttemptRewardComponent {
    * the attempt has no final result and for a short time; then a neutral line.
    */
   protected readonly pendingNote = computed(() =>
-    itemsPendingNoteKey(this.items()?.pending === true, this.busy(), this.waitExpired()),
+    itemsNoteKey(this.items(), this.busy(), this.waitExpired()),
   );
 
   /**
@@ -839,9 +840,14 @@ export class AttemptRewardComponent {
   }
 
   /** The consumed items, each with its name to fall back on and the sentence of what it did. */
-  readonly itemRows = computed<ItemRow[]>(() =>
-    itemRowsOf(this.items()?.consumed ?? [], this.view()?.lifeOutcome === 'shielded'),
-  );
+  readonly itemRows = computed<ItemRow[]>(() => {
+    const step = this.step();
+    return itemRowsOf(
+      this.items()?.consumed ?? [],
+      this.view()?.lifeOutcome === 'shielded',
+      step ? noGainOf(step) : undefined,
+    );
+  });
 
   protected breakdownItemArt(item: EconomicItemSummary): ItemArt {
     return itemArt(item.itemType ?? undefined, item.maxCharges ?? undefined, {

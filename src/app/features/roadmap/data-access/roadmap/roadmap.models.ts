@@ -226,6 +226,9 @@ export interface Activity {
   // The Motor archived its challenge (T-32.1, HU-01 CA8): the backend turned the node off and the
   // teacher has to pick another challenge and turn it on again (T-32.2). Absent means false.
   challengeUnavailable?: boolean;
+  // False while the node's challenge is still a draft: the teacher's switch can be on, the node waits
+  // for the publication. Absent means published.
+  challengePublished?: boolean;
   // Icon chosen by the teacher (HU-43); absent means the map's default icon by node type.
   iconKey?: IconKey;
   // Visual biome key for the 3D world (T-41.2, owned by the backend, stored verbatim).
@@ -251,15 +254,33 @@ export interface Activity {
   aiLocked?: boolean;
   // Only for type 'theory': Courses material linked to the node (HU-04). Absent means none.
   contentId?: string;
-  // Start or end node the system creates per unit (HU-64), with no `type`. A boundary is read-only
-  // for every front flow: it is never created, edited, moved, deleted or connected here. Absent on
-  // every editable node.
+  // Start or end node the system creates per unit (HU-64), with no `type`. It is never created,
+  // moved, deleted or connected here; only its name and its text (`description`) are the teacher's.
+  // Absent on every editable node.
   boundary?: NodeBoundary;
 }
 
 /** Whether a node is a start/end boundary the system owns (HU-64), never an editable activity. */
 export function isBoundaryNode(node: Pick<Activity, 'boundary'>): boolean {
   return node.boundary === 'start' || node.boundary === 'end';
+}
+
+/** What the teacher may change of a start or end node (HU-64): its name and its text. */
+export interface BoundaryText {
+  readonly name: string;
+  /** Empty clears it: the screens then show their own guide text. */
+  readonly description: string;
+}
+
+/** Start and end nodes of a unit (HU-64), by boundary; a zone has none of its own. */
+export function unitBoundariesOf(
+  section: Pick<Section, 'activities'>,
+): Partial<Record<NodeBoundary, Activity>> {
+  const found: Partial<Record<NodeBoundary, Activity>> = {};
+  for (const activity of section.activities) {
+    if (activity.boundary && !found[activity.boundary]) found[activity.boundary] = activity;
+  }
+  return found;
 }
 
 /**
@@ -331,6 +352,16 @@ export interface MaterialChoices {
  */
 export type SectionSyncState =
   { status: 'idle' | 'syncing' } | { status: 'error'; message: string; retryable: boolean };
+
+/** How a caller asks for a sync of the units with Courses (`RoadmapStore.syncSections`). */
+export interface SectionSyncOptions {
+  /** No success toast, and a 404 (nothing to sync) is not an error. */
+  quiet?: boolean;
+  /** Sync even while a non-primary roadmap is open; that roadmap is re-read afterwards. */
+  includeSecondary?: boolean;
+  onOk?: () => void;
+  onError?: () => void;
+}
 
 /**
  * Unit a sync with Courses took out of the roadmap while it still had nodes (HU-37, T-37.3): its
@@ -527,6 +558,17 @@ export function countableActivityCountOf(sections: readonly Section[]): number {
   return activitiesOf(sections).filter(isCountableActivity).length;
 }
 
+/**
+ * Nodes and units, zones included, whose rule asks for a minimum XP above zero (HU-58). A rule
+ * with only XP draws no arrow, so the prerequisites count adds these to the connections.
+ */
+export function minXpRuleCountOf(sections: readonly Section[]): number {
+  const asksXp = (owner: { rule?: RuleGroup }): boolean => (owner.rule?.minXp ?? 0) > 0;
+  return (
+    withSubsections(sections).filter(asksXp).length + activitiesOf(sections).filter(asksXp).length
+  );
+}
+
 /** Zones (direct subsections) of a section in their order among siblings (HU-58). */
 export function zonesOf(section: Section): Section[] {
   return [...(section.subsections ?? [])].sort((a, b) => a.order - b.order);
@@ -687,6 +729,8 @@ export type NodeBlockReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (HT-32, T-32.1).
   | 'challenge_unavailable'
+  // The node's challenge is not published yet (the node itself is on).
+  | 'challenge_not_published'
   // Courses date restriction window is not met (T-49.12).
   | 'date_restricted'
   | 'exam_date_restricted'

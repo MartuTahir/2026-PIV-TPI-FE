@@ -120,6 +120,47 @@ describe('Spring Boot refactoring sample', () => {
       replaceSpringBootRefactoringExercise([...TEMPLATE, extra], ROOT, 'readme'),
     ).toContainEqual(extra);
   });
+
+  // A Spring Boot draft holds the suite map of its starter exercise. Keeping it named a suite the
+  // sample removes, and the Sandbox refused the draft ("unknown suite: suite_to_component.students").
+  it('derives the suite map again instead of keeping the one of the replaced exercise', () => {
+    const grading = [
+      'schemaVersion: 1',
+      'profile: java21-spring',
+      'limits:',
+      '  timeoutSec: 60',
+      '  memoryMb: 512',
+      'suites:',
+      '  - id: students',
+      '    name: "Students"',
+      '    points: 100',
+      '    select:',
+      '      classes:',
+      '        - ar.edu.utn.hidden.StudentPrefixHiddenTest',
+      'suite_to_component:',
+      '  students: api',
+      '',
+    ].join('\n');
+    const evaluation = JSON.stringify({
+      composition_version: 2,
+      selected_components: ['api'],
+      components: [{ component_id: 'api', source_root: ROOT, hidden_tests: [] }],
+    });
+    const draft = TEMPLATE.map(file => {
+      if (file.path === 'tests/grading.yml') return { path: file.path, content: grading };
+      if (file.path === 'tests/composition-evaluation.json') {
+        return { path: file.path, content: evaluation };
+      }
+      return file;
+    });
+
+    const next = replaceSpringBootRefactoringExercise(draft, ROOT, 'readme');
+    const result = next.find(file => file.path === 'tests/grading.yml')!.content;
+
+    expect(result).toContain('profile: java21-spring');
+    expect(result).not.toContain('students');
+    expect(result.replace(/\s+/g, ' ')).toContain('suite_to_component: prices: api rules: api');
+  });
 });
 
 // The tree the Spring Boot with JPA and H2 template provisions: the same module plus the persistence files.
@@ -170,5 +211,36 @@ describe('Spring Boot refactoring sample over the JPA and H2 template', () => {
     expect(paths(replaceSpringBootRefactoringExercise(replaced, ROOT, 'readme')).sort()).toEqual(
       paths(replaced).sort(),
     );
+  });
+});
+
+describe('Spring Boot refactoring sample grading.yml', () => {
+  const gradingOf = (files: readonly WorkspaceFileDto[]): string =>
+    files.find(file => file.path === 'tests/grading.yml')?.content ?? '';
+
+  it('keeps the limits of the draft grading', () => {
+    const draft = TEMPLATE.map(file =>
+      file.path === 'tests/grading.yml'
+        ? {
+            ...file,
+            content:
+              'schemaVersion: 1\nprofile: java21-spring\nlimits:\n  timeoutSec: 20\n  memoryMb: 256\nsuites: []\n',
+          }
+        : file,
+    );
+
+    const grading = gradingOf(replaceSpringBootRefactoringExercise(draft, ROOT, 'r'));
+
+    expect(grading).toContain('timeoutSec: 20');
+    expect(grading).toContain('ar.edu.utn.hidden.TicketPriceTableTest');
+  });
+
+  it('uses 60 s and 512 MB when the draft has no grading file', () => {
+    const draft = TEMPLATE.filter(file => file.path !== 'tests/grading.yml');
+
+    const grading = gradingOf(replaceSpringBootRefactoringExercise(draft, ROOT, 'r'));
+
+    expect(grading).toContain('timeoutSec: 60');
+    expect(grading).toContain('memoryMb: 512');
   });
 });

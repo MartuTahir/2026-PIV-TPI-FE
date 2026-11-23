@@ -102,6 +102,105 @@ describe('createChallengeDraftForm with the real selection store', () => {
     http.verify();
   });
 
+  describe('the IDE tutorial mark', () => {
+    const request = (): ReturnType<typeof form.createRequest> => form.createRequest(false);
+
+    it('is off by default and a normal request carries no mark', () => {
+      expect(form.ideTutorial()).toBe(false);
+      expect(Object.keys(request())).not.toContain('ideTutorial');
+    });
+
+    it('goes into the Motor request for a practical workspace challenge', () => {
+      form.ideTutorialChosen.set(true);
+      expect(form.offersIdeTutorial()).toBe(true);
+      expect(request().ideTutorial).toBe(true);
+    });
+
+    it('is dropped, not just hidden, when the type becomes theoretical', () => {
+      form.ideTutorialChosen.set(true);
+      form.type.set('THEORETICAL');
+
+      expect(form.offersIdeTutorial()).toBe(false);
+      expect(form.ideTutorial()).toBe(false);
+      expect(Object.keys(request())).not.toContain('ideTutorial');
+      // and it comes back with the choice if the author goes back to practical
+      form.type.set('PRACTICAL');
+      expect(request().ideTutorial).toBe(true);
+    });
+
+    it('is dropped for an inline modality, which opens no IDE', () => {
+      form.ideTutorialChosen.set(true);
+      for (const inline of ['BUG_HUNTING', 'CODE_COMPLETION', 'SQL_QUERY']) {
+        form.practicalType.set(inline);
+        expect(form.offersIdeTutorial()).toBe(false);
+        expect(Object.keys(request())).not.toContain('ideTutorial');
+      }
+    });
+  });
+
+  describe('what the IDE tutorial switches off', () => {
+    const request = (): ReturnType<typeof form.createRequest> => form.createRequest(true);
+
+    it('sends no AI even when the page allows it, and neutral rules', () => {
+      form.settings.update(s => ({
+        ...s,
+        itemsAllowed: true,
+        allowedItemEffects: ['X'],
+        timeLimitMinutes: 30,
+        cooldownMinutes: 5,
+      }));
+      form.retries.set('3');
+      form.approvalThreshold.set('80');
+      form.chooseIdeTutorial(true);
+
+      const sent = request();
+      expect(sent.ideTutorial).toBe(true);
+      expect(sent.settings?.llmAllowed).toBe(false);
+      expect(sent.settings?.tutorMode).toBeNull();
+      expect(sent.settings?.aiAdjustmentEnabled).toBe(false);
+      expect(sent.settings?.itemsAllowed).toBe(false);
+      expect(sent.settings?.allowedItemEffects).toEqual([]);
+      expect(sent.settings?.timeLimitMinutes).toBeNull();
+      expect(sent.settings?.onTimeLimit).toBeNull();
+      expect(sent.settings?.cooldownMinutes).toBe(0);
+      expect(sent.retries).toBe(0);
+      expect(sent.approvalThreshold).toBe(0);
+      expect(form.aiEvaluator()).toBe(false);
+    });
+
+    it('still sends no AI if the author turns it on again after choosing the tutorial', () => {
+      form.chooseIdeTutorial(true);
+      form.settings.update(s => ({ ...s, llmAllowed: true, tutorMode: 'SOCRATIC_TUTOR' }));
+      expect(request().settings?.llmAllowed).toBe(false);
+      expect(request().settings?.tutorMode).toBeNull();
+    });
+
+    it('leaves a normal challenge exactly as the author set it', () => {
+      form.retries.set('3');
+      form.approvalThreshold.set('80');
+      const sent = request();
+      expect(sent.settings?.llmAllowed).toBe(true);
+      expect(sent.retries).toBe(3);
+      expect(sent.approvalThreshold).toBe(80);
+    });
+
+    it('changes nothing when the tutorial is not offered (inline modality)', () => {
+      form.practicalType.set('SQL_QUERY');
+      form.retries.set('3');
+      form.chooseIdeTutorial(true);
+      expect(form.ideTutorial()).toBe(false);
+      expect(form.retries()).toBe('3');
+      expect(request().settings?.llmAllowed).toBe(true);
+    });
+
+    it('keeps the rules valid, so «Reglas» never blocks a tutorial', () => {
+      form.chooseIdeTutorial(true);
+      expect(form.rulesValid()).toBe(true);
+      expect(form.approvalThresholdError()).toBe('');
+      expect(form.retriesError()).toBe('');
+    });
+  });
+
   it('never changes a chosen modality when technologies are ticked in any order', () => {
     for (const sequence of [
       ['csharp'],
@@ -428,8 +527,9 @@ describe('createChallengeDraftForm with the real selection store', () => {
     });
 
     it('offers only the technologies the chosen modality takes, as the catalogue publishes it', () => {
+      // SQL alone is a choice the author can make from any modality while nothing is ticked.
       choose('REFACTORING');
-      expect(offeredIds()).toEqual(['java']);
+      expect(offeredIds()).toEqual(['java', 'sql-query']);
 
       choose('SQL_QUERY');
       expect(offeredIds()).toEqual(['sql-query']);
@@ -438,14 +538,16 @@ describe('createChallengeDraftForm with the real selection store', () => {
       expect(offeredIds()).toEqual(['java', 'csharp', 'typescript', 'sql-query']);
 
       choose(ALGORITHMS);
-      expect(offeredIds()).toEqual(['java', 'csharp', 'typescript']);
+      expect(offeredIds()).toEqual(['java', 'csharp', 'typescript', 'sql-query']);
     });
 
     it('treats SQL as the technology of the query and of the inline modalities, not of the rest', () => {
-      for (const type of [ALGORITHMS, 'BUG_FIXING', 'REFACTORING']) {
-        choose(type);
-        expect(offeredIds()).not.toContain('sql-query');
-      }
+      // A project modality offers SQL only alone (or as the H2 of Java): once another language is
+      // ticked, it goes away.
+      choose(ALGORITHMS);
+      tick('csharp');
+      expect(offeredIds()).not.toContain('sql-query');
+      untick('csharp');
       for (const type of ['SQL_QUERY', 'BUG_HUNTING', 'CODE_COMPLETION']) {
         choose(type);
         expect(offeredIds()).toContain('sql-query');
@@ -480,10 +582,10 @@ describe('createChallengeDraftForm with the real selection store', () => {
         fakeLanguageCatalog().options.set(withAngular());
 
         choose(ALGORITHMS);
-        expect(offeredIds()).toEqual(['java', 'angular']);
+        expect(offeredIds()).toEqual(['java', 'angular', 'sql-query']);
 
         choose('BUG_FIXING');
-        expect(offeredIds()).toEqual(['java']);
+        expect(offeredIds()).toEqual(['java', 'sql-query']);
 
         choose('SQL_QUERY');
         expect(offeredIds()).toEqual(['sql-query']);
@@ -521,9 +623,11 @@ describe('createChallengeDraftForm with the real selection store', () => {
 
     it('brings the H2 database in only next to Java, where the SQL entry stands for it', () => {
       choose(ALGORITHMS);
+      tick('csharp');
       expect(offeredIds()).not.toContain('sql-query');
       expect(offeredIds()).not.toContain('h2');
 
+      untick('csharp');
       tick('java');
 
       expect(offeredIds()).toContain('sql-query');
@@ -678,5 +782,101 @@ describe('createChallengeDraftForm tutor type', () => {
 
     form.loadSettings(undefined);
     expect(form.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
+  });
+});
+
+describe('createChallengeDraftForm title validation', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideFakeLanguageCatalog([], { options: CATALOG }),
+        TechnologySelectionStore,
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: I18nPort,
+          useValue: { lang: signal('es'), t: (key: string): string => key },
+        },
+      ],
+    });
+  });
+
+  const build = (): ReturnType<typeof createChallengeDraftForm> =>
+    TestBed.runInInjectionContext(() => createChallengeDraftForm());
+
+  it('rejects HTML tags in titleError and definitionValid', () => {
+    for (const invalidTitle of [
+      '<img src=x onerror=alert(1)><b>Saga</b>',
+      '<b>Saga</b>',
+      '  <script>alert(1)</script>  ',
+      'Texto con <br> salto',
+      '<div>Hola</div>',
+      '<custom-tag attr=1>',
+      'Hola </foo>',
+      'Salto <br/> de línea',
+      '<svg onload=alert(1)>',
+      'Hola<img src=x onerror=alert(1)>',
+      '<script async>',
+      '<input disabled>',
+    ]) {
+      const form = build();
+      form.title.set(invalidTitle);
+
+      expect(form.definitionValid()).toBe(false);
+      expect(form.titleError()).toBe('');
+
+      form.hasSubmitted.set(true);
+      expect(form.titleError()).toBe('challengeForm.validation.titleNoHtml');
+    }
+  });
+
+  it('allows valid mathematical comparisons using < in the title', () => {
+    for (const validTitle of [
+      'Complejidad O(n) < O(n²)',
+      'x < 10',
+      'x < 10 y y > 5',
+      'A < B',
+      'Si a <b y c> d',
+    ]) {
+      const form = build();
+      form.title.set(validTitle);
+      form.hasSubmitted.set(true);
+
+      expect(form.definitionValid()).toBe(true);
+      expect(form.titleError()).toBe('');
+    }
+  });
+
+  it('allows generic type syntax in the title', () => {
+    for (const validTitle of [
+      'List<T>',
+      'Optional<String>',
+      'Pila<T> genérica',
+      'Map<K, V>',
+      'Set<S>',
+      'List<A>',
+      'Array<number>',
+      'Optional<Option>',
+      'Ordenar con <T extends Comparable<T>>',
+    ]) {
+      const form = build();
+      form.title.set(validTitle);
+      form.hasSubmitted.set(true);
+
+      expect(form.definitionValid()).toBe(true);
+      expect(form.titleError()).toBe('');
+    }
+  });
+
+  it('checks required and max length before HTML tag validation', () => {
+    const form = build();
+    form.hasSubmitted.set(true);
+
+    form.title.set('   ');
+    expect(form.titleError()).toBe('challengeCreate.ui.validation.titleRequired');
+
+    form.title.set(`<b>${'a'.repeat(100)}</b>`);
+    expect(form.titleError()).toBe('challengeForm.validation.titleTooLong');
   });
 });

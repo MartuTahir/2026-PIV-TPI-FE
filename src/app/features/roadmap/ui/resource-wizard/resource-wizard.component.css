@@ -7,6 +7,12 @@
   min-width: 0;
   background: var(--color-canvas);
   color: var(--color-ink);
+
+  /* One colour per kind of resource, from the theme's accents. */
+  --resource-file: var(--accent-primary);
+  --resource-link: var(--accent-gold);
+  --resource-video: var(--accent-danger);
+  --resource-text: var(--accent-success);
 }
 
 .content {
@@ -66,6 +72,161 @@
   height: 1px;
   margin: var(--space-2) 0;
   background: var(--color-line);
+}
+
+.resource-settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-2);
+}
+
+.bulk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+/* Source of the copy, the apply button and its result, stacked under the list. */
+.bulk-apply {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.bulk-apply .hint,
+.bulk-applied {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}
+
+.resource-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  transition:
+    background-color 180ms ease,
+    transform 180ms ease;
+}
+
+.resource-settings-row.active {
+  background: color-mix(in srgb, var(--accent-primary) 9%, transparent);
+  transform: translateX(2px);
+}
+
+/* The name takes what is left and wraps (even a long word without spaces); the options on the
+   right never shrink nor wrap, so every row keeps them the same width and in the same place. */
+.resource-settings-row generic-checkbox {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inline-options {
+  display: flex;
+  flex: none;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+/* On a phone the three options do not fit beside the name: they go under it, still in one line. */
+@media (width <= 600px) {
+  .resource-settings-row {
+    flex-wrap: wrap;
+  }
+}
+
+/* While the batch is being added the wizard is inert: nothing can be clicked or focused. */
+.content[inert] {
+  opacity: 0.6;
+  transition: opacity 180ms ease;
+}
+
+.inline-options generic-button.selected {
+  background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+  color: var(--accent-primary);
+}
+
+.datebox,
+.picker {
+  animation: resource-panel-in 180ms ease-out;
+}
+
+/* One colour per kind of resource (the tokens live on :host): --kind-color is set once per
+   [data-kind] / [data-value], and the list rows, the editor head and the type cards derive from it. */
+[data-kind='file'],
+[data-value='file'] {
+  --kind-color: var(--resource-file);
+}
+
+[data-kind='link'],
+[data-value='link'] {
+  --kind-color: var(--resource-link);
+}
+
+[data-kind='video'],
+[data-value='video'] {
+  --kind-color: var(--resource-video);
+}
+
+[data-kind='text'],
+[data-value='text'] {
+  --kind-color: var(--resource-text);
+}
+
+.item[data-kind] .item-kind,
+.editor-head [data-kind] {
+  color: var(--kind-color);
+}
+
+.item[data-kind] .item-kind,
+.editor-head .head-icon[data-kind] {
+  background: color-mix(in srgb, var(--kind-color) 18%, var(--color-surface));
+}
+
+.item.selected[data-kind] {
+  background: color-mix(in srgb, var(--kind-color) 10%, transparent);
+  box-shadow: inset 3px 0 0 var(--kind-color);
+}
+
+.kind-card[data-value][aria-checked='true'] {
+  border-color: var(--kind-color);
+  background: color-mix(in srgb, var(--kind-color) 14%, transparent);
+  box-shadow: inset 0 0 0 1px var(--kind-color);
+}
+
+@keyframes resource-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .resource-settings-row,
+  .datebox,
+  .picker {
+    transition: none;
+    animation: none;
+  }
 }
 
 .err {
@@ -186,7 +347,9 @@
 .kind-card {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--space-2);
+  width: 100%;
   min-width: 0;
   min-height: 40px;
   padding: var(--space-2) var(--space-3);
@@ -210,11 +373,11 @@
   display: grid;
   flex: none;
   place-items: center;
-  color: var(--text-muted);
+  color: var(--kind-color, var(--text-muted));
 }
 
 .kind-card[aria-checked='true'] .kind-icon {
-  color: var(--accent-primary);
+  color: var(--kind-color, var(--accent-primary));
 }
 
 .kind-title {

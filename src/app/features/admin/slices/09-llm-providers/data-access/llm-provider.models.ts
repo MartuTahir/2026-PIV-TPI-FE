@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 
+import { ModelLimitsFields } from './capability-limits.models';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { KeyFunds } from '../../17-ai-consumption/data-access/ai-consumption.models';
 
@@ -41,8 +42,8 @@ export interface ProviderProtocol {
 /** Model type: the Embeddings function only accepts `embedding` models, the rest only `chat`. */
 export type ModelKind = 'chat' | 'embedding' | 'moderation';
 
-/** A model registered for a provider (up to 3 per provider). */
-export interface ProviderModel {
+/** A model registered for a provider. */
+export interface ProviderModel extends ModelLimitsFields {
   readonly id: string;
   readonly modelId: string;
   readonly kind: ModelKind;
@@ -175,6 +176,15 @@ export function toProviderProblem(failure: unknown): ProviderProblem {
   };
 }
 
+/**
+ * @param status HTTP status of a failed connection test
+ * @returns whether the provider refused the key (400/422); 401, 403, 404 and 429 are about the
+ *   session, the permission or the rate, and 5xx or a network error may be transient
+ */
+export function isKeyRefusal(status: number): boolean {
+  return status === 400 || status === 422;
+}
+
 /** @returns whether a protocol needs a key (ONNX local, for instance, does not) */
 export function needsKey(protocol: ProviderProtocol): boolean {
   return protocol.credentialFields.some(field => field.secret);
@@ -188,12 +198,13 @@ export function hasBaseUrl(protocol: ProviderProtocol): boolean {
 /**
  * @param fn function code as llm-service sends it ("TUTOR", "EVALUATOR")
  * @param i18n translation port
- * @returns its translated name ("Tutor"), or the code when there is no translation
+ * @returns its translated name ("Tutor"), or a generic name when there is no translation: the code
+ *   is an identifier and is never shown
  */
 export function functionName(fn: string, i18n: Pick<Translator, 't'>): string {
   const key = `admin.llm.functions.${fn}.name`;
   const name = i18n.t(key);
-  return name === key ? fn : name;
+  return name === key ? i18n.t('admin.llm.functions.unknownName') : name;
 }
 
 /**

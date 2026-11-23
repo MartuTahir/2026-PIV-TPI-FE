@@ -1,3 +1,5 @@
+import type { ContentIndexing } from '../../../courses/data-access/course-content-indexing';
+
 /**
  * A resource of a Courses section as the roadmap nodes list shows it. Every resource is a reading
  * node of the unit: resources are linked to their node by `contentId`; the URL remains available
@@ -19,7 +21,7 @@ export interface SectionResource {
   /** Address of a link or video; null for a file, which is opened through Courses. */
   readonly url: string | null;
   /** Source format a teacher can edit in the node drawer. */
-  readonly richContentFormat?: 'html' | 'markdown';
+  readonly richContentFormat?: 'html' | 'markdown' | 'interactive';
   /** This Courses content is a GitHub repository, edited through its published file selection. */
   readonly repository?: boolean;
   /**
@@ -32,4 +34,10 @@ export interface SectionResource {
    * GitHub». Courses writes it already translated.
    */
   readonly kindLabel?: string;
+  /**
+   * Indexing state for the AI tutor, present only while the material is being prepared or could
+   * not be: absent when it does not apply or is already indexed. `reason` is the code the
+   * backend reported and is only meaningful with `failed`.
+   */
+  readonly indexing?: ContentIndexing;
 }

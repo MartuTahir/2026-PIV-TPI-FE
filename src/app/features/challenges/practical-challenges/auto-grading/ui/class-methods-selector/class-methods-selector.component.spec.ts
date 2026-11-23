@@ -82,13 +82,34 @@ describe('ClassMethodsSelectorComponent', () => {
       expect(triggers[0].getAttribute('aria-label')).toBe('Ayuda: Clase de test y métodos');
       expect(triggers[0].closest('label, legend, h1, h2, h3, h4, h5, h6')).toBeNull();
       expect(triggers[0].closest('app-help-hint')?.classList).toContain('field-help-slot');
-      const label = triggers[0]
+      const labelElement = triggers[0]
         .closest('.field-with-help')
-        ?.querySelector('label, .class-combobox-label')
-        ?.textContent?.trim();
-      expect(label).toBe('Clase de test (obligatorio)');
+        ?.querySelector('label, .class-combobox-label');
+      expect(labelElement?.textContent?.trim()).toBe('Clase de test');
+      // The required mark is the kit's red asterisk, not the "(obligatorio)" suffix.
+      expect(labelElement?.classList).toContain('tpi-req');
     });
   }
+
+  it('does not repeat the chosen class under the field: the combobox already shows it', () => {
+    render({ className: BASIC });
+
+    expect(host.querySelector('.field-message-line')?.textContent?.trim()).toBe('');
+  });
+
+  it('says nothing under the class field while no class is chosen', () => {
+    fixture.componentRef.setInput('allTouched', false);
+    render({});
+
+    expect(host.querySelector('.field-message-line')?.textContent?.trim()).toBe('');
+  });
+
+  it('keeps the error under the class field instead of the full class name', () => {
+    render({ className: 'ar.edu.utn.Gone' });
+
+    const helper = host.querySelector('.field-message-line')?.textContent?.trim();
+    expect(helper).toBe('La clase ya no está en los tests del desafío. Elegí otra.');
+  });
 
   it('emits the chosen class and then shows its methods with the counter', () => {
     render({});
@@ -110,6 +131,14 @@ describe('ClassMethodsSelectorComponent', () => {
     first.dispatchEvent(new Event('change'));
 
     expect(methodChanges).toEqual([['testCaminoDirectoDosNodos', 'testPesoCero']]);
+  });
+
+  it('names the methods group once, through its fieldset legend, with no second group inside', () => {
+    render({ className: BASIC, methods: ['testPesoCero'] });
+
+    const fieldset = host.querySelector('fieldset');
+    expect(fieldset?.querySelector('legend')).not.toBeNull();
+    expect(fieldset?.querySelector('[role="group"]')).toBeNull();
   });
 
   it('keeps every method when two checkboxes change before the next render', () => {
@@ -300,6 +329,55 @@ describe('ClassMethodsSelectorComponent', () => {
     expect(latestMethods).toEqual([]);
   });
 
+  it('also clears the methods the class no longer has when Ninguno is clicked', () => {
+    render({ className: BASIC, methods: ['testPesoCero', 'testBorrado'] });
+    expect(host.textContent).toContain('testBorrado (ya no está en la clase)');
+
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="select-none-methods"] button, [data-testid="select-none-methods"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+
+    expect(methodChanges[methodChanges.length - 1]).toEqual([]);
+    expect(host.textContent).not.toContain('testBorrado');
+  });
+
+  it('keeps the chosen methods hidden by the search when Ninguno is clicked', () => {
+    const many = [
+      'testGrafoVacio',
+      'testGrafoLineaSimple',
+      'testNodoAislado',
+      'testPesoCero',
+      'testPesosIguales',
+      'testCaminoDirecto',
+      'testCicloSimple',
+      'testCicloDoble',
+      'testComponentes',
+    ];
+    render({ className: BASIC, methods: ['testGrafoVacio', 'testNodoAislado', 'testBorrado'] });
+    fixture.componentRef.setInput('classes', [{ name: BASIC, methods: many }]);
+    fixture.detectChanges();
+
+    const searchInput = host.querySelector<HTMLInputElement>('[data-testid="method-search"] input');
+    if (!searchInput) {
+      throw new Error('search input not found');
+    }
+    searchInput.value = 'Grafo';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="select-none-methods"] button, [data-testid="select-none-methods"]',
+      )
+      ?.click();
+    fixture.detectChanges();
+
+    expect(methodChanges[methodChanges.length - 1]).toEqual(['testNodoAislado', 'testBorrado']);
+  });
+
   it('renders only class in class-only mode and only methods in methods-only mode', () => {
     render({ mode: 'class-only', className: BASIC });
     expect(host.querySelector('generic-combobox')).not.toBeNull();
@@ -365,13 +443,14 @@ describe('ClassMethodsSelectorComponent with composition components', () => {
     expect(options[2]).toContain('web');
   });
 
-  it('shows the component of the chosen class and the Vitest rule when one is typed', () => {
+  it('keeps the line under the chosen class empty and accepts a typed Vitest test', () => {
     fixture.componentRef.setInput('selectorKind', 'vitest');
     fixture.componentRef.setInput('className', 'src/sum.spec.ts');
     fixture.componentRef.setInput('methods', ['sums two numbers']);
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('Componente: web');
+    // The combobox already shows the class and its component: the line repeats nothing.
+    expect(host.querySelector('.field-message-line')?.textContent?.trim()).toBe('');
     expect(host.textContent).toContain('sums two numbers');
     expect(host.textContent).not.toContain('no es un nombre de método válido');
   });

@@ -163,12 +163,20 @@
             </ul>
           }
 
-          @if (totalElements() > pageSizeOptions()[0]) {
+          @if (totalElements() > 0) {
             <generic-pagination
+              appAnnouncePagination
+              [noun]="'marketplace.chests.student.noun' | t"
               [page]="page()"
               [pageSize]="pageSize()"
               [pageSizeOptions]="pageSizeOptions()"
               allowCustomPageSize
+              [showingLabel]="'common.pagination.showing' | t"
+              [ofLabel]="'common.pagination.of' | t"
+              [navLabel]="'common.pagination.nav' | t"
+              [previousLabel]="'common.pagination.previous' | t"
+              [nextLabel]="'common.pagination.next' | t"
+              [pageLabel]="'common.pagination.page' | t"
               [pageSizeLabel]="'common.pagination.pageSize' | t"
               [total]="totalElements()"
               (pageChange)="onPageChange($event)"
@@ -204,4 +212,25 @@
     (confirmed)="confirmDiscard()"
     (cancelled)="dismissDialog()"
   />
+
+  <generic-confirm-modal
+    destructive
+    [(open)]="deactivateModalOpen"
+    [title]="'marketplace.chests.manage.list.modals.deactivateTitle' | t"
+    [message]="
+      'marketplace.chests.manage.list.modals.deactivateBody'
+        | t: { name: pendingChest()?.name ?? '' }
+    "
+    [confirmLabel]="'marketplace.chests.manage.list.modals.deactivateConfirm' | t"
+    [cancelLabel]="'marketplace.chests.manage.list.modals.keepPublished' | t"
+    (confirmed)="confirmDeactivate()"
+    (cancelled)="dismissDialog()"
+  />
 }
+
+<app-manage-editor-drawer
+  [courseId]="courseId()"
+  [closeLink]="chestsCloseLink()"
+  [showKindChips]="false"
+  (closed)="onDrawerClosed()"
+/>

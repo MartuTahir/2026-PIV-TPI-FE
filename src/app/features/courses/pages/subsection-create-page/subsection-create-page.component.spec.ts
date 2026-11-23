@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ToastService } from '@2026-p4-fe/ui';
@@ -95,6 +95,19 @@ describe('SubsectionCreatePageComponent', () => {
     navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   });
 
+  it('shows the steps and the form skeletons while the roadmap loads', () => {
+    store.roadmapStatus.set('loading');
+    try {
+      mount();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('app-form-steps-skeleton')).not.toBeNull();
+      expect(host.querySelector('app-form-skeleton')).not.toBeNull();
+    } finally {
+      store.roadmapStatus.set('ready');
+    }
+  });
+
   it('opens the course on its own store and names the section it goes into', () => {
     mount();
 
@@ -125,6 +138,34 @@ describe('SubsectionCreatePageComponent', () => {
       parentSectionId: PARENT_ID,
     });
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('creates a top-level section, with no parent, when the route says so', () => {
+    mount({ kind: 'section', sectionId: '' });
+
+    fixture.componentInstance.create({ title: 'Unidad 2', description: '', isVisible: false });
+
+    expect(createSection).toHaveBeenCalledWith(COHORT_ID, {
+      title: 'Unidad 2',
+      description: '',
+      isVisible: false,
+    });
+    expect(fixture.componentInstance.parentMissing()).toBe(false);
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('creates a top-level section of a secondary roadmap through the roadmap store', () => {
+    mount({ kind: 'section', sectionId: '', roadmapId: 'rm-2' });
+
+    fixture.componentInstance.create({ title: 'Unidad propia', description: '', isVisible: true });
+
+    expect(createSection).not.toHaveBeenCalled();
+    expect(addSection).toHaveBeenCalledWith(
+      { name: 'Unidad propia', description: '', xpThreshold: 0 },
+      '__end',
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 
   it('attaches the prerequisites once the roadmap knows the new subsection', () => {
@@ -289,6 +330,109 @@ describe('SubsectionCreatePageComponent', () => {
     store.sections.set([]);
   });
 
+  it('saves a minimum-XP-only rule when creating a top-level section', () => {
+    mount({ kind: 'section', sectionId: '' });
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Unidad XP',
+      description: '',
+      isVisible: true,
+      minXp: 300,
+    });
+
+    expect(syncSections).toHaveBeenCalledTimes(1);
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-new',
+      {
+        mode: 'AND',
+        prerequisiteIds: [],
+        rule: { op: 'AND', operands: [], minXp: 300 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('saves minimum XP together with prerequisite elements for a subsection', () => {
+    mount();
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Subsección XP',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+      minXp: 150,
+    });
+
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-new',
+      {
+        mode: 'AND',
+        prerequisiteIds: ['unit-1'],
+        rule: { op: 'AND', operands: [{ elementId: 'unit-1' }], minXp: 150 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('saves minimum XP on a roadmap-only section without calling Courses', () => {
+    mount({ kind: 'section', sectionId: '', roadmapId: 'rm-2' });
+    addSection.mockImplementation(
+      (_dto: unknown, _position: string, onOk: (section: { id: string }) => void): void =>
+        onOk({ id: 'unit-own' }),
+    );
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Unidad propia XP',
+      description: '',
+      isVisible: true,
+      minXp: 200,
+    });
+
+    expect(createSection).not.toHaveBeenCalled();
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-own',
+      {
+        mode: 'AND',
+        prerequisiteIds: [],
+        rule: { op: 'AND', operands: [], minXp: 200 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('skips saving a rule when neither prerequisites nor minimum XP are provided', () => {
+    mount({ kind: 'section', sectionId: '' });
+
+    fixture.componentInstance.create({
+      title: 'Unidad sin regla',
+      description: '',
+      isVisible: false,
+    });
+
+    expect(syncSections).not.toHaveBeenCalled();
+    expect(saveUnitRules).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
   it('leaves right away when nothing was typed', () => {
     mount();
 
@@ -296,5 +440,66 @@ describe('SubsectionCreatePageComponent', () => {
 
     expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
     expect(fixture.componentInstance.canLeave('/courses')).toBe(true);
+  });
+
+  it('ignores a second click while the section is being created', () => {
+    mount();
+    createSection.mockReturnValue(new Subject());
+
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+
+    expect(createSection).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the button disabled while the roadmap saves the rule of the new section', () => {
+    mount();
+    const pending = new Subject<{ id: string; title: string }>();
+    createSection.mockReturnValue(pending);
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    // The rule is still being saved: the creation has not finished yet.
+    saveUnitRules.mockImplementation(() => undefined);
+
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+    });
+    pending.next({ id: 'new-1', title: 'Listas' });
+    pending.complete();
+
+    expect(fixture.componentInstance.creating()).toBe(true);
+    expect(navigateByUrl).not.toHaveBeenCalled();
+
+    // The teacher clicks again while the rule is being saved: no second section.
+    fixture.componentInstance.create({
+      title: 'Listas',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+    });
+
+    expect(createSection).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not create the section twice when the course cannot be opened again', async () => {
+    mount();
+    navigateByUrl.mockResolvedValue(false);
+
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(fixture.componentInstance.creating()).toBe(false);
+
+    fixture.componentInstance.create({ title: 'Listas', description: '', isVisible: false });
+
+    expect(createSection).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining('no se pudo volver al curso'),
+      expect.objectContaining({ tone: 'warning' }),
+    );
   });
 });

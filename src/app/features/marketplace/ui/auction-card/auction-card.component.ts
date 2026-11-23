@@ -9,6 +9,8 @@ import { statusView } from '../../../../core/ui/status/status-tone';
 import {
   AuctionAction,
   AuctionCardView,
+  auctionActionsFor,
+  auctionEditLink,
   auctionIsOver,
 } from '../../data-access/auction-manage-view';
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
@@ -55,19 +57,26 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
               <!-- The preview sits under its own "Vista previa" heading. -->
               <h3 class="lot-name is-preview">{{ auction().name }}</h3>
             } @else {
-              <a class="lot-link" [routerLink]="detailLink()">
+              <a class="lot-link" [routerLink]="openLink()">
                 <h2 class="lot-name">{{ auction().name }}</h2>
               </a>
             }
             @if (auction().description; as desc) {
               <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
             }
-            <p class="lot-meta" [attr.title]="lotMetaTitle()">
-              {{ auction().typeLabel }}
-              @if (auction().lotSummary) {
-                · {{ auction().lotSummary }}
-              }
-            </p>
+            @if (auction().typeLabel || auction().lotSummary) {
+              <p class="lot-meta" [attr.title]="lotMetaTitle()">
+                {{ auction().typeLabel }}
+                @if (auction().typeLabel && auction().lotSummary) {
+                  ·
+                }
+                {{ auction().lotSummary }}
+              </p>
+            } @else if (preview()) {
+              <p class="lot-meta">
+                {{ 'marketplace.professor.auctions.form.previewEmptyMeta' | t }}
+              </p>
+            }
           </div>
           @if (!preview()) {
             <!-- The "more" menu in the top right corner, as on every card of the market. -->
@@ -84,7 +93,7 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
           }
         </div>
 
-        <div class="badges">
+        <div class="badges" [attr.data-flash]="flashOn('status')">
           <generic-badge size="sm" [tone]="status().tone" [appearance]="status().appearance">
             {{ auction().statusLabel }}
           </generic-badge>
@@ -105,7 +114,7 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
 
         <!-- Best bid and rules side by side: the two figures the professor compares at a glance. -->
         <dl class="figures">
-          <div class="figure">
+          <div class="figure" [attr.data-flash]="flashOn('bid')">
             <dt>{{ auction().bidLabel }}</dt>
             @if (auction().bidAmount !== null) {
               <dd class="bid-value">
@@ -196,12 +205,23 @@ export class AuctionCardComponent {
   /** Route of the auction detail. */
   readonly detailLink = input<readonly unknown[] | string>([]);
   readonly readOnly = input(false);
+  /** The card opens the editor in the side panel while the auction is an editable draft, its detail otherwise. */
+  protected readonly openLink = computed(() =>
+    auctionActionsFor(this.auction(), this.readOnly()).menu.includes('edit')
+      ? auctionEditLink(this.detailLink())
+      : this.detailLink(),
+  );
   /** An action on this auction is running: its buttons wait. */
   readonly busy = input(false);
   /** Form preview: no links and no actions. */
   readonly preview = input(false);
   /** Preview only: the time left the auction would open with ("Faltan 3 días"). */
   readonly previewLeft = input('');
+  /**
+   * Values of the list that just changed in a background read, as `<auctionId>:bid` or
+   * `<auctionId>:status`: this card tints its own.
+   */
+  readonly flash = input<ReadonlySet<string>>(new Set());
 
   readonly action = output<AuctionAction>();
 
@@ -221,6 +241,11 @@ export class AuctionCardComponent {
     const { typeLabel, lotSummary } = this.auction();
     return lotSummary ? `${typeLabel} · ${lotSummary}` : typeLabel;
   });
+
+  /** `data-flash` of the element that shows `field` of this auction: on while its flash lasts. */
+  protected flashOn(field: 'bid' | 'status'): 'true' | null {
+    return this.flash().has(`${this.auction().id}:${field}`) ? 'true' : null;
+  }
 
   protected coins(amount: number): string {
     return this.regionalFormat.number(amount);

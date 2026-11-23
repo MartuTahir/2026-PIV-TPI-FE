@@ -316,6 +316,9 @@ export class ChallengeIntroPageComponent {
   );
   /** The student is outside the audience: from the eligibility read, or from a start the Motor refused. */
   readonly notEnabled = computed(() => {
+    // A failed read (a missing route, a timeout) does not restrict the start: only a successful
+    // answer saying the student is outside the audience blocks it. Reading `value()` on an errored
+    // resource throws and would abort the entry confirmation before the modal opens.
     if (this.eligibility.hasValue() && this.eligibility.value()?.eligible === false) return true;
     const refused = this.attempts.notAvailableFor();
     return refused !== null && refused.challengeId === this.challengeId();
@@ -459,10 +462,13 @@ export class ChallengeIntroPageComponent {
   /** Whether the last delivery still waits for a correction, so a new attempt cannot open. */
   readonly awaitingCorrection = computed(() => awaitingCorrectionOf(this.ownChallenge()));
 
-  /** Free attempts: the node override, or the challenge's own value when it sets none. */
+  /** Free attempts: the gate budget, the node override, or the challenge's own value when none is set. */
   readonly effectiveRetries = computed<number | null>(() => {
+    const gateRetries = countOrNull(
+      this.gate.hasValue() ? this.gate.value()?.allowedRetries : null,
+    );
     const override = countOrNull(this.nodeAllowedRetries());
-    return override ?? this.data()?.retries ?? null;
+    return gateRetries ?? override ?? this.data()?.retries ?? null;
   });
 
   /**
@@ -773,6 +779,8 @@ export class ChallengeIntroPageComponent {
       introStatement: this.data()?.description?.trim() ?? undefined,
       sectionId,
       livesPolicy: this.livesPolicyKind(),
+      // The notice on this page says an audience refusal; the service must not repeat it as a toast.
+      silentRefusal: true,
       // The attempt keeps the origin so its way back is this page and not the world.
       ...(this.returnUrl() ? { returnUrl: this.returnUrl() } : {}),
       ...(this.isExam() ? { isExam: true } : {}),
@@ -869,8 +877,11 @@ export class ChallengeIntroPageComponent {
   }
 }
 
-/** A query-param count: blank or missing means no override, and zero is a real value. */
-function countOrNull(value: string | undefined): number | null {
+/** A query-param or gate count: blank or missing means no override, and zero is a real value. */
+function countOrNull(value: string | number | null | undefined): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
   const trimmed = value?.trim();
   if (!trimmed) return null;
   const parsed = Number(trimmed);

@@ -51,6 +51,8 @@ let nextSliderId = 0;
         [attr.aria-disabled]="disabled()"
         [attr.aria-readonly]="disabled() ? 'true' : null"
         [class.track-dragging]="dragging()"
+        [class.track-sm]="size() === 'sm'"
+        [class.track-marked]="!!marker() && !!markerLabel()"
         (pointerdown)="onPointerDown($event)"
         (pointermove)="onPointerMove($event)"
         (pointerup)="onPointerEnd($event)"
@@ -63,6 +65,20 @@ let nextSliderId = 0;
             <span class="tick" aria-hidden="true" [style.left.%]="mark"></span>
           }
           <span class="fill" [style.width.%]="value()"></span>
+          @if (marker(); as at) {
+            <!-- A reference point on the bar, such as a minimum; the host also says it in the description. -->
+            <span class="marker" aria-hidden="true" [style.left.%]="at">
+              @if (markerLabel()) {
+                <span
+                  class="marker-label"
+                  [class.marker-label-start]="at < 10"
+                  [class.marker-label-end]="at > 90"
+                >
+                  {{ markerLabel() }}
+                </span>
+              }
+            </span>
+          }
           <span class="handle" aria-hidden="true" [style.left.%]="value()"></span>
         </div>
       </div>
@@ -179,11 +195,21 @@ export class RubricWeightSliderComponent {
    * steps, for a host that shows the name and the number itself.
    */
   readonly layout = input<'bar' | 'stepper' | 'field' | 'track'>('bar');
+  /** `sm` draws a thinner rail and a smaller handle, for tight spots such as the review editor. */
+  readonly size = input<'md' | 'sm'>('md');
   /** Small uppercase label above the stepper ("Peso en el resultado"). */
   readonly heading = input('');
   /** Accessible names of the stepper buttons. */
   readonly downLabel = input('');
   readonly upLabel = input('');
+  /**
+   * Optional reference point drawn on the bar, from 0 to 100 (for example a minimum to pass); 0 or null draws
+   * nothing. It does not snap or limit the value; the host repeats it in the description for assistive
+   * technology.
+   */
+  readonly marker = input<number | null>(null);
+  /** Short visible text under the marker ("Mín. 60"); without it only the line is drawn. */
+  readonly markerLabel = input('');
   /** Emits the chosen position. */
   readonly valueChange = output<number>();
 

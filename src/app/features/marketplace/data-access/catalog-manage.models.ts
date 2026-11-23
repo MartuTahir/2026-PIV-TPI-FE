@@ -5,7 +5,7 @@ import type { ItemIcon, ItemIconColor } from './item-icon';
  * `AI_CREDITS` sells a fixed package of AI credits that LLM delivers (tpi-market B8);
  * Mercado only lists its template while `market.ai-credits.enabled` is on.
  */
-export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS';
+export type ItemType = 'SHIELD' | 'BOOST_XP' | 'BOOST_COINS' | 'LIFE' | 'AI_CREDITS' | 'ROBOT_SKIN';
 
 /** Challenge scope a Shield or Boost offer applies to. */
 export type ApplicableChallenges = 'ALL' | 'THEORETICAL_ONLY' | 'PRACTICAL_ONLY';
@@ -57,9 +57,18 @@ export interface AiCreditsConfiguration {
   creditsQuantity: number;
 }
 
+/** Configuration shape for a ROBOT_SKIN offer: it has no parameters, the template is the skin. */
+export interface RobotSkinConfiguration {
+  itemType: 'ROBOT_SKIN';
+}
+
 /** Discriminated union of the per-itemType configuration shapes, keyed on `itemType`. */
 export type CatalogOfferConfiguration =
-  ShieldConfiguration | BoostConfiguration | LifeConfiguration | AiCreditsConfiguration;
+  | ShieldConfiguration
+  | BoostConfiguration
+  | LifeConfiguration
+  | AiCreditsConfiguration
+  | RobotSkinConfiguration;
 
 /** Payload to publish a new catalog offer. Mirrors the backend `CatalogOfferPublishDto`. */
 export interface CatalogOfferPublishRequest {
@@ -72,8 +81,11 @@ export interface CatalogOfferPublishRequest {
   customDescription?: string;
   /** Positive integer price in coins. */
   coinPrice: number;
-  /** Positive integer. Omitted means unlimited stock. */
-  totalStock?: number;
+  /**
+   * Positive integer. Omitted or `null` means unlimited stock. An AI credits offer always sends
+   * `null`: its real limit is the LLM quota, reserved apart.
+   */
+  totalStock?: number | null;
   /** Whether the offer starts active; omitted means active. */
   active?: boolean;
   /** Own duration in whole minutes; zero means until the cohort ends. */
@@ -83,6 +95,15 @@ export interface CatalogOfferPublishRequest {
   iconShape?: number;
   /** Icon colour the professor picked: a kit palette or a free `#rrggbb`; omitted means `default`. */
   iconVariant?: ItemIconColor;
+}
+
+/**
+ * What the form hands over to publish an AI credits package: the offer as for any other type, plus
+ * the packages LLM reserves for it. The packages are never part of the offer sent to Mercado.
+ */
+export interface AiCreditsPublishSubmit {
+  readonly request: CatalogOfferPublishRequest;
+  readonly packages: number;
 }
 
 /**
@@ -116,6 +137,8 @@ export interface CourseCatalogManageOffer {
   courseId: string;
   templateId: string;
   itemType: ItemType;
+  /** ROBOT_SKIN only: the skin the offer sells (`robot_skin_id`); undefined for every other type. */
+  robotSkinId?: string;
   customName: string;
   customDescription?: string;
   coinPrice: number;
@@ -144,6 +167,11 @@ export interface CourseCatalogManageOffer {
    * Absent when LLM could not be asked, so it never reads as zero.
    */
   packagesAvailable?: number;
+  /**
+   * AI_CREDITS only: the LLM quota linked to the offer. `null` means none is linked yet (a paused
+   * offer that still has to reserve it); `undefined` means the backend did not say.
+   */
+  capacityPoolId?: string | null;
   /** Last modification (`yyyy-MM-ddTHH:mm:ss`). */
   updatedAt?: string;
 }

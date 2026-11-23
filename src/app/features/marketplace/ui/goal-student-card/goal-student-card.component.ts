@@ -14,10 +14,15 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { auctionStage } from '../../data-access/auction-stage';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
+import { goalBenefitArt } from '../../data-access/goal-benefit-art';
 import { goalClock } from '../../data-access/goal-clock';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
-import { formatGoalDate } from '../../data-access/goal-student-display';
+import {
+  formatGoalDate,
+  goalProgressBarValue,
+  goalProgressPercentLabel,
+} from '../../data-access/goal-student-display';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { AuctionTimeComponent } from '../auction-time/auction-time.component';
 import { auctionItemKind } from '../../data-access/auction-manage-view';
@@ -96,7 +101,11 @@ const STUDENT = 'marketplace.goals.student';
           <h3 class="name" [id]="titleId()" [title]="goal().title">{{ goal().title }}</h3>
           @if (benefit(); as b) {
             <div class="benefit-box">
-              <app-market-benefit [benefit]="b" [layout]="layout() === 'row' ? 'inline' : 'card'" />
+              <app-market-benefit
+                [benefit]="b"
+                [layout]="layout() === 'row' ? 'inline' : 'card'"
+                [showArt]="false"
+              />
             </div>
             @if (rewardText(); as reward) {
               <p class="reward visually-hidden">{{ reward }}</p>
@@ -112,7 +121,7 @@ const STUDENT = 'marketplace.goals.student';
 
           <div class="progress">
             <div class="progress-head">
-              <strong class="percent tpi-num">{{ goal().progressPercent }}%</strong>
+              <strong class="percent tpi-num">{{ progressPercentLabel() }}%</strong>
               <span class="amounts tpi-num">
                 {{
                   layout() === 'row'
@@ -129,7 +138,7 @@ const STUDENT = 'marketplace.goals.student';
             <generic-progress
               size="sm"
               tone="primary"
-              [value]="goal().progressPercent"
+              [value]="progressBarValue()"
               [max]="100"
               [label]="'marketplace.goals.student.progressLabel' | t"
               [valueText]="progressValueText()"
@@ -194,8 +203,12 @@ export class GoalStudentCardComponent {
   protected readonly benefit = computed(() => resolveGoalBenefit(this.i18n, this.goal()));
 
   protected readonly rewardItemArt = computed(() => {
-    const item = this.goal().rewardItem;
-    if (this.goal().benefitType !== 'ITEM' || !item?.itemType) return null;
+    const goal = this.goal();
+    if (goal.benefitType === 'EXTERNAL') {
+      return { kind: goalBenefitArt(goal).kind, icon: { shape: 1, variant: 'default' as const } };
+    }
+    const item = goal.rewardItem;
+    if (!item?.itemType) return null;
     return {
       kind: auctionItemKind(item.itemType),
       icon: itemIconOf(item.itemType, item, item.configuration),
@@ -245,13 +258,23 @@ export class GoalStudentCardComponent {
     });
   });
 
+  protected readonly progressPercentLabel = computed(() => {
+    const g = this.goal();
+    return goalProgressPercentLabel(g.confirmedAmount, g.targetAmount, g.progressPercent);
+  });
+
+  protected readonly progressBarValue = computed(() => {
+    const g = this.goal();
+    return goalProgressBarValue(g.confirmedAmount, g.targetAmount, g.progressPercent);
+  });
+
   protected readonly progressValueText = computed(() => {
     this.i18n.lang();
     const g = this.goal();
     return this.i18n.t(`${STUDENT}.progressValue`, {
       confirmed: this.coins(g.confirmedAmount),
       target: this.coins(g.targetAmount),
-      percent: g.progressPercent,
+      percent: this.progressPercentLabel(),
     });
   });
 

@@ -1996,6 +1996,72 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="workspace-recheck"]')).toBeNull();
     });
 
+    describe('why the repository was refused at the start (workspace_preparation_error)', () => {
+      const GENERIC = 'No pudimos completar la preparación del intento por un problema técnico.';
+      const refused = (extra: Partial<AttemptLifecycleResponse> = {}): void => {
+        statusResource.answer.set(undefined);
+        statusResource.failure.set(notFound);
+        lifecycleResource.answer.set({
+          attemptId: ATTEMPT,
+          status: 'FAILED',
+          provisioningPhase: 'COMPENSATION_NOT_REQUIRED',
+          ...extra,
+        });
+        render();
+      };
+      const reason = (): string | null =>
+        query('[data-testid="workspace-failure"]')?.textContent?.trim() ?? null;
+
+      it('explains that the challenge is not ready to start yet, without a code', () => {
+        refused({
+          workspacePreparationError: 'PRACTICAL_BUG_FIX_BASELINE_NOT_READY',
+          workspacePreparationHttpStatus: 409,
+        });
+
+        expect(reason()).toBe(
+          'El desafío todavía no está listo para empezar: el docente tiene que terminar de prepararlo. Probá de nuevo en unos minutos.',
+        );
+        expect(textOf(fixture)).toContain('No pudimos iniciar el intento');
+        expect(textOf(fixture)).toContain('no hay tiempo académico consumido');
+        expect(textOf(fixture)).toContain('No hubo recursos reservados que devolver');
+        expect(query('[data-testid="workspace-failure-code"]')).toBeNull();
+      });
+
+      it('asks the student to link the GitHub account', () => {
+        refused({
+          workspacePreparationError: 'PRACTICAL_STUDENT_GIT_NOT_CONFIGURED',
+          workspacePreparationHttpStatus: 409,
+        });
+
+        expect(reason()).toContain('vincular tu cuenta de GitHub');
+        expect(reason()).not.toBe(GENERIC);
+        expect(query('[data-testid="workspace-failure-code"]')).toBeNull();
+      });
+
+      it('keeps the generic text and shows an unknown code in small print', () => {
+        refused({ workspacePreparationError: 'PRACTICAL_NEW_START_CODE' });
+
+        expect(reason()).toBe(GENERIC);
+        expect(query('[data-testid="workspace-failure-code"]')?.textContent?.trim()).toBe(
+          'PRACTICAL_NEW_START_CODE',
+        );
+      });
+
+      it('keeps exactly the previous text when the field is absent', () => {
+        refused();
+
+        expect(reason()).toBe(GENERIC);
+        expect(query('[data-testid="workspace-failure-code"]')).toBeNull();
+      });
+
+      it('keeps exactly the previous text when the field is null', () => {
+        refused({ workspacePreparationError: null });
+
+        expect(reason()).toBe(GENERIC);
+        expect(query('[data-testid="workspace-failure-code"]')).toBeNull();
+      });
+    });
+
     it('does not treat an authentication failure as a missing attempt or a technical end', () => {
       statusResource.answer.set(undefined);
       statusResource.failure.set(unauthorized);

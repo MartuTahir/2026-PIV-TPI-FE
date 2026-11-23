@@ -103,7 +103,6 @@
 
 .navigation-field,
 .random-order-field,
-.split-tool,
 .save-button {
   flex: none;
 }
@@ -154,13 +153,6 @@
   white-space: nowrap;
 }
 
-/* "Repartir equitativamente" with its small "?" that says what it does. */
-.split-tool {
-  display: inline-flex;
-  gap: 0.25rem;
-  align-items: center;
-}
-
 /* The save button is the last one, in the right corner. */
 .save-button {
   margin-left: auto;
@@ -176,4 +168,53 @@
   .save-button {
     order: 4;
   }
+}
+
+/* The new challenge wizard (Figma 2.8b–f): the score on its own line, then «Cómo se responde». */
+.wizard-footer {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--tpi-border);
+  border-radius: 0 0 var(--tpi-radius-lg) var(--tpi-radius-lg);
+
+  /* The screen's own tone (the shell panel paints --bg-surface), under the questions card's. */
+  background: var(--tpi-surface);
+}
+
+.score-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
+}
+
+.score-row .score-progress {
+  flex: 0 1 19rem;
+}
+
+.score-caption {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.score-total.is-danger,
+.score-error {
+  color: var(--tpi-danger);
+}
+
+.score-error {
+  margin: 0;
+  font-size: var(--fs-small);
+}
+
+.answer-title {
+  margin: 0.5rem 0 0;
+  font-size: var(--fs-body);
+}
+
+.answer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
 }

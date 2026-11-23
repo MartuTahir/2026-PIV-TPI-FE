@@ -65,6 +65,11 @@ export class RosterFacade {
   });
 
   /** Error state if the roster request fails. */
+  /** Nothing to show yet: a background read keeps the roster on screen instead. */
+  readonly isFirstLoad = computed<boolean>(
+    () => this.rosterResource.isLoading() && !this.rosterResource.hasValue(),
+  );
+
   readonly error = computed<unknown>(() => {
     return this.rosterResource.error();
   });
@@ -123,6 +128,16 @@ export class RosterFacade {
   goToPage(pageIndex: number): void {
     if (pageIndex >= 0 && (this.totalPages() === 0 || pageIndex < this.totalPages())) {
       this.page.set(pageIndex);
+    }
+  }
+
+  /**
+   * Updates the page size and resets to the first page.
+   */
+  setPageSize(size: number): void {
+    if (size > 0 && this.pageSize() !== size) {
+      this.pageSize.set(size);
+      this.page.set(0);
     }
   }
 

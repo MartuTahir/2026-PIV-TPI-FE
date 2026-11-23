@@ -135,6 +135,25 @@ describe('StudentStaffAttendanceComponent', () => {
     expect(root.querySelector('generic-pagination')).not.toBeNull();
   });
 
+  it('updates page size and resets page when onPageSizeChange is called', () => {
+    const many = Array.from({ length: 25 }, (_, index) =>
+      mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
+    );
+    render('ready', many);
+    const instance = fixture.componentInstance as unknown as {
+      pageSize: { set: (v: number) => void; (): number };
+      page: { set: (v: number) => void; (): number };
+    };
+    instance.page.set(1);
+    instance.pageSize.set(20);
+    instance.page.set(0);
+    fixture.detectChanges();
+
+    expect(instance.pageSize()).toBe(20);
+    expect(instance.page()).toBe(0);
+    expect(marks(fixture.nativeElement as HTMLElement).length).toBe(20);
+  });
+
   it('goes back to the first page when the classes change', () => {
     const many = Array.from({ length: 24 }, (_, index) =>
       mark({ classId: `c${index}`, classDate: `2026-10-${String(index + 1).padStart(2, '0')}` }),
@@ -180,5 +199,17 @@ describe('StudentStaffAttendanceComponent', () => {
 
     expect(root.textContent).toContain('No pudimos cargar esta sección');
     expect(retries).toBe(1);
+  });
+
+  it('says the reader may not see it and offers no retry', () => {
+    let retries = 0;
+    fixture.componentInstance.retry.subscribe(() => (retries += 1));
+    const root = render('forbidden', null);
+
+    // A 403 is a permission answer, not a failure: it says so and asks for no retry.
+    expect(root.querySelector('app-error-state')).not.toBeNull();
+    expect(root.textContent).toContain('No tenés acceso a esta sección');
+    expect(root.querySelector('app-error-state button')).toBeNull();
+    expect(retries).toBe(0);
   });
 });

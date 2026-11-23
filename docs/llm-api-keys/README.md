@@ -8,7 +8,7 @@ función, tanto para toda la plataforma como para un curso.
   - Diseño (endpoints, errores, reglas): `docs/02-arquitectura-y-plataforma/14-api-keys-vault-y-modelos-por-curso.md`.
   - Plan del back por fases (F1…F8): `docs/06-operacion-calidad-y-pruebas/04-estado-de-implementacion/ep-02/plan-api-keys-vault-y-por-curso.md`.
 - **Estado (2026-10-14):** en el back están implementadas F1 a F6, en la rama
-  `feature/ep02-api-keys-vault-por-curso` de `tpi-llm`: lo global (Proveedores LLM y Modelos LLM) y
+  `feature/ep02-api-keys-vault-por-curso` de `tpi-llm`: lo global (Proveedores y Funciones) y
   lo del curso (claves y modelos por función). Falta solo activar el evaluador del curso cuando
   aprueba su calibración.
 
@@ -45,7 +45,7 @@ cualquier diferencia, manda el contrato.
 
 | Acción en pantalla                        | Llamada                                                                                                                                       | Respuesta                                                                                                                                                       |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cargar Proveedores LLM                    | `GET /llm/admin/provider-credentials`                                                                                                         | `{items: ProviderCredentialCard[]}` con `mask`, `created_at`, `rotated_at`, `models[{id, model_id, kind}]` y `usage[{function, role, deployment_id, model_id}]` |
+| Cargar Proveedores                        | `GET /llm/admin/provider-credentials`                                                                                                         | `{items: ProviderCredentialCard[]}` con `mask`, `created_at`, `rotated_at`, `models[{id, model_id, kind}]` y `usage[{function, role, deployment_id, model_id}]` |
 | Línea "Vault conectado"                   | `GET /llm/admin/secret-store/status`                                                                                                          | `{store: "VAULT", reachable: true}`                                                                                                                             |
 | Paso 1 del alta: protocolos y campos      | `GET /llm/admin/providers`                                                                                                                    | `credential_fields[{key, label, secret, required, hint}]` de cada protocolo                                                                                     |
 | Probar conexión (antes de guardar)        | `POST /llm/admin/provider-credentials/connection-test` `{provider_key, configuration, secrets}`                                               | `{latency_ms, models[{model_id, display_name, kind}]}`. No guarda nada.                                                                                         |
@@ -95,7 +95,7 @@ cuando se aprueba la calibración del curso todavía no está en el back.
 
 ## 3. Pantallas
 
-### 3.1 Backoffice → IA → Proveedores LLM (`/admin/llm/providers`, ADMIN)
+### 3.1 Backoffice → IA → Proveedores (`/admin/llm/providers`, ADMIN)
 
 - **Línea de estado del vault** arriba. Si `reachable = false`, se bloquean "Agregar proveedor" y
   "Rotar clave" con un aviso que explica qué pasa y qué hacer.
@@ -114,19 +114,20 @@ cuando se aprueba la calibración del curso todavía no está en el back.
 - **Rotar:** el panel explica que se mantienen los modelos, las funciones y la calibración. Al
   guardar, la tarjeta muestra la versión nueva.
 - **Quitar:** si el back responde 409, mostrar qué funciones o cursos lo usan y ofrecer "Ir a
-  Modelos LLM".
+  Funciones".
 - Aviso fijo: "Configuración global. Cada curso puede usar sus propias claves desde su configuración."
 
-### 3.2 Backoffice → IA → Modelos LLM (`/admin/llm/models`, ADMIN)
+### 3.2 Backoffice → IA → Funciones (`/admin/llm/models`, ADMIN)
 
-- **Una tarjeta por función:**
-  - **Tutor:** principal y hasta 2 respaldos. Si dos de ellos son del mismo proveedor configurado, no se puede guardar.
-  - **Moderador:** un solo modelo.
-  - **Evaluador:** el modelo actual y la fecha de calibración. Si se elige otro, queda como candidato hasta calibrarlo, y la pantalla tiene que mostrarlo así.
-  - **Embeddings:** solo ofrece modelos de embeddings y avisa que cambiarlo reindexa el material.
-- Los selectores agrupan los modelos por proveedor. Cada tarjeta tiene Probar, "Sin guardar",
-  Descartar y Guardar.
-- Cada tarjeta muestra "N cursos lo personalizan", con el detalle de cuáles.
+- **Resumen de funciones (`/admin/llm/models`):** una tarjeta por función con su modelo actual, estado de credencial y "N cursos lo personalizan". Al entrar a una función se abre su página `/admin/llm/models/:function`.
+- **Moderador de chat:** desde su tarjeta abre un drawer con el mismo layout de modelos (principal y respaldo), muestra la credencial de la organización en solo lectura y no tiene personalización por curso.
+- **"Modelos para corregir":** dejó de mostrarse en el resumen general y pasó a su propia pestaña dentro de **Evaluador práctico**.
+- **Página de función (`/admin/llm/models/:function`):** tiene las pestañas "Configuración", "Historial", "Cuaderno" (solo **Asistente del cuaderno**) y "Modelos para corregir" (solo **Evaluador práctico**).
+  - **Tarjeta "Configuración general":**
+    - **"Credencial de API"** en solo lectura con **"Editar"**, que abre un drawer con credencial, fecha de aplicación, respaldo y límite, impacto y motivo; confirma con **"Aplicar"**.
+    - **"Modelo":** **Tutor** y **Agente de código** (principal y hasta 2 respaldos de proveedores distintos) muestran un resumen y el botón **"Editar modelos"**, que abre un drawer que guarda directo. Las demás funciones mantienen el editor inline (con barra de cambios sin guardar, Descartar y Revisar y guardar); **Embeddings** solo ofrece modelos de embeddings y avisa la reindexación, y el **Evaluador** conserva su bloque de candidatos y calibración.
+  - **Tabla "Cursos":** búsqueda, filtro de configuración, menú `⋮` por fila y acciones masivas **"Personalizar"** / **"Quitar personalización"**. **"Aplicar"** se habilita solo cuando algo cambia, salvo al personalizar un curso que no tenía excepción.
+  - **"Historial":** muestra el historial de la organización por defecto y un buscador de cursos para sumar las filas de ese curso; columnas **Fecha**, **Cambio**, **Detalle** (con `"Motivo:"`), **Alcance** y **Autor**.
 
 ### 3.3 Curso → Configuración → IA del curso (`/courses/:cohortId/settings`, `cohortProfessorGuard`)
 
@@ -206,7 +207,7 @@ Reemplaza a 3.4 en lo que dice de "Usar en este curso" y de los selectores del c
 | 403                            | llm-service | No es ADMIN, o no es docente del curso                           | La página de acceso denegado que ya existe                  |
 | 404                            | llm-service | El proveedor o el modelo ya no existe                            | Refrescar la lista y avisar con un toast                    |
 | 409 `credential_duplicated`    | llm-service | Nombre o URL repetidos en el mismo alcance                       | Error en el campo de `field` (`display_name` o `baseUrl`)   |
-| 409 `credential_in_use`        | llm-service | Quitar un proveedor o un modelo en uso                           | Modal con `usages` y "Ir a Modelos LLM"                     |
+| 409 `credential_in_use`        | llm-service | Quitar un proveedor o un modelo en uso                           | Modal con `usages` y "Ir a Funciones"                       |
 | 409 `model_limit`              | llm-service | El proveedor ya tiene 3 modelos                                  | Opción deshabilitada: "(límite de 3 del proveedor)"         |
 | 422                            | llm-service | El proveedor rechazó la key o la configuración (`provider_code`) | Error en el campo de la clave. No se guardó nada.           |
 | 429                            | Gateway     | Límite de tasa                                                   | Reintentar después de `Retry-After`                         |
@@ -231,7 +232,7 @@ WCAG 2.2 AA y teclado. Verificar con `npm run verify`.
 | 5   | **Modelos por función (global)**, reemplazando la vista por modelo.                                                                                                                                                                                        | `10-llm-models/pages/llm-models-page`, `ui/llm-function-card`                                                                                               | F1 ✅ (F4 ✅ para la regla por credencial) |
 | 6   | **IA del curso: claves.**                                                                                                                                                                                                                                  | `features/courses/pages/cohort-settings-page` (o la subruta `settings/ai`), reutilizando los componentes de 3 con un input `scope`                          | F5 ✅                                      |
 | 7   | **IA del curso: modelos por función**, con personalizar y volver a la global.                                                                                                                                                                              | Ídem 6, reutilizando `llm-function-card`                                                                                                                    | F6 ✅                                      |
-| 8   | **Indicador "N cursos lo personalizan"** en Modelos LLM.                                                                                                                                                                                                   | `10-llm-models`                                                                                                                                             | F6 ✅                                      |
+| 8   | **Indicador "N cursos lo personalizan"** en Funciones.                                                                                                                                                                                                     | `10-llm-models`                                                                                                                                             | F6 ✅                                      |
 
 **Reutilización:** las tarjetas de proveedor y de función reciben `scope: 'global' | { courseId }`
 y un servicio que arma la URL según el alcance. No hay una copia de los componentes para el curso.

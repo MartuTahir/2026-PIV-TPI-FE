@@ -455,7 +455,10 @@ export class CommunityPageComponent {
     this.deleteTargetId.set(null);
   }
 
-  /** Deletes the post and drops it from the lists in place: no reload, so the scroll stays. */
+  /**
+   * Deletes the post and drops it from the lists in place: no list reload, so the scroll stays. The
+   * side column is re-read, since its counters and featured posts may have included it.
+   */
   confirmDelete(): void {
     const postId = this.deleteTargetId();
     if (!postId || this.isDeleting()) return;
@@ -468,6 +471,7 @@ export class CommunityPageComponent {
           this.finishDelete();
           this.feed.removePost(postId);
           this.discovery.removePost(postId);
+          this.side.reload();
           this.notify('community.thread.deleteConfirm.successPost', {});
         },
         error: (err: unknown) => {
@@ -519,6 +523,7 @@ export class CommunityPageComponent {
           this.notify(`community.postModeration.toast.${action}`, {});
           this.feed.reload();
           this.discovery.reloadAll();
+          this.side.reload();
         },
         error: (err: unknown) => {
           this.isFeaturing.set(false);
@@ -774,11 +779,12 @@ export class CommunityPageComponent {
     this.requestCloseQuestionDrawer();
   }
 
-  /** The editor already toasts; only the visible view reloads and the URL stays. */
+  /** The editor already toasts; the visible view and the side column reload and the URL stays. */
   onQuestionPublished(): void {
     this.isQuestionDrawerOpen.set(false);
     if (this.feed.isDiscovery()) this.discovery.reloadAll();
     else this.feed.reload();
+    this.side.reload();
   }
 
   /** The empty-state button of the resolutions tab opens the editor preconfigured for resolutions. */

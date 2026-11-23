@@ -15,17 +15,16 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
-
 import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericCard,
   GenericConfirmModal,
-  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
+import { FormStepsSkeletonComponent } from '../../../../core/ui/form-skeleton/form-steps-skeleton.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -93,13 +92,14 @@ function blockContainers(
 @Component({
   selector: 'app-subsection-create-page',
   imports: [
+    FormSkeletonComponent,
+    FormStepsSkeletonComponent,
     StickyActionsDirective,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericCard,
     GenericConfirmModal,
-    GenericPageLoading,
     PageComponent,
     SectionFormModalComponent,
     TPipe,
@@ -109,6 +109,7 @@ function blockContainers(
   // The step strip is projected into the page header: its rules are scoped by the host tag.
   encapsulation: ViewEncapsulation.None,
   host: {
+    class: 'section-form-page',
     '(window:beforeunload)': 'onBeforeUnload($event)',
     'data-hide-course-header': '',
     'data-hide-course-nav': '',
@@ -134,10 +135,17 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   readonly group = input<string>();
   readonly prerequisiteId = input<string>();
   readonly prerequisiteKind = input<'node' | 'section'>();
-  readonly roadmapOnly = computed(
-    () => !this.sectionId() || (!!this.roadmapId() && !this.nodeUnitId()),
+  /** Route data `kind`: `section` creates a top-level section with this same form. */
+  readonly kind = input<'section' | 'subsection'>('subsection');
+  readonly isSection = computed(() => this.kind() === 'section');
+  readonly roadmapOnly = computed(() =>
+    this.isSection()
+      ? !!this.roadmapId()
+      : !this.sectionId() || (!!this.roadmapId() && !this.nodeUnitId()),
   );
-  readonly parentId = computed(() => this.nodeUnitId() ?? this.sectionId() ?? '');
+  readonly parentId = computed(() =>
+    this.isSection() ? '' : (this.nodeUnitId() ?? this.sectionId() ?? ''),
+  );
   /** Query `roadmapId`: the secondary roadmap the section belongs to; absent in the primary one. */
   readonly roadmapId = input<string>();
   /** Query `returnUrl`: the course page the teacher came from. */
@@ -176,7 +184,16 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
       (this.store.roadmapStatus() !== 'ready' && this.store.roadmapStatus() !== 'error') ||
       (!this.roadmapOnly() && this.parentResource.isLoading()),
   );
-  readonly parentMissing = computed(() => !this.loading() && !this.parentName());
+  readonly parentMissing = computed(
+    () => !this.isSection() && !this.loading() && !this.parentName(),
+  );
+  readonly createKey = computed(() =>
+    this.isSection() ? 'courses.sectionForm.createSection' : 'courses.sectionForm.createSubsection',
+  );
+  /** Subtitle under the title: the parent section, or what a new section does. */
+  readonly subtitle = computed(() =>
+    this.isSection() ? this.i18n.t('courses.sectionForm.subtitles.section') : this.parentName(),
+  );
 
   /**
    * The section the subsection goes into and every one above it: a subsection cannot require a
@@ -217,6 +234,8 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   readonly creating = signal(false);
   readonly errorMessage = signal('');
   readonly pendingNavigation = signal<{ url: string } | null>(null);
+  /** The section already exists: it is never created twice, whatever happens afterwards. */
+  private readonly created = signal(false);
   private leaveConfirmed = false;
   private prerequisitePrefilled = false;
 
@@ -255,13 +274,21 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   /** Position of the step the form is on. */
   readonly activeIndex = computed(() => this.form()?.stepIndex() ?? 0);
 
-  /** Creates the subsection, then its prerequisites, then goes back to the course. */
+  /**
+   * Creates the subsection, then its prerequisites, then goes back to the course.
+   *
+   * The button stays disabled until the whole flow ends (the section, the roadmap sync and the
+   * rule): releasing it when the request alone had finished let a second click create a second
+   * section.
+   */
   create(value: SectionFormValue): void {
     const cohortId = this.cohortId();
-    if (!this.canWrite() || this.creating()) return;
+    if (!this.canWrite() || this.creating() || this.created()) return;
     this.creating.set(true);
     this.errorMessage.set('');
-    const entity = this.i18n.t('courses.general.entity.subsection');
+    const entity = this.i18n.t(
+      this.isSection() ? 'courses.general.entity.section' : 'courses.general.entity.subsection',
+    );
 
     if (this.roadmapOnly()) {
       // A secondary roadmap owns its units: the store creates it and shows the result itself.
@@ -270,12 +297,12 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
           name: value.title,
           description: value.description,
           xpThreshold: 0,
-          parentSectionId: this.parentId(),
+          ...(this.isSection() ? {} : { parentSectionId: this.parentId() }),
         },
         '__end',
         created => {
-          this.creating.set(false);
-          this.savePrerequisites(created.id, value.prerequisiteIds, () =>
+          this.created.set(true);
+          this.savePrerequisites(created.id, value.prerequisiteIds, value.minXp, () =>
             this.leaveAfterCreate(created.id),
           );
         },
@@ -288,42 +315,47 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
       title: value.title,
       description: value.description,
       isVisible: value.isVisible,
-      parentSectionId: this.sectionId()!,
+      ...(this.isSection() ? {} : { parentSectionId: this.sectionId()! }),
     };
-    this.sectionsService
-      .createSection(cohortId, payload)
-      .pipe(finalize(() => this.creating.set(false)))
-      .subscribe({
-        next: section => {
-          this.toast.success(
-            this.i18n.t('courses.general.created', { entity, title: section.title }),
-          );
-          const ids = value.prerequisiteIds;
-          if (!ids?.length && !this.isMapReturn()) {
-            this.leaveTo(this.exitUrl());
-            return;
-          }
-          // The section belongs to the course first: the roadmap learns about it on this sync, and
-          // only then can the rule be attached to it.
-          this.creating.set(true);
-          this.store.syncSections({
-            quiet: true,
-            onOk: () => {
-              const unit = this.store.unitOfCourseSection(section.title, section.id);
-              if (!unit) {
-                this.prerequisitesNotSaved();
-                return;
-              }
-              this.savePrerequisites(unit.id, ids, () => this.leaveAfterCreate(unit.id));
-            },
-            onError: () => this.prerequisitesNotSaved(),
-          });
-        },
-        error: (error: unknown) =>
-          this.errorMessage.set(
-            requestErrorMessage(error, 'courses.general.createError', this.i18n),
-          ),
-      });
+    this.sectionsService.createSection(cohortId, payload).subscribe({
+      next: section => {
+        this.created.set(true);
+        this.toast.success(
+          this.i18n.t('courses.general.created', { entity, title: section.title }),
+        );
+        const ids = value.prerequisiteIds;
+        const minXp = value.minXp;
+        const hasRule = (ids?.length ?? 0) > 0 || minXp !== undefined;
+        if (!hasRule && !this.isMapReturn()) {
+          this.leaveTo(this.exitUrl());
+          return;
+        }
+        // The section belongs to the course first: the roadmap learns about it on this sync, and
+        // only then can the rule be attached to it.
+        this.store.syncSections({
+          quiet: true,
+          includeSecondary: true,
+          onOk: () => {
+            const unit = this.store.unitOfCourseSection(section.title, section.id);
+            if (!unit) {
+              if (hasRule) this.prerequisitesNotSaved();
+              else this.leaveTo(this.exitUrl());
+              return;
+            }
+            this.savePrerequisites(unit.id, ids, minXp, () => this.leaveAfterCreate(unit.id));
+          },
+          onError: () => {
+            if (hasRule) this.prerequisitesNotSaved();
+            else this.leaveTo(this.exitUrl());
+          },
+        });
+      },
+      error: (error: unknown) => {
+        // Nothing was created: the teacher can try again.
+        this.creating.set(false);
+        this.errorMessage.set(requestErrorMessage(error, 'courses.general.createError', this.i18n));
+      },
+    });
   }
 
   private isMapReturn(): boolean {
@@ -353,23 +385,26 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   private savePrerequisites(
     unitId: string,
     prerequisiteIds: readonly string[] | undefined,
+    minXp: number | undefined,
     done: () => void,
   ): void {
-    if (!prerequisiteIds?.length) {
+    const ids = prerequisiteIds ?? [];
+    if (!ids.length && minXp === undefined) {
       done();
       return;
     }
-    // A node of another section cannot travel in the flat list of sections: with one picked, the
-    // rule is saved as a tree whose leaves say which are nodes and which are sections.
+    // A node of another section or a minimum XP cannot travel in the flat list of sections: save
+    // the rule as a tree so typed leaves and minXp are preserved (same path as SectionEditPage).
     const nodes = this.nodeIds();
-    const operands: RuleNode[] = prerequisiteIds.map(id =>
+    const operands: RuleNode[] = ids.map(id =>
       nodes.has(id) ? { elementId: id, elementType: 'NODE' } : ruleLeaf(id),
     );
-    const rule = prerequisiteIds.some(id => nodes.has(id)) ? ruleGroup('AND', operands) : undefined;
+    const needsTree = minXp !== undefined || ids.some(id => nodes.has(id));
+    const rule = needsTree ? ruleGroup('AND', operands, minXp) : undefined;
     // When the rule is refused the store already tells why: the page only goes back.
     this.store.saveUnitRules(
       unitId,
-      { mode: 'AND', prerequisiteIds: [...prerequisiteIds], ...(rule ? { rule } : {}) },
+      { mode: 'AND', prerequisiteIds: [...ids], ...(rule ? { rule } : {}) },
       done,
       () => {
         this.creating.set(false);
@@ -397,14 +432,24 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     const form = this.form();
     if (!form || this.leaveConfirmed) return false;
     return (
-      !!form.title().trim() || !!form.description().trim() || form.prerequisiteIds().length > 0
+      !!form.title().trim() ||
+      !!form.description().trim() ||
+      form.prerequisiteIds().length > 0 ||
+      !!form.minXpText().trim()
     );
   }
 
   private leaveTo(url: string): void {
     this.leaveConfirmed = true;
     void this.router.navigateByUrl(url).then(departed => {
-      if (!departed) this.leaveConfirmed = false;
+      if (departed) return;
+      this.leaveConfirmed = false;
+      // The page stayed: the button comes back so the teacher can leave, but a section that
+      // already exists is never created a second time.
+      this.creating.set(false);
+      if (this.created()) {
+        this.toast.warning(this.i18n.t('courses.general.createdButNotReturned'));
+      }
     });
   }
 

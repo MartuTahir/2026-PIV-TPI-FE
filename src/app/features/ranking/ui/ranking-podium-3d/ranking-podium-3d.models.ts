@@ -7,7 +7,7 @@ import type { AvatarDanceId } from '../../../harbor/data-access/avatar-dances';
 import type { CelebrationLook } from '../../data-access/ranking.models';
 
 export interface RankingPodiumStageStep {
-  /** Nearby classmates stand on equal platforms; the full ranking keeps the medal podium. */
+  /** Nearby standings use their official row numbers and skip the ceremony. */
   variant?: 'podium' | 'nearby';
   /** Public aggregates already permitted in the ranking; no private badge records are fetched. */
   badges?: number;
@@ -15,6 +15,8 @@ export interface RankingPodiumStageStep {
   celebrationDance?: AvatarDanceId;
   /** Look of the student's own character; null shows a stand-in made from the label. */
   celebrationAvatar?: CelebrationLook | null;
+  /** Stable seed for an anonymous stand-in, distinct from its displayed label. */
+  avatarSeed?: string;
   tier: 'gold' | 'silver' | 'bronze';
   /** Dictionary key of the medal name. */
   medalKey: string;
@@ -22,6 +24,7 @@ export interface RankingPodiumStageStep {
   position: number | null;
   /** Who holds the step; null while it is empty. */
   label: string | null;
+  labelBlurred?: boolean;
   isMe: boolean;
   /** Rows that share the place with the one shown. */
   others: number;
@@ -32,7 +35,12 @@ export interface RankingPodiumStageStep {
 
 /** A row of the ranking list that stands beside the podium (the places after it). */
 export interface RankingPodiumListRow {
+  /** Omitted rows can have an ordering hint without a known displayed position. */
+  omitPosition?: boolean;
+  /** The number shown in the 2D table. */
   position: number;
+  /** Official rank for a row with the shared-place mark. */
+  sharedPosition?: number | null;
   /** A position outside the compact student's visible neighborhood; no private fields are sent. */
   hidden?: boolean;
   /** Peer columns omitted by Roadmap and represented as blurred marks on the board. */
@@ -44,8 +52,6 @@ export interface RankingPodiumListRow {
   isMe: boolean;
   /** Where the row stands for the course: promotion, regular or at risk (RF-RNK-04). */
   standing: 'promo' | 'regular' | 'risk';
-  /** A cutoff line drawn just before the row: the end of P90 or the start of P10. */
-  cut: 'p90' | 'p10' | null;
   /** Places between this row and the one before are not shown. */
   gapBefore: boolean;
   /** Node of the map where the student stands; null when the level is not available. */
@@ -55,6 +61,13 @@ export interface RankingPodiumListRow {
   mandatoryPct: number | null;
   /** Percentile of the student in the course (RF-RNK-02); null while the zones are off (RF-RNK-09). */
   percentile: number | null;
+}
+
+export interface RankingPodiumCutoff {
+  zone: 'p90' | 'p10';
+  label: string;
+  /** Index before which the caption is drawn. The row count places it after the last row. */
+  beforeRow: number;
 }
 
 /** Rows the list beside the podium shows at most, the own row aside. */

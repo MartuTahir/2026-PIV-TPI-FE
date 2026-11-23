@@ -4,13 +4,16 @@ import { I18nPort } from '../../../core/i18n';
 import { auctionItemKind } from './auction-manage-view';
 import { ItemType } from './catalog-manage.models';
 import type { mapOffer } from './catalog-manage.service';
-import { ChestEditorPrize, isChestEditorCoinsPrize } from './chest-editor-form';
+import {
+  ChestEditorPrize,
+  isChestEditorCoinsPrize,
+  isChestEditorXpPrize,
+} from './chest-editor-form';
 import { chestPrizeLabel } from './chest-prize-display';
-import { ChestPrizeBlock, savedChestPrizeBlock } from './chest-prize-offers';
-import { ChestPrizeResponse, ChestRarity, isCoinsPrize } from './chest.models';
+import { ChestPrizeResponse, ChestRarity, isItemPrize } from './chest.models';
 import { ItemIcon, itemIconOf } from './item-icon';
 
-/** A course offer as the manage catalog sends it (`CatalogManageService.catalogResource`). */
+/** A course offer as the manage listing sends it (`purpose=CHEST_PRIZE`, one page at a time). */
 export type ChestCatalogOffer = Parameters<typeof mapOffer>[0];
 
 /** What the editor knows of a course offer to name and draw a prize of it. */
@@ -19,8 +22,6 @@ export interface ChestEditorOfferInfo {
   readonly name: string;
   readonly itemType: ItemType;
   readonly icon: ItemIcon;
-  /** Why it cannot be picked; `null` when it can. */
-  readonly blockedReason: ChestPrizeBlock | null;
 }
 
 /** One prize of the editor as the lists draw it. */
@@ -32,20 +33,18 @@ export interface ChestEditorPrizeItem {
   readonly kind: ItemKind;
   readonly icon: ItemIcon;
   readonly rarity: ChestRarity;
-  /** Why the prize cannot stay in the chest; `null` when it can. */
-  readonly blockedReason: ChestPrizeBlock | null;
 }
 
 /**
  * The editor prizes, in their order, with the name and icon to show. A prize of the saved chest is
- * shown, and judged, by its frozen copy: tpi-market keeps it while the offer is sent again
+ * shown by its frozen copy: tpi-market keeps it while the offer is sent again
  * (`ChestPrizeMerger`, DEC-032), so a paused, edited or deleted offer does not matter. Any other
- * prize is shown by the offer as it is today. A coins prize is the coin, named by its amount
- * (DEC-035 H6), and never blocked: it has no offer.
+ * prize is shown by the offer as it was when it was picked. A coins prize is the coin and an XP
+ * prize the XP sprite, both named by their amount (DEC-035 H6, DEC-033): they have no offer.
  * @param prizes the editor prizes
  * @param savedPrizes prizes of the chest being edited; empty when creating
- * @param offers the course offers
- * @param i18n translation port, to name the coins prizes in the active language
+ * @param offers the course offers the editor knows: the picked ones and the visible page
+ * @param i18n translation port, to name the coins and XP prizes in the active language
  * @returns one item per prize
  */
 export function chestEditorPrizeItems(
@@ -54,9 +53,9 @@ export function chestEditorPrizeItems(
   offers: readonly ChestEditorOfferInfo[],
   i18n: I18nPort,
 ): ChestEditorPrizeItem[] {
-  // Coins prizes have no offer, so they are not keyed by it.
+  // Coins and XP prizes have no offer, so they are not keyed by it.
   const saved = new Map(
-    savedPrizes.filter(prize => !isCoinsPrize(prize)).map(prize => [prize.sourceOfferId, prize]),
+    savedPrizes.filter(prize => isItemPrize(prize)).map(prize => [prize.sourceOfferId, prize]),
   );
   const current = new Map(offers.map(offer => [offer.id, offer]));
   return prizes.map(prize => {
@@ -68,7 +67,16 @@ export function chestEditorPrizeItems(
         kind: 'coin',
         icon: itemIconOf(undefined, null),
         rarity: prize.rarity,
-        blockedReason: null,
+      };
+    }
+    if (isChestEditorXpPrize(prize)) {
+      return {
+        id: prize.id,
+        sourceOfferId: null,
+        name: chestPrizeLabel({ rewardKind: 'XP', xpAmount: prize.xpAmount }, '', i18n),
+        kind: 'xp',
+        icon: itemIconOf(undefined, null),
+        rarity: prize.rarity,
       };
     }
     const offerId = prize.sourceOfferId;
@@ -81,7 +89,6 @@ export function chestEditorPrizeItems(
         kind: auctionItemKind(copy.itemType ?? undefined),
         icon: itemIconOf(copy.itemType, copy, copy),
         rarity: prize.rarity,
-        blockedReason: savedChestPrizeBlock(copy),
       };
     }
     const offer = offerId == null ? undefined : current.get(offerId);
@@ -92,7 +99,6 @@ export function chestEditorPrizeItems(
       kind: auctionItemKind(offer?.itemType),
       icon: offer?.icon ?? itemIconOf(undefined, null),
       rarity: prize.rarity,
-      blockedReason: offer?.blockedReason ?? null,
     };
   });
 }

@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { Params, RouterLink, UrlTree } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { Params, Router, RouterLink, UrlTree } from '@angular/router';
 
 import { GenericIcon } from '@2026-p4-fe/ui';
 
@@ -20,8 +20,9 @@ import { GenericIcon } from '@2026-p4-fe/ui';
   template: `
     <a
       class="back"
-      [routerLink]="to()"
+      [routerLink]="resolvedTo()"
       [queryParams]="queryParams()"
+      [fragment]="fragment()"
       [attr.aria-label]="ariaLabel() || null"
     >
       <generic-icon class="arrow" name="arrow-left" [size]="16" />
@@ -94,6 +95,8 @@ import { GenericIcon } from '@2026-p4-fe/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class BackLinkComponent {
+  private readonly router = inject(Router);
+
   /** Where it goes: a path, router commands or a ready `UrlTree` (which can carry its own query). */
   readonly to = input.required<string | readonly unknown[] | UrlTree>();
   /** Visible text, already translated: the name of the destination. */
@@ -102,4 +105,18 @@ export class BackLinkComponent {
   readonly ariaLabel = input<string>();
   /** Query to keep on the way back (a tab, filters). Leave out when `to` is a `UrlTree`. */
   readonly queryParams = input<Params | null>(null);
+  /** Fragment (e.g. `#section-1`) to keep on the way back. */
+  readonly fragment = input<string>();
+
+  /**
+   * Parses string destinations carrying a query or fragment into a `UrlTree` so `RouterLink`
+   * preserves them instead of encoding `?` or `#` as part of the path.
+   */
+  protected readonly resolvedTo = computed<string | readonly unknown[] | UrlTree>(() => {
+    const target = this.to();
+    if (typeof target === 'string' && (target.includes('?') || target.includes('#'))) {
+      return this.router.parseUrl(target);
+    }
+    return target;
+  });
 }

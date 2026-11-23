@@ -13,6 +13,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpResourceRef } from '@angular/common/http';
 
@@ -93,7 +94,7 @@ import {
 import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
 
 /** Tabs of the section drawer. */
-type SectionTab = 'identity' | 'rules';
+type SectionTab = 'general' | 'rules' | 'content';
 
 /**
  * Editor of a Courses section from the course content page: its settings, its map biome, the
@@ -111,6 +112,7 @@ type SectionTab = 'identity' | 'rules';
     GenericInput,
     GenericSelect,
     GenericTabs,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     PrerequisitePickerComponent,
     RequirementsRulePanelComponent,
@@ -131,6 +133,10 @@ export class SectionEditorDrawerComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly section = input.required<SectionResponse>();
+  /** `inline` leaves the form in a page that draws the steps and the buttons and calls `save`. */
+  readonly presentation = input<'drawer' | 'inline'>('drawer');
+  /** Step/tab selected when the editor opens (e.g. `rules` when jumping to section prerequisites). */
+  readonly initialTab = input<SectionTab>('general');
   /** Every subsection inside the section, at any depth, as the page listed them. */
   readonly subsections = input<readonly SectionResponse[]>([]);
   readonly roadmapGroupIds = input<readonly string[]>([]);
@@ -161,7 +167,7 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   private readonly settingsEditor = viewChild<SectionSettingsEditorComponent>('sectionSettings');
 
-  readonly activeTab = signal<SectionTab>('identity');
+  readonly activeTab = linkedSignal<SectionTab>(() => this.initialTab());
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly visibilityError = signal('');
@@ -182,11 +188,18 @@ export class SectionEditorDrawerComponent implements OnInit {
     }));
   });
 
+  /** The part of the settings form the tab shows; Rules has none, it is the drawer's own. */
+  readonly editorPart = computed(() => {
+    const tab = this.activeTab();
+    return tab === 'rules' ? 'none' : tab;
+  });
+
   readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'identity', label: this.i18n.t('sectionDrawer.tabs.identity') },
+      { id: 'general', label: this.i18n.t('sectionDrawer.tabs.general') },
       { id: 'rules', label: this.i18n.t('sectionDrawer.tabs.rules') },
+      { id: 'content', label: this.i18n.t('sectionDrawer.tabs.content') },
     ];
   });
 
@@ -575,20 +588,26 @@ export class SectionEditorDrawerComponent implements OnInit {
     const draft = this.currentRuleDraft();
     if (this.unit() && invalidMinXpGroupIds(draft).length > 0) {
       this.saveError.set(this.i18n.t('requirementsPicker.xpInvalid'));
+      this.activeTab.set('rules');
       return;
     }
     const value = this.settingsEditor()?.collect();
-    if (!value) return;
+    if (!value) {
+      this.activeTab.set('general');
+      return;
+    }
     if (
       this.visibleFrom() &&
       this.visibleUntil() &&
       Date.parse(this.visibleFrom()) >= Date.parse(this.visibleUntil())
     ) {
       this.saveError.set(this.i18n.t('courses.restrictionEditor.errors.dateOrder'));
+      this.activeTab.set('general');
       return;
     }
     if (this.visibilityDirty() && !this.restrictionsLoaded) {
       this.saveError.set(this.i18n.t('sectionDrawer.visibility.loadError'));
+      this.activeTab.set('general');
       return;
     }
     this.saving.set(true);

@@ -389,7 +389,12 @@ export function buildCemeteryScenery(
       const x = tile.x + side * 2;
       if (reserve(x, tile.z, 0.3, 'lantern')) lantern(x, tile.z);
     }
-  const groundGeometry = new THREE.PlaneGeometry(1800, 1800, 100, 100);
+  const groundGeometry = new THREE.PlaneGeometry(
+    Math.max(1800, maxX - minX + 660 / scale),
+    Math.max(1800, maxZ - minZ + 660 / scale),
+    100,
+    100,
+  );
   // A large base closes the horizon; a finer irregular surface below adds local earthen banks.
   const groundPosition = groundGeometry.getAttribute('position');
   for (let i = 0; i < groundPosition.count; i++) {

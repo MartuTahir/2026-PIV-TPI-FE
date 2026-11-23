@@ -15,7 +15,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { Router } from '@angular/router';
 
 import { Subscription, concat, defer, switchMap, toArray } from 'rxjs';
 
@@ -32,10 +31,6 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import {
-  organizationPathPrefix,
-  scopeOrganizationPath,
-} from '../../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
@@ -49,6 +44,8 @@ import {
   planItemKey,
   validatePlan,
 } from '../../data-access/grading-plan-draft';
+import { FunctionModelsService } from '../../../../admin/slices/10-llm-models/data-access/function-models.service';
+import { GradingKeyView, gradingKeyOf } from '../../data-access/grading-key';
 import { planIssueText } from '../../data-access/grading-plan-issue-text';
 import { planFromPreset } from '../../data-access/grading-plan-presets';
 import {
@@ -90,6 +87,8 @@ import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import { CatalogCriterion, paramKey } from '../../data-access/rubric-document.models';
 import { CriterionSupport, criterionSupport, defaultParams } from '../../data-access/rubric-draft';
 import { RubricSaveOptions } from '../../data-access/rubric-save-options';
+import { injectChallengeGradingModeEditor } from '../../data-access/challenge-definition-editor';
+import { challengeMutationErrorKey } from '../../../data-access/challenge-page-errors';
 import {
   AddDialogMode,
   CatalogChoiceCategory,
@@ -97,6 +96,8 @@ import {
   GradingPlanAddDialogComponent,
   NewAiCriterion,
 } from '../../ui/grading-plan-add-dialog/grading-plan-add-dialog.component';
+import { GradingKeyChipComponent } from '../../ui/grading-key-chip/grading-key-chip.component';
+import { GradingKeyDrawerComponent } from '../../ui/grading-key-drawer/grading-key-drawer.component';
 import { GradingPlanFirstRunComponent } from '../../ui/grading-plan-first-run/grading-plan-first-run.component';
 import {
   GradingPlanItemBodyComponent,
@@ -179,6 +180,8 @@ export interface PlanRowView {
     GenericDrawer,
     GenericIcon,
     GenericSkeleton,
+    GradingKeyChipComponent,
+    GradingKeyDrawerComponent,
     GradingPlanAddDialogComponent,
     GradingPlanFirstRunComponent,
     GradingPlanItemBodyComponent,
@@ -201,6 +204,38 @@ export interface PlanRowView {
 export class GradingPlanTabComponent {
   protected readonly qualityKey = QUALITY_KEY;
   readonly challengeId = input.required<string>();
+  /**
+   * Grading mode of the challenge, read from the engine: an active plan is only honoured on the
+   * automatic path, so the engine refuses to publish it paired with any other mode.
+   */
+  private readonly gradingModeEditor = injectChallengeGradingModeEditor(() => this.challengeId());
+  readonly gradingMode = this.gradingModeEditor.gradingMode;
+  /**
+   * The mode was already written in this session: the engine reloads the version asynchronously,
+   * so without this the save that follows would ask again over the mode it just changed.
+   */
+  private readonly automaticGradingGranted = signal(false);
+  /** Whether the teacher is being asked to move to automatic grading before the plan is saved. */
+  readonly gradingModePrompt = signal(false);
+  /** Whether the challenge is graded in a way an active plan cannot be published with. */
+  readonly automaticGradingNeeded = computed(() => {
+    if (this.automaticGradingGranted()) return false;
+    const mode = this.gradingMode();
+    if (mode !== 'MANUAL' && mode !== 'MIXED') {
+      return false;
+    }
+    // Without an active plan there is nothing to publish in another mode, and the action would
+    // rewrite the whole definition of a challenge that has no plan at all.
+    return this.activeVersion() !== null;
+  });
+  /** The current grading mode in the teacher's words, so the warning names what has to move. */
+  readonly gradingModeLabel = computed(() => {
+    this.i18n.lang();
+    const mode = this.gradingMode();
+    return mode ? this.i18n.t(`challengeCreate.rules.grading.${mode}`) : '';
+  });
+  /** The save the prompt interrupted; settled once the teacher chooses. */
+  private pendingSave: RubricSaveOptions | undefined;
   /** Whether the course lets the AI grade: without it no AI criterion can be added. */
   readonly aiEnabled = input<boolean | undefined>(false);
   /** Whether an AI criterion can be added: the course (and the node) allow the AI. */
@@ -209,15 +244,19 @@ export class GradingPlanTabComponent {
   readonly language = input('JAVA');
   /** Challenge type being authored; refactoring uses its own rubric metadata. */
   readonly challengeType = input<string | undefined>(undefined);
+  /** Course of the challenge: the key that grades the AI criteria is the one of this course. */
+  readonly courseId = input<string | null>(null);
+  /** Whether the teacher may edit the course; if not, the key shows without its button. */
+  readonly courseEditable = input(false);
 
   private readonly service = inject(GradingPlanService);
   private readonly languageCatalog = inject(LanguageCatalogService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
+  private readonly functionModels = inject(FunctionModelsService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly promptPanel = viewChild(GradingPlanPromptComponent);
   private readonly templateDialog = viewChild(GradingPlanTemplateDialogComponent);
@@ -226,6 +265,29 @@ export class GradingPlanTabComponent {
   readonly templates = inject(GradingPlanTemplatesStore);
 
   readonly state = this.service.state(() => this.challengeId());
+  /** The personal keys of the course, read only when the AI can grade it. */
+  private readonly personalKeys = this.functionModels.personalKeysResource(() =>
+    this.aiOffered() ? (this.courseId() ?? undefined) : undefined,
+  );
+  readonly keyLoading = computed(
+    () => this.personalKeys.isLoading() && this.personalKeys.value().length === 0,
+  );
+  readonly keyFailed = computed(() => !!this.personalKeys.error());
+  /** The key that grades the AI criteria now; null while it is read or if it could not be. */
+  readonly gradingKey = computed<GradingKeyView | null>(() =>
+    this.keyFailed() || this.keyLoading() ? null : gradingKeyOf(this.personalKeys.value()),
+  );
+  /** Only a professor of the course with edit rights may use their key from the editor. */
+  readonly canManageKey = computed(
+    () =>
+      !!this.courseId() && this.courseEditable() && this.permissions.can('managePersonalAiKeys'),
+  );
+  readonly keyDrawerOpen = signal(false);
+  /** The first AI criterion was just added in a course without a key of the teacher. */
+  private readonly keyCalloutPending = signal(false);
+  readonly keyCalloutOpen = computed(
+    () => this.keyCalloutPending() && this.canManageKey() && this.gradingKey()?.kind !== 'personal',
+  );
   private readonly catalogResource = this.service.catalog(() => true);
   private readonly presetsResource = this.service.presets(() => this.language());
 
@@ -832,15 +894,6 @@ export class GradingPlanTabComponent {
     if (index >= 0) return LEVEL_ICONS[index % LEVEL_ICONS.length];
     return this.selectedTemplate() ? 'folder' : 'sliders';
   });
-  /** The way to recalculate earlier attempts, for a teacher who may use it. */
-  readonly recalculationLink = computed(() =>
-    this.permissions.can('recalculateGrades')
-      ? scopeOrganizationPath(
-          organizationPathPrefix(this.router.url),
-          '/challenges/practical/recalculation/' + encodeURIComponent(this.challengeId()),
-        )
-      : null,
-  );
 
   thresholdError(): string {
     const issue = this.issues().find(candidate => candidate.target === 'threshold');
@@ -890,6 +943,13 @@ export class GradingPlanTabComponent {
       options?.onSettled?.(false);
       return;
     }
+    // The engine refuses to publish an active plan that is not graded automatically: say so before
+    // the plan is stored, while the mode can still be moved in the same action.
+    if (this.automaticGradingNeeded()) {
+      this.pendingSave = options;
+      this.gradingModePrompt.set(true);
+      return;
+    }
     this.saving.set(true);
     this.service
       .save(this.challengeId(), this.expectedCandidateId(), draft, options?.approvePrompts ?? false)
@@ -930,6 +990,54 @@ export class GradingPlanTabComponent {
           options?.onSettled?.(false);
         },
       });
+  }
+
+  /**
+   * Writes the automatic grading an active plan needs, then runs the save the prompt interrupted.
+   * The engine replaces the whole definition, so the rest of it travels as the latest version has
+   * it; only the mode changes.
+   * @param then the save to run once the mode is written, or none to only change it
+   */
+  private writeAutomaticGrading(then?: RubricSaveOptions): void {
+    this.gradingModePrompt.set(false);
+    this.saving.set(true);
+    this.gradingModeEditor.setGradingMode('AUTOMATIC').subscribe({
+      next: () => {
+        this.automaticGradingGranted.set(true);
+        this.saving.set(false);
+        this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.automaticGradingApplied'));
+        if (then) this.saveChanges(then);
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        then?.onSettled?.(false);
+        this.toast.error(
+          this.i18n.t(
+            challengeMutationErrorKey(error, 'rubricAuthoring.gradingPlan.automaticGradingFailed'),
+          ),
+        );
+      },
+    });
+  }
+
+  /** The prompt's confirm: the mode changes and the interrupted save goes on. */
+  confirmAutomaticGrading(): void {
+    const options = this.pendingSave;
+    this.pendingSave = undefined;
+    this.writeAutomaticGrading(options);
+  }
+
+  /** The prompt's cancel: neither the mode nor the plan is written, and the save says so. */
+  cancelAutomaticGrading(): void {
+    this.gradingModePrompt.set(false);
+    this.pendingSave?.onSettled?.(false);
+    this.pendingSave = undefined;
+  }
+
+  /** The warning's own action: only the mode changes, the plan stays exactly as it is. */
+  applyAutomaticGrading(): void {
+    this.pendingSave = undefined;
+    this.writeAutomaticGrading();
   }
 
   /** Goes back to the last saved plan. */
@@ -1223,6 +1331,10 @@ export class GradingPlanTabComponent {
   }
 
   addAi(criterion: NewAiCriterion): void {
+    // The first AI criterion is the moment to offer the key of the teacher, in the editor itself.
+    if (this.aiRows().length === 0) {
+      this.keyCalloutPending.set(true);
+    }
     this.append(newLlmItem(criterion.label, criterion.description, this.usedIds()));
     this.addMode.set(null);
   }
@@ -1252,6 +1364,12 @@ export class GradingPlanTabComponent {
     return criterion
       ? criterionSupport(criterion, this.language())
       : { applicability: 'APPLICABLE', reason: '' };
+  }
+
+  /** The key drawer activated a key: the line that says who grades is read again. */
+  keyActivated(): void {
+    this.keyCalloutPending.set(false);
+    this.personalKeys.reload();
   }
 
   setThreshold(value: number): void {

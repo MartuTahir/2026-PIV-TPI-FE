@@ -26,7 +26,7 @@ import {
   GenericSelectOption,
 } from '@2026-p4-fe/ui';
 import { MultipleChoiceScoringMode } from '../../data-access/theory-bank.models';
-import { formatWeight, roundWeight, weightChoices } from '../../data-access/weight-choices';
+import { formatWeightShare, roundWeight, weightChoices } from '../../data-access/weight-choices';
 import type { McKind } from './theory-item-form.component';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -71,11 +71,6 @@ export class TheoryChoiceEditorComponent {
   readonly modeHelp = input.required<string>();
   /** With several correct answers, whether each right option earns its share. */
   readonly partial = input.required<boolean>();
-  /** Short label of the penalty checkbox. */
-  readonly penaltyLabel = input.required<string>();
-  /** What the penalty does, with an example, in the help beside the checkbox. */
-  readonly penaltyHelp = input.required<string>();
-  readonly penalty = input.required<boolean>();
   readonly usesWeights = input.required<boolean>();
   readonly multipleAnswers = input.required<boolean>();
   readonly positiveWeightsSum = input.required<number>();
@@ -88,7 +83,6 @@ export class TheoryChoiceEditorComponent {
   readonly errors = input.required<Readonly<Record<string, string>>>();
   readonly kindChanged = output<McKind>();
   readonly partialChanged = output<boolean>();
-  readonly penaltyChanged = output<boolean>();
   readonly splitWeights = output<void>();
   readonly correctToggled = output<number>();
   readonly optionChanged = output<{ index: number; value: string }>();
@@ -96,7 +90,10 @@ export class TheoryChoiceEditorComponent {
   readonly optionRemoved = output<number>();
   readonly optionAdded = output<void>();
 
-  protected readonly formatWeight = formatWeight;
+  /** A share for the screen, at most two decimals in the active locale (the saved weight keeps five). */
+  protected formatShare(value: number): string {
+    return formatWeightShare(value, this.i18n.locale());
+  }
 
   /** The values every weight select offers: the fixed Moodle list, the same for each row. */
   private readonly weightValues = computed(() =>
@@ -191,7 +188,7 @@ export class TheoryChoiceEditorComponent {
   private weightSelectOption(value: number): GenericSelectOption {
     return {
       value: String(value),
-      label: value === 0 ? this.i18n.t('theoryForm.weightNone') : `${formatWeight(value)} %`,
+      label: value === 0 ? this.i18n.t('theoryForm.weightNone') : `${this.formatShare(value)} %`,
     };
   }
 }

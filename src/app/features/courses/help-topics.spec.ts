@@ -54,6 +54,7 @@ describe('COURSES_HELP_TOPICS', () => {
       'streakChanges',
       'streakDailyGoal',
       'streakDailyStreak',
+      'streakTimezone',
       'studentAttendanceHistory',
       'studentCohortStatus',
       'studentCourseContent',

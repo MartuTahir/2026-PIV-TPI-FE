@@ -8,6 +8,8 @@ import { vi } from 'vitest';
 
 import { GenericSegmented } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+
 import { CohortRole, CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -81,6 +83,8 @@ describe('CatalogManageListPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        // app-page reads its back link from the breadcrumbs, whose real service needs HTTP.
+        { provide: BreadcrumbService, useValue: { parent: signal(null) } },
         { provide: CoursesService, useValue: { getMyCohortsResource } },
         { provide: CatalogSummaryService, useValue: { summaryResource } },
         { provide: MarketplaceService, useValue: { catalogTotal: catalog } },
@@ -254,14 +258,13 @@ describe('CatalogManageListPageComponent', () => {
       expect(catalog).toHaveBeenCalledTimes(2);
     });
 
-    it('titles the page as Economía, without the old market badge', () => {
+    it('titles the page as Tienda, without the old market badge', () => {
       fixture.componentRef.setInput('heading', STUDENT_HEADING);
       fixture.componentRef.setInput('subtitle', STUDENT_SUBTITLE);
       fixture.detectChanges();
 
-      expect(element().querySelector('h1')?.textContent?.trim()).toBe('Economía');
-      expect(element().querySelector('generic-title')).toBeNull();
-      expect(element().querySelector('.page-subtitle')?.textContent?.trim()).toBe(
+      expect(element().querySelector('generic-title')?.textContent?.trim()).toBe('Tienda');
+      expect(element().querySelector('generic-subtitle')?.textContent?.trim()).toBe(
         'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.',
       );
       expect(element().textContent).not.toContain('MERCADO DEL ALUMNO');
@@ -470,14 +473,14 @@ describe('CatalogManageListPageComponent', () => {
   });
 
   it('shows the management heading by default and the one given by the route data', () => {
-    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Vitrinas');
+    expect(element().querySelector('generic-title, h1')?.textContent).toContain('Tienda');
 
     fixture.componentRef.setInput('heading', 'Tienda');
     fixture.componentRef.setInput('subtitle', 'Elegí una cohorte para abrir su vitrina.');
     fixture.detectChanges();
 
     expect(element().querySelector('generic-title, h1')?.textContent).toContain('Tienda');
-    expect(element().querySelector('.page-subtitle')?.textContent).toContain(
+    expect(element().querySelector('generic-subtitle')?.textContent).toContain(
       'Elegí una cohorte para abrir su vitrina.',
     );
   });
@@ -533,11 +536,11 @@ describe('CatalogManageListPageComponent', () => {
     });
   });
 
-  it('hides pagination when there is a single page', () => {
+  it('shows pagination even when there is a single page', () => {
     mockValue.set({ content: [cohort()], totalElements: 1, totalPages: 1 });
     fixture.detectChanges();
 
-    expect(element().querySelector('generic-pagination')).toBeNull();
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('translates the pagination summary and accessible names when the language changes', async () => {
@@ -550,11 +553,9 @@ describe('CatalogManageListPageComponent', () => {
       switch (key) {
         case 'marketplace.misc.list.nounCohorts':
           return 'cohorts';
-        case 'marketplace.misc.list.pageInfo':
-          return `Page ${params?.['page']} of ${params?.['pages']} (${params?.['total']} ${params?.['noun']})`;
-        case 'marketplace.misc.list.paginationNav':
+        case 'common.pagination.nav':
           return 'Pagination of';
-        case 'marketplace.misc.list.pageLabel':
+        case 'common.pagination.page':
           return 'Page';
         default:
           return translate(key, params);
@@ -564,7 +565,7 @@ describe('CatalogManageListPageComponent', () => {
     fixture.detectChanges();
 
     const pagination = element().querySelector('generic-pagination');
-    expect(pagination?.textContent).toContain('Page 1 of 3 (21 cohorts)');
+    expect(pagination?.textContent).toContain('21 cohorts');
     expect(pagination?.querySelector('nav')?.getAttribute('aria-label')).toBe(
       'Pagination of cohorts',
     );

@@ -23,6 +23,8 @@ import {
   GenericEmptyState,
   GenericPagination,
   GenericSearchField,
+  GenericSelect,
+  type GenericSelectOption,
   GenericSpinner,
   GenericTabItem,
   GenericTabs,
@@ -31,6 +33,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { RegionalFormatService } from '../../../../core/format';
 import {
@@ -43,6 +49,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { COURSES_POLL_SLOW_MS } from '../../data-access/courses-poll';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
@@ -109,6 +117,7 @@ import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadm
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { ItemCategoryService } from '../../../challenges/theoretical-challenges/data-access/item-category.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -138,6 +147,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     GenericEmptyState,
     GenericPagination,
     GenericSearchField,
+    GenericSelect,
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
@@ -171,7 +181,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
           </div>
         }
 
-        @if (isLoading()) {
+        @if (isFirstLoad()) {
           <div
             class="state-container"
             [attr.aria-label]="'courses.list.loadingAria' | t"
@@ -196,6 +206,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
             (tabChange)="onStudentTabChange($event)"
             [(search)]="search"
             [(sort)]="sort"
+            [(view)]="view"
             (opened)="openStudentCourse($event)"
           />
           @if (totalElements() > pageSizeOptions[0]) {
@@ -203,7 +214,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
               <generic-pagination
                 [page]="page()"
                 (pageChange)="goToStudentPage($event)"
-                (pageSizeChange)="goToStudentPage(0)"
+                (pageSizeChange)="onStudentPageSizeChange($event)"
                 [(pageSize)]="pageSize"
                 [pageSizeOptions]="pageSizeOptions"
                 allowCustomPageSize
@@ -235,10 +246,14 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
-        <header class="page-header">
+        <header class="page-header" [class.page-header-admin]="showBackToHome()">
           <div class="page-titles">
-            <h1>{{ 'courses.list.title' | t }}</h1>
-            <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
+            <h1>
+              {{ (showBackToHome() ? 'admin.backoffice.nav.courses' : 'courses.list.title') | t }}
+            </h1>
+            @if (!showBackToHome()) {
+              <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
+            }
           </div>
           <div class="header-actions">
             @if (canManageSubjects()) {
@@ -279,6 +294,14 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
               [clearLabel]="'courses.list.searchClear' | t"
               [(value)]="search"
             />
+            <div class="toolbar-sort">
+              <generic-select
+                [label]="'courses.list.sortAria' | t"
+                [options]="sortOptions()"
+                [value]="sort()"
+                (valueChange)="onSortChange($event)"
+              />
+            </div>
           </div>
           <generic-view-toggle
             [groupLabel]="'courses.list.view.group' | t"
@@ -292,7 +315,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
         <!-- Cohorts Grid & UI States -->
         <main class="cohorts-section" aria-live="polite">
-          @if (isLoading()) {
+          @if (isFirstLoad()) {
             <div
               class="state-container"
               [attr.aria-label]="'courses.list.loadingAria' | t"
@@ -325,6 +348,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
                   [currentUser]="currentUser()"
                   [view]="view()"
                   [canClone]="canCreateCohort()"
+                  [canCloneAnyCohort]="canCloneAnyCohort()"
                   (viewCohort)="onViewCohort($event)"
                   (cloneCohort)="openCreateCohortModal($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
@@ -450,6 +474,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       gap: var(--page-gap);
     }
 
+    .page-header-admin {
+      align-items: flex-start;
+    }
+
     .pending-survey-banner {
       margin-bottom: 0.5rem;
     }
@@ -521,7 +549,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .toolbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 0.75rem;
       padding: 0.75rem 1rem;
@@ -535,7 +563,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       display: flex;
       flex: 1 1 auto;
       flex-wrap: wrap;
-      align-items: center;
+      align-items: flex-end;
       gap: 0.75rem;
       min-width: 0;
     }
@@ -543,6 +571,10 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
     .toolbar-search {
       flex: 1 1 15rem;
       max-width: 20rem;
+    }
+
+    .toolbar-sort {
+      flex: 0 1 14rem;
     }
 
     .cohorts-rows {
@@ -615,6 +647,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
   private readonly questionBank = inject(TheoryBankService);
+  private readonly questionCategories = inject(ItemCategoryService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
@@ -689,6 +722,13 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly isStudentView = computed(
     () => (this.auth.currentUser()?.role ?? '').toUpperCase() === 'STUDENT',
   );
+  readonly showBackToHome = computed(() => {
+    const role = (this.auth.currentUser()?.role ?? '').toUpperCase();
+    return (role === 'ADMIN' || role === 'GESTOR') && this.permissions.can('openBackoffice');
+  });
+  backofficeHomeLink(): string {
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), '/admin');
+  }
 
   /** Cohorts shown on the student cards: active and archived ones. */
   private readonly studentCohorts = computed(() =>
@@ -795,6 +835,12 @@ export class CourseListPageComponent implements LeaveConfirmable {
     this.studentList()?.nativeElement.focus();
   }
 
+  onStudentPageSizeChange(newSize: number): void {
+    this.facade.pageSize.set(newSize);
+    this.facade.page.set(0);
+    this.studentList()?.nativeElement.focus();
+  }
+
   checkPendingSurveys(): void {
     this.surveyLoadError.set(false);
     this.surveysService.refreshPendingSurveys().subscribe({
@@ -851,8 +897,24 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly totalElements = this.facade.totalElements;
   readonly totalPages = this.facade.totalPages;
   readonly isLoading = this.facade.isLoading;
+  readonly isFirstLoad = this.facade.isFirstLoad;
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
+
+  /**
+   * Cohorts created, archived or assigned by other people show up without F5: the list is read
+   * again in the background, keeping the cards on screen, except while a form or an import is open.
+   */
+  private readonly keepFresh = pollEvery(() => this.facade.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () =>
+      this.isLoading() ||
+      this.isCreateModalOpen() ||
+      this.isCreateCohortModalOpen() ||
+      this.isSurveyModalOpen() ||
+      this.importSubmission() !== null ||
+      this.leaveImportConfirmOpen(),
+  });
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
   /**
@@ -862,7 +924,18 @@ export class CourseListPageComponent implements LeaveConfirmable {
    */
   readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
   readonly canManageSubjects = this.canCreateSubject;
-  readonly canCreateCohort = computed(() => !this.isAdmin());
+  readonly canCreateCohort = computed(() => this.permissions.can('createCourseCohort'));
+  /**
+   * Courses lets an unassigned ADMIN write, and so clone, a course when it holds one of the
+   * cohort scopes. Everyone else clones only the courses their assignment lets them write.
+   */
+  readonly canCloneAnyCohort = computed(
+    () =>
+      this.isAdmin() &&
+      (this.permissions.can('manageAnyCohort') ||
+        this.permissions.can('writeAnyCohortContent') ||
+        this.permissions.can('changeAnyCohortLifecycle')),
+  );
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header
    * action stays for managers. The backend has the last word on the permission.
@@ -881,6 +954,20 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly search = this.facade.search;
   readonly sort = signal<'recent' | 'name'>('recent');
   readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY));
+
+  readonly sortOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'recent', label: this.i18n.t('courses.list.sortRecent') },
+      { value: 'name', label: this.i18n.t('courses.list.sortName') },
+    ];
+  });
+
+  onSortChange(value: string): void {
+    if (value === 'recent' || value === 'name') {
+      this.sort.set(value);
+    }
+  }
 
   private readonly filteredCohorts = computed(() => {
     const list = this.facade.cohorts();
@@ -1361,6 +1448,8 @@ export class CourseListPageComponent implements LeaveConfirmable {
                       switchMap(questions =>
                         cloneSelectedCourseQuestions(
                           this.questionBank,
+                          this.questionCategories,
+                          event.originCohortId,
                           questions,
                           new Set(questionIds),
                           cloned.id,

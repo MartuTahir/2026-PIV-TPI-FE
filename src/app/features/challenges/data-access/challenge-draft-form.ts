@@ -18,6 +18,7 @@ import {
   toChallengeComposition,
 } from '../practical-challenges/data-access/technology-selection.models';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
+import { VPCR_ENABLED } from '../practical-challenges/data-access/vpcr.flag';
 import {
   CHALLENGE_SETTINGS_DEFAULTS,
   type ChallengeSettings,
@@ -51,11 +52,198 @@ export const CREATE_SETTINGS: ChallengeSettings = {
 export const isWorkspaceType = (value: string): boolean =>
   (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
 
+const CLOSING_TAG_PATTERN = /<\/[a-z][a-z0-9-]*\s*>/i;
+const SELF_CLOSING_TAG_PATTERN = /<[a-z][a-z0-9-]*(?:\s[^>]*)?\/>/i;
+const TAG_WITH_EQ_ATTR_PATTERN =
+  /<[a-z][a-z0-9-]*(?:\s+[a-z_:][a-z0-9_.:-]*)*\s+[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)[^>]*>/i;
+const KNOWN_TAG_OPENING_PATTERN = /<([a-z][a-z0-9-]*)(\s+[^>]*)?\s*>/gi;
+const BOOLEAN_ATTR_LIST_PATTERN = /^\s+[a-z_:][a-z0-9_.:-]*(?:\s+[a-z_:][a-z0-9_.:-]*)*$/i;
+const IDENTIFIER_CHAR_PATTERN = /[A-Za-z0-9_$]/;
+
+const KNOWN_HTML_TAGS: ReadonlySet<string> = new Set([
+  'a',
+  'abbr',
+  'address',
+  'area',
+  'article',
+  'aside',
+  'audio',
+  'b',
+  'base',
+  'bdi',
+  'bdo',
+  'blockquote',
+  'body',
+  'br',
+  'button',
+  'canvas',
+  'caption',
+  'cite',
+  'code',
+  'col',
+  'colgroup',
+  'data',
+  'datalist',
+  'dd',
+  'del',
+  'details',
+  'dfn',
+  'dialog',
+  'div',
+  'dl',
+  'dt',
+  'em',
+  'embed',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'head',
+  'header',
+  'hgroup',
+  'hr',
+  'html',
+  'i',
+  'iframe',
+  'img',
+  'input',
+  'ins',
+  'kbd',
+  'label',
+  'legend',
+  'li',
+  'link',
+  'main',
+  'map',
+  'mark',
+  'marquee',
+  'math',
+  'menu',
+  'meta',
+  'meter',
+  'nav',
+  'noscript',
+  'object',
+  'ol',
+  'optgroup',
+  'option',
+  'output',
+  'p',
+  'param',
+  'picture',
+  'pre',
+  'progress',
+  'q',
+  'rp',
+  'rt',
+  'ruby',
+  's',
+  'samp',
+  'script',
+  'search',
+  'section',
+  'select',
+  'slot',
+  'small',
+  'source',
+  'span',
+  'strong',
+  'style',
+  'sub',
+  'summary',
+  'sup',
+  'svg',
+  'table',
+  'tbody',
+  'td',
+  'template',
+  'textarea',
+  'tfoot',
+  'th',
+  'thead',
+  'time',
+  'title',
+  'tr',
+  'track',
+  'u',
+  'ul',
+  'var',
+  'video',
+  'wbr',
+]);
+
+/**
+ * Whether a string contains HTML/XML markup (closing tags like `</b>`, self-closing tags like
+ * `<br/>`, tags with explicit `=` attributes like `<img src=x>`, `Hola<img src=x>` or
+ * `<custom-tag attr=1>`, or known HTML opening tags such as `<br>`, `<div>`, `<script async>` or
+ * `<input disabled>` not immediately preceded by an identifier character).
+ * Generic type syntax such as `List<T>`, `Optional<String>`, `Map<K, V>`, `Set<S>`,
+ * `Ordenar con <T extends Comparable<T>>`, and mathematical comparisons like
+ * `Complejidad O(n) < O(n²)` or `Si a <b y c> d` are allowed.
+ */
+export const hasHtmlTags = (value: string): boolean => {
+  if (
+    CLOSING_TAG_PATTERN.test(value) ||
+    SELF_CLOSING_TAG_PATTERN.test(value) ||
+    TAG_WITH_EQ_ATTR_PATTERN.test(value)
+  ) {
+    return true;
+  }
+
+  for (const match of value.matchAll(KNOWN_TAG_OPENING_PATTERN)) {
+    const tagName = match[1]?.toLowerCase() ?? '';
+    const attrs = match[2] ?? '';
+    const prevChar = match.index > 0 ? value[match.index - 1] : '';
+    if (IDENTIFIER_CHAR_PATTERN.test(prevChar) || !KNOWN_HTML_TAGS.has(tagName)) {
+      continue;
+    }
+    if (!attrs) return true;
+    // Known HTML tags with boolean attributes (e.g. `<script async>`, `<input disabled>`).
+    // Single-letter tags with loose prose tokens (e.g. `Si a <b y c> d`) are kept allowed unless
+    // they carry `=` attributes (handled above) or closing/self-closing syntax.
+    if (tagName.length > 1 && BOOLEAN_ATTR_LIST_PATTERN.test(attrs)) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
 
 /** Language and frontend of a form where nothing has been picked yet. */
 const DEFAULT_LANGUAGE: string = ProgrammingLanguage.Java;
 const DEFAULT_FRONTEND_KIND = 'none';
+
+/**
+ * What the IDE tutorial cannot use, at its neutral value: no AI (tutor, adjustment), no store items, no time
+ * limit or cooldown, no experience or coins. The tutorial gives no rewards and never waits for a grade, so a
+ * rule left on would only cost the author or the student something for nothing, or cut the tutorial short.
+ */
+function tutorialSettings(chosen: ChallengeSettings): ChallengeSettings {
+  return {
+    ...chosen,
+    llmAllowed: false,
+    tutorMode: null,
+    aiAdjustmentEnabled: false,
+    qualityVariationEnabled: false,
+    itemsAllowed: false,
+    allowedItemEffects: [],
+    maxItemsPerAttempt: null,
+    timeLimitMinutes: null,
+    onTimeLimit: null,
+    cooldownMinutes: 0,
+    coins: null,
+    xp: null,
+  };
+}
 
 /**
  * The definition and rules of a challenge as the authoring screens ask for them: the values, the
@@ -70,6 +258,8 @@ export function createChallengeDraftForm() {
   const languageCatalog = inject(LanguageCatalogService);
   /** The technologies picked and the backend's answer; the language and frontend follow it. */
   const selection = inject(TechnologySelectionStore);
+  /** VPCR stays off the modality select while its screens are visually validated. */
+  const vpcrEnabled = inject(VPCR_ENABLED);
 
   const title = signal('');
   const description = signal('');
@@ -83,6 +273,8 @@ export function createChallengeDraftForm() {
   const programmingLanguage = signal<string>(DEFAULT_LANGUAGE);
   const frontendKind = signal<string>(DEFAULT_FRONTEND_KIND);
   const aiEvaluator = signal(false);
+  /** The author asked for the IDE tutorial; only counts for a practical workspace challenge (`ideTutorial`). */
+  const ideTutorialChosen = signal(false);
   const hasSubmitted = signal(false);
   /** Values the engine refused on the last submit; each field shows it until it changes. */
   const refused = signal<RefusedValues>({});
@@ -151,7 +343,9 @@ export function createChallengeDraftForm() {
     i18n.lang();
     const taken: readonly string[] = creatableTypes();
     const hasPick = selection.selection().length > 0;
-    return FORM_PRACTICAL_TYPES.map(value => {
+    return FORM_PRACTICAL_TYPES.filter(
+      value => vpcrEnabled || value !== PracticalChallengeType.VirtualPeerCodeReview,
+    ).map(value => {
       const label = i18n.t('contentPage.type.' + value);
       return {
         value,
@@ -255,6 +449,7 @@ export function createChallengeDraftForm() {
     const value = title().trim();
     if (!value) return i18n.t('challengeCreate.ui.validation.titleRequired');
     if (value.length > 100) return i18n.t('challengeForm.validation.titleTooLong');
+    if (hasHtmlTags(value)) return i18n.t('challengeForm.validation.titleNoHtml');
     return refusal('title', title());
   });
 
@@ -325,6 +520,7 @@ export function createChallengeDraftForm() {
     return (
       !!value &&
       value.length <= 100 &&
+      !hasHtmlTags(value) &&
       description().trim().length <= DESCRIPTION_HTML_MAX_LENGTH &&
       (type() === 'PRACTICAL' || type() === 'THEORETICAL') &&
       DIFFICULTIES.includes(difficulty())
@@ -398,13 +594,40 @@ export function createChallengeDraftForm() {
 
   /** The chosen settings with the AI decision applied; with one attempt, no retry-only options. */
   const settingsToSend = (llmAllowed: boolean): ChallengeSettings => {
+    // The IDE tutorial never uses the AI, whatever the page decided: the student could spend it for nothing.
+    const ai = llmAllowed && !ideTutorial();
     const chosen: ChallengeSettings = {
       ...settings(),
-      llmAllowed,
+      llmAllowed: ai,
       // The tutor type only exists with the AI on; none chosen means the one the engine applies anyway.
-      tutorMode: llmAllowed ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,
+      tutorMode: ai ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,
     };
+    if (ideTutorial()) return tutorialSettings(chosen);
     return allowsSingleAttempt(context()) ? withoutRetryOptions(chosen) : chosen;
+  };
+
+  /**
+   * Whether the IDE tutorial can be offered: the guided mode opens the IDE, so only a practical workspace
+   * challenge. Theoretical and inline modalities never offer it.
+   */
+  const offersIdeTutorial = computed(
+    () => type() === 'PRACTICAL' && isWorkspaceType(practicalType()),
+  );
+  /** The tutorial mark that is really sent: chosen AND still offered (a type change drops it). */
+  const ideTutorial = computed(() => ideTutorialChosen() && offersIdeTutorial());
+
+  /**
+   * Turns the IDE tutorial on or off. On, every rule the tutorial cannot use goes to its neutral value
+   * (no AI evaluator, no attempts to count, no pass mark), so nothing the author set earlier travels with it.
+   * Off, the author's values are not brought back: they set them again if they want them.
+   */
+  const chooseIdeTutorial = (on: boolean): void => {
+    ideTutorialChosen.set(on);
+    if (!on || !offersIdeTutorial()) return;
+    settings.update(current => tutorialSettings(current));
+    retries.set('0');
+    approvalThreshold.set('0');
+    aiEvaluator.set(false);
   };
 
   /** What the engine receives to create the challenge. */
@@ -413,9 +636,11 @@ export function createChallengeDraftForm() {
     description: description().trim(),
     type: type(),
     difficulty: difficulty(),
-    retries: Number(retries().trim()),
-    approvalThreshold: Number(approvalThreshold().trim()),
+    // The tutorial has no attempts to count and no pass mark: the engine ignores them, so neutral ones go.
+    retries: ideTutorial() ? 0 : Number(retries().trim()),
+    approvalThreshold: ideTutorial() ? 0 : Number(approvalThreshold().trim()),
     settings: settingsToSend(llmAllowed),
+    ...(ideTutorial() ? { ideTutorial: true } : {}),
   });
 
   /**
@@ -488,6 +713,10 @@ export function createChallengeDraftForm() {
     programmingLanguage,
     frontendKind,
     aiEvaluator,
+    ideTutorialChosen,
+    chooseIdeTutorial,
+    offersIdeTutorial,
+    ideTutorial,
     hasSubmitted,
     refused,
     languageCatalog,

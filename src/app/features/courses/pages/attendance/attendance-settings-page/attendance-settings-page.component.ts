@@ -434,7 +434,7 @@ export class AttendanceSettingsPageComponent {
 
   protected readonly maxStatuses = MAX_ATTENDANCE_STATUSES;
   protected readonly alertTypes = ATTENDANCE_ALERT_TYPES;
-  protected readonly canWrite = this.facade.canWrite;
+  protected readonly canWrite = this.facade.canWriteAttendance;
   /** Help of the statuses, the QR and the suspicion alerts, beside their headings. */
   protected readonly help = COURSES_HELP_TOPICS;
 

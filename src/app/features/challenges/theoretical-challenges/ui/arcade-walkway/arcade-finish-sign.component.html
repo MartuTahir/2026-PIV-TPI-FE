@@ -7,7 +7,12 @@
 @if (pirate()) {
   <app-arcade-pirate-frame />
 }
-<h3 id="finish-sign-title" class="finish-title" [class.empty-submission]="emptySubmission()">
+<h3
+  arcadeSignTitle
+  id="finish-sign-title"
+  class="finish-title"
+  [class.empty-submission]="emptySubmission()"
+>
   {{
     (emptySubmission()
       ? 'arcadeWalkway.finishEmptyTitle'
@@ -28,13 +33,20 @@
   }
   @if (awaitingReview() && !emptySubmission()) {
     <p class="finish-grade finish-review">
-      {{
-        (pendingCount() === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany')
-          | t: { count: pendingCount() }
-      }}
+      <!-- A result whose correction is withheld lists no questions, so it says so without a count. -->
+      @if (pendingCount() > 0) {
+        {{
+          (pendingCount() === 1
+            ? 'arcadeWalkway.finishReviewOne'
+            : 'arcadeWalkway.finishReviewMany'
+          ) | t: { count: pendingCount() }
+        }}
+      } @else {
+        {{ 'arcadeWalkway.finishReviewPending' | t }}
+      }
     </p>
   }
-  @if (correctionVisible() && grade(); as gradeLabel) {
+  @if ((correctionVisible() || answersVisible()) && grade(); as gradeLabel) {
     <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade: gradeLabel } }}</p>
   }
   @if (calculating()) {
@@ -87,35 +99,42 @@
   }
   @if (!calculating() && !emptySubmission()) {
     <div class="finish-items" aria-live="polite">
-      <span class="reward-heading">{{ 'attemptResult.reward.items.heading' | t }}:</span>
-      @if (itemsLoading()) {
-        <span class="items-status">{{ 'attemptResult.reward.items.loading' | t }}</span>
-      } @else if (!items()) {
-        <span class="items-status">{{ 'attemptResult.reward.items.unavailable' | t }}</span>
-      } @else if (itemRows().length === 0) {
-        <span class="items-status">
-          {{ pendingNote() ?? 'attemptResult.reward.items.none' | t }}
-        </span>
+      @if (itemsKnownEmpty()) {
+        <!-- Known to be none: the sign says it alone, without the title of the list. -->
+        <span class="items-status">{{ 'attemptResult.reward.items.noneEntered' | t }}</span>
       } @else {
-        @for (row of itemRows(); track row.item.id) {
-          <span class="reward-chip">
-            <generic-item-icon
-              [kind]="row.item.art.kind"
-              [tier]="row.item.art.tier"
-              [variant]="row.item.art.variant ?? 'default'"
-              [size]="22"
-            />
-            <strong>{{ row.item.name ?? (row.nameKey | t) }}</strong>
-            <span class="items-hint">
-              {{
-                row.hintKey
-                  | t: { left: row.item.remainingUses ?? 0, max: row.item.maxCharges ?? 0 }
-              }}
-            </span>
+        <span class="reward-heading">{{ 'attemptResult.reward.items.heading' | t }}:</span>
+        @if (itemsLoading()) {
+          <span class="items-status">{{ 'attemptResult.reward.items.loading' | t }}</span>
+        } @else if (itemsUnverifiable()) {
+          <span class="items-status">{{ 'attemptResult.reward.notVerifiable' | t }}</span>
+        } @else if (!items()) {
+          <span class="items-status">{{ 'attemptResult.reward.items.unavailable' | t }}</span>
+        } @else if (itemRows().length === 0) {
+          <span class="items-status">
+            {{ pendingNote() ?? 'attemptResult.reward.items.noNews' | t }}
           </span>
-        }
-        @if (pendingNote(); as note) {
-          <span class="items-status">{{ note | t }}</span>
+        } @else {
+          @for (row of itemRows(); track row.item.id) {
+            <span class="reward-chip">
+              <generic-item-icon
+                [kind]="row.item.art.kind"
+                [tier]="row.item.art.tier"
+                [variant]="row.item.art.variant ?? 'default'"
+                [size]="22"
+              />
+              <strong>{{ row.item.name ?? (row.nameKey | t) }}</strong>
+              <span class="items-hint">
+                {{
+                  row.hintKey
+                    | t: { left: row.item.remainingUses ?? 0, max: row.item.maxCharges ?? 0 }
+                }}
+              </span>
+            </span>
+          }
+          @if (pendingNote(); as note) {
+            <span class="items-status">{{ note | t }}</span>
+          }
         }
       }
     </div>
@@ -125,6 +144,7 @@
   <!-- The way out comes first, as the secondary action before the main one. -->
   @if (themedActions()) {
     <button
+      arcadeSignButton
       type="button"
       genericButton
       variant="secondary"
@@ -137,8 +157,23 @@
         (hasCourse() ? 'theoretical.attempt.header.backToCourse' : 'arcadeWalkway.finishHome') | t
       }}
     </button>
-    @if (correctionVisible()) {
+    <!-- The summary of the attempt, as in the classic view: the recap of its items first, then
+         what it earned, under the scene. -->
+    <button
+      arcadeSignButton
+      type="button"
+      genericButton
+      variant="secondary"
+      size="md"
+      class="finish-summary themed-action"
+      (keydown)="$event.stopPropagation()"
+      (click)="summary.emit()"
+    >
+      {{ 'arcadeWalkway.finishSummary' | t }}
+    </button>
+    @if (correctionVisible() || answersVisible()) {
       <button
+        arcadeSignButton
         type="button"
         genericButton
         variant="primary"
@@ -155,6 +190,7 @@
   } @else {
     <!-- The way out is always there: the roadmap it started from, or the home when there is none. -->
     <button
+      arcadeSignButton
       type="button"
       genericButton
       variant="secondary"
@@ -167,9 +203,22 @@
         (hasCourse() ? 'theoretical.attempt.header.backToCourse' : 'arcadeWalkway.finishHome') | t
       }}
     </button>
+    <button
+      arcadeSignButton
+      type="button"
+      genericButton
+      variant="secondary"
+      size="sm"
+      class="finish-summary"
+      (keydown)="$event.stopPropagation()"
+      (click)="summary.emit()"
+    >
+      {{ 'arcadeWalkway.finishSummary' | t }}
+    </button>
     <!-- Enter and space must press the button, not reach the scene, which talks with them. -->
-    @if (correctionVisible()) {
+    @if (correctionVisible() || answersVisible()) {
       <button
+        arcadeSignButton
         genericButton
         type="button"
         class="pixel-button finish-detail"

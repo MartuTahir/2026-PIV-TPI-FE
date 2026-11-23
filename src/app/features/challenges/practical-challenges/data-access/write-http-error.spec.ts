@@ -110,6 +110,74 @@ describe('writeHttpFailure', () => {
   it('returns undefined for a non-HTTP rejection', () => {
     expect(writeHttpFailure(new Error('boom'))).toBeUndefined();
   });
+
+  it('reads missingSelectors from ApiError root, params or details', () => {
+    const atRoot = writeHttpFailure(
+      new ApiError(
+        problem({
+          code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+          missingSelectors: ['ar.edu.utn.CalcTest#ghost'],
+        } as Partial<ProblemDetails>),
+        null,
+      ),
+    );
+    const inParams = writeHttpFailure(
+      new ApiError(
+        problem({
+          code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+          params: { missingSelectors: ['ar.edu.utn.CalcTest#one', 'ar.edu.utn.CalcTest#two'] },
+        }),
+        null,
+      ),
+    );
+    const inDetails = writeHttpFailure(
+      new ApiError(
+        problem({
+          code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+          details: { missingSelectors: ['  hidden/math.test.ts > missing  ', ''] },
+        } as Partial<ProblemDetails>),
+        null,
+      ),
+    );
+
+    expect(atRoot?.details.missingSelectors).toEqual(['ar.edu.utn.CalcTest#ghost']);
+    expect(inParams?.details.missingSelectors).toEqual([
+      'ar.edu.utn.CalcTest#one',
+      'ar.edu.utn.CalcTest#two',
+    ]);
+    expect(inDetails?.details.missingSelectors).toEqual(['hidden/math.test.ts > missing']);
+  });
+
+  it('reads missingSelectors or missing_selectors from HttpErrorResponse bodies and drops invalid entries', () => {
+    const fromDetails = writeHttpFailure(
+      new HttpErrorResponse({
+        status: 409,
+        error: {
+          code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+          details: { missing_selectors: ['SuiteTest#broken', 42, '   '] },
+        },
+      }),
+    );
+    const fromParams = writeHttpFailure(
+      new HttpErrorResponse({
+        status: 409,
+        error: {
+          code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+          params: { missingSelectors: ['SuiteTest#other'] },
+        },
+      }),
+    );
+    const empty = writeHttpFailure(
+      new HttpErrorResponse({
+        status: 409,
+        error: { missingSelectors: [] },
+      }),
+    );
+
+    expect(fromDetails?.details.missingSelectors).toEqual(['SuiteTest#broken']);
+    expect(fromParams?.details.missingSelectors).toEqual(['SuiteTest#other']);
+    expect(empty?.details.missingSelectors).toBeUndefined();
+  });
 });
 
 describe('toWriteHttpError', () => {
@@ -165,7 +233,12 @@ describe('toWriteHttpError', () => {
     const error = toWriteHttpError(
       new HttpErrorResponse({
         status: 429,
-        error: { type: 'problem-type', title: 'Title', detail: 'Detail' },
+        error: {
+          type: 'problem-type',
+          title: 'Title',
+          detail: 'Detail',
+          params: { missingSelectors: ['A#b'] },
+        },
         headers: new HttpHeaders({ 'Retry-After': '60' }),
       }),
       'POST /x',
@@ -177,6 +250,7 @@ describe('toWriteHttpError', () => {
     expect(error.title).toBe('Title');
     expect(error.detail).toBe('Detail');
     expect(error.retryAfter).toBe('60');
+    expect(error.missingSelectors).toEqual(['A#b']);
   });
 });
 
@@ -406,6 +480,9 @@ describe('compositionFailureKey', () => {
     ['https://errors.example/composition-conflict', 'conflict'],
     ['composition-version-unsupported', 'versionUnsupported'],
     ['execution-function-required', 'functionRequired'],
+    ['STACK_UNAVAILABLE', 'stackUnavailable'],
+    ['FRONTEND_KIND_NOT_SUPPORTED', 'frontendNotSupported'],
+    ['frontend-kind-unavailable', 'frontendUnavailable'],
   ])('maps %s to its own text', (code, slug) => {
     const key = compositionFailureKey(code);
     expect(key).toBe(`technologySelector.failure.${slug}`);

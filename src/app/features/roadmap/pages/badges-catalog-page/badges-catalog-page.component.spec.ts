@@ -7,6 +7,7 @@ import { Subject, finalize, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import {
   BadgeCatalog,
@@ -18,6 +19,10 @@ import {
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import {
+  RecoveryEventsService,
+  type RecoveryStreamEvent,
+} from '../../data-access/recovery/recovery-events.service';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import { BadgesCatalogPageComponent } from './badges-catalog-page.component';
@@ -53,6 +58,9 @@ interface BadgesCatalogInternals {
   showHidden: WritableSignal<boolean>;
   hiddenCount: Signal<number>;
   changeVisibility: (badge: BadgeCatalog, hidden: boolean) => void;
+  requestVisibility: (badge: BadgeCatalog) => void;
+  confirmHide: () => void;
+  hideTarget: WritableSignal<BadgeCatalog | null>;
   changingVisibility: Signal<boolean>;
   visibilityErrorKey: Signal<string | null>;
   valueInvalid: Signal<boolean>;
@@ -61,6 +69,7 @@ interface BadgesCatalogInternals {
   openSuggested: () => void;
   openDetail: (badge: BadgeCatalog) => void;
   detailOpen: WritableSignal<boolean>;
+  view: WritableSignal<'cards' | 'list'>;
   closeSuggested: () => void;
   toggleSuggested: (key: string, checked: boolean) => void;
   setSuggestedValue: (key: string, value: string) => void;
@@ -132,6 +141,7 @@ describe('BadgesCatalogPageComponent', () => {
   let component: BadgesCatalogPageComponent;
   let badgesDataMock: BadgesDataPortMock;
   let storeCourseCohortIdSpy: ReturnType<typeof vi.fn>;
+  let emitBadgeEvent: (payload: unknown) => void;
 
   const COURSE_ID = 'cohort-abc-123';
   const SAMPLE_BADGE: BadgeCatalog = {
@@ -149,6 +159,7 @@ describe('BadgesCatalogPageComponent', () => {
     initialBadges = [SAMPLE_BADGE],
     role: 'TEACHER' | 'STUDENT' = 'TEACHER',
   ): Promise<void> {
+    emitBadgeEvent = () => undefined;
     badgesDataMock = {
       catalogResource: BadgesDataPort.prototype.catalogResource,
       getCatalog: vi.fn(() => of(initialBadges)),
@@ -177,6 +188,20 @@ describe('BadgesCatalogPageComponent', () => {
       imports: [BadgesCatalogPageComponent],
       providers: [
         { provide: PermissionsService, useValue: permissionsStub },
+        {
+          provide: RecoveryEventsService,
+          useValue: {
+            subscribe: vi.fn(
+              (
+                _courseId: string,
+                listener: (type: RecoveryStreamEvent, payload: unknown) => void,
+              ) => {
+                emitBadgeEvent = payload => listener('badges_changed', payload);
+                return vi.fn();
+              },
+            ),
+          },
+        },
         provideRouter([
           { path: 'roadmap/badges/:id', component: BadgesCatalogPageComponent },
           { path: 'badges/:id', component: BadgesCatalogPageComponent },
@@ -186,6 +211,10 @@ describe('BadgesCatalogPageComponent', () => {
         { provide: BadgesDataPort, useValue: badgesDataMock },
         { provide: RoadmapRoleService, useValue: roleServiceMock },
         { provide: RoadmapStore, useValue: storeMock },
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal({ id: 'student-1' }) },
+        },
       ],
     }).compileComponents();
 
@@ -203,6 +232,36 @@ describe('BadgesCatalogPageComponent', () => {
       expect(page.querySelector('app-student-badges')).not.toBeNull();
       expect(page.textContent).toContain('Mis insignias');
       expect(page.textContent).not.toContain('Pionero');
+    });
+
+    it('refreshes own badges from the course event in the page container', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const calls = badgesDataMock.getStudentBadges.mock.calls.length;
+
+      emitBadgeEvent({ change: 'awarded', student_id: 'student-2' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls);
+
+      emitBadgeEvent({ change: 'awarded', student_id: 'student-1' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 1);
+    });
+
+    it('refreshes own badges from a badge event of the student stream, which has no student_id', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const calls = badgesDataMock.getStudentBadges.mock.calls.length;
+
+      emitBadgeEvent({ change: 'awarded' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 1);
+
+      emitBadgeEvent({ change: 'catalog' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 2);
     });
 
     it('has an info button beside the title that says what the badges are for', async () => {
@@ -231,15 +290,30 @@ describe('BadgesCatalogPageComponent', () => {
       );
     });
 
-    it('has a link back to the course, which the teacher does not need', async () => {
+    it('explains the suggested badges in their dialog and the statistics in their section', async () => {
+      await setup([SAMPLE_BADGE], 'TEACHER');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const root = harness.routeNativeElement!;
+
+      const suggestedButton = [
+        ...root.querySelectorAll<HTMLButtonElement>('.badge-actions button'),
+      ].find(button => button.textContent?.includes('Insignias sugeridas'));
+      suggestedButton?.click();
+      harness.detectChanges();
+
+      const label = (selector: string): string | null | undefined =>
+        root.querySelector(`${selector} app-help-hint button`)?.getAttribute('aria-label');
+      expect(label('.suggested-tools')).toBe('Ayuda: Insignias sugeridas');
+      expect(label('.catalog-stats')).toBe('Ayuda: Estadísticas de las insignias');
+    });
+
+    it('delegates the back link to the shell instead of rendering a duplicate inside the page', async () => {
       await setup([SAMPLE_BADGE], 'STUDENT');
       await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
       harness.detectChanges();
 
-      const back = harness.routeNativeElement!.querySelector('a.back');
-
-      expect(back?.getAttribute('href')).toBe(`/courses/${COURSE_ID}/general`);
-      expect(back?.textContent).toContain('Curso');
+      expect(harness.routeNativeElement!.querySelector('a.back')).toBeNull();
     });
 
     it('a teacher without the badge catalogue (the GESTOR pack) sends no request', async () => {
@@ -613,6 +687,69 @@ describe('BadgesCatalogPageComponent', () => {
     expect(comp.showForm()).toBe(false);
   });
 
+  const SYSTEM_BADGE: BadgeCatalog = {
+    badgeId: 'sys-1',
+    code: 'badge_first_try',
+    name: 'Primer intento',
+    description: 'Insignia del sistema',
+    type: 'CROSS_CUTTING',
+    origin: 'SYSTEM',
+  };
+
+  describe('actions in the detail of a badge', () => {
+    const detailButtons = async (badge: BadgeCatalog): Promise<string[]> => {
+      await setup([badge], 'TEACHER');
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      const comp = component as unknown as BadgesCatalogInternals;
+      comp.openDetail(badge);
+      harness.detectChanges();
+      return [...harness.routeNativeElement!.querySelectorAll('.detail-actions button')].map(
+        button => button.textContent?.trim() ?? '',
+      );
+    };
+
+    it('lets the teacher edit or delete a badge of the course', async () => {
+      expect(await detailButtons(SAMPLE_BADGE)).toEqual(['Editar', 'Eliminar']);
+    });
+
+    it('lets the teacher hide a badge of the platform', async () => {
+      expect(await detailButtons(SYSTEM_BADGE)).toEqual(['Ocultar']);
+    });
+  });
+
+  describe('rows of the list', () => {
+    const openList = async (): Promise<BadgesCatalogInternals> => {
+      await setup([SYSTEM_BADGE], 'TEACHER');
+      component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
+      const comp = component as unknown as BadgesCatalogInternals;
+      comp.view.set('list');
+      harness.detectChanges();
+      return comp;
+    };
+
+    it('opens the detail from a click anywhere on the row', async () => {
+      const comp = await openList();
+
+      harness
+        .routeNativeElement!.querySelector<HTMLElement>('.catalog-table td:nth-child(3)')!
+        .click();
+      harness.detectChanges();
+
+      expect(comp.detailOpen()).toBe(true);
+    });
+
+    it('does not open the detail when the click is on the action of the row', async () => {
+      const comp = await openList();
+
+      harness
+        .routeNativeElement!.querySelector<HTMLElement>('.catalog-row-actions button')!
+        .click();
+      harness.detectChanges();
+
+      expect(comp.detailOpen()).toBe(false);
+    });
+  });
+
   it('opens the detail of a badge with how it is earned, and goes from there to its editor', async () => {
     await setup();
     component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
@@ -625,11 +762,11 @@ describe('BadgesCatalogPageComponent', () => {
     const detail = harness.routeNativeElement!.querySelector('.detail')?.textContent ?? '';
     expect(comp.detailOpen()).toBe(true);
     expect(detail).toContain('Cómo se consigue');
-    expect(detail).toContain('Editar');
 
     const edit = [
-      ...harness.routeNativeElement!.querySelectorAll<HTMLElement>('.detail button'),
+      ...harness.routeNativeElement!.querySelectorAll<HTMLElement>('.detail-actions button'),
     ].find(b => b.textContent?.includes('Editar'));
+    expect(edit).toBeDefined();
     edit!.click();
     harness.detectChanges();
 
@@ -1431,6 +1568,38 @@ describe('BadgesCatalogPageComponent', () => {
       expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(2);
     });
 
+    it('asks before hiding a badge and hides it only once confirmed', async () => {
+      const comp = await open([PLATFORM_BADGE]);
+
+      comp.requestVisibility(PLATFORM_BADGE);
+      expect(comp.hideTarget()).toBe(PLATFORM_BADGE);
+      expect(badgesDataMock.setHidden).not.toHaveBeenCalled();
+
+      comp.confirmHide();
+      expect(comp.hideTarget()).toBeNull();
+      expect(badgesDataMock.setHidden).toHaveBeenCalledWith(COURSE_ID, 'sys-1', true);
+    });
+
+    it('does not hide anything when the question is cancelled', async () => {
+      const comp = await open([PLATFORM_BADGE]);
+
+      comp.requestVisibility(PLATFORM_BADGE);
+      comp.hideTarget.set(null);
+      comp.confirmHide();
+
+      expect(badgesDataMock.setHidden).not.toHaveBeenCalled();
+    });
+
+    it('shows a hidden badge again without asking', async () => {
+      const off: BadgeCatalog = { ...PLATFORM_BADGE, hidden: true };
+      const comp = await open([off]);
+
+      comp.requestVisibility(off);
+
+      expect(comp.hideTarget()).toBeNull();
+      expect(badgesDataMock.setHidden).toHaveBeenCalledWith(COURSE_ID, 'sys-1', false);
+    });
+
     it('says why turning a badge off failed', async () => {
       const comp = await open([PLATFORM_BADGE]);
       badgesDataMock.setHidden.mockReturnValueOnce(
@@ -1475,6 +1644,49 @@ describe('BadgesCatalogPageComponent', () => {
       await harness.fixture.whenStable();
 
       expect(badgesDataMock.getStats).toHaveBeenCalledWith(COURSE_ID);
+    });
+
+    it('does not reload the catalog when a badge is awarded', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      const catalogCalls = badgesDataMock.getCatalog.mock.calls.length;
+      emitBadgeEvent({ change: 'awarded', student_id: 'student-1' });
+      await harness.fixture.whenStable();
+
+      expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(catalogCalls);
+      expect(badgesDataMock.getStats).not.toHaveBeenCalled();
+      expect(comp.statsOpen()).toBe(false);
+    });
+
+    it('reloads the catalog when the badge catalog changes', async () => {
+      await open([SAMPLE_BADGE]);
+      const catalogCalls = badgesDataMock.getCatalog.mock.calls.length;
+      emitBadgeEvent({ change: 'catalog' });
+      await harness.fixture.whenStable();
+
+      expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(catalogCalls + 1);
+      expect(badgesDataMock.getStats).not.toHaveBeenCalled();
+    });
+
+    it('reloads statistics for a badge event only while their section is open', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      emitBadgeEvent({ change: 'awarded' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStats).not.toHaveBeenCalled();
+
+      comp.statsOpen.set(true);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      const statsCalls = badgesDataMock.getStats.mock.calls.length;
+      vi.useFakeTimers();
+      try {
+        emitBadgeEvent({ change: 'awarded' });
+        await vi.advanceTimersByTimeAsync(2000);
+        harness.detectChanges();
+
+        expect(badgesDataMock.getStats).toHaveBeenCalledTimes(statsCalls + 1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('offers the statistics only to a teacher', async () => {

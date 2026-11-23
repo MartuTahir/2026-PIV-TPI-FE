@@ -40,7 +40,7 @@
   align-items: center;
 }
 
-/* The points, their toggle and the actions share one line, centred on the row. */
+/* The points and the actions share one line, centred on the row. */
 .points {
   display: flex;
   flex-wrap: wrap;
@@ -49,32 +49,17 @@
   align-self: center;
 }
 
-/* The field of «Personalizado» takes a line of its own under the select and the lock. */
-.points-custom {
-  flex-basis: 100%;
-  min-width: 10rem;
-}
-
-/* The label stays for readers: the number, its lock and the row say the rest, and the row
-   stays one line tall so more questions fit without scrolling. */
-.points-input ::ng-deep .tpi-field > label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+/* The shared-out points, as text: the same height whatever the value, so the row never changes size. */
+.points-value {
+  min-width: 4.5rem;
+  text-align: end;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.points-input {
-  width: 6.5rem;
-}
-
-/* The listbox opens as wide as its longest option, «Personalizado» included, not as the 6.5rem select. */
-.points-input ::ng-deep .tpi-select-listbox {
-  right: auto;
-  width: max-content;
-  min-width: 100%;
+.points-value.is-error {
+  color: var(--tpi-danger);
 }
 
 .row-actions {
@@ -115,13 +100,63 @@
   }
 }
 
-/* The open lock is dim: the points still split themselves. */
-.lock-toggle:not(.is-locked) {
-  opacity: 0.55;
+/* The menu layout (Figma 2.8b): a plain number, «Tipo · Categoría» as text, «Puntos» beside the box.
+   The handle column stays in the grid, empty: the wizard reorders from the menu. */
+:host(.is-menu) .question-number {
+  width: auto;
+  border: 0;
+  color: var(--tpi-text-secondary);
+  font-weight: 600;
 }
 
-.lock-toggle:not(.is-locked):hover {
-  opacity: 1;
+/* Under the statement the points sit at the right of the card, next to the actions, not at its left. */
+:host(.is-menu) .points {
+  justify-content: flex-end;
+}
+
+/*
+ * The wizard draws no drag handle, so the grid has no column for it: the number, the statement,
+ * the points and the actions take the four columns. With the handle's column kept, the statement
+ * fell into the number's 2.25rem one and the points took all the room.
+ */
+:host(.is-menu) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+@container (width < 40rem) {
+  :host(.is-menu) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  :host(.is-menu) .question-content {
+    grid-column: 2 / -1;
+  }
+
+  :host(.is-menu) .points {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  :host(.is-menu) .row-actions {
+    grid-column: 3;
+    grid-row: 2;
+  }
+}
+
+.meta-line,
+.points-caption {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* In the wizard the statement is bold and, with its type under it, a little smaller. */
+:host(.is-menu) .statement {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+:host(.is-menu) .meta-line {
+  font-size: var(--fs-micro);
 }
 
 /* A compact card of the grid view: the statement, then the points and actions on one line. */
@@ -151,11 +186,6 @@
   grid-row: 2;
   align-items: center;
   justify-self: start;
-}
-
-:host(.is-compact) .points-input {
-  flex: none;
-  width: 5.5rem;
 }
 
 :host(.is-compact) .row-actions {

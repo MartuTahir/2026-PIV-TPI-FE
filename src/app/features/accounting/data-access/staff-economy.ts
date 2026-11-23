@@ -7,6 +7,7 @@ import {
   type BackendLivesMovement,
 } from './accounting-http/backend-accounting.dto';
 import {
+  CASINO_SESSION_KEY,
   COIN_KIND_KEYS,
   LIFE_KIND_KEYS,
   UNKNOWN_KIND_KEYS,
@@ -98,6 +99,12 @@ export interface StaffStudent {
   studentNumber: string | null;
 }
 
+/** Query params one option of the "Tipo" filter sends. */
+export interface MovementFilterParams {
+  resource?: readonly string[];
+  movement_type?: readonly string[];
+}
+
 /**
  * Query params of each option of the "Tipo" filter. The movements are read by transaction
  * (`group=transaction`), and a transaction comes whole when any of its parts matches: a filter of
@@ -110,6 +117,8 @@ export const MOVEMENT_FILTERS = {
   challenge: {
     movement_type: [
       'CHALLENGE_CREDIT',
+      // An attempt whose whole amount is bonus has no `CHALLENGE_CREDIT` to match.
+      'CHALLENGE_BONUS_CREDIT',
       'CHALLENGE_ADJUSTMENT_CREDIT',
       'CHALLENGE_ADJUSTMENT_DEBIT',
       // The items the challenge spent, or gave back when its grade changed.
@@ -216,10 +225,13 @@ const CHIPS = {
   item: { label: 'item', tone: 'secondary' },
   coins: { label: 'coins', tone: 'gold' },
   manual: { label: 'manual', tone: 'primary' },
+  // Legacy: casino feature removed; historical movements only.
+  casino: { label: 'casino', tone: 'secondary' },
 } as const satisfies Record<string, MovementChip>;
 
 const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
   CHALLENGE_CREDIT: CHIPS.challenge,
+  CHALLENGE_BONUS_CREDIT: CHIPS.challenge,
   CHALLENGE_ADJUSTMENT_CREDIT: CHIPS.adjustment,
   CHALLENGE_ADJUSTMENT_DEBIT: CHIPS.adjustment,
   DIRECT_PURCHASE_DEBIT: CHIPS.purchase,
@@ -232,11 +244,26 @@ const COIN_CHIPS: Readonly<Record<string, MovementChip>> = {
   COINS_REVERSAL: CHIPS.reversal,
   MANUAL_GRANT_CREDIT: CHIPS.manual,
   MANUAL_GRANT_DEBIT: CHIPS.manual,
+  CASINO_BUY_IN_DEBIT: CHIPS.casino,
+  CASINO_PAYOUT_CREDIT: CHIPS.casino,
 };
+
+/**
+ * Legacy: casino feature removed; historical movements only.
+ * A game room session joined into one row (its buy-in and its payout share the order): named as
+ * the session, since the row shows both the coins that went in and the ones that came back.
+ */
+function withCasinoSessionTitle(movement: StaffMovement): StaffMovement {
+  const types = new Set(staffMovementParts(movement).map(part => part.movementType));
+  return types.has('CASINO_BUY_IN_DEBIT') && types.has('CASINO_PAYOUT_CREDIT')
+    ? { ...movement, titleKey: CASINO_SESSION_KEY }
+    : movement;
+}
 
 /** Movements of a challenge: their `sourceReferenceId` can be a Motor attempt. */
 const CHALLENGE_TYPES: ReadonlySet<string> = new Set([
   'CHALLENGE_CREDIT',
+  'CHALLENGE_BONUS_CREDIT',
   'COINS_REVERSAL',
   'CHALLENGE_DEDUCT',
   'CHALLENGE_RECOVERY_CREDIT',
@@ -247,6 +274,8 @@ const CHALLENGE_TYPES: ReadonlySet<string> = new Set([
 /** The result a challenge movement states by its own type. */
 const OUTCOMES: Readonly<Record<string, 'approved' | 'disapproved'>> = {
   CHALLENGE_CREDIT: 'approved',
+  // Only an approved attempt credits coins, so its bonus too.
+  CHALLENGE_BONUS_CREDIT: 'approved',
   CHALLENGE_RECOVERY_CREDIT: 'approved',
   CHALLENGE_DEDUCT: 'disapproved',
 };
@@ -339,7 +368,7 @@ export function joinStaffTransactions(movements: readonly StaffMovement[]): Staf
     if (!legs.length) return head;
     // A reversal of a challenge writes one coins entry per credit it undoes: they read as one.
     const [first, ...rest] = joinStaffLegs([head, ...legs]);
-    return rest.length ? { ...first, legs: rest } : first;
+    return withCasinoSessionTitle(rest.length ? { ...first, legs: rest } : first);
   });
 }
 

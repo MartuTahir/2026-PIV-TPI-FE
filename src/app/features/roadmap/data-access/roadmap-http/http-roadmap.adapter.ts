@@ -29,6 +29,7 @@ import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import {
   Activity,
+  type BoundaryText,
   CONTENT_LINK_FAILED,
   Connection,
   CourseMaterials,
@@ -643,7 +644,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
   ): Observable<void> {
     return this.getRoadmap(courseCohortId, undefined, QUIET_READ).pipe(
       switchMap((roadmap: Roadmap) => {
-        const ordered = [...roadmap.sections].sort((a: Section, b: Section) => a.order - b.order);
+        const allSections = withSubsections(roadmap.sections);
+        const currentSection = allSections.find(section => section.id === sectionId);
+        const siblings = currentSection?.parentSectionId
+          ? (allSections.find(section => section.id === currentSection.parentSectionId)
+              ?.subsections ?? [])
+          : roadmap.sections;
+        const ordered = [...siblings].sort((a: Section, b: Section) => a.order - b.order);
         const index = ordered.findIndex((section: Section) => section.id === sectionId);
         const neighbor = direction === 'up' ? ordered[index - 1] : ordered[index + 1];
         if (index < 0 || !neighbor) {
@@ -797,6 +804,77 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       ),
       this.fail('addActivity'),
     );
+  }
+
+  override cloneChallengeActivity(
+    destinationCohortId: string,
+    sectionId: string,
+    sourceCohortId: string,
+    sourceNodeId: string,
+    dto: NewActivity,
+    sortOrder?: number,
+  ): Observable<Activity> {
+    return this.getRoadmap(destinationCohortId, undefined, QUIET_READ).pipe(
+      switchMap((roadmap: Roadmap) => {
+        const section = withSubsections(roadmap.sections).find(entry => entry.id === sectionId);
+        if (!section) {
+          return throwError(
+            () =>
+              new RoadmapApiError('cloneChallengeActivity', 404, 'section.not-found', sectionId),
+          );
+        }
+        return this.http.post<ApiResponse<BackendNodeResponse>>(
+          `${ROADMAP_API_PREFIX}/sections/${sectionId}/nodes/clone`,
+          {
+            source_course_id: sourceCohortId,
+            source_node_id: sourceNodeId,
+            node: toBackendNodeBody(dto, sortOrder ?? section.activities.length + 1),
+          },
+          quietRequest(),
+        );
+      }),
+      map((response: ApiResponse<BackendNodeResponse>) => ({
+        ...backendNodeToActivity(response.data),
+        sectionId: response.data.sectionId ?? sectionId,
+      })),
+      this.fail('cloneChallengeActivity'),
+    );
+  }
+
+  override updateBoundaryText(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    text: BoundaryText,
+  ): Observable<Activity> {
+    void courseCohortId;
+    void sectionId;
+    return this.http
+      .patch<ApiResponse<BackendNodeResponse>>(
+        `${ROADMAP_API_PREFIX}/nodes/${activityId}`,
+        toBackendNodePatchBody({ name: text.name, description: text.description }),
+        quietRequest(),
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse>) => backendNodeToActivity(response.data)),
+        this.fail('updateBoundaryText'),
+      );
+  }
+
+  override restoreBoundaries(courseCohortId: string, sectionId: string): Observable<Activity[]> {
+    void courseCohortId;
+    return this.http
+      .post<ApiResponse<BackendNodeResponse[]>>(
+        `${ROADMAP_API_PREFIX}/sections/${sectionId}/boundaries`,
+        {},
+        quietRequest(),
+      )
+      .pipe(
+        map((response: ApiResponse<BackendNodeResponse[]>) =>
+          (response.data ?? []).map(backendNodeToActivity),
+        ),
+        this.fail('restoreBoundaries'),
+      );
   }
 
   override updateActivity(

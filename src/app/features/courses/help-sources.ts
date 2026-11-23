@@ -262,4 +262,10 @@ export const COURSES_HELP_SOURCES: Readonly<Record<CoursesHelpTopicId, HelpSourc
     `${SCREEN}/ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component.html`,
     'defined by Alexis Cantonati (Courses), 2026-11-04',
   ],
+  streakTimezone: [
+    'src/app/core/format/platform-time-zone.ts (PLATFORM_TIME_ZONE, the single zone of the platform)',
+    `${SCREEN}/data-access/course-streaks.view.ts (streakSettingsPayload always sends the zone of the platform)`,
+    `${SCREEN}/ui/cohort-streak-settings-editor/cohort-streak-settings-editor.component.html`,
+    'defined by Alexis Cantonati (Courses), 2026-11-16',
+  ],
 };

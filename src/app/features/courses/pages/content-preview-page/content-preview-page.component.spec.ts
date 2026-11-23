@@ -159,7 +159,7 @@ describe('ContentPreviewPageComponent', () => {
     const host = await open(PDF.id);
 
     expect(host.querySelector('h1')?.textContent).toContain('Guía de estudio');
-    expect(host.textContent).toContain('guia.pdf · Archivo · 2 KB');
+    expect(host.textContent).toContain('PDF · 2 KB');
     // A load shows its own error state, so it skips the global toast.
     expect(service.getDownloadUrl).toHaveBeenCalledWith(PDF.id, true, { quiet: true });
     expect(loadPreview).toHaveBeenCalledWith(
@@ -226,12 +226,11 @@ describe('ContentPreviewPageComponent', () => {
     expect(fixture.componentInstance.backLink()).toBe('/courses/cohort-1/general');
   });
 
-  it('draws the way back with the app back link, pointing where backLink says', async () => {
+  it('does not render a duplicate local back link inside the preview page', async () => {
     const host = await open('missing');
-    const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
 
+    expect(host.querySelector('app-back-link')).toBeNull();
     expect(host.querySelector('generic-back-link')).toBeNull();
-    expect(link?.getAttribute('href')).toBe(fixture.componentInstance.backLink());
   });
 
   it('opens the file in a new tab from an inline signed URL', () => {
@@ -271,5 +270,40 @@ describe('ContentPreviewPageComponent', () => {
     expect(service.getDownloadUrl).toHaveBeenCalledWith(DOCX.id, false);
     expect(fixture.componentInstance.pendingAction()).toBeNull();
     expect(toastMessages()).toEqual([]);
+  });
+
+  it('describes a file by its kind and size, keeping its name as a tooltip', async () => {
+    const details = (await open(DOCX.id)).querySelector('.page-details');
+
+    expect(details?.textContent?.trim()).toBe('Word · 2 KB');
+    expect(details?.getAttribute('title')).toBe('consigna.docx');
+  });
+
+  it.each([
+    [850, 'PDF · 850 B'],
+    [49_152, 'PDF · 48 KB'],
+    [1_048_500, 'PDF · 1023,9 KB'],
+    [2_516_582, 'PDF · 2,4 MB'],
+  ])('writes %i bytes as «%s»', async (size, expected) => {
+    service.contentsValue.set([{ ...PDF, size }]);
+
+    const details = (await open(PDF.id)).querySelector('.page-details');
+
+    expect(details?.textContent?.trim()).toBe(expected);
+  });
+
+  it.each([
+    ['planilla.xlsx', 'Excel'],
+    ['clase.pptx', 'PowerPoint'],
+    ['datos.csv', 'CSV'],
+    ['notas.txt', 'Texto'],
+    ['foto.jpeg', 'Imagen'],
+    ['raro.bin', 'Archivo'],
+  ])('names %s as «%s»', async (fileName, kind) => {
+    service.contentsValue.set([{ ...PDF, fileName }]);
+
+    const details = (await open(PDF.id)).querySelector('.page-details');
+
+    expect(details?.textContent?.trim()).toBe(kind + ' · 2 KB');
   });
 });

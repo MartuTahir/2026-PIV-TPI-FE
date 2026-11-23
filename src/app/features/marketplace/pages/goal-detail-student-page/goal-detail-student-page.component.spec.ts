@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideMarketHeaderTesting } from '../../../../testing/market-header.testing';
+import { GOAL_DETAIL_POLL_MS, GOAL_SETTLING_POLL_MS } from '../../data-access/goal-live-refresh';
 import {
   GoalContributionResponse,
   GoalContributorsSummary,
@@ -57,6 +58,7 @@ describe('GoalDetailStudentPageComponent', () => {
   const hasValue = signal(true);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  const reloadAccount = vi.fn();
   const wallet = signal<CourseWallet | null | undefined>(undefined);
   let contributions: Subject<GoalContributionResponse>[] = [];
   const contribute = vi.fn(() => {
@@ -83,6 +85,7 @@ describe('GoalDetailStudentPageComponent', () => {
     error.set(undefined);
     wallet.set(undefined);
     reload.mockClear();
+    reloadAccount.mockClear();
     contribute.mockClear();
     contributions = [];
 
@@ -91,7 +94,7 @@ describe('GoalDetailStudentPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        provideMarketHeaderTesting(wallet, vi.fn()),
+        provideMarketHeaderTesting(wallet, reloadAccount),
         {
           provide: CourseGoalsStudentService,
           useValue: {
@@ -157,6 +160,8 @@ describe('GoalDetailStudentPageComponent', () => {
   });
 
   it('shows the benefit, the confirmed progress and the time left', () => {
+    // The fixture deadline is a fixed date; keep it in the future so the countdown shows.
+    show({ closesAt: '2099-01-01T12:00:00' });
     expect(native().querySelector('generic-title.tpi-sr-only')?.textContent).toContain(
       'Escudo para el parcial',
     );
@@ -164,7 +169,8 @@ describe('GoalDetailStudentPageComponent', () => {
     expect(text()).toContain('400 / 1.000 monedas');
     expect(text()).toContain('40%');
     expect(text()).toContain('4 aportantes');
-    expect(native().querySelector('app-countdown')).not.toBeNull();
+    // The time left lives in the clock card, drawn by the auction time component.
+    expect(native().querySelector('.clock-card app-auction-time')).not.toBeNull();
   });
 
   it('lists the contribution rules of a free goal', () => {
@@ -756,6 +762,143 @@ describe('GoalDetailStudentPageComponent', () => {
       expect(text()).toContain('Se canceló');
       expect(text()).not.toContain('Cerró el');
       expect(text()).not.toContain('antes del cierre');
+    });
+  });
+
+  describe('settlement live refresh', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('polls an OPEN goal every 5000 ms', () => {
+      show({ status: 'DRAFT' });
+      show({ status: 'OPEN' });
+      reload.mockClear();
+
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(GOAL_DETAIL_POLL_MS - GOAL_SETTLING_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('polls the goal every 2000 ms while in settlement status', () => {
+      show({ status: 'SETTLING' });
+      reload.mockClear();
+
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(2);
+    });
+
+    it('switches to 2000 ms polling when transitioning from OPEN to SETTLING', () => {
+      show({ status: 'OPEN' });
+      reload.mockClear();
+
+      // In OPEN, nothing happens at 2000 ms
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).not.toHaveBeenCalled();
+
+      // Transition to SETTLING
+      show({ status: 'SETTLING' });
+      reload.mockClear();
+
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips a poll tick while a reload is in flight', () => {
+      show({ status: 'SETTLING' });
+      reload.mockClear();
+
+      loading.set(true);
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).not.toHaveBeenCalled();
+
+      loading.set(false);
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops polling once the goal reaches a terminal status (FUNDED)', () => {
+      show({ status: 'SETTLING' });
+      reload.mockClear();
+
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS);
+      expect(reload).toHaveBeenCalledTimes(1);
+      reload.mockClear();
+
+      show({ status: 'FUNDED' });
+      vi.advanceTimersByTime(GOAL_SETTLING_POLL_MS * 3);
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('triggers immediate balance refresh when a viewed goal reaches terminal state', () => {
+      show({ status: 'SETTLING' });
+      reloadAccount.mockClear();
+
+      show({ status: 'FUNDED' });
+      expect(reloadAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refresh the balance for a goal that is already terminal when it loads', () => {
+      fixture.destroy();
+      value.set({ ...baseGoal, status: 'FUNDED' });
+      fixture = TestBed.createComponent(GoalDetailStudentPageComponent);
+      fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      fixture.componentRef.setInput('goalId', '11');
+      fixture.detectChanges();
+
+      expect(reloadAccount).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('QA fixes (A18, R18, R21)', () => {
+    it('shows "<1%" when confirmed > 0 rounds to 0% (A18)', () => {
+      show({ confirmedAmount: 134, targetAmount: 676767, progressPercent: 0 });
+      expect(text()).toContain('<1%');
+    });
+
+    it('shows the friendly not-found state for a non-numeric goalId like "abc" without calling the backend (R18)', () => {
+      fixture.destroy();
+      fixture = TestBed.createComponent(GoalDetailStudentPageComponent);
+      fixture.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      fixture.componentRef.setInput('goalId', 'abc');
+      fixture.detectChanges();
+
+      expect(native().querySelector('generic-empty-state')?.textContent).toContain(
+        'No encontramos esta meta',
+      );
+      expect(native().querySelector('app-error-state')).toBeNull();
+    });
+
+    it('disables the confirm button synchronously on the first click before detectChanges (R21)', () => {
+      show({ myContribution: { ...baseGoal.myContribution, pendingAmount: 0 } });
+      const input = native().querySelector<HTMLInputElement>('app-goal-contribution-form input')!;
+      input.value = '60';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+      const formButton = (): HTMLButtonElement | null =>
+        native().querySelector<HTMLButtonElement>(
+          'app-goal-contribution-form generic-button[type="submit"] button',
+        );
+      formButton()?.click();
+      fixture.detectChanges();
+
+      native()
+        .querySelector('[role="alertdialog"]')
+        ?.querySelectorAll<HTMLButtonElement>('generic-button button')[1]
+        .click();
+
+      // Without calling fixture.detectChanges(), the Aportar button is already disabled.
+      expect(formButton()?.disabled).toBe(true);
+      expect(contribute).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { Router, Routes, UrlTree } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
@@ -21,7 +21,9 @@ import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/at
  * (`AttemptWorkspacePageComponent`) is deprecated and no longer routed. The
  * Sokoban "code gates" minigame (`sokoban/:challengeId`) is played by the student
  * on its own lazy loaded screen. The professor authoring routes are lazy loaded,
- * so the authoring pages never add weight to opening an attempt. The retest of the submitted attempts after a
+ * so the authoring pages never add weight to opening an attempt. VPCR challenges
+ * author their review content on `setup/:challengeId`, where the workbench is
+ * embedded. The retest of the submitted attempts after a
  * challenge edit (`retest/:challengeId`) is a professor page of its own, also lazy loaded.
  *
  * New attempts first open `attempts/pending` and replace that URL when the identity arrives.
@@ -35,7 +37,9 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   },
   {
     path: 'attempts/:attemptId',
-    // The screen where the attempt is solved, not its review: that has its own route below.
+    // The screen where the attempt is solved. A VPCR attempt opens the review screen here
+    // (isVirtualPeerReview branch on PracticalAttemptPageComponent); no separate review route
+    // is needed.
     title: () => inject(I18nPort).t('practicalAttempt.routeTitle'),
     component: PracticalAttemptPageComponent,
   },
@@ -78,6 +82,9 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     title: () => inject(I18nPort).t('challengeForm.editTitle'),
     canMatch: [permissionGuard('authorChallenges')],
     canDeactivate: [unsavedChangesGuard],
+    // The page is reused between challenges (base to variant): the guard must run on a param change so the
+    // revision of the challenge being left is frozen first.
+    runGuardsAndResolvers: 'paramsChange',
     loadComponent: () =>
       import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
         m => m.TemplateAuthoringV2PageComponent,
@@ -86,21 +93,19 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
   {
     path: 'retest/:challengeId',
     title: () => inject(I18nPort).t('challengeRetest.routeTitle'),
-    canMatch: [permissionGuard('authorChallenges')],
+    canMatch: [permissionGuard('retestAttempts')],
     loadComponent: () =>
       import('./retest/pages/challenge-retest-page/challenge-retest-page.component').then(
         m => m.ChallengeRetestPageComponent,
       ),
   },
   {
+    // The rubric is edited in the "rubric" tab of the challenge editor. Kept so old links still land there.
     path: 'rubric/:challengeId',
-    title: () => inject(I18nPort).t('challengeRubricPage.title'),
-    canMatch: [permissionGuard('authorChallenges')],
-    canDeactivate: [unsavedChangesGuard],
-    loadComponent: () =>
-      import('./pages/challenge-rubric-page/challenge-rubric-page.component').then(
-        m => m.ChallengeRubricPageComponent,
-      ),
+    redirectTo: ({ params, queryParams }): UrlTree =>
+      inject(Router).createUrlTree(['/challenges/practical/edit', params['challengeId']], {
+        queryParams: { ...queryParams, tab: 'rubric' },
+      }),
   },
   {
     // Recalculates the grades of a row (the base or a variant) after its grading plan changed. Lazy, like the editor.

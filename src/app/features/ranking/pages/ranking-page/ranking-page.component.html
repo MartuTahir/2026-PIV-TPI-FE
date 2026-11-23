@@ -1,5 +1,5 @@
 <section class="ranking-page" [class.immersive]="fullScreen()">
-  <!-- One spinner over the whole page until the data, the scene and the figures are all in. -->
+  <!-- Keep the cover only while the 3D world loads; characters can appear progressively. -->
   @if (fullScreen() && !podiumSettled()) {
     <div class="page-loading page-loading-cover" aria-busy="true">
       <!-- three.js comes with the loader: deferred, so the preloaded ranking route does not carry it. -->
@@ -78,6 +78,7 @@
         [steps]="podiumStage()"
         [inspectedTier]="inspectedTier()"
         [rows]="podiumRows()"
+        [cutoffs]="podiumCutoffs()"
         [courseName]="courseName() ?? null"
         [me]="podiumMe()"
         (stepOpened)="openPodiumTier($event)"
@@ -92,7 +93,7 @@
       <div class="hud-actions">
         @if (me(); as m) {
           <span class="hud-me">
-            {{ m.position }} / {{ total() }} ·
+            {{ m.displayPosition }} / {{ total() }} ·
             @if (currentOrder() === 'SCORE') {
               {{
                 m.avgScore !== null
@@ -212,11 +213,18 @@
               class="export-btn"
               variant="secondary"
               size="sm"
-              [disabled]="lines().length === 0"
+              [disabled]="lines().length === 0 || exportingCsv()"
               (click)="exportCsv()"
             >
-              {{ 'ranking.page.export.csv' | t }}
+              {{
+                (exportingCsv() ? 'ranking.page.export.exporting' : 'ranking.page.export.csv') | t
+              }}
             </generic-button>
+            @if (exportFailed()) {
+              <generic-callout tone="warning" role="status">
+                {{ 'ranking.page.export.failed' | t }}
+              </generic-callout>
+            }
           }
         </div>
       </div>
@@ -288,145 +296,6 @@
           (opened)="openGroup.set($event)"
         />
       } @else {
-        @if (me(); as m) {
-          <generic-callout
-            class="me-callout"
-            [tone]="m.standing === 'risk' ? 'danger' : m.standing === 'promo' ? 'success' : 'info'"
-            [title]="meTitle() | t"
-          >
-            <div class="me-card">
-              <span class="me-pos">
-                {{ m.position }}
-                <small>/ {{ total() }}</small>
-              </span>
-              <div class="me-summary">
-                <div class="me-stats">
-                  @if (currentOrder() === 'SCORE') {
-                    @if (m.avgScore !== null) {
-                      <strong class="me-xp">
-                        {{ 'ranking.page.meScore' | t: { score: m.avgScore } }}
-                      </strong>
-                    } @else {
-                      <strong class="me-xp">{{ 'ranking.page.noScore' | t }}</strong>
-                    }
-                  } @else {
-                    <generic-tooltip #meXpTip [text]="'ranking.page.metricTooltip.xp' | t">
-                      <strong
-                        class="me-xp"
-                        tabindex="0"
-                        [attr.aria-describedby]="meXpTip.visible() ? meXpTip.tooltipId : null"
-                      >
-                        {{ 'ranking.page.meXp' | t: { xp: m.xp } }}
-                      </strong>
-                    </generic-tooltip>
-                  }
-                  @if (m.level !== null) {
-                    <generic-tooltip #meLevelTip [text]="'ranking.page.metricTooltip.level' | t">
-                      <span
-                        class="me-level"
-                        tabindex="0"
-                        [attr.aria-describedby]="meLevelTip.visible() ? meLevelTip.tooltipId : null"
-                      >
-                        <generic-badge tone="primary" size="sm">
-                          {{ 'ranking.page.meLevel' | t: { level: m.level } }}
-                        </generic-badge>
-                      </span>
-                    </generic-tooltip>
-                  }
-                  <generic-badge
-                    [tone]="
-                      m.standing === 'promo'
-                        ? 'success'
-                        : m.standing === 'risk'
-                          ? 'danger'
-                          : 'neutral'
-                    "
-                    size="sm"
-                  >
-                    {{
-                      m.standing === 'promo'
-                        ? ('ranking.page.state.promo' | t)
-                        : m.standing === 'risk'
-                          ? ('ranking.page.state.risk' | t)
-                          : ('ranking.page.state.regular' | t)
-                    }}
-                  </generic-badge>
-                </div>
-                <div class="me-meters">
-                  <div class="me-meter">
-                    @if (meBar(); as bar) {
-                      @if (currentOrder() === 'SCORE') {
-                        <generic-progress
-                          [value]="m.avgScore ?? 0"
-                          [max]="bar.target"
-                          [tone]="bar.done ? 'success' : 'primary'"
-                          size="sm"
-                          [label]="'ranking.page.meBarScore' | t"
-                          [valueText]="
-                            'ranking.page.meBarScoreValue'
-                              | t: { score: m.avgScore ?? 0, target: bar.target }
-                          "
-                        />
-                      } @else {
-                        <generic-progress
-                          [value]="m.xp"
-                          [max]="bar.target"
-                          [tone]="bar.done ? 'success' : 'primary'"
-                          size="sm"
-                          [label]="'ranking.page.meBar' | t"
-                          [valueText]="
-                            'ranking.page.meBarValue' | t: { xp: m.xp, target: bar.target }
-                          "
-                        />
-                      }
-                    }
-                    @if (meGap(); as gap) {
-                      <span class="me-gap">
-                        @switch (gap.kind) {
-                          @case ('top') {
-                            {{ 'ranking.page.gap.top' | t }}
-                          }
-                          @case ('tied') {
-                            @if (currentOrder() === 'SCORE') {
-                              {{ 'ranking.page.gap.tiedScore' | t: { position: gap.position } }}
-                            } @else {
-                              {{ 'ranking.page.gap.tied' | t: { position: gap.position } }}
-                            }
-                          }
-                          @case ('behind') {
-                            @if (currentOrder() === 'SCORE') {
-                              {{
-                                'ranking.page.gap.behindScore'
-                                  | t: { score: gap.score ?? 0, position: gap.position }
-                              }}
-                            } @else {
-                              {{
-                                'ranking.page.gap.behind'
-                                  | t: { xp: gap.xp ?? 0, position: gap.position }
-                              }}
-                            }
-                          }
-                        }
-                      </span>
-                    }
-                  </div>
-                  <div class="me-meter">
-                    <generic-progress
-                      class="me-mandatory"
-                      [value]="m.mandatoryPct"
-                      [max]="100"
-                      [tone]="m.mandatoryPct >= 100 ? 'success' : 'primary'"
-                      size="sm"
-                      [label]="'ranking.page.mandatoryShort' | t: { pct: m.mandatoryPct }"
-                      [valueText]="m.mandatoryPct + ' %'"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </generic-callout>
-        }
-
         @if (!zonesActive()) {
           <p class="zones-off">{{ 'ranking.page.zonesOff' | t }}</p>
         }
@@ -441,6 +310,7 @@
             <!-- The page's pager owns navigation; the table displays only its current rows. -->
             <generic-table
               class="staff-table"
+              [attr.aria-busy]="updating() ? 'true' : null"
               rowKey="key"
               [caption]="'ranking.page.title' | t"
               [emptyMessage]="'ranking.page.emptyFiltered.title' | t"
@@ -448,6 +318,9 @@
               [rows]="tableRows()"
               [searchable]="false"
               [pageSize]="tableRows().length"
+              [manualSort]="true"
+              [sortKey]="tableSortKey()"
+              [sortDir]="tableSortDirection()"
               [rowTone]="staffRowTone"
               [rowToneLabels]="rowToneLabels()"
               [separatorRow]="isCutRow"
@@ -466,27 +339,30 @@
                   }}
                 </span>
               </ng-template>
+              <ng-template genericTableCell="pos" let-row>
+                <app-ranking-place
+                  [position]="row['pos']"
+                  [shared]="!!row['shared']"
+                  [sharedPosition]="row['sharedPosition']"
+                  [tiebreakKey]="row['tiebreak'] ?? null"
+                />
+              </ng-template>
               <ng-template genericTableCell="name" let-row>
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
                 @let line = lineOf(row);
                 <span class="who">
                   <generic-avatar size="sm" [src]="photoOf(line)" [name]="line.label" />
                   <span class="who-text">
-                    <generic-tooltip [text]="'ranking.page.requirements.open' | t">
-                      <button
-                        type="button"
-                        genericButton
-                        variant="link"
-                        class="who-open"
-                        [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
-                        (click)="openDetail(line)"
-                      >
-                        <span class="who-name">{{ line.label }}</span>
-                      </button>
-                    </generic-tooltip>
-                    @if (line.tiebreakKey; as key) {
-                      <span class="tiebreak">{{ key | t }}</span>
-                    }
+                    <button
+                      type="button"
+                      genericButton
+                      variant="link"
+                      class="who-open"
+                      [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
+                      (click)="openDetail(line)"
+                    >
+                      <span class="who-name">{{ line.label }}</span>
+                    </button>
                   </span>
                 </span>
               </ng-template>
@@ -544,38 +420,52 @@
                   <span class="rank-gap" aria-hidden="true"></span>
                 }
               </ng-template>
+              <ng-template genericTableCell="pos" let-row>
+                @if (!row['omitPosition']) {
+                  <app-ranking-place
+                    [position]="row['displayPosition'] ?? row['pos']"
+                    [shared]="!!row['shared']"
+                    [sharedPosition]="row['sharedPosition'] ?? null"
+                    [tiebreakKey]="row['tiebreak'] ?? null"
+                  />
+                }
+              </ng-template>
               <ng-template genericTableCell="name" let-row>
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
-                @if (row['hidden'] || studentFieldHidden(row, 'name')) {
+                @if (row['hidden']) {
                   <span class="blurred" aria-hidden="true">
                     {{ 'ranking.page.hidden.student' | t }}
                   </span>
                   <span class="visually-hidden">{{ 'ranking.page.hidden.data' | t }}</span>
                 } @else {
                   @let line = lineOf(row);
+                  @let hideName = !line.isMe && hidePeerIdentity();
+                  @let label = hideName ? ('ranking.page.hidden.student' | t) : line.label;
                   <span class="who">
-                    <generic-avatar size="sm" [src]="photoOf(line)" [name]="line.label" />
+                    @if (!hideName) {
+                      <generic-avatar size="sm" [src]="photoOf(line)" [name]="label" />
+                    }
                     <span class="who-text">
-                      <!-- Opens the row detail (RF-RNK-07) in the side drawer; anonymous for a
-                       student, except the own. -->
                       <button
                         type="button"
                         genericButton
                         variant="link"
                         class="who-open"
                         [attr.id]="line.isMe ? 'ranking-my-row' : null"
-                        [attr.aria-label]="'ranking.detail.open' | t: { name: line.label }"
+                        [attr.aria-label]="'ranking.detail.open' | t: { name: label }"
                         (click)="openDetail(line)"
                       >
-                        {{ line.label }}
+                        <span
+                          [class.blurred]="hideName"
+                          [attr.aria-hidden]="hideName ? true : null"
+                        >
+                          {{ label }}
+                        </span>
                       </button>
                       @if (line.isMe) {
                         <generic-badge tone="primary" size="sm">
                           {{ 'ranking.page.you' | t }}
                         </generic-badge>
-                      }
-                      @if (line.tiebreakKey; as key) {
-                        <span class="tiebreak">{{ key | t }}</span>
                       }
                     </span>
                   </span>
@@ -646,7 +536,7 @@
                 <generic-pagination
                   appAnnouncePagination
                   [(page)]="page"
-                  [total]="filteredLines().length"
+                  [total]="pageTotal()"
                   [(pageSize)]="pageSize"
                   (pageSizeChange)="page.set(0)"
                   [pageSizeOptions]="pageSizeOptions"
@@ -736,6 +626,7 @@
       >
         <app-ranking-detail
           [row]="sel"
+          [rules]="view()?.rules"
           [hiddenFields]="configuredStudentView()?.hiddenFields ?? []"
           [courseId]="courseId()"
           [total]="total()"

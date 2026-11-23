@@ -86,6 +86,31 @@
           </generic-callout>
         }
 
+        @if (automaticGradingNeeded()) {
+          <!-- An active plan is only honoured on the automatic path: the engine refuses to publish
+               the challenge in any other mode, so the warning comes with the way out. -->
+          <generic-callout
+            tone="warning"
+            [title]="'rubricAuthoring.gradingPlan.automaticGradingTitle' | t"
+          >
+            <p>
+              {{
+                'rubricAuthoring.gradingPlan.automaticGradingBody' | t: { mode: gradingModeLabel() }
+              }}
+            </p>
+            <div action class="inline-actions">
+              <generic-button
+                variant="secondary"
+                size="sm"
+                [disabled]="locked()"
+                (click)="applyAutomaticGrading()"
+              >
+                {{ 'rubricAuthoring.gradingPlan.automaticGradingAction' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        }
+
         @if (showFirstRun()) {
           <app-grading-plan-first-run
             [levels]="levelCards()"
@@ -251,6 +276,32 @@
                 />
               }
 
+              @if (courseId() && aiRows().length > 0) {
+                <app-grading-key-chip
+                  [key]="gradingKey()"
+                  [loading]="keyLoading()"
+                  [failed]="keyFailed()"
+                  [editable]="canManageKey()"
+                  (manage)="keyDrawerOpen.set(true)"
+                />
+              }
+              @if (keyCalloutOpen()) {
+                <generic-callout
+                  tone="info"
+                  [title]="'rubricAuthoring.gradingKey.callout.title' | t"
+                >
+                  <p>{{ 'rubricAuthoring.gradingKey.callout.body' | t }}</p>
+                  <generic-button
+                    action
+                    variant="secondary"
+                    size="sm"
+                    (click)="keyDrawerOpen.set(true)"
+                  >
+                    {{ 'rubricAuthoring.gradingKey.chip.useMine' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
+
               @if (aiOffered()) {
                 <div class="group-add">
                   <generic-button
@@ -284,7 +335,6 @@
           [saveSentence]="saveSentence()"
           [canSimulate]="canSimulate()"
           [promptAction]="aiRows().length > 0"
-          [recalculationLink]="recalculationLink()"
           [(autoBalance)]="autoBalance"
           [(advanced)]="advanced"
           (thresholdChange)="setThreshold($event)"
@@ -438,6 +488,16 @@
       [subtitle]="'rubricAuthoring.gradingPlan.promptDrawer.subtitle' | t"
       [closeLabel]="'common.actions.close' | t"
     >
+      @if (courseId() && aiRows().length > 0) {
+        <app-grading-key-chip
+          class="prompt-key"
+          [key]="gradingKey()"
+          [loading]="keyLoading()"
+          [failed]="keyFailed()"
+          [editable]="canManageKey()"
+          (manage)="keyDrawerOpen.set(true)"
+        />
+      }
       @if (showReview() || showDraftPreview()) {
         <app-grading-plan-prompt
           [showTitle]="false"
@@ -460,6 +520,14 @@
         <p class="drawer-note">{{ 'rubricAuthoring.gradingPlan.promptDrawer.empty' | t }}</p>
       }
     </generic-drawer>
+
+    @if (canManageKey()) {
+      <app-grading-key-drawer
+        [(open)]="keyDrawerOpen"
+        [courseId]="courseId()!"
+        (activated)="keyActivated()"
+      />
+    }
 
     <!-- The simulation lives in its own drawer, mounted once: moving a score never rebuilds it. -->
     <generic-drawer
@@ -498,5 +566,17 @@
     [cancelLabel]="'common.actions.cancel' | t"
     (confirmed)="confirmRemoveItem()"
     (cancelled)="cancelRemoveItem()"
+  />
+
+  <generic-confirm-modal
+    [open]="gradingModePrompt()"
+    [title]="'rubricAuthoring.gradingPlan.automaticGradingTitle' | t"
+    [message]="
+      'rubricAuthoring.gradingPlan.automaticGradingPrompt' | t: { mode: gradingModeLabel() }
+    "
+    [confirmLabel]="'rubricAuthoring.gradingPlan.automaticGradingConfirm' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmAutomaticGrading()"
+    (cancelled)="cancelAutomaticGrading()"
   />
 </section>

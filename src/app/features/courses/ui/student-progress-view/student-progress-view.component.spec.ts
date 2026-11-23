@@ -491,7 +491,7 @@ describe('StudentProgressViewComponent', () => {
     create(buildView());
 
     expect(links()).toEqual([
-      '/courses/cohort-1/general',
+      '/roadmap/play/cohort-1',
       '/courses/cohort-1/progress/attempts',
       '/courses/cohort-1/progress/attendance',
       '/courses/cohort-1/progress/attendance/ranking',
@@ -633,6 +633,25 @@ describe('StudentProgressViewComponent', () => {
     expect(root().querySelector('app-student-grade-challenges')).toBeNull();
     gamePart(1).querySelector<HTMLButtonElement>('generic-button button')!.click();
     expect(retry).toHaveBeenCalledOnce();
+  });
+
+  it('render_whenASectionIsRefused_saysItAndOffersNoRetry', () => {
+    create(buildView({ states: { ...readyStates, level: 'forbidden' }, level: null }));
+
+    const level = gamePart(0);
+    // A 403 is not a failure: it says the reader may not read it, and it offers no retry.
+    expect(failures(level)).toHaveLength(0);
+    expect(level.querySelector('app-error-state')).not.toBeNull();
+    expect(text(level)).toContain('No tenés acceso a esta sección');
+    expect(level.querySelector('app-error-state button')).toBeNull();
+  });
+
+  it('render_forStaffWhenASectionIsRefused_keepsTheOtherBlocks', () => {
+    create(buildView({ states: { ...readyStates, roadmap: 'forbidden' } }), { audience: 'staff' });
+
+    expect(text(gamePart(2))).toContain('No tenés acceso a esta sección');
+    // The level still answers, so its bar is on screen.
+    expect(gamePart(0).querySelector('generic-xp-bar')).not.toBeNull();
   });
 
   it('render_whenSectionsAreEmpty_saysSoInEachBlock', () => {

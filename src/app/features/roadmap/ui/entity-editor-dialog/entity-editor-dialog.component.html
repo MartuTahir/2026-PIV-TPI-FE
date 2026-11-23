@@ -197,22 +197,6 @@
       <section class="editor-panel picker-panel" aria-labelledby="challenge-picker-title">
         <header class="config-head">
           <h2 id="challenge-picker-title">{{ 'entityEditor.sections.challengeSelection' | t }}</h2>
-          @if (canCreateNewChallenge()) {
-            <generic-button
-              variant="primary"
-              size="sm"
-              (click)="requestNewChallenge()"
-              [disabled]="challengeAuthoring()"
-            >
-              <generic-icon name="plus" [size]="16" />
-              {{
-                (challengeAuthoring()
-                  ? 'entityEditor.challengeOpening'
-                  : 'entityEditor.challengePicker.createNew'
-                ) | t
-              }}
-            </generic-button>
-          }
         </header>
 
         @if (challengeId()) {
@@ -481,7 +465,14 @@
                     <li>
                       <span class="uploaded-resource-copy">
                         <strong>{{ resource.title }}</strong>
-                        <span>{{ 'entityEditor.uploadedResourceStatus' | t }}</span>
+                        <span>
+                          {{
+                            (resource.id === pendingResourceId
+                              ? 'entityEditor.pendingResourceStatus'
+                              : 'entityEditor.uploadedResourceStatus'
+                            ) | t
+                          }}
+                        </span>
                       </span>
                       <span class="row-actions">
                         @if (canEditResource(resource)) {
@@ -764,26 +755,23 @@
                     <generic-icon name="sort" [size]="16" />
                     {{ 'entityEditor.challengePicker.change' | t }}
                   </generic-button>
-                  @if (chosenQuizEdit(); as availability) {
-                    <app-quiz-edit-action
-                      [availability]="availability"
-                      (edit)="requestEditChallenge()"
-                    />
-                  } @else if (chosenChallengeLocked()) {
+                  <!-- Opens the read-only page of the chosen challenge in a new tab. -->
+                  <a
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    [href]="challengeViewHref()"
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    <generic-icon name="link" [size]="16" />
+                    {{ 'entityEditor.challengePicker.openDetail' | t }}
+                  </a>
+                  @if (chosenChallengeLocked()) {
                     <!-- La acción no se esconde: se dice por qué no está. -->
                     <p class="challenge-card-hint">
                       {{ 'entityEditor.challengePicker.editQuestionsNotAuthor' | t }}
                     </p>
-                  } @else if (canAuthorChallenge()) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="challengeAuthoring()"
-                      (click)="requestEditChallenge()"
-                    >
-                      <generic-icon name="link" [size]="16" />
-                      {{ 'entityEditor.challengePicker.editOriginal' | t }}
-                    </generic-button>
                   }
                 </div>
               </div>
@@ -796,16 +784,6 @@
                 <generic-button variant="primary" size="sm" (click)="openChallengeSelection()">
                   {{ 'entityEditor.challengePicker.pickChallenge' | t }}
                 </generic-button>
-                @if (canCreateNewChallenge()) {
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="challengeAuthoring()"
-                    (click)="requestNewChallenge()"
-                  >
-                    {{ 'entityEditor.challengePicker.createNew' | t }}
-                  </generic-button>
-                }
               </div>
             }
           </section>
@@ -827,7 +805,8 @@
                 <generic-checkbox
                   [label]="'entityEditor.challengeMandatory' | t"
                   [description]="'entityEditor.challengeMandatoryHint' | t"
-                  [checked]="isMandatory()"
+                  [checked]="isMandatory() || isExam()"
+                  [disabled]="isExam()"
                   (checkedChange)="isMandatory.set($event)"
                 />
               } @else if (nodeType() === 'theory') {
@@ -1279,12 +1258,14 @@
             <div class="group-body single">
               <div class="group-field">
                 <app-allowed-items-picker
+                  [class.is-off]="isExam()"
+                  [attr.inert]="isExam() ? '' : null"
                   [offers]="itemOffers()"
                   [availableEffects]="availableItemEffects()"
                   [selected]="shownItemEffects()"
                   (selectedChange)="setItemEffects($event)"
                 />
-                @if (isGroupOwn('items')) {
+                @if (isGroupOwn('items') && !isExam()) {
                   <div class="group-reset">
                     <generic-button variant="ghost" size="sm" (click)="resetGroup('items')">
                       {{ 'entityEditor.overrides.reset' | t }}
@@ -1441,11 +1422,14 @@
               <generic-button variant="ghost" size="sm" (click)="clearPrerequisiteFilters()">
                 {{ 'entityEditor.prerequisites.clearFilters' | t }}
               </generic-button>
-            } @else {
-              <!--
-                Sections and subsections are picked as elements of their own, besides the nodes.
-                Their arrow only folds them; a click on the line picks.
-              -->
+            }
+            <!--
+              Sections and subsections are picked as elements of their own, besides the nodes.
+              Their arrow only folds them; a click on the line picks. The picker stays mounted
+              while a search matches nothing (its host is display: block, so the wrapper hides
+              it), and the sections the teacher opened are still open once the filter is cleared.
+            -->
+            <div [hidden]="visiblePrerequisiteCount() === 0">
               <app-prerequisite-picker
                 [label]="'entityEditor.rulesPicker.unitsLabel' | t"
                 [sections]="filteredPrerequisiteSections()"
@@ -1455,7 +1439,7 @@
                 (toggled)="toggleRuleLeaf($event)"
                 (cleared)="cancelRuleSelection()"
               />
-            }
+            </div>
           </section>
 
           <section class="node-card" aria-labelledby="prerequisites-summary-title">

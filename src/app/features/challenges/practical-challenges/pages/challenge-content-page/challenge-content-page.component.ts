@@ -127,12 +127,14 @@ import {
   toSqlAnswerKeyFile,
 } from '../../data-access/sql-answer-key';
 import { InlineAuthoringWorkbenchComponent } from '../../ui/inline-authoring-workbench/inline-authoring-workbench.component';
+import { ReviewAuthoringWorkbenchComponent } from '../../ui/review-authoring-workbench/review-authoring-workbench.component';
 import {
-  ChallengeTitleUnavailableError,
+  ChallengeDefinitionUnavailableError,
   injectChallengeTitleEditor,
-} from '../../data-access/challenge-title-editor';
+} from '../../data-access/challenge-definition-editor';
 import { challengeMutationErrorKey } from '../../../data-access/challenge-page-errors';
 import { SqlSetupIssue, sqlSetupProblems, sqlServerProblems } from '../../data-access/sql-setup';
+import { VPCR_ENABLED } from '../../data-access/vpcr.flag';
 import { SqlSetupWizardComponent } from '../../ui/sql-setup-wizard/sql-setup-wizard.component';
 import {
   nodeHandBackState,
@@ -323,6 +325,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     GenericTitle,
     InlineAuthoringWorkbenchComponent,
     SqlSetupWizardComponent,
+    ReviewAuthoringWorkbenchComponent,
     GenericPageLoading,
     GenericSpinner,
     MarkdownViewerComponent,
@@ -492,6 +495,7 @@ const writeEditorHeight = (key: string, height: number): void => {
               [questions]="selection.questions()"
               [asksFunction]="selection.asksFunction()"
               [chosenFunction]="selection.chosenFunction()"
+              [blockedFunctions]="selection.functionBlocks()"
               [inline]="selection.singleTechnology()"
               (functionChosen)="selection.chooseFunction($event)"
               (technologyChosen)="selection.answerWithTechnology($event)"
@@ -539,6 +543,8 @@ const writeEditorHeight = (key: string, height: number): void => {
             {{ 'contentPage.retry' | t }}
           </generic-button>
         </generic-callout>
+      } @else if (reviewWizard()) {
+        <app-review-authoring-workbench [challengeId]="challengeId()!" (back)="returnToOrigin()" />
       } @else if (sqlWizard()) {
         <app-sql-setup-wizard
           [exerciseName]="sqlTitle()"
@@ -1185,6 +1191,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly toast = inject(ToastService);
+  private readonly vpcrFlag = inject(VPCR_ENABLED);
   readonly destination = signal<TeachingDestination | undefined>(undefined);
   readonly destinationLabel = computed(() => {
     const chosen = this.destination();
@@ -1410,6 +1417,17 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Whether the challenge is an SQL query, authored with its answer key and no project. */
   readonly isSql = computed(() => this.challengeDetail()?.type === ChallengeType.SqlQuery);
 
+  /** Whether the challenge is a virtual peer code review, authored through the VPCR workbench. */
+  readonly isReview = computed(
+    () => this.vpcrFlag && this.challengeDetail()?.type === ChallengeType.VirtualPeerCodeReview,
+  );
+
+  /** Whether the VPCR authoring workbench takes the page. */
+  readonly reviewWizard = computed(() => this.isReview() && !!this.challengeDetail());
+
+  /** Child workbench used when authoring VPCR content. */
+  readonly reviewWorkbench = viewChild(ReviewAuthoringWorkbenchComponent);
+
   /** Content of the SQL answer key file, if any. */
   private readonly sqlKeyFile = computed(
     () => this.draft().find(file => file.path === ANSWER_KEY_PATH)?.content,
@@ -1616,6 +1634,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * the content instead of a repository that nobody said is being created.
    */
   readonly repositoryPending = computed(() => {
+    if (this.isReview()) return false;
     const status = this.provisioning.status();
     return (
       this.alreadyPrepared() &&
@@ -2062,7 +2081,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly pendingLeave = this.leave.pending;
 
   /** What the leave confirmation says is at stake. */
-  readonly leaveScope = signal<'statement' | 'saving'>('statement');
+  readonly leaveScope = signal<'statement' | 'saving' | 'review'>('statement');
 
   constructor() {
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
@@ -2168,7 +2187,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     });
 
     // A repository challenge already prepared is authored in the template editor; only the
-    // inline and SQL challenges keep their answer key editor here.
+    // inline, SQL and VPCR challenges keep their authoring flow here.
     effect(() => {
       const id = this.challengeId();
       const detail = this.challengeDetail();
@@ -2176,6 +2195,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         !isWellFormedIdentifier(id) ||
         detail?.id !== id ||
         isKeyAuthoredType(detail.type) ||
+        this.isReview() ||
         this.courseChosen() ||
         this.redirectedToEditor === id
       ) {
@@ -2481,6 +2501,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * statement lives only in memory until Guardar contenido, and a save in flight may not finish.
    */
   private hasUnsavedWork(): boolean {
+    // The review workbench owns its edits and its save of its own: the browser has to ask about
+    // them too, or closing or reloading the tab loses what the local draft had not written yet.
+    if (this.isReview()) {
+      const workbench = this.reviewWorkbench();
+      return workbench !== undefined && !workbench.canLeave();
+    }
     const statementEdited = this.seededStatementId === this.challengeId() && this.statementDirty();
     return this.savingContent() || statementEdited || (this.isSql() && this.sqlTitleDirty());
   }
@@ -2491,6 +2517,17 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param targetUrl the URL the router was heading to
    */
   canLeave(targetUrl: string): boolean {
+    if (this.isReview()) {
+      // The review workbench keeps its own edits: they are lost with the page,
+      // so the same confirmation holds the navigation back.
+      const workbench = this.reviewWorkbench();
+      if (!workbench || workbench.canLeave()) return true;
+      if (this.leave.isBypassed()) return true;
+      if (this.leave.hold(targetUrl)) {
+        this.leaveScope.set('review');
+      }
+      return false;
+    }
     if (this.leave.isBypassed() || !this.hasUnsavedWork()) return true;
     if (this.leave.hold(targetUrl)) {
       this.leaveScope.set(this.savingContent() ? 'saving' : 'statement');
@@ -2571,12 +2608,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   private returnToOrigin(): void {
     const returnUrl = this.authoringContext().returnUrl;
-    if (returnUrl) {
-      const state = nodeHandBackState(this.authoringContext(), this.challengeId(), true);
-      void this.leave.runUnguarded(() => this.router.navigateByUrl(returnUrl, { state }));
-    } else {
-      void this.leave.runUnguarded(() => this.router.navigate(['/courses']));
+    const navigate = (): Promise<boolean> =>
+      returnUrl
+        ? this.router.navigateByUrl(returnUrl, {
+            state: nodeHandBackState(this.authoringContext(), this.challengeId(), true),
+          })
+        : this.router.navigate(['/courses']);
+    // The review workbench keeps unsaved edits that only it holds: it asks
+    // before leaving, so the navigation runs guarded and the guard holds it.
+    const workbench = this.reviewWorkbench();
+    if (workbench && !workbench.canLeave()) {
+      void navigate();
+      return;
     }
+    void this.leave.runUnguarded(navigate);
   }
 
   /**
@@ -2776,7 +2821,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @returns the message shown to the professor
    */
   private describeTitleError(error: unknown): string {
-    if (error instanceof ChallengeTitleUnavailableError) {
+    if (error instanceof ChallengeDefinitionUnavailableError) {
       return this.i18n.t('sqlSetup.errors.titleUnavailable');
     }
     return this.i18n.t(challengeMutationErrorKey(error, 'challengeForm.errors.update'));
@@ -2836,8 +2881,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           this.service.select(id);
           // The challenge was read on entry, when practical did not have it yet: read it again.
           this.service.reload();
-          // Inline and SQL challenges keep their answer key editor on this page.
-          if (!isKeyAuthoredType(type)) {
+          // Inline and SQL challenges keep their answer key editor on this page, and a VPCR
+          // authors its review content here too: the template editor has no repository to show.
+          if (!isKeyAuthoredType(type) && type !== ChallengeType.VirtualPeerCodeReview) {
             const context = this.authoringContext();
             void this.leave.runUnguarded(() =>
               Object.keys(context).length

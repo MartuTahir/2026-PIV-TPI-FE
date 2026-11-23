@@ -115,6 +115,32 @@ describe('DesktopSetupPageComponent', () => {
     expect(byTestId('desktop-setup-error')).not.toBeNull();
   });
 
+  it('goes back to the course it was opened from', () => {
+    render();
+    fixture.componentRef.setInput('courseId', 'c1');
+
+    byTestId('desktop-setup-done')?.querySelector('button')?.click();
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
+  });
+
+  it('encodes the course, so an odd id never changes the route', () => {
+    render();
+    fixture.componentRef.setInput('courseId', '../admin');
+
+    byTestId('desktop-setup-skip')?.querySelector('button')?.click();
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/courses/..%2Fadmin/general');
+  });
+
+  it('goes to the dashboard when no course came with it', () => {
+    render();
+
+    byTestId('desktop-setup-skip')?.querySelector('button')?.click();
+
+    expect(navigateByUrl).toHaveBeenCalledWith('/dashboard');
+  });
+
   it('goes to the dashboard with both "Omitir" and "Ya terminé"', () => {
     render();
 

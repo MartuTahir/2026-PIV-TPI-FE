@@ -28,6 +28,7 @@ describe('CohortSettingsFormComponent', () => {
     generalLinks: [],
     color: '#3A86FF',
     modality: 'PRESENTIAL',
+    classDays: [],
     startTime: '18:30',
     endTime: '22:30',
     classroom: 'Aula 304',
@@ -600,7 +601,7 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.openSection()).toBeNull();
   });
 
-  it('renders the nine sections in order', () => {
+  it('renders the sections in order', () => {
     render();
     const sections = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-cohort-settings-section'),
@@ -784,6 +785,19 @@ describe('CohortSettingsFormComponent', () => {
       component.classroom.set('Aula 305');
 
       expect(component.changeCountLabel()).toBe('Tenés 2 cambios sin guardar');
+    });
+  });
+
+  describe('an initial section asked by a link', () => {
+    it('opens that section on the first render', () => {
+      fixture.componentRef.setInput('initialSection', 'integrations');
+      render();
+      expect(component.openSection()).toBe('integrations');
+    });
+
+    it('keeps every section closed when no section is asked', () => {
+      render();
+      expect(component.openSection()).toBeNull();
     });
   });
 

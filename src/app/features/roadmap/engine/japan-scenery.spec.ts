@@ -4,6 +4,46 @@ import { buildJapanScenery } from './japan-scenery';
 import { genSectionWorld } from '../domain/world-gen/world-gen';
 
 describe('Japanese landscape geometry', () => {
+  it('keeps Fuji and the coast without detached settlements when the playable map owns its village', () => {
+    const scenery = buildJapanScenery(
+      0,
+      0,
+      20,
+      [{ x: 0, z: 0 }],
+      2,
+      [{ x: 0, z: 0, radius: 5 }],
+      true,
+    );
+    expect(scenery.group.getObjectByName('mount-fuji')).toBeDefined();
+    expect(scenery.group.getObjectByName('coastal-terrain')).toBeDefined();
+    expect(scenery.group.getObjectByName('coastal-villages')).toBeUndefined();
+    expect(scenery.group.getObjectByName('shrine-islets')).toBeUndefined();
+    scenery.dispose();
+  });
+  it('keeps small islets near every stretch of a long translated coast', () => {
+    const cx = 340;
+    const cz = -210;
+    const tiles = Array.from({ length: 101 }, (_, i) => ({ x: cx + i * 2 - 100, z: cz }));
+    const land = tiles.map(p => ({ ...p, radius: 1.6 }));
+    const scenery = buildJapanScenery(cx, cz, 100, tiles, 2, land);
+    const foam = scenery.group.getObjectByName('shoreline-foam') as THREE.InstancedMesh;
+    const matrix = new THREE.Matrix4();
+    const anchors: THREE.Vector3[] = [];
+    for (let i = 0; i < foam.count; i += 3) {
+      foam.getMatrixAt(i, matrix);
+      const p = new THREE.Vector3().setFromMatrixPosition(matrix);
+      anchors.push(p);
+      const distance = Math.min(
+        ...land.map(t => Math.hypot(p.x + cx - t.x, p.z + cz - t.z) - t.radius),
+      );
+      expect(distance).toBeGreaterThan(6);
+      expect(distance).toBeLessThan(25);
+    }
+    for (const x of [-80, 0, 80]) {
+      expect(Math.min(...anchors.map(p => Math.hypot(p.x - x, p.z)))).toBeLessThan(35);
+    }
+    scenery.dispose();
+  });
   it('releases completed meshes when incompatible geometry makes a later merge fail', () => {
     const originalClone = THREE.BufferGeometry.prototype.clone;
     const originalAdd = THREE.Group.prototype.add;

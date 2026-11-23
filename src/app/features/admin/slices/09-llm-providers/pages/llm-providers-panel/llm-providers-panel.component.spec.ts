@@ -1,7 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
+﻿import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Event as RouterEvent, NavigationStart, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
@@ -74,7 +74,11 @@ describe('LlmProvidersPanelComponent', () => {
       testNew: vi.fn(() => of<ConnectionTest>({ latencyMs: 120, models: [] })),
       create: vi.fn(() => of(GROQ_CARD)),
       testExisting: vi.fn(() => of<ConnectionTest>({ latencyMs: 90, models: [] })),
-      update: vi.fn(() => of(GROQ_CARD)),
+      // The backend stores what the edit sends and answers with the card as it stays.
+      update: vi.fn(
+        (_scope: unknown, _id: unknown, changes: Partial<ProviderCard>): Observable<ProviderCard> =>
+          of({ ...GROQ_CARD, ...changes }),
+      ),
       rotate: vi.fn(() => of(GROQ_CARD)),
       remove: vi.fn(() => of(undefined)),
     };
@@ -163,6 +167,13 @@ describe('LlmProvidersPanelComponent', () => {
   });
 
   describe('reordering the providers', () => {
+    it('explainsThatTheOrderIsLocalAndVisual', () => {
+      render();
+      expect(document.body.textContent).toContain(
+        'El orden es solo visual y se guarda en este navegador',
+      );
+    });
+
     beforeEach(() => localStorage.clear());
     afterEach(() => localStorage.clear());
 
@@ -218,7 +229,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(text).toContain('Proveedores: 3 · Claves: 2');
     // The platform note now lives in the help beside the title.
     expect(text).not.toContain('Configuración global.');
-    expect(host.querySelector('.note')).toBeNull();
+    expect(host.querySelector('.intro .note')).toBeNull();
     // The title keeps its "i"; how the keys are kept is a lock beside the status, with no text.
     expect(host.querySelectorAll('app-help-hint').length).toBe(1);
     expect(host.querySelector('.secure-trigger')?.textContent?.trim()).toBe('');
@@ -421,7 +432,7 @@ describe('LlmProvidersPanelComponent', () => {
     expect(cards.reload).toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith(
       'Groq agregado',
-      'Modelos encontrados: 1. Asignalos en Modelos LLM.',
+      'Modelos encontrados: 1. Asignalos en Funciones.',
     );
   });
 
@@ -641,6 +652,58 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
   });
 
+  it('aRenameIsNotTested_whenTheStoredConfigurationHasKeysTheDrawerDoesNotSend', () => {
+    const extra: ProviderCard = {
+      ...GROQ_CARD,
+      configuration: { ...GROQ_CARD.configuration, region: 'us' },
+    };
+    render(GLOBAL_SCOPE, [extra]);
+    // The backend keeps the key the drawer does not show, so nothing the connection uses changed.
+    service['update'].mockReturnValueOnce(of({ ...extra, displayName: 'Groq 2' }));
+    panel.onAction(extra, 'edit');
+
+    panel.edit({ displayName: 'Groq 2', configuration: GROQ_CARD.configuration });
+
+    expect(service['testExisting']).not.toHaveBeenCalled();
+  });
+
+  it('aChangedHeaderIsTestedToo_soTheCardDoesNotKeepTheOldResult', () => {
+    render();
+    panel.onAction(GROQ_CARD, 'edit');
+    panel.edit({
+      displayName: 'Groq',
+      configuration: { ...GROQ_CARD.configuration, organization: 'org-2' },
+    });
+
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    expect(panel.tests()['p1']).toEqual({ status: 'ok', latencyMs: 90 });
+  });
+
+  it('aRotatedKeyReplacesTheStaleRejection_withTheResultOfANewQuietTest', () => {
+    render();
+    service['testExisting'].mockReturnValueOnce(throwError(() => problem(422, {})));
+    panel.onAction(GROQ_CARD, 'test');
+    expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
+
+    panel.onAction(GROQ_CARD, 'rotate');
+    panel.rotate({ apiKey: 'gsk_new' });
+
+    expect(service['testExisting']).toHaveBeenCalledTimes(2);
+    expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', { quiet: true });
+    expect(panel.tests()['p1']).toEqual({ status: 'ok', latencyMs: 90 });
+  });
+
+  it('aRotatedKeyThatTheProviderStillRefuses_saysItOnTheCardWithoutAnErrorToast', () => {
+    render();
+    service['testExisting'].mockReturnValue(throwError(() => problem(422, {})));
+
+    panel.onAction(GROQ_CARD, 'rotate');
+    panel.rotate({ apiKey: 'gsk_still_bad' });
+
+    expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'Rechazada por el proveedor' });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   it('removingTheLastCardOfAPageGoesBackToThePreviousPage', () => {
     const many = Array.from({ length: 13 }, (_, i) => ({ ...GROQ_CARD, id: `g${i}` }));
     render(GLOBAL_SCOPE, many);
@@ -716,6 +779,97 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.tests()['p1']).toEqual({ status: 'error', message: 'No responde' });
     expect(service['testExisting']).toHaveBeenCalledWith(GLOBAL_SCOPE, 'p1', {
       quiet: true,
+    });
+  });
+
+  describe('manual limits of a model', () => {
+    const LIMITS = {
+      contextWindowTokens: 1_000_000,
+      tokenizerId: 'deepseek',
+      reason: 'Documentación oficial del modelo',
+    };
+    const model = GROQ_CARD.models[0];
+
+    function openLimits(clear = false): void {
+      render();
+      service['setCapabilityLimits'] = vi.fn(() => of({ source: 'MANUAL' }));
+      service['clearCapabilityLimits'] = vi.fn(() => of(undefined));
+      panel.onAction(GROQ_CARD, 'detail');
+      panel.openLimits(model, clear);
+      fixture.detectChanges();
+    }
+
+    it('aPlatformAdminManagesThem', () => {
+      render(GLOBAL_SCOPE);
+      expect(panel.canManageLimits()).toBe(true);
+    });
+
+    it('withoutTheCapabilityNobodyManagesThem', () => {
+      render(GLOBAL_SCOPE, undefined, 'es', []);
+      expect(panel.canManageLimits()).toBe(false);
+    });
+
+    it('aCourseScopeNeverManagesThem', () => {
+      render({ kind: 'course', courseId: 'c1' });
+      expect(panel.canManageLimits()).toBe(false);
+    });
+
+    it('savingSendsThemToTheDeploymentToastsRefreshesAndReturnsToTheDetail', () => {
+      openLimits();
+
+      panel.saveLimits(LIMITS);
+
+      expect(service['setCapabilityLimits']).toHaveBeenCalledWith('p1', 'd1', LIMITS);
+      expect(toast.success).toHaveBeenCalled();
+      expect(panel.overlay()?.kind).toBe('detail');
+      expect(panel.busy()).toBe(false);
+    });
+
+    it('aProviderThatAlreadyPublishesThemIsExplainedInsideTheModal', () => {
+      openLimits();
+      service['setCapabilityLimits'].mockReturnValue(
+        throwError(() => problem(409, { code: 'PROVIDER_LIMITS_PUBLISHED', detail: 'x' })),
+      );
+
+      panel.saveLimits(LIMITS);
+
+      expect(panel.limitsError()).toBe(
+        'El proveedor ya publica este dato; no hace falta cargarlo.',
+      );
+      expect(panel.overlay()?.kind).toBe('limits');
+      expect(panel.busy()).toBe(false);
+    });
+
+    it('aServerFailureKeepsTheFormOpenWithAGenericError', () => {
+      openLimits();
+      service['setCapabilityLimits'].mockReturnValue(throwError(() => problem(500, {})));
+
+      panel.saveLimits(LIMITS);
+
+      expect(panel.limitsError()).toContain('No pudimos guardar');
+      expect(panel.overlay()?.kind).toBe('limits');
+    });
+
+    it('removingConfirmsThenClearsAndReturnsToTheDetail', () => {
+      openLimits(true);
+
+      panel.clearLimits();
+
+      expect(service['clearCapabilityLimits']).toHaveBeenCalledWith('p1', 'd1');
+      expect(toast.success).toHaveBeenCalled();
+      expect(panel.overlay()?.kind).toBe('detail');
+    });
+
+    it('aFailedRemovalShowsTheErrorAndCancelGoesBackToTheDetail', () => {
+      openLimits(true);
+      service['clearCapabilityLimits'].mockReturnValue(throwError(() => problem(404, {})));
+
+      panel.clearLimits();
+      expect(panel.limitsError()).toContain('ya no existe');
+
+      panel.closeLimits();
+      expect(panel.overlay()?.kind).toBe('detail');
+      expect(panel.limitsError()).toBeNull();
     });
   });
 

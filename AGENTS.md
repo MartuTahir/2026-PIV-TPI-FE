@@ -233,6 +233,7 @@ All backend communication standards reside in `src/app/core/`:
   - **Queries / Data Fetching**: Use Angular 22's native **`httpResource`** (or `HttpGenericService.resource()`) instead of manually subscribing to Observables.
     - Returns an `HttpResourceRef<T>` with signals: `resource.value()`, `resource.isLoading()`, `resource.error()`, `resource.status()`, and `resource.reload()`.
     - Automatically reactive: any signal read inside the request callback (e.g. `courseId()`, `page()`, `search()`) automatically triggers a re-fetch when modified.
+    - `resource.reload()` does nothing while the resource is loading (it returns `false`), and that load may have left before a write. To read again after a write, use `reloadAfterWrite(resource, injector)` from `core/http`, which reads again once the current load ends.
     - Zero subscription leaks, zero `async` pipe overhead, fully Zoneless compliant.
   - **Mutations / Commands (POST, PUT, PATCH, DELETE)**:
     - Use `HttpGenericService.post()`, `put()`, `patch()`, or `delete()` which return Observables for event-driven user actions (e.g. form submissions, button clicks).

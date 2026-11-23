@@ -36,10 +36,6 @@
     />
   } @else {
     <header class="topbar">
-      <a genericButton variant="quiet" size="sm" class="topbar-back" [routerLink]="courseLink()">
-        <span aria-hidden="true">←</span>
-        {{ 'courseEditor.backToCourse' | t }}
-      </a>
       <div class="title-block">
         <h2 id="graph-editor-title" class="title">{{ 'graphEditor.title' | t }}</h2>
         <p class="subtitle">
@@ -254,30 +250,6 @@
             (collapseAll)="collapseAllTree()"
           />
         </generic-disclosure>
-        @if (canCreateSections()) {
-          <generic-disclosure
-            class="relation-visibility"
-            [title]="'graphEditor.visibility.title' | t"
-            [flush]="true"
-            density="compact"
-            [(open)]="relationsOpen"
-          >
-            <div class="relation-visibility-body">
-              @for (item of relationVisibility(); track item.type) {
-                <generic-switch
-                  [checked]="item.hidden"
-                  [label]="item.label + ' · ' + ('graphEditor.visibility.hide' | t)"
-                  (checkedChange)="toggleHiddenType(item.type, $event)"
-                />
-              }
-              @if (requiresHidden()) {
-                <p class="relation-visibility-note" role="status">
-                  {{ 'graphEditor.visibility.requiresNote' | t }}
-                </p>
-              }
-            </div>
-          </generic-disclosure>
-        }
       </ng-template>
       @if (isMobile()) {
         <generic-drawer
@@ -357,21 +329,6 @@
         @if (removalError()) {
           <generic-callout tone="danger">{{ removalError() }}</generic-callout>
         }
-        @if (creationRuleError()) {
-          <generic-callout tone="danger">
-            {{ creationPartialMessage() }}
-            <button
-              type="button"
-              genericButton
-              variant="secondary"
-              size="sm"
-              [disabled]="creationSaving()"
-              (click)="retryCreatedRule()"
-            >
-              {{ 'graphEditor.save.retry' | t }}
-            </button>
-          </generic-callout>
-        }
         @if (connectionError(); as error) {
           <generic-callout tone="danger">
             {{ error }}
@@ -442,7 +399,7 @@
             aria-labelledby="relation-popover-title"
             [style.left.px]="anchor.x"
             [style.top.px]="anchor.y"
-            (keydown.escape)="cancelPending()"
+            (keydown.escape)="$event.preventDefault(); cancelPending()"
           >
             <h3 id="relation-popover-title" class="popover-title">
               {{ 'graphEditor.pending.title' | t }}
@@ -702,22 +659,13 @@
 </section>
 
 @if (creationContext(); as context) {
-  @if (!sectionFormOpen()) {
-    <app-create-type-chooser
-      [sections]="store.sections()"
-      [initialSectionId]="context.sectionId ?? ''"
-      [allowSectionCreation]="canCreateSections() && !context.sectionId"
-      (chosen)="onCreateChosen($event)"
-      (cancelled)="closeCreation()"
-    />
-  } @else {
-    <app-section-create-form
-      [sections]="store.sections()"
-      [saving]="creationSaving()"
-      (cancelled)="closeCreation()"
-      (sectionCompleted)="saveCreatedSection($event)"
-    />
-  }
+  <app-create-type-chooser
+    [sections]="store.sections()"
+    [initialSectionId]="context.sectionId ?? ''"
+    [allowSectionCreation]="canCreateSections() && !context.sectionId"
+    (chosen)="onCreateChosen($event)"
+    (cancelled)="closeCreation()"
+  />
 }
 
 <generic-modal
@@ -751,78 +699,6 @@
       (click)="changeSectionBiome(biomeDraft())"
     >
       {{ 'graphEditor.sectionActions.save' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
-
-<generic-modal
-  [open]="!!renamingSectionId()"
-  [dismissable]="!sectionActionBusy()"
-  [title]="'graphEditor.dialogs.rename' | t"
-  [closeLabel]="'common.actions.cancel' | t"
-  (openChange)="!$event && closeEditDialog('rename')"
->
-  <generic-input
-    [label]="'graphEditor.sectionActions.rename' | t"
-    [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
-    [value]="sectionNameDraft()"
-    (valueChange)="sectionNameDraft.set($event)"
-  />
-  <div footer>
-    <generic-button
-      variant="ghost"
-      [disabled]="sectionActionBusy()"
-      (click)="closeEditDialog('rename')"
-    >
-      {{ 'common.actions.cancel' | t }}
-    </generic-button>
-    <!-- ui-review: one primary per modal footer -->
-    <generic-button
-      variant="primary"
-      [disabled]="
-        sectionActionBusy() ||
-        sectionNameDraft().trim().length < 3 ||
-        sectionNameDraft().trim().length > 80
-      "
-      (click)="saveSectionName()"
-    >
-      {{ 'graphEditor.sectionActions.save' | t }}
-    </generic-button>
-  </div>
-</generic-modal>
-
-<generic-modal
-  [open]="zoneFormOpen()"
-  [dismissable]="!zoneSaving()"
-  [title]="'graphEditor.dialogs.newZone' | t"
-  [closeLabel]="'common.actions.cancel' | t"
-  (openChange)="!$event && closeEditDialog('zone')"
->
-  <generic-input
-    [label]="'graphEditor.wizard.zoneName' | t"
-    [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
-    [value]="zoneName()"
-    (valueChange)="zoneName.set($event)"
-  />
-  <div footer>
-    <generic-button variant="ghost" [disabled]="zoneSaving()" (click)="closeEditDialog('zone')">
-      {{ 'common.actions.cancel' | t }}
-    </generic-button>
-    <generic-button
-      variant="primary"
-      [disabled]="
-        zoneSaving() ||
-        creationSaving() ||
-        !!pendingCreated() ||
-        selectedSectionManaged() ||
-        selectedSectionDepth() < 1 ||
-        selectedSectionDepth() >= 5 ||
-        zoneName().trim().length < 3 ||
-        zoneName().trim().length > 80
-      "
-      (click)="createZone()"
-    >
-      {{ 'graphEditor.wizard.createZone' | t }}
     </generic-button>
   </div>
 </generic-modal>
@@ -897,36 +773,16 @@
   (cancelled)="deletingSectionId.set(null)"
 />
 
-@if (managedEditing(); as section) {
+@if (ownSectionEditing(); as section) {
   <app-section-form-modal
     mode="edit"
     [entityKind]="section.parentSectionId ? 'subsection' : 'section'"
     [section]="section"
+    [showDescription]="false"
     [submitting]="sectionActionBusy()"
     [requestError]="managedError()"
-    (submitted)="saveManagedSection($event)"
-    (cancelled)="managedEditing.set(null)"
-  />
-}
-@if (managedCreating()) {
-  <app-section-form-modal
-    mode="create"
-    entityKind="section"
-    [defaultVisible]="true"
-    [submitting]="sectionActionBusy()"
-    [requestError]="managedError()"
-    (submitted)="createManagedSection($event)"
-    (cancelled)="managedCreating.set(false)"
-  />
-}
-@if (managedParent()) {
-  <app-section-form-modal
-    mode="create"
-    entityKind="subsection"
-    [submitting]="sectionActionBusy()"
-    [requestError]="managedError()"
-    (submitted)="saveManagedSection($event)"
-    (cancelled)="managedParent.set(null)"
+    (submitted)="saveOwnSectionEdit($event)"
+    (cancelled)="ownSectionEditing.set(null)"
   />
 }
 @if (managedDeleting(); as section) {
@@ -936,6 +792,14 @@
     [error]="managedError()"
     (confirmed)="deleteManagedSection()"
     (cancelled)="managedDeleting.set(null)"
+  />
+}
+
+@if (repositoryDrawerUnitId(); as repoUnitId) {
+  <app-repository-selection-drawer
+    [cohortId]="courseCohortId()"
+    [nodeUnitId]="repoUnitId"
+    (finished)="onRepositoryDrawerFinished()"
   />
 }
 

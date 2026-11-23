@@ -58,6 +58,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { ManageMarketFilterComponent } from '../../ui/manage-market-filter/manage-market-filter.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
@@ -66,7 +67,7 @@ import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagin
 const BENEFIT_VALUES = ['ALL', 'ITEM', 'EXTERNAL'] as const;
 
 const CLOCK_TICK_MS = 30_000;
-const VIEW_STORAGE_KEY = 'tpi.view.marketplace.goals';
+const VIEW_STORAGE_KEY = 'tpi.view.marketplace';
 const STATUS_TABS: (GoalStatus | 'ALL')[] = [
   'ALL',
   'OPEN',
@@ -104,6 +105,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     CourseClosedNoticeComponent,
     GoalCardComponent,
     GoalRowComponent,
+    ManageEditorDrawerComponent,
     ManageForbiddenStateComponent,
     ManageMarketFilterComponent,
     ManageMarketFrameComponent,
@@ -278,7 +280,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
               }
             }
 
-            @if (!loadingFirstTime() && !errorMessage() && listTotal() > pageSizeOptions()[0]) {
+            @if (!loadingFirstTime() && !errorMessage() && listTotal() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -338,11 +340,24 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
         (cancelled)="dismissDialog()"
       />
     }
+
+    <app-manage-editor-drawer
+      [courseId]="courseId()"
+      [closeLink]="goalsCloseLink()"
+      [showKindChips]="false"
+      (closed)="onDrawerClosed()"
+    />
   `,
   styleUrl: './course-goals-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseGoalsManagePageComponent {
+  protected readonly goalsCloseLink = computed(() => this.link(this.courseId(), 'goals'));
+
+  onDrawerClosed(): void {
+    this.reloadGoals();
+  }
+
   readonly celebration = createMarketCelebration<number>();
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);

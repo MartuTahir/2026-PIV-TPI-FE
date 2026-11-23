@@ -13,6 +13,7 @@ import {
 import { MonacoTreeElement, NgxMonacoTreeComponent } from 'ngx-monaco-tree';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RiskyPathMatch } from '../../data-access/risky-paths';
 
 export interface WorktreeContext {
   readonly directory: string;
@@ -62,6 +63,8 @@ export class AuthoringWorktreeComponent {
   readonly selectableChangePaths = input<readonly string[]>([]);
   /** Proposal paths currently included in the ACCEPT subset. */
   readonly selectedChangePaths = input<readonly string[]>([]);
+  /** Risky files by repo-relative path; each one gets a warning icon whose tone follows its level. */
+  readonly risks = input<ReadonlyMap<string, RiskyPathMatch>>(new Map());
   readonly selected = output<string>();
   readonly changeToggled = output<string>();
   readonly contextRequested = output<WorktreeContext>();
@@ -152,12 +155,14 @@ export class AuthoringWorktreeComponent {
       const selectable = file && this.selectablePaths().has(path);
       const included = selectable && this.includedPaths().has(path);
       const hiddenTests = this.isRootTestsFolder(row, path);
+      const risk = file ? this.risks().get(path) : undefined;
       row.setAttribute('role', 'treeitem');
       row.setAttribute(
         'aria-label',
         [
           path,
           hiddenTests ? this.i18n.t('practicalAuthoringV2.status.hiddenTestsAria') : '',
+          risk ? this.riskLevelLabel(risk) : '',
           status ? this.statusLabel(status.kind) : '',
           status?.proposed ? this.i18n.t('practicalAuthoringV2.status.proposed') : '',
           selectable
@@ -191,6 +196,7 @@ export class AuthoringWorktreeComponent {
       this.decoratePathSegments(row, path, selectedPath);
       this.decorateStatus(row, path, status, selectable, included);
       this.decorateHiddenTests(row, hiddenTests);
+      this.decorateRisk(row, risk);
     }
   }
   private statusLabel(kind: AuthoringWorktreeStatusKind): string {
@@ -254,6 +260,29 @@ export class AuthoringWorktreeComponent {
     const parent = own?.parentElement?.closest('monaco-tree-file');
     const parentRow = parent?.querySelector<HTMLElement>(':scope > .monaco-tree-row');
     return parentRow ? this.pathOf(parentRow) : '';
+  }
+  private riskLevelLabel(risk: RiskyPathMatch): string {
+    return this.i18n.t(`practicalAuthoringV2.risk.level.${risk.level}`);
+  }
+  /** Warns on a file that breaks running or grading when edited by hand, toned by its risk level. */
+  private decorateRisk(row: HTMLElement, risk: RiskyPathMatch | undefined): void {
+    const name = row.querySelector<HTMLElement>('.monaco-tree-name');
+    if (!name) return;
+    let marker = name.querySelector<HTMLElement>('[data-worktree-risk]');
+    if (!risk) {
+      marker?.remove();
+      return;
+    }
+    const label = `${this.riskLevelLabel(risk)} ${this.i18n.t(risk.messageKey)}`;
+    if (!marker) {
+      marker = document.createElement('i');
+      marker.dataset['worktreeRisk'] = '';
+      marker.setAttribute('role', 'img');
+      name.append(marker);
+    }
+    marker.className = `codicon codicon-warning worktree-risk worktree-risk-${risk.level}`;
+    marker.setAttribute('aria-label', label);
+    marker.title = label;
   }
   private decorateHiddenTests(row: HTMLElement, hiddenTests: boolean): void {
     const name = row.querySelector<HTMLElement>('.monaco-tree-name');

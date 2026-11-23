@@ -1,10 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
-import { spanishI18n } from '../../../core/i18n/i18n-testing';
-import { isAiCreditsSavedPaused } from '../pages/publish-offer-page/publish-offer-page.component';
+import { englishI18n, portugueseI18n, spanishI18n } from '../../../core/i18n/i18n-testing';
 import { toCatalogOfferView } from '../ui/catalog-offer/catalog-offer-view';
 import { toShopOffer } from '../ui/catalog-offer/shop-offer-view';
-import { CatalogOfferPublishRequest, CourseCatalogManageOffer } from './catalog-manage.models';
+import { CourseCatalogManageOffer } from './catalog-manage.models';
 import { mapOffer } from './catalog-manage.service';
 import { itemIconOf } from './item-icon';
 import {
@@ -13,11 +10,38 @@ import {
   isMarketplaceOfferAvailable,
 } from './marketplace.models';
 import { describeOfferEffect } from './offer-effect.text';
+import { aiCreditsStock } from './ai-credits-stock.text';
 import { OrderStatusEvent, isAwaitingAiCredits, isSettledOrder } from './order-status.models';
 import { translateOrderStatus } from './order-status.text';
 import { toOrderStatusEvent } from './student-orders.models';
 
 const i18n = spanishI18n();
+
+describe('AI credits quota translations', () => {
+  it('resolves the availability text in Spanish, English, and Portuguese', () => {
+    expect(aiCreditsStock(i18n, 2).text).toBe('Quedan 2 paquetes');
+    expect(aiCreditsStock(i18n, 1).text).toBe('Queda 1 paquete');
+    expect(aiCreditsStock(i18n, 0).text).toBe('Agotado');
+    expect(aiCreditsStock(i18n, undefined).text).toBe('Cupo de paquetes sin informar');
+    expect(aiCreditsStock(i18n, 1500).text).toBe('Quedan 1.500 paquetes');
+    expect(aiCreditsStock(i18n, undefined).quotaUnknown).toBe(true);
+    expect(aiCreditsStock(i18n, 2).quotaUnknown).toBe(false);
+
+    const english = englishI18n();
+    expect(aiCreditsStock(english, 2).text).toBe('2 packages left');
+    expect(aiCreditsStock(english, 1).text).toBe('1 package left');
+    expect(aiCreditsStock(english, 0).text).toBe('Sold out');
+    expect(aiCreditsStock(english, undefined).text).toBe('Package count unknown');
+    expect(aiCreditsStock(english, 1500).text).toBe('1,500 packages left');
+
+    const portuguese = portugueseI18n();
+    expect(aiCreditsStock(portuguese, 2).text).toBe('Restam 2 pacotes');
+    expect(aiCreditsStock(portuguese, 1).text).toBe('Resta 1 pacote');
+    expect(aiCreditsStock(portuguese, 0).text).toBe('Esgotado');
+    expect(aiCreditsStock(portuguese, undefined).text).toBe('Quantidade de pacotes não informada');
+    expect(aiCreditsStock(portuguese, 1500).text).toBe('Restam 1.500 pacotes');
+  });
+});
 
 function aiOffer(overrides: Partial<MarketplaceOffer> = {}): MarketplaceOffer {
   return {
@@ -54,14 +78,38 @@ describe('AI credits in the Market (tpi-market B8)', () => {
       );
     });
 
-    it('takes it off sale when the pool reports zero packages, and the card says why', () => {
+    it('takes it off sale when the pool reports zero packages: "Agotado" and no buying', () => {
       const empty = aiOffer({ configuration: { creditsQuantity: 50, packagesAvailable: 0 } });
 
       expect(isAiCreditsPoolEmpty(empty)).toBe(true);
       expect(isMarketplaceOfferAvailable(empty)).toBe(false);
       const shop = toShopOffer(i18n, empty, 1000);
       expect(shop.soldOut).toBe(true);
-      expect(shop.view.stock.text).toBe('Sin créditos disponibles');
+      expect(shop.view.stock).toEqual({ text: 'Agotado', urgent: true });
+    });
+
+    it('tells "Quedan N paquetes" with the packages the pool holds', () => {
+      const shop = toShopOffer(i18n, aiOffer(), 1000);
+
+      expect(shop.soldOut).toBe(false);
+      expect(shop.view.stock).toEqual({ text: 'Quedan 20 paquetes', urgent: false });
+    });
+
+    it('says the singular for the last package', () => {
+      const last = aiOffer({ configuration: { creditsQuantity: 50, packagesAvailable: 1 } });
+
+      expect(toShopOffer(i18n, last, 1000).view.stock.text).toBe('Queda 1 paquete');
+    });
+
+    it('says the quota is unavailable, without a number, and allows buying when the pool is unknown', () => {
+      const unknown = aiOffer({ configuration: { creditsQuantity: 50 } });
+
+      const shop = toShopOffer(i18n, unknown, 1000);
+
+      expect(shop.view.stock).toEqual({ text: 'Cupo de paquetes sin informar', urgent: false });
+      expect(shop.view.aiCreditsQuotaUnknown).toBe(true);
+      expect(shop.soldOut).toBe(false);
+      expect(shop.unavailable).toBe(false);
     });
 
     it('draws the kit AI token with its type name', () => {
@@ -116,14 +164,12 @@ describe('AI credits in the Market (tpi-market B8)', () => {
       expect(mapOffer({ ...raw, packagesAvailable: null }).packagesAvailable).toBeUndefined();
     });
 
-    it('tells the pool on the card only when it is tighter than the own stock', () => {
+    it('tells the packages of the quota as the stock, whatever the offer holds as stock', () => {
       const offer: CourseCatalogManageOffer = mapOffer(raw);
 
-      expect(toCatalogOfferView(i18n, offer, 'ACTIVE').stock.text).toBe(
-        'Quedan 3 paquetes en el cupo de IA',
-      );
+      expect(toCatalogOfferView(i18n, offer, 'ACTIVE').stock.text).toBe('Quedan 3 paquetes');
       expect(toCatalogOfferView(i18n, { ...offer, packagesAvailable: 0 }, 'ACTIVE').stock).toEqual({
-        text: 'Sin créditos disponibles',
+        text: 'Agotado',
         urgent: true,
       });
       expect(
@@ -132,26 +178,64 @@ describe('AI credits in the Market (tpi-market B8)', () => {
           { ...offer, totalStock: 5, availableStock: 2, packagesAvailable: 40 },
           'ACTIVE',
         ).stock.text,
-      ).toBe('2 de 5 disponibles');
-    });
-  });
-
-  describe('publication without a pool yet', () => {
-    const payload = { itemType: 'AI_CREDITS' } as CatalogOfferPublishRequest;
-    const inactive = new HttpErrorResponse({
-      status: 409,
-      error: { code: 'MARKET_OFFER_INACTIVE' },
+      ).toBe('Quedan 40 paquetes');
     });
 
-    it('is a saved, paused offer, never a failure to retry', () => {
-      expect(isAiCreditsSavedPaused(payload, inactive)).toBe(true);
+    it('says the quota is unavailable without a number while LLM did not answer', () => {
+      const offer: CourseCatalogManageOffer = mapOffer({ ...raw, packagesAvailable: null });
+
+      expect(toCatalogOfferView(i18n, offer, 'ACTIVE').stock).toEqual({
+        text: 'Cupo de paquetes sin informar',
+        urgent: false,
+      });
     });
 
-    it('leaves other types and other answers to the usual error', () => {
-      expect(isAiCreditsSavedPaused({ ...payload, itemType: 'LIFE' }, inactive)).toBe(false);
-      expect(
-        isAiCreditsSavedPaused(payload, new HttpErrorResponse({ status: 503, error: {} })),
-      ).toBe(false);
+    it('keeps the stock of the other types as it was', () => {
+      const shield: CourseCatalogManageOffer = {
+        ...mapOffer(raw),
+        itemType: 'SHIELD',
+        configuration: {
+          itemType: 'SHIELD',
+          charges: 1,
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
+        totalStock: 5,
+        availableStock: 2,
+        packagesAvailable: 99,
+      };
+
+      expect(toCatalogOfferView(i18n, shield, 'ACTIVE').stock.text).toBe('2 de 5 disponibles');
+    });
+
+    describe('a paused offer whose quota was never reserved', () => {
+      it('says so and asks to finish publishing, when the backend reports no quota', () => {
+        const offer = mapOffer({
+          ...raw,
+          active: false,
+          packagesAvailable: null,
+          capacityPoolId: null,
+        });
+
+        const view = toCatalogOfferView(i18n, offer, 'INACTIVE');
+
+        expect(view.awaitingPool).toBe(true);
+        expect(view.statusLabel).toBe('Pausada · falta reservar el cupo');
+      });
+
+      it('is not told for a backend that does not say, nor when the quota is linked or active', () => {
+        const paused = { ...raw, active: false };
+
+        expect(toCatalogOfferView(i18n, mapOffer(paused), 'INACTIVE').awaitingPool).toBe(false);
+        expect(
+          toCatalogOfferView(i18n, mapOffer({ ...paused, capacityPoolId: 'pool-1' }), 'INACTIVE')
+            .awaitingPool,
+        ).toBe(false);
+        expect(
+          toCatalogOfferView(i18n, mapOffer({ ...raw, capacityPoolId: null }), 'ACTIVE')
+            .awaitingPool,
+        ).toBe(false);
+      });
     });
   });
 
@@ -169,7 +253,21 @@ describe('AI credits in the Market (tpi-market B8)', () => {
       const view = translateOrderStatus(i18n, confirmed({ aiCreditsDelivery: 'PENDING' }));
 
       expect(view?.busy).toBe(true);
-      expect(view?.title).toBe('Estamos sumando tus créditos de IA');
+      expect(view?.title).toBe('Estamos acreditando tus créditos');
+    });
+
+    it('never shows a technical state, only plain words, whatever the delivery says', () => {
+      for (const aiCreditsDelivery of [
+        'NOT_REQUESTED',
+        'PENDING',
+        'DELIVERED',
+        'FAILED',
+      ] as const) {
+        const view = translateOrderStatus(i18n, confirmed({ aiCreditsDelivery }), true);
+        const texts = [view?.label, view?.title, view?.detail].join(' ');
+
+        expect(texts).not.toMatch(/delivery_blocked|BLOCKED|PENDING|FAILED/i);
+      }
     });
 
     it('never promises a refund when the delivery failed', () => {
@@ -196,9 +294,7 @@ describe('AI credits in the Market (tpi-market B8)', () => {
         reason: 'AI_CREDITS_UNAVAILABLE',
       });
 
-      expect(view?.detail).toBe(
-        'Ya no quedan créditos de IA disponibles en el curso. No se te cobró nada.',
-      );
+      expect(view?.detail).toBe('Se agotaron los paquetes de esta oferta. No se te cobró nada.');
     });
 
     it('reads the delivery from the order detail', () => {

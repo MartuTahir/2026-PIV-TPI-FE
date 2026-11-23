@@ -8,7 +8,7 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing';
 
 import {
-  AI_DOMAINS,
+  LISTED_DOMAINS,
   DomainDetail,
   DomainsConsumption,
 } from '../../data-access/ai-consumption.models';
@@ -203,7 +203,41 @@ describe('DomainsRankingPageComponent', () => {
     component.openDetail('tutor');
     await harness.fixture.whenStable();
 
-    expect(router.url).toBe('/admin/ai-consumption/domains/tutor?q=tut');
+    expect(router.url).toBe(
+      `/admin/ai-consumption/domains/tutor?from=${component.defaultFrom}&to=${component.today}&q=tut`,
+    );
+  });
+
+  it('openDetail_fromTheDefaultWeek_writesThatWeekSoTheDetailMeasuresTheSameDays', async () => {
+    // GIVEN the list on its default period: the URL has no dates
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+    const router = TestBed.inject(Router);
+
+    // WHEN
+    component.openDetail('tutor');
+    await harness.fixture.whenStable();
+
+    // THEN the detail gets the week of the list, not the default of the service
+    expect(router.url).toBe(
+      `/admin/ai-consumption/domains/tutor?from=${component.defaultFrom}&to=${component.today}`,
+    );
+  });
+
+  it('callsNote_besideTheRanking_saysItCountsCallsNotTheAttemptsOfACourse', async () => {
+    // GIVEN
+    harness = await RouterTestingHarness.create();
+
+    // WHEN
+    await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
+
+    // THEN
+    const note = harness.routeNativeElement!.querySelector('.measure-note');
+    expect(note?.textContent).toContain('«Llamadas»');
+    expect(note?.textContent).toContain('«Intentos»');
   });
 
   it('ignores a domain the service does not measure', async () => {
@@ -228,9 +262,9 @@ describe('DomainsRankingPageComponent', () => {
     );
 
     const domains = component.items().map(item => item.domain);
-    expect(domains.length).toBe(AI_DOMAINS.length);
+    expect(domains.length).toBe(LISTED_DOMAINS.length);
     expect(domains.slice(0, 2)).toEqual(['tutor', 'evaluator']);
-    expect(new Set(domains)).toEqual(new Set(AI_DOMAINS));
+    expect(new Set(domains)).toEqual(new Set(LISTED_DOMAINS));
     expect(
       component
         .items()
@@ -244,13 +278,16 @@ describe('DomainsRankingPageComponent', () => {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/admin/ai-consumption/domains', DomainsRankingPageComponent);
 
-    // GIVEN twelve domains and twenty per page: they all fit, so there is no pager
+    // GIVEN ten functionalities and twenty per page: they all fit, so there is no pager
     const text = harness.routeNativeElement!.textContent;
-    expect(text).toContain('RAG');
-    expect(text).toContain('Clasificador del tutor');
+    expect(text).toContain('Búsqueda en el material');
+    // Without calls, the chat moderator and the personalized challenges are not listed either.
+    expect(text).not.toContain('Moderador del chat');
+    expect(text).not.toContain('Desafíos personalizados');
     expect(text).toContain('Plataforma');
     expect(harness.routeNativeElement!.querySelector('generic-pagination')).toBeNull();
-    expect(text).toContain('Sin funcionalidad informada');
+    // Calls without a functionality are a bucket, not a functionality: no row while it has none.
+    expect(text).not.toContain('Sin funcionalidad informada');
   });
 
   it('keeps the empty state when no domain had calls, instead of ten rows in zero', async () => {
@@ -313,20 +350,16 @@ describe('DomainsRankingPageComponent', () => {
       DomainsRankingPageComponent,
     );
 
-    expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
+    expect(component.filteredItems().length).toBe(LISTED_DOMAINS.length);
 
     component.onSearchChange('tutor');
-    expect(component.filteredItems().map(item => item.domain)).toEqual([
-      'tutor',
-      'evaluator',
-      'moderation',
-    ]);
+    expect(component.filteredItems().map(item => item.domain)).toEqual(['tutor', 'evaluator']);
 
     component.onSearchChange('inexistente');
     expect(component.filteredItems().length).toBe(0);
 
     component.onSearchChange('');
-    expect(component.filteredItems().length).toBe(AI_DOMAINS.length);
+    expect(component.filteredItems().length).toBe(LISTED_DOMAINS.length);
   });
   it('goes back to the first page when the search changes', async () => {
     harness = await RouterTestingHarness.create();
@@ -334,11 +367,11 @@ describe('DomainsRankingPageComponent', () => {
       '/admin/ai-consumption/domains?page=1',
       DomainsRankingPageComponent,
     );
-    // Ten per page leaves a second page for the twelve domains
-    component.pageSize.set(10);
+    // Five per page leaves a second page for the ten functionalities
+    component.pageSize.set(5);
     expect(component.page()).toBe(1);
 
-    // "a" still matches more than ten domains: it must show the first ten, not the leftover
+    // "a" still matches more than five domains: it must show the first five, not the leftover
     component.onSearchChange('a');
     await harness.fixture.whenStable();
 
@@ -360,5 +393,16 @@ describe('DomainsRankingPageComponent', () => {
 
     await TestBed.inject(I18nPort).setLang('es');
     expect(component.filteredItems().map(item => item.domain)).toEqual(['platform']);
+  });
+
+  it('countsTheCoursesWithoutAi_soNoCallOfTheOrganizationIsHidden', async () => {
+    harness = await RouterTestingHarness.create();
+    const component = await harness.navigateByUrl(
+      '/admin/ai-consumption/domains',
+      DomainsRankingPageComponent,
+    );
+
+    expect(component.filters().includeNonAi).toBe(true);
+    expect(harness.routeNativeElement!.textContent).toContain('Incluye los cursos sin IA.');
   });
 });

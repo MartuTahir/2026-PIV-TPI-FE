@@ -8,6 +8,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
   WritableSignal,
 } from '@angular/core';
 
@@ -25,21 +26,20 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { persistedPageSize } from '../../../../core/pagination';
+import { PAGE_SIZE, persistedPageSize } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { COURSES_POLL_FAST_MS } from '../../data-access/courses-poll';
 import {
   CohortGroup,
   CohortParticipant,
   cohortParticipantName,
   participantBelongsToGroup,
 } from '../../data-access/cohort-groups.models';
-import {
-  CohortGroupsService,
-  PARTICIPANTS_PAGE_SIZE,
-} from '../../data-access/cohort-groups.service';
+import { CohortGroupsService } from '../../data-access/cohort-groups.service';
 import {
   courseCodeMessage,
   errorStatus,
@@ -142,9 +142,13 @@ const DELETE_GROUP_ACTION = 'delete';
       }
 
       <p class="tpi-sr-only" role="status">
-        {{ groupsResource.isLoading() ? ('courses.groups.loading' | t) : '' }}
+        {{
+          groupsResource.isLoading() && !groupsResource.hasValue()
+            ? ('courses.groups.loading' | t)
+            : ''
+        }}
       </p>
-      @if (groupsResource.isLoading()) {
+      @if (groupsResource.isLoading() && !groupsResource.hasValue()) {
         <div class="loading-skeleton">
           <generic-skeleton variant="title" aria-hidden="true" />
           <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
@@ -183,16 +187,19 @@ const DELETE_GROUP_ACTION = 'delete';
             class="groups-navigator"
             [groups]="groups()"
             [selectedGroupId]="selectedGroupId()"
-            [memberCounts]="groupMemberCounts()"
             (groupSelect)="selectGroup($event)"
           />
 
           <div class="groups-workspace">
             @if (selectedGroup(); as group) {
               <p class="tpi-sr-only" role="status">
-                {{ studentsResource.isLoading() ? ('courses.groups.loadingStudents' | t) : '' }}
+                {{
+                  studentsResource.isLoading() && !studentsResource.hasValue()
+                    ? ('courses.groups.loadingStudents' | t)
+                    : ''
+                }}
               </p>
-              @if (studentsResource.isLoading() && participants().length === 0) {
+              @if (studentsResource.isLoading() && !studentsResource.hasValue()) {
                 <div class="loading-skeleton workspace-state">
                   <generic-skeleton variant="title" aria-hidden="true" />
                   <generic-skeleton variant="text" [lines]="4" aria-hidden="true" />
@@ -385,7 +392,7 @@ export class CohortGroupsPageComponent {
 
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = this.facade.canManageGroups;
   /** A draft course can't have groups yet: the backend only accepts them once it is active. */
   readonly isDraft = computed(() => this.facade.cohort()?.status === 'DRAFT');
 
@@ -400,7 +407,7 @@ export class CohortGroupsPageComponent {
     clearTimeout(this.searchTimer),
   );
   readonly page = signal(0);
-  readonly pageSize = persistedPageSize(PARTICIPANTS_PAGE_SIZE);
+  readonly pageSize = persistedPageSize(PAGE_SIZE.dense, 'courses.groups.students');
   readonly participantOverrides = signal<ReadonlyMap<string, CohortParticipant>>(new Map());
 
   readonly groupsResource = this.service.listGroups(() => this.activeCohortId(), { quiet: true });
@@ -472,6 +479,39 @@ export class CohortGroupsPageComponent {
   });
   readonly selectedGroupMemberCount = computed(
     () => this.groupMemberCounts()?.get(this.selectedGroupId()) ?? null,
+  );
+
+  /** The members manager on screen, whose ticked students a background read would clear. */
+  private readonly membersManager = viewChild(CohortGroupMembersManagerComponent);
+
+  /**
+   * Groups and members changed by other professors show up without F5: both are read again in the
+   * background, keeping what is on screen. Skipped while a modal, a change or a selection of
+   * students is open, since a new read clears the ticked students.
+   */
+  private readonly keepFresh = pollEvery(
+    () => {
+      this.groupsResource.reload();
+      if (this.selectedGroupId()) this.studentsResource.reload();
+    },
+    {
+      intervalMs: COURSES_POLL_FAST_MS,
+      isBusy: () => {
+        const manager = this.membersManager();
+        return (
+          this.groupsResource.isLoading() ||
+          this.studentsResource.isLoading() ||
+          this.isCreateModalOpen() ||
+          this.editingGroup() !== null ||
+          this.deletingGroup() !== null ||
+          this.roadmapAssignmentGroup() !== null ||
+          this.moveConfirmOpen() ||
+          this.isMutatingMembership() ||
+          (manager?.selectedMemberIds().size ?? 0) > 0 ||
+          (manager?.selectedCandidateIds().size ?? 0) > 0
+        );
+      },
+    },
   );
   /** Secondary actions of the selected group, behind the ⋮ menu next to Edit. */
   readonly groupMenuItems = computed<GenericMenuItem[]>(() => {

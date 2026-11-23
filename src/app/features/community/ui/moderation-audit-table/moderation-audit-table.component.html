@@ -119,6 +119,7 @@
               size="sm"
               [routerLink]="link"
               [queryParams]="targetQuery()"
+              [fragment]="targetFragment(item)"
             >
               {{ targetLabel(item) }}
             </a>
@@ -153,6 +154,7 @@
       [pageSize]="pageSize()"
       [pageSizeOptions]="pageSizeOptions"
       allowCustomPageSize
+      [maxPageSize]="maxPageSize"
       [page]="page()"
       (pageChange)="pageChange.emit($event)"
       (pageSizeChange)="pageSizeChange.emit($event)"

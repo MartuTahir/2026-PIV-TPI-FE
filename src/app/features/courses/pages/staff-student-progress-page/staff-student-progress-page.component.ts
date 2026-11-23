@@ -21,6 +21,7 @@ import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port'
 
 import { AttendanceService } from '../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 import { CohortRosterService } from '../../data-access/cohort-roster.service';
@@ -122,7 +123,10 @@ export class StaffStudentProgressPageComponent {
   });
 
   /** Course name shown above the sections. */
-  readonly courseName = computed<string>(() => this.facade.cohort()?.courseBaseName?.trim() ?? '');
+  readonly courseName = computed<string>(() => {
+    const cohort = this.facade.cohort();
+    return cohort ? cohortDisplayName(cohort).trim() : '';
+  });
 
   /** User id of the student, from the route. It is the `studentId` the other services use. */
   readonly studentId = toSignal<string | undefined>(
@@ -336,7 +340,8 @@ export class StaffStudentProgressPageComponent {
 
   /**
    * State of the attendance by class. It needs two reads, the history and the statuses, so it
-   * fails or loads if either does, and it is empty when the student or the statuses are missing.
+   * fails or loads if either does, it is forbidden when one of them refuses the reader, and it is
+   * empty when the student or the statuses are missing.
    */
   private readonly attendanceClassesState = computed<ProgressBlockState>(() => {
     const history = progressBlockStateOf(this.attendance, this.attendance.hasValue());
@@ -344,6 +349,9 @@ export class StaffStudentProgressPageComponent {
       this.attendanceSettings,
       this.attendanceSettings.hasValue(),
     );
+    if (history === 'forbidden' || settings === 'forbidden') {
+      return 'forbidden';
+    }
     if (history === 'error' || settings === 'error') {
       return 'error';
     }

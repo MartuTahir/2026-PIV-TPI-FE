@@ -14,16 +14,21 @@ import {
   GenericStat,
   GenericTable,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
 import { formatGeneratedAt } from '../../data-access/cohort-dashboard.view';
-import { CohortPracticalSummary } from '../../data-access/cohort-practical-summary.models';
+import {
+  CohortPracticalChallenge,
+  CohortPracticalSummary,
+} from '../../data-access/cohort-practical-summary.models';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
 /** Prefix of the texts of this block in the dictionaries. */
@@ -125,7 +130,29 @@ export class CohortPracticalSummaryComponent {
       { key: 'submitted', header: this.i18n.t(`${KEYS}.challenges.submitted`), align: 'right' },
       { key: 'late', header: this.i18n.t(`${KEYS}.challenges.late`), align: 'right' },
       { key: 'score', header: this.i18n.t(`${KEYS}.challenges.score`), align: 'right' },
+      { key: 'ai', header: this.i18n.t(`${KEYS}.challenges.ai`) },
     ];
+  });
+
+  /**
+   * Rows per page of the challenges table: the list standard, so a course with many practical
+   * challenges keeps the section the same height and the professor pages through the rest.
+   */
+  protected readonly challengesPageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly challengesPageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  protected readonly challengesPagination = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    return {
+      noun: this.i18n.t(`${KEYS}.challenges.noun`),
+      showingLabel: this.i18n.t('common.pagination.showing'),
+      ofLabel: this.i18n.t('common.pagination.of'),
+      pageSizeLabel: this.i18n.t('common.pagination.pageSize'),
+      navLabel: this.i18n.t('common.pagination.nav'),
+      previousLabel: this.i18n.t('common.pagination.previous'),
+      nextLabel: this.i18n.t('common.pagination.next'),
+      pageLabel: this.i18n.t('common.pagination.page'),
+    };
   });
 
   /** One row per challenge, as Prácticos sent them. */
@@ -145,8 +172,21 @@ export class CohortPracticalSummaryComponent {
       submitted: challenge.submitted === null ? noData : whole.format(challenge.submitted),
       late: challenge.late === null ? noData : whole.format(challenge.late),
       score: challenge.averageScore === null ? noData : oneDecimal.format(challenge.averageScore),
+      ai: this.aiCounters(challenge, whole) ?? noData,
     }));
   });
+
+  /** The AI counters of a challenge worth telling, as one line; null when there is nothing. */
+  private aiCounters(challenge: CohortPracticalChallenge, whole: Intl.NumberFormat): string | null {
+    const parts: string[] = [];
+    const add = (key: string, count: number | null | undefined): void => {
+      if (count) parts.push(this.i18n.t(`${KEYS}.ai.${key}`, { count: whole.format(count) }));
+    };
+    add('pending', challenge.aiPending);
+    add('reviewRequired', challenge.aiReviewRequired);
+    add('keyFallbacks', challenge.teacherKeyFallbacks);
+    return parts.length > 0 ? parts.join(' · ') : null;
+  }
 
   protected readonly generatedAt = computed<string>(() =>
     formatGeneratedAt(this.summary()?.generatedAt ?? undefined, this.regionalFormat),

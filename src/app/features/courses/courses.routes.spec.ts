@@ -19,6 +19,7 @@ import {
   CapabilityLoadState,
   UserCapabilitiesService,
 } from '../../core/services/user-capabilities.service';
+import { retiredAiAuthoringGuard } from '../course-calibration/data-access/retired-ai-authoring.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
@@ -46,7 +47,6 @@ import { AttendanceManualPageComponent } from './pages/attendance/attendance-man
 import { AttendanceQrPageComponent } from './pages/attendance/attendance-qr-page/attendance-qr-page.component';
 import { AttendanceRankingPageComponent } from './pages/attendance/attendance-ranking-page/attendance-ranking-page.component';
 import { AttendanceSettingsPageComponent } from './pages/attendance/attendance-settings-page/attendance-settings-page.component';
-import { AttendanceStartPageComponent } from './pages/attendance/attendance-start-page/attendance-start-page.component';
 import { CohortInvitationsPageComponent } from './pages/cohort-invitations-page/cohort-invitations-page.component';
 import { CohortGroupsPageComponent } from './pages/cohort-groups-page/cohort-groups-page.component';
 import { CohortParticipantsPageComponent } from './pages/cohort-participants-page/cohort-participants-page.component';
@@ -99,6 +99,9 @@ describe('COURSES_ROUTES', () => {
         'questions/:itemId/edit',
         'import',
       ]);
+      for (const path of ['questions/new', 'questions/:itemId/edit', 'import']) {
+        expect(bankRoute()?.children?.find(child => child.path === path)?.canMatch?.length).toBe(1);
+      }
     });
 
     it.each([
@@ -194,6 +197,14 @@ describe('COURSES_ROUTES', () => {
     expect(old?.pathMatch).toBe('full');
   });
 
+  it('sends the old grades submissions address to the Entregas tab', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const old = children.find(child => child.path === 'grades/submissions');
+    expect(old?.redirectTo).toBe('submissions');
+    expect(old?.pathMatch).toBe('full');
+    expect(children.find(child => child.path === 'submissions')?.loadComponent).toBeDefined();
+  });
+
   it('guards the content tabs with the content permission instead of the membership alone', () => {
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of ['general', 'sections/:sectionId']) {
@@ -242,6 +253,20 @@ describe('COURSES_ROUTES', () => {
       await import('./pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component');
     expect(await route.loadComponent()).toBe(CohortAiConsumptionPageComponent);
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
+  });
+
+  it('mounts the student keys tab under the AI area, for the course professor', async () => {
+    const route = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/student-keys',
+    );
+    if (!route?.loadComponent) throw new Error('student keys is not lazy loaded');
+    const { CohortAiStudentKeysPageComponent } =
+      await import('./pages/cohort-ai-student-keys-page/cohort-ai-student-keys-page.component');
+
+    expect(route.canActivate).toEqual([cohortProfessorGuard]);
+    expect(route.data?.['section']).toBe('student-keys');
+    expect(await route.loadComponent()).toBe(CohortAiStudentKeysPageComponent);
+    expect(es.t('courses.routes.studentKeys.title')).toBe('Keys de alumnos');
   });
 
   it('lazy loads the student wellbeing dashboard inside "Mi progreso"', async () => {
@@ -420,9 +445,7 @@ describe('COURSES_ROUTES', () => {
       'ranking',
     ]);
     expect(screens.get('')?.pathMatch).toBe('full');
-    expect((await screens.get('')?.loadComponent?.()) as Type<unknown>).toBe(
-      AttendanceStartPageComponent,
-    );
+    expect(screens.get('')?.redirectTo).toBe('history');
     expect((await screens.get('manual')?.loadComponent?.()) as Type<unknown>).toBe(
       AttendanceManualPageComponent,
     );
@@ -545,24 +568,45 @@ describe('COURSES_ROUTES', () => {
       },
     );
 
-    it('sends an ADMIN who follows a link to the tab to the Backoffice panel of that course', async () => {
-      // GIVEN an ADMIN who reads the panel from the Backoffice, inside an organization
-      sessionOf('ADMIN', ['backoffice.reports.read'], 'ready', [
-        {
-          path: 'o/:slug/courses/:cohortId/teacher-panel',
-          canMatch: [courseTeacherPanelGuard],
-          component: AiRouteStub,
-        },
-        { path: 'o/:slug/admin/reports/teacher/:courseId', component: AiRouteStub },
-        { path: 'o/:slug/dashboard', component: AiRouteStub },
-      ]);
+    /** The routes an ADMIN can land on from a link to the course tab. */
+    const adminLanding = [
+      {
+        path: 'o/:slug/courses/:cohortId/teacher-panel',
+        canMatch: [courseTeacherPanelGuard],
+        component: AiRouteStub,
+      },
+      { path: 'o/:slug/admin/reports/teacher/:courseId', component: AiRouteStub },
+      { path: 'o/:slug/admin/reports/academic-summary', component: AiRouteStub },
+      { path: 'o/:slug/dashboard', component: AiRouteStub },
+    ];
+
+    it('sends an ADMIN who follows a link to the tab to the academic summary of that course', async () => {
+      // GIVEN an ADMIN who reads the academic summary, inside an organization: it has no panel
+      sessionOf(
+        'ADMIN',
+        ['backoffice.reports.read', 'backoffice.overview.read'],
+        'ready',
+        adminLanding,
+      );
       const router = TestBed.inject(Router);
 
       // WHEN the link of the course tab is opened
       await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
 
-      // THEN the same course opens in the Backoffice panel, never the dashboard
-      expect(router.url).toBe('/o/tup/admin/reports/teacher/cohort-1');
+      // THEN the summary of that course, as an old Backoffice link to the panel does
+      expect(router.url).toBe('/o/tup/admin/reports/academic-summary?courseId=cohort-1');
+    });
+
+    it('sends an ADMIN without the academic summary to its dashboard, never to the panel', async () => {
+      // GIVEN an ADMIN with the course report code only: the panel is closed to its role
+      sessionOf('ADMIN', ['backoffice.reports.read'], 'ready', adminLanding);
+      const router = TestBed.inject(Router);
+
+      // WHEN the link of the course tab is opened
+      await router.navigateByUrl('/o/tup/courses/cohort-1/teacher-panel');
+
+      // THEN the dashboard of its organization
+      expect(router.url).toBe('/o/tup/dashboard');
     });
 
     it('still sends a student who follows the link to the dashboard', async () => {
@@ -767,26 +811,30 @@ describe('COURSES_ROUTES', () => {
     expect(calibration?.canActivate).toEqual([cohortProfessorGuard]);
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
       'create',
+      'review/:draftId',
+      'assistant',
       'launch',
-      'cases',
       'history',
-      'assignments',
-      'skills',
-      'challenges/:challengeId/rubric-overlay',
-      'shadow-runs',
-      'new',
       'runs/:runId',
-      'rubrics/:versionId',
-      'golden-sets/:versionId',
     ]);
   });
 
-  it('gives the hub and the launch the course calibration scope, shared with the admin', () => {
+  it('guards the copilot with the rubric capability, and leaves without asking (the progress is on the server)', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const assistant = calibration.children![0].children!.find(route => route.path === 'assistant');
+    expect(assistant?.canActivate?.length).toBe(1);
+    expect(assistant?.canDeactivate).toBeUndefined();
+    expect(assistant?.loadComponent).toBeDefined();
+  });
+
+  it('gives the hub, the copilot and the launch the course calibration scope, shared with the admin', () => {
     const calibration = (routeAt(':cohortId').children ?? []).find(
       child => child.path === 'ai-consumption/calibration',
     )!;
     const routes = calibration.children![0].children!;
-    for (const path of ['', 'launch']) {
+    for (const path of ['', 'assistant', 'launch']) {
       const providers = (routes.find(route => route.path === path)?.providers ?? []).flat(2) as {
         provide?: unknown;
       }[];
@@ -802,21 +850,10 @@ describe('COURSES_ROUTES', () => {
     const cases: [string[], string][] = [
       [[''], 'CalibrationHubPageComponent'],
       [['create'], 'AuthoringFlowPageComponent'],
+      [['assistant'], 'CalibrationCopilotPageComponent'],
       [['launch'], 'LaunchCalibrationPageComponent'],
       [['history'], 'CalibrationHistoryPageComponent'],
-      [['assignments'], 'CalibrationAssignmentsPageComponent'],
-      [['skills'], 'SkillCatalogPageComponent'],
-      [['challenges/:challengeId/rubric-overlay', ''], 'ChallengeRubricOverlaysPageComponent'],
-      [
-        ['challenges/:challengeId/rubric-overlay', ':versionId'],
-        'ChallengeRubricOverlayEditorPageComponent',
-      ],
-      [['shadow-runs'], 'ShadowRunsPageComponent'],
-      [['new'], 'CalibrationWizardPageComponent'],
       [['runs/:runId'], 'CalibrationRunPageComponent'],
-      [['rubrics/:versionId'], 'RubricEditorPageComponent'],
-      [['golden-sets/:versionId', ''], 'GoldenSetEditorPageComponent'],
-      [['golden-sets/:versionId', 'cases/:caseId'], 'GoldenSetCasePageComponent'],
     ];
     for (const [path, name] of cases) {
       let siblings = routes;
@@ -840,27 +877,19 @@ describe('COURSES_ROUTES', () => {
     const at = (path: string): Route | undefined =>
       group?.children?.find(child => child.path === path);
 
-    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // Creating a rubric asks before leaving it unfinished; launching asks before dropping the
-    // scores modified in the run drawer and not launched yet.
+    // scores modified in the run drawer and not launched yet; the follow-up of a run holds none.
     expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
-    expect(at('create')?.canActivate?.length).toBe(1);
+    // `create` sends the retired organization-AI mode to the assistant, then checks the capability.
+    expect(at('create')?.canActivate?.length).toBe(2);
+    expect(at('create')?.canActivate?.[0]).toBe(retiredAiAuthoringGuard);
     expect(at('launch')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    // The follow-up keeps score corrections locally until the teacher applies or discards them.
+    expect(at('runs/:runId')?.loadComponent).toBeDefined();
     expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // The lists have nothing to lose.
     expect(at('history')?.loadComponent).toBeDefined();
     expect(at('history')?.canDeactivate).toBeUndefined();
-    const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
-    const overlayList = overlays.find(child => child.path === '');
-    expect(overlayList?.loadComponent).toBeDefined();
-    expect(overlayList?.canDeactivate).toBeUndefined();
-    expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
-    const goldenSet = at('golden-sets/:versionId')?.children ?? [];
-    expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
-      unsavedChangesGuard,
-    ]);
   });
 
   // Screens whose last crumb is a name only the page has loaded (a section of the course): the page
@@ -1021,5 +1050,58 @@ describe('course section shortcuts of the shell menu', () => {
       expect(route.canActivate?.length).toBe(1);
       expect(route.children).toEqual([]);
     }
+  });
+
+  it('rejects professor auction/goal action segments on student market detail routes so students hit the professor redirect (R16)', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const studentMarket = children.find(
+      route =>
+        route.path === 'market' && route.children?.some(c => c.path === 'auctions/:auctionId'),
+    );
+    const auctionDetail = studentMarket?.children?.find(c => c.path === 'auctions/:auctionId');
+    const goalDetail = studentMarket?.children?.find(c => c.path === 'goals/:goalId');
+
+    const matchAuction = auctionDetail?.canMatch?.[0] as CanMatchFn | undefined;
+    const matchGoal = goalDetail?.canMatch?.[0] as CanMatchFn | undefined;
+    expect(matchAuction).toBeDefined();
+    expect(matchGoal).toBeDefined();
+
+    const seg = (path: string): { path: string } => ({ path });
+    const snapshot = {} as Parameters<CanMatchFn>[2];
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('new')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('edit')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchAuction?.(
+        auctionDetail!,
+        [seg('auctions'), seg('11111111-2222-4333-8444-555555555555')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(true);
+
+    expect(
+      matchGoal?.(
+        goalDetail!,
+        [seg('goals'), seg('publish')] as Parameters<CanMatchFn>[1],
+        snapshot,
+      ),
+    ).toBe(false);
+    expect(
+      matchGoal?.(goalDetail!, [seg('goals'), seg('new')] as Parameters<CanMatchFn>[1], snapshot),
+    ).toBe(false);
+    expect(
+      matchGoal?.(goalDetail!, [seg('goals'), seg('42')] as Parameters<CanMatchFn>[1], snapshot),
+    ).toBe(true);
   });
 });

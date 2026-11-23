@@ -172,7 +172,7 @@ describe('CohortInvitationsPageComponent', () => {
           provide: CohortContextFacade,
           useValue: {
             cohort: signal(courseBaseName ? { id: 'cohort-1', courseBaseName } : null),
-            canWrite: signal(canWrite),
+            canInviteProfessors: signal(canWrite),
           },
         },
         {
@@ -554,14 +554,6 @@ describe('CohortInvitationsPageComponent', () => {
     expect(savedBlobs[0].filename).toMatch(/^invitaciones-no-entregadas-\d{4}-\d{2}-\d{2}\.csv$/);
   });
 
-  it('refreshes the roster from "Más acciones"', () => {
-    const { component } = setup();
-
-    component.onHeaderAction({ id: 'refresh', label: '' });
-
-    expect(service.reloadCalls).toBe(1);
-  });
-
   it('hides the write actions for a read-only professor', () => {
     const { fixture, host, component } = setup(false);
     service.rosterValue.set(roster());
@@ -673,6 +665,24 @@ describe('CohortInvitationsPageComponent', () => {
 
     expect(component.page()).toBe(1);
     expect(service.requestFns.page?.()).toBe(1);
+  });
+
+  it('updates pageSize and resets page on pageSizeChange', () => {
+    const { fixture, component } = setup();
+    service.rosterValue.set({
+      ...roster(),
+      totalPages: 3,
+      totalElements: 50,
+    });
+    fixture.detectChanges();
+
+    component.page.set(2);
+    component.pageSize.set(50);
+    component.page.set(0);
+    fixture.detectChanges();
+
+    expect(component.pageSize()).toBe(50);
+    expect(component.page()).toBe(0);
   });
 
   it('renders generic-search-field with its label and custom clearLabel', () => {

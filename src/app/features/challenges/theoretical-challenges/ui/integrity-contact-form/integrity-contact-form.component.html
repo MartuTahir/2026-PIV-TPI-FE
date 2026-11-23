@@ -83,20 +83,16 @@
       <h4 #historyHeading tabindex="-1" [id]="historyTitleId()" class="contact-history-title">
         {{ 'integrityContactUi.historyTitle' | t }}
       </h4>
-      <generic-button
-        variant="ghost"
-        size="sm"
-        type="button"
-        [disabled]="historyStatus() === 'loading'"
-        (click)="historyRefreshRequested.emit()"
-      >
-        {{
-          (historyStatus() === 'loading'
-            ? 'integrityContactUi.historyLoading'
-            : 'integrityContactUi.historyRefresh'
-          ) | t
-        }}
-      </generic-button>
+      @if (historyStatus() === 'error') {
+        <generic-button
+          variant="ghost"
+          size="sm"
+          type="button"
+          (click)="historyRefreshRequested.emit()"
+        >
+          {{ 'integrityContactUi.historyRetry' | t }}
+        </generic-button>
+      }
     </div>
     @if (historyStatus() === 'error') {
       <generic-callout
@@ -107,7 +103,9 @@
         <p>{{ 'integrityContactUi.historyError' | t }}</p>
       </generic-callout>
     }
-    @if (historyHasSnapshot() && historyStatus() !== 'loaded') {
+    @if (historyStatus() === 'loading') {
+      <p class="contact-text" role="status">{{ 'integrityContactUi.historyLoading' | t }}</p>
+    } @else if (historyHasSnapshot() && historyStatus() !== 'loaded') {
       <p class="contact-text" role="status">{{ 'integrityContactUi.historyStale' | t }}</p>
     }
     @if (historyStatus() === 'loaded' && history().length === 0) {

@@ -1,5 +1,6 @@
 import type {
   AdminCreditAmount,
+  CreditMovementSource,
   CreditAvailability,
   CreditDirection,
   CreditFinancialQuality,
@@ -82,6 +83,8 @@ export interface ProfessorCreditReservation extends Omit<
 export interface ProfessorCreditMovement {
   studentId: string;
   domain: string | null;
+  /** Origin of an entry of credits; null on uses (see `CreditMovementSource`). */
+  source?: CreditMovementSource | null;
   id: string;
   kind: string;
   occurredAt: string;
@@ -113,6 +116,23 @@ export interface CourseCreditScope {
 export interface CourseCreditQuery extends CourseCreditScope {
   granularity: CreditGranularity;
 }
+export interface CreditRosterSort {
+  key: 'name' | 'cost' | 'allocated' | 'consumed' | 'available';
+  direction: 'asc' | 'desc';
+}
+
+export interface CourseCreditRosterQuery extends CourseCreditQuery {
+  page: number;
+  size: number;
+  search: string;
+  sort: CreditRosterSort;
+}
+
+export interface ProfessorCreditRosterPage {
+  items: { studentId: string; record?: ProfessorCreditStudent | null }[];
+  page: { number: number; size: number; totalItems: number; totalPages: number };
+}
+
 export interface CourseCreditStudentQuery extends CourseCreditQuery {
   studentId: string;
 }
@@ -143,6 +163,11 @@ export interface CoursePool {
   committedOutsideAllocations: CreditWriteAmount;
   available: CreditWriteAmount;
   distributableCredits: string;
+  /**
+   * Whether Market can sell credit packages of this course (additive, LB5): MANAGED cohort and the
+   * Market channel on. Absent on an older llm-service, which reads as "unknown".
+   */
+  marketSalesEnabled?: boolean;
 }
 export interface CreditWriteAmount {
   credits: string;

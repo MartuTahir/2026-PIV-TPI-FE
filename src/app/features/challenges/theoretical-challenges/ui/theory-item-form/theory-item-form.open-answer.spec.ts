@@ -702,6 +702,36 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       ).not.toBeNull();
     });
 
+    it('starts the penalties step with one blank penalty, its discount empty, that blocks nothing', () => {
+      const fixture = stepped();
+
+      go(fixture, 3);
+
+      const [penalty] = fixture.componentInstance.openPenalties();
+      expect(fixture.componentInstance.openPenalties()).toHaveLength(1);
+      expect(penalty).toMatchObject({ key: '', name: '', description: '' });
+      expect(penalty.weight).toBeNaN();
+      const weight = element(fixture).querySelector<HTMLSelectElement>(
+        '.step-penalties .criterion-weight select',
+      );
+      expect(weight?.value).toBe('');
+      expect(element(fixture).querySelector('.step-penalties')?.textContent).not.toContain(
+        'El descuento tiene que ser',
+      );
+      expect(fixture.componentInstance.penaltiesProblems()).toEqual([]);
+      expect(JSON.stringify(fixture.componentInstance.buildRequest())).not.toContain('penalties');
+    });
+
+    it('keeps the penalties a question already has when it reaches their step', () => {
+      const fixture = stepped();
+      const saved = { key: 'no_code', name: 'No code', description: 'No code', weight: 20 };
+      fixture.componentInstance.openPenalties.set([saved]);
+
+      go(fixture, 3);
+
+      expect(fixture.componentInstance.openPenalties()).toEqual([saved]);
+    });
+
     it('starts the criteria step with the rubric text of the question as its description', () => {
       const fixture = render('OPEN_ANSWER', { ...aiOpenAnswer(), aiCorrection: true });
 

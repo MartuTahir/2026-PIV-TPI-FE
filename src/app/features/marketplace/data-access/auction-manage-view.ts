@@ -288,11 +288,15 @@ export function auctionLotName(i18n: I18nPort, lot: AuctionListItem['lot']): str
   return typeLabel || i18n.t('marketplace.professor.auctions.lot.unnamed');
 }
 
-/** Builds the card of one auction; the actions follow its state. */
+/**
+ * Builds the card of one auction; the actions follow its state.
+ * @param now the present, to tell an auction the staff closed before its planned end
+ */
 export function toAuctionCardView(
   i18n: I18nPort,
   format: Pick<RegionalFormatService, 'dateTime'>,
   auction: AuctionListItem | AuctionDetail,
+  now = Date.now(),
 ): AuctionCardView {
   const t = (key: string, params?: I18nParams): string =>
     i18n.t(`marketplace.professor.auctions.${key}`, params);
@@ -329,9 +333,13 @@ export function toAuctionCardView(
         ? t('notScheduled')
         : group === 'CANCELLED'
           ? t('cancelled')
-          : auction.endsAt
-            ? t('closedAt', { date: formatAuctionDateTime(auction.endsAt, format) })
-            : '';
+          : !auction.endsAt
+            ? ''
+            : // `endsAt` stays the planned end when the staff closes early, and tpi-market does not
+              // send the real closing moment: an end still ahead means it closed before its time.
+              (parseMarketDateTime(auction.endsAt)?.getTime() ?? 0) > now
+              ? t('closedEarly')
+              : t('closedAt', { date: formatAuctionDateTime(auction.endsAt, format) });
   return {
     id: auction.id,
     name: auctionLotName(i18n, auction.lot),
@@ -423,4 +431,11 @@ export function auctionMenuItems(
 /** The menu action an entry picked from the menu stands for, if any. */
 export function auctionMenuAction(item: GenericMenuItem): AuctionMenuAction | null {
   return item.id === 'edit' || item.id === 'discard' ? item.id : null;
+}
+
+/** Route of the editor of an auction, from the route of its detail: the editor is its `edit` child. */
+export function auctionEditLink(
+  detailLink: readonly unknown[] | string,
+): readonly unknown[] | string {
+  return typeof detailLink === 'string' ? `${detailLink}/edit` : [...detailLink, 'edit'];
 }

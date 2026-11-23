@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -50,6 +51,7 @@ import {
 } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import { AUCTION_LIST_POLL_MS } from '../../data-access/auction-live-refresh';
+import { FlashValue, createMarketChangeFlash } from '../../data-access/market-change-flash';
 import {
   AUCTION_STATUS_GROUPS,
   AuctionAction,
@@ -69,11 +71,12 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
 import { ManageMarketFilterComponent } from '../../ui/manage-market-filter/manage-market-filter.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { ManageMarketNavComponent } from '../manage-market-nav/manage-market-nav.component';
+import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manage-editor-drawer.component';
 
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
-const VIEW_KEY = 'tpi.view.marketplace.auctions';
+const VIEW_KEY = 'tpi.view.marketplace';
 /** Minutes between the time options of the schedule dialog. */
 const SCHEDULE_MINUTE_STEP = 5;
 /**
@@ -122,6 +125,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
     GenericSelect,
     GenericSkeleton,
     GenericViewToggle,
+    ManageEditorDrawerComponent,
     ManageForbiddenStateComponent,
     ManageMarketFilterComponent,
     ManageMarketFrameComponent,
@@ -265,6 +269,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
                       [busy]="busyId() === auction.id"
+                      [flash]="changeFlash.active()"
                       (action)="onAction(auction, $event)"
                     />
                   </li>
@@ -282,6 +287,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
                       [detailLink]="detailLink(auction.id)"
                       [readOnly]="readOnly()"
                       [busy]="busyId() === auction.id"
+                      [flash]="changeFlash.active()"
                       (action)="onAction(auction, $event)"
                     />
                   </li>
@@ -289,7 +295,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
               </ul>
             }
 
-            @if (total() > pageSizeOptions()[0]) {
+            @if (total() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
@@ -391,11 +397,24 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
         </div>
       </generic-modal>
     }
+
+    <app-manage-editor-drawer
+      [courseId]="courseId()"
+      [closeLink]="auctionsCloseLink()"
+      [showKindChips]="false"
+      (closed)="onDrawerClosed()"
+    />
   `,
   styleUrl: './auctions-manage-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionsManagePageComponent {
+  protected readonly auctionsCloseLink = computed(() => this.link(this.courseId(), 'auctions'));
+
+  onDrawerClosed(): void {
+    this.reloadAll();
+  }
+
   readonly celebration = createMarketCelebration<string>();
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
@@ -445,9 +464,18 @@ export class AuctionsManagePageComponent {
   private readonly modeParam = (): AuctionMode | undefined =>
     AUCTION_MODES.find(mode => mode === this.modeFilter());
 
+  private readonly filtersKey = computed(() =>
+    JSON.stringify([
+      this.course(),
+      this.statusParam(),
+      this.modeParam(),
+      this.appliedSearch(),
+      this.sort(),
+      this.pageSize(),
+    ]),
+  );
   readonly requestedPage = linkedSignal({
-    source: () =>
-      `${this.courseId()}|${this.statusFilter()}|${this.modeFilter()}|${this.appliedSearch()}|${this.sort()}|${this.pageSize()}`,
+    source: this.filtersKey,
     computation: () => 0,
   });
 
@@ -568,6 +596,34 @@ export class AuctionsManagePageComponent {
     );
   });
 
+  /** The page and filters of the last poll. A user query, command or retry starts a new baseline. */
+  private readonly listQuery = computed(() =>
+    JSON.stringify([this.filtersKey(), this.requestedPage()]),
+  );
+  private polledQuery: string | null = null;
+
+  /**
+   * What a background read may change in a card or row: its best bid and its status. Compared by
+   * auction, so another page, filter or sort never flashes; a command's own result does not either.
+   */
+  protected readonly changeFlash = createMarketChangeFlash<string>({
+    scope: this.listQuery,
+    fromBackground: () => {
+      const polled = this.polledQuery === this.listQuery();
+      this.polledQuery = null;
+      return polled;
+    },
+    snapshot: () => {
+      if (this.list.status() !== 'resolved') return null;
+      const values = new Map<string, FlashValue>();
+      for (const auction of untracked(this.pageItems)) {
+        values.set(`${auction.id}:bid`, auction.bidAmount ?? auction.bidText);
+        values.set(`${auction.id}:status`, auction.status);
+      }
+      return values;
+    },
+  });
+
   constructor() {
     clampToLastPage(
       this.requestedPage,
@@ -578,7 +634,7 @@ export class AuctionsManagePageComponent {
     // Auctions get bids, open on schedule and end while the professor looks at the list: it and
     // its totals are read again in the background. A tick is skipped while a read runs, while a
     // command runs or while a dialog about one auction is open, so the list never shifts under it.
-    pollEvery(() => this.reloadAll(), {
+    pollEvery(() => this.reloadInBackground(), {
       intervalMs: AUCTION_LIST_POLL_MS,
       isBusy: () =>
         this.target() !== null ||
@@ -667,7 +723,19 @@ export class AuctionsManagePageComponent {
     this.modeFilter.set('ALL');
   }
 
+  /** Reads the list and its totals again after something the professor did (a command, a retry). */
   reloadAll(): void {
+    this.polledQuery = null;
+    this.reloadLists();
+  }
+
+  /** One tick of the poll: what it changes was done by someone else and flashes. */
+  private reloadInBackground(): void {
+    this.polledQuery = this.listQuery();
+    this.reloadLists();
+  }
+
+  private reloadLists(): void {
     this.list.reload();
     this.statusTotalRequests.forEach(total => total.reload());
     this.modeTotals.forEach(total => total.reload());

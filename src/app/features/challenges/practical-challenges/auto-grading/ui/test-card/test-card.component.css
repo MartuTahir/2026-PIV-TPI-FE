@@ -1,13 +1,13 @@
 .test-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--space-4, 1rem);
 }
 
 .test-card-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-2, 0.5rem);
 
   /* The whole header opens and closes the card, not only its chevron. */
@@ -50,20 +50,18 @@
   overflow-wrap: anywhere;
 }
 
-/* The number is a square of the same size as the toggle (32px), so the two read as a pair. */
+/* Figma 7.1: the number is plain 13px semibold secondary text, not a boxed badge. */
 .card-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  width: 2rem;
-  height: 2rem;
-  margin-right: var(--space-3, 0.75rem);
-  padding: 0;
-  border: var(--border-width) solid var(--border-subtle);
-  background: var(--bg-surface-alt);
+  margin-right: var(--space-2, 0.5rem);
   color: var(--tpi-text-secondary);
-  font-size: var(--fs-small, 0.8rem);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+/* The test name is 14px semibold. */
+.card-name {
+  font-size: var(--fs-ui);
+  font-weight: 600;
 }
 
 .test-card-meta {
@@ -97,46 +95,47 @@
 .test-card-body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 0.5rem);
+  gap: var(--space-4, 1rem);
 }
 
 /*
- * One flat, wrapping row of fields: no boxes, and no stretching to the tallest item, so each field
- * is as tall as its own content. The widths are bases, so the row wraps by itself and on a phone
- * every field takes the whole line.
+ * One flat, wrapping row of fields with a 24px gap and Figma 7.1's proportions (420 / 560 / 140 /
+ * 300 at full width): the grow factors carry the proportions, the minimum widths make the row wrap
+ * by itself, and on a phone every field takes the whole line.
  */
 .test-card-fields {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--space-2, 0.5rem) var(--space-3, 0.75rem);
+  gap: var(--space-4, 1rem) var(--space-5, 1.5rem);
 }
 
 .field-name {
-  flex: 1 1 11rem;
-  min-width: 0;
+  flex: 420 1 0;
+  min-width: 11rem;
 }
 
 .field-class {
-  flex: 1.4 1 14rem;
-  min-width: 0;
+  flex: 560 1 0;
+  min-width: 14rem;
 }
 
+/* The weight field and its error stack like the other fields. */
 .field-weight {
   display: flex;
-  flex: 0 1 11rem;
-  align-items: flex-end;
-  gap: var(--space-2, 0.5rem);
-  min-width: 0;
+  flex: 140 1 0;
+  flex-direction: column;
+  gap: var(--space-1, 0.25rem);
+  min-width: 7rem;
 }
 
 .field-weight-input {
-  flex: 1 1 5rem;
   min-width: 0;
 }
 
 .field-scoring {
-  flex: 0 1 12rem;
+  flex: 300 1 0;
+  min-width: 11rem;
 }
 
 @media (width <= 40rem) {
@@ -175,47 +174,41 @@
  * field keeps its full width (same pattern as challenge-create). Half of --space-1 lifts it onto
  * the label line; the kit has no smaller spacing token.
  */
-.points-percentage {
-  margin: 0;
-  padding-block: var(--space-2, 0.5rem);
-  white-space: nowrap;
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  color: var(--tpi-text-secondary);
-}
-
 .field-with-help {
   position: relative;
   min-width: 0;
 }
 
+/*
+ * Placed by `appHelpHintBesideTitle` right after the label text, hidden until it knows where that
+ * ends. The gap clears the required asterisk, which the kit draws after the text.
+ */
 .field-help-slot {
   position: absolute;
-  top: calc(var(--space-1) / -2);
-  right: 0;
+  visibility: hidden;
+  margin-inline-start: var(--space-4);
 }
 
-/*
- * "Qué ve el alumno" on one line: its label, then the options side by side, then the help. The
- * shared selector keeps its own look everywhere else; only inside the card it is laid out in a row.
- */
+/* "Qué ve el alumno" and its help on top, the three options one under the other below it. */
 .field-visibility {
   display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1, 0.25rem) var(--space-3, 0.75rem);
-  min-width: 0;
+  flex: 480 1 0;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 16rem;
+  gap: var(--space-2, 0.5rem);
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .field-visibility > legend {
-  float: left;
+  display: flex;
+  align-items: center;
   padding: 0;
   font-family: var(--font-ui);
   font-size: var(--fs-ui);
+  font-weight: 600;
   color: var(--tpi-text);
 }
 
@@ -224,13 +217,19 @@
   min-width: 0;
 }
 
-/* ui-review: UI-004; the kit radio group is a column unless it is told to be horizontal. */
-.field-visibility ::ng-deep .tpi-radio-group {
-  flex-flow: row wrap;
-  column-gap: var(--space-4, 1rem);
+/* The help right after "Qué ve el alumno", with a small gap. */
+.field-visibility-help {
+  margin-inline-start: var(--space-2);
 }
 
-/* ui-review: UI-004; the help sits over the end of the field box, so it needs room not to cover the last option. */
-.field-visibility ::ng-deep .field-with-help {
-  padding-inline-end: var(--space-6, 1.5rem);
+/* The weight of the test and its share of the grade, beside the actions of the header. */
+.test-card-weight {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
+}
+
+.test-card-weight-bar {
+  display: block;
+  width: 7.5rem;
 }

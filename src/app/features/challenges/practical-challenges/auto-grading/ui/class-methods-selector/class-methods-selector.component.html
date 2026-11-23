@@ -4,7 +4,7 @@
       @case ('tree') {
         <div class="field-with-help">
           <div class="class-combobox-wrapper">
-            <span class="class-combobox-label">
+            <span class="class-combobox-label tpi-req">
               {{ 'autoGrading.cardUi.classFieldLabel' | t }}
             </span>
             <generic-combobox
@@ -18,13 +18,15 @@
               (valueChange)="onClassChange($event)"
             />
           </div>
-          <app-help-hint class="field-help-slot" [topic]="help.classMethods" />
+          <app-help-hint
+            class="field-help-slot"
+            appHelpHintBesideTitle=".class-combobox-label"
+            [topic]="help.classMethods"
+          />
         </div>
         <div class="field-message-line" aria-live="polite">
           @if (shownClassError(); as err) {
             <span class="class-methods-selector-error">{{ err }}</span>
-          } @else if (componentText(); as component) {
-            <span class="class-methods-selector-component">{{ component }}</span>
           }
         </div>
       }
@@ -45,7 +47,11 @@
             (valueChange)="onClassChange($event)"
             (focusout)="markTouched('className')"
           />
-          <app-help-hint class="field-help-slot" [topic]="help.classMethods" />
+          <app-help-hint
+            class="field-help-slot"
+            appHelpHintBesideTitle="label"
+            [topic]="help.classMethods"
+          />
         </div>
         <!-- The input shows its error itself, through its [error]. -->
       }
@@ -114,11 +120,7 @@
                 }
               </div>
 
-              <div
-                class="methods-list"
-                role="group"
-                [attr.aria-label]="'autoGrading.cardUi.methodsLegend' | t"
-              >
+              <div class="methods-list">
                 @for (method of visibleMethods(); track method) {
                   <generic-checkbox
                     [label]="method"

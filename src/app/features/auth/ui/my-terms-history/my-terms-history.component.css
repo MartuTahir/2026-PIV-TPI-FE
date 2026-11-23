@@ -1,21 +1,19 @@
+/* One event per line between thin rules, across the whole row when the title sits on top. */
 .events {
   display: grid;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3) 0;
+  width: 100%;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Fixed badge column so the version text lines up whichever label the row carries. */
 .event {
-  display: grid;
-  grid-template-columns: 7.5rem 1fr auto;
-  align-items: center;
-  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--tpi-border);
 }
 
-.kind {
-  justify-self: start;
+.event:first-child {
+  border-top: 0;
 }
 
 .count {
@@ -24,23 +22,8 @@
   font-size: var(--fs-small);
 }
 
-.version {
-  font-size: var(--fs-ui);
-}
-
-.when {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-}
-
-/* The help button is laid over the collapsible's header, right after its title. */
-.with-hint {
-  position: relative;
-}
-
-/* Placed by `appHelpHintBesideTitle`; hidden until it knows where the title ends. */
-.hint {
-  position: absolute;
-  visibility: hidden;
-  margin-left: var(--space-1);
+/* The events and the count stack in the content column. */
+.srow-body.history {
+  flex-direction: column;
+  align-items: stretch;
 }

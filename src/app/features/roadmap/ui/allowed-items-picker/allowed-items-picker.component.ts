@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -93,7 +94,11 @@ function isAllowedItemType(value: string): value is AllowedItemType {
   templateUrl: './allowed-items-picker.component.html',
   styleUrl: './allowed-items-picker.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class.fill]': 'fill()', '[class.no-effect]': '!showEffect()' },
+  host: {
+    '[class.fill]': 'fill()',
+    '[class.no-effect]': '!showEffect()',
+    '[class.cards]': "layout() === 'cards'",
+  },
 })
 export class AllowedItemsPickerComponent {
   private readonly i18n = inject(I18nPort);
@@ -112,8 +117,15 @@ export class AllowedItemsPickerComponent {
   readonly fill = input(false);
   /** Whether each row says what the item does; a compact panel leaves it to the type. */
   readonly showEffect = input(true);
+  /**
+   * `table` lists the items in rows with column titles; `cards` shows them as a grid of cards
+   * (name over type) with the ticked count beside «select all», as the new challenge wizard does.
+   */
+  readonly layout = input<'table' | 'cards'>('table');
   /** Effects the node allows. */
   readonly selected = model<ItemEffect[]>([]);
+  /** Read-only / disabled: search and filters keep working while selection cannot change. */
+  readonly disabled = input(false, { transform: booleanAttribute });
   /**
    * Effects the linked challenge allows, so the node can only narrow them (issue #1954): `null`
    * offers every effect, `[]` means the challenge takes no item, and a list leaves the rest out.
@@ -218,11 +230,24 @@ export class AllowedItemsPickerComponent {
     return visible.length > 0 && visible.every(effect => selected.includes(effect));
   });
 
+  /** Items ticked out of every item listed, before the filters: «3 of 3 allowed». */
+  readonly allowedCount = computed(() => {
+    this.i18n.lang();
+    const rows = this.rows();
+    const selected = this.selected();
+    return this.i18n.t('entityEditor.itemList.allowedCount', {
+      count: rows.filter(row => selected.includes(row.effect)).length,
+      total: rows.length,
+    });
+  });
+
   readonly typeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
+    // Without its visible label (cards), «Todos» says what it filters: «Todos los tipos».
+    const all = this.layout() === 'cards' ? 'entityEditor.itemList.allTypes' : null;
     return (['ALL', ...ALLOWED_ITEM_TYPES] as const).map(value => ({
       value,
-      label: this.i18n.t(`entityEditor.itemList.types.${value}`),
+      label: this.i18n.t(value === 'ALL' && all ? all : `entityEditor.itemList.types.${value}`),
     }));
   });
 
@@ -289,6 +314,7 @@ export class AllowedItemsPickerComponent {
    * before the challenge changed can still be unticked, and opening the editor never drops it.
    */
   toggle(row: AllowedItemRow): void {
+    if (this.disabled()) return;
     if (!this.isAvailable(row) && !this.isSelected(row)) return;
     this.selected.update(current =>
       current.includes(row.effect)
@@ -302,6 +328,7 @@ export class AllowedItemsPickerComponent {
    * clears the whole selection, so no effect missing from the course catalog stays allowed.
    */
   setAll(checked: boolean): void {
+    if (this.disabled()) return;
     const visible = this.visibleEffects();
     if (checked) {
       this.selected.update(current => [...new Set([...current, ...visible])]);

@@ -43,6 +43,10 @@
       "p50": 1700,
       "p95": 3900
     },
+    "assistant": {
+      "p50": 1150,
+      "p95": 2800
+    },
     "authoring": {
       "p50": 2600,
       "p95": 6100
@@ -497,6 +501,19 @@
     },
     {
       "date": "2026-10-05",
+      "domain": "assistant",
+      "provider_key": "openai-compatible",
+      "model": "gpt-4o-mini",
+      "calls": 9,
+      "tokens_in": 7200,
+      "tokens_out": 1800,
+      "cost_usd": "0.0420",
+      "errors": 1,
+      "non_ai": false,
+      "credential_id": "00000000-0000-4000-8000-000000000102"
+    },
+    {
+      "date": "2026-10-05",
       "domain": "practical_grader",
       "provider_key": "anthropic",
       "credential_id": "00000000-0000-4000-8000-000000000103",
@@ -939,6 +956,19 @@
     },
     {
       "date": "2026-10-09",
+      "domain": "calibration_copilot",
+      "provider_key": "openai-compatible",
+      "credential_id": "00000000-0000-4000-8000-000000000102",
+      "model": "gpt-4o-mini",
+      "calls": 3,
+      "tokens_in": 1800,
+      "tokens_out": 540,
+      "cost_usd": "0.0210",
+      "errors": 0,
+      "non_ai": false
+    },
+    {
+      "date": "2026-10-09",
       "domain": "rag",
       "provider_key": "onnx-local",
       "model": "all-MiniLM-L6-v2",
@@ -1084,11 +1114,13 @@
   "courses": [
     {
       "course_cohort_id": "11111111-1111-4111-8111-000000000001",
+      "display_name": "Programación IV · Comisión 1",
       "total_usd": "8.0000",
       "version": 2
     },
     {
       "course_cohort_id": "11111111-1111-4111-8111-000000000002",
+      "display_name": "Programación IV · Comisión 2",
       "total_usd": "10.0000",
       "version": 1
     }

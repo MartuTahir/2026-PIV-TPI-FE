@@ -35,6 +35,15 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.retries()).toBe('5');
   });
 
+  it('hides the attempts without losing a life when no life is at stake', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.field-retries')).not.toBeNull();
+
+    fixture.componentRef.setInput('retriesShown', false);
+    fixture.detectChanges();
+    expect(host.querySelector('.field-retries')).toBeNull();
+  });
+
   it('disables fields outside the editable set and leaves the default unrestricted', () => {
     expect(component.fieldDisabled('retries')).toBe(false);
     fixture.componentRef.setInput('editableFields', new Set(['retries', 'timeLimit', 'ai']));
@@ -196,6 +205,21 @@ describe('ChallengeRulesCardComponent', () => {
     it('says nothing for a challenge that already shows them on correction', () => {
       expect(notice()).toBeNull();
     });
+  });
+
+  it('asks when the student sees the correction only on a theoretical challenge', () => {
+    const field = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.field-correction');
+    expect(field()).toBeNull();
+
+    fixture.componentRef.setInput('type', 'THEORETICAL');
+    fixture.detectChanges();
+    expect(field()?.textContent).toContain('Cuándo ve las respuestas correctas');
+
+    component.updateCorrectionRelease('NEVER');
+    expect(component.settings().correctionRelease).toBe('NEVER');
+    component.updateCorrectionRelease('LATER');
+    expect(component.settings().correctionRelease).toBe('NEVER');
   });
 
   it('preserves hidden settings while editing a visible field', () => {

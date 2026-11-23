@@ -3,7 +3,7 @@ import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, NavigationExtras, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { EMPTY, Observable, of, throwError } from 'rxjs';
 import { beforeEach, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -11,6 +11,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { Role } from '../../../../core/models/auth.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { StudentTourState } from '../../../student-tour/student-tour.state';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { AgentChat, AgentChatSources } from '../../data-access/agent-chat.models';
 import { AgentChatService } from '../../data-access/agent-chat.service';
@@ -25,6 +26,8 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CohortLayoutPageComponent } from './cohort-layout-page.component';
 
 class CoursesServiceStub {
+  /** The course page asks for its cohort when it has an id: nothing comes back here. */
+  readonly getCohortByIdProgressively = (): Observable<never> => EMPTY;
   readonly getMyActiveCohortsResource = (): {
     value: () => undefined;
     isLoading: () => boolean;
@@ -105,6 +108,7 @@ describe('CohortLayoutPageComponent', () => {
   let balancesFailed = false;
   const balances = { userId: 'prof-1', courses: [] };
   const accountingStub = {
+    refresh: vi.fn(),
     userAccounting: {
       hasValue: (): boolean => !balancesFailed,
       // Like a resource in error, `value()` throws when the balances failed.
@@ -195,7 +199,7 @@ describe('CohortLayoutPageComponent', () => {
     expect(fixture.componentInstance.hiddenTabs()).toContain('parameters');
   });
 
-  it('hides the parameters tab when the user lacks a write role in the cohort (read-only professor)', () => {
+  it('shows the parameters tab to a read-only professor, who reads them without editing', () => {
     can.mockReturnValue(true);
     facade.membership.set({
       courseCohortId: 'cohort-300',
@@ -203,7 +207,7 @@ describe('CohortLayoutPageComponent', () => {
       canRead: true,
       canWrite: false,
     });
-    expect(fixture.componentInstance.hiddenTabs()).toContain('parameters');
+    expect(fixture.componentInstance.hiddenTabs()).not.toContain('parameters');
   });
 
   it('keeps the parameters tab visible for a TA (global STUDENT role but PROFESSOR cohort membership with can_write)', () => {
@@ -230,6 +234,19 @@ describe('CohortLayoutPageComponent', () => {
     expect(staff.componentInstance.canViewTeacherPanel()).toBe(true);
     expect(can).toHaveBeenCalledWith('viewCourseTeacherPanel');
     expect(can).not.toHaveBeenCalledWith('viewTeacherPanel');
+  });
+
+  it('tells the student tour which course opened, so it goes on only there', async () => {
+    const resumeIn = vi
+      .spyOn(TestBed.inject(StudentTourState), 'resumeIn')
+      .mockImplementation(() => undefined);
+    fixture.componentRef.setInput('cohortId', 'cohort-1');
+    facade.cohort.set(mockCohort);
+    fixture.autoDetectChanges(true);
+    await fixture.whenStable();
+
+    expect(resumeIn).toHaveBeenCalledTimes(1);
+    expect(resumeIn).toHaveBeenCalledWith('cohort-1');
   });
 
   it('renders the page loading state when loading and no cohort is present', () => {
@@ -776,18 +793,23 @@ describe('CohortLayoutPageComponent', () => {
       return layout.nativeElement as HTMLElement;
     }
 
-    it('mounts for a student on the course material', async () => {
+    it('mounts for a student on the course material without nesting a second <main> landmark', async () => {
       const page = await renderAt('/courses/cohort-300/general', true);
 
       expect(page.querySelector('app-course-agent-chat')).not.toBeNull();
-      expect(page.querySelector('main')?.classList.contains('has-agent-chat')).toBe(true);
+      expect(page.querySelector('main')).toBeNull();
+      expect(page.querySelector('.cohort-main-body')?.classList.contains('has-agent-chat')).toBe(
+        true,
+      );
     });
 
     it('is not mounted on a challenge intro', async () => {
       const page = await renderAt('/courses/cohort-300/challenges/ch-1/intro', true);
 
       expect(page.querySelector('app-course-agent-chat')).toBeNull();
-      expect(page.querySelector('main')?.classList.contains('has-agent-chat')).toBe(false);
+      expect(page.querySelector('.cohort-main-body')?.classList.contains('has-agent-chat')).toBe(
+        false,
+      );
     });
 
     it('is never mounted for a teacher', async () => {
@@ -854,81 +876,27 @@ describe('CohortLayoutPageComponent', () => {
     @Component({ selector: 'app-blank-market', template: '' })
     class BlankMarketComponent {}
 
-    async function renderMarket(url: string): Promise<ComponentFixture<CohortLayoutPageComponent>> {
+    it('keeps the course header and tabs with no second course switcher (the crumbs switch courses)', async () => {
       (TestBed.inject(TokenStoreService).roles as unknown as WritableSignal<Role[]>).set([
         'PROFESSOR',
       ]);
-      const cohort = (id: string, professorRole?: string): object => ({
-        id,
-        courseBaseName: `Course ${id}`,
-        startDate: '2026-03-01',
-        endDate: '2026-07-01',
-        professorRole,
-      });
-      const courses = TestBed.inject(CoursesService) as unknown as {
-        getMyActiveCohortsResource: () => object;
-      };
-      const content = [
-        cohort(mockCohort.id, 'PROFESSOR'),
-        cohort('taught', 'GESTOR'),
-        cohort('studied'),
-      ];
-      courses.getMyActiveCohortsResource = (): object => ({
-        value: (): object => ({ content }),
-        isLoading: (): boolean => false,
-      });
-      const marketRoute = {
-        path: 'courses/:cohortId/market',
-        data: { staffCourseSwitcher: true },
-        children: [{ path: '**', component: BlankMarketComponent }],
-      };
-      router.resetConfig([marketRoute, { path: 'o/:orgSlug', children: [marketRoute] }]);
-      await router.navigateByUrl(url);
+      router.resetConfig([
+        {
+          path: 'courses/:cohortId/market',
+          children: [{ path: '**', component: BlankMarketComponent }],
+        },
+      ]);
+      await router.navigateByUrl(`/courses/${mockCohort.id}/market/auctions`);
       const layout = TestBed.createComponent(CohortLayoutPageComponent);
       facade.isLoading.set(false);
       facade.cohort.set(mockCohort);
       layout.detectChanges();
       await layout.whenStable();
-      return layout;
-    }
-
-    /** Picks `courseId` in the switcher and answers the URL the layout navigated to. */
-    async function switchFrom(url: string): Promise<unknown> {
-      const layout = await renderMarket(url);
-      const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
-      const switcher = layout.debugElement.query(By.css('app-course-switcher'));
-      switcher.triggerEventHandler('courseChange', 'taught');
-      return navigate.mock.calls[0]?.[0];
-    }
-
-    it('keeps the course header and adds the switcher of the courses the person teaches', async () => {
-      const layout = await renderMarket(`/courses/${mockCohort.id}/market/auctions`);
       const page = layout.nativeElement as HTMLElement;
-      const switcher = layout.debugElement.query(By.css('app-course-switcher'));
 
       expect(page.querySelector('app-cohort-professor-header')).not.toBeNull();
-      expect(
-        (switcher.componentInstance as { courses: () => { id: string }[] })
-          .courses()
-          .map(course => course.id),
-      ).toEqual([mockCohort.id, 'taught']);
-    });
-
-    it.each([
-      ['market', 'market'],
-      ['market/auctions', 'market/auctions'],
-      ['market/goals/g-1/edit', 'market/goals'],
-      ['market/movements', 'market/movements'],
-      ['market/publish', 'market/publish'],
-      ['market/edit/o-1', 'market'],
-    ])('opens the same section of the picked course from %s', async (from, to) => {
-      expect(await switchFrom(`/courses/${mockCohort.id}/${from}`)).toBe(`/courses/taught/${to}`);
-    });
-
-    it('keeps the organization and the section when the organization slug is "market"', async () => {
-      expect(await switchFrom(`/o/market/courses/${mockCohort.id}/market/auctions`)).toBe(
-        '/o/market/courses/taught/market/auctions',
-      );
+      expect(page.querySelector('app-cohort-professor-nav')).not.toBeNull();
+      expect(page.querySelector('app-course-switcher')).toBeNull();
     });
   });
 });

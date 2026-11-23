@@ -78,7 +78,14 @@ describe('RetestBatchComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
-        { provide: RegionalFormatService, useValue: { date: (): string => '30/10/2026' } },
+        {
+          provide: RegionalFormatService,
+          useValue: {
+            date: (): string => '30/10/2026',
+            dateTime: (): string => '30/10/2026 09:00',
+            timeWithSeconds: (): string => '09:00:05',
+          },
+        },
       ],
     });
   });
@@ -102,6 +109,8 @@ describe('RetestBatchComponent', () => {
 
     expect(text).not.toContain('Confirmar y aplicar las notas');
     expect(text).not.toContain('Dejar afuera');
+    // Nothing left to follow: the page says once what the confirmation did, the steps are not repeated.
+    expect(text).not.toContain('Se corren los tests');
   });
 
   it('says "Sin nota nueva" when the proposed grade arrived missing instead of null', () => {
@@ -111,7 +120,7 @@ describe('RetestBatchComponent', () => {
     expect(text).toContain('Sin nota nueva');
   });
 
-  it('says "Sin nota nueva" while the AI reinference runs and keeps its state visible', () => {
+  it('says the grade is coming while the AI reinference runs and keeps its state visible', () => {
     const text = render(
       wireOpenBatch({
         items: [item({ aiState: 'RUNNING', proposedQuality: null, change: 'UNKNOWN' })],
@@ -119,30 +128,30 @@ describe('RetestBatchComponent', () => {
     );
 
     expect(text).toContain('La IA está puntuando');
-    expect(text).toContain('Sin nota nueva');
+    expect(text).toContain('Esperando el resultado');
     expect(text).toContain('Sin resultado');
   });
 
-  it('writes the AI spend in the singular when one attempt takes one call', () => {
-    const text = render(
-      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
-    );
-
-    expect(text).toContain('1 intento');
-    expect(text).toContain('1 llamada');
-    expect(text).toContain('Autorizar 1 llamada');
-    expect(text).not.toContain('1 intentos');
-    expect(text).not.toContain('1 llamadas');
-  });
-
-  it('writes the AI spend in the plural when several attempts take several calls', () => {
+  it('does not ask the professor to authorize anything while the AI is about to score', () => {
     const text = render(
       wireOpenBatch({ summary: summary({ awaitingAi: 3, aiCalls: 4, finished: false }) }),
     );
 
-    expect(text).toContain('3 intentos');
-    expect(text).toContain('4 llamadas');
-    expect(text).toContain('Autorizar 4 llamadas');
+    expect(text).toContain('La IA va a puntuar');
+    expect(text).not.toContain('Autorizar');
+    expect(text).not.toContain('autorización');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-callout[tone="warning"]'),
+    ).toBeNull();
+  });
+
+  it('shows the AI step only when some attempt needs the AI', () => {
+    expect(render(wireOpenBatch())).not.toContain('Puntúa la IA');
+
+    const withAi = render(
+      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
+    );
+    expect(withAi).toContain('Puntúa la IA');
   });
 
   it('names the exclude checkbox and the retry button with the student and the attempt of the row', () => {
@@ -173,16 +182,6 @@ describe('RetestBatchComponent', () => {
     expect(element.textContent).toContain('Ana Pérez · Intento 2 de 2');
   });
 
-  it('announces the AI authorization request in a live region', () => {
-    const text = render(
-      wireOpenBatch({ summary: summary({ awaitingAi: 1, aiCalls: 1, finished: false }) }),
-    );
-    const region = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]');
-
-    expect(region?.textContent).toContain('Falta tu autorización');
-    expect(text).toContain('Autorizar 1 llamada');
-  });
-
   it('shows the name, legajo and attempt of each item instead of its ids', () => {
     fixture = TestBed.createComponent(RetestBatchComponent);
     fixture.componentRef.setInput('batch', wireOpenBatch());
@@ -207,5 +206,49 @@ describe('RetestBatchComponent', () => {
     expect(text).toContain('Intento 2 de 2');
     expect(text).toContain('entregado el 30/10/2026');
     expect(text).not.toContain('attempt-1');
+  });
+
+  it('tells the phase of the batch, how far it got and that it refreshes by itself', () => {
+    fixture = TestBed.createComponent(RetestBatchComponent);
+    fixture.componentRef.setInput(
+      'batch',
+      wireOpenBatch({ summary: summary({ total: 4, waiting: 1, running: 1, finished: false }) }),
+    );
+    fixture.componentRef.setInput('lastReadAt', new Date('2026-10-30T12:00:05Z'));
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Corriendo los intentos');
+    expect(text).toContain('Terminaron 2 de 4');
+    expect(text).toContain('2 de 4');
+    expect(text).toContain('Actualizado a las 09:00:05');
+  });
+
+  it('labels each attempt by where it stands, not by its raw status', () => {
+    const text = render(
+      wireOpenBatch({
+        summary: summary({ running: 1, finished: false }),
+        items: [
+          item({ attemptId: 'a1', stage: 'RUNNING', runStatus: 'PENDING', proposedQuality: null }),
+          item({ attemptId: 'a2', stage: 'READY', proposedQuality: 63 }),
+          item({ attemptId: 'a3', stage: 'WAITING', status: 'QUEUED', proposedQuality: null }),
+        ],
+      }),
+    );
+
+    expect(text).toContain('Corriendo los tests');
+    expect(text).toContain('Lista para confirmar');
+    expect(text).toContain('En cola');
+  });
+
+  it('says the batch failed to refresh while it keeps the last one on screen', () => {
+    fixture = TestBed.createComponent(RetestBatchComponent);
+    fixture.componentRef.setInput('batch', wireOpenBatch());
+    fixture.componentRef.setInput('pollFailed', true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No pudimos actualizar el estado',
+    );
   });
 });

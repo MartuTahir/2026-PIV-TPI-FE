@@ -11,14 +11,17 @@ import {
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import type { HorizontalConnectionPos } from '@angular/cdk/overlay';
 
-import { GenericBadge, GenericButton, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
 
-import { TPipe } from '../../../../core/i18n';
+import { ItemIcon3dComponent } from '../../../marketplace/ui/item-icon-3d/item-icon-3d.component';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { MascotVisibilityService } from '../../../../core/mascot/mascot-visibility.service';
 import { PlatformMascotComponent } from '../../../../core/ui/mascot/platform-mascot.component';
 import type { MascotMood } from '../../../../core/mascot/mascot.models';
 import { goesIntoExams } from '../../data-access/accounting.models';
 import type { AccountingItem, ItemScopeSection } from '../../data-access/accounting.models';
+import { formatItemTtl } from '../../data-access/item-ttl';
 
 /** Uses left of a multi-use item, e.g. 3 of 3. */
 export interface ItemUses {
@@ -39,7 +42,7 @@ export interface ItemUses {
     GenericBadge,
     GenericButton,
     GenericIcon,
-    GenericItemIcon,
+    ItemIcon3dComponent,
     PlatformMascotComponent,
   ],
   templateUrl: './inventory-item-popup.component.html',
@@ -72,10 +75,15 @@ export class InventoryItemPopupComponent {
   readonly remove = output<void>();
   readonly closed = output<void>();
 
+  private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
 
   /** Whether this item also enters exams; a missing field preserves the previous behaviour. */
   protected readonly usableInExams = computed(() => goesIntoExams(this.item()));
+
+  /** TTL status (not activated / activated) for time-based items. */
+  readonly ttlText = computed(() => formatItemTtl(this.item(), this.i18n, this.regionalFormat));
 
   /** Moves the focus into the popup, so its title is read. */
   focus(): void {

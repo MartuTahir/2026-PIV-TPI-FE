@@ -22,6 +22,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { METHODS_CARD_TYPE_ID, TestCard } from '../../data-access/cards/test-card.model';
 import {
@@ -53,6 +54,7 @@ let nextSelectorId = 0;
     GenericInput,
     GenericSearchField,
     GenericTextarea,
+    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
   ],
@@ -149,20 +151,6 @@ export class ClassMethodsSelectorComponent {
       options.push({ value: current, label: current });
     }
     return options;
-  });
-
-  /** Component that holds the chosen class, or '' when the form has not chosen one of a component. */
-  readonly selectedComponent = computed(
-    () => this.classes().find(testClass => testClass.name === this.className())?.component ?? '',
-  );
-
-  /** "Componente: web", shown under the class field when the chosen class belongs to a component. */
-  readonly componentText = computed(() => {
-    this.i18n.lang();
-    const component = this.selectedComponent();
-    return component === ''
-      ? ''
-      : this.i18n.t('autoGrading.testTree.componentHint', { id: component });
   });
 
   /** Hint of the class field typed by hand; a component test file is a path, not a class name. */
@@ -339,11 +327,11 @@ export class ClassMethodsSelectorComponent {
   }
 
   /**
-   * "Ninguno" deselects all visible methods.
+   * "Ninguno" deselects all visible methods, including the visible ones the class no longer has.
    */
   onSelectNone(): void {
     this.markTouched('methods');
-    const visible = new Set(this.visibleMethods());
+    const visible = new Set([...this.visibleMethods(), ...this.visibleGoneMethods()]);
     const next = this.chosenMethods().filter(method => !visible.has(method));
     this.chosenMethods.set(next);
     this.methodsChange.emit(next);

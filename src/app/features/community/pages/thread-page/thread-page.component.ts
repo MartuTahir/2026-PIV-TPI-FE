@@ -90,7 +90,7 @@ import { acceptsAnswers } from '../../data-access/post-moderation';
 import { postDeleteErrorKey } from '../../data-access/post-delete-errors';
 import { errorCodeMessage } from '../../../../core/http/user-error-message';
 import { answerAgentNotes, postAgentNotes } from '../../data-access/agent-notes';
-import { ThreadModerationCoordinator } from '../../data-access/thread-moderation';
+import { ThreadModerationCoordinator, resolveEditError } from '../../data-access/thread-moderation';
 import { ThreadReactionsCoordinator } from '../../data-access/thread-reactions';
 import { CommunityStore } from '../../data-access/community.store';
 import { COMMUNITY_HELP_TOPICS } from '../../help-topics';
@@ -121,6 +121,12 @@ const STATUS_AFTER_ACTION: Partial<Record<PostModerationPanelAction, PostStatus>
   REOPEN: 'OPEN',
   LOCK: 'LOCKED',
 };
+
+/** Class that highlights the answer or comment a link of the thread points at. */
+export const REVEALED_CLASS = 'is-revealed';
+
+/** How long that highlight lasts before it fades out, in milliseconds. */
+export const REVEALED_HIGHLIGHT_MS = 1000;
 
 /**
  * Container page displaying a complete community question thread,
@@ -623,12 +629,22 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
 
   private readonly answerEditTriggers = new Map<string, HTMLElement | null>();
 
+  /** ID of the own comment being edited inline, or an empty string; one comment at a time. */
+  readonly editingCommentId = signal('');
+
+  /** Text of the comment being edited. */
+  readonly commentEditDraft = signal('');
+
+  /** Whether the edited comment is being saved. */
+  readonly isUpdatingComment = signal(false);
+
   /**
-   * Something typed in the thread that leaving would lose: an answer being edited or an answer
-   * draft. Posts are edited in the editor route (`posts/:postId/edit`), which has its own guard.
+   * Something typed in the thread that leaving would lose: an answer or a comment being edited,
+   * or an answer draft. Posts are edited in the editor route (`posts/:postId/edit`), which has its
+   * own guard.
    */
   readonly hasUnsavedWork = computed(
-    () => this.isAnswerEditDirty() || this.answerText().trim() !== '',
+    () => this.isAnswerEditDirty() || this.isCommentEditDirty() || this.answerText().trim() !== '',
   );
 
   /** True while the "leave without saving?" confirmation is up. */
@@ -679,10 +695,16 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   }
 
   startEditAnswer(answer: ThreadAnswer): void {
-    const started = this.moderation.startEditAnswer(answer, false, this.isAnswerEditDirty(), () => {
+    if (this.isUpdatingComment()) {
+      this.showPageToast('info', this.i18n.t('community.thread.edit.savingInProgress'));
+      return;
+    }
+    const otherEditDirty = this.isAnswerEditDirty() || this.isCommentEditDirty();
+    const started = this.moderation.startEditAnswer(answer, false, otherEditDirty, () => {
       this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
     });
     if (!started) return;
+    this.cancelEditComment();
 
     this.answerEditTriggers.set(answer.id, (this.document.activeElement as HTMLElement) ?? null);
     afterNextRender(() => this.answerEditEditor()?.focus(), { injector: this.injector });
@@ -731,6 +753,73 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       },
       editedAnswer?.isHidden === true,
     );
+  }
+
+  /** Whether the comment being edited has a text different from the saved one. */
+  isCommentEditDirty(): boolean {
+    const id = this.editingCommentId();
+    if (!id) return false;
+    const saved = this.findComment(id);
+    // A comment gone from the thread (reloaded without it) has nothing left to keep.
+    if (!saved) return false;
+    return this.commentEditDraft() !== (saved.contentText ?? '');
+  }
+
+  /**
+   * Opens the inline editor of an own comment, unless another edit holds unsaved changes or an
+   * answer is still being saved (closing its editor then would lose the text if the save fails).
+   */
+  startEditComment(comment: PostComment): void {
+    if (this.editingCommentId() === comment.id) return;
+    if (this.isUpdatingAnswer()) {
+      this.showPageToast('info', this.i18n.t('community.thread.edit.savingInProgress'));
+      return;
+    }
+    if (this.isCommentEditDirty() || this.isAnswerEditDirty()) {
+      this.showPageToast('info', this.i18n.t('community.thread.edit.unsavedWarning'));
+      return;
+    }
+    this.moderation.cancelEditAnswer();
+    this.commentEditDraft.set(comment.contentText ?? '');
+    this.editingCommentId.set(comment.id);
+  }
+
+  /** Closes the inline editor without saving; the comment block gives the focus back. */
+  cancelEditComment(): void {
+    if (this.isUpdatingComment()) return;
+    this.editingCommentId.set('');
+    this.commentEditDraft.set('');
+  }
+
+  /** Saves the edited comment; a refusal keeps the editor open and is explained in a toast. */
+  submitEditComment(): void {
+    const commentId = this.editingCommentId();
+    if (!commentId || this.isUpdatingComment()) return;
+    const text = this.commentEditDraft().trim();
+    if (!text) return;
+
+    const edited = this.findComment(commentId);
+    this.isUpdatingComment.set(true);
+    this.communityService
+      .updateComment(commentId, text)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: updated => {
+          // Sent as Markdown: if the response does not say so, it still is.
+          this.replaceComment(commentId, {
+            ...updated,
+            contentFormat: updated.contentFormat ?? 'MARKDOWN',
+          });
+          this.isUpdatingComment.set(false);
+          this.editingCommentId.set('');
+          this.commentEditDraft.set('');
+          this.showPageToast('success', this.i18n.t('community.thread.comments.editSuccess'));
+        },
+        error: err => {
+          this.isUpdatingComment.set(false);
+          this.showPageToast('error', resolveEditError(err, this.i18n, edited?.isHidden === true));
+        },
+      });
   }
 
   requestDeletePost(post: PostDetail): void {
@@ -966,6 +1055,36 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     );
   }
 
+  /** Puts the edited comment in place of the old one, in the question or in its answer. */
+  private replaceComment(commentId: string, updated: PostComment): void {
+    // The edit response carries no attachments: an edit only changes the text, so the ones
+    // already shown are kept.
+    const swap = (comments: PostComment[]): PostComment[] =>
+      comments.map(c =>
+        c.id === commentId
+          ? {
+              ...c,
+              ...updated,
+              attachments: updated.attachments?.length ? updated.attachments : c.attachments,
+            }
+          : c,
+      );
+    this.post.update(p => (p?.comments ? { ...p, comments: swap(p.comments) } : p));
+    this.answers.update(list =>
+      list.map(a => (a.comments ? { ...a, comments: swap(a.comments) } : a)),
+    );
+  }
+
+  /** The comment with that ID, in the question or in any answer. */
+  private findComment(commentId: string): PostComment | undefined {
+    return (
+      this.post()?.comments?.find(c => c.id === commentId) ??
+      this.answers()
+        .flatMap(a => a.comments ?? [])
+        .find(c => c.id === commentId)
+    );
+  }
+
   private focusCommentButton(target: string): void {
     const hostId = target === 'post' ? 'post-comment-button' : `answer-comment-button-${target}`;
     afterNextRender(
@@ -1109,6 +1228,16 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       const communityLabel = this.i18n.t('community.title');
       this.titleService.setTitle(postTitle ? `${postTitle} · ${communityLabel}` : communityLabel);
     });
+    // A reload can bring the thread back without the comment being edited: drop that edit.
+    effect(() => {
+      const id = this.editingCommentId();
+      if (!id || !this.post() || this.findComment(id)) return;
+      untracked(() => {
+        this.editingCommentId.set('');
+        this.commentEditDraft.set('');
+        this.isUpdatingComment.set(false);
+      });
+    });
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       const redirected =
         event instanceof NavigationCancel && event.code === NavigationCancellationCode.Redirect;
@@ -1126,6 +1255,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       this.moderation.reset();
       this.reactions.reset();
       this.attachments.reset();
+      this.clearHighlight();
     });
     // Warns before the tab is closed or reloaded with unsaved work. In-app navigation is covered
     // by the leave guard; the browser shows its own text for this event.
@@ -1156,9 +1286,23 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   private readonly pendingReveal = signal<string | null>(null);
 
   /**
-   * Scrolls to the element with that id and gives it the focus, so a screen reader reads it. It
-   * may sit in a page of answers that is not loaded yet: then the next page is read and the
-   * search starts again when it arrives. If it is nowhere, the thread stays at the top.
+   * Element id (`answer-<id>` or `comment-<id>`) currently highlighted with
+   * {@link REVEALED_CLASS}. The templates read it, so the mark follows the id even if the node is
+   * created again.
+   */
+  protected readonly revealedId = signal('');
+
+  /** Timer that takes the highlight away. */
+  private revealTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Whether the content the URL points at was not found once every page of answers was read. */
+  protected readonly revealMissing = signal(false);
+
+  /**
+   * Scrolls to the element with that id, gives it the focus, so a screen reader reads it, and
+   * highlights it for a moment, so the eye finds it among the rest of the thread. It may sit in a
+   * page of answers that is not loaded yet: then the next page is read and the search starts again
+   * when it arrives. If it is nowhere, the thread stays at the top and a notice says it is gone.
    */
   private revealFragment(id: string): void {
     afterNextRender(
@@ -1167,15 +1311,34 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
         if (element) {
           element.scrollIntoView?.({ block: 'center' });
           element.focus({ preventScroll: true });
+          this.highlight(id);
           this.pendingReveal.set(null);
         } else if (this.hasMoreAnswers()) {
           if (!this.isLoadingMore()) this.onLoadMoreAnswers();
         } else {
+          this.revealMissing.set(true);
           this.pendingReveal.set(null);
         }
       },
       { injector: this.injector },
     );
+  }
+
+  /**
+   * Marks the revealed answer or comment (by its element id) for {@link REVEALED_HIGHLIGHT_MS}; the
+   * styles of the thread and of the comments fade it out when the mark goes away. A new reveal
+   * moves the mark, and leaving the thread drops it.
+   */
+  private highlight(id: string): void {
+    this.clearHighlight();
+    this.revealedId.set(id);
+    this.revealTimer = setTimeout(() => this.clearHighlight(), REVEALED_HIGHLIGHT_MS);
+  }
+
+  private clearHighlight(): void {
+    if (this.revealTimer !== null) clearTimeout(this.revealTimer);
+    this.revealTimer = null;
+    this.revealedId.set('');
   }
 
   /** Whether the user can post answers to this thread. */
@@ -1201,12 +1364,14 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
   }
 
   ngOnInit(): void {
-    this.route.fragment
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(fragment => this.pendingReveal.set(fragment));
+    this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(fragment => {
+      this.revealMissing.set(false);
+      this.pendingReveal.set(fragment);
+    });
     this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const id = params.get('postId');
       if (id) {
+        this.revealMissing.set(false);
         this.moderation.reset();
         this.reactions.reset();
         this.attachments.reset();
@@ -1590,6 +1755,10 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
         return {
           ...p,
           attachments: p.attachments.filter(a => a.id !== deletedId),
+          comments: p.comments?.map(c => ({
+            ...c,
+            attachments: c.attachments?.filter(a => a.id !== deletedId),
+          })),
         };
       });
       this.answers.update(answers =>

@@ -114,6 +114,15 @@ describe('LaunchWizardComponent', () => {
     fixture.detectChanges();
   }
 
+  it('labels the completed stage in Spanish while keeping the chosen stage name', () => {
+    const fixture = render('empty');
+    press(fixture, 'level-2');
+
+    expect(text(fixture)).toContain('STAGE 1');
+    expect(text(fixture)).toContain('Superado');
+    expect(text(fixture)).not.toContain('Clear');
+  });
+
   it('shows the cached introduction statement while loading or failed on stage 1', () => {
     const fixture = render('empty');
     fixture.componentRef.setInput('loading', true);

@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 
+import type { ItemArt } from '../../data-access/item-art';
 import { ItemStage } from './item-stage';
 import type { StageColors, StageTheme, StashDirection } from './item-stage';
 
@@ -23,6 +24,7 @@ export type ItemModelBuilder = (theme: StageTheme) => THREE.Object3D;
 /** One item going into the model or out of it; a new object each time, so each one plays. */
 export interface StashMove {
   readonly direction: StashDirection;
+  readonly art?: ItemArt | null;
 }
 
 /** Theme tokens the platform rings take their colors from, from the outer ring in. */
@@ -79,6 +81,8 @@ export class ItemViewer3dComponent {
    * model shown, in place, so an animation running goes on; `null` keeps the model's own text.
    */
   readonly plateText = input<string | null>(null);
+  /** Turns the model around while true (e.g. while the pointer is over it); off with reduced motion. */
+  readonly spin = input(false);
 
   /** Whether the model is on the platform; the picture hides then. */
   protected readonly modelShown = signal(false);
@@ -111,7 +115,7 @@ export class ItemViewer3dComponent {
       const move = this.stashMove();
       const text = this.plateText();
       untracked(() => {
-        if (move && move !== lastMove) this.stage?.stash(move.direction);
+        if (move && move !== lastMove) this.stage?.stash(move.direction, move.art);
         lastMove = move;
         this.stage?.setPlateText(text);
       });
@@ -119,6 +123,11 @@ export class ItemViewer3dComponent {
 
     effect(() => {
       if (this.open() && this.modelShown()) untracked(() => this.applyOpen());
+    });
+
+    effect(() => {
+      const spin = this.spin();
+      untracked(() => this.stage?.setSpin(spin));
     });
   }
 
@@ -160,6 +169,7 @@ export class ItemViewer3dComponent {
     }
 
     stage.setPlateText(this.plateText());
+    stage.setSpin(this.spin());
     this.show(this.modelUrl(), this.model());
   }
 

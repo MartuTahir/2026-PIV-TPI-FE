@@ -170,6 +170,19 @@ describe('PodiumStage', () => {
     );
   });
 
+  it('omits the score line entirely when the teacher hides XP', () => {
+    const fillText = stubCanvasContext();
+    const stage = new PodiumStage();
+    stage.setTexts({ xp: 'XP', score: 'Nota', empty: 'Libre' });
+    fillText.mockClear();
+    stage.update([step('gold', { label: 'Alumno oculto', value: null })]);
+
+    const written = fillText.mock.calls.map(([text]) => text);
+    expect(written).toContain('Alumno oculto');
+    expect(written).not.toContain('— XP');
+    expect(written).not.toContain('XP');
+  });
+
   it('rises step by step and holds still at the start of the entrance', () => {
     const stage = new PodiumStage();
     stage.update([step('gold'), step('silver'), step('bronze')]);
@@ -183,7 +196,7 @@ describe('PodiumStage', () => {
     expect([gold, silver, bronze].map(g => Math.abs(g?.position.y ?? 1))).toEqual([0, 0, 0]);
   });
 
-  it('uses equal, aligned platforms for nearby classmates and restores the medal podium', () => {
+  it('uses the same medal-platform dimensions and placement for the nearby and full podiums', () => {
     const stage = new PodiumStage();
     const nearby = (['gold', 'silver', 'bronze'] as const).map((tier, index) =>
       step(tier, { variant: 'nearby', position: index + 86, isMe: tier === 'gold' }),
@@ -194,16 +207,18 @@ describe('PodiumStage', () => {
       return platforms.map(group => new THREE.Box3().setFromObject(group.children[0]).max.y);
     };
 
-    stage.update(nearby);
-    stage.pose(Infinity, 0, false);
-    expect(Math.max(...heights()) - Math.min(...heights())).toBeLessThan(0.01);
-    expect(platforms.map(group => group.position.z)).toEqual([0, 0, 0]);
-
     stage.update([step('gold'), step('silver'), step('bronze')]);
     stage.pose(Infinity, 0, false);
-    const [gold, silver, bronze] = heights();
+    const fullHeights = heights();
+    const fullDepths = platforms.map(group => group.position.z);
+    const [gold, silver, bronze] = fullHeights;
     expect(gold).toBeGreaterThan(silver);
     expect(silver).toBeGreaterThan(bronze);
+
+    stage.update(nearby);
+    stage.pose(Infinity, 0, false);
+    expect(heights()).toEqual(fullHeights);
+    expect(platforms.map(group => group.position.z)).toEqual(fullDepths);
   });
 
   it('keeps every standard in front of the stone and clear of the floor and top', () => {
@@ -498,7 +513,6 @@ describe('buildBoard', () => {
     metric: 'xp',
     isMe: false,
     standing: 'regular',
-    cut: null,
     gapBefore: false,
     level: 7,
     badges: 2,
@@ -510,8 +524,6 @@ describe('buildBoard', () => {
     title: 'Clasificación',
     xp: 'XP',
     score: 'Nota',
-    cutP90: 'Corte P90',
-    cutP10: 'Corte P10',
     level: 'Nivel',
     badges: 'Insignias',
     mandatory: 'Obligatorios',
@@ -562,6 +574,17 @@ describe('buildBoard', () => {
     expect(written).not.toContain('70');
   });
 
+  it('draws the displayed row number and a shared-place mark on the ranking board', () => {
+    const fillText = stubCanvasContext();
+    const context = document.createElement('canvas').getContext('2d')!;
+    buildBoard().setRows([row(17, { sharedPosition: 16 })], texts);
+
+    const written = fillText.mock.calls.map(call => call[0]);
+    expect(written).toContain('17');
+    expect(written).not.toContain('16');
+    expect(context.stroke).toHaveBeenCalledOnce();
+  });
+
   it('blurs configured peer columns on the 3D board while keeping the own row readable', () => {
     const fillText = stubCanvasContext();
     buildBoard().setRows(
@@ -593,7 +616,9 @@ describe('buildBoard', () => {
     const board = buildBoard();
     board.setRows([row(4), row(5)], texts);
     const plain = faceHeight(board);
-    board.setRows([row(4), row(5, { cut: 'p90' }), row(12, { gapBefore: true })], texts);
+    board.setRows([row(4), row(5), row(12, { gapBefore: true })], texts, [
+      { zone: 'p90', beforeRow: 1, label: 'P90 · hasta el puesto 4 de 30' },
+    ]);
 
     expect(faceHeight(board)).toBeGreaterThan(plain + 0.5);
     expect(board.group.children.filter(child => child instanceof THREE.Mesh)).toHaveLength(4);
@@ -603,17 +628,22 @@ describe('buildBoard', () => {
     const fillText = stubCanvasContext();
     const board = buildBoard();
     board.setRows(
-      [
-        row(3),
-        row(4, { cut: 'p90' }),
-        row(5, { isMe: true }),
-        row(28, { cut: 'p10', gapBefore: true }),
-      ],
+      [row(3), row(5, { isMe: true }), row(28, { gapBefore: true, hidden: true })],
       texts,
+      [
+        { zone: 'p90', beforeRow: 2, label: 'P90 · hasta el puesto 10 de 30' },
+        { zone: 'p10', beforeRow: 2, label: 'P10 · desde el puesto 28 de 30' },
+      ],
     );
 
     const written = fillText.mock.calls.map(call => call[0]);
-    expect(written).toEqual(expect.arrayContaining(['Corte P90', 'Alias 5', 'Corte P10']));
+    expect(written.slice(-5)).toEqual([
+      'Alias 5',
+      'P90 · hasta el puesto 10 de 30',
+      '⋮',
+      'P10 · desde el puesto 28 de 30',
+      '28',
+    ]);
   });
 });
 

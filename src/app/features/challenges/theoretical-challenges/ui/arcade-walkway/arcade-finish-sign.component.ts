@@ -15,14 +15,17 @@ import { EconomicBlockStatus } from '../../../data-access/attempt-economic-break
 import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
+import { ArcadeSignButtonComponent } from './arcade-sign-button.component';
+import { isPlaqueScene } from './arcade-sign-scene';
+import { ArcadeSignTitleComponent } from './arcade-sign-title.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import {
   AttemptItemsView,
-  itemsPendingNoteKey,
+  itemsNoteKey,
   itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
-import { itemRowsOf } from '../../data-access/item-rows';
+import { itemRowsOf, noGainOf } from '../../data-access/item-rows';
 
 /** How long the amount of coins takes to count up from 0 to the prize. */
 export const COIN_COUNT_MS = 1600;
@@ -40,14 +43,22 @@ const COUNT_TICK_MS = 50;
     ArcadePirateFrameComponent,
     ArcadeMeadowFrameComponent,
     ArcadeSpaceFrameComponent,
+    ArcadeSignButtonComponent,
+    ArcadeSignTitleComponent,
   ],
   templateUrl: './arcade-finish-sign.component.html',
   styleUrl: './arcade-finish-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[attr.data-scene]': 'scene()',
+    '[class.plaque]': 'plaque()',
+  },
 })
 export class ArcadeFinishSignComponent {
   /** Art-backed panels share institutional button sizes and their scene's palette. */
   readonly themedActions = input(false);
+  /** The key of the scene, which the skins of the board, its title and its buttons follow. */
+  readonly scene = input<string | null>(null);
   readonly pirate = input(false);
   readonly meadow = input(false);
   readonly space = input(false);
@@ -78,10 +89,19 @@ export class ArcadeFinishSignComponent {
    * grade, no score and no way to the answers.
    */
   readonly correctionVisible = input(true);
+  /**
+   * The submitted answers can be read even with the correction withheld (an attempt that did not
+   * pass): the sign then shows the grade and the way to the answers, without the score.
+   */
+  readonly answersVisible = input(false);
   readonly detail = output<void>();
+  /** "Ver resumen": the summary of the attempt under the scene, its items first. */
+  readonly summary = output<void>();
   readonly back = output<void>();
 
   /** The coins shown now: they climb from 0 to the prize while the rain falls. */
+  /** The desert, the city, the cemetery and the snow hang a plaque instead of a board. */
+  protected readonly plaque = computed(() => isPlaqueScene(this.scene()));
   protected readonly shownCoins = signal(0);
 
   /** Whether the prize is still being calculated (correction or movements pending). */
@@ -95,7 +115,7 @@ export class ArcadeFinishSignComponent {
 
   /** The note under the items: "still confirming" only while the attempt has no final result. */
   protected readonly pendingNote = computed(() =>
-    itemsPendingNoteKey(this.items()?.pending === true, this.calculating(), this.waitExpired()),
+    itemsNoteKey(this.items(), this.calculating(), this.waitExpired()),
   );
 
   /** The coins won; null when unknown/unconfirmed, 0 when failed or confirmed 0. */
@@ -157,6 +177,8 @@ export class ArcadeFinishSignComponent {
       step?.kind === 'settled' || step?.kind === 'timeout' || step?.kind === 'nothing'
         ? step.coinsStatus
         : undefined;
+    // Coins that cannot be determined (a historical reversal) will not arrive later.
+    if (status === 'UNKNOWN') return 'attemptResult.reward.coins.unavailable';
     return this.statusTextKey(status);
   });
 
@@ -174,10 +196,40 @@ export class ArcadeFinishSignComponent {
   protected readonly itemRows = computed(() => {
     const step = this.reward();
     const consumed = this.items()?.consumed ?? [];
+    // Any final answer says what the shield did: an attempt with nothing else to move ends `nothing`.
+    const final =
+      step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+        ? step
+        : null;
     const shielded =
-      step?.kind === 'settled' &&
-      lifeOutcomeWithItems(step.lifeOutcome, step.verdict, consumed) === 'shielded';
-    return itemRowsOf(consumed, shielded);
+      !!final?.lifeOutcome &&
+      !!final.verdict &&
+      lifeOutcomeWithItems(final.lifeOutcome, final.verdict, consumed) === 'shielded';
+    return itemRowsOf(consumed, shielded, final ? noGainOf(final) : undefined);
+  });
+
+  /** Motor's settlement could not tell which items were used: the sign says so, not "unavailable". */
+  protected readonly itemsUnverifiable = computed(() => {
+    const step = this.reward();
+    return (
+      (step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout') &&
+      step.itemsStatus === 'UNKNOWN'
+    );
+  });
+
+  /**
+   * The items are known to be none: the sign says only that the student entered without items, with
+   * no list title above it. Anything unknown, loading or pending keeps the title and its note.
+   */
+  protected readonly itemsKnownEmpty = computed(() => {
+    const items = this.items();
+    return (
+      items !== null &&
+      !items.pending &&
+      !this.itemsLoading() &&
+      !this.itemsUnverifiable() &&
+      this.itemRows().length === 0
+    );
   });
 
   constructor() {

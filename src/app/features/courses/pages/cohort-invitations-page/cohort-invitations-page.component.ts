@@ -41,8 +41,11 @@ import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../cor
 import { ApiError, hasAgreedMessage } from '../../../../core/models/problem-details.model';
 import { ExportService } from '../../../../core/services/export.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { cohortExportFileName } from '../../data-access/cohort-export-file-name';
+import { COURSES_POLL_FAST_MS } from '../../data-access/courses-poll';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   canResendInvitation,
   InvitationRosterEntry,
@@ -54,6 +57,7 @@ import {
   invitationSentLabel,
   statusCount,
 } from '../../data-access/cohort-invitations.models';
+import { cohortSearchTerm } from '../../data-access/cohort-participant.models';
 import { CoursesService } from '../../data-access/courses.service';
 
 /** Pause after the last keystroke before the roster is queried. */
@@ -117,7 +121,7 @@ export class CohortInvitationsPageComponent {
   /** Cohort identifier taken from the `:cohortId` route parameter. */
   readonly cohortId = input<string>();
 
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = this.facade.canInviteProfessors;
 
   readonly search = signal('');
   /** `search` once typing paused; only this one reaches the roster request. */
@@ -166,6 +170,20 @@ export class CohortInvitationsPageComponent {
   readonly isLoading = computed(
     () => this.rosterResource.isLoading() || this.summaryResource.isLoading(),
   );
+  /** Nothing to show yet: a background read keeps the list on screen instead. */
+  readonly isFirstLoad = computed(
+    () => this.rosterResource.isLoading() && !this.rosterResource.hasValue(),
+  );
+
+  /**
+   * Students accepting or bouncing an invitation change the list while it is open: it is read again
+   * in the background, keeping the rows on screen, except while a send is being confirmed or runs.
+   */
+  private readonly keepFresh = pollEvery(() => this.reload(), {
+    intervalMs: COURSES_POLL_FAST_MS,
+    isBusy: () =>
+      this.isLoading() || this.confirmSendOpen() || this.isLoadingActions() || this.isResending(),
+  });
   /** The list failed: the region shows the error. A failed summary alone keeps the list. */
   readonly error = computed(() => this.rosterResource.error());
   /** Only the summary line failed: a callout in its place, with the list still visible. */
@@ -173,7 +191,7 @@ export class CohortInvitationsPageComponent {
     () => !this.summaryResource.isLoading() && this.summaryResource.error() !== undefined,
   );
   readonly hasActiveSearch = computed(
-    () => this.search().trim().length > 0 || this.statusFilter() !== 'ALL',
+    () => cohortSearchTerm(this.search()).trim().length > 0 || this.statusFilter() !== 'ALL',
   );
   readonly isEmpty = computed(
     () => !this.isLoading() && !this.error() && this.entries().length === 0,
@@ -289,11 +307,10 @@ export class CohortInvitationsPageComponent {
   /** A single-entry resend is in flight: the row menu says so instead of looking idle. */
   readonly isResending = signal(false);
 
-  /** "Más acciones" of the header: refresh and the export of the mails that did not arrive. */
+  /** "Más acciones" of the header: the export of the mails that did not arrive. */
   readonly headerMenuItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     return [
-      { id: 'refresh', label: this.i18n.t('cohort.invitations.refresh') },
       {
         id: 'export',
         label: this.i18n.t(
@@ -319,7 +336,6 @@ export class CohortInvitationsPageComponent {
   });
 
   onHeaderAction(item: GenericMenuItem): void {
-    if (item.id === 'refresh') this.reload();
     if (item.id === 'export') this.exportReport();
   }
   readonly isExporting = signal(false);
@@ -341,9 +357,12 @@ export class CohortInvitationsPageComponent {
 
   onSearchChange(term: string): void {
     this.search.set(term);
-    this.page.set(0);
     clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => this.appliedSearch.set(term), SEARCH_DEBOUNCE_MS);
+    // Below the minimum the roster is not searched; leaving the term unchanged keeps the page.
+    const applied = cohortSearchTerm(term);
+    if (applied === this.appliedSearch()) return;
+    this.page.set(0);
+    this.searchTimer = setTimeout(() => this.appliedSearch.set(applied), SEARCH_DEBOUNCE_MS);
   }
 
   onStatusChange(value: string): void {
@@ -441,6 +460,9 @@ export class CohortInvitationsPageComponent {
     const cohortId = this.effectiveCohortId();
     if (!cohortId || this.isExporting()) return;
 
+    const cohort = this.facade.cohort();
+    const courseName = cohort ? cohortDisplayName(cohort) : undefined;
+
     this.isExporting.set(true);
     this.service
       .exportInvitationReportCsv(cohortId)
@@ -449,10 +471,7 @@ export class CohortInvitationsPageComponent {
         next: blob =>
           this.exportService.saveBlob(
             blob,
-            cohortExportFileName(
-              this.i18n.t('cohort.invitations.exportFileName'),
-              this.facade.cohort()?.courseBaseName,
-            ),
+            cohortExportFileName(this.i18n.t('cohort.invitations.exportFileName'), courseName),
           ),
         error: (error: unknown) => {
           this.toast.error(

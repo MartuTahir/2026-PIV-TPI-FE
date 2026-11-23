@@ -17,7 +17,13 @@ const KNOWN_DIMENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 /** Reasons the dictionary names; any other is said without one. */
-const NOT_EVALUATED_REASONS: ReadonlySet<string> = new Set(['NO_CHAT']);
+const NOT_EVALUATED_REASONS: ReadonlySet<string> = new Set([
+  'NO_CHAT',
+  'NO_USABLE_TUTOR_RESPONSE',
+  'AI_NOT_ALLOWED',
+  'EVALUATION_FAILED',
+  'EVALUATION_TIMED_OUT',
+]);
 
 /** Displays published criterion explanations without reconstructing the evaluator's reasoning. */
 @Component({
@@ -30,14 +36,18 @@ const NOT_EVALUATED_REASONS: ReadonlySet<string> = new Set(['NO_CHAT']);
 export class AiEvaluationComponent {
   private readonly i18n = inject(I18nPort);
   readonly evaluation = input.required<AiEvaluation>();
+  /** The teacher reads it: a held grade is said to be waiting for them, not for "your teacher". */
+  readonly staffView = input(false);
 
   /**
    * What the evaluation holds: `done` when it has a score, `notEvaluated` when the attempt was left out
-   * (with the reason it gives), `pending` while it is still being evaluated. A backend that does not send
+   * (with the reason it gives), `pending` while it is still being evaluated and `underReview` while the
+   * grade is held for the teacher, with no number. A backend that does not send
    * the status has only evaluations that exist.
    */
-  readonly state = computed<'done' | 'notEvaluated' | 'pending'>(() => {
-    const status = this.evaluation().status;
+  readonly state = computed<'done' | 'notEvaluated' | 'pending' | 'underReview'>(() => {
+    const { status, reviewState } = this.evaluation();
+    if (reviewState === 'UNDER_REVIEW' || status === 'UNDER_REVIEW') return 'underReview';
     if (status === undefined || status === null || status === 'DONE') return 'done';
     return status === 'NOT_EVALUATED' ? 'notEvaluated' : 'pending';
   });

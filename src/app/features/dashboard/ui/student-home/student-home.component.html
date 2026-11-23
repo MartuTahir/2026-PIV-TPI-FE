@@ -1,8 +1,12 @@
+<generic-title id="student-home-greeting" [level]="1">
+  {{ greeting() }}
+</generic-title>
+
 <app-pending-survey-notice [survey]="surveyNotice()" />
 
 <section class="block" aria-labelledby="student-courses-title">
   <header class="head">
-    <generic-title id="student-courses-title" [level]="1">
+    <generic-title id="student-courses-title" [level]="2">
       {{ 'homeSummary.student.coursesTitle' | t }}
     </generic-title>
   </header>
@@ -33,8 +37,11 @@
       <ul
         #track
         class="track"
+        [class.fade-start]="!atStart()"
+        [class.fade-end]="!atEnd()"
         [attr.aria-label]="'homeSummary.student.courses.region' | t"
         (scroll)="updateEdges()"
+        (wheel)="onTrackWheel($event)"
       >
         @for (course of courses(); track course.id) {
           <!-- The course colour, or a kit category fixed by the course id (same as "Mis cursos").
@@ -45,7 +52,7 @@
               (course.color | visionColor) ?? 'var(--category-' + categoryOf(course.id) + ')'
             "
           >
-            @if (statsLoading() && !course.stats) {
+            @if (homeLoading() || (statsLoading() && !course.stats)) {
               <generic-skeleton variant="card" />
             } @else {
               <generic-course-card
@@ -88,163 +95,84 @@
   }
 </section>
 
-<section class="block" aria-labelledby="student-summary-title">
-  <header class="head">
-    <generic-title id="student-summary-title" [level]="2">
-      {{ 'homeSummary.student.summaryTitle' | t }}
-    </generic-title>
-    @if (layout().length > 0 && pickerOptions().length > 0) {
-      <button genericButton type="button" variant="ghost" size="sm" (click)="pickerOpen.set(true)">
-        {{ 'homeSummary.student.widgets.add' | t }}
-      </button>
-    }
-  </header>
-
-  @if (layout().length === 0) {
-    <generic-widget-grid
-      empty
-      [labels]="{
-        grid: 'homeSummary.student.widgets.grid' | t,
-        empty: 'homeSummary.student.widgets.empty' | t,
-      }"
-      (addRequested)="pickerOpen.set(true)"
+<app-home-bento
+  role="student"
+  [layout]="layout()"
+  [loading]="homeLoading()"
+  (layoutChange)="saveLayout($event)"
+>
+  <ng-template appHomeWidget="calendar" let-size let-preview="preview" let-menu="menu">
+    <generic-calendar-widget
+      [size]="size"
+      [month]="calendarMonth()"
+      [today]="today"
+      [locale]="lang()"
+      [events]="calendarEvents()"
+      [loading]="calendarLoading()"
+      [showMenu]="!preview"
+      (monthChange)="calendarMonth.set($event)"
+      (menu)="menu()"
     />
-  } @else {
-    <!-- The drop list sorts the slots inside the grid's own container (.grid). -->
-    <generic-widget-grid
-      cdkDropList
-      cdkDropListOrientation="mixed"
-      cdkDropListElementContainer=".grid"
-      [labels]="{ grid: 'homeSummary.student.widgets.grid' | t }"
-      (cdkDropListDropped)="dropWidget($event)"
+  </ng-template>
+  <ng-template appHomeWidget="grades" let-size let-preview="preview" let-menu="menu">
+    <generic-graded-work-widget
+      [size]="size"
+      [title]="widgetTitle('grades')"
+      [actionLabel]="'homeSummary.student.widgets.grades.action' | t"
+      [courses]="gradesCourses()"
+      [selectedCourseId]="gradesCourseId()"
+      [grades]="grades()"
+      [loading]="gradesLoading()"
+      [locale]="lang()"
+      [showMenu]="!preview"
+      (courseChange)="gradesCourseId.set($event)"
+      (viewAll)="openGrades()"
+      (menu)="menu()"
+    />
+  </ng-template>
+  <ng-template appHomeWidget="attendance" let-size let-preview="preview" let-menu="menu">
+    <generic-attendance-widget
+      [size]="size"
+      [title]="widgetTitle('attendance')"
+      [minimum]="attendanceMinimum"
+      [courses]="attendance()"
+      [loading]="attendanceLoading()"
+      [showMenu]="!preview"
+      (openCourse)="openAttendance($event)"
+      (menu)="menu()"
+    />
+  </ng-template>
+  <ng-template appHomeWidget="surveys" let-preview="preview" let-menu="menu">
+    <generic-pending-surveys-widget
+      [title]="widgetTitle('surveys')"
+      [surveys]="surveys()"
+      [loading]="surveysLoading()"
+      [locale]="lang()"
+      [showMenu]="!preview"
+      (respond)="openSurvey($event)"
+      (menu)="menu()"
+    />
+  </ng-template>
+  <ng-template appHomeWidget="backpack" let-preview="preview" let-menu="menu">
+    <generic-backpack-widget
+      [courses]="backpack()"
+      [selectedCourseId]="backpackCourseId()"
+      [loading]="backpackLoading()"
+      [showMenu]="!preview"
+      (courseChange)="backpackCourseId.set($event)"
+      (open)="openBackpack($event)"
+      (menu)="menu()"
     >
-      @for (widget of layout(); track widget.id; let index = $index) {
-        <!-- The whole widget drags. On touch it waits a moment so its list can still scroll. -->
-        <div
-          class="slot"
-          cdkDrag
-          [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-          [attr.data-size]="widget.size"
-          [attr.data-widget]="widget.id"
-        >
-          <!-- Keyboard alternative to dragging: only shows while it has keyboard focus. -->
-          <button
-            genericButton
-            type="button"
-            variant="quiet"
-            size="sm"
-            iconOnly
-            class="grip"
-            [attr.aria-label]="moveLabelOf(widget.id, index)"
-            (keydown)="onGripKey($event, widget.id)"
-          >
-            <generic-icon name="grip-vertical" [size]="16" />
-          </button>
-          @switch (widget.id) {
-            @case ('grades') {
-              <generic-graded-work-widget
-                [size]="widget.size"
-                [title]="titleOf('grades')"
-                [actionLabel]="actionLabelOf('grades')"
-                [items]="grades()"
-                [loading]="gradesLoading()"
-                [labels]="gradesLabels()"
-                [widgetLabels]="widgetLabels()"
-                (actionClicked)="openWidgetPage('grades')"
-                (resizeRequested)="resizeWidget('grades')"
-                (removed)="removeWidget('grades')"
-              />
-            }
-            @case ('attendance') {
-              <generic-attendance-widget
-                [size]="widget.size"
-                [title]="titleOf('attendance')"
-                [items]="attendance()"
-                [loading]="attendanceLoading()"
-                [labels]="attendanceLabels()"
-                [widgetLabels]="widgetLabels()"
-                (resizeRequested)="resizeWidget('attendance')"
-                (removed)="removeWidget('attendance')"
-              />
-            }
-            @case ('surveys') {
-              <generic-pending-surveys-widget
-                [size]="widget.size"
-                [title]="titleOf('surveys')"
-                [actionLabel]="actionLabelOf('surveys')"
-                [items]="surveys()"
-                [loading]="surveysLoading()"
-                [labels]="surveysLabels()"
-                [widgetLabels]="widgetLabels()"
-                (actionClicked)="openWidgetPage('surveys')"
-                (resizeRequested)="resizeWidget('surveys')"
-                (removed)="removeWidget('surveys')"
-              />
-            }
-            @case ('backpack') {
-              <generic-backpack-widget
-                [size]="widget.size"
-                [title]="titleOf('backpack')"
-                [actionLabel]="actionLabelOf('backpack')"
-                [groups]="backpack()"
-                [loading]="backpackLoading()"
-                [labels]="backpackLabels()"
-                [widgetLabels]="widgetLabels()"
-                (actionClicked)="openWidgetPage('backpack')"
-                (resizeRequested)="resizeWidget('backpack')"
-                (removed)="removeWidget('backpack')"
-              />
-            }
+      <!-- The 3D backpack of the inventory; Three.js loads only once the widget is on screen. -->
+      @if (backpackCourseName(); as courseName) {
+        <span backpack class="backpack-3d">
+          @defer (on viewport) {
+            <app-home-backpack-3d [courseName]="courseName" />
+          } @placeholder {
+            <span></span>
           }
-        </div>
+        </span>
       }
-    </generic-widget-grid>
-  }
-</section>
-
-<generic-drawer [(open)]="pickerOpen" [title]="'homeSummary.student.widgets.add' | t">
-  <generic-widget-picker
-    [options]="pickerOptions()"
-    [labels]="pickerLabels()"
-    [preview]="preview"
-    (add)="addWidget($event)"
-  />
-</generic-drawer>
-
-<!-- The picker shows each widget at the chosen size with example data. -->
-<ng-template #preview let-option let-size="size">
-  @switch (option.id) {
-    @case ('grades') {
-      <generic-graded-work-widget
-        [size]="size"
-        [title]="option.title"
-        [items]="samples().grades"
-        [labels]="gradesLabels()"
-      />
-    }
-    @case ('attendance') {
-      <generic-attendance-widget
-        [size]="size"
-        [title]="option.title"
-        [items]="samples().attendance"
-        [labels]="attendanceLabels()"
-      />
-    }
-    @case ('surveys') {
-      <generic-pending-surveys-widget
-        [size]="size"
-        [title]="option.title"
-        [items]="samples().surveys"
-        [labels]="surveysLabels()"
-      />
-    }
-    @case ('backpack') {
-      <generic-backpack-widget
-        [size]="size"
-        [title]="option.title"
-        [groups]="samples().backpack"
-        [labels]="backpackLabels()"
-      />
-    }
-  }
-</ng-template>
+    </generic-backpack-widget>
+  </ng-template>
+</app-home-bento>

@@ -8,7 +8,10 @@ import { provideSystemSettingsTesting } from '../../../../../../core/config/syst
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { AcademicCourseRow } from '../../data-access/academic-summary.models';
-import { AcademicSummaryService } from '../../data-access/academic-summary.service';
+import {
+  AcademicSummaryQuery,
+  AcademicSummaryService,
+} from '../../data-access/academic-summary.service';
 import {
   ACADEMIC_SUMMARY_POLL_INTERVAL_MS,
   AcademicSummaryPageComponent,
@@ -47,8 +50,14 @@ describe('AcademicSummaryPageComponent', () => {
     courses: ReturnType<typeof signal>;
     isLoading: ReturnType<typeof signal>;
     error: ReturnType<typeof signal>;
+    totalElements: ReturnType<typeof signal>;
     load: ReturnType<typeof vi.fn>;
+    clearCourses: ReturnType<typeof vi.fn>;
   };
+
+  /** The page the screen asked the Backoffice for last. */
+  const lastQuery = (): AcademicSummaryQuery =>
+    serviceMock.load.mock.calls.at(-1)?.[2] as AcademicSummaryQuery;
 
   beforeEach(async () => {
     serviceMock = {
@@ -65,7 +74,9 @@ describe('AcademicSummaryPageComponent', () => {
       courses: signal(mockCourses),
       isLoading: signal(false),
       error: signal(null),
+      totalElements: signal(2),
       load: vi.fn().mockReturnValue(of(true)),
+      clearCourses: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -75,7 +86,14 @@ describe('AcademicSummaryPageComponent', () => {
         provideSystemSettingsTesting({ timeZone: 'America/Argentina/Buenos_Aires' }),
         {
           provide: AdminCourseCatalogService,
-          useValue: { entries: signal([]), ensureLoaded: vi.fn() },
+          useValue: {
+            state: signal('ready'),
+            entries: signal([
+              { id: 'c-102', name: 'Programación IV' },
+              { id: 'c-101', name: 'Laboratorio de Computación IV' },
+            ]),
+            ensureLoaded: vi.fn(),
+          },
         },
         {
           provide: Router,
@@ -121,20 +139,63 @@ describe('AcademicSummaryPageComponent', () => {
     expect(host.querySelector('app-academic-course-card')).toBeNull();
   });
 
-  it('filters courses by search query', () => {
-    component.searchQuery.set('Laboratorio');
+  it('asks the first page ordered by the course names of the catalog, filtering none', () => {
+    expect(lastQuery()).toEqual({
+      page: 0,
+      size: component.pageSize(),
+      order: { dimension: 'COURSE', values: ['c-101', 'c-102'] },
+    });
+  });
+
+  it('sends the courses whose name matches the search, accents and case aside', () => {
+    component.searchQuery.set('programacion');
     fixture.detectChanges();
 
-    expect(component.filteredCourses().length).toBe(1);
-    expect(component.filteredCourses()[0].courseId).toBe('c-101');
+    expect(lastQuery().include).toEqual([{ dimension: 'COURSE', values: ['c-102'] }]);
+  });
+
+  it('asks nothing and shows the empty state when no course matches the search', () => {
+    const asked = serviceMock.load.mock.calls.length;
+    component.searchQuery.set('zzz');
+    fixture.detectChanges();
+
+    expect(serviceMock.load.mock.calls.length).toBe(asked);
+    expect(serviceMock.clearCourses).toHaveBeenCalled();
+    expect(component.paginatedCourses()).toEqual([]);
+  });
+
+  it('sends a metric column as the sort of the Backoffice, without the name order', () => {
+    const internal = component as unknown as {
+      onSortChange: (s: { key: string; direction: 'asc' | 'desc' }) => void;
+    };
+    internal.onSortChange({ key: 'approvalRate', direction: 'desc' });
+    fixture.detectChanges();
+
+    expect(lastQuery().sort).toEqual(['APPROVAL_RATE,desc']);
+    expect(lastQuery().order).toBeUndefined();
+    expect(lastQuery().page).toBe(0);
   });
 
   it('filters courses by selectedCourseId from course picker', () => {
     component.selectedCourseId.set('c-102');
     fixture.detectChanges();
 
-    expect(component.filteredCourses().length).toBe(1);
-    expect(component.filteredCourses()[0].courseId).toBe('c-102');
+    expect(lastQuery().include).toEqual([{ dimension: 'COURSE', values: ['c-102'] }]);
+  });
+
+  it('opens on the course a link asks for, and lets the admin pick another', () => {
+    // GIVEN: a risk link of the home, `?courseId=c-102`
+    fixture.componentRef.setInput('courseId', 'c-102');
+    fixture.detectChanges();
+
+    // THEN: that course is picked
+    expect(component.selectedCourseId()).toBe('c-102');
+
+    // WHEN: the admin picks another one
+    component.selectedCourseId.set('c-101');
+
+    // THEN: the pick wins
+    expect(component.selectedCourseId()).toBe('c-101');
   });
 
   it('opens detail drawer when openDetail is called', () => {
@@ -144,7 +205,7 @@ describe('AcademicSummaryPageComponent', () => {
     expect(component.selectedCourse()).toEqual(mockCourses[0]);
   });
 
-  it('paginates across more than 100 courses and reflects totalElements in pagination', () => {
+  it('asks each page of the Backoffice and shows its total in the pager', () => {
     const largeList: AcademicCourseRow[] = Array.from({ length: 125 }, (_, i) => ({
       courseId: `c-${i}`,
       courseName: `Curso ${String(i).padStart(3, '0')}`,
@@ -156,24 +217,82 @@ describe('AcademicSummaryPageComponent', () => {
       lateSubmissions: 1,
     }));
 
-    serviceMock.courses.set(largeList);
+    // GIVEN: the Backoffice answers ten of 125 courses
+    serviceMock.courses.set(largeList.slice(0, 10));
+    serviceMock.totalElements.set(125);
     component.pageSize.set(10);
-    component.page.set(0);
     fixture.detectChanges();
 
-    expect(component.filteredCourses().length).toBe(125);
+    // THEN: the page on screen is the one it answered, and the total is the whole platform
     expect(component.paginatedCourses().length).toBe(10);
-    expect(component.paginatedCourses()[0].courseName).toBe('Curso 000');
+    expect(component.totalCourses()).toBe(125);
 
-    component.page.set(1);
-    fixture.detectChanges();
-    expect(component.paginatedCourses().length).toBe(10);
-    expect(component.paginatedCourses()[0].courseName).toBe('Curso 010');
-
+    // WHEN: the admin goes to the last page
     component.page.set(12);
     fixture.detectChanges();
-    expect(component.paginatedCourses().length).toBe(5);
-    expect(component.paginatedCourses()[0].courseName).toBe('Curso 120');
+
+    // THEN: that page is asked for, ten at a time
+    expect(lastQuery().page).toBe(12);
+    expect(lastQuery().size).toBe(10);
+  });
+
+  describe('while the catalog of names is not there', () => {
+    const catalogState = (): ReturnType<typeof signal<string>> =>
+      (
+        TestBed.inject(AdminCourseCatalogService) as unknown as {
+          state: ReturnType<typeof signal<string>>;
+        }
+      ).state;
+
+    it('waits for it to search, instead of asking every course and asking again', () => {
+      catalogState().set('loading');
+      serviceMock.load.mockClear();
+
+      component.searchQuery.set('programacion');
+      fixture.detectChanges();
+
+      expect(serviceMock.load).not.toHaveBeenCalled();
+
+      catalogState().set('ready');
+      fixture.detectChanges();
+
+      expect(serviceMock.load).toHaveBeenCalledTimes(1);
+      expect(lastQuery().include).toEqual([{ dimension: 'COURSE', values: ['c-102'] }]);
+    });
+
+    it('says the search cannot be done when the catalog failed', () => {
+      catalogState().set('error');
+      component.searchQuery.set('programacion');
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.textContent).toContain('La búsqueda necesita la lista de cursos');
+    });
+  });
+
+  it('moves back to the last page with courses when the one asked came back empty', () => {
+    component.pageSize.set(10);
+    component.page.set(7);
+    fixture.detectChanges();
+
+    // The Backoffice answers no row for page 7 of 25 courses.
+    serviceMock.courses.set([]);
+    serviceMock.totalElements.set(25);
+    fixture.detectChanges();
+
+    expect(component.page()).toBe(2);
+  });
+
+  it('offers a retry when the courses could not be read', () => {
+    serviceMock.courses.set([]);
+    serviceMock.error.set('LOAD_FAILED');
+    fixture.detectChanges();
+    serviceMock.load.mockClear();
+
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+
+    expect(serviceMock.load).toHaveBeenCalledTimes(1);
   });
 
   it('cancels previous in-flight request when dates change quickly', () => {

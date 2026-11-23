@@ -1,17 +1,20 @@
+import { HttpErrorResponse } from '@angular/common/http';
+
 import { I18nParams, I18nPort } from '../../../../core/i18n';
 import { errorBody, errorCode } from '../../../../core/http';
 import { PAGE_SIZE } from '../../../../core/pagination';
-import { RubricRef } from './open-answer-rubric.models';
 import {
   ApiError,
   errorCodeMessageKey,
   errorStatusMessageKey,
   fieldErrorMessageKey,
+  httpStatusOf,
   ProblemDetails,
   resolveErrorMessage,
 } from '../../../../core/models/problem-details.model';
 import { isGenericProblemDetail } from '../../data-access/challenge-error-message';
 
+import { RubricRef } from './open-answer-rubric.models';
 import { ItemCategorySummary } from './item-category.models';
 import { TheoryTranslate } from './theory-translate';
 
@@ -619,11 +622,30 @@ export interface TheoryItemImpact {
   /** Answers that would go back to the professor's correction queue. */
   requeuedAnswers: number;
   affectedContents: AffectedContent[];
+  /**
+   * Whether saving recalculates any content (N-08). False when the question is only in the bank
+   * and the challenges hold their own copies (HU50): there is nothing to recalculate. Absent on a
+   * backend that does not send it yet.
+   */
+  recalculates?: boolean;
 }
 
 /** HU51: a recalculating edit only saves with the professor's confirmation. */
 export function needsConfirmation(impact: TheoryItemImpact): boolean {
   return impact.editClassification === 'RECALCULATION';
+}
+
+/**
+ * N-08: a recalculation that touches no content, because the challenges keep their own copy of
+ * the question. It saves without the panel; the PUT still carries the confirmation the backend
+ * asks for every recalculation (CI-66).
+ * @param impact what the edit would change
+ * @returns true when nothing would be recalculated
+ */
+export function recalculatesNothing(impact: TheoryItemImpact): boolean {
+  if (!needsConfirmation(impact)) return false;
+  if (impact.recalculates !== undefined) return !impact.recalculates;
+  return impact.affectedContents.length === 0 && impact.estimatedSubmissions === 0;
 }
 
 /** HU51: one recalculating question of a composition, with the submissions it recalculates. */
@@ -644,6 +666,33 @@ export interface ImpactSummary {
   contents: AffectedContent[];
   /** The recalculating questions, each with its own count; one entry when a single question is edited. */
   questions: QuestionImpact[];
+}
+
+/**
+ * HU51: whether a recalculation touches any delivery at all. With none (every count the confirmation
+ * would show is 0) there is nothing to confirm, so the edit is saved right away.
+ * @param summary the added-up impact the confirmation would show
+ * @param students the per-delivery counts of the impact preview, when the screen has them
+ * @returns true when at least one delivery, answer or content is affected
+ */
+export function hasAffectedDeliveries(
+  summary: ImpactSummary,
+  students?: EditImpactPreview | null,
+): boolean {
+  if (summary.submissions > 0 || summary.requeuedAnswers > 0) return true;
+  if (summary.contents.some(content => content.submissions > 0)) return true;
+  if (summary.questions.some(question => question.submissions > 0)) return true;
+  if (!students) return false;
+  return (
+    students.students.length > 0 ||
+    students.increased > 0 ||
+    students.decreased > 0 ||
+    students.unchanged > 0 ||
+    (students.passedToFailed ?? 0) > 0 ||
+    (students.failedToPassed ?? 0) > 0 ||
+    students.incompatibleCount > 0 ||
+    students.manualTotalCount > 0
+  );
 }
 
 /**
@@ -1032,6 +1081,75 @@ const FIELD_PATH = /^[A-Za-z_]\w*(\[\d+\])?(\.\w+(\[\d+\])?)*$/;
  */
 export function parseBackendError(i18n: I18nPort, error: unknown): ParsedBackendError {
   return parseProblems(i18n, error);
+}
+
+/** Why saving a composed quiz stopped (R2-4), so an embedding host can react to an outage. */
+export type QuizSaveFailureReason = 'validation' | 'unavailable' | 'other';
+
+const THEORY_UNAVAILABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]);
+
+/**
+ * Whether a theoretical-challenge request failed because the service or gateway is unavailable
+ * (HTTP 502, 503, or 504), reading both `ApiError` and `HttpErrorResponse` (R2-4).
+ * @param error failed HTTP response or wrapped `ApiError`
+ * @returns true when the upstream service or gateway returned 502, 503, or 504
+ */
+export function isTheoryServiceUnavailable(error: unknown): boolean {
+  const status = httpStatusOf(error);
+  if (status !== null) return THEORY_UNAVAILABLE_STATUSES.has(status);
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    typeof (error as { status?: unknown }).status === 'number' &&
+    THEORY_UNAVAILABLE_STATUSES.has((error as { status: number }).status)
+  );
+}
+
+function positiveRetrySeconds(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? Math.ceil(value) : undefined;
+  }
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (trimmed === '') return undefined;
+  const numeric = Number(trimmed);
+  if (Number.isFinite(numeric)) {
+    return numeric > 0 ? Math.ceil(numeric) : undefined;
+  }
+  const delayMs = Date.parse(trimmed) - Date.now();
+  return Number.isFinite(delayMs) && delayMs > 0 ? Math.ceil(delayMs / 1000) : undefined;
+}
+
+/**
+ * Seconds the theoretical-challenge service asked to wait before retrying (`Retry-After` header
+ * or `retryAfterSeconds` body field), or `undefined` when absent or not positive (R2-4).
+ * @param error failed HTTP response or wrapped `ApiError`
+ * @returns whole seconds to wait, or `undefined`
+ */
+export function theoryServiceRetryAfterSeconds(error: unknown): number | undefined {
+  if (error instanceof ApiError) {
+    return (
+      positiveRetrySeconds(error.problem.retryAfterSeconds) ??
+      positiveRetrySeconds(error.params?.['retryAfterSeconds']) ??
+      positiveRetrySeconds(error.problem.params?.['retryAfterSeconds'])
+    );
+  }
+  if (error instanceof HttpErrorResponse) {
+    const fromHeader = positiveRetrySeconds(error.headers?.get('Retry-After'));
+    if (fromHeader !== undefined) return fromHeader;
+    const body = errorBody(error);
+    const params =
+      body && typeof body['params'] === 'object' && body['params'] !== null
+        ? (body['params'] as Record<string, unknown>)
+        : null;
+    return (
+      positiveRetrySeconds(body?.['retryAfterSeconds']) ??
+      positiveRetrySeconds(body?.['retry_after_seconds']) ??
+      positiveRetrySeconds(params?.['retryAfterSeconds']) ??
+      positiveRetrySeconds(params?.['retry_after_seconds'])
+    );
+  }
+  return undefined;
 }
 
 /** What {@link parseBackendError} returns. */

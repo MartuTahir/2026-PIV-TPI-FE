@@ -27,6 +27,8 @@ export class SaveBarComponent {
   readonly blockerKey = input<string | null>(null);
   readonly blockerText = input<string | null>(null);
   readonly showToTop = input(false);
+  /** False when the host saves elsewhere: only the floating to-top button is rendered. */
+  readonly barVisible = input(true);
 
   readonly save = output<void>();
   readonly blockedSave = output<void>();

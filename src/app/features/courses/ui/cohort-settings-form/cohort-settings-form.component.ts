@@ -579,6 +579,8 @@ export class CohortSettingsFormComponent {
   readonly streaksDirty = input(false);
   /** Whether those streak changes cannot be saved as they are typed. */
   readonly streaksInvalid = input(false);
+  /** Section the screen opens and brings into view on its first render, when a link asks for one. */
+  readonly initialSection = input<CohortSettingsSection | null>(null);
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
   /** The save bar discarded its changes, so the streaks panel has to discard its own. */
@@ -697,6 +699,17 @@ export class CohortSettingsFormComponent {
 
   constructor() {
     afterNextRender(() => this.selectsReady.set(true));
+    afterNextRender(
+      () => {
+        const section = this.initialSection();
+        if (!section) return;
+        this.openSection.set(section);
+        this.host.nativeElement
+          .querySelector<HTMLElement>(`[data-section="${section}"]`)
+          ?.scrollIntoView({ block: 'start' });
+      },
+      { injector: this.injector },
+    );
     effect(() => this.dirtyChange.emit(this.hasChanges()));
   }
 
@@ -928,6 +941,9 @@ export class CohortSettingsFormComponent {
       modality: this.modality() as CohortModality | '',
       startTime: this.startTime(),
       endTime: this.endTime(),
+      // This form does not edit the class days yet: the saved ones go through as they are, so the
+      // same reference is never reported as a change.
+      classDays: saved.classDays,
       classroom: this.classroom().trim(),
       enrollmentStartDate: this.enrollmentStartDate(),
       enrollmentDeadline: this.enrollmentDeadline(),

@@ -14,7 +14,9 @@ import {
   Observable,
   catchError,
   concatMap,
+  defaultIfEmpty,
   finalize,
+  forkJoin,
   from,
   map,
   of,
@@ -24,16 +26,20 @@ import {
   toArray,
 } from 'rxjs';
 
-import { errorStatus } from '../../../../core/http/user-error-message';
+import { errorStatus, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { cleanRichHtml } from '../../../../core/ui/html-sanitize/html-sanitize';
 import { ToastService } from '../../../../core/services/toast.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import {
   CourseContent,
   UpdateCourseContentRequest,
 } from '../../../courses/data-access/course-content.models';
 import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import { CourseHtmlPageService } from '../../../courses/data-access/course-html-page.service';
+import { htmlPageDocument, sanitizeHtmlPage } from '../../../courses/data-access/html-page';
+import { interactiveHtmlDocument } from '../../../courses/data-access/interactive-html';
 import {
   type NewActivity,
   type Section,
@@ -66,6 +72,7 @@ import {
   RESOURCE_TITLE_MAX_LENGTH,
   RESOURCE_TITLE_MIN_LENGTH,
   availabilityWindow,
+  resourceRowKey,
   textSourceOf,
   withFinalStop,
   withoutFinalStop,
@@ -123,6 +130,10 @@ export class ResourceWizardHostComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly contents = inject(CourseContentService);
   private readonly htmlPages = inject(CourseHtmlPageService);
+  private readonly permissions = inject(PermissionsService);
+  protected readonly allowInteractiveHtml = computed(
+    () => !!this.courseSectionId() && this.permissions.can('publishInteractiveHtml'),
+  );
 
   /** Unit the resources go into. */
   readonly unitId = input.required<string>();
@@ -132,6 +143,8 @@ export class ResourceWizardHostComponent implements OnInit {
   readonly unitRows = input<readonly WizardPanelRow[]>([]);
   /** Edit mode: the resource to change, with its node. Null builds new resources instead. */
   readonly edit = input<ResourceEditTarget | null>(null);
+  /** Shown inside a page, under the shell, and not as a layer over the whole window. */
+  readonly onPage = input(false);
 
   /** Every resource was added (or the edit saved): the parent reloads its list and closes the wizard. */
   readonly finished = output<void>();
@@ -142,7 +155,8 @@ export class ResourceWizardHostComponent implements OnInit {
   /** Edit mode: the teacher asks to delete the resource; the parent confirms and removes it. */
   readonly deleteRequested = output<void>();
 
-  private readonly wizard = viewChild(ResourceWizardComponent);
+  /** The wizard inside: a page draws its steps beside its own title. */
+  readonly wizard = viewChild(ResourceWizardComponent);
 
   /** Edit mode: the draft the wizard opens with, once the text of a text resource is read. */
   protected readonly editSeed = signal<ResourceEditSeed | null>(null);
@@ -190,15 +204,26 @@ export class ResourceWizardHostComponent implements OnInit {
       );
     },
     discard: contentId => {
-      // error-toast-exempt: removing a staged upload is best effort; failure only leaves unused content behind.
-      this.contents.deleteContent(contentId, { quiet: true }).subscribe({ error: () => undefined });
+      const removal = this.deleteQuietly(contentId);
+      if (this.leavingRemovals) this.leavingRemovals.push(removal);
+      else removal.subscribe();
     },
-    describe: error =>
-      this.store.failureMessage(error, this.i18n.t('resourceWizard.errors.unknownReason')),
+    describe: error => this.contentReasonOf(error),
   };
 
   /** Content published by a try whose node failed, by resource id: the retry reuses it. */
   private readonly published = new Map<number, PublishedResource>();
+  /** While leaving, the upload removals to wait for before the list is read again. */
+  private leavingRemovals: Observable<void>[] | null = null;
+  /**
+   * Rows of content this wizard still holds for a retry. Courses lists it as a resource without
+   * node, but it is the same resource the wizard shows in green: the panel must not show it twice.
+   */
+  private readonly heldRowKeys = signal<ReadonlySet<string>>(new Set());
+  protected readonly panelRows = computed(() => {
+    const held = this.heldRowKeys();
+    return this.unitRows().filter(row => !held.has(row.id));
+  });
 
   /**
    * Adds the resources of the batch, one by one and in order. Each one is created after the one
@@ -224,9 +249,13 @@ export class ResourceWizardHostComponent implements OnInit {
     const sectionId = this.courseSectionId() || undefined;
     const total = items.length;
     let created = 0;
+    // A resource taken out of the batch after a failed try no longer needs what it published.
+    const submitted = new Set(items.map(item => item.id));
+    const removed = [...this.published.keys()].filter(id => !submitted.has(id));
 
-    from(items)
+    this.discardAll(removed)
       .pipe(
+        switchMap(() => from(items)),
         concatMap(item =>
           this.addItem(unit.id, cohortId, sectionId, item).pipe(
             tap(() => {
@@ -290,8 +319,12 @@ export class ResourceWizardHostComponent implements OnInit {
   private messageOf(error: unknown): string {
     const nodeFailed = error instanceof NodeStageError;
     const cause = nodeFailed ? error.original : error;
+    // A node failure comes from the roadmap; a content failure comes from Courses as an ApiError, whose
+    // status lives in its problem: only the core helper reads that, the roadmap one would say «sin detalle».
     const reason = withoutFinalStop(
-      this.store.failureMessage(cause, this.i18n.t('resourceWizard.errors.unknownReason')),
+      nodeFailed
+        ? this.store.failureMessage(cause, this.i18n.t('resourceWizard.errors.unknownReason'))
+        : this.contentReasonOf(cause),
     );
     return this.i18n.t(
       nodeFailed ? 'resourceWizard.errors.nodeFailed' : 'resourceWizard.errors.contentFailed',
@@ -300,11 +333,31 @@ export class ResourceWizardHostComponent implements OnInit {
   }
 
   /**
+   * Why content did not get in. The PUT of the bytes to the file storage fails with a plain `Error`
+   * («Upload failed with status 403», «Network error during upload»), which the core helper rightly
+   * never shows as text: here it is told by its meaning instead of as «unexpected error».
+   */
+  private contentReasonOf(error: unknown): string {
+    if (error instanceof Error && !(error instanceof ApiError)) {
+      const refused = /^Upload failed with status (\d+)/.exec(error.message);
+      if (refused)
+        return this.i18n.t('resourceWizard.errors.storageRefused', { status: refused[1] });
+      if (error.message === 'Network error during upload')
+        return this.i18n.t('resourceWizard.errors.storageUnreachable');
+    }
+    return userErrorMessage(error, this.i18n);
+  }
+
+  /**
    * The field of the resource the roadmap named in its refusal, with the text to show there: the
    * title («name»), the description, or the address, which is the link or the video of the kind.
    * Null when the refusal names no field of the resource.
    */
   private serverFieldOf(cause: unknown, draft: ResourceDraft): ServerFieldError | null {
+    // The roadmap refuses a name already used in the unit without a field error: it is the title.
+    if (isDuplicateNodeName(cause)) {
+      return { field: 'title', message: this.i18n.t('resourceWizard.errors.titleDuplicate') };
+    }
     for (const name of fieldNamesOf(cause)) {
       if (name === 'name') {
         const fallback = this.i18n.t('resourceWizard.errors.titleLength', {
@@ -336,7 +389,10 @@ export class ResourceWizardHostComponent implements OnInit {
       .pipe(
         switchMap(content =>
           target.kind === 'text'
-            ? this.htmlPages.source(target.contentId).pipe(map(text => ({ content, text })))
+            ? (target.textFormat === 'interactive'
+                ? this.htmlPages.sourceInteractive(target.contentId)
+                : this.htmlPages.source(target.contentId)
+              ).pipe(map(text => ({ content, text })))
             : of({ content, text: '' }),
         ),
       )
@@ -393,8 +449,17 @@ export class ResourceWizardHostComponent implements OnInit {
       .subscribe({
         complete: () => this.finished.emit(),
         error: (error: unknown) => {
-          this.errorMessage.set(this.editMessageOf(error));
           if (persisted) this.progressed.emit();
+          const field = this.serverFieldOf(error, item.draft);
+          const wizard = this.wizard();
+          if (field && wizard) {
+            // The refusal is told once, under its field: it goes away when the field changes,
+            // while a copy in the footer would stay until the next save.
+            this.errorMessage.set('');
+            wizard.showServerError(wizard.batch.active().id, field);
+            return;
+          }
+          this.errorMessage.set(this.editMessageOf(error));
         },
       });
   }
@@ -443,6 +508,28 @@ export class ResourceWizardHostComponent implements OnInit {
         const source = textSourceOf(draft, draft.textFormat);
         if (draft.textFormat === target.textFormat && source === this.editText) return same();
         const title = draft.title.trim();
+        if (draft.textFormat === 'interactive' || target.textFormat === 'interactive') {
+          const interactive = draft.textFormat === 'interactive';
+          const file = interactive
+            ? new File([interactiveHtmlDocument(source)], `${title}.html`, { type: 'text/html' })
+            : draft.textFormat === 'markdown'
+              ? new File([source], `${title}.md`, { type: 'text/markdown' })
+              : new File(
+                  [htmlPageDocument(sanitizeHtmlPage(source).html, title)],
+                  `${title}.html`,
+                  { type: 'text/html' },
+                );
+          if (interactive !== (target.textFormat === 'interactive')) {
+            return this.contents
+              .republishAs(cohortId, sectionId, id, {
+                type: interactive ? 'HTML_INTERACTIVE' : 'FILE',
+                title,
+                file,
+              })
+              .pipe(map(content => content.id));
+          }
+          return this.contents.replaceFile(id, file).pipe(map(() => id));
+        }
         if (draft.textFormat === 'html') {
           return this.htmlPages
             .replace(cohortId, sectionId, id, title, cleanRichHtml(source))
@@ -522,6 +609,8 @@ export class ResourceWizardHostComponent implements OnInit {
 
   /** What a failed edit says: a revision that moved (someone saved first) or the reason of the failure. */
   private editMessageOf(error: unknown): string {
+    // Also a 409, but it is the name, not a revision that moved.
+    if (isDuplicateNodeName(error)) return this.i18n.t('resourceWizard.errors.titleDuplicate');
     if ([409, 412].includes(errorStatus(error)))
       return this.i18n.t('resourceWizard.errors.conflict');
     return this.store.failureMessage(error, this.i18n.t('resourceWizard.errors.unknownReason'));
@@ -530,18 +619,44 @@ export class ResourceWizardHostComponent implements OnInit {
   /** Close: with something written, the teacher confirms first. */
   protected requestClose(): void {
     if (this.busy()) return;
-    if (this.wizard()?.hasWritten() || this.published.size > 0) {
+    if (this.hasUnsavedWork()) {
       this.leaveConfirmation.set(true);
       return;
     }
     this.closed.emit();
   }
 
+  /** Whether leaving would lose something: what was written, or content already published. */
+  hasUnsavedWork(): boolean {
+    return !!this.wizard()?.hasWritten() || this.published.size > 0;
+  }
+
+  /**
+   * Removes what the wizard already put in Courses and will not use (uploaded files, content whose
+   * node failed), and ends when all of it is gone. The list is read again if it was showing them.
+   * @returns an observable that ends when the content is removed
+   */
+  discardWork(): Observable<void> {
+    const removals: Observable<void>[] = [];
+    this.leavingRemovals = removals;
+    this.wizard()?.discardUploads();
+    this.leavingRemovals = null;
+    removals.push(this.discardAll([...this.published.keys()]));
+    const listShowsThem = this.heldRowKeys().size > 0;
+    this.busy.set(true);
+    // The list is read after the removals: read before, it would still show what was discarded.
+    return forkJoin(removals).pipe(
+      tap(() => {
+        if (listShowsThem) this.progressed.emit();
+      }),
+      map(() => undefined),
+      finalize(() => this.busy.set(false)),
+    );
+  }
+
   protected confirmLeave(): void {
     this.leaveConfirmation.set(false);
-    this.wizard()?.discardUploads();
-    for (const id of [...this.published.keys()]) this.discardPublished(id);
-    this.closed.emit();
+    this.discardWork().subscribe(() => this.closed.emit());
   }
 
   /** One resource: its content (uploaded, or published now), then its node. */
@@ -554,22 +669,29 @@ export class ResourceWizardHostComponent implements OnInit {
     const key = fingerprintOf(item.draft);
     const cached = this.published.get(item.id);
     const reuse = cached?.key === key ? cached : null;
-    if (cached && !reuse) this.discardPublished(item.id);
 
     let content$: Observable<PublishedResource>;
     if (reuse) {
       content$ = of(reuse);
     } else if (item.file) {
-      content$ = this.uploadedContent(item, item.file);
+      const file = item.file;
+      content$ = this.discardAll(cached ? [item.id] : []).pipe(
+        switchMap(() => this.uploadedContent(item, file)),
+      );
     } else {
-      content$ = this.publish(cohortId, item.draft, sectionId, key).pipe(
+      // What the changed resource published before goes first, so the list never shows both.
+      content$ = this.discardAll(cached ? [item.id] : []).pipe(
+        switchMap(() => this.publish(cohortId, item.draft, sectionId, key)),
         tap(published => this.published.set(item.id, published)),
       );
     }
     return content$.pipe(
       switchMap(published =>
         this.addNode(unitId, item, published).pipe(
-          catchError((error: unknown) => throwError(() => new NodeStageError(error))),
+          catchError((error: unknown) => {
+            this.heldRowKeys.update(keys => new Set(keys).add(resourceRowKey(published.contentId)));
+            return throwError(() => new NodeStageError(error));
+          }),
         ),
       ),
     );
@@ -629,6 +751,16 @@ export class ResourceWizardHostComponent implements OnInit {
           .pipe(map(content => done(content.id, url)));
       }
       case 'text': {
+        if (draft.textFormat === 'interactive') {
+          const file = new File(
+            [interactiveHtmlDocument(draft.interactiveHtml ?? '')],
+            `${title}.html`,
+            { type: 'text/html' },
+          );
+          return this.contents
+            .publish(cohortId, { type: 'HTML_INTERACTIVE', title, file }, sectionId)
+            .pipe(map(content => done(content.id)));
+        }
         if (draft.textFormat === 'html') {
           // The page is sanitized before it is saved, as the preview shows it.
           return this.htmlPages
@@ -685,15 +817,24 @@ export class ResourceWizardHostComponent implements OnInit {
     });
   }
 
-  /** Deletes the content a try published and will not use; a failure leaves it as it is. */
-  private discardPublished(id: number): void {
-    const published = this.published.get(id);
-    this.published.delete(id);
-    if (!published) return;
-    // error-toast-exempt: this stale cached content is unused; failed cleanup only leaves an orphaned record.
-    this.contents.deleteContent(published.contentId, { quiet: true }).subscribe({
-      error: () => undefined,
+  /** Deletes the content these tries published and will not use, and ends when all of it is done. */
+  private discardAll(ids: readonly number[]): Observable<void> {
+    const removals = ids.flatMap(id => {
+      const published = this.published.get(id);
+      this.published.delete(id);
+      return published ? [this.deleteQuietly(published.contentId)] : [];
     });
+    return removals.length === 0 ? of(undefined) : forkJoin(removals).pipe(map(() => undefined));
+  }
+
+  /** Deletes content nobody uses. It always ends: a failure only leaves that record behind. */
+  private deleteQuietly(contentId: string): Observable<void> {
+    return this.contents.deleteContent(contentId, { quiet: true }).pipe(
+      map(() => undefined),
+      defaultIfEmpty(undefined),
+      // error-toast-exempt: removing unused content is best effort; failure only leaves an orphaned record.
+      catchError(() => of(undefined)),
+    );
   }
 }
 
@@ -707,11 +848,20 @@ function fingerprintOf(draft: ResourceDraft): string {
     draft.file?.name ?? '',
     draft.file?.size ?? 0,
     draft.textFormat,
-    draft.textFormat === 'html' ? draft.html : draft.markdown,
+    textSourceOf(draft, draft.textFormat),
   ].join('\u0001');
 }
 
 /** The field names of the `errors[]` of a refused request; empty when it names none. */
+/** The roadmap refused the name because another node of the unit already has it. */
+function isDuplicateNodeName(cause: unknown): boolean {
+  if (typeof cause !== 'object' || cause === null) return false;
+  const failure = cause as { backendCode?: unknown; code?: unknown };
+  return [failure.backendCode, failure.code].some(
+    code => code === 'ROADMAP_NODE_DUPLICATE_NAME' || code === 'node.duplicate-name',
+  );
+}
+
 function fieldNamesOf(cause: unknown): string[] {
   if (typeof cause !== 'object' || cause === null) return [];
   const errors = (cause as { fieldErrors?: unknown }).fieldErrors;

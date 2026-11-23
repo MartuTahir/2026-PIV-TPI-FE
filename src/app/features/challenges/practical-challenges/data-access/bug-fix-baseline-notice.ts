@@ -1,7 +1,9 @@
-import { previewExecutionErrorKey } from './preview-execution-error';
-import { BugFixBaseline, BugFixPreview } from './challenge-authoring.models';
+import { findMissingGradingSelectors } from '../auto-grading/data-access/grading-selector-check';
+
 import { httpStatus } from './attempt-workspace.state';
+import { BugFixBaseline, BugFixPreview } from './challenge-authoring.models';
 import { WorkspaceFileDto } from './practical-challenges.models';
+import { previewExecutionErrorKey } from './preview-execution-error';
 import { WriteHttpError, WriteHttpResponseError, writeHttpFailure } from './write-http-error';
 
 /** How often a pending run against the original code is read again, in milliseconds. */
@@ -71,8 +73,18 @@ function requestCode(failure: unknown): string | undefined {
 }
 
 /** Recovers from transport, permission, version and protocol errors without exposing server text. */
-export function bugFixAuthoringRequestProblem(failure: unknown, fallback: string): string {
+export function bugFixAuthoringRequestProblem(
+  failure: unknown,
+  fallback: string,
+  files?: readonly WorkspaceFileDto[],
+): string {
   const code = requestCode(failure);
+  if (
+    code === EXECUTION_INCOMPLETE &&
+    bugFixExecutionIncompleteMissing(failure, files).length > 0
+  ) {
+    return `${KEY}.errors.executionIncompleteMissingSelectors`;
+  }
   const keys: Readonly<Record<string, string>> = {
     TEST_SOURCE_MISPLACED: 'saveGate.misplaced',
     MISPLACED_TEST_SOURCE: 'saveGate.misplaced',
@@ -134,8 +146,79 @@ export function bugFixAuthoringReadProblem(failure: unknown, fallback: string): 
   }
 }
 
+/**
+ * Component a refusal names, for the messages that interpolate it. The backend puts it in the problem body as
+ * `component` (or `details.component`).
+ * @param failure rejection of a preview or save request
+ * @returns the component id, or undefined when the problem does not carry one
+ */
+export function bugFixRequestProblemComponent(failure: unknown): string | undefined {
+  const details = failure instanceof WriteHttpError ? failure : writeHttpFailure(failure)?.details;
+  const component = details?.component?.trim();
+  return component === '' ? undefined : component;
+}
+
+/** Text parameters of a mapped problem key, for the translator. */
+export type BugFixRequestProblemParams = { component: string } | { selectors: string };
+
+/** Incomplete execution error code normalized from backend failures. */
+const EXECUTION_INCOMPLETE = 'BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE';
+
+/** Private tests of a component that the evaluation does not select (named or not, depending on the body). */
+const HIDDEN_TESTS_UNSELECTED = 'HIDDEN_TESTS_OF_UNSELECTED_COMPONENT';
+
+/**
+ * Missing selectors to surface when a request fails with `BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE`:
+ * prefers the structured `missingSelectors` sent by the backend and falls back to scanning the
+ * draft's `tests/grading.yml` against its test files when the backend omits them.
+ * @param failure rejection of a preview or save request
+ * @param files current draft files, used as fallback when the error carries no selectors
+ * @returns missing selectors in display order, or an empty array when none apply
+ */
+export function bugFixExecutionIncompleteMissing(
+  failure: unknown,
+  files?: readonly WorkspaceFileDto[],
+): readonly string[] {
+  if (requestCode(failure) !== EXECUTION_INCOMPLETE) {
+    return [];
+  }
+  const details = failure instanceof WriteHttpError ? failure : writeHttpFailure(failure)?.details;
+  const fromBackend = details?.missingSelectors?.map(item => item.trim()).filter(Boolean) ?? [];
+  if (fromBackend.length > 0) {
+    return fromBackend;
+  }
+  return files && files.length > 0 ? findMissingGradingSelectors(files) : [];
+}
+
+/**
+ * Text parameters of a mapped problem key, for the pages to pass to the translator.
+ * @param failure rejection of a preview or save request
+ * @param files current draft files, used when `failure` has no backend `missingSelectors`
+ * @returns `{ component }` or `{ selectors }` when the resolved key interpolates it, otherwise undefined
+ */
+export function bugFixRequestProblemParams(
+  failure: unknown,
+  files?: readonly WorkspaceFileDto[],
+): BugFixRequestProblemParams | undefined {
+  const code = requestCode(failure);
+  if (code === EXECUTION_INCOMPLETE) {
+    const missing = bugFixExecutionIncompleteMissing(failure, files);
+    return missing.length > 0 ? { selectors: missing.join(', ') } : undefined;
+  }
+  if (code !== HIDDEN_TESTS_UNSELECTED) return undefined;
+  const component = bugFixRequestProblemComponent(failure);
+  return component ? { component } : undefined;
+}
+
+function hiddenTestsUnselectedKey(failure: unknown): string {
+  return `${KEY}.${bugFixRequestProblemComponent(failure) ? 'hiddenTestsUnselected' : 'hiddenTestsUnselectedUnnamed'}`;
+}
+
 /** Maps authoritative save refusals to localized recovery instructions. */
-export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
+export function bugFixSaveRequestProblem(
+  failure: unknown,
+  files?: readonly WorkspaceFileDto[],
+): string | undefined {
   const code = requestCode(failure);
   switch (code) {
     case 'BUG_FIX_PREVIEW_REQUIRED':
@@ -166,20 +249,38 @@ export function bugFixSaveRequestProblem(failure: unknown): string | undefined {
       return `${KEY}.saveGate.suiteInSupportComponent`;
     case 'GRADING_SUITE_MAP_UNWRITABLE':
       return `${KEY}.saveGate.suiteMapUnwritable`;
+    case HIDDEN_TESTS_UNSELECTED:
+      return hiddenTestsUnselectedKey(failure);
     default:
-      return bugFixAuthoringRequestProblem(failure, 'practicalAuthoringV2.saveError');
+      return bugFixAuthoringRequestProblem(failure, 'practicalAuthoringV2.saveError', files);
   }
 }
 
 /** Maps stable preview rejection codes to recovery instructions in the active language. */
-export function bugFixPreviewRequestProblem(failure: unknown): string {
+export function bugFixPreviewRequestProblem(
+  failure: unknown,
+  files?: readonly WorkspaceFileDto[],
+): string {
   const code = requestCode(failure);
   if (code === 'TEST_SOURCE_MISPLACED' || code === 'MISPLACED_TEST_SOURCE') {
     return `${KEY}.previewMisplaced`;
   }
+  switch (code) {
+    case 'GRADING_SUITE_SPANS_COMPONENTS':
+      return `${KEY}.previewSuiteSpansComponents`;
+    case 'GRADING_SUITE_WITHOUT_COMPONENT':
+      return `${KEY}.previewSuiteWithoutComponent`;
+    case 'GRADING_SUITE_IN_SUPPORT_COMPONENT':
+      return `${KEY}.previewSuiteInSupportComponent`;
+    case 'GRADING_SUITE_MAP_UNWRITABLE':
+      return `${KEY}.previewSuiteMapUnwritable`;
+    case HIDDEN_TESTS_UNSELECTED:
+      return hiddenTestsUnselectedKey(failure);
+  }
   return bugFixAuthoringRequestProblem(
     failure,
     httpStatus(failure) === 400 ? `${KEY}.previewRejected` : `${KEY}.previewRequestFailed`,
+    files,
   );
 }
 
@@ -430,6 +531,7 @@ export interface BugFixBaselineNotice {
 export function bugFixBaselineNotice(
   baseline: BugFixBaseline | null,
   loadFailed: boolean,
+  files?: readonly WorkspaceFileDto[],
 ): BugFixBaselineNotice | null {
   if (loadFailed) {
     return notice('LOAD_FAILED', 'error', 'LOAD_FAILED', {});
@@ -444,16 +546,27 @@ export function bugFixBaselineNotice(
       });
     case 'INVALID':
       return notice(key, 'warning', 'INVALID', {});
-    default:
+    default: {
+      const missing = executionIncompleteNoticeMissing(baseline.errorCode, files);
+      if (missing.length > 0) {
+        return {
+          ...notice(key, 'error', 'FAILED', { selectors: missing.join(', ') }),
+          detailKey: `${KEY}.errors.executionIncompleteMissingSelectors`,
+        };
+      }
       return {
         ...notice(key, 'error', 'FAILED', {}),
         detailKey: `${KEY}.${EXECUTION_ERRORS[normalizedCode(baseline.errorCode) ?? ''] ?? 'body.FAILED'}`,
       };
+    }
   }
 }
 
 /** Uses app translations for preview outcomes instead of displaying backend-owned reason text. */
-export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaselineNotice | null {
+export function bugFixPreviewNotice(
+  preview: BugFixPreview | null,
+  files?: readonly WorkspaceFileDto[],
+): BugFixBaselineNotice | null {
   if (!preview || preview.status === 'PENDING') return null;
   const key = `${preview.previewId}:${preview.status}`;
   switch (preview.status) {
@@ -475,7 +588,17 @@ export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaseli
           : `${KEY}.previewInvalid`,
         params: {},
       };
-    default:
+    default: {
+      const missing = executionIncompleteNoticeMissing(preview.errorCode, files);
+      if (missing.length > 0) {
+        return {
+          key,
+          kind: 'error',
+          titleKey: `${KEY}.previewFailedTitle`,
+          detailKey: `${KEY}.errors.executionIncompleteMissingSelectors`,
+          params: { selectors: missing.join(', ') },
+        };
+      }
       return {
         key,
         kind: 'error',
@@ -485,7 +608,18 @@ export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaseli
           `${KEY}.${EXECUTION_ERRORS[normalizedCode(preview.errorCode) ?? ''] ?? 'previewFailed'}`,
         params: {},
       };
+    }
   }
+}
+
+function executionIncompleteNoticeMissing(
+  errorCode: string | null | undefined,
+  files?: readonly WorkspaceFileDto[],
+): readonly string[] {
+  if (normalizedCode(errorCode) !== EXECUTION_INCOMPLETE || !files || files.length === 0) {
+    return [];
+  }
+  return findMissingGradingSelectors(files);
 }
 
 /** Whether a preview failed only in tests visible to students, which prove nothing about the bug. */

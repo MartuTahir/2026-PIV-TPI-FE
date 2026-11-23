@@ -26,7 +26,7 @@ function cohort(overrides: Partial<CourseCohortItem> = {}): CourseCohortItem {
 
 describe('VitrinaCardComponent', () => {
   function actionOf(el: HTMLElement): { text: string; describes: boolean } {
-    const action = el.querySelector('.vit-action, .vit-button');
+    const action = el.querySelector('.vit-action');
     const link = el.querySelector('.vit-name a');
     return {
       text: action?.textContent?.trim() ?? '',
@@ -60,27 +60,21 @@ describe('VitrinaCardComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  it('links the name to the cohort catalog and shows the same Activo badge as /courses', () => {
+  it('links the name to the cohort catalog and shows the status badge', () => {
     const el = render(cohort());
     const badge = fixture.debugElement.query(By.directive(GenericBadge)).injector.get(GenericBadge);
 
     expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/courses/c-1/market');
     expect(el.querySelector('generic-badge')?.textContent).toContain('Activo');
-    expect(el.querySelector('generic-badge')?.getAttribute('aria-label')).toBe(
-      'Estado del curso: Activo',
-    );
-    // The kit normalizes the course card's `green` tone; the Courses card passes the same one.
     expect(String(badge.tone())).toBe('success');
   });
 
-  it('paints the card with the course color, as the course card does', () => {
-    const el = render(cohort({ settings: { color: '#ff5500' } }));
-    const card = el.querySelector<HTMLElement>('.vit-card')!;
+  it('tints the card with the course color', () => {
+    const card = render(cohort({ settings: { color: '#ff5500' } })).querySelector<HTMLElement>(
+      '.vit-card',
+    )!;
 
-    expect(card.classList).toContain('has-color');
     expect(card.style.getPropertyValue('--cohort-color')).not.toBe('');
-    expect(el.querySelector('.vit-name .color-mark')).not.toBeNull();
-    expect(render(cohort()).querySelector('.vit-name .color-mark')).toBeNull();
   });
 
   it('offers the full name in a tooltip only once the title is clamped', () => {
@@ -167,7 +161,6 @@ describe('VitrinaCardComponent', () => {
     expect(el.querySelectorAll('a').length).toBe(1);
     expect(el.querySelector('.vit-name a')?.getAttribute('href')).toBe('/courses/c-1/market');
     expect(actionOf(el)).toEqual({ text: 'Gestionar vitrina', describes: true });
-    expect(el.querySelector('.vit-button .arrow-icon')).not.toBeNull();
   });
 
   it('bolds only the numbers of the offers summary', () => {
@@ -318,14 +311,11 @@ describe('VitrinaCardComponent', () => {
     }
   });
 
-  it('fills the footer with one primary button, out of the tab order', () => {
+  it('ends the card with the action label and no button', () => {
     const el = render(cohort());
-    const button = el.querySelector<HTMLButtonElement>('.vit-foot .vit-button')!;
 
-    expect(button.classList).toContain('tpi-btn');
-    expect(button.getAttribute('tabindex')).toBe('-1');
-    expect(button.getAttribute('aria-hidden')).toBe('true');
-    expect(el.querySelectorAll('.vit-foot button').length).toBe(1);
+    expect(el.querySelector('.vit-foot .vit-action')).not.toBeNull();
+    expect(el.querySelectorAll('button').length).toBe(0);
   });
 
   it('marks the list layout', () => {
@@ -333,5 +323,31 @@ describe('VitrinaCardComponent', () => {
     const el = render(cohort());
 
     expect(el.querySelector('.vit-card')?.classList).toContain('is-list');
+  });
+
+  describe('student enter mode (A13–A16)', () => {
+    it('shows the coin balance and makes the CTA a focusable link', () => {
+      fixture.componentRef.setInput('enterMode', true);
+      fixture.componentRef.setInput('balance', 420);
+      const el = render(cohort({ settings: { color: '#3b82f6' } }));
+
+      expect(el.querySelector('.vit-name a')).toBeNull();
+      expect(el.querySelector('.vit-wallet')?.textContent).toContain('420 monedas');
+      const cta = el.querySelector<HTMLAnchorElement>('.vit-foot a.vit-action');
+      expect(cta?.getAttribute('href')).toBe('/courses/c-1/market');
+      expect(cta?.textContent).toContain('Entrar a la tienda');
+      expect(cta?.getAttribute('tabindex')).toBeNull();
+      expect(cta?.getAttribute('aria-label')).toContain('Programación IV');
+    });
+
+    it('uses singular "moneda" when the student has exactly 1 coin', () => {
+      fixture.componentRef.setInput('enterMode', true);
+      fixture.componentRef.setInput('balance', 1);
+      const el = render(cohort());
+
+      expect(el.querySelector('.vit-wallet')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        '1 moneda',
+      );
+    });
   });
 });

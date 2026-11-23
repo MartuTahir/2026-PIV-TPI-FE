@@ -3,28 +3,36 @@ import {
   recordCourseAccess,
 } from '../../../courses/data-access/course-access.util';
 import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { computed, signal } from '@angular/core';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+  type TestRequest,
+} from '@angular/common/http/testing';
+import { DebugElement, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
-import { afterEach, vi } from 'vitest';
+import { afterEach, expect, vi } from 'vitest';
 
-import { GenericDropdown, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericSelect } from '@2026-p4-fe/ui';
 
 import { ACCOUNTING_ROUTES, COURSE_INVENTORY_ROUTES } from '../../accounting.routes';
 import { AccountingApiService } from '../../data-access/accounting-http/accounting-api.service';
-import type { AccountingHistoryQuery } from '../../data-access/accounting-http/accounting-api.service';
+import type {
+  AccountingHistoryQuery,
+  OwnMovementsQuery,
+} from '../../data-access/accounting-http/accounting-api.service';
 import type {
   BackendCoinsMovement,
   BackendEquipSelection,
   BackendEquipSelectionItem,
   BackendHistoryPage,
-  BackendItemMovement,
   BackendLivesMovement,
+  BackendOwnMovement,
   BackendRejectedItem,
+  BackendStudentEconomySummary,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { COURSES_FIXTURE } from '../../data-access/accounting.fixtures';
 import type { CourseAccounting } from '../../data-access/accounting.models';
@@ -32,7 +40,10 @@ import {
   CourseAccountingRef,
   CourseAccountingService,
 } from '../../data-access/course-accounting.service';
-import type { BackendMyCohortsPage } from '../../data-access/course-http/course-cohorts-api.service';
+import type {
+  BackendMyCohort,
+  BackendMyCohortsPage,
+} from '../../data-access/course-http/course-cohorts-api.service';
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type {
   BackendXpHistoryPage,
@@ -40,11 +51,19 @@ import type {
   XpHistoryQuery,
 } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
-import { AccountingPageComponent } from './accounting-page.component';
+import { AccountingPageComponent, richestCourseId } from './accounting-page.component';
+import { AccountingService } from '../../data-access/accounting.service';
+import { CourseAiCreditsService } from '../../../courses/data-access/course-ai-credits.service';
+import type { StudentCreditSummary } from '../../../../shared/ai-credits/data-access/ai-credit.models';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { todayDateValue } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import {
+  createSystemSettingsStub,
+  type SystemSettingsStub,
+} from '../../../../core/config/system-settings/system-settings.testing';
 
 interface State {
   loading?: boolean;
@@ -141,7 +160,51 @@ const xpPage = (
 
 type CoinsPage = BackendHistoryPage<BackendCoinsMovement>;
 type LivesPage = BackendHistoryPage<BackendLivesMovement>;
-type ItemMovementsPage = BackendHistoryPage<BackendItemMovement>;
+type OwnPage = BackendHistoryPage<BackendOwnMovement>;
+
+/** What Accounting answers on `/me/movements`: it filters and pages; each row is a transaction. */
+function serveMovements(
+  rows: readonly BackendOwnMovement[],
+  { resources, types, direction, page = 0, size = 100 }: OwnMovementsQuery,
+): OwnPage {
+  const listed = rows.filter(({ resource, coins, lives, item }) => {
+    const amount = coins?.amount ?? 0;
+    const type = (coins ?? lives ?? item)?.movementType ?? '';
+    return (
+      (!resources || resources.includes(resource)) &&
+      (!types || types.includes(type)) &&
+      (direction !== 'credit' || amount > 0) &&
+      (direction !== 'debit' || amount < 0)
+    );
+  });
+  return {
+    content: listed.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    totalElements: listed.length,
+    totalPages: Math.ceil(listed.length / size),
+  };
+}
+
+const ownRows = (
+  coins: readonly BackendCoinsMovement[],
+  lives: readonly BackendLivesMovement[] = [],
+): BackendOwnMovement[] => [
+  ...coins.map(entry => ({
+    resource: 'COINS' as const,
+    coins: entry,
+    lives: null,
+    item: null,
+    transactionRef: null,
+  })),
+  ...lives.map(entry => ({
+    resource: 'LIVES' as const,
+    coins: null,
+    lives: entry,
+    item: null,
+    transactionRef: null,
+  })),
+];
 
 interface Options {
   coins?: CoinsPage;
@@ -154,18 +217,35 @@ interface Options {
   xpState?: State;
   /** State of the cohorts request, the list of courses. */
   cohorts?: State;
+  /** Cohorts Course answers, with their status; none when unset. */
+  cohortsContent?: BackendMyCohort[];
   /** State of the picked course request. */
   accounting?: State;
-  /** State of the coins ledger request. */
-  coinsState?: State;
-  /** Ledgers whose answers the test drives, in place of the fixed ones. */
-  coinsLedger?: HttpResourceRef<CoinsPage | undefined>;
-  livesLedger?: HttpResourceRef<LivesPage | undefined>;
+  /** State of every request of the own movements. */
+  movementsState?: State;
+  /** Movements whose answer the test drives, in place of the fixed ones. */
+  driven?: HttpResourceRef<OwnPage | undefined>;
+  /** The real Accounting service, over `HttpTestingController`. */
+  realApi?: boolean;
+  /** Movements of items, beside the coins and lives. */
+  items?: BackendOwnMovement[];
+  /** Pages Accounting reports to a read of the whole list. */
+  wholePages?: number;
+  /** Totals Accounting answers; unknown when unset. */
+  summary?: BackendStudentEconomySummary;
   /** Answers the real HTTP calls (Motor's attempts) through `HttpTestingController`. */
   httpTesting?: boolean;
   courses?: CourseAccounting[];
   /** Answer of the equipment save; it succeeds with nothing rejected when unset. */
   equipAnswer?: Observable<BackendEquipSelection>;
+  /** Platform settings the test can change; the real service when unset. */
+  settings?: SystemSettingsStub;
+  /** Coins of each course in the balances; none when unset. */
+  balances?: { courseId: string; coins: number }[];
+  /** State of the balances read. */
+  balancesState?: State;
+  /** AI credits LLM reports as available (V1 text); LLM gives no figure when unset. */
+  aiCredits?: string;
 }
 
 type LogCall = (message: string, data?: unknown) => void;
@@ -178,11 +258,13 @@ interface FakeLogger {
 
 /** Queries the page asked the movements ledgers for, read lazily like the resources do. */
 interface Asked {
-  coins: () => AccountingHistoryQuery | undefined;
-  lives: () => AccountingHistoryQuery | undefined;
-  items: () => AccountingHistoryQuery | undefined;
+  /** Every query of `/me/movements` in use, one page or whole. */
+  movements: () => OwnMovementsQuery[];
+  summary: () => AccountingHistoryQuery | undefined;
   /** The XP history takes no window: Roadmap cannot narrow it by date. */
   xp: () => XpHistoryQuery | undefined;
+  /** Cohort whose AI credits the page asks LLM for, if any. */
+  aiCredits: () => string | undefined;
 }
 
 interface Opened {
@@ -191,8 +273,8 @@ interface Opened {
   harness: RouterTestingHarness;
   cohorts: HttpResourceRef<BackendMyCohortsPage | undefined>;
   accounting: CourseAccountingRef;
-  coins: HttpResourceRef<CoinsPage | undefined>;
-  lives: HttpResourceRef<LivesPage | undefined>;
+  /** The reloads of the reads in use. */
+  reloaded: ReturnType<typeof vi.fn<(query: OwnMovementsQuery) => void>>;
   /** The equipment saves the page sent. */
   equip: ReturnType<
     typeof vi.fn<(courseId: string, items: BackendEquipSelectionItem[]) => unknown>
@@ -207,7 +289,10 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   const asked = {} as Asked;
   const courses = options.courses ?? COURSES_FIXTURE;
   const listed = !options.cohorts?.loading && !options.cohorts?.error;
-  const cohorts = stubResource<BackendMyCohortsPage>({ content: [] }, options.cohorts);
+  const cohorts = stubResource<BackendMyCohortsPage>(
+    { content: options.cohortsContent ?? [] },
+    options.cohorts,
+  );
   const loaded = !options.accounting?.loading && !options.accounting?.error;
   let accounting = {} as CourseAccountingRef;
   let accountingAsks = 0;
@@ -225,9 +310,40 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     };
     return accounting;
   };
-  const coins =
-    options.coinsLedger ?? stubResource(options.coins ?? movementsPage([], 0), options.coinsState);
-  const lives = options.livesLedger ?? stubResource(options.lives ?? movementsPage([], 0));
+  const rows = [
+    ...ownRows(options.coins?.content ?? [], options.lives?.content ?? []),
+    ...(options.items ?? []),
+  ];
+  const reloaded = vi.fn<(query: OwnMovementsQuery) => void>();
+  const queries: (() => OwnMovementsQuery | undefined)[] = [];
+  asked.movements = (): OwnMovementsQuery[] => queries.flatMap(query => query() ?? []);
+  /** Like the real resource: idle without a query, and read again when the query changes. */
+  const movementsResource = (
+    query: () => OwnMovementsQuery | undefined,
+    answer: (value: OwnMovementsQuery) => OwnPage,
+  ): HttpResourceRef<OwnPage | undefined> => {
+    queries.push(query);
+    const state = options.movementsState ?? {};
+    const value = computed(() => {
+      const asking = query();
+      if (!asking) return undefined;
+      return options.driven ? options.driven.value() : answer(asking);
+    });
+    const failed = (): boolean => !!query() && !!state.error;
+    return {
+      value: () => {
+        if (failed()) throw new Error('Resource is currently in an error state');
+        return value();
+      },
+      hasValue: () => !failed() && value() !== undefined,
+      isLoading: () => !!query() && (options.driven?.isLoading() ?? state.loading ?? false),
+      error: () => (query() ? failureOf(state) : undefined),
+      reload: () => {
+        const asking = query();
+        if (asking) reloaded(asking);
+      },
+    } as unknown as HttpResourceRef<OwnPage | undefined>;
+  };
   const xp = stubResource(
     options.xpState?.error ? undefined : xpPage(options.xp ?? [], options.xpTotal),
     options.xpState,
@@ -239,7 +355,9 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
   TestBed.configureTestingModule({
     providers: [
       provideSpanishI18n(),
-      ...(options.httpTesting ? [provideHttpClient(), provideHttpClientTesting()] : []),
+      ...(options.httpTesting || options.realApi
+        ? [provideHttpClient(), provideHttpClientTesting()]
+        : []),
       // The page itself, without the redirect into the course (accounting.routes.spec).
       provideRouter(
         [
@@ -260,30 +378,33 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           courseAccounting,
         },
       },
-      {
-        provide: AccountingApiService,
-        useValue: {
-          myCoinsMovementsResource: (
-            query: Asked['coins'],
-          ): HttpResourceRef<CoinsPage | undefined> => {
-            asked.coins = query;
-            return coins;
-          },
-          myLivesMovementsResource: (
-            query: Asked['lives'],
-          ): HttpResourceRef<LivesPage | undefined> => {
-            asked.lives = query;
-            return lives;
-          },
-          myItemsMovementsResource: (
-            query: Asked['items'],
-          ): HttpResourceRef<ItemMovementsPage | undefined> => {
-            asked.items = query;
-            return stubResource(movementsPage<BackendItemMovement>([], 0));
-          },
-          replaceMyEquipment: equip,
-        },
-      },
+      ...(options.realApi
+        ? []
+        : [
+            {
+              provide: AccountingApiService,
+              useValue: {
+                myMovementsResource: (
+                  query: () => OwnMovementsQuery | undefined,
+                ): HttpResourceRef<OwnPage | undefined> =>
+                  movementsResource(query, value => serveMovements(rows, value)),
+                allMyMovementsResource: (
+                  query: () => OwnMovementsQuery | undefined,
+                ): HttpResourceRef<OwnPage | undefined> =>
+                  movementsResource(query, value => ({
+                    ...serveMovements(rows, { ...value, page: 0, size: 1000 }),
+                    totalPages: options.wholePages ?? 1,
+                  })),
+                myEconomySummaryResource: (
+                  query: Asked['summary'],
+                ): HttpResourceRef<BackendStudentEconomySummary | undefined> => {
+                  asked.summary = query;
+                  return stubResource(options.summary);
+                },
+                replaceMyEquipment: equip,
+              },
+            },
+          ]),
       {
         provide: RoadmapXpApiService,
         useValue: {
@@ -295,7 +416,31 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           },
         },
       },
+      {
+        provide: CourseAiCreditsService,
+        useValue: {
+          myCreditsResource: (
+            cohortId: Asked['aiCredits'],
+          ): HttpResourceRef<StudentCreditSummary | undefined> => {
+            asked.aiCredits = cohortId;
+            return stubResource(
+              options.aiCredits === undefined
+                ? undefined
+                : ({
+                    balance: { available: { credits: options.aiCredits } },
+                  } as unknown as StudentCreditSummary),
+            );
+          },
+        },
+      },
       { provide: LoggerService, useValue: logger },
+      {
+        provide: AccountingService,
+        useValue: {
+          userAccounting: stubResource({ courses: options.balances ?? [] }, options.balancesState),
+        },
+      },
+      ...(options.settings ? [{ provide: SystemSettingsService, useValue: options.settings }] : []),
     ],
   });
   const harness = await RouterTestingHarness.create();
@@ -307,8 +452,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
     harness,
     cohorts,
     accounting,
-    coins,
-    lives,
+    reloaded,
     equip,
     accountingAsks: () => accountingAsks,
     logger,
@@ -323,115 +467,176 @@ describe('AccountingPageComponent', () => {
 
   describe('picked course', () => {
     const [first, second, third] = COURSES_FIXTURE;
-    /** The course on screen, as the course switcher names it. */
-    const crumb = (host: HTMLElement): string =>
-      host.querySelector('app-course-switcher')?.textContent ?? '';
-    const sectionLink = (host: HTMLElement, label: string): HTMLAnchorElement | undefined =>
-      Array.from(host.querySelectorAll<HTMLAnchorElement>('generic-nav-tabs a')).find(a =>
-        a.textContent?.includes(label),
-      );
     const settle = async (harness: RouterTestingHarness): Promise<void> => {
       await harness.fixture.whenStable();
       harness.detectChanges();
     };
+    /**
+     * The course the page settled on. It names it in the URL (`?course=`), where the course pill of
+     * the topbar reads it, also when the page resolved it from the last one seen.
+     */
+    const shownCourse = async (harness: RouterTestingHarness): Promise<string | null> => {
+      await settle(harness);
+      return new URL(TestBed.inject(Router).url, 'http://localhost').searchParams.get('course');
+    };
 
     it('takes the old course inventory to the global page of that course', async () => {
-      const { host } = await open(`/courses/${second.courseId}/inventory`);
+      const { harness } = await open(`/courses/${second.courseId}/inventory`);
 
-      expect(crumb(host)).toContain(second.courseName);
+      expect(await shownCourse(harness)).toBe(second.courseId);
     });
 
     it('opens the course opened last when the URL names none', async () => {
       recordCourseAccess(third.courseId);
       try {
-        const { host } = await open('/accounting');
+        const { harness } = await open('/accounting');
 
-        expect(crumb(host)).toContain(third.courseName);
+        expect(await shownCourse(harness)).toBe(third.courseId);
       } finally {
         localStorage.removeItem(COURSE_LAST_ACCESS_KEY);
       }
     });
 
-    it('opens the course named by the URL', async () => {
-      const { host } = await open(`/accounting?course=${second.courseId}`);
+    it('opens the course with the most coins when no course was used yet', async () => {
+      const { harness } = await open('/accounting', {
+        balances: [
+          { courseId: first.courseId, coins: 0 },
+          { courseId: second.courseId, coins: 40 },
+          { courseId: third.courseId, coins: 15 },
+        ],
+      });
 
-      expect(crumb(host)).toContain(second.courseName);
+      expect(await shownCourse(harness)).toBe(second.courseId);
+    });
+
+    it('waits for the balances before picking a course, instead of the first one', async () => {
+      const { harness, host } = await open('/accounting', { balancesState: { loading: true } });
+
+      expect(await shownCourse(harness)).toBeNull();
+      expect(host.querySelector('generic-page-loading')).not.toBeNull();
+    });
+
+    it('prefers the course opened last over the one with the most coins', async () => {
+      recordCourseAccess(third.courseId);
+      const { harness } = await open('/accounting', {
+        balances: [{ courseId: second.courseId, coins: 40 }],
+      });
+
+      expect(await shownCourse(harness)).toBe(third.courseId);
+    });
+
+    it('opens the first course when the balances fail', async () => {
+      const { harness } = await open('/accounting', { balancesState: { error: true } });
+
+      expect(await shownCourse(harness)).toBe(first.courseId);
+    });
+
+    it('names the course with the most coins, or none when no course has any', () => {
+      expect(
+        richestCourseId([
+          { courseId: 'a', coins: 5 },
+          { courseId: 'b', coins: 9 },
+        ]),
+      ).toBe('b');
+      expect(richestCourseId([{ courseId: 'a', coins: 0 }])).toBeUndefined();
+    });
+
+    it('takes an archived course route to the global page with the available course', async () => {
+      const archived: BackendMyCohort = {
+        id: 'archived-cohort',
+        courseBaseName: 'Programación III',
+        status: 'ARCHIVED',
+        startDate: '2026-03-01',
+        endDate: '2026-07-31',
+      };
+      const { harness } = await open('/courses/archived-cohort/inventory', {
+        cohortsContent: [archived],
+      });
+
+      expect(await shownCourse(harness)).toBe(first.courseId);
+    });
+
+    const archivedCohort = (id: string, status = 'ARCHIVED'): BackendMyCohort => ({
+      id,
+      courseBaseName: `Curso ${id}`,
+      status,
+      startDate: '2026-03-01',
+      endDate: '2026-07-31',
+    });
+
+    it('says the economy of the courses is closed when every course of the student is archived', async () => {
+      const { host } = await open('/accounting', {
+        courses: [],
+        cohortsContent: [archivedCohort('a'), archivedCohort('b')],
+      });
+
+      expect(host.textContent).toContain('La economía de tus cursos está cerrada');
+      expect(host.textContent).not.toContain('Sin cursos');
+    });
+
+    it('keeps "Sin cursos" when a course of the student is not archived, only not offered yet', async () => {
+      const { host } = await open('/accounting', {
+        courses: [],
+        cohortsContent: [archivedCohort('a'), archivedCohort('b', 'DRAFT')],
+      });
+
+      expect(host.textContent).toContain('Sin cursos');
+      expect(host.textContent).not.toContain('está cerrada');
+    });
+
+    it('takes an unknown course route to the global page with the available course', async () => {
+      const { harness } = await open('/courses/gone/inventory');
+
+      expect(await shownCourse(harness)).toBe(first.courseId);
+    });
+
+    it('opens the course named by the URL', async () => {
+      const { harness } = await open(`/accounting?course=${second.courseId}`);
+
+      expect(await shownCourse(harness)).toBe(second.courseId);
     });
 
     it('opens the course named by the URL in the inventory too', async () => {
-      const { host } = await open(`/accounting/inventory?course=${third.courseId}`);
+      const { harness } = await open(`/accounting/inventory?course=${third.courseId}`);
 
-      expect(crumb(host)).toContain(third.courseName);
+      expect(await shownCourse(harness)).toBe(third.courseId);
     });
 
     it('falls back to the first course when the URL names an unknown one', async () => {
-      const { host } = await open('/accounting?course=nope');
+      const { harness } = await open('/accounting?course=nope');
 
-      expect(crumb(host)).toContain(first.courseName);
+      expect(await shownCourse(harness)).toBe(first.courseId);
+    });
+
+    it('writes the first course to the URL when it names none, for the topbar pill', async () => {
+      const { harness } = await open('/accounting');
+
+      expect(await shownCourse(harness)).toBe(first.courseId);
     });
 
     it('reopens the course last seen in the tab when the URL names none', async () => {
       const { harness } = await open(`/accounting?course=${third.courseId}`);
       await harness.navigateByUrl('/accounting');
-      harness.detectChanges();
 
-      expect(crumb(harness.routeNativeElement!)).toContain(third.courseName);
+      expect(await shownCourse(harness)).toBe(third.courseId);
     });
 
     it('lets the URL win over the course last seen in the tab', async () => {
       const { harness } = await open(`/accounting?course=${third.courseId}`);
       await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
-      harness.detectChanges();
 
-      expect(crumb(harness.routeNativeElement!)).toContain(second.courseName);
+      expect(await shownCourse(harness)).toBe(second.courseId);
     });
 
-    it('writes the course to the URL when the student picks another course', async () => {
-      const { host, harness } = await open('/accounting');
+    it('follows the course the topbar pill writes to the URL', async () => {
+      const { harness } = await open('/accounting');
 
-      harness.fixture.debugElement
-        .query(By.directive(GenericDropdown))
-        .triggerEventHandler('itemSelect', { id: third.courseId, label: third.courseName });
-      await settle(harness);
-
-      expect(TestBed.inject(Router).url).toContain(`course=${third.courseId}`);
-      expect(crumb(host)).toContain(third.courseName);
-    });
-
-    it('names the current course on the picker and lists only the other ones', async () => {
-      const { harness } = await open(`/accounting?course=${second.courseId}`);
-
-      const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
-        .componentInstance as GenericDropdown;
-      expect(picker.label()).toBe(second.courseName);
-      expect(picker.items().map(item => item.label)).toEqual([first.courseName, third.courseName]);
-    });
-
-    it('tells apart two cohorts of the same subject by their dates', async () => {
-      const twin = (
-        course: CourseAccounting,
-        startDate: string,
-        endDate: string,
-      ): CourseAccounting => ({
-        ...course,
-        courseName: 'Gestión de Desarrollo de Software',
-        startDate,
-        endDate,
-      });
-      const { harness, host } = await open(`/accounting?course=${first.courseId}`, {
-        courses: [
-          twin(first, '2026-10-14', '2026-11-14'),
-          twin(second, '2026-10-13', '2026-12-11'),
-        ],
+      await TestBed.inject(Router).navigate([], {
+        queryParams: { course: third.courseId },
+        queryParamsHandling: 'merge',
       });
 
-      const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
-        .componentInstance as GenericDropdown;
-      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10/2026 – 14/11/2026');
-      expect(picker.items().map(item => item.label)).toEqual([
-        'Gestión de Desarrollo de Software · 13/10/2026 – 11/12/2026',
-      ]);
-      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10/2026 – 14/11/2026');
+      expect(await shownCourse(harness)).toBe(third.courseId);
     });
 
     describe('cohorts of the mesh (2026-10-28)', () => {
@@ -442,33 +647,20 @@ describe('AccountingPageComponent', () => {
         { ...second, courseId: ASO, courseName: 'Arquitectura de sistemas operativos' },
       ];
 
-      it('names two cohorts of one subject after their own names, without dates', async () => {
-        const { harness, host } = await open(`/accounting?course=${PROGRAMACION_5}`, { courses });
-
-        const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
-          .componentInstance as GenericDropdown;
-        expect(picker.label()).toBe('Programacion 5');
-        expect(picker.items().map(item => item.label)).toEqual([
-          'Arquitectura de sistemas operativos',
-        ]);
-        expect(crumb(host)).toContain('Programacion 5');
-      });
-
       it('reopens the cohort last seen in the tab, by its course-cohorts/me id', async () => {
         const { harness } = await open(`/accounting?course=${ASO}`, { courses });
         await harness.navigateByUrl('/accounting');
-        harness.detectChanges();
 
-        expect(crumb(harness.routeNativeElement!)).toContain('Arquitectura de sistemas operativos');
+        expect(await shownCourse(harness)).toBe(ASO);
       });
 
       it('falls back to the first offered course when the URL names one no longer offered', async () => {
-        // Alumno 4's "Programacion IV": enrolled, but missing from course-cohorts/me.
-        const { host } = await open('/accounting?course=dafa123c-89f5-4721-922b-ac286923a11c', {
+        // A student enrolled in a course that is missing from course-cohorts/me.
+        const { harness } = await open('/accounting?course=dafa123c-89f5-4721-922b-ac286923a11c', {
           courses,
         });
 
-        expect(crumb(host)).toContain('Programacion 5');
+        expect(await shownCourse(harness)).toBe(PROGRAMACION_5);
       });
     });
 
@@ -491,16 +683,6 @@ describe('AccountingPageComponent', () => {
         accounting(first, ACC_1, 'ACC 1'),
       ];
 
-      it('names each cohort after its own name, as the course header does, without dates', async () => {
-        const { harness, host } = await open(`/accounting?course=${ACC_2}`, { courses });
-
-        const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
-          .componentInstance as GenericDropdown;
-        expect(picker.label()).toBe('ACC 2');
-        expect(picker.items().map(item => item.label)).toEqual(['ACC 1']);
-        expect(crumb(host)).toContain('ACC 2');
-      });
-
       it('ignores a remembered cohort that is no longer offered', async () => {
         const { harness } = await open(`/accounting?course=${ACC_1}`, { courses });
         // ACC 1 is archived meanwhile: Course stops offering it.
@@ -509,18 +691,9 @@ describe('AccountingPageComponent', () => {
         >;
         offered.set([courses[0]]);
         await harness.navigateByUrl('/accounting');
-        harness.detectChanges();
 
-        expect(crumb(harness.routeNativeElement!)).toContain('ACC 2');
+        expect(await shownCourse(harness)).toBe(ACC_2);
       });
-    });
-
-    it('shows the only course as text, without a menu to open', async () => {
-      const { host } = await open('/accounting', { courses: [first] });
-
-      const switcher = host.querySelector('app-course-switcher');
-      expect(switcher?.querySelector('generic-dropdown')).toBeNull();
-      expect(switcher?.textContent).toContain(first.courseName);
     });
 
     it('keeps the course when the student opens the inventory from the wallet', async () => {
@@ -534,11 +707,10 @@ describe('AccountingPageComponent', () => {
       const url = TestBed.inject(Router).url;
       expect(url).toContain('/accounting/inventory');
       expect(url).toContain(`course=${second.courseId}`);
-      expect(crumb(host)).toContain(second.courseName);
     });
 
     it('keeps the page and what it loaded when the student switches tabs', async () => {
-      const { harness, accountingAsks, coins } = await open(
+      const { harness, accountingAsks, reloaded } = await open(
         `/accounting?course=${second.courseId}`,
       );
       const page = harness.routeDebugElement?.componentInstance as AccountingPageComponent;
@@ -548,7 +720,7 @@ describe('AccountingPageComponent', () => {
 
       expect(harness.routeDebugElement?.componentInstance).toBe(page);
       expect(accountingAsks()).toBe(1);
-      expect(coins.reload).not.toHaveBeenCalled();
+      expect(reloaded).not.toHaveBeenCalled();
     });
 
     it('opens the market of the picked course from the inventory panel', async () => {
@@ -580,45 +752,67 @@ describe('AccountingPageComponent', () => {
       expect(resourceSelect().value()).toBe('all');
     });
 
+    it('drops a resource picked in the list once the student leaves it, so "Ver más" of the auctions opens unfiltered', async () => {
+      const { harness } = await open(`/accounting/movements?course=${first.courseId}`);
+      const resourceSelect = (): GenericSelect =>
+        harness.fixture.debugElement.queryAll(By.directive(GenericSelect))[0]
+          .componentInstance as GenericSelect;
+
+      resourceSelect().value.set('lives');
+      await settle(harness);
+      expect(resourceSelect().value()).toBe('lives');
+
+      // Back to the wallet, then "Ver más" of the auctions won: same `?resource=` (none) as before.
+      await TestBed.inject(Router).navigateByUrl(`/accounting?course=${first.courseId}`);
+      await settle(harness);
+      await TestBed.inject(Router).navigateByUrl(
+        `/accounting/movements?course=${first.courseId}&scope=auctions`,
+      );
+      await settle(harness);
+
+      expect(resourceSelect().value()).toBe('all');
+    });
+
     it('does not warn about truncation while the movements are reloading', async () => {
       const { host } = await open('/accounting/movements', {
         coins: movementsPage([coin('a')], 350),
-        coinsState: { loading: true },
+        movementsState: { loading: true },
       });
 
       expect(host.querySelector('.notice')).toBeNull();
     });
 
-    it('keeps the course in the links next to the title', async () => {
-      const { host } = await open(`/accounting?course=${second.courseId}`);
-
-      expect(sectionLink(host, 'Mochila')?.getAttribute('href')).toBe(
-        `/accounting/inventory?course=${second.courseId}`,
-      );
-      expect(sectionLink(host, 'Billetera')?.getAttribute('href')).toBe(
-        `/accounting?course=${second.courseId}`,
-      );
+    it('shows the button of the item movements in the backpack and no section tabs', async () => {
+      const { host } = await open(`/accounting/inventory?course=${second.courseId}`);
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
+      expect(
+        Array.from(host.querySelectorAll('generic-button button')).some(
+          button => button.textContent?.trim() === 'Movimientos de ítems',
+        ),
+      ).toBe(true);
     });
 
-    it('marks the section it shows, with real links that navigate', async () => {
+    it('does not bring the movements drawer back open when the student returns to the backpack', async () => {
       const { harness, host } = await open(`/accounting/inventory?course=${second.courseId}`);
-      expect(sectionLink(host, 'Mochila')?.getAttribute('aria-current')).toBe('page');
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBeNull();
+      const drawerHead = (): Element | null => document.querySelector('.tpi-drawer-head');
+      const movements = Array.from(host.querySelectorAll('generic-button button')).find(
+        button => button.textContent?.trim() === 'Movimientos de ítems',
+      );
+      movements?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await harness.fixture.whenStable();
+      expect(drawerHead()).not.toBeNull();
 
-      sectionLink(host, 'Billetera')?.click();
-      await settle(harness);
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+      await harness.navigateByUrl(`/accounting/inventory?course=${second.courseId}`);
+      await harness.fixture.whenStable();
 
-      const url = TestBed.inject(Router).url;
-      expect(url).toContain(`course=${second.courseId}`);
-      expect(url).not.toContain('inventory');
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
+      expect(drawerHead()).toBeNull();
     });
 
     it('goes back to the resources from the full list of movements', async () => {
       const { harness, host } = await open(`/accounting/movements?course=${second.courseId}`);
-      expect(sectionLink(host, 'Billetera')?.getAttribute('aria-current')).toBe('page');
-
-      sectionLink(host, 'Billetera')?.click();
+      const back = host.querySelector<HTMLAnchorElement>('.title-slot app-back-link a');
+      back?.click();
       await settle(harness);
 
       const url = TestBed.inject(Router).url;
@@ -628,13 +822,10 @@ describe('AccountingPageComponent', () => {
   });
 
   describe('truncated movements', () => {
-    it('warns with the count of movements actually loaded when cut by the backend', async () => {
-      const items = Array.from({ length: 50 }, (_, i) => coin(String(i)));
-      const { host } = await open('/accounting/movements', {
-        coins: movementsPage(items, 350),
-      });
+    it('warns with the count read when a list read whole was cut at the cap', async () => {
+      const { host } = await open('/accounting/movements?resource=xp', { wholePages: 15 });
 
-      expect(host.querySelector('.notice')?.textContent).toContain('50');
+      expect(host.querySelector('.notice')?.textContent).toContain('1000');
     });
 
     it('stays quiet when every movement of the period was loaded', async () => {
@@ -652,6 +843,279 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.querySelector('.notice')?.textContent).toContain('30');
+    });
+  });
+
+  describe('pages of the server', () => {
+    /** Coins movements a minute apart, newest first, from 12:00 down. */
+    const minutesApart = (count: number): BackendCoinsMovement[] =>
+      Array.from({ length: count }, (_, index) => ({
+        ...coin(`c${index}`),
+        createdDatetime: new Date(Date.parse('2026-10-07T12:00:00') - index * 60_000).toISOString(),
+      }));
+    const minute = (index: number, seconds = 0): string =>
+      new Date(Date.parse('2026-10-07T12:00:00') - index * 60_000 + seconds * 1000).toISOString();
+    const list = (harness: RouterTestingHarness): DebugElement =>
+      harness.fixture.debugElement.query(By.css('app-wallet-movements'));
+    const change = async (
+      harness: RouterTestingHarness,
+      event: string,
+      value: unknown,
+    ): Promise<void> => {
+      list(harness).triggerEventHandler(event, value);
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    const count = (host: HTMLElement): number =>
+      host.querySelectorAll('app-wallet-movements li.row').length;
+
+    it('asks one page at a time', async () => {
+      const { asked, harness, host } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+      });
+      expect(asked.movements()).toEqual([expect.objectContaining({ page: 0, size: 20 })]);
+      expect(count(host)).toBe(20);
+
+      await change(harness, 'pageRequested', 2);
+
+      expect(asked.movements()).toEqual([expect.objectContaining({ page: 2, size: 20 })]);
+      expect(count(host)).toBe(5);
+    });
+
+    it('lists each XP without a transaction on the page of its time, and only there', async () => {
+      const { asked, harness, host } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+        xp: [
+          xpRow('first', { recordedAt: minute(5, 30) }),
+          xpRow('second', { recordedAt: minute(25, 30) }),
+          xpRow('last', { recordedAt: minute(60) }),
+        ],
+      });
+      expect(count(host)).toBe(21);
+
+      await change(harness, 'pageRequested', 1);
+      // The transaction before the page ends the stretch of time of its XP.
+      expect(asked.movements()).toContainEqual(expect.objectContaining({ page: 19, size: 1 }));
+      expect(count(host)).toBe(21);
+
+      await change(harness, 'pageRequested', 2);
+      expect(count(host)).toBe(6);
+    });
+
+    it('sends the resource and the direction, back on the first page', async () => {
+      const { asked, harness } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+      });
+      await change(harness, 'pageRequested', 1);
+
+      await change(harness, 'directionChange', 'debit');
+      await change(harness, 'resourceChange', 'coins');
+
+      expect(asked.movements()).toEqual([
+        expect.objectContaining({ resources: ['COINS'], direction: 'debit', page: 0, size: 20 }),
+      ]);
+    });
+
+    it('lists no XP alone under a direction: it moved no coins', async () => {
+      const { harness, host } = await open('/accounting/movements', { xp: [xpRow('a-1')] });
+      expect(count(host)).toBe(1);
+
+      await change(harness, 'directionChange', 'credit');
+
+      expect(count(host)).toBe(0);
+    });
+
+    it('reads the list whole only while a search or the XP needs it', async () => {
+      const { asked, harness, host } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+      });
+
+      await change(harness, 'queryChange', 'desafio');
+      expect(asked.movements()).toHaveLength(1);
+      expect(asked.movements()[0].page).toBeUndefined();
+      expect(host.querySelector('.count')?.textContent).toContain('45');
+
+      await change(harness, 'queryChange', '');
+      expect(asked.movements()).toEqual([expect.objectContaining({ page: 0, size: 20 })]);
+    });
+
+    it('shows the totals Accounting sums, not those of the page', async () => {
+      const { host } = await open('/accounting/movements', {
+        coins: movementsPage(minutesApart(45), 45),
+        summary: {
+          totalBalance: 700,
+          reservedBalance: 0,
+          availableBalance: 700,
+          coinsEarned: 987,
+          coinsSpent: 321,
+          livesLost: 2,
+          currentLives: 3,
+          active: true,
+        },
+      });
+
+      const period = host.querySelector('.period')?.textContent ?? '';
+      expect(period).toContain('+987');
+      expect(period).toContain('321');
+      expect(period).toContain('vidas perdidas');
+    });
+
+    it('asks no totals for the auctions, which are not every movement', async () => {
+      const { asked } = await open('/accounting/movements?scope=auctions');
+
+      expect(asked.summary()).toBeUndefined();
+      expect(asked.movements()[0].types).toEqual(['AUCTION_WIN_DEBIT', 'AUCTION_LOSING_BID_DEBIT']);
+    });
+  });
+
+  describe('over the real resources', () => {
+    it('holds the page while the next one loads and goes back when the list got shorter', async () => {
+      const { harness, host } = await open('/accounting/movements', { realApi: true });
+      const http = TestBed.inject(HttpTestingController);
+      const settle = async (): Promise<void> => {
+        for (let round = 0; round < 3; round++) {
+          TestBed.tick();
+          await new Promise(resolve => setTimeout(resolve));
+          harness.detectChanges();
+        }
+      };
+      const answer = async (page: number, total: number, size: number): Promise<void> => {
+        const request = http.expectOne(r => r.url.endsWith('/me/movements'));
+        expect(request.request.params.get('page')).toBe(`${page}`);
+        request.flush({
+          content: ownRows(Array.from({ length: size }, (_, i) => coin(`p${page}-${i}`))),
+          page,
+          size: 20,
+          totalElements: total,
+          totalPages: Math.ceil(total / 20),
+        });
+        await settle();
+      };
+      const rows = (): number => host.querySelectorAll('app-wallet-movements li.row').length;
+      const goTo = async (page: number): Promise<void> => {
+        harness.fixture.debugElement
+          .query(By.css('app-wallet-movements'))
+          .triggerEventHandler('pageRequested', page);
+        await settle();
+      };
+      await settle();
+      await answer(0, 45, 20);
+      expect(rows()).toBe(20);
+
+      await goTo(2);
+      expect(rows()).toBe(20);
+      expect(host.querySelector<HTMLElement>('app-wallet-movements ul.list')?.inert).toBe(true);
+      expect(host.querySelector('generic-pagination')).not.toBeNull();
+      // Meanwhile the ledger shrank: the third page is past the end.
+      await answer(2, 25, 0);
+      await answer(1, 25, 5);
+
+      expect(rows()).toBe(5);
+      expect(host.querySelector<HTMLElement>('app-wallet-movements ul.list')?.inert).toBe(false);
+    });
+  });
+
+  describe('over the real resources, without the transaction before', () => {
+    it('keeps the page, says XP may be missing and retries only that read', async () => {
+      const { harness, host } = await open('/accounting/movements', {
+        realApi: true,
+        xp: [xpRow('alone', { recordedAt: '2026-10-07T10:30:00' })],
+      });
+      const http = TestBed.inject(HttpTestingController);
+      const settle = async (): Promise<void> => {
+        for (let round = 0; round < 3; round++) {
+          TestBed.tick();
+          await new Promise(resolve => setTimeout(resolve));
+          harness.detectChanges();
+        }
+      };
+      const read = (size: string): TestRequest =>
+        http.expectOne(r => r.url.endsWith('/me/movements') && r.params.get('size') === size);
+      const page = (index: number, size: number, rows: BackendCoinsMovement[]): OwnPage => ({
+        ...movementsPage(ownRows(rows), 25),
+        page: index,
+        size,
+        totalPages: Math.ceil(25 / size),
+      });
+      const rows = (): number => host.querySelectorAll('app-wallet-movements li.row').length;
+      await settle();
+      read('20').flush(page(0, 20, [coin('newest')]));
+      await settle();
+
+      harness.fixture.debugElement
+        .query(By.css('app-wallet-movements'))
+        .triggerEventHandler('pageRequested', 1);
+      await settle();
+      read('20').flush(page(1, 20, [coin('older')]));
+      read('1').flush({}, { status: 503, statusText: 'Unavailable' });
+      await settle();
+
+      expect(rows()).toBe(1);
+      const notice = host.querySelector('.xp-incomplete');
+      expect(notice?.textContent).toContain('Puede faltar XP en esta página');
+
+      notice?.querySelector<HTMLButtonElement>('button')?.click();
+      await settle();
+      http.expectNone(r => r.url.endsWith('/me/movements') && r.params.get('size') === '20');
+      read('1').flush(
+        page(19, 1, [{ ...coin('boundary'), createdDatetime: '2026-10-07T11:00:00' }]),
+      );
+      await settle();
+
+      expect(host.querySelector('.xp-incomplete')).toBeNull();
+      expect(rows()).toBe(2);
+    });
+  });
+
+  describe('item movements under the backpack', () => {
+    const spent: BackendOwnMovement = {
+      resource: 'ITEMS',
+      coins: null,
+      lives: null,
+      transactionRef: 'attempt:a-1',
+      item: {
+        id: 'i-1',
+        itemInstanceId: 'instance-1',
+        itemName: 'Escudo',
+        itemType: 'SHIELD',
+        movementType: 'RESOLVED',
+        remainingUsesAfter: 0,
+        maxCharges: 1,
+        challengeId: 'a-1',
+        orderId: 'order-1',
+        createdDatetime: '2026-01-05T10:00:00',
+      },
+    };
+    const panel = (harness: RouterTestingHarness): DebugElement =>
+      harness.fixture.debugElement.query(By.css('app-economy-inventory'));
+
+    it('lists each transaction whole, with its XP however old it is', async () => {
+      const { harness } = await open('/accounting/inventory', {
+        items: [spent],
+        xp: [xpRow('a-1', { recordedAt: '2026-01-05T10:00:05' }), xpRow('other')],
+      });
+
+      const economy = panel(harness).componentInstance as EconomyInventoryComponent;
+      const entries = economy.ledgerEntries();
+      expect(entries).toHaveLength(1);
+      expect([entries[0].resource, entries[0].legs?.map(leg => leg.resource)]).toEqual([
+        'xp',
+        ['items'],
+      ]);
+    });
+
+    it('waits for its own read and retries only that one', async () => {
+      const { harness, reloaded } = await open('/accounting/inventory', {
+        movementsState: { loading: true },
+      });
+
+      expect((panel(harness).componentInstance as EconomyInventoryComponent).ledgerLoading()).toBe(
+        true,
+      );
+      panel(harness).triggerEventHandler('ledgerRetry', undefined);
+
+      expect(reloaded).toHaveBeenCalledTimes(1);
+      expect(reloaded).toHaveBeenCalledWith(expect.objectContaining({ resources: ['ITEMS'] }));
     });
   });
 
@@ -696,6 +1160,24 @@ describe('AccountingPageComponent', () => {
 
       expect(rows(host)).toEqual(['Desafío resuelto']);
       expect(host.querySelector('generic-empty-state')).toBeNull();
+    });
+
+    it('draws the full list without waiting for the XP of Roadmap', async () => {
+      const { host } = await open('/accounting/movements', {
+        coins: movementsPage([coin('a')], 1),
+        xpState: { loading: true },
+      });
+
+      expect(rows(host).length).toBe(1);
+    });
+
+    it('does not wait for the XP in the latest movements of the wallet', async () => {
+      const { host } = await open('/accounting', {
+        coins: movementsPage([coin('a')], 1),
+        xpState: { loading: true },
+      });
+
+      expect(host.querySelectorAll('.recent-row').length).toBeGreaterThan(0);
     });
 
     it('lists the latest XP with the other movements of the wallet', async () => {
@@ -790,6 +1272,18 @@ describe('AccountingPageComponent', () => {
         expect(title(host)).toBe('Mochila');
       });
 
+      it('shows the course name beside the title in the wallet', async () => {
+        const [course] = COURSES_FIXTURE;
+        const { host } = await open('/accounting');
+        expect(host.querySelector('.course-name')?.textContent?.trim()).toBe(course.courseName);
+      });
+
+      it('shows the course name beside the title in the inventory', async () => {
+        const [course] = COURSES_FIXTURE;
+        const { host } = await open('/accounting/inventory');
+        expect(host.querySelector('.course-name')?.textContent?.trim()).toBe(course.courseName);
+      });
+
       it('gives the card the course, the coins and the reserved ones', async () => {
         const { host } = await open('/accounting');
         const hero = host.querySelector('app-student-wallet-hero')!;
@@ -817,13 +1311,14 @@ describe('AccountingPageComponent', () => {
         expect(TestBed.inject(Router).url).toContain('resource=coins');
       });
 
-      it('links the reserved coins of the card to the auctions of the course', async () => {
+      it('does not render an auctions link in the wallet card', async () => {
         const { host } = await open('/accounting');
-        const [course] = COURSES_FIXTURE;
 
-        const link = host.querySelector<HTMLAnchorElement>('app-student-wallet-hero .reserved a');
+        const auctionsLink = host.querySelector<HTMLAnchorElement>(
+          'app-student-wallet-hero a[href*="market/auctions"]',
+        );
 
-        expect(link?.getAttribute('href')).toBe(`/courses/${course.courseId}/market/auctions`);
+        expect(auctionsLink).toBeNull();
       });
 
       it('does not draw the card in the full list of movements', async () => {
@@ -887,6 +1382,15 @@ describe('AccountingPageComponent', () => {
       const rows = latest.querySelectorAll('.recent-row');
       expect(rows.length).toBe(1);
       expect(rows[0].querySelectorAll('.recent-amount app-resource-amount').length).toBe(2);
+    });
+
+    it('leaves movements worth 0 out of the latest movements', async () => {
+      const { host } = await open('/accounting', {
+        coins: movementsPage([{ ...coin('zero'), amount: 0 }, coin('c1')], 2),
+      });
+      const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
+
+      expect(latest.querySelectorAll('.recent-row').length).toBe(1);
     });
 
     it('lists only the five latest movements and auctions in the wallet', async () => {
@@ -981,22 +1485,15 @@ describe('AccountingPageComponent', () => {
       ).toBe('lives');
     });
 
-    it('reads the whole item ledger only on the inventory', async () => {
+    it('reads the latest transactions with items only on the inventory, whatever the period', async () => {
       const { asked, harness } = await open('/accounting');
-      expect(asked.items()).toBeUndefined();
+      expect(asked.movements().some(query => query.resources?.includes('ITEMS'))).toBe(false);
 
       await harness.navigateByUrl('/accounting/inventory');
 
-      expect(asked.items()).toEqual({ courseId: first.courseId, size: 100 });
-    });
-
-    it('reads the item ledger of the picked period in the full list, not for the auctions', async () => {
-      const { asked, harness } = await open('/accounting/movements');
-      expect(asked.items()).toEqual(asked.coins());
-
-      await harness.navigateByUrl('/accounting/movements?scope=auctions');
-
-      expect(asked.items()).toBeUndefined();
+      expect(asked.movements()).toEqual([
+        { courseId: first.courseId, resources: ['ITEMS'], page: 0, size: 5 },
+      ]);
     });
 
     it('offers the way back to the challenge the student came from, in the inventory only', async () => {
@@ -1073,6 +1570,26 @@ describe('AccountingPageComponent', () => {
       const { host } = await open(`/accounting/inventory?course=unknown-course&returnTo=${back}`);
 
       expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
+    it('does not carry the way back to the course the page fell back to', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { harness, host } = await open(
+        `/accounting/inventory?course=unknown-course&returnTo=${back}`,
+      );
+
+      // The backpack has no section tabs: the link of the movements drawer must not carry an
+      // address for another course.
+      const movements = Array.from(host.querySelectorAll('generic-button button')).find(
+        button => button.textContent?.trim() === 'Movimientos de ítems',
+      );
+      movements?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      // Not settled: once the page rewrites `?course=` to the one it fell back to, the address
+      // names that course and its own way back is the one it keeps.
+      harness.detectChanges();
+      expect(
+        document.querySelector('.ledger-drawer .tpi-drawer-foot a')?.getAttribute('href') ?? '',
+      ).not.toContain('returnTo');
     });
 
     it('follows no address outside the app on the way back', async () => {
@@ -1403,7 +1920,6 @@ describe('AccountingPageComponent', () => {
       });
 
       expect(host.textContent).toContain('El servicio no está disponible');
-      expect(host.querySelector('app-course-switcher')).toBeNull();
       button(host, 'Reintentar')?.click();
 
       expect(cohorts.reload).toHaveBeenCalledTimes(1);
@@ -1421,10 +1937,10 @@ describe('AccountingPageComponent', () => {
       });
     });
 
-    it('keeps the course switch while the picked course loads', async () => {
+    it('shows the loading text while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
-      expect(host.querySelector('app-course-switcher')).not.toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
       expect(host.querySelector('generic-page-loading')?.textContent).toContain(
         'Cargando tu economía...',
       );
@@ -1435,7 +1951,7 @@ describe('AccountingPageComponent', () => {
       const { host, accounting } = await open('/accounting', { accounting: { error: true } });
 
       expect(host.textContent).toContain('No pudimos cargar tu economía');
-      expect(host.querySelector('app-course-switcher')).not.toBeNull();
+      expect(host.querySelector('generic-nav-tabs')).toBeNull();
       expect(host.querySelector('app-economy-stats')).toBeNull();
       button(host, 'Reintentar')?.click();
 
@@ -1516,14 +2032,24 @@ describe('AccountingPageComponent', () => {
       expect(host.textContent).toContain('Sin cursos');
     });
 
-    it('asks the ledgers for the picked course over the default three months', async () => {
+    it('asks one page for each card of the wallet, over the default three months', async () => {
       const { asked } = await open('/accounting');
 
-      expect(asked.coins()?.courseId).toBe(first.courseId);
-      expect(asked.coins()?.size).toBe(100);
-      expect(asked.lives()?.courseId).toBe(first.courseId);
-      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
-      expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);
+      const [recent, auctions] = asked.movements();
+      expect(asked.movements()).toHaveLength(2);
+      expect(recent).toMatchObject({
+        courseId: first.courseId,
+        resources: ['COINS', 'LIVES'],
+        page: 0,
+        size: 20,
+      });
+      expect(auctions).toMatchObject({
+        types: ['AUCTION_WIN_DEBIT', 'AUCTION_LOSING_BID_DEBIT'],
+        page: 0,
+        size: 5,
+      });
+      expect(daysAgo(recent.from)).toBeGreaterThan(85);
+      expect(daysAgo(recent.from)).toBeLessThan(95);
     });
 
     it('moves the requested window when the period changes', async () => {
@@ -1534,8 +2060,8 @@ describe('AccountingPageComponent', () => {
         .triggerEventHandler('valueChange', '1');
       harness.detectChanges();
 
-      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(27);
-      expect(daysAgo(asked.coins()?.from)).toBeLessThan(32);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeGreaterThan(27);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeLessThan(32);
     });
 
     it('brings the wallet back to three months after another period in the full list', async () => {
@@ -1545,8 +2071,8 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
       await harness.navigateByUrl('/accounting');
 
-      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
-      expect(daysAgo(asked.coins()?.from)).toBeLessThan(95);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeGreaterThan(85);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeLessThan(95);
     });
 
     it('brings the wallet back to three months after an unfinished custom range', async () => {
@@ -1554,11 +2080,11 @@ describe('AccountingPageComponent', () => {
 
       pickPeriod(host, 'custom');
       harness.detectChanges();
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
       await harness.navigateByUrl('/accounting');
 
-      expect(asked.coins()?.courseId).toBe(first.courseId);
-      expect(daysAgo(asked.coins()?.from)).toBeGreaterThan(85);
+      expect(asked.movements()[0]?.courseId).toBe(first.courseId);
+      expect(daysAgo(asked.movements()[0]?.from)).toBeGreaterThan(85);
     });
 
     /** Picks a period through the native select of the movements list, as the student does. */
@@ -1587,37 +2113,54 @@ describe('AccountingPageComponent', () => {
         host.querySelectorAll<HTMLInputElement>('app-wallet-movements input[type="date"]'),
       ).map(input => input.value);
       expect(days).toEqual(['', todayDateValue()]);
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
 
       typeDay(host, 0, todayDateValue());
       harness.detectChanges();
       const tomorrow = new Date();
       tomorrow.setHours(0, 0, 0, 0);
       tomorrow.setDate(tomorrow.getDate() + 1);
-      expect(asked.coins()?.to).toBe(tomorrow.toISOString());
+      expect(asked.movements()[0]?.to).toBe(tomorrow.toISOString());
       expect(notice(host)).toBe('');
     });
 
-    it('asks both ledgers for the custom range once both days are picked', async () => {
+    it('keeps the "to" day the student picked when the platform settings change', async () => {
+      const settings = createSystemSettingsStub();
+      const { harness, host } = await open('/accounting/movements', { settings });
+      pickPeriod(host, 'custom');
+      harness.detectChanges();
+      typeDay(host, 1, '2026-10-01');
+      harness.detectChanges();
+
+      settings.settings.update(current => ({ ...current, timeZone: 'Europe/Madrid' }));
+      harness.detectChanges();
+
+      const to = host.querySelectorAll<HTMLInputElement>(
+        'app-wallet-movements input[type="date"]',
+      )[1];
+      expect(to.value).toBe('2026-10-01');
+    });
+
+    it('asks the list and the totals for the custom range once both days are picked', async () => {
       const { asked, harness, host } = await open('/accounting/movements');
 
       pickPeriod(host, 'custom');
       harness.detectChanges();
-      expect(asked.coins()).toBeUndefined();
-      expect(asked.lives()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
+      expect(asked.summary()).toBeUndefined();
       expect(notice(host)).toContain('Elegí las dos fechas');
 
       typeDay(host, 0, '2026-09-01');
       typeDay(host, 1, '2026-09-30');
       harness.detectChanges();
 
-      expect(asked.coins()).toEqual({
+      const range = {
         courseId: first.courseId,
-        size: 100,
         from: new Date(2026, 8, 1).toISOString(),
         to: new Date(2026, 9, 1).toISOString(),
-      });
-      expect(asked.lives()).toEqual(asked.coins());
+      };
+      expect(asked.movements()).toEqual([{ ...range, direction: 'all', page: 0, size: 20 }]);
+      expect(asked.summary()).toEqual(range);
       expect(notice(host)).toBe('');
     });
 
@@ -1630,7 +2173,7 @@ describe('AccountingPageComponent', () => {
       typeDay(host, 1, '2026-10-01');
       harness.detectChanges();
 
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
       expect(notice(host)).toContain('anterior o igual');
     });
 
@@ -1643,7 +2186,7 @@ describe('AccountingPageComponent', () => {
       typeDay(host, 1, '2026-09-30');
       harness.detectChanges();
 
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
       expect(notice(host)).toContain('Elegí las dos fechas');
     });
 
@@ -1664,21 +2207,20 @@ describe('AccountingPageComponent', () => {
       typeDay(host, 1, day(tomorrow));
       harness.detectChanges();
 
-      expect(asked.coins()).toBeUndefined();
+      expect(asked.movements()).toEqual([]);
       expect(notice(host)).toContain('posterior a hoy');
     });
 
-    it('reloads both ledgers from the retry of a failed movements request', async () => {
-      const { host, coins, lives } = await open('/accounting/movements', {
-        coinsState: { error: true },
+    it('reloads the page open from the retry of a failed movements request', async () => {
+      const { host, reloaded } = await open('/accounting/movements', {
+        movementsState: { error: true },
       });
       const movements = host.querySelector<HTMLElement>('app-wallet-movements')!;
 
       expect(movements.textContent).toContain('No pudimos cargar tus movimientos');
       button(movements, 'Reintentar')?.click();
 
-      expect(coins.reload).toHaveBeenCalledTimes(1);
-      expect(lives.reload).toHaveBeenCalledTimes(1);
+      expect(reloaded).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1733,31 +2275,24 @@ describe('AccountingPageComponent', () => {
       harness.detectChanges();
     };
 
-    it('asks Motor once, after both ledgers answered, and never cancels it while they reload', async () => {
-      const coins = drivenLedger<CoinsPage>();
-      const lives = drivenLedger<LivesPage>();
+    it('asks Motor once the movements answered, and never cancels it while they reload', async () => {
+      const ledger = drivenLedger<OwnPage>();
       const { harness, host } = await open('/accounting/movements', {
-        coinsLedger: coins.ref,
-        livesLedger: lives.ref,
+        driven: ledger.ref,
         httpTesting: true,
       });
       const http = TestBed.inject(HttpTestingController);
-
-      // Coins answer first; lives are still loading, so it is not known yet.
-      coins.answer(movementsPage([challengeCoin('m-1', 'att-1')], 1));
       await settle(harness);
       http.expectNone(isAttempts);
 
-      lives.answer(movementsPage([], 0));
+      ledger.answer(movementsPage(ownRows([challengeCoin('m-1', 'att-1')]), 1));
       await settle(harness);
       const request = http.expectOne(isAttempts);
 
-      // Another period: both ledgers clear and read again while the attempts are in flight.
-      coins.ask();
-      lives.ask();
+      // Another page or period: the movements clear and read again while the attempts are in flight.
+      ledger.ask();
       await settle(harness);
-      coins.answer(movementsPage([challengeCoin('m-1', 'att-1')], 1));
-      lives.answer(movementsPage([], 0));
+      ledger.answer(movementsPage(ownRows([challengeCoin('m-1', 'att-1')]), 1));
       await settle(harness);
 
       expect(request.cancelled).toBe(false);
@@ -1771,17 +2306,14 @@ describe('AccountingPageComponent', () => {
     });
 
     it('asks Motor nothing when no movement comes from a challenge', async () => {
-      const coins = drivenLedger<CoinsPage>();
-      const lives = drivenLedger<LivesPage>();
+      const ledger = drivenLedger<OwnPage>();
       const { harness } = await open('/accounting/movements', {
-        coinsLedger: coins.ref,
-        livesLedger: lives.ref,
+        driven: ledger.ref,
         httpTesting: true,
       });
       const http = TestBed.inject(HttpTestingController);
 
-      coins.answer(movementsPage([coin('m-1')], 1));
-      lives.answer(movementsPage([], 0));
+      ledger.answer(movementsPage(ownRows([coin('m-1')]), 1));
       await settle(harness);
 
       http.expectNone(isAttempts);
@@ -1789,16 +2321,13 @@ describe('AccountingPageComponent', () => {
     });
 
     it('asks Motor once again when the student leaves the page and comes back', async () => {
-      const coins = drivenLedger<CoinsPage>();
-      const lives = drivenLedger<LivesPage>();
+      const ledger = drivenLedger<OwnPage>();
       const { harness } = await open('/accounting/movements', {
-        coinsLedger: coins.ref,
-        livesLedger: lives.ref,
+        driven: ledger.ref,
         httpTesting: true,
       });
       const http = TestBed.inject(HttpTestingController);
-      coins.answer(movementsPage([challengeCoin('m-1', 'att-1')], 1));
-      lives.answer(movementsPage([], 0));
+      ledger.answer(movementsPage(ownRows([challengeCoin('m-1', 'att-1')]), 1));
       await settle(harness);
       http.expectOne(isAttempts).flush(attemptsPage('att-1', 'Quiz de SQL'));
       await settle(harness);
@@ -1813,5 +2342,37 @@ describe('AccountingPageComponent', () => {
       again.flush(attemptsPage('att-1', 'Quiz de SQL'));
       http.verify();
     });
+  });
+
+  // The AI credits are LLM's: the wallet only shows the figure it reports (tpi-llm#531).
+  describe('AI credits of LLM', () => {
+    it('reads them for the course on screen and links the cell to its "Mis créditos de IA"', async () => {
+      const [course] = COURSES_FIXTURE;
+      const { host, asked } = await open(`/accounting?course=${course.courseId}`, {
+        aiCredits: '37400',
+      });
+
+      expect(asked.aiCredits()).toBe(course.courseId);
+      const cell = host.querySelector('app-economy-stats .res.ai');
+      expect(cell?.textContent).toContain('37.400');
+      expect(cell?.querySelector('a')?.getAttribute('href')).toBe(
+        `/courses/${course.courseId}/my-ai-credits`,
+      );
+    });
+
+    it('leaves the cell out when LLM gives no figure', async () => {
+      const { host } = await open('/accounting');
+
+      expect(host.querySelector('app-economy-stats')).not.toBeNull();
+      expect(host.querySelector('app-economy-stats .res.ai')).toBeNull();
+    });
+
+    for (const url of ['/accounting/movements', '/accounting/inventory']) {
+      it(`never asks LLM outside the wallet (${url})`, async () => {
+        const { asked } = await open(url, { aiCredits: '37400' });
+
+        expect(asked.aiCredits()).toBeUndefined();
+      });
+    }
   });
 });

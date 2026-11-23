@@ -16,6 +16,7 @@ import { GenericButton, GenericIcon, GenericInput, GenericItemIcon } from '@2026
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalStudentView } from '../../data-access/course-goals-student.models';
+import { goalProgressPercentLabel } from '../../data-access/goal-student-display';
 import {
   clampContribution,
   contributionAmountError,
@@ -178,20 +179,30 @@ export class GoalContributionFormComponent {
 
   private readonly amountInput = viewChild(GenericInput);
 
+  /**
+   * The goal on screen, as a value that only changes with another goal. A `linkedSignal` runs its
+   * computation whenever its source function is notified, without comparing the result: reading
+   * `goal()` directly would reset the draft on every reload of the same goal (a new object).
+   */
+  private readonly goalId = computed(() => this.goal().goalId);
+  /** What bounds the amount: when it changes, a previous "lowered to" notice no longer applies. */
+  private readonly limits = computed(
+    () => `${this.goalId()}:${this.goal().myContribution.remainingAllowance}:${this.available()}`,
+  );
+
   /** Text of the free-mode field; it starts at a usual amount for every goal. */
   readonly raw = linkedSignal<number, string>({
-    source: () => this.goal().goalId,
+    source: this.goalId,
     computation: () => this.defaultAmount(),
   });
   /** The amount the last value was lowered to, to tell the student why it changed. */
   private readonly clampedTo = linkedSignal<string, number | null>({
-    source: () =>
-      `${this.goal().goalId}:${this.goal().myContribution.remainingAllowance}:${this.available()}`,
+    source: this.limits,
     computation: () => null,
   });
   /** Errors show up after the first submit, not while the student is still typing. */
   private readonly submitted = linkedSignal<number, boolean>({
-    source: () => this.goal().goalId,
+    source: this.goalId,
     computation: () => false,
   });
 
@@ -277,10 +288,9 @@ export class GoalContributionFormComponent {
     const amount = this.error() ? null : this.amount();
     const goal = this.goal();
     if (amount === null || goal.targetAmount <= 0) return '';
-    const percent = Math.min(
-      100,
-      Math.floor(((goal.confirmedAmount + amount) * 100) / goal.targetAmount),
-    );
+    const after = goal.confirmedAmount + amount;
+    const rawPercent = Math.min(100, Math.floor((after * 100) / goal.targetAmount));
+    const percent = goalProgressPercentLabel(after, goal.targetAmount, rawPercent);
     const available = this.available();
     return available == null
       ? this.i18n.t(`${CONTRIBUTE}.previewGoal`, { percent })

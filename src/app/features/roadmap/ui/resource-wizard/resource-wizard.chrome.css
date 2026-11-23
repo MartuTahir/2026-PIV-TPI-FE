@@ -72,107 +72,6 @@ h3 {
   outline-offset: var(--focus-ring-offset, 2px);
 }
 
-.stepper {
-  display: flex;
-  align-items: center;
-  width: 100%;
-}
-
-.step {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.step:focus-visible {
-  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--accent-primary));
-  outline-offset: var(--focus-ring-offset, 2px);
-}
-
-.step:last-child {
-  flex: 0 0 auto;
-}
-
-/* The line that joins a circle to the next one: blue up to the step on screen, grey after it. */
-.step::after {
-  content: '';
-  flex: 1 1 auto;
-  min-width: 24px;
-  height: 2px;
-  margin: 0 var(--space-3);
-  border-radius: 2px;
-  background: var(--color-line);
-}
-
-.step:last-child::after {
-  display: none;
-}
-
-.step.active::after,
-.step.done::after {
-  background: var(--accent-primary);
-}
-
-.step:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.step:not(:disabled):hover {
-  color: var(--color-ink);
-}
-
-.step.active {
-  color: var(--color-ink);
-  font-weight: 650;
-}
-
-.step.done {
-  color: var(--color-ink-soft);
-}
-
-.num {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--color-line);
-  border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--text-muted);
-  font-size: var(--fs-small);
-  font-weight: 650;
-}
-
-.step.active .num {
-  border-color: var(--accent-primary);
-  background: var(--accent-primary);
-  color: var(--on-accent-primary);
-}
-
-.step.done .num {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-}
-
-.step.err .num {
-  border-color: var(--accent-danger);
-  color: var(--accent-danger);
-}
-
 .footer {
   position: sticky;
   bottom: 0;
@@ -229,14 +128,6 @@ h3 {
 }
 
 @media (width <= 640px) {
-  .step::after {
-    margin: 0 var(--space-2);
-  }
-
-  .step:not(.active) .label {
-    display: none;
-  }
-
   /* The footer stays on one row: the progress (and its dots) is read by screen readers only, Cancelar and
      Anterior shrink to their text, and the primary button keeps its place. */
   .footer {

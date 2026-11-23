@@ -8,19 +8,19 @@
     "include_non_ai": false,
     "month": {
       "month": "2026-10",
-      "cost_usd": "5.8958",
-      "calls": 657,
-      "tokens_in": 321850,
-      "tokens_out": 102450,
+      "cost_usd": "5.9588",
+      "calls": 669,
+      "tokens_in": 330850,
+      "tokens_out": 104790,
       "ceiling_usd": "20.0000",
-      "ceiling_used_pct": "29.48",
-      "projected_close_usd": "18.2770",
+      "ceiling_used_pct": "29.79",
+      "projected_close_usd": "18.4723",
       "is_partial": true
     },
     "balance": {
       "funded_usd": "70.0000",
-      "consumed_usd": "26.6458",
-      "remaining_usd": "43.3542",
+      "consumed_usd": "26.7088",
+      "remaining_usd": "43.2912",
       "undeclared_providers": 1
     },
     "estimated": true
@@ -36,8 +36,8 @@
         "provider_key": "openai-compatible",
         "display_name": "OpenAI compatible",
         "funded_usd": "60.0000",
-        "consumed_usd": "23.4826",
-        "remaining_usd": "36.5174",
+        "consumed_usd": "23.5456",
+        "remaining_usd": "36.4544",
         "live_status": "DECLARED_ONLY",
         "live_credit": null,
         "last_funds_update": {
@@ -46,7 +46,7 @@
         },
         "keys": 2,
         "without_key_usd": "0.0000",
-        "period_spent_usd": "5.2326",
+        "period_spent_usd": "5.2956",
         "period_without_key_usd": "0.0000"
       },
       {
@@ -113,8 +113,8 @@
         "scope": "GLOBAL",
         "course_cohort_id": null,
         "funded_usd": "40.0000",
-        "consumed_usd": "14.3876",
-        "remaining_usd": "25.6124",
+        "consumed_usd": "14.4506",
+        "remaining_usd": "25.5494",
         "since": "2026-09-15T14:30:00Z",
         "last_movement": {
           "kind": "SET",
@@ -122,7 +122,7 @@
           "by": "00000000-0000-4000-8000-000000000001",
           "at": "2026-09-15T14:30:00Z"
         },
-        "period_spent_usd": "2.2376"
+        "period_spent_usd": "2.3006"
       },
       {
         "credential_id": "00000000-0000-4000-8000-000000000103",
@@ -284,6 +284,16 @@
         "error_rate_pct": "0.00"
       },
       {
+        "domain": "assistant",
+        "calls": 9,
+        "tokens_in": 7200,
+        "tokens_out": 1800,
+        "cost_usd": "0.0420",
+        "avg_cost_per_call_usd": "0.0047",
+        "errors": 1,
+        "error_rate_pct": "11.11"
+      },
+      {
         "domain": "platform",
         "calls": 33,
         "tokens_in": 3900,
@@ -300,6 +310,16 @@
         "tokens_out": 410,
         "cost_usd": "0.0246",
         "avg_cost_per_call_usd": "0.0006",
+        "errors": 0,
+        "error_rate_pct": "0.00"
+      },
+      {
+        "domain": "calibration_copilot",
+        "calls": 3,
+        "tokens_in": 1800,
+        "tokens_out": 540,
+        "cost_usd": "0.0210",
+        "avg_cost_per_call_usd": "0.0070",
         "errors": 0,
         "error_rate_pct": "0.00"
       }
@@ -386,10 +406,10 @@
       {
         "period_start": "2026-10-05",
         "period_end": "2026-10-05",
-        "cost_usd": "0.6722",
-        "calls": 72,
-        "tokens_in": 39350,
-        "tokens_out": 11340,
+        "cost_usd": "0.7142",
+        "calls": 81,
+        "tokens_in": 46550,
+        "tokens_out": 13140,
         "is_partial": false
       },
       {
@@ -422,10 +442,10 @@
       {
         "period_start": "2026-10-09",
         "period_end": "2026-10-09",
-        "cost_usd": "0.9464",
-        "calls": 80,
-        "tokens_in": 52900,
-        "tokens_out": 18425,
+        "cost_usd": "0.9674",
+        "calls": 83,
+        "tokens_in": 54700,
+        "tokens_out": 18965,
         "is_partial": false
       },
       {
@@ -462,10 +482,10 @@
       {
         "period_start": "2026-10-05",
         "period_end": "2026-10-11",
-        "cost_usd": "3.8981",
-        "calls": 424,
-        "tokens_in": 213680,
-        "tokens_out": 67270,
+        "cost_usd": "3.9611",
+        "calls": 436,
+        "tokens_in": 222680,
+        "tokens_out": 69610,
         "is_partial": true
       }
     ]
@@ -484,10 +504,10 @@
       {
         "period_start": "2026-10-01",
         "period_end": "2026-10-31",
-        "cost_usd": "5.8958",
-        "calls": 657,
-        "tokens_in": 321850,
-        "tokens_out": 102450,
+        "cost_usd": "5.9588",
+        "calls": 669,
+        "tokens_in": 330850,
+        "tokens_out": 104790,
         "is_partial": true
       }
     ]
@@ -503,7 +523,8 @@
         "allocated_usd": "3.0000",
         "consumed_usd": "2.0400",
         "calls": 139,
-        "tokens": 75400
+        "tokens": 75400,
+        "remaining_usd": "0.9600"
       },
       {
         "user_id": "00000000-0000-4000-8000-000000000006",
@@ -511,7 +532,8 @@
         "allocated_usd": "1.5000",
         "consumed_usd": "1.5000",
         "calls": 104,
-        "tokens": 57020
+        "tokens": 57020,
+        "remaining_usd": "0.0000"
       },
       {
         "user_id": "00000000-0000-4000-8000-000000000004",
@@ -519,7 +541,8 @@
         "allocated_usd": "2.0000",
         "consumed_usd": "1.4200",
         "calls": 96,
-        "tokens": 52310
+        "tokens": 52310,
+        "remaining_usd": "0.5800"
       },
       {
         "user_id": "00000000-0000-4000-8000-000000000005",
@@ -527,7 +550,8 @@
         "allocated_usd": "2.0000",
         "consumed_usd": "0.8800",
         "calls": 61,
-        "tokens": 33140
+        "tokens": 33140,
+        "remaining_usd": "1.1200"
       },
       {
         "user_id": "00000000-0000-4000-8000-000000000007",
@@ -535,7 +559,8 @@
         "allocated_usd": "3.0000",
         "consumed_usd": "0.3100",
         "calls": 22,
-        "tokens": 11870
+        "tokens": 11870,
+        "remaining_usd": "2.6900"
       }
     ],
     "course_pools": [
@@ -570,7 +595,8 @@
         "allocated_usd": "0.0000",
         "consumed_usd": "0.9200",
         "calls": 20,
-        "tokens": 61000
+        "tokens": 61000,
+        "remaining_usd": "0.0000"
       },
       {
         "user_id": "00000000-0000-4000-8000-000000000002",
@@ -578,7 +604,8 @@
         "allocated_usd": "0.0000",
         "consumed_usd": "0.4600",
         "calls": 10,
-        "tokens": 30500
+        "tokens": 30500,
+        "remaining_usd": "0.0000"
       }
     ],
     "course_pools": [
@@ -593,6 +620,32 @@
         "total_usd": "10.0000",
         "allocated_usd": "6.0000",
         "available_usd": "4.0000"
+      }
+    ],
+    "page": {
+      "number": 0,
+      "size": 20,
+      "total_items": 2,
+      "total_pages": 1
+    }
+  },
+  "courses": {
+    "items": [
+      {
+        "course_cohort_id": "11111111-1111-4111-8111-000000000001",
+        "allocated_usd": "5.5000",
+        "consumed_usd": "3.8000",
+        "remaining_usd": "1.7000",
+        "calls": 261,
+        "tokens": 142470
+      },
+      {
+        "course_cohort_id": "11111111-1111-4111-8111-000000000002",
+        "allocated_usd": "6.0000",
+        "consumed_usd": "2.3500",
+        "remaining_usd": "3.6500",
+        "calls": 161,
+        "tokens": 87270
       }
     ],
     "page": {

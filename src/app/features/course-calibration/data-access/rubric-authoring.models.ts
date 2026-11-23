@@ -23,8 +23,8 @@ export const AUTHORING_LIMITS = {
   descriptionMax: 1000,
   descriptionMin: 15,
   minCases: 3,
-  maxCases: 5,
-  defaultCases: 3,
+  maxCases: 12,
+  defaultCases: 6,
   userPromptMax: 4000,
   levelTextMax: 1000,
   minMessages: 2,
@@ -94,6 +94,7 @@ export interface RubricBundleError {
   /** A `RubricBundleErrorCode`; a newer server may send others, read as "not valid". */
   code: string;
   message: string;
+  params?: { criterion?: string; missing?: Partial<Record<'LOW' | 'MEDIUM' | 'HIGH', number>> };
 }
 
 /** `RubricPromptPreview`. */
@@ -194,50 +195,6 @@ export interface RubricBundleConfirmationInput {
   deployment_id?: string;
 }
 
-/** `GoldenCasesBundle`: only the test cases of a published rubric (no dimensions). */
-export interface GoldenCasesBundle {
-  schema_version: 1;
-  golden_cases: RubricBundle['golden_cases'];
-  provenance?: RubricBundle['provenance'];
-}
-
-/** `GoldenCasesExternalTemplate`. */
-export interface GoldenCasesExternalTemplate {
-  schema_version: 1;
-  instructions_text: string;
-  json_template: GoldenCasesBundle;
-}
-
-/** `GoldenCasesExternalValidation`: always answered with 200. */
-export interface GoldenCasesExternalValidation {
-  valid: boolean;
-  errors: RubricBundleError[];
-  bundle?: GoldenCasesBundle;
-}
-
-/** `GoldenCasesProposalInput`: without the statement the server uses the prompt. */
-export interface GoldenCasesProposalInput {
-  user_prompt: string;
-  case_count: number;
-  challenge_context?: { statement: string };
-}
-
-/** `CourseGoldenSetConfirmationInput`: new test cases for a published rubric, by hand or with AI. */
-export interface GoldenSetConfirmationInput {
-  origin: AuthoringOrigin;
-  name: string;
-  golden_cases: RubricBundle['golden_cases'];
-  /** The model the calibration runs with (a course candidate); the server's default without it. */
-  deployment_id?: string;
-}
-
-/** `GoldenSetConfirmation`. */
-export interface GoldenSetConfirmation {
-  golden_set_version_id: string;
-  calibration_run_id: string;
-  state: string;
-}
-
 /** `RubricBundleConfirmation`. */
 export interface RubricBundleConfirmation {
   rubric_version_id: string;
@@ -260,5 +217,21 @@ export const AUTHORING_ERROR_CODES = [
   'LLM_RUBRIC_DUPLICATE_CONTENT',
   'LLM_RUBRIC_VERSION_UNCHANGED',
   'LLM_GOLDEN_SET_NAME_TAKEN',
+  // Per-function policy (ADR-032): the platform AI of the authoring is off or needs the teacher key.
+  'LLM_FUNCTION_OFF',
+  'LLM_FUNCTION_REQUIRES_TEACHER_KEY',
+  'LLM_TEACHER_KEY_UNAVAILABLE',
+  'LLM_FALLBACK_CAP_REACHED',
+  'LLM_FUNCTION_DEPENDENCY_UNAVAILABLE',
 ] as const;
 export type AuthoringErrorCode = (typeof AUTHORING_ERROR_CODES)[number];
+
+/** What to tell the teacher, and what to do, for each policy code of the authoring. */
+export const AUTHORING_POLICY_MESSAGE_KEYS: Readonly<Partial<Record<AuthoringErrorCode, string>>> =
+  {
+    LLM_FUNCTION_OFF: 'courses.aiPolicy.teacher.authoring.off',
+    LLM_FUNCTION_REQUIRES_TEACHER_KEY: 'courses.aiPolicy.teacher.authoring.requiresTeacherKey',
+    LLM_TEACHER_KEY_UNAVAILABLE: 'courses.aiPolicy.teacher.authoring.teacherKeyUnavailable',
+    LLM_FALLBACK_CAP_REACHED: 'courses.aiPolicy.teacher.authoring.fallbackCapReached',
+    LLM_FUNCTION_DEPENDENCY_UNAVAILABLE: 'courses.aiPolicy.teacher.authoring.dependencyUnavailable',
+  };

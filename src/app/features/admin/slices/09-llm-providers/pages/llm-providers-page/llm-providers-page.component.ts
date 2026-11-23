@@ -5,7 +5,7 @@ import { GLOBAL_SCOPE } from '../../data-access/llm-provider.models';
 import { LlmProvidersPanelComponent } from '../llm-providers-panel/llm-providers-panel.component';
 
 /**
- * Backoffice → IA → Proveedores LLM (ADMIN): the platform-wide providers. Each course can load
+ * Backoffice → IA → Proveedores (ADMIN): the platform-wide providers. Each course can load
  * its own keys from its settings with the same panel (ADR-027).
  */
 @Component({
@@ -21,7 +21,7 @@ export class LlmProvidersPageComponent {
 
   readonly scope = GLOBAL_SCOPE;
 
-  /** "Ir a Modelos LLM" when a provider cannot be removed because a function uses it. */
+  /** "Ir a Funciones" when a provider cannot be removed because a function uses it. */
   goToModels(): void {
     void this.router.navigate(['../models'], { relativeTo: this.route });
   }

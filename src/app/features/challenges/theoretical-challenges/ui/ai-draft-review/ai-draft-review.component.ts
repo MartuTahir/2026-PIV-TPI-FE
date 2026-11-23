@@ -9,9 +9,18 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { Observable, Subscription } from 'rxjs';
+import { NgTemplateOutlet } from '@angular/common';
+import { Observable, Subscription, concatMap, from, last, of, switchMap, tap } from 'rxjs';
 
-import { GenericButton, GenericCallout, GenericDrawer } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButton,
+  GenericCallout,
+  GenericCheckbox,
+  GenericDrawer,
+  GenericIcon,
+  GenericIconButton,
+} from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 
@@ -32,6 +41,7 @@ import {
 } from '../../data-access/draft-review.rules';
 import {
   DraftQuestion,
+  DraftQuestionReviewStatus,
   GENERATED_QUESTION_TYPE_LABELS,
 } from '../../data-access/question-generator.models';
 import { httpFailureOf } from '../../data-access/question-generator.rules';
@@ -62,9 +72,14 @@ interface ReviewLine {
   selector: 'app-ai-draft-review',
   imports: [
     DraftQuestionCardComponent,
+    GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericDrawer,
+    GenericIcon,
+    GenericIconButton,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     QuizQuestionRowComponent,
     TPipe,
@@ -72,71 +87,169 @@ interface ReviewLine {
   changeDetection: ChangeDetectionStrategy.OnPush,
   styleUrl: './ai-draft-review.component.css',
   template: `
-    <section class="ai-review" aria-labelledby="ai-review-title">
-      <header class="ai-review-head">
-        <h3 id="ai-review-title" tabindex="-1">{{ 'theoretical.aiReview.title' | t }}</h3>
-        <p class="summary">
-          {{ 'theoretical.aiReview.summary' | t: { pending: pending(), approved: approved() } }}
-        </p>
-        <p class="hint">{{ 'theoretical.aiReview.hint' | t }}</p>
-      </header>
-
-      @if (actionError(); as message) {
-        <generic-callout
-          tone="danger"
-          role="alert"
-          [title]="'theoretical.aiReview.actionFailed' | t"
-        >
-          <p>{{ message }}</p>
-        </generic-callout>
-      }
-
-      <!-- The same rows as the quiz, numbered after its questions; the card opens beside them. -->
-      <ol class="ai-review-list" [class.is-grid]="view() === 'cards'">
-        @for (line of lines(); track line.question.id) {
-          <li app-quiz-question-row [class.is-compact]="view() === 'cards'" [row]="line.row">
-            <!-- Not in the quiz yet, so not draggable: a spacer keeps the columns aligned. -->
-            <span class="drag-handle" aria-hidden="true"></span>
-            <span aiActions class="ai-actions">
-              <generic-button
-                variant="ghost"
+    @if (layout() === 'picker') {
+      <!-- Figma 2.11f: the drafts inside the «Agregar preguntas» panel, ticked to be added. -->
+      <section class="ai-picker" aria-labelledby="ai-picker-title">
+        <header class="ai-picker-head">
+          <h3 id="ai-picker-title">
+            {{ 'myQuiz.wizard.panel.drafts' | t: { count: lines().length } }}
+          </h3>
+          <p class="hint">{{ 'myQuiz.wizard.panel.draftsHint' | t }}</p>
+        </header>
+        @if (actionError(); as message) {
+          <generic-callout
+            tone="danger"
+            role="alert"
+            [title]="'theoretical.aiReview.actionFailed' | t"
+          >
+            <p>{{ message }}</p>
+          </generic-callout>
+        }
+        <ul class="ai-picker-list">
+          @for (line of lines(); track line.question.id) {
+            <li class="ai-picker-row" [class.is-picked]="picked().has(line.question.id)">
+              <generic-checkbox
+                [label]="'myQuiz.composer.selectQuestion' | t: { statement: line.row.statement }"
+                [checked]="picked().has(line.question.id)"
+                [disabled]="!line.approvable || adding()"
+                (checkedChange)="setPicked(line.question.id, $event)"
+              />
+              <span class="ai-picker-text">
+                <span class="ai-picker-statement">{{ line.row.statement }}</span>
+                <span class="hint">{{ line.row.typeLabel }}</span>
+              </span>
+              <generic-badge tone="gold" size="sm">
+                {{ 'myQuiz.wizard.panel.draftBadge' | t }}
+              </generic-badge>
+              <button
+                genericIconButton
+                type="button"
                 size="sm"
                 [attr.aria-haspopup]="'dialog'"
                 [attr.aria-label]="'myQuiz.aiReview.viewAria' | t: { position: line.row.position }"
                 (click)="openId.set(line.question.id)"
               >
-                {{ 'myQuiz.aiReview.view' | t }}
-              </generic-button>
-              @if (line.question.reviewStatus === 'PENDING' && line.approvable) {
+                <generic-icon name="edit" [size]="16" />
+              </button>
+            </li>
+          }
+        </ul>
+        @if (addError(); as message) {
+          <generic-callout
+            tone="danger"
+            role="alert"
+            [title]="'theoretical.aiReview.addFailed' | t"
+          >
+            <p>{{ message }}</p>
+          </generic-callout>
+        }
+        <p class="hint" role="status">
+          @if (adding()) {
+            {{ progressLabel() }}
+          }
+        </p>
+        <ng-container [ngTemplateOutlet]="cardDrawer" />
+      </section>
+    } @else {
+      <section class="ai-review" aria-labelledby="ai-review-title">
+        <header class="ai-review-head">
+          <h3 id="ai-review-title" tabindex="-1">{{ 'theoretical.aiReview.title' | t }}</h3>
+          <p class="summary">
+            {{ 'theoretical.aiReview.summary' | t: { pending: pending(), approved: approved() } }}
+          </p>
+          <p class="hint">{{ 'theoretical.aiReview.hint' | t }}</p>
+        </header>
+
+        @if (actionError(); as message) {
+          <generic-callout
+            tone="danger"
+            role="alert"
+            [title]="'theoretical.aiReview.actionFailed' | t"
+          >
+            <p>{{ message }}</p>
+          </generic-callout>
+        }
+
+        <!-- The same rows as the quiz, numbered after its questions; the card opens beside them. -->
+        <ol class="ai-review-list" [class.is-grid]="view() === 'cards'">
+          @for (line of lines(); track line.question.id) {
+            <li app-quiz-question-row [class.is-compact]="view() === 'cards'" [row]="line.row">
+              <!-- Not in the quiz yet, so not draggable: a spacer keeps the columns aligned. -->
+              <span class="drag-handle" aria-hidden="true"></span>
+              <span aiActions class="ai-actions">
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  [attr.aria-haspopup]="'dialog'"
+                  [attr.aria-label]="
+                    'myQuiz.aiReview.viewAria' | t: { position: line.row.position }
+                  "
+                  (click)="openId.set(line.question.id)"
+                >
+                  {{ 'myQuiz.aiReview.view' | t }}
+                </generic-button>
+                @if (line.question.reviewStatus === 'PENDING' && line.approvable) {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="busyIds().has(line.question.id) || adding()"
+                    [attr.aria-label]="
+                      'myQuiz.aiReview.approveAria' | t: { position: line.row.position }
+                    "
+                    (click)="act(line.question, { kind: 'review', status: 'APPROVED' })"
+                  >
+                    {{ 'myQuiz.aiReview.approve' | t }}
+                  </generic-button>
+                }
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  [destructive]="true"
                   [disabled]="busyIds().has(line.question.id) || adding()"
                   [attr.aria-label]="
-                    'myQuiz.aiReview.approveAria' | t: { position: line.row.position }
+                    'myQuiz.aiReview.discardAria' | t: { position: line.row.position }
                   "
-                  (click)="act(line.question, { kind: 'review', status: 'APPROVED' })"
+                  (click)="act(line.question, { kind: 'review', status: 'DISCARDED' })"
                 >
-                  {{ 'myQuiz.aiReview.approve' | t }}
+                  {{ 'myQuiz.aiReview.discard' | t }}
                 </generic-button>
-              }
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [destructive]="true"
-                [disabled]="busyIds().has(line.question.id) || adding()"
-                [attr.aria-label]="
-                  'myQuiz.aiReview.discardAria' | t: { position: line.row.position }
-                "
-                (click)="act(line.question, { kind: 'review', status: 'DISCARDED' })"
-              >
-                {{ 'myQuiz.aiReview.discard' | t }}
-              </generic-button>
-            </span>
-          </li>
-        }
-      </ol>
+              </span>
+            </li>
+          }
+        </ol>
 
+        <ng-container [ngTemplateOutlet]="cardDrawer" />
+
+        @if (addError(); as message) {
+          <generic-callout
+            tone="danger"
+            role="alert"
+            [title]="'theoretical.aiReview.addFailed' | t"
+          >
+            <p>{{ message }}</p>
+          </generic-callout>
+        }
+
+        <footer class="ai-review-actions">
+          <p class="progress" role="status">
+            @if (adding()) {
+              {{ progressLabel() }}
+            }
+          </p>
+          <generic-button variant="ghost" [disabled]="adding()" (click)="dismissed.emit()">
+            {{ 'theoretical.aiReview.dismiss' | t }}
+          </generic-button>
+          <generic-button
+            variant="primary"
+            [disabled]="approved() === 0 || adding()"
+            (click)="add()"
+          >
+            {{ 'theoretical.aiReview.add' | t: { count: approved() } }}
+          </generic-button>
+        </footer>
+      </section>
+    }
+    <ng-template #cardDrawer>
       <!--
         One generated question at a time, in a side panel as the question editor: the list keeps its
         place and its scroll. Its foot walks through the generated questions, so the review goes on
@@ -185,27 +298,7 @@ interface ReviewLine {
           </generic-button>
         </nav>
       </generic-drawer>
-
-      @if (addError(); as message) {
-        <generic-callout tone="danger" role="alert" [title]="'theoretical.aiReview.addFailed' | t">
-          <p>{{ message }}</p>
-        </generic-callout>
-      }
-
-      <footer class="ai-review-actions">
-        <p class="progress" role="status">
-          @if (adding()) {
-            {{ progressLabel() }}
-          }
-        </p>
-        <generic-button variant="ghost" [disabled]="adding()" (click)="dismissed.emit()">
-          {{ 'theoretical.aiReview.dismiss' | t }}
-        </generic-button>
-        <generic-button variant="primary" [disabled]="approved() === 0 || adding()" (click)="add()">
-          {{ 'theoretical.aiReview.add' | t: { count: approved() } }}
-        </generic-button>
-      </footer>
-    </section>
+    </ng-template>
   `,
 })
 export class AiDraftReviewComponent {
@@ -224,6 +317,15 @@ export class AiDraftReviewComponent {
 
   /** How many questions the quiz already has: the generated ones are numbered after them. */
   readonly startAt = input(0);
+
+  /**
+   * `picker` lists the drafts with a check, inside the «Agregar preguntas» panel of the wizard
+   * (Figma 2.11f): nothing is sent until the panel adds them with {@link addPicked}.
+   */
+  readonly layout = input<'list' | 'picker'>('list');
+
+  /** The drafts ticked in the picker, by id. */
+  readonly picked = model<ReadonlySet<string>>(new Set());
 
   /** The approved questions are in the bank, ready to join the quiz. */
   readonly added = output<AiQuizResult>();
@@ -258,7 +360,6 @@ export class AiDraftReviewComponent {
           typeLabel: this.t(GENERATED_QUESTION_TYPE_LABELS[question.type]),
           pointsInput: '',
           pointsError: '',
-          locked: false,
           pointsHidden: true,
           pendingBankWrite: false,
           aiReview: question.reviewStatus === 'APPROVED' ? 'APPROVED' : 'PENDING',
@@ -268,7 +369,9 @@ export class AiDraftReviewComponent {
 
   protected readonly busyIds = signal<ReadonlySet<string>>(new Set());
   protected readonly actionError = signal<string | null>(null);
-  protected readonly adding = signal(false);
+  private readonly addingState = signal(false);
+  /** Whether the approved questions are being added; the parent only reads it. */
+  readonly adding = this.addingState.asReadonly();
   protected readonly addError = signal<string | null>(null);
   private readonly progress = signal<AiQuizProgress | null>(null);
 
@@ -353,18 +456,84 @@ export class AiDraftReviewComponent {
   /** Adds the approved questions: the rest is left out of the set and never reaches the bank. */
   protected add(): void {
     if (this.adding() || this.approved() === 0) return;
-    this.adding.set(true);
+    this.addingState.set(true);
     this.addError.set(null);
     this.progress.set(null);
     this.subscription = this.aiQuiz
       .addApproved(this.cohortId(), this.draft().requestId, step => this.progress.set(step))
       .subscribe({
         next: result => {
-          this.adding.set(false);
+          this.addingState.set(false);
           this.added.emit(result);
         },
         error: (error: unknown) => {
-          this.adding.set(false);
+          this.addingState.set(false);
+          this.addError.set(aiQuizErrorView(error, this.t).message);
+        },
+      });
+  }
+
+  protected setPicked(id: string, checked: boolean): void {
+    this.picked.update(current => {
+      const next = new Set(current);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /**
+   * The picker's add: each draft still in play is marked approved when ticked and pending when
+   * not, with the same review call as the list, and then the approved ones are added as {@link add}
+   * does. Emits `added` once they are in the bank.
+   */
+  addPicked(): void {
+    // ponytail: one review call per changed question, in series (only those whose status differs;
+    // an unticked one goes back to PENDING so `addApproved` leaves it out). A batch review endpoint
+    // would make this a single round trip.
+    if (this.adding()) return;
+    const { requestId } = this.draft();
+    const cohortId = this.cohortId();
+    const changes = this.lines().flatMap(line => {
+      const status: DraftQuestionReviewStatus =
+        this.picked().has(line.question.id) && line.approvable ? 'APPROVED' : 'PENDING';
+      return line.question.reviewStatus === status ? [] : [{ id: line.question.id, status }];
+    });
+    this.addingState.set(true);
+    this.addError.set(null);
+    this.progress.set(null);
+    const reviews$: Observable<unknown> = changes.length
+      ? from(changes).pipe(
+          concatMap(change =>
+            this.generator
+              .reviewQuestion(cohortId, requestId, change.id, change.status, {
+                context: skipErrorToast(),
+              })
+              .pipe(
+                tap(updated =>
+                  this.draft.update(current => ({
+                    ...current,
+                    draft: withQuestion(current.draft, updated),
+                  })),
+                ),
+              ),
+          ),
+          last(),
+        )
+      : of(null);
+    this.subscription = reviews$
+      .pipe(
+        switchMap(() =>
+          this.aiQuiz.addApproved(cohortId, requestId, step => this.progress.set(step)),
+        ),
+      )
+      .subscribe({
+        next: result => {
+          this.addingState.set(false);
+          this.added.emit(result);
+        },
+        error: (error: unknown) => {
+          this.addingState.set(false);
           this.addError.set(aiQuizErrorView(error, this.t).message);
         },
       });

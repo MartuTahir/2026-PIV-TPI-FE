@@ -10,7 +10,17 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Observable, forkJoin, map, of, switchMap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  toArray,
+} from 'rxjs';
 
 import { I18nPort } from '../../../core/i18n';
 import { HttpGenericService } from '../../../core/http';
@@ -21,6 +31,7 @@ import { TokenStoreService } from '../../../core/services/token-store.service';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import type {
   CohortStatus,
+  CourseCohortItem,
   CourseCohortPageResponse,
   MyCohortSummary,
 } from '../../courses/data-access/course-cohort.models';
@@ -38,6 +49,13 @@ export const COURSE_CATALOG_PAGE_SIZE = 100;
 export const courseCatalogPageEndpoint = (page: number): string =>
   `/course/course-cohorts/me?page=${page}&size=${COURSE_CATALOG_PAGE_SIZE}`;
 
+/** One cohort of T02 by id: unlike the ADMIN list, it carries the `settings` with the cohort name. */
+export const courseCatalogCohortEndpoint = (id: string): string =>
+  `/course/course-cohorts/${encodeURIComponent(id)}`;
+
+/** Cohorts read by id at once, so a large catalog does not flood T02. */
+export const COURSE_CATALOG_DETAIL_CONCURRENCY = 6;
+
 /** Where the catalog is: nothing asked yet, on its way, answered, or the answer failed. */
 export type CourseCatalogState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -46,6 +64,8 @@ export interface CourseCatalogEntry {
   id: string;
   /** Display name of the cohort; empty when T02 has none to give. */
   name: string;
+  /** Course base name (subject); empty when T02 sends none. */
+  subject?: string;
   status: CohortStatus;
   startDate: string;
   endDate: string;
@@ -56,8 +76,10 @@ export interface CourseCatalogEntry {
  * the signed-in user (every non-deleted cohort for an ADMIN), page by page, and keeps them for the
  * whole session so every screen names and offers the same courses without asking again.
  *
- * It answers two things the by-id lookup cannot for an ADMIN (T02 refuses `GET /course-cohorts/{id}`
- * to that role): the list of courses to choose from, and the name of each one.
+ * It answers the list of courses to choose from and the name of each one. T02 lists the cohorts to an
+ * ADMIN without their `settings`, where each cohort keeps its own name ("Bases de Datos VI - Cohorte
+ * 2027"), so those cohorts are read one by one to name them as the teacher sees them; one that
+ * cannot be read keeps the name of its course.
  *
  * The read is optional: it carries `SKIP_ERROR_TOAST`, and a failure leaves the catalog empty, so a
  * screen falls back to the courses it already knows instead of breaking. Nothing is asked until a
@@ -80,6 +102,8 @@ export class AdminCourseCatalogService {
   private readonly explainers = signal(0);
   private readonly loadState = signal<CourseCatalogState>('idle');
   private readonly loaded = signal<readonly MyCohortSummary[]>([]);
+  /** The scope the courses on hand were read for; null while there are none. */
+  private loadedScope: string | null = null;
 
   /** Whoever the catalog belongs to; null for a role T02 does not list cohorts to, and signed out. */
   private readonly owner = computed(() =>
@@ -101,6 +125,7 @@ export class AdminCourseCatalogService {
           courseBaseName: cohort.courseBaseName ?? '',
           settings: cohort.settings,
         }).trim(),
+        subject: (cohort.courseBaseName ?? '').trim(),
         status: cohort.status,
         startDate: cohort.startDate,
         endDate: cohort.endDate,
@@ -126,16 +151,24 @@ export class AdminCourseCatalogService {
         untracked(() => this.reset());
         return;
       }
-      untracked(() => {
-        this.loaded.set([]);
-        this.loadState.set('loading');
-      });
+      // A read again of the same scope keeps the courses on screen until the new list arrives.
+      const refreshing = scope === this.loadedScope && untracked(this.loadState) === 'ready';
+      if (!refreshing) {
+        untracked(() => {
+          this.loaded.set([]);
+          this.loadState.set('loading');
+        });
+      }
       const subscription = this.fetchAll().subscribe({
         next: cohorts => {
           this.loaded.set(cohorts);
           this.loadState.set('ready');
+          this.loadedScope = scope;
         },
         error: () => {
+          // The courses already read are still good: a failed read again leaves them, quietly.
+          if (refreshing) return;
+          this.loadedScope = null;
           this.loaded.set([]);
           this.loadState.set('error');
           // Every course picker would read as 'no courses yet': say it failed, and what to do.
@@ -154,7 +187,10 @@ export class AdminCourseCatalogService {
     this.requested.set(true);
   }
 
-  /** Reads the courses again, e.g. from the retry of a screen whose read failed. */
+  /**
+   * Reads the courses again, e.g. from the retry of a screen whose read failed. With the courses
+   * already read, they stay on screen while the new list comes, and a failure leaves them.
+   */
   reload(): void {
     if (this.requested()) {
       this.attempt.update(attempt => attempt + 1);
@@ -175,10 +211,16 @@ export class AdminCourseCatalogService {
   private reset(): void {
     this.loaded.set([]);
     this.loadState.set('idle');
+    this.loadedScope = null;
+  }
+
+  /** Every course of the list, each with the settings that name it. */
+  private fetchAll(): Observable<MyCohortSummary[]> {
+    return this.fetchPages().pipe(switchMap(cohorts => this.withOwnNames(cohorts)));
   }
 
   /** Every page of the list: the first tells how many more there are. */
-  private fetchAll(): Observable<MyCohortSummary[]> {
+  private fetchPages(): Observable<MyCohortSummary[]> {
     return this.fetchPage(0).pipe(
       switchMap(first => {
         const rest = Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, index) =>
@@ -188,6 +230,41 @@ export class AdminCourseCatalogService {
       }),
       map(pages => pages.flatMap(page => page.content ?? [])),
     );
+  }
+
+  /** Fills the settings the list left out, from each cohort read by id. */
+  private withOwnNames(cohorts: MyCohortSummary[]): Observable<MyCohortSummary[]> {
+    const unnamed = cohorts.filter(cohort => !cohort.settings);
+    if (unnamed.length === 0) {
+      return of(cohorts);
+    }
+    return from(unnamed).pipe(
+      mergeMap(
+        cohort =>
+          this.fetchSettings(cohort.id).pipe(map(settings => [cohort.id, settings] as const)),
+        COURSE_CATALOG_DETAIL_CONCURRENCY,
+      ),
+      toArray(),
+      map(found => {
+        const settingsById = new Map(found);
+        return cohorts.map(cohort => {
+          const settings = settingsById.get(cohort.id);
+          return settings ? { ...cohort, settings } : cohort;
+        });
+      }),
+    );
+  }
+
+  /** Settings of one cohort, or null when T02 does not give them: the course name stays. */
+  private fetchSettings(id: string): Observable<Record<string, unknown> | null> {
+    return this.httpService
+      .get<CourseCohortItem>(courseCatalogCohortEndpoint(id), {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
+      .pipe(
+        map(cohort => cohort?.settings ?? null),
+        catchError(() => of(null)),
+      );
   }
 
   private fetchPage(page: number): Observable<CourseCohortPageResponse> {

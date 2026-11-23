@@ -39,6 +39,7 @@ import {
   ChallengeTimeLimitAction,
   DEFAULT_TUTOR_MODE,
   INHERIT_TUTOR,
+  CHALLENGE_CORRECTION_RELEASE_OPTIONS,
   hidesResultsUntilClose,
   isAiTutorMode,
 } from '../../types/challenge-settings';
@@ -117,8 +118,15 @@ export class ChallengeRulesCardComponent {
   readonly timeHoursMax = computed(() => Math.floor((this.timeLimitMax() ?? 0) / 60));
   /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
   readonly aiSwitches = input(false);
+  /**
+   * Which fields the card draws: all of them in its own card, or only the AI field, bare, for a
+   * page that lays out the other rules itself. The validation and the settings effects run either way.
+   */
+  readonly fieldsShown = input<'all' | 'ai'>('all');
   /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
   readonly itemsField = input(true);
+  /** False when no life is at stake (no lives, or an exam): there is no attempt without losing one. */
+  readonly retriesShown = input(true);
   /**
    * Adds «inherit from the challenge» to the tutor type, for a page that edits a node: the node
    * either takes the tutor type of its challenge or sets its own.
@@ -202,6 +210,10 @@ export class ChallengeRulesCardComponent {
       onTimeLimit: this.optionsFor(
         ['SUBMIT', 'CLOSE', 'MARK_LATE'],
         'challengeCreate.rules.timeLimitAction',
+      ),
+      correctionRelease: this.optionsFor(
+        CHALLENGE_CORRECTION_RELEASE_OPTIONS,
+        'challengeCreate.rules.correctionRelease',
       ),
     };
   });
@@ -301,6 +313,11 @@ export class ChallengeRulesCardComponent {
   updateRounding(value: string): void {
     if (!isOneOf(value, SCORE_ROUNDING_MODES)) return;
     this.updateSettings({ scoreRounding: value });
+  }
+
+  updateCorrectionRelease(value: string): void {
+    if (!isOneOf(value, CHALLENGE_CORRECTION_RELEASE_OPTIONS)) return;
+    this.updateSettings({ correctionRelease: value });
   }
 
   updateThreshold(value: string): void {

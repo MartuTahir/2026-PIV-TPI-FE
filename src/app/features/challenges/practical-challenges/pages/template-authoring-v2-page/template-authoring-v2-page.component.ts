@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
@@ -63,7 +63,10 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import { RevisionPublicationComponent } from '../../retest/ui/revision-publication/revision-publication.component';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { supportsStatementPreview } from '../../data-access/statement-preview';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
@@ -90,12 +93,20 @@ import {
 import {
   isPracticalContentSaved,
   markPracticalContentSaved,
+  markPracticalRevisionFrozen,
 } from '../../data-access/practical-content-saved.store';
 import {
   BaselineReconciliation,
   reconcileBaseline,
 } from '../../data-access/authoring-baseline-reconcile';
 import { buildAuthoringTree } from '../../data-access/authoring-worktree';
+import {
+  isMoveGuarded,
+  matchRiskyPath,
+  riskyComponents,
+  riskyLineMatches,
+  RiskyPathMatch,
+} from '../../data-access/risky-paths';
 import {
   AuthoringWorktreeComponent,
   AuthoringWorktreeStatus,
@@ -121,7 +132,11 @@ import {
   ScaffoldOutcome,
   toScaffoldOutcome,
 } from '../../data-access/component-add.wire';
-import { ComponentAddDiagnostic, ComponentAddIntent } from '../../data-access/component-add.models';
+import {
+  ComponentAddDiagnostic,
+  ComponentAddIntent,
+  toPendingComponent,
+} from '../../data-access/component-add.models';
 import {
   declaredStackComponent,
   hasSpringBootSample,
@@ -178,10 +193,12 @@ import {
   BUG_FIX_BASELINE_POLL_MS,
   BUG_FIX_BASELINE_TIMEOUT_MS,
   BugFixBaselineNotice,
+  BugFixRequestProblemParams,
   bugFixBaselineNotice,
   bugFixPreviewNotice,
   bugFixPreviewProblem,
   bugFixPreviewRequestProblem,
+  bugFixRequestProblemParams,
   bugFixSnapshotKey,
   bugFixPreviewStatus,
   bugFixRunStatus,
@@ -192,8 +209,10 @@ import {
 import {
   bugFixFrontendScope,
   evaluationExcludesBackend,
+  gradedFrontend,
 } from '../../data-access/bug-fix-frontend-scope';
 import { fitSampleToComposition } from '../../data-access/bug-fix-graded-frontend-sample';
+import { mergeSampleGitignores } from '../../data-access/sample-gitignore-merge';
 import { bugFixTestMarks } from '../../data-access/bug-fix-test-marks';
 import {
   REFACTORING_BASELINE_DELAY_MS,
@@ -221,7 +240,7 @@ import {
   returnsToNode,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
-import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { LineMark, MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RefactoringBaselinePanelComponent } from '../../ui/refactoring-baseline-panel/refactoring-baseline-panel.component';
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
@@ -241,7 +260,6 @@ import {
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { EDITED_CHALLENGE_PARAM } from '../../../../courses/ui/edited-challenge-notice/edited-challenge-notice.component';
-import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
 import { ExecutionTargetStore } from '../../auto-grading/data-access/execution-target/execution-target.store';
 import {
   buildTestsScope,
@@ -249,6 +267,7 @@ import {
 } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
+import { rebalanceProposedWeights } from '../../auto-grading/data-access/grading-yaml.util';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
@@ -370,6 +389,27 @@ const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
   [COMPONENT_STARTER_ONLY]: 'componentStarterOnly',
 };
 
+/**
+ * Shares the test weights of the `grading.yml` a proposal brings, so the new suites do not leave them
+ * away from 100.
+ * @param files files of the proposal
+ * @param currentGrading `grading.yml` of the draft before the proposal, or null when it has none
+ * @returns the files with the balanced `grading.yml`, and whether any weight changed
+ */
+function shareProposedWeights(
+  files: readonly { path: string; content: string }[],
+  currentGrading: string | null,
+): { files: { path: string; content: string }[]; weightsShared: boolean } {
+  let weightsShared = false;
+  const shared = files.map(file => {
+    if (file.path !== GRADING_YAML_PATH) return file;
+    const content = rebalanceProposedWeights(currentGrading, file.content);
+    weightsShared = content !== file.content;
+    return { ...file, content };
+  });
+  return { files: shared, weightsShared };
+}
+
 /** Keys that undo an addition, as the undo button names them on this platform. */
 function undoShortcut(): string {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
@@ -379,6 +419,21 @@ function undoShortcut(): string {
 
 /** What an undo puts back: the snapshot without what only the merge knows. */
 type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignature'>;
+
+/**
+ * A status text that is a function of the language: `set` takes `''` (clear) or how to build the
+ * sentence, never an already translated string, so a language switch always rewrites it.
+ */
+function liveMessage(): (() => string) & { set(value: '' | (() => string)): void } {
+  const source = signal<'' | (() => string)>('');
+  const text = computed(() => {
+    const value = source();
+    return typeof value === 'string' ? value : value();
+  });
+  return Object.assign(() => text(), {
+    set: (value: '' | (() => string)) => source.set(value),
+  });
+}
 
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
@@ -390,10 +445,10 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
     '(document:keydown)': 'onDocumentKeydown($event)',
   },
   imports: [
-    RetestNoticeComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    RevisionPublicationComponent,
     RouterLink,
     GenericBadge,
     GenericDisclosure,
@@ -506,6 +561,23 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                       ) | t
                     }}
                   </button>
+                  <!-- Each action carries its own explanation, right after it. -->
+                  <generic-tooltip
+                    [text]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                    position="bottom"
+                    data-testid="preview-help"
+                  >
+                    <button
+                      genericButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [iconOnly]="true"
+                      [attr.aria-label]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                    >
+                      <generic-status-icon tone="info" [size]="16" />
+                    </button>
+                  </generic-tooltip>
                   @if (bugFixPreviewStatus(); as previewStatus) {
                     <generic-badge
                       [tone]="previewStatus.tone"
@@ -529,23 +601,25 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     >
                       {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
                     </generic-button>
-                  }
-                  <generic-tooltip
-                    [text]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
-                    position="bottom"
-                    data-testid="preview-help"
-                  >
-                    <button
-                      genericButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      [iconOnly]="true"
-                      [attr.aria-label]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                    <generic-tooltip
+                      [text]="'practicalAuthoringV2.bugFixBaseline.retryStoredHint' | t"
+                      position="bottom"
+                      data-testid="retry-stored-help"
                     >
-                      <generic-status-icon tone="info" [size]="16" />
-                    </button>
-                  </generic-tooltip>
+                      <button
+                        genericButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        [iconOnly]="true"
+                        [attr.aria-label]="
+                          'practicalAuthoringV2.bugFixBaseline.retryStoredHint' | t
+                        "
+                      >
+                        <generic-status-icon tone="info" [size]="16" />
+                      </button>
+                    </generic-tooltip>
+                  }
                   <span id="bug-fix-preview-hint" class="preview-hint">
                     {{ 'practicalAuthoringV2.bugFixBaseline.previewHint' | t }}
                   </span>
@@ -586,6 +660,23 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                       ) | t
                     }}
                   </button>
+                  <!-- Each action carries its own explanation, right after it. -->
+                  <generic-tooltip
+                    [text]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                    position="bottom"
+                    data-testid="refactoring-preview-help"
+                  >
+                    <button
+                      genericButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [iconOnly]="true"
+                      [attr.aria-label]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                    >
+                      <generic-status-icon tone="info" [size]="16" />
+                    </button>
+                  </generic-tooltip>
                   @if (refactoringPreviewStatus(); as previewStatus) {
                     <generic-badge
                       [tone]="previewStatus.tone"
@@ -636,23 +727,25 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     >
                       {{ 'practicalAuthoringV2.refactoringBaseline.retryStored' | t }}
                     </generic-button>
-                  }
-                  <generic-tooltip
-                    [text]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
-                    position="bottom"
-                    data-testid="refactoring-preview-help"
-                  >
-                    <button
-                      genericButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      [iconOnly]="true"
-                      [attr.aria-label]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                    <generic-tooltip
+                      [text]="'practicalAuthoringV2.refactoringBaseline.retryStoredHint' | t"
+                      position="bottom"
+                      data-testid="refactoring-retry-run-help"
                     >
-                      <generic-status-icon tone="info" [size]="16" />
-                    </button>
-                  </generic-tooltip>
+                      <button
+                        genericButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        [iconOnly]="true"
+                        [attr.aria-label]="
+                          'practicalAuthoringV2.refactoringBaseline.retryStoredHint' | t
+                        "
+                      >
+                        <generic-status-icon tone="info" [size]="16" />
+                      </button>
+                    </generic-tooltip>
+                  }
                 </div>
               }
               <div class="save-block">
@@ -727,76 +820,19 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     [text]="headerHint() ?? ''"
                     [disabled]="!headerHint()"
                   >
-                    @if (canSave()) {
-                      <generic-popover
-                        [triggerLabel]="'practicalAuthoringV2.save' | t"
-                        [panelLabel]="'practicalAuthoringV2.commitMessageLabel' | t"
-                        placement="bottom"
-                        alignment="end"
-                        [width]="360"
-                        [(open)]="savePromptOpen"
-                        (openChange)="onSavePromptOpenChange($event)"
-                        (opened)="focusCommitMessage()"
-                        [disabled]="saveNativeDisabled()"
-                      >
-                        <span
-                          popoverTrigger
-                          class="save-trigger save-button"
-                          aria-hidden="true"
-                          data-testid="save-challenge"
-                        >
-                          {{ saveLabelKey() | t }}
-                        </span>
-                        <form class="save-prompt" novalidate (submit)="confirmSave($event)">
-                          <div #commitMessageField>
-                            <generic-textarea
-                              [label]="'practicalAuthoringV2.commitMessageLabel' | t"
-                              [required]="true"
-                              [error]="commitMessageError() ?? ''"
-                              [value]="commitMessage()"
-                              (valueChange)="onCommitMessageChange($event)"
-                              [rows]="3"
-                            />
-                          </div>
-                          <div class="save-prompt-actions">
-                            <generic-button
-                              variant="ghost"
-                              size="md"
-                              type="button"
-                              (click)="cancelSavePrompt()"
-                            >
-                              {{ 'common.actions.cancel' | t }}
-                            </generic-button>
-                            <generic-button
-                              variant="primary"
-                              size="md"
-                              type="submit"
-                              [disabled]="saving()"
-                            >
-                              {{
-                                (saving()
-                                  ? 'practicalAuthoringV2.saving'
-                                  : 'practicalAuthoringV2.send'
-                                ) | t
-                              }}
-                            </generic-button>
-                          </div>
-                        </form>
-                      </generic-popover>
-                    } @else {
-                      <button
-                        genericButton
-                        type="button"
-                        variant="primary"
-                        size="md"
-                        class="save-button"
-                        [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
-                        [disabled]="saveNativeDisabled()"
-                        (click)="saveHeader()"
-                      >
-                        {{ saveLabelKey() | t }}
-                      </button>
-                    }
+                    <button
+                      genericButton
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      class="save-button"
+                      data-testid="save-challenge"
+                      [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                      [disabled]="saveNativeDisabled()"
+                      (click)="saveHeader()"
+                    >
+                      {{ saveLabelKey() | t }}
+                    </button>
                   </generic-tooltip>
                 </div>
               </div>
@@ -813,11 +849,6 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (tabChange)="selectTab($event.id)"
           />
         </header>
-        <tpi-retest-notice
-          [challengeId]="challengeId()"
-          [revision]="retestRevision()"
-          [dirty]="headerDirty()"
-        />
         @if (inheritsEvaluation()) {
           <generic-callout tone="info" [title]="'challengeVariants.inherited.title' | t">
             <p>{{ 'challengeVariants.inherited.body' | t }}</p>
@@ -864,7 +895,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             [title]="'practicalAuthoringV2.bugFixBaseline.previewFailedTitle' | t"
             data-testid="bug-fix-preview-error"
           >
-            <p>{{ feedback.key | t }}</p>
+            <p>{{ feedback.key | t: feedback.params }}</p>
           </generic-callout>
         }
         @if (previewTabEnabled()) {
@@ -1074,11 +1105,6 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     </button>
                   </div>
                 </div>
-                @if (sampleUnavailableReasonKey(); as reasonKey) {
-                  <p class="group-note" data-testid="sample-unavailable-reason">
-                    {{ reasonKey | t }}
-                  </p>
-                }
                 @if (draftFiles().length === 0) {
                   <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
                 }
@@ -1111,11 +1137,24 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                               : 'practicalAuthoringV2.fileName'
                           ) | t
                         "
+                        [hint]="creationHint()"
                         [required]="true"
                         [value]="newName()"
                         [error]="creationError()"
                         (valueChange)="newName.set($event); creationError.set('')"
                       />
+                      @if (canUseRootDirectory()) {
+                        <div class="creation-directory-actions">
+                          <generic-button
+                            variant="quiet"
+                            size="sm"
+                            data-testid="creation-use-root"
+                            (click)="useRootCreationDirectory()"
+                          >
+                            {{ 'practicalAuthoringV2.creationUseRoot' | t }}
+                          </generic-button>
+                        </div>
+                      }
                       <div class="creation-actions">
                         <generic-button type="submit" variant="secondary" size="sm" [block]="true">
                           {{
@@ -1139,6 +1178,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     [selectedPath]="selectedPath()"
                     [theme]="treeTheme()"
                     [statuses]="worktreeStatuses()"
+                    [risks]="pathRisks()"
                     (selected)="onTreeSelection($event)"
                     (contextRequested)="openTreeContextMenu($event)"
                   />
@@ -1242,12 +1282,23 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     />
                   </div>
                 } @else {
+                  @if (selectedRisk(); as risk) {
+                    <generic-callout
+                      class="risk-banner"
+                      data-testid="risk-banner"
+                      density="compact"
+                      tone="danger"
+                      [title]="'practicalAuthoringV2.risk.banner.critical' | t"
+                    >
+                      {{ risk.messageKey | t }}
+                    </generic-callout>
+                  }
                   <app-monaco-editor
                     class="code-editor"
                     [value]="selectedFile()?.content ?? ''"
                     [language]="languageForPath(selectedPath() ?? '')"
                     [readOnly]="!selectedFile() || saving()"
-                    [lineMarks]="bugFixTestMarks()"
+                    [lineMarks]="editorLineMarks()"
                     [tabFocusHint]="'practicalAuthoringV2.tabFocusHint' | t"
                     (valueChange)="editContent($event)"
                   />
@@ -1276,6 +1327,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                 <app-practical-authoring-panel
                   [showActivator]="false"
                   [(open)]="copilotOpen"
+                  [initialInstruction]="copilotInitialInstruction()"
                   [enabled]="copilotEnabled()"
                   [disabledReason]="copilotGateReason() ?? ''"
                   [phase]="copilotPhase()"
@@ -1475,6 +1527,8 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
               [aiEnabled]="rubricAiEnabled()"
               [language]="language().code"
               [challengeType]="challengeType()"
+              [courseId]="calibrationCourseId()"
+              [courseEditable]="calibrationCanWrite()"
               [evaluatorIntention]="evaluatorIntention()"
               [referenceRun]="mandatoryReferenceRun()"
               [minComplexityImprovementPct]="mandatoryMinComplexityPct()"
@@ -1526,6 +1580,11 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (confirmed)="confirmDiscard()"
             (cancelled)="cancelDiscard()"
           >
+            @if (target !== 'budget' && budgetDirty()) {
+              <p data-testid="discard-also-budget">
+                {{ 'practicalAuthoringV2.discardConfirm.alsoBudget' | t }}
+              </p>
+            }
             <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
           </generic-confirm-modal>
         }
@@ -1544,12 +1603,38 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (cancelled)="useRepositoryConfirmOpen.set(false)"
           />
         }
+        @if (riskOpenPending(); as pending) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="pending.title"
+            [message]="'practicalAuthoringV2.risk.confirm.message' | t: { rule: pending.rule }"
+            [confirmLabel]="'practicalAuthoringV2.risk.confirm.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmRiskyFileOpen()"
+            (cancelled)="riskOpenPending.set(null)"
+          />
+        }
+        @if (riskMovePending(); as pending) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.risk.move.title' | t"
+            [message]="'practicalAuthoringV2.risk.move.message' | t: { rule: pending }"
+            [confirmLabel]="'practicalAuthoringV2.risk.move.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmRiskyMove()"
+            (cancelled)="riskMovePending.set(null)"
+          />
+        }
         <!-- Destroyed on close: every open starts from the defaults, never from the last add. -->
         @if (componentAddOpen()) {
           <app-component-add-dialog
             [open]="true"
             [technologies]="componentAdd.technologies()"
             [existingComponents]="componentAdd.existing()"
+            [maxComponents]="componentAdd.maxComponents()"
+            [maxHttpServices]="componentAdd.maxHttpServices()"
             [diagnostics]="componentAddDiagnostics()"
             [unavailableReason]="componentAddUnavailable()"
             [busy]="componentAddBusy()"
@@ -1612,7 +1697,50 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (cancelled)="cancelLeave()"
           >
             <p>{{ 'practicalAuthoringV2.unsavedLeave.warning.' + leaveScope() | t }}</p>
+            @if (leaveScope() !== 'budget' && budgetDirty()) {
+              <p data-testid="leave-also-budget">
+                {{ 'practicalAuthoringV2.unsavedLeave.alsoBudget' | t }}
+              </p>
+            }
           </generic-confirm-modal>
+        }
+        @if (savePromptOpen()) {
+          <!-- Centered dialog: the commit message is asked in the middle of the screen. -->
+          <generic-modal
+            size="sm"
+            [open]="true"
+            [title]="'practicalAuthoringV2.commitMessageLabel' | t"
+            [closeLabel]="'common.actions.cancel' | t"
+            [dismissable]="!saving()"
+            (closed)="cancelSavePrompt()"
+          >
+            <form class="save-prompt" novalidate (submit)="confirmSave($event)">
+              <div #commitMessageField>
+                <generic-textarea
+                  [label]="'practicalAuthoringV2.commitMessageLabel' | t"
+                  [required]="true"
+                  [error]="commitMessageError() ?? ''"
+                  [value]="commitMessage()"
+                  (valueChange)="onCommitMessageChange($event)"
+                  [rows]="3"
+                />
+              </div>
+              <div class="save-prompt-actions">
+                <generic-button
+                  variant="ghost"
+                  size="md"
+                  type="button"
+                  (click)="cancelSavePrompt()"
+                >
+                  {{ 'common.actions.cancel' | t }}
+                </generic-button>
+                <!-- ui-review: UI-035; the only primary of the save modal, its own region. -->
+                <generic-button variant="primary" size="md" type="submit" [disabled]="saving()">
+                  {{ (saving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.send') | t }}
+                </generic-button>
+              </div>
+            </form>
+          </generic-modal>
         }
         @if (postCommitOpen()) {
           <!-- A landed commit asks where to go next; staying is the safe default (initial focus
@@ -1650,6 +1778,13 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
               </button>
             </div>
           </generic-modal>
+        }
+        @if (publishingRevision()) {
+          <tpi-revision-publication
+            [challengeId]="challengeId()"
+            (frozen)="markRevisionFrozen()"
+            (finished)="finishRevisionExit()"
+          />
         }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
         <app-git-local-clone
@@ -1736,6 +1871,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly challengeId = input.required<string>();
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly challengesCatalog = inject(ChallengesService);
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly injector = inject(Injector);
@@ -1788,12 +1924,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     nodeHandBackState(this.authoringContext(), this.challengeId(), this.savedContent()),
   );
 
-  /** Back destination: the safe course return URL, or the basic-data step of the challenge. */
+  /**
+   * Back destination: the safe return URL (the roadmap wizard or the course page that opened the
+   * editor), else the section of the course the challenge belongs to, else the course list.
+   */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
-    const returnUrl = this.authoringContext().returnUrl;
-    if (returnUrl) return this.router.parseUrl(returnUrl);
-    const id = this.challengeId();
-    return id ? ['/challenges', id, 'edit'] : ['/courses'];
+    const context = this.authoringContext();
+    if (context.returnUrl) return this.router.parseUrl(context.returnUrl);
+    const cohortId = this.calibrationCourseId();
+    if (!cohortId) return ['/courses'];
+    const tree = this.router.createUrlTree(['/courses', cohortId, 'general']);
+    if (context.sectionId) tree.fragment = `section-${context.sectionId}`;
+    return tree;
   });
 
   /**
@@ -1804,7 +1946,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /**
    * What the exit button says and promises, from where it leaves to: the course that opened the
-   * editor (the safe return URL) or, opened on its own, the basic data of the challenge. The button closes
+   * editor (the safe return URL) or, opened on its own, the course of the challenge. The button closes
    * the editor, and with unsaved changes the confirmation is asked first.
    */
   readonly exitLabel = computed(() => {
@@ -1815,9 +1957,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         ? 'practicalAuthoringV2.exitContent'
         : returnsToNode(context)
           ? 'practicalAuthoringV2.exitNode'
-          : context.returnUrl
-            ? 'practicalAuthoringV2.exitCourse'
-            : 'practicalAuthoringV2.exitChallenges',
+          : 'practicalAuthoringV2.exitCourse',
     );
   });
   /**
@@ -1850,9 +1990,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         ? 'practicalAuthoringV2.exitContentHint'
         : returnsToNode(context)
           ? 'practicalAuthoringV2.exitNodeHint'
-          : context.returnUrl
-            ? 'practicalAuthoringV2.exitCourseHint'
-            : 'practicalAuthoringV2.exitChallengesHint',
+          : 'practicalAuthoringV2.exitCourseHint',
     );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
@@ -1889,7 +2027,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** Set when a header commit opened from Contenido, so only that save asks afterwards. */
   private askExitAfterCommit = false;
   /** What the header exit is about to discard while its confirmation is open. */
-  readonly discardTarget = signal<'files' | 'rubric' | 'both' | null>(null);
+  readonly discardTarget = signal<'files' | 'rubric' | 'both' | 'budget' | null>(null);
   /** Drawer that generates the one-use local clone command. */
   readonly cloneDrawerOpen = signal(false);
   readonly cloneGroupPageSize = 6;
@@ -1943,6 +2081,25 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the leave guard lets that navigation through.
    */
   private leaveConfirmed = false;
+
+  /** The editor landed at least one commit in this session: the only case where leaving can publish a revision. */
+  private readonly committedInSession = signal(false);
+  /** Whether the challenge is a published practical one, read once when the first commit lands. */
+  private readonly publishedPractical = signal(false);
+  private publishedRead = false;
+  /** The new revision is being published before the editor is left. */
+  protected readonly publishingRevision = signal(false);
+  /** Where the editor goes once the revision dialog ends, when the exit came from a navigation. */
+  private exitUrlAfterRevision: string | null = null;
+
+  /**
+   * Whether leaving now must publish the new revision: a commit landed in this session on a published practical
+   * challenge. Whoever opened the editor from «Contenido» and leaves through its own hand-back button is excused
+   * (see `startRevisionExit`): the wizard freezes it with its final save.
+   */
+  private readonly freezesOnExit = computed(
+    () => this.committedInSession() && this.publishedPractical(),
+  );
   /** The rubric tab was opened once: its course is read once and kept for the next visits. */
   protected readonly rubricVisited = signal(false);
   /** The live statement preview tab exists only for the challenge types that support it. */
@@ -2093,6 +2250,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
   readonly copilotOpen = signal(false);
+  /** Instruction the flow already knows, e.g. the recovery unit contents; it only prefills the panel. */
+  readonly copilotInitialInstruction = computed(
+    () => this.authoringContext().copilotInstruction ?? '',
+  );
+  private copilotAutoOpened = false;
+  private readonly openCopilotFromContext = effect(() => {
+    if (this.copilotAutoOpened || !this.copilotInitialInstruction() || !this.copilotOffered())
+      return;
+    this.copilotAutoOpened = true;
+    untracked(() => this.copilotOpen.set(true));
+  });
   readonly copilotPhase = signal<AuthoringCopilotPhase>('idle');
   readonly copilotProposal = signal<PracticalAuthoringProposal | null>(null);
   readonly copilotStatus = signal('');
@@ -2483,6 +2651,53 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly newName = signal('');
   readonly templateKind = signal<AuthoringTemplate>('java');
   readonly creationError = signal('');
+  private readonly cleanedCreationName = computed(() => {
+    const trimmed = this.newName().trim();
+    return this.creationMode() === 'folder' ? trimmed.replace(/\/+$/, '') : trimmed;
+  });
+  private readonly usesFixedTemplateDirectory = computed(() => {
+    if (this.creationMode() !== 'template') return false;
+    const kind = this.templateKind();
+    return kind === 'public-test' || kind === 'private-test' || kind === 'refactoringPolicy';
+  });
+  /** Destination directory resolved for the pending creation (root when a file/folder name contains `/`). */
+  readonly effectiveCreationDirectory = computed(() => {
+    const mode = this.creationMode();
+    if (!mode) return '';
+    if (mode === 'template') {
+      const kind = this.templateKind();
+      if (kind === 'public-test') return this.language().publicTests;
+      if (kind === 'private-test') return this.privateTestsDirectory();
+      if (kind === 'refactoringPolicy') return 'tests';
+      return this.creationDirectory();
+    }
+    return this.cleanedCreationName().includes('/') ? '' : this.creationDirectory();
+  });
+  /** Full repository path that `createEntry` will create for the current form inputs. */
+  readonly resolvedCreationPath = computed(() => {
+    const name = this.cleanedCreationName();
+    if (!name) return '';
+    const directory = this.effectiveCreationDirectory();
+    return directory ? `${directory}/${name}` : name;
+  });
+  readonly canUseRootDirectory = computed(
+    () =>
+      !this.renameTarget() &&
+      !!this.creationMode() &&
+      this.creationDirectory() !== '' &&
+      !this.usesFixedTemplateDirectory() &&
+      (this.creationMode() === 'template' || !this.cleanedCreationName().includes('/')),
+  );
+  readonly creationHint = computed(() => {
+    this.i18n.lang();
+    if (this.renameTarget() || !this.creationMode()) return '';
+    const path = this.resolvedCreationPath();
+    if (path) return this.i18n.t('practicalAuthoringV2.creationPathPreview', { path });
+    const dir = this.effectiveCreationDirectory();
+    return dir
+      ? this.i18n.t('practicalAuthoringV2.creationInDirectory', { dir })
+      : this.i18n.t('practicalAuthoringV2.creationInRoot');
+  });
   readonly contextPoint = signal<{ x: number; y: number } | null>(null);
   private contextOrigin: HTMLElement | null = null;
   readonly contextTarget = signal<WorktreeContext['target']>(undefined);
@@ -2581,8 +2796,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly sampleAvailable = computed(() => {
     if (!this.sampleLanguageSupported() || this.sampleBackendExcluded()) return false;
     const composed = this.draftFiles().some(file => file.path.startsWith('components/'));
+    // A bug-fixing draft with a graded frontend keeps its Java project under its component root
+    // (`components/api`), and the sample is fitted there by `fitSampleToComposition`.
+    const gradedFrontendLayout =
+      this.isBugFixing() && !!this.frontendKind() && !!gradedFrontend(this.draftFiles());
     return this.language().code === 'JAVA'
-      ? this.springSampleRoot() !== null || !composed
+      ? this.springSampleRoot() !== null || !composed || gradedFrontendLayout
       : !composed;
   });
   /**
@@ -2609,20 +2828,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.seededSource() === 'SNAPSHOT' ||
       this.verifyingBaseline()
     );
-  });
-  /**
-   * Why the sample cannot be loaded right now, as the i18n key of a short note; `null` when it can. The
-   * conditions mirror `sampleAvailable` (language, composed project) and `sampleTemplatePending`.
-   */
-  readonly sampleUnavailableReasonKey = computed<string | null>(() => {
-    if (!this.sampleLanguageSupported())
-      return 'practicalAuthoringV2.loadSample.unavailableNotJava';
-    if (this.sampleBackendExcluded())
-      return 'practicalAuthoringV2.loadSample.unavailableBackendExcluded';
-    if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
-    return this.sampleTemplatePending()
-      ? 'practicalAuthoringV2.loadSample.unavailablePending'
-      : null;
   });
   /**
    * Which sample the loaded challenge gets: the persisted type decides, never a title or a file name. A bug-fixing or
@@ -2729,6 +2934,53 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private sampleLoading = false;
   /** Whether the confirmation to replace the conflicting files with the repository is open. */
   readonly useRepositoryConfirmOpen = signal(false);
+  /**
+   * Critical file the professor asked to open and has not yet confirmed, with the general title and
+   * description of what it configures (no file or field names: the details are in its marked lines).
+   */
+  readonly riskOpenPending = signal<{ path: string; title: string; rule: string } | null>(null);
+  /** Rule text of the protected file a pending rename would move, until it is confirmed. */
+  readonly riskMovePending = signal<string | null>(null);
+  /** Components the draft declares, which decide what counts as a risky file. */
+  readonly riskyComponentsOfDraft = computed(() => riskyComponents(this.draftFiles()));
+  /** Risky files of the draft by path, for the tree icons and the confirmations. */
+  readonly pathRisks = computed(() => {
+    const components = this.riskyComponentsOfDraft();
+    const risks = new Map<string, RiskyPathMatch>();
+    for (const file of this.draftFiles()) {
+      const match = matchRiskyPath(file.path, components);
+      if (match) risks.set(file.path, match);
+    }
+    return risks;
+  });
+  /**
+   * The risk of the open file when it is critical, shown as a banner above its editor. A caution
+   * file says it through its tree icon and its marked lines only.
+   */
+  readonly selectedRisk = computed(() => {
+    const path = this.selectedPath();
+    const risk = path ? this.pathRisks().get(path) : undefined;
+    return risk?.level === 'critical' ? risk : null;
+  });
+  /** Bug-fix test marks plus the sensitive lines of the open risky file, following its edits. */
+  readonly editorLineMarks = computed<readonly LineMark[]>(() => {
+    this.i18n.lang();
+    const path = this.selectedPath();
+    const risky = path
+      ? riskyLineMatches(
+          path,
+          this.selectedFile()?.content ?? '',
+          this.riskyComponentsOfDraft(),
+        ).map((line): LineMark => ({
+          from: line.from,
+          to: line.to,
+          label: this.i18n.t(`practicalAuthoringV2.risk.tag.${line.level}`),
+          detail: this.i18n.t(line.messageKey),
+          tone: line.level === 'critical' ? 'danger' : 'warning',
+        }))
+      : [];
+    return [...this.bugFixTestMarks(), ...risky];
+  });
   readonly componentAdd = inject(ComponentAddStore);
   readonly componentAddOpen = signal(false);
   readonly componentAddBusy = signal(false);
@@ -2805,7 +3057,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   /** The editor saved this challenge at least once in this tab. */
   private readonly savedContent = signal(false);
-  readonly saveMessage = signal('');
+  /**
+   * The polite status read by screen readers. It keeps what to say, not the sentence, so a
+   * language switch translates it again.
+   */
+  readonly saveMessage = liveMessage();
   readonly saveError = signal('');
   private readonly feedbackAction = signal<'preview' | 'save'>('preview');
   /** The header save prompt: the professor types the commit message for this save. */
@@ -2889,6 +3145,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly rerunningBaseline = signal(false);
   private readonly previewTimedOut = signal(false);
   private readonly previewRequestError = signal<string | null>(null);
+  /** Text parameters of the preview refusal that names a component or missing selectors; stale values are harmless without a placeholder. */
+  private readonly previewRequestParams = signal<BugFixRequestProblemParams | undefined>(undefined);
   private readonly previewIdentity = computed(() =>
     this.service.bugFixPreview.hasValue() ? this.service.bugFixPreview.value()?.previewId : null,
   );
@@ -2930,6 +3188,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (requestError || readError) {
       return {
         tone: 'danger' as const,
+        params: requestError ? this.previewRequestParams() : undefined,
         key:
           requestError ??
           bugFixAuthoringRequestProblem(
@@ -2939,10 +3198,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       };
     }
     if (this.bugFixPreviewOutdated()) return null;
-    const notice = bugFixPreviewNotice(this.bugFixPreview());
+    const notice = bugFixPreviewNotice(this.bugFixPreview(), this.draftFiles());
     return notice && notice.kind !== 'success'
       ? {
           tone: notice.kind === 'warning' ? ('warning' as const) : ('danger' as const),
+          params: notice.params,
           key: notice.detailKey,
         }
       : null;
@@ -3195,6 +3455,19 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return underComponents ? BACKEND_COMPONENT_ROOT : '';
   });
 
+  /**
+   * Folder a new private test goes to. A stack challenge grades its hidden tests per component, so they live under
+   * the backend component (`tests/components/api/...`): at the classic path no component receives them and the
+   * publication refuses the template (`HIDDEN_TEST_OUTSIDE_COMPONENT`).
+   */
+  readonly privateTestsDirectory = computed<string>(() => {
+    const classic = this.language().privateTests;
+    const root = this.backendRoot();
+    return root && classic.startsWith('tests/')
+      ? `tests/${root}/${classic.slice('tests/'.length)}`
+      : classic;
+  });
+
   readonly frontendKindLabel = computed<string | null>(() => {
     this.i18n.lang();
     const kind = this.frontendKind();
@@ -3348,25 +3621,35 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * still in flight, which is not over until the backend answers.
    */
   readonly hasUnsavedChanges = computed(
-    () => this.rubricDirty() || this.isDirty() || this.saving() || !!this.rubricTab()?.isSaving(),
+    () =>
+      this.rubricDirty() ||
+      this.isDirty() ||
+      this.saving() ||
+      !!this.rubricTab()?.isSaving() ||
+      !!this.autoGradingPage()?.budgetPending(),
   );
   /** What the confirmation tells the student is at stake when leaving the page. */
-  readonly leaveScope = computed<'files' | 'rubric' | 'both' | 'saving'>(() => {
+  readonly leaveScope = computed<'files' | 'rubric' | 'both' | 'budget' | 'saving'>(() => {
     const files = this.isDirty();
     const rubric = this.rubricDirty();
     if (files && rubric) return 'both';
     if (rubric) return 'rubric';
-    return files ? 'files' : 'saving';
+    if (files) return 'files';
+    // The turn budget of the execution tab has its own Save: an unsaved value is named apart.
+    return this.autoGradingPage()?.budgetDirty() ? 'budget' : 'saving';
   });
+  /** The execution tab holds a turn budget of the assistant that is not saved yet. */
+  readonly budgetDirty = computed(() => !!this.autoGradingPage()?.budgetDirty());
   // The header is global: one state for the files (which include the grading.yml edited in the
-  // execution tab) and the rubric, identical on every tab.
-  readonly headerDirty = computed(() => this.isDirty() || this.rubricDirty());
-  readonly headerPending = computed(() => this.pendingChanges() + this.rubricPending());
-  readonly headerSaving = computed(() => this.saving() || !!this.rubricTab()?.isSaving());
-
-  /** Goes up each time a save finishes, so the retest notice compares the saved tests again. */
-  readonly retestRevision = signal(0);
-  private wasSaving = false;
+  // execution tab), the rubric and the turn budget, identical on every tab.
+  readonly headerDirty = computed(() => this.isDirty() || this.rubricDirty() || this.budgetDirty());
+  readonly headerPending = computed(
+    () => this.pendingChanges() + this.rubricPending() + (this.budgetDirty() ? 1 : 0),
+  );
+  readonly headerSaving = computed(
+    () =>
+      this.saving() || !!this.rubricTab()?.isSaving() || !!this.autoGradingPage()?.budgetSaving(),
+  );
 
   /** Label of the save button: the retry wait is named so a long save does not look frozen. */
   readonly saveLabelKey = computed(() => {
@@ -3429,13 +3712,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   constructor() {
-    effect(() => {
-      const saving = this.headerSaving();
-      untracked(() => {
-        if (this.wasSaving && !saving) this.retestRevision.update(revision => revision + 1);
-        this.wasSaving = saving;
-      });
-    });
     // The targets load as soon as the repository is known, so the Execution tab opens with them.
     effect(() => {
       const scope = this.testsScope();
@@ -3532,7 +3808,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     });
     effect(() => {
       const preview = this.bugFixPreview();
-      const notice = bugFixPreviewNotice(preview);
+      const files =
+        this.seededFor() === this.challengeId()
+          ? this.draftFiles()
+          : this.filesResource.hasValue()
+            ? (this.filesResource.value() ?? [])
+            : [];
+      const notice = bugFixPreviewNotice(preview, files);
       if (!notice || notice.key === this.announcedPreview) return;
       this.announcedPreview = notice.key;
       if (this.bugFixPreviewOutdated()) return;
@@ -3567,6 +3849,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.variants.select(this.variantsFlag ? id : undefined);
       if (this.preSeedResetFor !== id) {
         this.preSeedResetFor = id;
+        // The component is reused between challenges (base to variant): nothing of the last edit flow may leak.
+        this.committedInSession.set(false);
+        this.publishedPractical.set(false);
+        this.publishedRead = false;
+        this.publishingRevision.set(false);
+        this.exitUrlAfterRevision = null;
         this.savePromptOpen.set(false);
         this.commitMessage.set('');
         this.commitMessageError.set(null);
@@ -3593,6 +3881,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         this.awaitingBaseline.set(false);
         this.baselineTimedOut.set(false);
         this.previewRequestError.set(null);
+        this.previewRequestParams.set(undefined);
         this.saveError.set('');
         this.feedbackAction.set('preview');
         this.previousBaselineId = null;
@@ -3722,7 +4011,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         return;
       }
       const loadFailed = this.bugFixBaselineLoadFailed();
-      const notice = bugFixBaselineNotice(baseline, loadFailed);
+      const notice = bugFixBaselineNotice(baseline, loadFailed, this.draftFiles());
       if (!notice || notice.key === this.announcedBaseline) return;
       this.announcedBaseline = notice.key;
       const ended =
@@ -3889,7 +4178,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.announceReady = true;
         } else if (this.announceReady && this.seededSource() !== 'SNAPSHOT') {
           this.announceReady = false;
-          this.saveMessage.set(this.i18n.t('challengeProvisioning.ready'));
+          this.saveMessage.set(() => this.i18n.t('challengeProvisioning.ready'));
         }
       });
     });
@@ -3913,7 +4202,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               : errorCode === 'access-denied'
                 ? 'challengeProvisioning.accessDenied'
                 : 'challengeProvisioning.failedAnnouncement';
-          this.saveMessage.set(this.i18n.t(key));
+          this.saveMessage.set(() => this.i18n.t(key));
         }
       });
     });
@@ -4621,7 +4910,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.seededSource.set('REPOSITORY');
     this.verifyingBaseline.set(false);
     this.announceReady = false;
-    this.saveMessage.set(
+    this.saveMessage.set(() =>
       this.i18n.t(
         result.baselineChanged
           ? 'challengeProvisioning.baselineUpdated'
@@ -4837,7 +5126,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     }
     const files = this.isDirty();
     const rubric = this.rubricDirty();
-    this.discardTarget.set(files && rubric ? 'both' : rubric ? 'rubric' : 'files');
+    this.discardTarget.set(
+      files && rubric ? 'both' : rubric ? 'rubric' : files ? 'files' : 'budget',
+    );
   }
 
   /**
@@ -4858,6 +5149,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.discardTarget.set(null);
     if (target === 'rubric' || target === 'both') this.rubricTab()?.discardChanges();
     if (target === 'files' || target === 'both') this.cancelChanges();
+    // An unsaved turn budget is dropped with whatever else the confirmation named.
+    this.autoGradingPage()?.cancelBudgetChange();
     this.leaveToBackTarget();
   }
 
@@ -4877,11 +5170,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   leaveAfterCommit(): void {
     this.postCommitOpen.set(false);
-    if (this.exitBlocked()) {
-      this.exitHelpOpen.set(true);
-      return;
-    }
-    this.leaveToBackTarget();
+    // The same exit as the header button: a turn budget left unsaved still asks before leaving.
+    this.cancelHeader();
   }
 
   /**
@@ -4889,6 +5179,46 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * leave guard asking again after the page already confirmed the departure.
    */
   private leaveToBackTarget(): void {
+    if (this.startRevisionExit(null)) return;
+    this.navigateToBackTarget();
+  }
+
+  /**
+   * Opens the publication of the new revision before an exit, once per edit flow.
+   * @param url the address a guarded navigation was heading to, or null for the exit button
+   * @returns true when the dialog took over and the exit waits for it
+   */
+  private startRevisionExit(url: string | null): boolean {
+    if (!this.freezesOnExit() || this.publishingRevision()) return false;
+    // The explicit hand-back (no navigation url) returns to the wizard, which freezes once with its final save.
+    // Any other departure (browser back, a sidebar link) never reaches the wizard's hand-back: freeze here.
+    if (url === null && this.opensFromContent()) return false;
+    this.exitUrlAfterRevision = url;
+    // Asked once: the navigation the dialog may start (the retest) must not ask again.
+    this.committedInSession.set(false);
+    this.publishingRevision.set(true);
+    return true;
+  }
+
+  /** The revision was frozen: whoever finishes the edit later must not freeze it again. */
+  protected markRevisionFrozen(): void {
+    const id = this.challengeId();
+    if (id) markPracticalRevisionFrozen(id);
+  }
+
+  /** The revision dialog ended: the editor goes where the professor was heading. */
+  protected finishRevisionExit(): void {
+    this.publishingRevision.set(false);
+    const url = this.exitUrlAfterRevision;
+    this.exitUrlAfterRevision = null;
+    if (url) {
+      void this.runUnguarded(() => this.router.navigateByUrl(url));
+      return;
+    }
+    this.navigateToBackTarget();
+  }
+
+  private navigateToBackTarget(): void {
     const target = this.backTarget();
     const state = this.backState();
     void this.runUnguarded(() =>
@@ -4920,6 +5250,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.holdForStarterOnly(() => this.saveHeader())) return;
     // The execution tab holds its CI choice outside the draft files, so the save carries it first.
     const grading = this.autoGradingPage();
+    // The turn budget has its own endpoint: it is saved beside the files, and alone when only it changed.
+    if (grading?.budgetDirty()) {
+      if (grading.budgetSaveDisabled()) {
+        this.selectTab('execution');
+        this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.budgetInvalid'));
+      } else {
+        grading.saveBudgetChange();
+      }
+      if (!this.isDirty() && !this.rubricDirty() && !this.statementPendingPublish()) return;
+    }
     if (!grading) {
       this.persistHeaderSave();
       return;
@@ -4928,7 +5268,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (settled) {
         this.persistHeaderSave();
       } else {
-        this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saveError'));
+        this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.saveError'));
       }
     });
   }
@@ -4967,8 +5307,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         },
       });
     } else if (this.headerHint()) {
-      // Nothing can be saved: announce why, since the button stays focusable.
-      this.saveMessage.set(this.headerHint() ?? '');
+      // Nothing can be saved: announce why, since the button stays focusable. The reason is fixed
+      // now, so later changes of the hint do not announce anything the teacher did not ask for.
+      const hint = this.headerHint() ?? '';
+      const key = this.saveBlockedKey()
+        ? this.saveBlockedKey()
+        : this.autoGradingSaveReason()
+          ? null
+          : 'practicalAuthoringV2.rubricSaveBlocked';
+      this.saveMessage.set(() => (key ? this.i18n.t(key) : hint));
     }
   }
 
@@ -4986,21 +5333,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.pendingSaveOnCancelled = onCancelled;
     this.commitMessageError.set(null);
     this.savePromptOpen.set(true);
-  }
-
-  /**
-   * Lets the popover open only when there is a file save to ask for; otherwise it announces the
-   * existing reason, so a blocked Save keeps its focusable behavior.
-   * @param open the requested visibility
-   */
-  onSavePromptOpenChange(open: boolean): void {
-    if (!open) {
-      this.cancelSavePrompt();
-      return;
-    }
-    // The popover is only rendered when a file save is eligible. Capture the header intent once;
-    // keep the kit trigger open instead of closing it while computing the intent.
-    if (!this.pendingSaveOnSettled && !this.pendingSaveOnCancelled) this.saveHeader();
+    afterNextRender(() => this.focusCommitMessage(), { injector: this.injector });
   }
 
   /** Keeps the typed message and clears its error as soon as it becomes valid. */
@@ -5094,7 +5427,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   canLeave(targetUrl: string): boolean {
     if (this.leaveConfirmed) return true;
     if (this.exitBlocked()) return false;
-    if (!this.hasUnsavedChanges()) return true;
+    if (!this.hasUnsavedChanges()) return !this.startRevisionExit(targetUrl);
     if (!this.pendingLeave()) this.pendingLeave.set({ url: targetUrl });
     return false;
   }
@@ -5104,6 +5437,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const pending = this.pendingLeave();
     this.pendingLeave.set(null);
     if (!pending) return;
+    if (this.startRevisionExit(pending.url)) return;
     void this.runUnguarded(() => this.router.navigateByUrl(pending.url));
   }
 
@@ -5332,6 +5666,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (kind === 'bugFixing' && this.frontendKind()) {
       files = fitSampleToComposition(this.draftFiles(), files);
     }
+    // The sample ignore rules join the draft ones instead of replacing them (node_modules/ next to Java).
+    files = mergeSampleGitignores(this.draftFiles(), files);
     const samplePaths = new Set(files.map(file => file.path));
     const frontendFiles = this.frontendKind()
       ? this.draftFiles().filter(
@@ -5594,9 +5930,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     sentDraft: ReadonlyMap<string, string>,
     stateBeforeInitial: UndoState | null,
   ): boolean {
-    const proposed = outcome.files;
     const removed = new Set(outcome.deletedPaths);
     const current = new Map(this.draftFiles().map(file => [file.path, file.content]));
+    // The new starter suite must not leave the test weights away from 100: they are shared here, in
+    // the file the draft, the undo snapshot and the save all read.
+    const { files: proposed, weightsShared } = shareProposedWeights(
+      outcome.files,
+      current.get(GRADING_YAML_PATH) ?? null,
+    );
     // The proposal was built from the copies sent with the request: every document it rebuilds,
     // replaces or moves must still be that same copy, or an edit made meanwhile would be lost.
     const touched = [
@@ -5639,7 +5980,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ];
     this.draftFiles.set(files);
     this.forgetRemovedPaths(removed);
-    this.componentAdd.markAdded({ id: intent.name, rootPath: intent.rootPath });
+    // Before the save, the next intents see it with its readable name and, for a backend with a
+    // stack, as an HTTP service that counts against the composition limit.
+    this.componentAdd.markAdded(toPendingComponent(intent));
     this.undoStack.push({
       ...undoBase,
       componentName: intent.name,
@@ -5658,6 +6001,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.i18n.t('practicalAuthoringV2.componentAdd.notice.added', { name: intent.name }),
       6000,
     );
+    if (weightsShared) {
+      this.toast.show(
+        'info',
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.weightsShared'),
+        8000,
+      );
+    }
     if (removed.size > 0) {
       // The original project now lives in its own folder; the save sends the old paths as deleted.
       this.toast.show(
@@ -5840,7 +6191,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.conflictPaths.set([]);
     // Discarding deletes the whole draft, so no stored conflict list can survive it.
     this.clearDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.discarded'));
     this.saveError.set('');
   }
   /**
@@ -5859,6 +6210,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.saveError.set('');
     this.saveMessage.set('');
     this.previewRequestError.set(null);
+    this.previewRequestParams.set(undefined);
     this.rerunningBaseline.set(true);
     // Like the refactoring retries: a page left meanwhile, or another challenge opened, neither
     // follows the run nor shows its failure.
@@ -5874,12 +6226,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         error: (failure: unknown) => {
           if (id !== this.challengeId()) return;
           this.rerunningBaseline.set(false);
+          const files = this.draftFiles();
           const key = bugFixAuthoringRequestProblem(
             failure,
             'practicalAuthoringV2.bugFixBaseline.rerunFailed',
+            files,
           );
+          const params = bugFixRequestProblemParams(failure, files);
+          this.previewRequestParams.set(params);
           this.previewRequestError.set(key);
-          this.toast.error(this.i18n.t(key));
+          this.toast.error(this.i18n.t(key, params));
         },
       });
   }
@@ -5898,6 +6254,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.saveError.set('');
     this.saveMessage.set('');
     this.previewRequestError.set(null);
+    this.previewRequestParams.set(undefined);
     const files = this.draftFiles().map(file => ({ path: file.path, content: file.content }));
     const problem = bugFixPreviewProblem(files, this.language().code);
     if (problem) {
@@ -5920,9 +6277,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (id !== this.challengeId()) return;
           this.previewedSnapshot.set(null);
           this.rerunningBaseline.set(false);
-          const key = bugFixPreviewRequestProblem(failure);
+          const key = bugFixPreviewRequestProblem(failure, files);
+          const params = bugFixRequestProblemParams(failure, files);
+          this.previewRequestParams.set(params);
           this.previewRequestError.set(key);
-          this.toast.error(this.i18n.t(key));
+          this.toast.error(this.i18n.t(key, params));
         },
       });
   }
@@ -6744,7 +7103,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (!this.service.holdsRepositoryRefs()) {
             this.failSave('practicalAuthoringV2.saveRefsUnavailable', onSettled);
           } else if (result.baselineChanged) {
-            this.saveMessage.set(this.i18n.t(this.baselineChangedKey(result)));
+            this.saveMessage.set(() => this.i18n.t(this.baselineChangedKey(result)));
             this.settleSave(false, onSettled);
           } else {
             this.sendTemplateSync(request, onSettled);
@@ -6767,7 +7126,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     retryStaleRefs = true,
   ): void {
     if (this.isBugFixing())
-      this.saveMessage.set(this.i18n.t('practicalAuthoringV2.validatingSave'));
+      this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.validatingSave'));
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
     const deletedPaths = this.baseline()
       .filter(file => !savedFiles.some(draft => draft.path === file.path))
@@ -6802,7 +7161,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               this.challengeId(),
               this.retryAfterSeconds(failure.retryAfter),
             );
-            this.saveMessage.set(this.i18n.t('challengeProvisioning.saveRefused'));
+            this.saveMessage.set(() => this.i18n.t('challengeProvisioning.saveRefused'));
             this.saving.set(false);
             onSettled?.(false);
             return;
@@ -6828,22 +7187,47 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           const problem = gitFailure
             ? null
             : this.isRefactoring()
-              ? (refactoringSaveRequestProblem(failure) ?? bugFixSaveRequestProblem(failure))
-              : bugFixSaveRequestProblem(failure);
+              ? (refactoringSaveRequestProblem(failure) ??
+                bugFixSaveRequestProblem(failure, savedFiles))
+              : bugFixSaveRequestProblem(failure, savedFiles);
           this.failSave(
             problem ??
               (gitFailure
                 ? 'challengeForm.errors.gitNotConfigured'
                 : 'practicalAuthoringV2.saveError'),
             onSettled,
+            bugFixRequestProblemParams(failure, savedFiles),
           );
         },
+      });
+  }
+
+  /**
+   * Remembers that a commit landed in this session and, once, reads whether the challenge is a published practical
+   * one, so leaving can publish its new revision. The read is quiet: without its answer nothing is published.
+   */
+  private noteCommit(): void {
+    this.committedInSession.set(true);
+    const id = this.challengeId();
+    if (this.publishedRead || !id) return;
+    this.publishedRead = true;
+    // error-toast-exempt: only decides whether leaving publishes the revision; without it nothing is published.
+    this.challengesCatalog
+      .getChallenge(id, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: challenge =>
+          this.publishedPractical.set(
+            challenge.type === 'PRACTICAL' && challenge.status === 'PUBLISHED',
+          ),
+        error: () => this.publishedPractical.set(false),
       });
   }
 
   /** Refreshes what a landed save affects and reports it. */
   private completeSave(commitSha: string | undefined, onSettled?: (saved: boolean) => void): void {
     this.savedContent.set(true);
+    this.noteCommit();
     const savedChallengeId = this.challengeId();
     if (savedChallengeId) markPracticalContentSaved(savedChallengeId);
     // The resource is shared by every page instance: keep it fresh so a later visit does not
@@ -6865,7 +7249,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.service.refactoringBaseline.reload();
     this.clearComponentUndo();
     this.componentAdd.refresh();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.saved'));
     this.settleSave(true, onSettled);
   }
 
@@ -6947,10 +7331,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       : 'challengeProvisioning.baselineUpdated';
   }
 
-  private failSave(key: string, onSettled?: (saved: boolean) => void): void {
-    const error = this.i18n.t(key);
-    this.saveMessage.set(error);
-    this.saveError.set(error);
+  private failSave(
+    key: string,
+    onSettled?: (saved: boolean) => void,
+    params?: BugFixRequestProblemParams,
+  ): void {
+    this.saveMessage.set(() => this.i18n.t(key, params));
+    this.saveError.set(this.i18n.t(key, params));
     this.settleSave(false, onSettled);
   }
 
@@ -6989,7 +7376,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (id !== this.challengeId()) return;
           const result = this.incorporateBaseline(read);
           if (result.baselineChanged) {
-            this.saveMessage.set(this.i18n.t('challengeProvisioning.baselineUpdated'));
+            this.saveMessage.set(() => this.i18n.t('challengeProvisioning.baselineUpdated'));
             this.persistDraft();
           }
         },
@@ -7195,10 +7582,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.newName.set(
       mode === 'template' ? this.fileName(this.templatePaths()[this.templateKind()]) : '',
     );
-    afterNextRender(
-      () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
-      { injector: this.injector },
-    );
+    this.focusCreationInput();
+  }
+  useRootCreationDirectory(): void {
+    this.creationDirectory.set('');
+    this.creationError.set('');
+    this.focusCreationInput();
   }
   chooseTemplate(value: string): void {
     if (!(value in this.templatePaths())) return;
@@ -7219,6 +7608,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.renameTarget.set(target);
     this.creationError.set('');
     this.newName.set(this.fileName(target.path));
+    this.focusCreationInput();
+  }
+  private focusCreationInput(): void {
     afterNextRender(
       () => this.creationForm()?.nativeElement.querySelector<HTMLInputElement>('input')?.focus(),
       { injector: this.injector },
@@ -7273,6 +7665,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidLanguageTestPath'));
       return;
     }
+    if (path !== target.path && !this.riskMoveConfirmed) {
+      const components = this.riskyComponentsOfDraft();
+      const guarded = this.draftFiles().find(
+        file => replaces(file.path) && isMoveGuarded(file.path, components),
+      );
+      const rule = guarded ? this.pathRisks().get(guarded.path) : undefined;
+      if (guarded && rule) {
+        this.riskMovePending.set(this.i18n.t(rule.messageKey));
+        return;
+      }
+    }
+    this.riskMoveConfirmed = false;
     this.draftFiles.set(renamed);
     this.openPaths.update(paths =>
       paths.map(openPath =>
@@ -7287,8 +7691,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.renameTarget.set(null);
     this.creationError.set('');
     this.persistDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.renamed', { path }));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.renamed', { path }));
   }
+  /** Runs the pending rename the professor confirmed on a protected file. */
+  confirmRiskyMove(): void {
+    this.riskMovePending.set(null);
+    this.riskMoveConfirmed = true;
+    this.renameEntry();
+    this.riskMoveConfirmed = false;
+  }
+  private riskMoveConfirmed = false;
   beginDeletion(target: NonNullable<WorktreeContext['target']>): void {
     if (this.saving()) return;
     this.deleteTarget.set(target);
@@ -7315,7 +7727,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.deleteTarget.set(null);
     this.contextTarget.set(undefined);
     this.persistDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
     afterNextRender(() => this.explorer()?.nativeElement.focus(), { injector: this.injector });
   }
   startExplorerResize(event: PointerEvent, layout: HTMLElement): void {
@@ -7459,19 +7871,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     event?.preventDefault();
     const mode = this.creationMode();
     if (!mode || this.saving()) return;
-    const name =
-      mode === 'folder' ? this.newName().trim().replace(/\/+$/, '') : this.newName().trim();
-    const directory =
-      mode === 'template'
-        ? this.templateKind() === 'public-test'
-          ? this.language().publicTests
-          : this.templateKind() === 'private-test'
-            ? this.language().privateTests
-            : this.templateKind() === 'refactoringPolicy'
-              ? 'tests'
-              : this.creationDirectory()
-        : this.creationDirectory();
-    const path = directory ? `${directory}/${name}` : name;
+    const name = this.cleanedCreationName();
+    const path = this.resolvedCreationPath();
     if (!isValidAuthoringPath(name) || !isValidAuthoringPath(path)) {
       this.creationError.set(
         this.i18n.t(
@@ -7509,7 +7910,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.creationMode.set(null);
     this.creationError.set('');
     this.persistDraft();
-    this.saveMessage.set(
+    this.saveMessage.set(() =>
       this.i18n.t(
         mode === 'folder'
           ? 'practicalAuthoringV2.folderCreated'
@@ -7520,7 +7921,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (mode === 'folder') this.selectedFolder.set(path);
     else this.selectFile(path);
   }
+  /** Opens the critical file the professor confirmed, then closes the warning. */
+  confirmRiskyFileOpen(): void {
+    const pending = this.riskOpenPending();
+    this.riskOpenPending.set(null);
+    if (pending) this.selectFile(pending.path);
+  }
   onTreeSelection(path: string): void {
+    const risk = this.pathRisks().get(path);
+    if (risk?.level === 'critical' && !this.openPaths().includes(path)) {
+      const confirm = `practicalAuthoringV2.risk.confirm.rules.${risk.ruleId}`;
+      this.riskOpenPending.set({
+        path,
+        title: this.i18n.t(`${confirm}.title`),
+        rule: this.i18n.t(`${confirm}.description`),
+      });
+      return;
+    }
     if (this.copilotChangePaths().includes(path)) {
       this.copilotPreviewPath.set(path);
       return;

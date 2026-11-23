@@ -1,4 +1,4 @@
-import { TestCard } from './test-card.model';
+import { METHODS_CARD_TYPE_ID, TestCard } from './test-card.model';
 
 export interface AvailableClassInfo {
   readonly className: string;
@@ -43,6 +43,7 @@ export function nameFromClass(className: string, fallback: string): string {
 
 /**
  * Finds all repository classes that have at least one method not claimed by an existing test card.
+ * A card that selects its whole class (no specific methods) claims every method of that class.
  *
  * @param availableClasses map of class names to all their declared methods
  * @param existingCards current list of cards
@@ -53,7 +54,13 @@ export function findAvailableClassesWithFreeMethods(
   existingCards: readonly TestCard[],
 ): AvailableClassInfo[] {
   const claimedMethods = new Set<string>();
+  const wholeClasses = new Set<string>();
   for (const card of existingCards) {
+    // A card compiles without `methods` (the whole class) unless it is a methods card with some.
+    if (card.typeId !== METHODS_CARD_TYPE_ID || card.methods.length === 0) {
+      wholeClasses.add(card.className);
+      continue;
+    }
     for (const method of card.methods) {
       claimedMethods.add(`${card.className}|${method}`);
     }
@@ -62,6 +69,9 @@ export function findAvailableClassesWithFreeMethods(
   const result: AvailableClassInfo[] = [];
 
   for (const [className, methods] of Object.entries(availableClasses)) {
+    if (wholeClasses.has(className)) {
+      continue;
+    }
     const free = methods.filter(m => !claimedMethods.has(`${className}|${m}`));
     if (free.length > 0) {
       result.push({
@@ -77,7 +87,7 @@ export function findAvailableClassesWithFreeMethods(
 
 /**
  * Calculates even point distribution for newly created classes so that remaining points
- * up to 100 are distributed equally, with each new test receiving at least 1 point.
+ * up to 100 are distributed equally in cents (so the total is exactly 100), with each new test receiving at least 1 point.
  *
  * @param currentTotalPoints current sum of points across all cards
  * @param pickedCount number of classes selected to create
@@ -90,13 +100,15 @@ export function calculateEvenClassPoints(
   if (pickedCount <= 0) {
     return [];
   }
-  const remaining = Math.max(0, 100 - currentTotalPoints);
-  const base = Math.max(1, Math.floor(remaining / pickedCount));
-  const rest = remaining >= pickedCount ? remaining - base * pickedCount : 0;
-
-  const points: number[] = [];
-  for (let i = 0; i < pickedCount; i++) {
-    points.push(base + (i < rest ? 1 : 0));
+  // Work in cents so the new tests complete exactly 100 (66.67 used + 1 new -> 33.33).
+  const remainingCents = Math.max(0, 10000 - Math.round(currentTotalPoints * 100));
+  if (remainingCents < pickedCount * 100) {
+    return Array.from({ length: pickedCount }, () => 1);
   }
-  return points;
+  const baseCents = Math.floor(remainingCents / pickedCount);
+  const extraCents = remainingCents - baseCents * pickedCount;
+  return Array.from(
+    { length: pickedCount },
+    (_, index) => (baseCents + (index < extraCents ? 1 : 0)) / 100,
+  );
 }

@@ -31,6 +31,7 @@ import {
 } from '../../organization/organization-route.util';
 import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { HomeCoursePillComponent } from './home-course-pill/home-course-pill.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { AssistantKeyFacade } from '../../../features/profile/data-access/assistant-key.facade';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
@@ -38,7 +39,12 @@ import { ChatUnreadPollingService } from '../../../features/chat/data-access/cha
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CharacterModalComponent } from '../character-modal/character-modal.component';
+import { CoursePillMenuComponent } from '../course-pill-menu/course-pill-menu.component';
+import { CoursePickerComponent } from '../../../features/admin/ui/course-picker/course-picker.component';
+import { AdminHomeCourseScopeService } from './admin-home-course-scope.service';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
+import { coursePlaceOf } from './student-course-pill/student-course-place';
+import { StudentCoursePillComponent } from './student-course-pill/student-course-pill.component';
 import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -62,6 +68,7 @@ export interface TopbarUser {
   standalone: true,
   imports: [
     RouterLink,
+    HomeCoursePillComponent,
     ChatPanelPageComponent,
     CountBubbleDirective,
     GenericBadge,
@@ -71,8 +78,11 @@ export interface TopbarUser {
     GenericPopover,
     AccountPreferencesComponent,
     CharacterModalComponent,
+    CoursePickerComponent,
+    CoursePillMenuComponent,
     NotificationBellComponent,
     NoticeDotComponent,
+    StudentCoursePillComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,6 +107,7 @@ export class TopbarComponent {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   protected readonly chatPanel = inject(ChatPanelStateService);
+  protected readonly adminHomeCourseScope = inject(AdminHomeCourseScopeService);
   /** Full-screen chat is portaled to the page, so the popover must not dismiss under it. */
   protected readonly chatExpanded = signal(false);
   private readonly injector = inject(Injector);
@@ -193,10 +204,22 @@ export class TopbarComponent {
   });
 
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
+  /** The course pill is the student's course picker in the store and the backpack only. */
+  protected readonly showCoursePill = computed(
+    () => this.isStudent() && coursePlaceOf(this.currentUrl()) !== null,
+  );
   /** Rapid character customization shortcut for teachers. */
   protected readonly canEditCharacter = computed(() => this.user()?.role === 'PROFESSOR');
   /** The student edits the character in the harbor, which only opens on a desktop. */
   protected readonly canOpenHarbor = inject(DesktopViewportService).isDesktop;
+  /**
+   * The fullscreen harbor destroys this layout. Carry the origin in the link itself so a reload
+   * still returns to the same organization, course, filters and fragment rather than router history.
+   */
+  protected readonly characterQueryParams = computed(() => ({
+    editor: true,
+    returnUrl: this.currentUrl(),
+  }));
 
   /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
   protected readonly managesAiKeys = computed(() => {
@@ -239,13 +262,6 @@ export class TopbarComponent {
     this.isPlatform() || this.tokenStore.organizationId() === null
       ? '/platform/profile'
       : this.scopePath('/profile'),
-  );
-
-  /** Platform accounts have no organization prefix; their terms live beneath `/platform`. */
-  protected readonly termsPath = computed(() =>
-    this.isPlatform() || this.tokenStore.organizationId() === null
-      ? '/platform/terms'
-      : this.scopePath('/terms'),
   );
 
   protected openCharacterModal(): void {

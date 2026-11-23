@@ -55,6 +55,41 @@
       </div>
       <p class="option-description">{{ 'ranking.settings.ownDataVisible' | t }}</p>
     </section>
+    @if (draft()?.rules; as rules) {
+      <section class="field-controls">
+        <generic-title [level]="2">{{ 'ranking.settings.conditions' | t }}</generic-title>
+        <p class="option-description">{{ 'ranking.settings.recalculate' | t }}</p>
+        @for (option of ruleOptions; track option.key) {
+          @let label = 'ranking.settings.' + option.key | t;
+          @let zone = option.key === 'riskPct' ? 'P10' : 'P90';
+          <div class="field-row">
+            <div>
+              <span>{{ zone }} · {{ label }}{{ option.key === 'maxLostLives' ? '' : ' (%)' }}</span>
+              @if (zone === 'P10') {
+                <p class="option-description" id="ranking-risk-scope">
+                  {{ 'ranking.settings.riskScope' | t }}
+                </p>
+              }
+            </div>
+            <generic-input
+              class="threshold-value"
+              [ariaLabel]="zone + ' · ' + label"
+              [ariaDescribedBy]="zone === 'P10' ? 'ranking-risk-scope' : ''"
+              type="number"
+              [required]="true"
+              [min]="0"
+              [max]="option.max"
+              [step]="1"
+              [value]="rules[option.key].toString()"
+              [error]="
+                invalidRules().has(option.key) ? ('ranking.settings.invalidThreshold' | t) : ''
+              "
+              (valueChange)="changeRule(option, $event)"
+            />
+          </div>
+        }
+      </section>
+    }
     <section aria-labelledby="ranking-settings-preview">
       <generic-card padding="md">
         <div class="panel">
@@ -99,16 +134,20 @@
                   <span>{{ row['label'] }}</span>
                 </span>
               </ng-template>
+              <ng-template genericTableCell="position" let-row>
+                @if (!row['omitPosition']) {
+                  {{ row['displayPosition'] ?? row['position'] }}
+                }
+              </ng-template>
               <ng-template genericTableCell="name" let-row>
                 @if (row['hidden'] || previewFieldHidden(row, 'name')) {
                   <span class="who blurred" aria-hidden="true">
-                    <generic-avatar size="sm" [name]="'ranking.page.hidden.student' | t" />
                     <span>{{ 'ranking.page.hidden.student' | t }}</span>
                   </span>
                   <span class="visually-hidden">{{ 'ranking.page.hidden.data' | t }}</span>
                 } @else {
                   <span class="who">
-                    <generic-avatar size="sm" name="{{ row['name'] }}" />
+                    <generic-avatar size="sm" [name]="row['name']" [src]="row['photoUrl']" />
                     {{ row['name'] }}
                   </span>
                 }
@@ -137,7 +176,7 @@
       }
       <generic-button
         variant="primary"
-        [disabled]="!stored.hasValue() || saving()"
+        [disabled]="!stored.hasValue() || invalidRules().size > 0 || saving()"
         (click)="save()"
       >
         {{ 'ranking.settings.saveChanges' | t }}

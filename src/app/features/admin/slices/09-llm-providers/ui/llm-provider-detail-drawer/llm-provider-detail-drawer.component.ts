@@ -3,10 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericAvatar,
   GenericBadge,
+  GenericButton,
   GenericDataItem,
   GenericDataList,
   GenericDataValue,
   GenericDrawer,
+  GenericIcon,
   GenericProgress,
 } from '@2026-p4-fe/ui';
 
@@ -14,12 +16,14 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { limitsState, LimitsState } from '../../data-access/capability-limits.models';
 import { formatUsd } from '../../../17-ai-consumption/data-access/decimal-usd';
 import {
   keyDateText,
   keyFundsMeter,
   modelKindLabel,
   ProviderCard,
+  ProviderModel,
   ProviderTestState,
   usageLabel,
 } from '../../data-access/llm-provider.models';
@@ -37,9 +41,11 @@ import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-
   imports: [
     GenericAvatar,
     GenericBadge,
+    GenericButton,
     GenericDataList,
     GenericDataValue,
     GenericDrawer,
+    GenericIcon,
     GenericProgress,
     HelpHintComponent,
     LlmProviderStatusComponent,
@@ -65,7 +71,14 @@ export class LlmProviderDetailDrawerComponent {
   /** What the key spent this month, already formatted; only a teacher's own keys have it. */
   readonly spent = input<string | null>(null);
 
+  /** Only an administrator of the platform's providers loads or removes limits. */
+  readonly canManageLimits = input(false);
+
   readonly closed = output<void>();
+  /** "Cargar límites" of a model. */
+  readonly loadLimits = output<ProviderModel>();
+  /** "Quitar límites cargados a mano" of a model. */
+  readonly clearLimits = output<ProviderModel>();
 
   /** The bar of the balance: only a key with a loaded balance has one. */
   readonly meter = computed(() => keyFundsMeter(this.card().funds));
@@ -127,12 +140,15 @@ export class LlmProviderDetailDrawerComponent {
   });
 
   /** Models registered for the provider, with their type. */
-  readonly models = computed(() =>
-    (this.card().models ?? []).map(model => ({
-      modelId: model.modelId,
-      kind: modelKindLabel(model.kind, this.i18n),
-    })),
-  );
+  readonly models = computed(() => {
+    const grouped = new Map<string, Set<string>>();
+    for (const model of this.card().models ?? []) {
+      const kinds = grouped.get(model.modelId) ?? new Set<string>();
+      kinds.add(modelKindLabel(model.kind, this.i18n));
+      grouped.set(model.modelId, kinds);
+    }
+    return Array.from(grouped, ([modelId, kinds]) => ({ modelId, kinds: [...kinds] }));
+  });
 
   /** Functions that use one of the provider's models, globally or in a course. */
   readonly usages = computed(() =>
@@ -142,4 +158,23 @@ export class LlmProviderDetailDrawerComponent {
       course: usage.courseCohortId !== null,
     })),
   );
+
+  /**
+   * Chat models with the state of their limits: calibration needs the context window and the
+   * tokenizer, so a model without certified limits cannot be calibrated.
+   */
+  readonly limitRows = computed(() =>
+    (this.card().models ?? [])
+      .filter(model => model.kind === 'chat')
+      .map(model => {
+        const state: LimitsState = limitsState(model);
+        return { model, state, textKey: LIMITS_TEXT[state] };
+      }),
+  );
 }
+
+const LIMITS_TEXT: Record<LimitsState, string> = {
+  provider: 'admin.llm.providers.limits.state.provider',
+  manual: 'admin.llm.providers.limits.state.manual',
+  missing: 'admin.llm.providers.limits.state.missing',
+};

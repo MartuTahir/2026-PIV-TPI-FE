@@ -1,5 +1,6 @@
 import { withoutOrganizationPrefix } from '../../../core/organization/organization-route.util';
 import { AgentCitation } from '../../../shared/agent/agent.models';
+import { SummaryPlan } from './notebook.models';
 
 /**
  * Longest question the agent answers, in characters. The llm-service guardrail refuses anything
@@ -12,7 +13,7 @@ export const AGENT_CHAT_MAX_LENGTH = 600;
 export const AGENT_CHAT_MAX_SOURCES = 1000;
 
 /** What the agent answered with: the course material, a course topic, small talk or off topic. */
-export type AgentChatKind = 'material' | 'course_topic' | 'small_talk' | 'off_topic';
+export type AgentChatKind = 'material' | 'course_topic' | 'small_talk' | 'off_topic' | 'summary';
 
 /** One message of a student's private chat with the course agent. */
 export interface AgentChatMessage {
@@ -24,6 +25,8 @@ export interface AgentChatMessage {
   /** Only filled when `kind` is `material`. */
   readonly citations: readonly AgentCitation[];
   readonly createdAt: string;
+  /** Structured plan generated with a summary reply (SDD 22). */
+  readonly plan?: SummaryPlan | null;
 }
 
 /** `GET /llm/courses/{cohortId}/agent/chat`. */

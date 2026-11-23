@@ -9,6 +9,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
 import {
   FakeHttpResource,
   fakeHttpResource,
@@ -83,6 +84,11 @@ describe('CohortAiSettingsPageComponent', () => {
             courseAssignmentsResource: list,
             courseDeploymentsResource: list,
             personalKeysResource,
+            courseAiFunctionsResource: list,
+            policiesResource: list,
+            personalKeyTermsResource: single,
+            embeddingReindexEstimateResource: single,
+            coursePoliciesResource: list,
             courseAgentResource: vi.fn(() => fakeHttpResource({ enabled: false })),
             setCourseAgent: vi.fn(),
           },
@@ -93,6 +99,14 @@ describe('CohortAiSettingsPageComponent', () => {
           useValue: { myCredentialsResource: (): FakeHttpResource<unknown> => myKeys },
         },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me', role }) } },
+        {
+          provide: TokenStoreService,
+          useValue: {
+            roles: signal([role]),
+            organizationId: signal(null),
+            hasAnyRole: (allowed: string[]): boolean => allowed.includes(role),
+          },
+        },
       ],
     });
     TestBed.overrideComponent(CohortAiSettingsPageComponent, {
@@ -119,7 +133,7 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(host.querySelector('app-llm-function-card')).not.toBeNull();
     expect(host.querySelector('app-llm-providers-panel')).toBeNull();
     expect(host.querySelector('a.keys-link')).toBeNull();
-    // The @agente mention switch is hidden from the teacher's page.
+    // The course agent switch is hidden from the teacher's page.
     expect(host.querySelector('app-course-agent-panel')).toBeNull();
     // The functions are not editable by a teacher (decision of 2026-10-21).
     expect(host.querySelector('app-llm-functions-panel')).toBeNull();
@@ -177,7 +191,7 @@ describe('CohortAiSettingsPageComponent', () => {
     expect(myKeys.reload).toHaveBeenCalledTimes(1);
   });
 
-  it('opens the Modelos LLM section when the removal of a key in use asks for it', () => {
+  it('opens the Funciones section when the removal of a key in use asks for it', () => {
     render('PROFESSOR', 'providers');
     cohort.set({ id: 'c1' });
     TestBed.tick();

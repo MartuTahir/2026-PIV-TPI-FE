@@ -4,9 +4,11 @@ import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
   Route,
+  ResolveFn,
   Router,
   RouterStateSnapshot,
   UrlTree,
+  convertToParamMap,
   provideRouter,
 } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -182,6 +184,33 @@ describe('course map routing', () => {
     expect(await map?.loadComponent?.()).toBe(GraphEditorPageComponent);
     expect(graph?.redirectTo).toBe('map');
     expect(graph?.pathMatch).toBe('full');
+  });
+
+  describe('titles of the course builder tabs', () => {
+    const tabTitle = (path: string, query: Record<string, string>): string => {
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      const shell = ROADMAP_ROUTES.find(route => route.path === '' && route.children);
+      const course = shell?.children?.find(route => route.path === 'teacher/course/:id');
+      const title = course?.children?.find(route => route.path === path)
+        ?.title as ResolveFn<string>;
+      const route = { queryParamMap: convertToParamMap(query) } as ActivatedRouteSnapshot;
+      return TestBed.runInInjectionContext(() => title(route, {} as RouterStateSnapshot)) as string;
+    };
+
+    it.each([
+      ['map', 'Mapa de aprendizaje'],
+      ['roadmaps', 'Mapas del curso'],
+      ['badges', 'Insignias'],
+    ])('names the %s tab in the breadcrumb', (path, label) => {
+      expect(tabTitle(path, {})).toBe(label);
+    });
+
+    it.each(['map', 'roadmaps', 'badges'])(
+      'names the chest, not the %s tab, while the chest is open',
+      path => {
+        expect(tabTitle(path, { tab: 'cofre' })).toBe('Cofre del tesoro');
+      },
+    );
   });
 });
 

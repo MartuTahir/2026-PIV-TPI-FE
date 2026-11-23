@@ -32,10 +32,17 @@ import {
   type UnitNodeEntry,
 } from '../../data-access/roadmap/unit-content';
 import { VisitService } from '../../data-access/roadmap/visit.service';
-import { explainRule, type ExplainedGroup } from '../../domain/missing-rule';
+import type { ExplainedGroup } from '../../domain/missing-rule';
 import { resolveStudentNodeStatus } from '../../domain/node-student-status';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { MissingRuleComponent } from '../missing-rule/missing-rule.component';
+import {
+  isDone,
+  lockedRuleOf,
+  lockNotesOf,
+  pendingIdsOf,
+  visibleNodeNamesOf,
+} from './locked-node-notes';
 import { ExamCloudComponent } from '../exam-cloud/exam-cloud.component';
 
 type StatusTone = 'success' | 'neutral' | 'gold' | 'danger';
@@ -115,6 +122,8 @@ export interface NodeRow {
   action?: RowAction;
   /** Shows where a locked node is on the map; the compact arrow of a locked row uses it. */
   locate?: RowAction;
+  /** A content node the student can open for reading from the detail; `reread` once it was read. */
+  readable?: { reread: boolean };
 }
 
 /** A titled block of rows. */
@@ -124,16 +133,7 @@ interface RowGroupView {
   rows: NodeRow[];
 }
 
-/** Whether the student already did the node: a challenge passed, or a content read. */
-export function isDone(node: UnitNodeEntry): boolean {
-  if (node.type === 'theory') return node.readByMe === true || node.status === 'completed';
-  return node.status === 'completed';
-}
-
-/** Every node a rule still waits for, in its elements and in its nested groups. */
-function missingIdsOf(missing: MissingRule): string[] {
-  return [...missing.missingElements, ...missing.missingGroups.flatMap(missingIdsOf)];
-}
+export { isDone };
 
 /**
  * Every node of a unit with its status and, when locked, why (HU-05 T-05.4, HU-14 T-14.2): the
@@ -177,8 +177,8 @@ export class UnitNodeListComponent {
   /** Node whose chest the character is at, if any. */
   readonly selectedNodeId = input<string | null>();
   /**
-   * Names of the nodes of the whole roadmap the student can see, by id: a rule may require a node
-   * of another unit. The titles of this unit's own visible nodes win over them.
+   * Names of visible prerequisite nodes, units and subsections of the selected roadmap, by id.
+   * The titles of this unit's own visible nodes win over the supplied names.
    */
   readonly nodeNames = input<ReadonlyMap<string, string>>(new Map());
   /** Name of the unit, so the list is announced as "Nodos de <name>"; optional. */
@@ -229,20 +229,9 @@ export class UnitNodeListComponent {
     this.sectionId(),
   ]);
 
-  /** Names of the nodes the student sees; a locked one never reveals its title (HU-05 CA2). */
+  /** Visible prerequisite names; a locked node never reveals its title (HU-05 CA2). */
   protected readonly visibleNames = computed(() => {
-    // Even an inconsistent payload must not reveal a locked title through another node's rule.
-    const restricted = new Set(
-      this.nodes()
-        .filter(node => node.status === 'locked' || this.fogged().has(node.id))
-        .map(node => node.id),
-    );
-    return new Map([
-      ...[...this.nodeNames()].filter(([id]) => !restricted.has(id)),
-      ...this.nodes().flatMap(node =>
-        !restricted.has(node.id) && node.title ? [[node.id, node.title] as const] : [],
-      ),
-    ]);
+    return visibleNodeNamesOf(this.nodes(), this.nodeNames(), this.fogged());
   });
 
   protected readonly rows = computed((): NodeRow[] => {
@@ -305,13 +294,18 @@ export class UnitNodeListComponent {
   ): NodeRow {
     const isRecovery = node.livesPolicy === 'RECOVERY';
     const names = this.visibleNames();
-    const pendingIds = this.pendingIdsOf(node, byId);
+    const pendingIds = pendingIdsOf(node, byId, this.prerequisiteIds());
     const pendingNames = pendingIds.flatMap(id => {
       const name = names.get(id);
       return name ? [`«${name}»`] : [];
     });
-    const notes = this.lockNotesOf(node, pendingNames, pendingIds.length - pendingNames.length);
-    const missingRule = this.missingRuleOf(node);
+    const notes = lockNotesOf(
+      this.i18n,
+      node,
+      pendingNames,
+      pendingIds.length - pendingNames.length,
+    );
+    const missingRule = lockedRuleOf(node);
     // The reason is the generic "a previous node is missing": the notes say it better
     const reason =
       node.blockReason === 'prerequisite_pending' && (notes.length > 0 || missingRule)
@@ -359,32 +353,6 @@ export class UnitNodeListComponent {
       action: target && targetName ? this.goToAction(target, targetName) : undefined,
       locate: this.locateAction(node.id, title),
     };
-  }
-
-  /**
-   * What a node locked by prerequisites waits for, in words: the nodes it can name, how many it
-   * cannot (they are not shown to the student, so they stay unnamed, HU-05 CA2) and the XP it lacks.
-   */
-  private lockNotesOf(node: UnitNodeEntry, named: readonly string[], unnamed: number): string[] {
-    if (node.blockReason !== 'prerequisite_pending') return [];
-    const notes: string[] = [];
-    if (named.length > 0) {
-      notes.push(this.i18n.t('unitNodeList.completeFirst', { names: named.join(', ') }));
-    }
-    if (unnamed > 0) {
-      const key =
-        named.length > 0
-          ? unnamed === 1
-            ? 'unitNodeList.hiddenAlsoOne'
-            : 'unitNodeList.hiddenAlsoMany'
-          : unnamed === 1
-            ? 'unitNodeList.hiddenOne'
-            : 'unitNodeList.hiddenMany';
-      notes.push(this.i18n.t(key, { count: unnamed }));
-    }
-    const xp = node.missing?.missingXp ?? 0;
-    if (xp > 0) notes.push(this.i18n.t('unitNodeList.missingXp', { xp }));
-    return notes;
   }
 
   /** A node the student can see: its title, kind, status and card destination. */
@@ -464,6 +432,7 @@ export class UnitNodeListComponent {
         button: false,
       },
       locate: fogged ? this.locateAction(node.id, title) : undefined,
+      readable: node.type === 'theory' && !fogged ? { reread: done } : undefined,
     };
   }
 
@@ -523,27 +492,6 @@ export class UnitNodeListComponent {
       return this.i18n.t('unitNodeList.availability.dateLocked');
     }
     return this.i18n.t(NODE_BLOCK_REASON_LABEL[node.blockReason ?? 'unknown']);
-  }
-
-  /**
-   * Nodes a locked one still waits for: what the backend says is left, or, on an older backend
-   * that says nothing, the prerequisites of its rule that are not done yet in this unit.
-   */
-  private pendingIdsOf(node: UnitNodeEntry, byId: ReadonlyMap<string, UnitNodeEntry>): string[] {
-    if (node.blockReason !== 'prerequisite_pending') return [];
-    if (node.missing) return missingIdsOf(node.missing);
-    return (this.prerequisiteIds().get(node.id) ?? []).filter(id => {
-      const entry = byId.get(id);
-      return !!entry && !isDone(entry);
-    });
-  }
-
-  /** The rule of a node waiting for its prerequisites marked with what is done, if it can be told. */
-  private missingRuleOf(node: UnitNodeEntry): NodeRow['missingRule'] {
-    if (node.blockReason !== 'prerequisite_pending' || !node.rule || !node.missing)
-      return undefined;
-    const explained = explainRule(node.rule, node.missing);
-    return explained ? { explained, missing: node.missing } : undefined;
   }
 
   /** Written status of a visible node: unified student badge or available. */

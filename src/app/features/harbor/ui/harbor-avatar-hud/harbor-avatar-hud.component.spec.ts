@@ -10,7 +10,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
-import { AVATAR_DANCES } from '../../data-access/avatar-dances';
+import { SELECTABLE_AVATAR_DANCES } from '../../data-access/avatar-dances';
 import { applyArchetype, applyHead, HarborAvatarHudComponent } from './harbor-avatar-hud.component';
 
 describe('applyArchetype', () => {
@@ -243,7 +243,7 @@ describe('HarborAvatarHudComponent', () => {
       .find(tab => tab.textContent?.includes('Emotes'))!
       .click();
     fixture.detectChanges();
-    expect(cards()).toHaveLength(AVATAR_DANCES.length);
+    expect(cards()).toHaveLength(SELECTABLE_AVATAR_DANCES.length);
     cards()
       .find(card => card.textContent?.includes('Thriller'))!
       .click();
@@ -260,7 +260,7 @@ describe('HarborAvatarHudComponent', () => {
       .find(tab => tab.textContent?.includes('Emotes'))!
       .click();
     fixture.detectChanges();
-    for (const [index, emote] of AVATAR_DANCES.entries()) {
+    for (const [index, emote] of SELECTABLE_AVATAR_DANCES.entries()) {
       expect(cards()[index].textContent).not.toContain('courses.harbor');
       cards()[index].click();
       expect(changed.at(-1)).toEqual({ ...sanitizeModularConfig(null), danceId: emote.id });
@@ -269,16 +269,19 @@ describe('HarborAvatarHudComponent', () => {
   });
 
   it('allows choosing a dance with reduced motion while keeping the preview still', () => {
+    const changed: AvatarModularConfig[] = [];
     const previews: (string | null)[] = [];
     fixture.componentRef.setInput('danceReducedMotion', true);
+    fixture.componentInstance.configChange.subscribe(value => changed.push(value));
     fixture.componentInstance.danceRequested.subscribe(value => previews.push(value));
     railTabs()
       .find(tab => tab.textContent?.includes('Emotes'))!
       .click();
     fixture.detectChanges();
     cards()
-      .find(card => card.textContent?.includes('Samba'))!
+      .find(card => card.textContent?.includes('Breakdance'))!
       .click();
+    expect(changed.at(-1)?.danceId).toBe('breakdance');
     expect(previews).toEqual([]);
     expect(root().textContent).toContain('movimiento reducido');
   });

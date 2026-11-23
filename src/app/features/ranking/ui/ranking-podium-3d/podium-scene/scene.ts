@@ -2,7 +2,12 @@ import * as THREE from 'three';
 
 import { releaseRenderer } from '../../../../../core/three/release-renderer';
 
-import type { RankingPodiumListRow, RankingPodiumStageStep } from '../ranking-podium-3d.models';
+import type {
+  RankingPodiumCutoff,
+  RankingPodiumListRow,
+  RankingPodiumStageStep,
+} from '../ranking-podium-3d.models';
+import { PodiumScore } from '../podium-score';
 import { CLEARING_TOP } from './environment/clearing';
 import { CameraRig, CAMERA_FOV } from './camera-rig';
 import { disposeObject } from './dispose';
@@ -46,12 +51,11 @@ const easeOutCubic = (t: number): number => 1 - Math.pow(1 - t, 3);
 /** What the scene writes besides the podium. */
 export interface PodiumSceneContent {
   rows: readonly RankingPodiumListRow[];
+  cutoffs: readonly RankingPodiumCutoff[];
   courseName: string | null;
   texts: PodiumStageTexts & {
     title: string;
     board: string;
-    cutP90: string;
-    cutP10: string;
     level: string;
     badges: string;
     mandatory: string;
@@ -98,6 +102,7 @@ export class PodiumScene {
   private introStart = 0;
   private steps: readonly RankingPodiumStageStep[];
   private readonly presentation = new PodiumPresentation();
+  private readonly score: PodiumScore;
   private readonly ceremony = new CeremonyEffects();
   private presenting = false;
   /** A character sheet is open: the camera stays on its character until it closes. */
@@ -109,8 +114,10 @@ export class PodiumScene {
   constructor(
     private readonly host: HTMLElement,
     steps: readonly RankingPodiumStageStep[],
+    musicVolume: () => number,
   ) {
     this.steps = steps;
+    this.score = new PodiumScore(musicVolume);
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
@@ -225,17 +232,19 @@ export class PodiumScene {
     this.content = content;
     this.title.setContent(content.texts.title, content.courseName);
     this.stage.setTexts(content.texts);
-    this.board.setRows(content.rows, {
-      title: content.texts.board,
-      xp: content.texts.xp,
-      score: content.texts.score,
-      cutP90: content.texts.cutP90,
-      cutP10: content.texts.cutP10,
-      level: content.texts.level,
-      badges: content.texts.badges,
-      mandatory: content.texts.mandatory,
-      percentile: content.texts.percentile,
-    });
+    this.board.setRows(
+      content.rows,
+      {
+        title: content.texts.board,
+        xp: content.texts.xp,
+        score: content.texts.score,
+        level: content.texts.level,
+        badges: content.texts.badges,
+        mandatory: content.texts.mandatory,
+        percentile: content.texts.percentile,
+      },
+      content.cutoffs,
+    );
     if (this.presenting && this.presentationTier !== null) this.board.group.visible = false;
     this.schedule();
   }
@@ -279,11 +288,15 @@ export class PodiumScene {
     this.notifyDanceState();
   }
 
-  playStepDance(tier: RankingPodiumStageStep['tier'], clip: THREE.AnimationClip): void {
+  playStepDance(
+    tier: RankingPodiumStageStep['tier'],
+    clip: THREE.AnimationClip,
+    repeat = false,
+  ): void {
     if (this.disposed || this.reducedMotion) return;
     const avatar = this.avatars.get(tier);
     if (!avatar) return;
-    avatar.playDance(clip);
+    avatar.playDance(clip, repeat);
     this.notifyDanceState();
     this.schedule();
   }
@@ -308,6 +321,7 @@ export class PodiumScene {
     this.skipPresentation();
     this.inspecting = tier !== null;
     if (!tier) {
+      for (const avatar of this.avatars.values()) avatar.setDancing(false);
       this.resetCamera();
       return;
     }
@@ -363,6 +377,8 @@ export class PodiumScene {
     this.boardBeforePresentation = this.board.group.visible;
     this.board.group.visible = false;
     this.presentationTier = frame.tier;
+    this.score.pause(!this.running);
+    void this.score.enable();
     this.presentationListener?.(frame);
     this.introStart = performance.now() - INTRO_SECONDS * 1000;
     this.schedule();
@@ -376,6 +392,7 @@ export class PodiumScene {
     this.board.group.visible = this.boardBeforePresentation;
     this.ceremony.update(null);
     this.presentation.stop();
+    this.score.stop();
     this.presentationTier = undefined;
     this.presentationListener?.(null);
     this.focus = 'overview';
@@ -391,6 +408,7 @@ export class PodiumScene {
     this.tableViewListener = null;
     this.presentationListener = null;
     this.presentation.stop();
+    this.score.dispose();
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.resizeObserver?.disconnect();
@@ -473,6 +491,7 @@ export class PodiumScene {
         if (shot.tier !== this.presentationTier) {
           this.presentationTier = shot.tier;
           this.danceOnly(shot.tier);
+          this.score.cue(shot);
           this.presentationListener?.(shot);
         }
         if (shot.tier) {
@@ -502,6 +521,7 @@ export class PodiumScene {
 
   /** Scrolled away, hidden tab, or back on screen: stop or resume the loop. */
   private readonly onVisibility = (): void => {
+    this.score.pause(!this.running);
     if (this.running) {
       this.lastFrame = 0;
       this.quality.reset();

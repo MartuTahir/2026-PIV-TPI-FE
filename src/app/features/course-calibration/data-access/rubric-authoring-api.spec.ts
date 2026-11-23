@@ -11,7 +11,7 @@ import {
   bundleErrorsOf,
   RubricAuthoringService,
 } from './rubric-authoring-api';
-import { RubricBundle } from './rubric-authoring.models';
+import { AUTHORING_POLICY_MESSAGE_KEYS, RubricBundle } from './rubric-authoring.models';
 
 const dimensions = [{ key: 'claridad', name: 'Claridad', weight: 100, description: 'Explica.' }];
 const bundle: RubricBundle = { schema_version: 1, dimensions: [], golden_cases: [] };
@@ -20,6 +20,7 @@ describe('rubric authoring (wire contract)', () => {
   let http: HttpTestingController;
   let service: RubricAuthoringService;
   const base = '/api/llm/courses/c%201/rubric-authoring';
+  const adminBase = '/api/llm/admin/rubric-authoring';
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -125,73 +126,26 @@ describe('rubric authoring (wire contract)', () => {
     request.flush({ valid: false, errors: [] });
   });
 
-  it('sends the jobs with their Idempotency-Key and reads them back', () => {
+  it('sends the platform jobs with their Idempotency-Key and reads them back', () => {
     const input = { user_prompt: 'p', dimensions, case_count: 3 };
-    service.requestPreflight('c 1', input, 'k1').subscribe();
-    const preflight = http.expectOne(`${base}/preflights`);
+    service.requestPreflight(input, 'k1').subscribe();
+    const preflight = http.expectOne(`${adminBase}/preflights`);
     expect(preflight.request.headers.get('Idempotency-Key')).toBe('k1');
     expect(preflight.request.body).toEqual(input);
     preflight.flush({ id: 'p1', status: 'QUEUED', attempts: 0 });
 
-    service.preflight('c 1', 'p/1').subscribe();
-    expect(http.expectOne(`${base}/preflights/p%2F1`).request.method).toBe('GET');
+    service.preflight('p/1').subscribe();
+    expect(http.expectOne(`${adminBase}/preflights/p%2F1`).request.method).toBe('GET');
 
-    service.requestProposal('c 1', { ...input, preflight_id: 'p1' }, 'k2').subscribe();
-    const proposal = http.expectOne(`${base}/proposals`);
+    service.requestProposal({ ...input, preflight_id: 'p1' }, 'k2').subscribe();
+    const proposal = http.expectOne(`${adminBase}/proposals`);
     expect((proposal.request.body as { preflight_id: string }).preflight_id).toBe('p1');
     expect(proposal.request.headers.get('Idempotency-Key')).toBe('k2');
 
-    service.proposal('c 1', 'x1').subscribe();
-    http.expectOne(`${base}/proposals/x1`);
-    service.lock('c 1').subscribe();
-    http.expectOne(`${base}/lock`);
-  });
-
-  it('asks for new cases of a published rubric on its own routes', () => {
-    const cases = '/api/llm/courses/c%201/rubric-packs/v%2F1/golden-set-authoring';
-    service.previewCasesPrompt('c 1', 'v/1', 4).subscribe();
-    expect(http.expectOne(`${cases}/prompt-previews`).request.body).toEqual({ case_count: 4 });
-
-    service.casesExternalTemplate('c 1', 'v/1', 'p', 3).subscribe();
-    expect(http.expectOne(`${cases}/external-templates`).request.body).toEqual({
-      user_prompt: 'p',
-      case_count: 3,
-    });
-
-    service.validateCasesExternal('c 1', 'v/1', 'texto').subscribe();
-    expect(http.expectOne(`${cases}/external-validations`).request.body).toEqual({
-      pasted_text: 'texto',
-    });
-
-    service
-      .requestCasesProposal('c 1', 'v/1', { user_prompt: 'p', case_count: 3 }, 'k4')
-      .subscribe();
-    const proposal = http.expectOne(`${cases}/proposals`);
-    expect(proposal.request.headers.get('Idempotency-Key')).toBe('k4');
-    expect(proposal.request.body).toEqual({ user_prompt: 'p', case_count: 3 });
-
-    service.casesProposal('c 1', 'v/1', 'x/1').subscribe();
-    expect(http.expectOne(`${cases}/proposals/x%2F1`).request.method).toBe('GET');
-  });
-
-  it('asks for new cases of an institutional template on the admin routes', () => {
-    const cases = '/api/llm/admin/rubric-templates/t%2F1/golden-set-authoring';
-    service.previewCasesPrompt(PLATFORM_SCOPE, 't/1', 4).subscribe();
-    expect(http.expectOne(`${cases}/prompt-previews`).request.body).toEqual({ case_count: 4 });
-
-    service.casesExternalTemplate(PLATFORM_SCOPE, 't/1', 'p', 3).subscribe();
-    http.expectOne(`${cases}/external-templates`);
-
-    service.validateCasesExternal(PLATFORM_SCOPE, 't/1', 'texto').subscribe();
-    http.expectOne(`${cases}/external-validations`);
-
-    service
-      .requestCasesProposal(PLATFORM_SCOPE, 't/1', { user_prompt: 'p', case_count: 3 }, 'k5')
-      .subscribe();
-    expect(http.expectOne(`${cases}/proposals`).request.headers.get('Idempotency-Key')).toBe('k5');
-
-    service.casesProposal(PLATFORM_SCOPE, 't/1', 'x/1').subscribe();
-    expect(http.expectOne(`${cases}/proposals/x%2F1`).request.method).toBe('GET');
+    service.proposal('x1').subscribe();
+    http.expectOne(`${adminBase}/proposals/x1`);
+    service.lock().subscribe();
+    http.expectOne(`${adminBase}/lock`);
   });
 
   it('sends the model of the calibration with the confirmations', () => {
@@ -201,18 +155,6 @@ describe('rubric authoring (wire contract)', () => {
     expect(http.expectOne(`${base}/confirmations`).request.body).toMatchObject({
       deployment_id: 'd2',
     });
-    service
-      .confirmCases(
-        'c 1',
-        'v1',
-        { origin: 'MANUAL', name: 'N', golden_cases: [], deployment_id: 'd2' },
-        'k7',
-      )
-      .subscribe();
-    expect(
-      http.expectOne('/api/llm/courses/c%201/rubric-packs/v1/golden-set-confirmations').request
-        .body,
-    ).toMatchObject({ deployment_id: 'd2' });
   });
 
   it('confirms everything in one request with the key of the review', () => {
@@ -254,5 +196,18 @@ describe('authoring problems', () => {
     );
     expect(blockedUntilOf(failure(429, { retry_after: 60 }), 1_000)).toBe(61_000);
     expect(blockedUntilOf(failure(429, {}), 0)).toBeNull();
+  });
+
+  it('reads the policy codes of the authoring AI, whatever their status', () => {
+    expect(authoringErrorCode(failure(409, { code: 'LLM_FUNCTION_OFF' }))).toBe('LLM_FUNCTION_OFF');
+    expect(authoringErrorCode(failure(503, { code: 'LLM_TEACHER_KEY_UNAVAILABLE' }))).toBe(
+      'LLM_TEACHER_KEY_UNAVAILABLE',
+    );
+    expect(AUTHORING_POLICY_MESSAGE_KEYS.LLM_FUNCTION_REQUIRES_TEACHER_KEY).toBe(
+      'courses.aiPolicy.teacher.authoring.requiresTeacherKey',
+    );
+    expect(AUTHORING_POLICY_MESSAGE_KEYS.LLM_FALLBACK_CAP_REACHED).toBe(
+      'courses.aiPolicy.teacher.authoring.fallbackCapReached',
+    );
   });
 });

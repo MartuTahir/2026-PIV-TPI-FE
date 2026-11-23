@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   TemplateRef,
   DestroyRef,
@@ -51,8 +52,10 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 
-const VIEW_KEY = 'tpi.view.marketplace.catalog';
+const VIEW_KEY = 'tpi.view.marketplace';
 
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { isLivesCapBlocked, livesCapOf } from '../../data-access/lives-cap';
@@ -76,6 +79,7 @@ import {
 import { CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
 import {
+  isAwaitingAiCredits,
   isCancellableOrderStatus,
   isFinalOrderStatus,
   OrderStatus,
@@ -83,7 +87,7 @@ import {
 import { OrderStatusComponent } from '../../ui/order-status/order-status.component';
 import { PurchaseIntentRegistry } from '../../data-access/purchase-intent';
 import { OrdersService } from '../../data-access/orders.service';
-import { injectStudentMarketLink } from '../../data-access/student-market-link';
+import { RobotSkinOwnershipService } from '../../data-access/robot-skin-ownership.service';
 import { toOrderStatusEvent } from '../../data-access/student-orders.models';
 import { toShopOffer } from '../../ui/catalog-offer/shop-offer-view';
 import { ShopCardComponent } from '../../ui/shop-card/shop-card.component';
@@ -202,7 +206,15 @@ function showcaseLayout(
 }
 
 /** Type filter of the shop; the values are the item types, `ALL` shows everything. */
-const TYPE_VALUES = [ALL_TYPES, 'SHIELD', 'BOOST_XP', 'BOOST_COINS', 'LIFE', 'AI_CREDITS'] as const;
+const TYPE_VALUES = [
+  ALL_TYPES,
+  'SHIELD',
+  'BOOST_XP',
+  'BOOST_COINS',
+  'LIFE',
+  'AI_CREDITS',
+  'ROBOT_SKIN',
+] as const;
 
 /** The sorts of the menu, the same as the professor's catalog and in its order. */
 const SORT_VALUES = ['recent', 'sold', 'priceAsc', 'priceDesc', 'name'] as const;
@@ -294,7 +306,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
     MarketHeaderComponent,
     CourseClosedNoticeComponent,
   ],
-  providers: [OrderTrackingService],
+  providers: [OrderTrackingService, RobotSkinOwnershipService],
   template: `
     <section class="shop" [class.is-showcase]="showcase()">
       @if (!showcase() && courseId()) {
@@ -506,9 +518,6 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                         [courseClosed]="courseClosed()"
                         [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
                         [livesRoom]="livesRoomOf(shopOffer.offer)"
-                        [detailLink]="
-                          marketLink(shopOffer.offer.courseId, 'offers', '' + shopOffer.offer.id)
-                        "
                         (buy)="openPurchaseDialog(shopOffer.offer)"
                       />
                     } @else {
@@ -519,6 +528,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                         [view]="showcase() ? 'cards' : view()"
                         [soldOut]="shopOffer.soldOut"
                         [unavailable]="shopOffer.unavailable"
+                        [owned]="shopOffer.owned"
                         [lack]="shopOffer.lack"
                         [courseClosed]="courseClosed()"
                         [maxLivesReached]="isMaxLivesOffer(shopOffer.offer)"
@@ -531,7 +541,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
 
                 @if (showcase()) {
                   <!-- A selection of the offers, no pager: the Tienda tab lists them all. -->
-                } @else if (total() > pageSizeOptions()[0]) {
+                } @else {
                   <generic-pagination
                     appAnnouncePagination
                     allowCustomPageSize
@@ -550,9 +560,6 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                     (pageChange)="changePage($event)"
                     (pageSizeChange)="setPageSize($event)"
                   />
-                } @else {
-                  <!-- Keeps the pager's room, so the cards keep their size when everything fits one page. -->
-                  <div class="pager-slot" aria-hidden="true"></div>
                 }
               }
             }
@@ -566,6 +573,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
       [balance]="balance()"
       [failed]="!!selectedPurchase()?.view.errorMessage"
       [success]="purchaseSuccess()"
+      [creditsPending]="creditsPending()"
       [processing]="!!selectedPurchase()?.view.processing"
       [(open)]="isConfirmOpen"
       (openChange)="onConfirmOpenChange($event)"
@@ -597,6 +605,13 @@ export class CatalogPageComponent {
   private readonly marketplace = inject(MarketplaceService);
   private readonly orders = inject(OrdersService);
   readonly tracking = inject(OrderTrackingService);
+  /** Robot skins the student already owns: one request per shop visit. */
+  private readonly skins = inject(RobotSkinOwnershipService);
+  /** The tracked order is a confirmed AI credits purchase whose credits LLM is still adding. */
+  readonly creditsPending = computed(() => {
+    const event = this.tracking.event();
+    return !!event && isAwaitingAiCredits(event);
+  });
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
@@ -604,6 +619,7 @@ export class CatalogPageComponent {
   private readonly soundEngine = inject(NotificationSoundEngineService);
   private readonly sound = inject(MechanicSound);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -613,7 +629,6 @@ export class CatalogPageComponent {
   private activeRequest: symbol | null = null;
 
   readonly courseId = input<string>();
-  readonly marketLink = injectStudentMarketLink();
 
   /** Compact storefront widget; shares the complete purchase flow with the catalog. */
   readonly showcase = input(false);
@@ -671,7 +686,9 @@ export class CatalogPageComponent {
     return TYPE_VALUES.flatMap((value, index) => {
       const total = this.typeTotals[index];
       const count = total.hasValue() ? total.value().page.totalElements : 0;
-      if (value === 'AI_CREDITS' && count === 0 && this.typeFilter() !== value) return [];
+      // Skins and AI credits only show as a filter once the course sells them (or it is picked).
+      const sellsOnDemand = value === 'AI_CREDITS' || value === 'ROBOT_SKIN';
+      if (sellsOnDemand && count === 0 && this.typeFilter() !== value) return [];
       return [
         {
           value,
@@ -806,7 +823,9 @@ export class CatalogPageComponent {
   readonly pageOffers = computed(() => {
     const balance = this.balance();
     this.i18n.lang();
-    return this.offers().map(offer => toShopOffer(this.i18n, offer, balance, this.format));
+    return this.offers().map(offer =>
+      toShopOffer(this.i18n, offer, balance, this.format, this.skins.owns(offer.robotSkinId)),
+    );
   });
 
   readonly errorMessage = computed(() => {
@@ -887,6 +906,24 @@ export class CatalogPageComponent {
   private wasTrackingInterrupted = false;
 
   constructor() {
+    // The store's catalog and per-type totals reload silently in the background
+    // so new items or changes made by professors appear without pressing F5.
+    pollEvery(
+      () => {
+        this.catalog.reload();
+        for (const total of this.typeTotals) {
+          total.reload();
+        }
+      },
+      {
+        intervalMs: MARKET_LIST_POLL_MS,
+        isBusy: () =>
+          this.catalog.isLoading() ||
+          this.typeTotals.some(t => t.isLoading()) ||
+          this.isPurchaseRunning(),
+      },
+    );
+
     effect(() => {
       persistViewMode(VIEW_KEY, this.view());
     });
@@ -923,6 +960,12 @@ export class CatalogPageComponent {
       onCleanup(() => observer.disconnect());
     });
     this.destroyRef.onDestroy(() => this.clearSuccessTimer());
+    // Skin ownership is asked only when a skin is on screen, once per visit.
+    effect(() => {
+      if (this.offers().some(offer => offer.itemType === 'ROBOT_SKIN')) {
+        untracked(() => this.skins.request());
+      }
+    });
     effect(() => {
       this.courseId();
       this.clearSuccessTimer();
@@ -977,6 +1020,7 @@ export class CatalogPageComponent {
       if (shouldRefresh) {
         untracked(() => {
           this.catalog.reload();
+          this.skins.refresh();
           this.header.reloadAccount();
           this.resourcesChanged.emit();
         });
@@ -999,8 +1043,13 @@ export class CatalogPageComponent {
     this.searchQuery.set('');
   }
 
+  /** A skin the student already owns is not bought again (the backend rejects it too). */
+  private isOwnedSkin(offer: MarketplaceOffer): boolean {
+    return offer.itemType === 'ROBOT_SKIN' && this.skins.owns(offer.robotSkinId);
+  }
+
   openPurchaseDialog(offer: MarketplaceOffer): void {
-    if (this.isLivesCapOffer(offer)) {
+    if (this.isLivesCapOffer(offer) || this.isOwnedSkin(offer)) {
       return;
     }
     this.endPurchaseSuccess();
@@ -1020,6 +1069,7 @@ export class CatalogPageComponent {
         this.courseClosed() ||
         !isMarketplaceOfferAvailable(offer) ||
         this.isLivesCapOffer(offer) ||
+        this.isOwnedSkin(offer) ||
         (running && !isThisOffer),
       errorMessage: state.status === 'failed' && isThisOffer ? state.message : null,
     };
@@ -1032,6 +1082,7 @@ export class CatalogPageComponent {
       this.courseClosed() ||
       !isMarketplaceOfferAvailable(offer) ||
       this.isLivesCapOffer(offer) ||
+      this.isOwnedSkin(offer) ||
       offer.courseId !== this.courseId()
     ) {
       return;
@@ -1041,6 +1092,8 @@ export class CatalogPageComponent {
     this.activeRequest = requestToken;
     const idempotencyKey = this.intents.acquire(offer.courseId, offer.id);
     this.purchaseState.set({ status: 'processing', offerId: offer.id });
+    // Flush synchronously so the confirm button disables on the first click under zoneless CD.
+    this.cdr.detectChanges();
 
     this.orders
       .createOrder({ offerId: offer.id, courseId: offer.courseId, idempotencyKey })

@@ -2,11 +2,11 @@ import { TestCard } from '../cards/test-card.model';
 
 import {
   computeTotals,
-  effectivePercentage,
   MAX_TESTS,
   methodsCount,
   splitEvenly,
   totalsLimitErrors,
+  weightsSumError,
 } from './grading-totals';
 
 /**
@@ -32,21 +32,30 @@ function card(overrides: Partial<TestCard> = {}): TestCard {
 }
 
 describe('splitEvenly', () => {
-  it('gives every card the same weight, 100 divided by the count rounded to 2 decimals', () => {
-    expect(splitEvenly(1)).toEqual([100]);
-    expect(splitEvenly(2)).toEqual([50, 50]);
-    expect(splitEvenly(3)).toEqual([33.33, 33.33, 33.33]);
-    expect(splitEvenly(7)).toEqual(Array.from({ length: 7 }, () => 14.29));
+  const cardsWith = (weights: readonly number[]): TestCard[] =>
+    weights.map(points => card({ points }));
+
+  for (const n of [1, 2, 3, 4, 6, 7, 9, 11, 100]) {
+    it(`gives all ${n} tests the same weight, round(100 / n, 5), and the sum is accepted`, () => {
+      const weights = splitEvenly(n) ?? [];
+      const expected = Math.round((100 / n) * 1e5) / 1e5;
+
+      expect(weights).toEqual(Array.from({ length: n }, () => expected));
+      expect(weightsSumError(cardsWith(weights))).toBeNull();
+    });
+  }
+
+  it('keeps five decimals and does not hand the remainder to the first tests', () => {
+    expect(splitEvenly(3)).toEqual([33.33333, 33.33333, 33.33333]);
+    expect(splitEvenly(7)).toEqual(Array.from({ length: 7 }, () => 14.28571));
     expect(splitEvenly(MAX_TESTS)).toEqual(Array.from({ length: MAX_TESTS }, () => 1));
   });
 
-  it('shows in each card the same number as its effective percentage', () => {
-    for (const n of [1, 2, 3, 6, 7, 33, MAX_TESTS]) {
+  it('stays within 0.0005 of 100 for every count up to the tests cap', () => {
+    for (let n = 1; n <= MAX_TESTS; n++) {
       const weights = splitEvenly(n) ?? [];
       const total = weights.reduce((sum, weight) => sum + weight, 0);
-      for (const weight of weights) {
-        expect(effectivePercentage(weight, total)).toBe(weight);
-      }
+      expect(Math.abs(total - 100)).toBeLessThanOrEqual(0.0005);
     }
   });
 
@@ -57,20 +66,59 @@ describe('splitEvenly', () => {
   });
 });
 
-describe('effectivePercentage', () => {
-  it('is weight / total * 100 rounded to 2 decimals', () => {
-    expect(effectivePercentage(1, 3)).toBe(33.33);
-    expect(effectivePercentage(2, 3)).toBe(66.67);
-    expect(effectivePercentage(1, 7)).toBe(14.29);
-    expect(effectivePercentage(50, 100)).toBe(50);
-    expect(effectivePercentage(0.5, 1.5)).toBe(33.33);
+describe('weightsSumError', () => {
+  it('is null when the weights add up to 100, so 51 + 49 is valid', () => {
+    expect(weightsSumError([card({ points: 51 }), card({ points: 49 })])).toBeNull();
   });
 
-  it('is null without a weight or without a positive total', () => {
-    expect(effectivePercentage(null, 3)).toBeNull();
-    expect(effectivePercentage(NaN, 3)).toBeNull();
-    expect(effectivePercentage(1, 0)).toBeNull();
-    expect(effectivePercentage(1, NaN)).toBeNull();
+  it('says how much is over when the sum passes 100: 51 + 50', () => {
+    expect(weightsSumError([card({ points: 51 }), card({ points: 50 })])).toEqual({
+      kind: 'over',
+      total: 101,
+      amount: 1,
+    });
+  });
+
+  it('says how much is missing when the sum is below 100', () => {
+    expect(weightsSumError([card({ points: 60 }), card({ points: 35 })])).toEqual({
+      kind: 'missing',
+      total: 95,
+      amount: 5,
+    });
+  });
+
+  it('tolerates a 0.01 rounding gap: 33.33 x 3 = 99.99 is valid, 99.98 is not', () => {
+    const three = [33.33, 33.33, 33.33].map(points => card({ points }));
+    expect(weightsSumError(three)).toBeNull();
+    expect(weightsSumError([33.33, 33.33, 33.32].map(points => card({ points })))).toEqual({
+      kind: 'missing',
+      total: 99.98,
+      amount: 0.02,
+    });
+  });
+
+  it('rejects sums whose gap exceeds WEIGHT_TOLERANCE with 5 decimals: 50 + 49.98501', () => {
+    const cards = [card({ points: 50 }), card({ points: 49.98501 })];
+    expect(weightsSumError(cards)).toEqual({
+      kind: 'missing',
+      total: 99.99,
+      amount: 0.01499,
+    });
+  });
+
+  it('shows the total of a 99.99999 split as 100 and accepts weights with 5 decimals', () => {
+    const three = [33.33333, 33.33333, 33.33333].map(points => card({ points }));
+    expect(computeTotals(three).points).toBe(100);
+    expect(weightsSumError(three)).toBeNull();
+  });
+
+  it('is null without cards, and counts a card without a weight as 0', () => {
+    expect(weightsSumError([])).toBeNull();
+    expect(weightsSumError([card({ points: null })])).toEqual({
+      kind: 'missing',
+      total: 0,
+      amount: 100,
+    });
   });
 });
 

@@ -118,4 +118,80 @@ describe('ContentPreviewComponent', () => {
     expect(host.textContent).toContain('Guía con script');
     expect(host.textContent).toContain('Texto seguro');
   });
+
+  it('offers to copy the text only when asked to', () => {
+    const text: ContentPreview = { kind: 'text', text: 'hola', truncated: false };
+    expect(render(text).textContent).not.toContain('Copiar');
+
+    fixture.componentRef.setInput('showCopy', true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Copiar');
+  });
+
+  it('names the plain text by its file, without a language tag', () => {
+    fixture.componentRef.setInput('fileName', 'notas.txt');
+    const head = render({ kind: 'text', text: 'hola', truncated: false }).querySelector(
+      '.tpi-code-head',
+    );
+
+    expect(head?.textContent).toContain('notas.txt');
+    expect(head?.querySelector('.tpi-code-lang')).toBeNull();
+  });
+
+  it('keeps a name for the plain text of a file that has none', () => {
+    const host = render({ kind: 'text', text: 'hola', truncated: false });
+
+    expect(host.querySelector('.tpi-code-lang')?.textContent).toBe('text');
+    expect(host.querySelector('pre')?.getAttribute('aria-label')).toBeTruthy();
+  });
+
+  it('draws a shell snippet of a markdown file as a terminal and any other as code', () => {
+    const host = render({
+      kind: 'markdown',
+      text: ['```bash', 'git init', '```', '', '```java', 'class A {}', '```'].join('\n'),
+      truncated: false,
+    });
+    const blocks = Array.from(host.querySelectorAll('.tpi-code-block'));
+
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].classList.contains('tpi-code-terminal')).toBe(true);
+    expect(blocks[0].querySelector('.tpi-code-lang')?.textContent).toBe('Terminal');
+    expect(blocks[1].classList.contains('tpi-code-terminal')).toBe(false);
+    expect(blocks[1].querySelector('.tpi-code-lang')?.textContent).toBe('java');
+  });
+
+  it('shows a download icon in the notice of a file without preview', () => {
+    const host = render({ kind: 'none' });
+
+    expect(host.querySelector('.viewer-empty generic-icon[name="download"]')).not.toBeNull();
+  });
+
+  it('opens a relative link of a markdown file on the page it comes from, in a new tab', () => {
+    fixture.componentRef.setInput('linkBase', 'https://github.com/utn/tp/blob/0123456/README.md');
+    const links = Array.from(
+      render({
+        kind: 'markdown',
+        text: '[guia](docs/guia.md) y [setup](#setup)',
+        truncated: false,
+      }).querySelectorAll('a'),
+    );
+
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      'https://github.com/utn/tp/blob/0123456/docs/guia.md',
+      'https://github.com/utn/tp/blob/0123456/README.md#setup',
+    ]);
+    // Each one points at GitHub, not at the app, so it opens outside the course page.
+    expect(links.every(link => link.getAttribute('target') === '_blank')).toBe(true);
+  });
+
+  it('leaves a relative link of a markdown file inside the app when no base is given', () => {
+    const link = render({
+      kind: 'markdown',
+      text: '[guia](docs/guia.md)',
+      truncated: false,
+    }).querySelector('a');
+
+    expect(link?.getAttribute('target')).toBeNull();
+  });
 });

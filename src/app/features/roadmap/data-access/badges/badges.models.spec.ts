@@ -13,6 +13,32 @@ describe('badge criteria', () => {
     expect(CRITERION_LABEL.MAX_STREAK).toBe('Racha máxima alcanzada');
   });
 
+  it('knows the IDE tutorial criterion: labelled, with no value and in the nodes category', () => {
+    expect(CRITERION_LABEL.IDE_TUTORIAL_COMPLETED).toBe('Tutorial del IDE completado');
+    expect(CRITERIA_WITH_VALUE.has('IDE_TUTORIAL_COMPLETED')).toBe(false);
+    expect(badgeCategory({ type: 'CROSS_CUTTING', criterion: 'IDE_TUTORIAL_COMPLETED' })).toBe(
+      'NODES',
+    );
+  });
+
+  it('keeps the exact list of criteria the roadmap service fixes in its own test', () => {
+    // BadgeCriterionTest (tpi-roadmap) lists these in this order; the front must name every one of them.
+    expect(Object.keys(CRITERION_LABEL)).toEqual([
+      'MIN_XP',
+      'SECTION_NO_LIVES_LOST',
+      'NODE_NO_RETRIES',
+      'LIFE_RECOVERED',
+      'LEVEL_REACHED',
+      'ZONE_P90',
+      'SPECIFIC_MANDATORY_NODE',
+      'OPTIONAL_NODE_COMPLETED',
+      'SECTION_IN_ONE_DAY',
+      'FIRST_ON_NODE',
+      'MAX_STREAK',
+      'IDE_TUTORIAL_COMPLETED',
+    ]);
+  });
+
   it('requires a value for the streak criterion, as for XP and level', () => {
     expect(CRITERIA_WITH_VALUE.has('MAX_STREAK')).toBe(true);
   });

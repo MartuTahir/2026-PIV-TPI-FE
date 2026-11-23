@@ -12,6 +12,10 @@ export interface WriteHttpErrorDetails {
   readonly title: string | undefined;
   readonly detail: string | undefined;
   readonly retryAfter: string | undefined;
+  /** Component the problem names, when the backend sends one (`component` or `details.component`). */
+  readonly component?: string;
+  /** Selectors missing from `tests/grading.yml`, when the backend sends them. */
+  readonly missingSelectors?: readonly string[];
 }
 
 /**
@@ -23,6 +27,8 @@ export class WriteHttpError extends Error {
   readonly title: string | undefined;
   readonly detail: string | undefined;
   readonly retryAfter: string | undefined;
+  readonly component: string | undefined;
+  readonly missingSelectors: readonly string[] | undefined;
 
   constructor(
     readonly status: number,
@@ -41,6 +47,8 @@ export class WriteHttpError extends Error {
     this.title = details.title;
     this.detail = details.detail;
     this.retryAfter = details.retryAfter;
+    this.component = details.component;
+    this.missingSelectors = details.missingSelectors;
   }
 }
 
@@ -76,6 +84,7 @@ export function writeHttpFailure(
 ): { status: number; details: WriteHttpErrorDetails } | undefined {
   if (error instanceof ApiError) {
     const problem = error.problem;
+    const record = problem as unknown as Record<string, unknown>;
     return {
       status: problem.status,
       details: {
@@ -85,6 +94,8 @@ export function writeHttpFailure(
         detail: problem.detail,
         retryAfter:
           problem.retryAfterSeconds !== undefined ? String(problem.retryAfterSeconds) : undefined,
+        component: problemComponent(record),
+        missingSelectors: problemMissingSelectors(record),
       },
     };
   }
@@ -102,11 +113,39 @@ export function writeHttpFailure(
         title: stringProperty(record, 'title'),
         detail: textDetail ?? stringProperty(record, 'detail'),
         retryAfter: error.headers?.get('Retry-After') ?? undefined,
+        component: record ? problemComponent(record) : undefined,
+        missingSelectors: record ? problemMissingSelectors(record) : undefined,
       },
     };
   }
 
   return undefined;
+}
+
+/** Component id a problem names: a top-level `component`, or `details.component` when `details` is an object. */
+function problemComponent(record: Record<string, unknown>): string | undefined {
+  const own = stringProperty(record, 'component');
+  if (own) return own;
+  const nested = record['details'];
+  return isRecord(nested) ? stringProperty(nested, 'component') : undefined;
+}
+
+/**
+ * Missing selectors a problem reports, reading `missingSelectors` (or `missing_selectors`) from
+ * the root problem object, `details`, or `params`.
+ */
+function problemMissingSelectors(record: Record<string, unknown>): readonly string[] | undefined {
+  return (
+    stringArrayProperty(record, 'missingSelectors', 'missing_selectors') ??
+    nestedStringArray(record['details']) ??
+    nestedStringArray(record['params'])
+  );
+}
+
+function nestedStringArray(node: unknown): readonly string[] | undefined {
+  return isRecord(node)
+    ? stringArrayProperty(node, 'missingSelectors', 'missing_selectors')
+    : undefined;
 }
 
 /**
@@ -266,6 +305,26 @@ function stringProperty(
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
+function stringArrayProperty(
+  record: Record<string, unknown> | undefined,
+  ...keys: readonly string[]
+): readonly string[] | undefined {
+  for (const key of keys) {
+    const raw = record?.[key];
+    if (!Array.isArray(raw)) {
+      continue;
+    }
+    const items = raw
+      .filter((item): item is string => typeof item === 'string')
+      .map(item => item.trim())
+      .filter(item => item !== '');
+    if (items.length > 0) {
+      return items;
+    }
+  }
+  return undefined;
+}
+
 const COMPOSITION_FAILURES: Readonly<Record<string, string>> = {
   TECHNOLOGY_SELECTION_UNRESOLVED: 'unresolved',
   TECHNOLOGY_SELECTION_INCONSISTENT: 'inconsistent',
@@ -276,6 +335,9 @@ const COMPOSITION_FAILURES: Readonly<Record<string, string>> = {
   COMPOSITION_VERSION_REQUIRED: 'versionRequired',
   EXECUTION_FUNCTION_REQUIRED: 'functionRequired',
   EXECUTION_FUNCTION_NOT_APPLICABLE: 'functionNotApplicable',
+  STACK_UNAVAILABLE: 'stackUnavailable',
+  FRONTEND_KIND_NOT_SUPPORTED: 'frontendNotSupported',
+  FRONTEND_KIND_UNAVAILABLE: 'frontendUnavailable',
 };
 
 /**

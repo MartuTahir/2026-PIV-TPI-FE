@@ -1,6 +1,11 @@
 <app-page
-  [title]="'courses.sectionForm.titles.newSubsection' | t"
-  [subtitle]="parentName()"
+  [title]="
+    (isSection()
+      ? 'courses.sectionForm.titles.newSection'
+      : 'courses.sectionForm.titles.newSubsection'
+    ) | t
+  "
+  [subtitle]="subtitle()"
   [backLink]="backLink()"
   [backLabel]="'challengeNodeCreate.backToCourse' | t"
 >
@@ -22,7 +27,7 @@
               [variant]="
                 i === activeIndex() ? 'primary' : i < activeIndex() ? 'secondary' : 'ghost'
               "
-              [disabled]="creating()"
+              [disabled]="creating() || (i > activeIndex() && !f.canAdvance())"
               [attr.aria-current]="i === activeIndex() ? 'step' : null"
               [attr.aria-label]="
                 'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
@@ -41,12 +46,13 @@
     </nav>
   }
 
-  <generic-page-loading
-    [level]="2"
-    [title]="'challengeNodeCreate.loading' | t"
-    [loading]="loading()"
-  />
-  @if (!loading()) {
+  <!-- While it loads, the placeholder draws the strip and the card of the form. -->
+  @if (loading()) {
+    <app-form-steps-skeleton actions [count]="2" />
+  }
+  @if (loading()) {
+    <app-form-skeleton layout="form" showActions [label]="'challengeNodeCreate.loading' | t" />
+  } @else {
     @if (!canWrite()) {
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
@@ -60,7 +66,7 @@
       <generic-card class="cn-card" padding="md">
         <app-section-form-modal
           mode="create"
-          entityKind="subsection"
+          [entityKind]="kind()"
           presentation="inline"
           [showPrerequisites]="true"
           [prerequisiteOptions]="prerequisiteOptions()"
@@ -82,10 +88,7 @@
         }
         @if (form()?.isLastStep() ?? true) {
           <generic-button variant="primary" [disabled]="creating()" (click)="form()?.submit()">
-            {{
-              (creating() ? 'courses.sectionForm.creating' : 'courses.sectionForm.createSubsection')
-                | t
-            }}
+            {{ (creating() ? 'courses.sectionForm.creating' : createKey()) | t }}
           </generic-button>
         } @else {
           <generic-button variant="primary" [disabled]="creating()" (click)="form()?.next()">

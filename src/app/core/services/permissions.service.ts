@@ -36,15 +36,21 @@ const RULES = {
    */
   manageStudentKeyPolicy: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
-   * Practical authoring and its catalogue: only PROFESSOR. The course question bank uses
-   * `readTheoreticalBank`, independently of the practical payload service's authoring rule.
+   * Practical authoring uses the service's own write code. PROFESSOR is the outage fallback; a
+   * ready capability snapshot also lets ADMIN author when its pack contains that grant.
    */
   authorChallenges: ['PROFESSOR'],
   /**
-   * The course question bank (theoretical-challenge#204): `item.read`, PROFESSOR or GESTOR.
-   * Courses and the theoretical backend still check membership and write access per operation.
+   * The course question bank (theoretical-challenge#204): `item.read`. PROFESSOR and GESTOR are
+   * the outage fallback; ADMIN is offered it when the effective capability snapshot grants it.
    */
   readTheoreticalBank: ['PROFESSOR', 'GESTOR'],
+  /** Create, edit, import and categorize course bank items (`theoretical-challenge.item.write`). */
+  writeTheoreticalBank: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /** Edit section settings (`course.section-settings.write`). */
+  writeSectionSettings: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /** Select or refresh a repository (`course.content-repository.write`). */
+  writeContentRepository: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * Generating a one-use local Git command (`git-local/authorizations`). It has its own
    * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
@@ -56,6 +62,12 @@ const RULES = {
    * `manageChallengeGitAuthorizations`; this read code never opens a mutation.
    */
   viewPersonalGitCredentials: ['PROFESSOR'],
+  /**
+   * "Acceso para agentes (MCP)": the professor's personal access tokens for AI agents
+   * (users-service `/auth/agent-tokens`). The backend asks for the PROFESSOR role in code and an
+   * organization; there is no permission code, so the role table decides.
+   */
+  manageAgentAccess: ['PROFESSOR'],
   /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
    * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
@@ -70,6 +82,19 @@ const RULES = {
    * backend's edit rule then decides per challenge row, as for the variants.
    */
   recalculateGrades: ['PROFESSOR'],
+  /**
+   * The retest of the submitted attempts after the tests or the rubric of a challenge changed
+   * (`/assessment/challenges/{id}/retest-*`: `practical-challenge.regrade.read` to read, `.regrade.write` to ask,
+   * `.grade-adjustment.write` to confirm, legacy PROFESSOR). The backend then applies the cohort rule: a teacher of
+   * the cohort reads, a professor or coordinator of the cohort acts, a read-only teacher gets 403 on the writes.
+   */
+  retestAttempts: ['PROFESSOR'],
+  /**
+   * The turn and step budget of the assistant per challenge (`GET|PUT /challenges/{id}/assistant-usage-budget`,
+   * `practical-challenge.rubric.read` and `.write`, legacy PROFESSOR), the same codes as the token caps beside it.
+   */
+  readAssistantUsageBudget: ['PROFESSOR'],
+  editAssistantUsageBudget: ['PROFESSOR'],
   readBugFixBaseline: ['PROFESSOR'],
   runBugFixBaseline: ['PROFESSOR'],
   readRefactoringBaseline: ['PROFESSOR'],
@@ -95,7 +120,7 @@ const RULES = {
    * course role (read-only or not) is decided by Courses and the front asks the cohort context.
    */
   readTheoreticalChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
-  /** Compose, edit, restore and re-score a quiz: `content.write` (PROFESSOR, GESTOR); ADMIN reads only. */
+  /** Compose, edit, restore and re-score a quiz: `content.write`; the snapshot can grant it to ADMIN. */
   writeTheoreticalQuizzes: ['PROFESSOR', 'GESTOR'],
   /** Correct, rectify and resolve appeals: `correction.write` and a PROFESSOR of the course; GESTOR and ADMIN get 403. */
   correctTheoreticalAnswers: ['PROFESSOR'],
@@ -103,9 +128,8 @@ const RULES = {
   resolveTheoreticalIntegrity: ['PROFESSOR'],
   /**
    * The AI question generator and the review of its drafts (llm-service `llm.generation.write`).
-   * The ADMIN pack holds the code too, but the flow lists the own cohorts (`/course-cohorts/me`
-   * answers 403 to an ADMIN, tpi-course#75) and ends in the bank (`theoretical-challenge.item.write`,
-   * PROFESSOR pack only), so the role must hold as well.
+   * Its own capability code and the course's bank write permission control ready snapshots;
+   * PROFESSOR is the outage fallback.
    */
   generateQuestions: ['PROFESSOR'],
   /** Answering an own theoretical attempt (`theoretical-challenge.attempt.write`, STUDENT pack). */
@@ -248,8 +272,8 @@ const RULES = {
   /**
    * Writing the global AI providers, the evaluator models and the global key funds. llm-service
    * asks the human ADMIN role AND `llm.provider.write` / `llm.catalog.write` /
-   * `llm.consumption.write`, which only the platform pack holds today: an organization ADMIN reads
-   * those screens but every write answers 403, so the actions stay hidden without the code.
+   * `llm.consumption.write`. The ADMIN pack holds `llm.catalog.write` (tpi-users V202), so the
+   * organization ADMIN also writes the function policies; the actions stay hidden without the code.
    */
   manageAiProviders: ['ADMIN'],
   manageAiModels: ['ADMIN'],
@@ -321,22 +345,25 @@ const RULES = {
    * legacyRoles = {ADMIN, PROFESSOR, GESTOR})`. The front only opens the door: the Backoffice asks
    * T02 whether the caller is staff of that course (403 when not) and its row-level security keeps
    * the rest out. The role table keeps develop's ADMIN and PROFESSOR; with the snapshot ready, any
-   * pack holding the code reads it.
+   * pack holding the code reads it. The panel is a screen of the course staff: an account carrying
+   * the ADMIN role never enters it (`openTeacherPanel` is closed to it) and reads its courses from
+   * the academic summary instead.
    */
   viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The teacher panel as a tab of the course (`courses/:cohortId/teacher-panel`): the same endpoint
    * and code as `viewTeacherPanel`, offered to the staff of the course. The route also asks the
-   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN
-   * keeps the panel inside the Backoffice and is left out of the tab (`NOT_FOR_ADMIN_ROLE`): it
-   * enters any course of its organization as a read-only professor and holds the code too.
+   * teaching membership of the cohort, and the Backoffice asks T02 again on every read. An ADMIN is
+   * left out of the tab (`NOT_FOR_ADMIN_ROLE`), as of every other door to the panel: it enters any
+   * course of its organization as a read-only professor and holds the code too.
    */
   viewCourseTeacherPanel: ['PROFESSOR', 'GESTOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
    * only ever sees their own courses; the GESTOR pack holds the code but develop gives the
-   * organization-wide report scope to ADMIN only, so the role must hold as well.
+   * organization-wide report scope to ADMIN only, so the role must hold as well. An ADMIN no longer
+   * reaches it: the entry to the panel (`openTeacherPanel`) is closed to that role.
    */
   viewPlatformTeacherPanel: ['ADMIN'],
   /**
@@ -344,8 +371,9 @@ const RULES = {
    * panel of one course (`viewTeacherPanel`) or the one of every course together
    * (`viewPlatformTeacherPanel`). Never decided on its own: `can()` asks those two, so the code and
    * the role of each stay the single source and an ADMIN that only holds the aggregate code is not
-   * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
-   * `viewTeacherPanel`. This role table is only their union.
+   * left without the panel it can read. A course (`reports/teacher/:courseId`) asks this entry and
+   * `viewTeacherPanel` too. This role table is only their union. Closed to the ADMIN role
+   * (`NOT_FOR_ADMIN_ROLE`): the panel is a screen of the PROFESSOR and the GESTOR.
    */
   openTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
@@ -429,16 +457,13 @@ const RULES = {
    * not included because the Sandbox endpoint answers 403 to an ADMIN (O1).
    */
   configureAutoGrading: ['PROFESSOR'],
-  /**
-   * Cohort tabs backed by Courses content, attendance and parameter permissions. Courses lets an
-   * ADMIN into any cohort of its organization as a read-only professor, but the ADMIN pack holds
-   * none of these codes (CRS-AUTHZ3), so those tabs would only show 403s.
-   */
-  readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT'],
-  readCourseAttendance: ['PROFESSOR', 'GESTOR'],
-  configureCohortParameters: ['PROFESSOR', 'GESTOR'],
-  /** The own cohorts (T02 `GET /course/course-cohorts/me` answers 403 to an ADMIN, tpi-course#75). */
-  listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT'],
+  /** Cohort reads backed by effective Courses permissions and the cohort membership context. */
+  readCourseContent: ['PROFESSOR', 'GESTOR', 'STUDENT', 'ADMIN'],
+  publishInteractiveHtml: ['PROFESSOR', 'GESTOR'],
+  readCourseAttendance: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  configureCohortParameters: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /** Cohorts available to the current person; ADMIN access is granted by its organization scope. */
+  listOwnCohorts: ['GESTOR', 'PROFESSOR', 'STUDENT', 'ADMIN'],
   /** Attempts by student per course/challenge: visible only to professors and admins. */
   viewCourseAttempts: ['PROFESSOR', 'ADMIN'],
   /**
@@ -446,11 +471,20 @@ const RULES = {
    * roles, and lists every non-deleted cohort to an ADMIN (`listCohortsForAdmin`).
    */
   pickTeacherPanelCourse: ['GESTOR', 'PROFESSOR', 'STUDENT', 'ADMIN'],
-  /**
-   * One cohort read by its id (T02 `GET /course-cohorts/{id}` answers 403 to an ADMIN; add the
-   * role once tpi-course#139 lets it in).
-   */
-  readCohortById: ['GESTOR', 'PROFESSOR', 'STUDENT'],
+  /** One cohort read by id; ADMIN must also hold the organization-wide read scope. */
+  readCohortById: ['GESTOR', 'PROFESSOR', 'STUDENT', 'ADMIN'],
+  /** Course cohort scope permissions used by Courses for users without a cohort assignment. */
+  readAnyCohort: ['ADMIN'],
+  manageAnyCohort: ['GESTOR', 'ADMIN'],
+  manageAnyCohortParticipants: ['GESTOR', 'ADMIN'],
+  manageAnyCohortGroups: ['GESTOR', 'ADMIN'],
+  inviteProfessorsToAnyCohort: ['GESTOR', 'ADMIN'],
+  writeAnyCohortContent: ['ADMIN'],
+  changeAnyCohortLifecycle: ['GESTOR', 'ADMIN'],
+  archiveAnyCohort: ['ADMIN'],
+  createCourseCohort: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /** Attendance mutation permission; ADMIN access also requires the cohort content scope. */
+  writeCourseAttendance: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * The ingestion monitor and the light read of every source's freshness (T12
    * `GET /reports/health/freshness`, `/reports/ingestion/**`). The backend serves them to the
@@ -549,9 +583,6 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
   'exportOrganizationSummary',
-  // Courses answers 403 to an ADMIN on `/course-cohorts/me` and `/{id}` (tpi-course#75, #139).
-  'listOwnCohorts',
-  'readCohortById',
   // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.
   'viewOwnInventory',
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
@@ -582,13 +613,59 @@ const ADMIN_WHEN_LEGACY_ROLES: readonly Capability[] = [
 
 /**
  * Capabilities closed to an account carrying the ADMIN role, whatever its codes: the screen is for
- * the staff of a course, and an ADMIN reaches the same data from the Backoffice. A role-less account
- * is decided by the permission snapshot, as everywhere else.
+ * the staff of a course (the PROFESSOR and the GESTOR), and an ADMIN reads its courses from the
+ * academic summary. It covers both doors to the teacher panel: the course tab and the entry of the
+ * Backoffice (`openTeacherPanel`, checked before its delegates, which the routes of the panel ask).
+ * The capabilities the panel reads inside stay as they are. A role-less account is decided by the
+ * permission snapshot, as everywhere else.
  */
-const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel'];
+const NOT_FOR_ADMIN_ROLE: readonly Capability[] = ['viewCourseTeacherPanel', 'openTeacherPanel'];
 
 /** Write capabilities with no role fallback: they need the permission snapshot to be ready. */
-const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = ['manageInstitutionalGoldenSet'];
+const WRITE_NEEDS_SNAPSHOT: readonly Capability[] = [
+  'manageInstitutionalGoldenSet',
+  'publishInteractiveHtml',
+  'writeTheoreticalBank',
+];
+
+/** Additional scope checks for actions Courses exposes across unassigned cohorts. */
+const ADMIN_COURSE_PERMISSION_GROUPS: Partial<Record<Capability, readonly (readonly string[])[]>> =
+  {
+    listOwnCohorts: [['course.cohort.read'], ['course.cohort-scope.read']],
+    readCohortById: [['course.cohort.read'], ['course.cohort-scope.read']],
+    readAnyCohort: [['course.cohort-scope.read']],
+    manageAnyCohort: [['course.cohort-management.write']],
+    manageAnyCohortParticipants: [['course.cohort.write'], ['course.cohort-management.write']],
+    manageAnyCohortGroups: [['course.groups.write'], ['course.cohort-management.write']],
+    inviteProfessorsToAnyCohort: [
+      ['course.professor-invitation.write'],
+      ['course.cohort-management.write'],
+    ],
+    writeAnyCohortContent: [['course.content.write'], ['course.cohort-content.write']],
+    changeAnyCohortLifecycle: [['course.cohort.write'], ['course.cohort-lifecycle.write']],
+    archiveAnyCohort: [['course.cohort.write'], ['course.cohort-archive.write']],
+    createCourseCohort: [['course.cohort-creation.write']],
+    createSubject: [['course.course-base.write']],
+    writeCourseAttendance: [['course.attendance.write'], ['course.cohort-content.write']],
+    writeSectionSettings: [['course.section-settings.write'], ['course.cohort-content.write']],
+    writeContentRepository: [['course.content-repository.write'], ['course.cohort-content.write']],
+    configureCohortParameters: [['course.cohort.configure'], ['course.cohort-management.write']],
+    publishInteractiveHtml: [['course.interactive-html.write'], ['course.cohort-content.write']],
+    writeTheoreticalBank: [['theoretical-challenge.item.write']],
+  };
+
+/** The same management scopes apply to GESTOR; its role fallback remains available during outages. */
+const COHORT_SCOPE_PERMISSION_GROUPS: Partial<Record<Capability, readonly (readonly string[])[]>> =
+  {
+    manageAnyCohort: [['course.cohort-management.write']],
+    manageAnyCohortParticipants: [['course.cohort.write'], ['course.cohort-management.write']],
+    manageAnyCohortGroups: [['course.groups.write'], ['course.cohort-management.write']],
+    inviteProfessorsToAnyCohort: [
+      ['course.professor-invitation.write'],
+      ['course.cohort-management.write'],
+    ],
+    changeAnyCohortLifecycle: [['course.cohort.write'], ['course.cohort-lifecycle.write']],
+  };
 
 /** Permission codes delivered by the capability snapshot; unmigrated capabilities keep role fallback. */
 const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
@@ -608,16 +685,24 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
   readTheoreticalBank: ['theoretical-challenge.item.read'],
+  writeTheoreticalBank: ['theoretical-challenge.item.write'],
   manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
   viewPersonalGitCredentials: ['practical-challenge.git-authorization.read'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
+  retestAttempts: ['practical-challenge.regrade.read'],
+  readAssistantUsageBudget: ['practical-challenge.rubric.read'],
+  editAssistantUsageBudget: ['practical-challenge.rubric.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],
   runBugFixBaseline: ['practical-challenge.bugfix-baseline.write'],
   readRefactoringBaseline: ['practical-challenge.refactoring-baseline.read'],
   runRefactoringBaseline: ['practical-challenge.refactoring-baseline.write'],
   createSubject: ['course.course-base.write'],
+  createCourseCohort: ['course.cohort-creation.write'],
+  writeCourseAttendance: ['course.attendance.write'],
+  writeSectionSettings: ['course.section-settings.write'],
+  writeContentRepository: ['course.content-repository.write'],
   editUsers: ['users.users.write'],
   manageUserRoles: ['users.roles.write'],
   managePlatformOrganizations: [
@@ -696,6 +781,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   viewAttemptEvidence: ['practical-challenge.assessment-evidence.read'],
   configureAutoGrading: ['sandbox.grading-profile.read'],
   readCourseContent: ['course.content.read'],
+  publishInteractiveHtml: ['course.interactive-html.write'],
   readCourseAttendance: ['course.attendances.read'],
   configureCohortParameters: ['course.cohort.configure'],
   listOwnCohorts: ['course.cohort.read'],
@@ -781,6 +867,9 @@ export class PermissionsService {
     if (capability === 'viewAcademicSummary') {
       return this.can('viewPlatformOverview') && this.can('useReportBuilder');
     }
+    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
+      return false;
+    }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];
@@ -788,6 +877,25 @@ export class PermissionsService {
     const organizationId = this.tokenStore.organizationId();
     if (organizationId === null && !isPlatformCapability) return false;
     if (isPlatformCapability && organizationId !== null) return false;
+    const adminRequirements = ADMIN_COURSE_PERMISSION_GROUPS[capability];
+    if (adminRequirements && this.tokenStore.hasAnyRole(['ADMIN'])) {
+      return (
+        this.capabilities.state() === 'ready' &&
+        adminRequirements.every(group =>
+          group.some(permission => this.capabilities.has(permission)),
+        )
+      );
+    }
+    const cohortScopeRequirements = COHORT_SCOPE_PERMISSION_GROUPS[capability];
+    if (cohortScopeRequirements) {
+      if (!this.tokenStore.hasAnyRole(RULES[capability])) return false;
+      if (this.capabilities.state() !== 'ready') {
+        return !this.tokenStore.hasAnyRole(['ADMIN']);
+      }
+      return cohortScopeRequirements.every(group =>
+        group.some(permission => this.capabilities.has(permission)),
+      );
+    }
     // GoldenSet keeps ADMIN only when legacy roles are present; a role-less human is
     // decided by the permission snapshot (GoldenSetAuthorization in llm-service).
     if (
@@ -795,9 +903,6 @@ export class PermissionsService {
       this.tokenStore.hasAnyRole(ASSIGNABLE_ROLES) &&
       !this.tokenStore.hasAnyRole(['ADMIN'])
     ) {
-      return false;
-    }
-    if (NOT_FOR_ADMIN_ROLE.includes(capability) && this.tokenStore.hasAnyRole(['ADMIN'])) {
       return false;
     }
     // Writes fail closed: until the snapshot is ready the role table would offer them to a

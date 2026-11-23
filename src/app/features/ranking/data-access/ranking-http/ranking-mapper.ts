@@ -14,6 +14,7 @@ import {
   BackendRankingCutoff,
   BackendRankingRow,
   BackendRankingView,
+  BackendStudentRankingView,
   BackendTiebreak,
 } from './backend-ranking.dto';
 
@@ -69,6 +70,7 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     celebrationDance: sanitizeAvatarDance(row.celebrationDance),
     celebrationAvatar: lookOf(row.celebrationAvatar),
     position: row.position,
+    displayPosition: row.displayPosition,
     avatar,
     xpTotal: row.xpTotal ?? 0,
     nodeLevel: row.stats.level ?? null,
@@ -80,6 +82,7 @@ function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnon
     lostLives: row.stats.lostLives,
     completedExercises: row.stats.completedExercises ?? 0,
     xpReachedAt: row.stats.xpReachedAt ?? null,
+    ...(row.stats.rankingState && { rankingState: row.stats.rankingState }),
     mandatoryPassedPct: row.stats.mandatoryPassedPct ?? 0,
     mandatoryPassed: row.stats.mandatoryPassed ?? null,
     mandatoryTotal: row.stats.mandatoryTotal ?? null,
@@ -105,6 +108,8 @@ function toIdentified(
   return {
     ...statsOf(row, mine ? self.avatar : placeholderAvatar(studentId)),
     studentId,
+    cut: row.cut ?? null,
+    gapBefore: row.gapBefore ?? false,
     name: mine ? self.name : (filled(known?.name, profile?.firstNames) ?? UNKNOWN_NAME),
     // Never a piece of the id: a student that neither Courses nor the profile names is "Estudiante".
     lastName: mine ? self.lastName : (filled(known?.lastName, profile?.lastNames) ?? ''),
@@ -132,10 +137,49 @@ function toCutoff(cutoff: BackendRankingCutoff, order: RankingOrder): RankingCut
  * Legacy student responses keep peers anonymous. Configured responses may identify peers when
  * Roadmap disclosed their names; a redacted row has no student id and stays anonymous.
  */
-function toRow(row: BackendRankingRow, self: SelfProfile): RankingRow | RankingAnonRow {
-  return row.studentId && row.studentId === self.id
-    ? toIdentified(row, row.studentId, self)
-    : toAnonymous(row);
+function toRow(
+  row: BackendRankingRow,
+  self: SelfProfile,
+  showPeerIdentity: boolean,
+): RankingRow | RankingAnonRow {
+  if (row.studentId && row.studentId === self.id) return toIdentified(row, row.studentId, self);
+  if (row.studentId && showPeerIdentity) {
+    return { ...toIdentified(row, row.studentId, self), fileNumber: '' };
+  }
+  return toAnonymous(row);
+}
+
+/** The old compact response is a consecutive window around the student's own row. */
+function compactDisplayOffset(view: BackendStudentRankingView): number | undefined {
+  const { list, me, totalEnrolled } = view;
+  if (list.length === totalEnrolled) return 0;
+  if (list.length !== 3 || !me?.studentId) return undefined;
+  const ownIndex = list.findIndex(row => row.studentId === me.studentId);
+  if (ownIndex < 0) return undefined;
+
+  const anchor = list.findIndex(
+    (row, index) =>
+      row.displayPosition != null || (index > 0 && row.position > list[index - 1].position),
+  );
+  let offset: number | undefined;
+  if (me.displayPosition != null) offset = me.displayPosition - ownIndex - 1;
+  else if (anchor >= 0)
+    offset = (list[anchor].displayPosition ?? list[anchor].position) - anchor - 1;
+  else if (ownIndex === 0) offset = 0;
+  else if (ownIndex === list.length - 1) offset = totalEnrolled - list.length;
+  if (offset === undefined || offset < 0 || offset + list.length > totalEnrolled) return undefined;
+
+  const start = offset;
+  return list.every((row, index) => {
+    const number = start + index + 1;
+    const startsNewRank = index > 0 && row.position !== list[index - 1].position;
+    return (
+      (row.displayPosition ?? number) === number &&
+      (startsNewRank ? row.position === number : row.position <= number)
+    );
+  })
+    ? start
+    : undefined;
 }
 
 /**
@@ -152,37 +196,70 @@ export function toRankingView(
     return {
       role: 'TEACHER',
       rows: view.rows.map(row => toIdentified(row, row.studentId ?? '', self, people)),
+      page:
+        view.page === undefined
+          ? undefined
+          : {
+              page: view.page,
+              size: view.size ?? 0,
+              totalElements: view.totalElements ?? 0,
+              totalPages: view.totalPages ?? 0,
+            },
       cutoffs: view.cutoffs,
       totalEnrolled: view.totalEnrolled,
       dataStatus: view.dataStatus,
       generatedAt: view.generatedAt,
+      rules: view.rules,
       availableGroups,
       rankingOrder: view.rankingOrder ?? 'XP',
       roadmapId: view.roadmapId,
     };
   }
-  // In the student view the only identified row is the caller's own one: `toRow` enforces it.
   const own: SelfProfile = { ...self, id: view.me?.studentId ?? self.id };
   const order = view.rankingOrder ?? 'XP';
   const mapRow = (row: BackendRankingRow): RankingRow | RankingAnonRow =>
-    view.visibility && row.studentId ? toIdentified(row, row.studentId, own) : toRow(row, own);
+    toRow(row, own, view.visibility === 'FULL');
+  const offset =
+    view.visibility === 'COMPACT'
+      ? compactDisplayOffset(view)
+      : view.visibility === 'FULL' && view.list.length === view.totalEnrolled
+        ? 0
+        : undefined;
+  const list = view.list.map((row, index) =>
+    mapRow(
+      offset !== undefined && row.displayPosition == null
+        ? { ...row, displayPosition: offset + index + 1 }
+        : row,
+    ),
+  );
+  const ownNumber =
+    view.visibility === 'COMPACT'
+      ? list.find(row => 'studentId' in row && row.studentId === own.id)?.displayPosition
+      : undefined;
   return {
     role: 'STUDENT',
     visibility: view.visibility,
     hiddenFields: view.hiddenFields ?? [],
-    me: view.me ? toIdentified(view.me, own.id ?? '', own) : null,
+    me: view.me
+      ? toIdentified(
+          { ...view.me, displayPosition: view.me.displayPosition ?? ownNumber },
+          own.id ?? '',
+          own,
+        )
+      : null,
     top3: view.top3.map(toAnonymous),
     bottom3: view.bottom3.map(toAnonymous),
     cutoffs: view.cutoffs
       ? {
           p90: view.cutoffs.p90 ? toCutoff(view.cutoffs.p90, order) : null,
-          p10: toCutoff(view.cutoffs.p10, order),
+          p10: view.cutoffs.p10 ? toCutoff(view.cutoffs.p10, order) : null,
         }
       : null,
-    list: view.list.map(mapRow),
+    list,
     totalEnrolled: view.totalEnrolled,
     dataStatus: view.dataStatus,
     generatedAt: view.generatedAt,
+    rules: view.rules,
     availableGroups,
     rankingOrder: order,
     roadmapId: view.roadmapId,

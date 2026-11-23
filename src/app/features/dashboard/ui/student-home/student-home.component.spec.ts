@@ -1,24 +1,38 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { GenericTitle } from '@2026-p4-fe/ui';
+import { EMPTY, Observable } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
-import { AttemptLifeOutcomeService } from '../../../challenges/data-access/attempt-life-outcome.service';
-import { AttemptLifeOutcomeState } from '../../../challenges/data-access/attempt-life-outcome.models';
-import { MyAttempt, MyAttemptsQuery } from '../../../challenges/data-access/my-attempts.models';
-import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
-import { AttendanceService } from '../../../courses/data-access/attendance/attendance.service';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { StudentTourService } from '../../../student-tour/student-tour.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { StudentCourseStats } from '../../../courses/data-access/student-courses.models';
 import { PendingSurvey } from '../../../courses/data-access/survey.models';
 import { SurveysService } from '../../../courses/data-access/surveys.service';
+import { HomeBentoComponent } from '../home-bento/home-bento.component';
 import { StudentHomeComponent } from './student-home.component';
+
+/**
+ * "Mi resumen" without the kit's grid, which loads gridstack, whose ESM build Node cannot
+ * resolve. The home is tested here; the grid has its own tests in the kit.
+ */
+const BENTO_WITHOUT_GRID = {
+  imports: [GenericTitle],
+  template: `
+    <section aria-labelledby="student-summary-title">
+      <generic-title id="student-summary-title" [level]="2">Mi resumen</generic-title>
+    </section>
+  `,
+  templateUrl: undefined,
+  styleUrl: undefined,
+};
 
 const cohort = (id: string, name: string): CourseCohortItem =>
   ({
@@ -44,15 +58,6 @@ const stat = (
   levelXp,
 });
 
-const graded = (attemptId: string, title: string, score: number): MyAttempt =>
-  ({
-    challengeId: `challenge-${attemptId}`,
-    courseId: 'cohort-1',
-    title,
-    type: 'THEORETICAL',
-    detail: { attemptId, status: 'COMPLETED', score, effectiveScore: score, completedAt: null },
-  }) as MyAttempt;
-
 function resourceOf<T>(value: T): object {
   return {
     hasValue: (): boolean => true,
@@ -65,18 +70,15 @@ function resourceOf<T>(value: T): object {
 describe('StudentHomeComponent', () => {
   let fixture: ComponentFixture<StudentHomeComponent>;
   let stats: Map<string, StudentCourseStats>;
-  let saved: Map<string, string>;
-  let attempts: MyAttempt[];
-  let attemptQueries: (MyAttemptsQuery | undefined)[];
   let pendingSurveys: PendingSurvey[];
-  const scope = signal('org-a');
+  const currentUser = signal<{ firstName: string } | null>({ firstName: 'Gabriel' });
   const statsLoading = signal(false);
   const pendingCourseIds = signal<ReadonlySet<string> | undefined>(new Set());
-  const getMyHistory = vi.fn(
-    (_id: string): Observable<{ classesGiven: number; absences: number }> =>
-      of({ classesGiven: 0, absences: 0 }),
-  );
-  const getMyItems = vi.fn((_id: string): Observable<{ items: never[] }> => of({ items: [] }));
+  /** What the route says about `?tour=`, and the tour the home starts. */
+  let tourParam: string | null = null;
+  const startIfPending = vi.fn((_hasCourses: boolean): boolean => false);
+  const startTour = vi.fn();
+  let navigateSpy: ReturnType<typeof vi.spyOn>;
 
   const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => element().textContent ?? '';
@@ -88,50 +90,36 @@ describe('StudentHomeComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         {
-          provide: OrganizationScopedStorageService,
+          provide: AuthService,
+          useValue: { currentUser },
+        },
+        {
+          provide: ActivatedRoute,
           useValue: {
-            scope,
-            getItem: (_feature: string, key: string): string | null => saved.get(key) ?? null,
-            setItem: (_feature: string, key: string, value: string): void => {
-              saved.set(key, value);
-            },
+            snapshot: { queryParamMap: convertToParamMap(tourParam ? { tour: tourParam } : {}) },
           },
         },
+        { provide: StudentTourService, useValue: { startIfPending, start: startTour } },
+        { provide: RoadmapDataPort, useValue: { getRoadmap: (): Observable<never> => EMPTY } },
         {
           provide: CourseStudentStatsService,
           useValue: { statsByCourse: signal(stats), isLoading: statsLoading, pendingCourseIds },
         },
         {
-          provide: MyAttemptsService,
-          useValue: {
-            resource: (query: () => MyAttemptsQuery | undefined): object => {
-              const current = query();
-              attemptQueries.push(current);
-              return resourceOf(current ? { data: attempts } : undefined);
-            },
-          },
-        },
-        {
-          provide: AttemptLifeOutcomeService,
-          useValue: {
-            resolve: (attemptId: string): Observable<AttemptLifeOutcomeState> =>
-              of({ kind: 'confirmed', attemptId } as AttemptLifeOutcomeState),
-          },
-        },
-        {
           provide: SurveysService,
           useValue: { pendingSurveysResource: (): object => resourceOf(pendingSurveys) },
         },
+        // An empty board: the widgets read real endpoints that never answer here, and the home
+        // keeps every skeleton until they do.
         {
-          provide: AttendanceService,
-          useValue: { getMyHistory },
-        },
-        {
-          provide: AccountingApiService,
-          useValue: { getMyItems },
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: signal('test'), getItem: (): string => '[]', setItem: vi.fn() },
         },
       ],
     });
+    TestBed.overrideComponent(HomeBentoComponent, { set: BENTO_WITHOUT_GRID });
+    // Before the first render: the tour hook runs right after it.
+    navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(StudentHomeComponent);
     fixture.componentRef.setInput('cohorts', cohorts);
     fixture.detectChanges();
@@ -139,49 +127,72 @@ describe('StudentHomeComponent', () => {
 
   beforeEach(() => {
     stats = new Map();
-    saved = new Map();
-    attempts = [];
-    attemptQueries = [];
     pendingSurveys = [];
     statsLoading.set(false);
     pendingCourseIds.set(new Set());
-    getMyHistory.mockClear();
-    getMyItems.mockClear();
+    tourParam = null;
+    startIfPending.mockReset();
+    startIfPending.mockReturnValue(false);
+    startTour.mockClear();
+  });
+
+  describe('the student tour', () => {
+    const courses = [cohort('cohort-1', 'Programación 5')];
+
+    it('starts when the wizard queued it, and not twice', async () => {
+      startIfPending.mockReturnValue(true);
+      render(courses);
+      await fixture.whenStable();
+
+      expect(startIfPending).toHaveBeenCalledWith(true);
+      expect(startTour).not.toHaveBeenCalled();
+    });
+
+    it('waits for the course cards to finish loading before starting the tour', async () => {
+      statsLoading.set(true);
+      startIfPending.mockReturnValue(true);
+      render(courses);
+      await fixture.whenStable();
+      expect(startIfPending).not.toHaveBeenCalled();
+
+      statsLoading.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(startIfPending).toHaveBeenCalledTimes(1);
+      expect(startIfPending).toHaveBeenCalledWith(true);
+    });
+
+    it('starts with ?tour=1, read from the route, and leaves the URL clean', async () => {
+      tourParam = '1';
+      render(courses);
+      await fixture.whenStable();
+
+      expect(startTour).toHaveBeenCalledWith(true);
+      expect(navigateSpy).toHaveBeenCalledWith([], {
+        queryParams: { tour: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    });
+
+    it('tells the tour whether the student has courses', async () => {
+      tourParam = '1';
+      render([]);
+      await fixture.whenStable();
+
+      expect(startTour).toHaveBeenCalledWith(false);
+    });
+
+    it('stays quiet without the queue and without ?tour=1', async () => {
+      render(courses);
+      await fixture.whenStable();
+
+      expect(startTour).not.toHaveBeenCalled();
+    });
   });
 
   describe('with an enrollment still pending', () => {
     const cohorts = [cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')];
-    const widgets = JSON.stringify([
-      { id: 'attendance', size: 'medium' },
-      { id: 'backpack', size: 'medium' },
-    ]);
-
-    it('reads the attendance and the items of the validated courses only', async () => {
-      saved.set('widgets', widgets);
-      pendingCourseIds.set(new Set(['cohort-2']));
-      render(cohorts);
-      await fixture.whenStable();
-
-      expect(getMyHistory.mock.calls).toEqual([['cohort-1']]);
-      expect(getMyItems.mock.calls).toEqual([['cohort-1']]);
-    });
-
-    it('reads no course until it is known which ones are pending', async () => {
-      saved.set('widgets', widgets);
-      pendingCourseIds.set(undefined);
-      render(cohorts);
-      await fixture.whenStable();
-
-      expect(getMyHistory).not.toHaveBeenCalled();
-      expect(getMyItems).not.toHaveBeenCalled();
-
-      pendingCourseIds.set(new Set(['cohort-2']));
-      fixture.detectChanges();
-      await fixture.whenStable();
-
-      expect(getMyHistory.mock.calls).toEqual([['cohort-1']]);
-      expect(getMyItems.mock.calls).toEqual([['cohort-1']]);
-    });
 
     it('keeps the card of the pending course and says its enrollment waits for approval', () => {
       pendingCourseIds.set(new Set(['cohort-2']));
@@ -250,10 +261,21 @@ describe('StudentHomeComponent', () => {
     expect(cards[0].querySelector('a')?.getAttribute('href')).toBe('/courses/cohort-1');
   });
 
-  it('keeps a loaded course card while the stats reload and skeletons only the unloaded ones', () => {
+  it('shows every course as a skeleton on the first load, even one with its stats in', () => {
     stats.set('cohort-1', stat(5, 450, 1000, 2));
     statsLoading.set(true);
     render([cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')]);
+
+    expect(element().querySelectorAll('generic-course-card')).toHaveLength(0);
+    expect(element().querySelectorAll('generic-skeleton')).toHaveLength(2);
+  });
+
+  it('keeps a loaded course card while the stats reload and skeletons only the unloaded ones', () => {
+    stats.set('cohort-1', stat(5, 450, 1000, 2));
+    render([cohort('cohort-1', 'Programación 5'), cohort('cohort-2', 'Base de Datos I')]);
+
+    statsLoading.set(true);
+    fixture.detectChanges();
 
     expect(element().querySelectorAll('generic-course-card')).toHaveLength(1);
     expect(element().querySelectorAll('generic-skeleton')).toHaveLength(1);
@@ -282,122 +304,59 @@ describe('StudentHomeComponent', () => {
     expect(element().querySelector('.head generic-segmented')).toBeNull();
   });
 
-  it('starts with the empty widget box and reads no widget data', () => {
+  it('accumulates target scroll on rapid carousel arrow clicks', () => {
+    render([
+      cohort('c1', 'Curso 1'),
+      cohort('c2', 'Curso 2'),
+      cohort('c3', 'Curso 3'),
+      cohort('c4', 'Curso 4'),
+    ]);
+    const track = element().querySelector<HTMLElement>('ul.track');
+    const card = track?.querySelector<HTMLElement>('li');
+    expect(track).not.toBeNull();
+    expect(card).not.toBeNull();
+    if (!track || !card) return;
+
+    Object.defineProperty(track, 'scrollWidth', { value: 1400, configurable: true });
+    Object.defineProperty(track, 'clientWidth', { value: 600, configurable: true });
+    Object.defineProperty(track, 'scrollLeft', { value: 0, writable: true, configurable: true });
+    const rectSpy = vi
+      .spyOn(card, 'getBoundingClientRect')
+      .mockReturnValue({ width: 320 } as DOMRect);
+    const computedSpy = vi
+      .spyOn(globalThis, 'getComputedStyle')
+      .mockReturnValue({ columnGap: '20px' } as CSSStyleDeclaration);
+    const scrollToSpy = vi.fn();
+    track.scrollTo = scrollToSpy;
+
+    try {
+      track.dispatchEvent(new Event('scroll'));
+      fixture.detectChanges();
+      const nextArrow = element().querySelector<HTMLButtonElement>('button.arrow.next');
+      expect(nextArrow).not.toBeNull();
+
+      nextArrow?.click();
+      track.scrollLeft = 100;
+      nextArrow?.click();
+
+      expect(scrollToSpy).toHaveBeenNthCalledWith(1, { left: 340, behavior: 'smooth' });
+      expect(scrollToSpy).toHaveBeenNthCalledWith(2, { left: 680, behavior: 'smooth' });
+    } finally {
+      rectSpy.mockRestore();
+      computedSpy.mockRestore();
+    }
+  });
+
+  it('shows a welcome greeting as h1, then the courses and "Mi resumen" as h2', () => {
     render([cohort('cohort-1', 'Programación 5')]);
 
-    expect(text()).toContain('Hacé clic acá para agregar widgets');
-    expect(attemptQueries.every(query => query === undefined)).toBe(true);
-  });
-
-  it('shows the saved widgets with their data and saves a removal', () => {
-    saved.set('widgets', JSON.stringify([{ id: 'grades', size: 'medium' }]));
-    attempts = [graded('attempt-1', 'Parcial de normalización', 95)];
-    render([cohort('cohort-1', 'Base de Datos I')]);
-    fixture.detectChanges();
-
-    const widget = element().querySelector('generic-graded-work-widget');
-    expect(widget?.textContent).toContain('Calificaciones');
-    expect(widget?.textContent).toContain('Parcial de normalización');
-    expect(widget?.textContent).toContain('95');
-
-    fixture.debugElement
-      .query(debug => debug.name === 'generic-graded-work-widget')
-      .triggerEventHandler('removed');
-    fixture.detectChanges();
-
-    expect(saved.get('widgets')).toBe('[]');
-    expect(element().querySelector('generic-graded-work-widget')).toBeNull();
-  });
-
-  it('adds a widget from the picker and keeps it for the next visit', () => {
-    render([cohort('cohort-1', 'Programación 5')]);
-    element().querySelector<HTMLButtonElement>('generic-widget-grid button')?.click();
-    fixture.detectChanges();
-
-    fixture.debugElement
-      .query(debug => debug.name === 'generic-widget-picker')
-      .triggerEventHandler('add', { id: 'surveys', size: 'large' });
-    fixture.detectChanges();
-
-    expect(saved.get('widgets')).toBe('[{"id":"surveys","size":"large"}]');
-    expect(element().querySelector('generic-pending-surveys-widget')).not.toBeNull();
-  });
-
-  it('previews the widget at the chosen size before adding it', () => {
-    render([cohort('cohort-1', 'Programación 5')]);
-    element().querySelector<HTMLButtonElement>('generic-widget-grid button')?.click();
-    fixture.detectChanges();
-
-    const row = [
-      ...element().querySelectorAll<HTMLButtonElement>('generic-widget-picker button'),
-    ].find(button => button.textContent?.includes('Calificaciones'));
-    row?.click();
-    fixture.detectChanges();
-
-    const preview = element().querySelector('generic-widget-picker generic-graded-work-widget');
-    expect(preview?.textContent).toContain('Parcial de normalización');
-    expect(preview?.textContent).toContain('Programación 5');
-  });
-
-  it('saves the new order when a widget is dropped elsewhere', () => {
-    saved.set(
-      'widgets',
-      JSON.stringify([
-        { id: 'surveys', size: 'mini' },
-        { id: 'grades', size: 'medium' },
-      ]),
+    const h1 = element().querySelector('[role="heading"][aria-level="1"]');
+    const h2s = Array.from(element().querySelectorAll('[role="heading"][aria-level="2"]')).map(el =>
+      el.textContent?.trim(),
     );
-    render([cohort('cohort-1', 'Programación 5')]);
 
-    fixture.debugElement
-      .query(debug => debug.name === 'generic-widget-grid')
-      .triggerEventHandler('cdkDropListDropped', { previousIndex: 0, currentIndex: 1 });
-    fixture.detectChanges();
-
-    expect(saved.get('widgets')).toBe(
-      '[{"id":"grades","size":"medium"},{"id":"surveys","size":"mini"}]',
-    );
-  });
-
-  it('reads the saved layout again when the organization scope changes', () => {
-    render([cohort('cohort-1', 'Programación 5')]);
-    expect(element().querySelector('[data-widget]')).toBeNull();
-
-    saved.set('widgets', JSON.stringify([{ id: 'surveys', size: 'mini' }]));
-    scope.set('org-b');
-    fixture.detectChanges();
-
-    expect(element().querySelector('[data-widget="surveys"]')).not.toBeNull();
-  });
-
-  it('moves a widget with the arrow keys on its grip', () => {
-    saved.set(
-      'widgets',
-      JSON.stringify([
-        { id: 'surveys', size: 'mini' },
-        { id: 'grades', size: 'medium' },
-      ]),
-    );
-    render([cohort('cohort-1', 'Programación 5')]);
-    const grip = element().querySelector<HTMLButtonElement>('[data-widget="surveys"] .grip');
-    expect(grip?.getAttribute('aria-label')).toContain('posición 1 de 2');
-
-    grip?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    fixture.detectChanges();
-
-    expect(saved.get('widgets')).toBe(
-      '[{"id":"grades","size":"medium"},{"id":"surveys","size":"mini"}]',
-    );
-  });
-
-  it('changes the size of a widget to the next one', () => {
-    saved.set('widgets', JSON.stringify([{ id: 'surveys', size: 'large' }]));
-    render([cohort('cohort-1', 'Programación 5')]);
-
-    fixture.debugElement
-      .query(debug => debug.name === 'generic-pending-surveys-widget')
-      .triggerEventHandler('resizeRequested');
-
-    expect(saved.get('widgets')).toBe('[{"id":"surveys","size":"mini"}]');
+    expect(h1?.textContent?.trim()).toBe('¡Bienvenido, Gabriel!');
+    expect(h2s).toEqual(['Mis cursos', 'Mi resumen']);
+    expect(element().querySelector('[aria-labelledby="student-summary-title"]')).not.toBeNull();
   });
 });

@@ -86,8 +86,11 @@ describe('CourseCreditAdministrationComponent', () => {
     page.toggleAll(true);
     expect(page.recipients()).toEqual(['a', 'b']);
     expect(page.allSelected()).toBe(true);
-    // Everyone chosen: the search and its matches are gone.
     expect(page.query()).toBe('');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Quitá la selección para buscar.',
+    );
     page.clearSelection();
     page.review();
     expect(page.recipientError()).toContain('al menos un alumno');
@@ -253,6 +256,29 @@ describe('CourseCreditAdministrationComponent', () => {
       'Cada uno de los 2 alumnos recibió +50.000 créditos (100.000 en total).',
     );
   });
+  it('asks for the figures again when the top-up goes over the budget, times out or fails', async () => {
+    await create();
+    const page = draft();
+    const failed = vi.fn();
+    page.failed.subscribe(failed);
+    commands.execute.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { code: 'LLM_ALLOCATION_EXCEEDS_BUDGET' },
+          }),
+      ),
+    );
+    page.review();
+    page.save();
+    expect(failed).toHaveBeenCalledTimes(1);
+
+    commands.execute.mockReturnValue(throwError(() => new TimeoutError()));
+    page.review();
+    page.save();
+    expect(failed).toHaveBeenCalledTimes(2);
+  });
   it('says nothing went through when the top-up fails, and keeps what was typed', async () => {
     await create();
     const page = draft();
@@ -273,6 +299,7 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = draft();
     page.toggleAll(true);
     page.review();
+    expect(page.confirmation()).toContain('Todos los alumnos activos (2)');
     expect(page.confirmation()).toContain('100.000');
     expect(page.confirmation()).toContain('Authorized top-up');
     page.save();
@@ -280,14 +307,42 @@ describe('CourseCreditAdministrationComponent', () => {
       studentIds: ['a', 'b'],
     });
   });
+  it('separates the shown names with commas when the confirmation counts additional students', async () => {
+    await create();
+    const students = Array.from({ length: 16 }, (_, index) => ({
+      id: String(index),
+      name: 'Alumno ' + (index + 1),
+    }));
+    fixture.componentRef.setInput('students', students);
+    const page = draft();
+    page.selected.set(students.slice(0, 15).map(student => student.id));
+    page.review();
+    expect(page.confirmation()).toContain('Alumno 11, Alumno 12 y 3 más');
+    expect(page.confirmation()).not.toContain('Alumno 13');
+  });
+
+  it('names only the count when the pending operation has no visible recipient names', async () => {
+    commands.pending.mockReturnValue({
+      subjectId: 'teacher',
+      cohortId: 'course',
+      studentIds: ['old-1', 'old-2'],
+      credits: '20000',
+      reason: 'Ajuste',
+    });
+    await create();
+    const confirmation = fixture.componentInstance.confirmation();
+    expect(confirmation).toContain('2 alumno(s) seleccionado(s)');
+    expect(confirmation).not.toContain('old-');
+  });
+
   it('offers only top-ups: no operation replaces what a student already has', async () => {
     await create();
     draft();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('generic-option-cards')).toBeNull();
     expect(host.textContent).not.toContain('Fijar total asignado');
-    expect(host.textContent).toContain('Créditos a agregar por alumno');
-    expect(host.textContent).toContain('Revisar recarga');
+    expect(host.textContent).toContain('Créditos por alumno');
+    expect(host.textContent).toContain('Revisar');
   });
   it('keeps a pending top-up and offers to retry the same one', async () => {
     commands.pending.mockReturnValue({
@@ -299,7 +354,8 @@ describe('CourseCreditAdministrationComponent', () => {
     });
     await create();
     const page = fixture.componentInstance;
-    expect(page.confirmation()).toContain('Motivo: Ajuste');
+    expect(page.confirmation()).toContain('Ana');
+    expect(page.confirmation()).toContain('Ajuste');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Revisar y reintentar la misma recarga',
     );
@@ -360,13 +416,13 @@ describe('CourseCreditAdministrationComponent', () => {
     await create();
     const host = fixture.nativeElement as HTMLElement;
     const text = (): string => host.textContent ?? '';
-    expect(text()).not.toContain('Todavía no podés distribuir créditos');
+    expect(text()).not.toContain('Todavía no podés dar créditos');
     expect(host.querySelector('form')).not.toBeNull();
     fixture.componentRef.setInput('poolReady', false);
     fixture.componentRef.setInput('poolUnconfigured', true);
     fixture.detectChanges();
-    expect(text()).toContain('Todavía no podés distribuir créditos');
-    expect(text()).toContain('El curso todavía no tiene presupuesto de Créditos.');
+    expect(text()).toContain('Todavía no podés dar créditos');
+    expect(text()).toContain('El curso todavía no tiene créditos.');
     expect(host.querySelector('form')).toBeNull();
     expect(text()).not.toContain('Destinatarios');
     expect(fixture.componentInstance.editable()).toBe(false);
@@ -384,7 +440,7 @@ describe('CourseCreditAdministrationComponent', () => {
       granularity: 'week',
     });
     fixture.detectChanges();
-    expect(text()).not.toContain('Todavía no podés distribuir créditos');
+    expect(text()).not.toContain('Todavía no podés dar créditos');
     expect(host.querySelector('form')).not.toBeNull();
   });
   it('tells an empty cohort apart from a search without matches', async () => {
@@ -615,5 +671,152 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.amountError()).toBe('');
     expect(page.reasonError()).toBe('');
     expect(page.recipientError()).toBe('');
+  });
+
+  describe('against the available credits (LF3)', () => {
+    function withStudents(
+      count: number,
+      distributable: string | null,
+    ): CourseCreditAdministrationComponent {
+      fixture.componentRef.setInput(
+        'students',
+        Array.from({ length: count }, (_, i) => ({ id: `s${i}`, name: `Alumno ${i}` })),
+      );
+      fixture.componentRef.setInput('distributable', distributable);
+      fixture.detectChanges();
+      return fixture.componentInstance;
+    }
+    function host(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+    function button(label: string): HTMLButtonElement | undefined {
+      return [...host().querySelectorAll('button')].find(b => b.textContent?.trim() === label);
+    }
+
+    it('says live that the amount for every chosen student exceeds the available credits', async () => {
+      await create();
+      const page = withStudents(3, '100000');
+      page.toggleAll(true);
+      page.credits.set('40000');
+      page.reason.set('Reparto');
+      fixture.detectChanges();
+      expect(page.amountError()).toBe(
+        'Vas a repartir 120.000 créditos y el curso tiene 100.000 disponibles. Bajá la cantidad o elegí menos alumnos.',
+      );
+      expect(page.valid()).toBe(false);
+      // The review button stays enabled; reviewing never opens the confirmation nor sends.
+      expect(button('Revisar')?.disabled).toBe(false);
+      page.review();
+      expect(page.confirming()).toBe(false);
+      expect(commands.execute).not.toHaveBeenCalled();
+      page.credits.set('30000');
+      fixture.detectChanges();
+      expect(page.amountError()).toBe('');
+      expect(page.valid()).toBe(true);
+    });
+
+    it('never blocks on an unknown availability', async () => {
+      await create();
+      const page = withStudents(2, null);
+      page.toggleAll(true);
+      page.credits.set('90000000');
+      expect(page.exceeds()).toBe(false);
+    });
+
+    it('splits everything in equal parts rounded down to tens and shows the calculation', async () => {
+      await create();
+      const page = withStudents(30, '500000');
+      button('Repartir todo en partes iguales')?.click();
+      fixture.detectChanges();
+      expect(page.recipients()).toHaveLength(30);
+      expect(page.credits()).toBe('16660');
+      expect(page.reason()).toBe('Reparto en partes iguales');
+      expect(host().textContent).toContain('30 alumnos × 16.660 = 499.800 créditos · sobran 200');
+      // It still goes through review and confirmation, as a top-up that adds.
+      const everyone = page.recipients();
+      page.review();
+      expect(page.confirming()).toBe(true);
+      page.save();
+      expect(commands.execute).toHaveBeenCalledWith(
+        expect.objectContaining({ credits: '16660', studentIds: everyone }),
+      );
+      // Changing the amount drops the explanation.
+      page.credits.set('1000');
+      fixture.detectChanges();
+      expect(page.splitText()).toBe('');
+    });
+
+    it('explains a share of zero and fills nothing', async () => {
+      await create();
+      const page = withStudents(10, '90');
+      page.splitEqually();
+      fixture.detectChanges();
+      expect(page.credits()).toBe('');
+      expect(page.recipients()).toEqual([]);
+      expect(host().textContent).toContain(
+        'Los 90 créditos disponibles no alcanzan para dar al menos 10 a cada uno de los 10 alumnos.',
+      );
+    });
+
+    it.each(['recipients', 'amount', 'reason'] as const)(
+      'clears the zero-share notice after editing the %s',
+      async field => {
+        await create();
+        const page = withStudents(10, '90');
+        page.splitEqually();
+        fixture.detectChanges();
+        expect(host().textContent).toContain('no alcanzan');
+        if (field === 'recipients') page.toggleAll(true);
+        if (field === 'amount') page.credits.set('10');
+        if (field === 'reason') page.reason.set('Reparto manual');
+        fixture.detectChanges();
+        expect(page.split()).toBeNull();
+        expect(host().textContent).not.toContain('no alcanzan');
+      },
+    );
+
+    it('says to give by groups instead of offering the split over 500 students', async () => {
+      await create();
+      withStudents(501, '5000000');
+      expect(button('Repartir todo en partes iguales')).toBeUndefined();
+      expect(host().textContent).toContain('El curso tiene más de 500 alumnos activos');
+    });
+
+    it('keeps the confirmation open and both buttons disabled until the service answers', async () => {
+      await create();
+      const answer = new Subject<typeof topUpResult>();
+      commands.execute.mockReturnValue(answer);
+      const page = draft();
+      page.review();
+      page.save();
+      fixture.detectChanges();
+      expect(page.confirming()).toBe(true);
+      expect(page.saving()).toBe(true);
+      answer.next(topUpResult);
+      answer.complete();
+      fixture.detectChanges();
+      expect(page.confirming()).toBe(false);
+      expect(page.saving()).toBe(false);
+    });
+
+    it.each([
+      [409, { code: 'budget_exceeded', error: 'budget_exceeded', availableCredits: '100' }],
+      [503, { code: 'credit_store_unavailable' }],
+    ])('says a %s in the form and leaves it usable', async (status, body) => {
+      await create();
+      commands.execute.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status, error: body })),
+      );
+      const page = draft();
+      page.review();
+      page.save();
+      fixture.detectChanges();
+      expect(page.error()).toBeTruthy();
+      expect(page.error()).not.toMatch(/(409|503)/);
+      expect(page.saving()).toBe(false);
+      expect(page.confirming()).toBe(false);
+      expect(page.editable()).toBe(true);
+      expect(page.credits()).toBe('50000');
+    });
   });
 });

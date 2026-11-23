@@ -1,10 +1,5 @@
 @if (isStudent()) {
-  <!-- The way back to the course: the header of the page draws the link, as in every screen. -->
-  <app-page
-    [title]="'badges.mine.title' | t"
-    [backLink]="courseLink()"
-    [backLabel]="backLabelKey() | t"
-  >
+  <app-page [title]="'badges.mine.title' | t" [backHidden]="true">
     <app-help-hint titleAside [topic]="help.studentBadges" />
     <generic-view-toggle
       actions
@@ -36,7 +31,12 @@
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
 @if (isStudent()) {
-  <app-student-badges [courseCohortId]="courseCohortId()" [nodes]="nodes()" [view]="mineView()" />
+  <app-student-badges
+    [courseCohortId]="courseCohortId()"
+    [nodes]="nodes()"
+    [view]="mineView()"
+    [refreshTrigger]="studentBadgeRefresh()"
+  />
 } @else {
   @if (roles.role() === 'TEACHER') {
     <div class="badge-actions">
@@ -180,6 +180,7 @@
                         name="valor"
                         [min]="1"
                         [max]="valueMax() ?? undefined"
+                        [appWholeNumber]="valueMax()"
                         [label]="'badges.catalog.value' | t"
                         [hint]="valueHint()"
                         [error]="valueError()"
@@ -407,6 +408,8 @@
         [columns]="tableColumns()"
         [rows]="tableRows()"
         [emptyMessage]="'badges.catalog.emptyTitle' | t"
+        (rowClick)="rememberRow($event)"
+        (click)="openRememberedRow($event)"
       >
         <ng-template genericTableCell="name" let-row>
           @if (badgeOf(row); as i) {
@@ -470,6 +473,7 @@
                   <generic-button
                     variant="ghost"
                     size="sm"
+                    block
                     [disabled]="saving() || deleting()"
                     [ariaLabel]="'badges.catalog.editAria' | t: { name: i.name }"
                     (click)="startEdit(i)"
@@ -482,6 +486,7 @@
                 <generic-button
                   variant="danger"
                   size="sm"
+                  block
                   [disabled]="saving() || deleting()"
                   [ariaLabel]="'badges.catalog.deleteAria' | t: { name: i.name }"
                   (click)="askRemove(i)"
@@ -494,12 +499,13 @@
                 <generic-button
                   variant="ghost"
                   size="sm"
+                  block
                   [disabled]="saving() || deleting() || changingVisibility()"
                   [ariaLabel]="
                     (i.hidden ? 'badges.catalog.showAria' : 'badges.catalog.hideAria')
                       | t: { name: i.name }
                   "
-                  (click)="changeVisibility(i, !i.hidden)"
+                  (click)="requestVisibility(i)"
                 >
                   {{ (i.hidden ? 'badges.catalog.show' : 'badges.catalog.hide') | t }}
                 </generic-button>
@@ -523,7 +529,7 @@
               (open)="openDetail($event)"
               (edit)="startEdit($event)"
               (remove)="askRemove($event)"
-              (toggleHidden)="changeVisibility($event, !$event.hidden)"
+              (toggleHidden)="requestVisibility($event)"
             />
           </li>
         }
@@ -532,28 +538,37 @@
   }
 
   @if (isTeacher() && !loading() && !loadError() && badges().length > 0) {
-    <generic-disclosure
-      class="catalog-stats"
-      [title]="'badges.stats.title' | t"
-      [summary]="'badges.stats.summary' | t"
-      [open]="statsOpen()"
-      (openChange)="statsOpen.set($event)"
-    >
-      @if (stats.isLoading()) {
-        <div class="catalog-loading" aria-busy="true">
-          <generic-spinner size="md" [label]="'badges.stats.loading' | t" />
-        </div>
-      } @else if (stats.error()) {
-        <generic-callout tone="danger" [title]="'badges.stats.errorTitle' | t">
-          <p>{{ 'badges.stats.errorDescription' | t }}</p>
-          <generic-button action variant="ghost" size="sm" (click)="stats.reload()">
-            {{ 'badges.catalog.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else {
-        <app-badge-stats [badges]="badges()" [stats]="stats.value() ?? []" />
-      }
-    </generic-disclosure>
+    <div class="catalog-stats">
+      <generic-disclosure
+        [title]="'badges.stats.title' | t"
+        [open]="statsOpen()"
+        (openChange)="statsOpen.set($event)"
+      >
+        @if (stats.isLoading()) {
+          <div class="catalog-loading" aria-busy="true">
+            <generic-spinner size="md" [label]="'badges.stats.loading' | t" />
+          </div>
+        } @else if (stats.error()) {
+          <generic-callout tone="danger" [title]="'badges.stats.errorTitle' | t">
+            <p>{{ 'badges.stats.errorDescription' | t }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="stats.reload()">
+              {{ 'badges.catalog.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        } @else {
+          <app-badge-stats
+            [badges]="badges()"
+            [stats]="stats.value() ?? []"
+            (openBadge)="openDetailById($event)"
+          />
+        }
+      </generic-disclosure>
+      <app-help-hint
+        class="stats-hint"
+        appHelpHintBesideTitle=".title-text"
+        [topic]="help.badgeStats"
+      />
+    </div>
   }
 
   <generic-confirm-modal
@@ -604,6 +619,10 @@
             <p class="detail-text">{{ d.about }}</p>
           </section>
         }
+      </div>
+    }
+    @if (isTeacher() ? detail() : null; as d) {
+      <div footer class="detail-actions">
         @if (d.canEdit) {
           <generic-button
             variant="secondary"
@@ -614,15 +633,45 @@
             {{ 'badges.catalog.edit' | t }}
           </generic-button>
         }
+        @if (d.badge.origin === 'TEACHER') {
+          <generic-button
+            variant="danger"
+            size="md"
+            type="button"
+            [disabled]="saving() || deleting()"
+            (click)="removeFromDetail(d.badge)"
+          >
+            {{ 'badges.catalog.delete' | t }}
+          </generic-button>
+        } @else {
+          <generic-button
+            variant="secondary"
+            size="md"
+            type="button"
+            [disabled]="changingVisibility()"
+            (click)="changeVisibilityFromDetail(d.badge)"
+          >
+            {{ (d.badge.hidden ? 'badges.catalog.show' : 'badges.catalog.hide') | t }}
+          </generic-button>
+        }
       </div>
     }
   </generic-modal>
+
+  <generic-confirm-modal
+    [open]="hideTarget() !== null"
+    [title]="'badges.catalog.hideConfirmTitle' | t: { name: hideTarget()?.name ?? '' }"
+    [message]="'badges.catalog.hideConfirmMessage' | t"
+    [confirmLabel]="'badges.catalog.hide' | t"
+    [cancelLabel]="'badges.catalog.cancel' | t"
+    (confirmed)="confirmHide()"
+    (cancelled)="hideTarget.set(null)"
+  />
 
   <generic-modal
     [(open)]="suggestedPanelOpen"
     size="lg"
     [title]="'badges.suggested.panelTitle' | t"
-    [subtitle]="'badges.suggested.panelHelp' | t"
     [dismissable]="!suggestedRunning()"
     [closeLabel]="'badges.catalog.cancel' | t"
   >
@@ -648,6 +697,7 @@
       >
         {{ 'badges.suggested.selectNone' | t }}
       </generic-button>
+      <app-help-hint [topic]="help.suggestedBadges" />
     </div>
     <div class="suggested-list">
       @for (item of suggestedItems(); track item.key) {
@@ -677,6 +727,7 @@
             [name]="'suggested-' + item.key"
             [min]="1"
             [max]="item.max"
+            [appWholeNumber]="item.max"
             [step]="1"
             [label]="item.valueLabel"
             [ariaDescribedBy]="'suggested-name-' + item.key"

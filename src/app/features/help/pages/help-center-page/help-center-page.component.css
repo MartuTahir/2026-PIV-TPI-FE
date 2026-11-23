@@ -47,63 +47,67 @@ generic-filter.categories {
   line-height: 1.6;
 }
 
-.lead {
+/* The hero of the help center and of a guide: the title is larger than the page's own headings. */
+.help-center app-help-hero h1 {
+  font-size: var(--fs-display);
+}
+
+/* The global heading color would win over the hero's: all its text takes the on-accent color. */
+.help-center app-help-hero :is(h1, p) {
+  color: inherit;
+}
+
+/* Category of the guide, on the hero. */
+.pill {
+  justify-self: start;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--on-accent-primary) 20%, transparent);
+  font-size: var(--fs-small);
+}
+
+.guide-art {
+  flex: 0 0 auto;
+  width: min(23.25rem, 100%);
+  height: 12.5rem;
+  border-radius: var(--radius-card);
+}
+
+/* Title of the list with its count, then the search and the layout toggle at the end. */
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.list-title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: max-content;
+}
+
+.count {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-title-3);
+  font-weight: 400;
 }
 
-.section-label {
-  color: var(--tpi-primary);
-  font-family: var(--font-display);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+.search {
+  flex: 0 1 24rem;
+  min-width: min(100%, 14rem);
 }
 
-.muted {
-  color: var(--tpi-text-secondary);
-  margin-block: var(--space-2) var(--space-4);
-}
-
-.tasks,
-.steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.pager {
+  display: flex;
+  justify-content: center;
 }
 
 .results {
   display: grid;
   gap: var(--space-6);
-}
-
-.task-group {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.tasks {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.tasks li {
-  border-bottom: 1px solid var(--tpi-border);
-}
-
-.tasks a {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 3.5rem;
-  gap: var(--space-4);
-  text-align: start;
-  white-space: normal;
-}
-
-.tasks a span {
-  flex: 1;
 }
 
 .guide {
@@ -129,26 +133,40 @@ generic-filter.categories {
   gap: var(--space-4);
 }
 
+/* Steps of the mock: a numbered circle and the text, each step split by a hairline. */
 .steps {
   display: grid;
-  gap: var(--space-6);
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .steps > li {
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
+  padding-block: var(--space-5);
+  border-top: 1px solid var(--tpi-border);
+}
+
+.steps > li:last-child {
+  border-bottom: 1px solid var(--tpi-border);
 }
 
 .step-number {
   display: grid;
   place-items: center;
-  flex: 0 0 2.25rem;
-  min-height: 2.25rem;
+  flex: 0 0 2.5rem;
+  min-height: 2.5rem;
   border-radius: 50%;
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  font-weight: 700;
+  background: var(--accent-primary-fill);
+  color: var(--on-accent-primary);
+  font-weight: 600;
+}
+
+.step-content h2,
+.step-content h3 {
+  font-size: var(--fs-title-3);
 }
 
 .step-content {
@@ -159,7 +177,7 @@ generic-filter.categories {
 }
 
 .step-content p {
-  color: var(--tpi-text-secondary);
+  color: var(--tpi-text);
 }
 
 .guide-substeps {

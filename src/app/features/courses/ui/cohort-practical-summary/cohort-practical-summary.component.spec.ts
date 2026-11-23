@@ -162,12 +162,58 @@ describe('CohortPracticalSummaryComponent', () => {
     expect(rows[1]).toContain('Sin datos');
   });
 
+  it('challenges_showTenPerPageSoTheSectionKeepsItsHeight', () => {
+    const challenges = Array.from({ length: 23 }, (_, index) => ({
+      challengeId: `ch-${index + 1}`,
+      title: `Practical ${index + 1}`,
+      submitted: 1,
+      late: 0,
+      averageScore: 50,
+    }));
+    show({ state: 'ready', summary: summary({ challenges }) });
+
+    const table = root().querySelector('generic-table');
+    const rows = Array.from(table?.querySelectorAll('tbody tr') ?? []);
+    expect(rows.length).toBe(10);
+    expect(rows[0].textContent).toContain('Practical 1');
+    expect(table?.querySelector('generic-pagination, nav')).not.toBeNull();
+  });
+
   it('challenges_nobodyNamedThem_areNumberedNeverShownAsRawIds', () => {
     show({ state: 'ready', summary: summary() });
 
     const first = root().querySelector('tbody tr')?.textContent ?? '';
     expect(first).toContain('Práctico 1');
     expect(first).not.toContain('ch-1');
+  });
+
+  it('shows the pending AI counters of the course', () => {
+    show({
+      state: 'ready',
+      summary: summary({
+        challenges: [
+          {
+            challengeId: 'ch-1',
+            title: 'API REST',
+            submitted: 30,
+            late: 3,
+            averageScore: 72.1,
+            aiPending: 4,
+            aiReviewRequired: 2,
+            teacherKeyFallbacks: 5,
+          },
+          { challengeId: 'ch-2', title: 'Refactor', submitted: 12, late: 0, averageScore: null },
+        ],
+      }),
+    });
+
+    const rows = Array.from(root().querySelectorAll('tbody tr')).map(tr =>
+      (tr.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(rows[0]).toContain('4 con IA pendiente');
+    expect(rows[0]).toContain('2 esperan tu revisión');
+    expect(rows[0]).toContain('Tu key falló 5 veces');
+    expect(rows[1]).not.toContain('con IA pendiente');
   });
 
   it('noData_explainsThereAreNoAttemptsYetAndDrawsNoNumbers', () => {

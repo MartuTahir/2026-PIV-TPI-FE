@@ -67,10 +67,12 @@
       </h3>
       @if (models().length) {
         <ul class="chips" role="list">
-          @for (model of models(); track $index) {
+          @for (model of models(); track model.modelId) {
             <li class="chip">
               <span class="mono">{{ model.modelId }}</span>
-              <generic-badge tone="neutral" size="sm">{{ model.kind }}</generic-badge>
+              @for (kind of model.kinds; track kind) {
+                <generic-badge tone="neutral" size="sm">{{ kind }}</generic-badge>
+              }
             </li>
           }
         </ul>
@@ -78,6 +80,50 @@
         <p class="none">{{ 'admin.llm.providers.detail.noModels' | t }}</p>
       }
     </section>
+
+    @if (limitRows().length) {
+      <section class="block" aria-labelledby="provider-detail-limits">
+        <h3 class="block-title" id="provider-detail-limits">
+          {{ 'admin.llm.providers.limits.section' | t }}
+        </h3>
+        <ul class="items" role="list">
+          @for (row of limitRows(); track row.model.id) {
+            <li class="item limits-row">
+              <span class="mono">{{ row.model.modelId }}</span>
+              <span class="limits-state" [class]="'limits-state state-' + row.state">
+                <generic-icon [name]="row.state === 'missing' ? 'alert' : 'check'" [size]="14" />
+                {{ row.textKey | t }}
+              </span>
+              @if (canManageLimits()) {
+                @if (row.state === 'missing') {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [ariaLabel]="
+                      'admin.llm.providers.limits.loadFor' | t: { model: row.model.modelId }
+                    "
+                    (click)="loadLimits.emit(row.model)"
+                  >
+                    {{ 'admin.llm.providers.limits.load' | t }}
+                  </generic-button>
+                } @else if (row.state === 'manual') {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [ariaLabel]="
+                      'admin.llm.providers.limits.clearFor' | t: { model: row.model.modelId }
+                    "
+                    (click)="clearLimits.emit(row.model)"
+                  >
+                    {{ 'admin.llm.providers.limits.clear' | t }}
+                  </generic-button>
+                }
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
 
     <section class="block" aria-labelledby="provider-detail-usage">
       <h3 class="block-title" id="provider-detail-usage">

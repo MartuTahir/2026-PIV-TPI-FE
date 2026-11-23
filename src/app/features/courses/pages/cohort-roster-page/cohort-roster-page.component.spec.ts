@@ -119,6 +119,7 @@ class RosterFacadeStub {
   readonly totalPages = signal(1);
   readonly totalElements = signal(2);
   readonly isLoading = signal(false);
+  readonly isFirstLoad = (): boolean => this.isLoading();
   readonly error = signal<unknown>(undefined);
   readonly isEmpty = signal(false);
   readonly hasActiveSearch = signal(false);
@@ -137,6 +138,11 @@ class RosterFacadeStub {
 
   goToPage(index: number): void {
     this.page.set(index);
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(0);
   }
 
   reload(): void {
@@ -307,6 +313,13 @@ describe('CohortRosterPageComponent', () => {
     expect(compiled.querySelector('generic-pagination')?.textContent).toContain('de 25');
 
     previous().click();
+    expect(facade.page()).toBe(0);
+  });
+
+  it('updates page size and resets page when pageSize changes', () => {
+    facade.page.set(2);
+    facade.setPageSize(20);
+    expect(facade.pageSize()).toBe(20);
     expect(facade.page()).toBe(0);
   });
 

@@ -30,7 +30,7 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
 3. **Horas**: `HH:mm` en 24 horas (por ejemplo `19:00`). La `horaFin` es posterior a la `horaInicio`.
 4. **Referencias** (`ref`): cortas y únicas en todo el documento, solo letras, números, guion y guion bajo, hasta 32 caracteres. Usa `u1` para unidades, `u1s1` para secciones, `m1` para materiales, `c1` para cuestionarios, `qz1` para preguntas de cuestionario, `d1` para desafíos y `tq1` para preguntas de desafío teórico.
 5. **Materiales** (`tipo`): solo `ENLACE`, `VIDEO` o `REPOSITORIO_GITHUB`. Las URL empiezan con `https://`. Un `REPOSITORIO_GITHUB` apunta a un repositorio **público** de `github.com` (`https://github.com/dueño/repo`); los privados no se pueden importar, el docente los agrega después desde la página del curso.
-6. **Archivos**: los archivos que el docente subirá después van en `archivosPendientes` de la sección. Nunca como material con URL.
+6. **Materiales y archivos a nivel unidad o sección**: cada unidad puede tener `materiales` y `archivosPendientes` propios, además de los de sus `secciones`. Regla: lo que pertenece a toda la unidad (programa de la unidad, tablero, bibliografía general) va en la unidad; lo que corresponde a un tema o clase va en la sección. Los archivos que el docente subirá después van en `archivosPendientes` de la unidad o de la sección que corresponde, nunca como material con URL. Si el docente te entrega archivos (por ejemplo, un PDF), ponelos con su **nombre original exacto**, con la extensión (por ejemplo `guia-componentes.pdf`), y avisale que arrastre esos mismos archivos junto con el JSON en el paso «Archivos» de la importación.
 7. **Desafíos teóricos** (`tipo`: `TEORICO`): al menos una pregunta. Cada pregunta indica su `tipo`:
    - `OPCION_MULTIPLE`: al menos dos `opciones`, y al menos una con `"correcta": true`.
    - `VERDADERO_FALSO`: `respuesta` booleana (`true` o `false`).
@@ -39,7 +39,7 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
    - `RESPUESTA_ABIERTA`: `rubrica` opcional, con los criterios de corrección.
 8. **Desafíos prácticos** (`tipo`: `PRACTICO`): `enunciado`, `lenguaje` y `tecnologias` son obligatorios. Valores permitidos por el catálogo:
    - `lenguaje`: `JAVA`, `JAVASCRIPT`, `TYPESCRIPT`, `SQL` o `CSHARP`. Alias aceptados: `JS`, `TS` y `C#`.
-   - `frontend`: `none`, `angular`, `typescript`, `javascript` o `static`. Un frontend distinto de `none` solo se admite con `lenguaje` `JAVA` o `CSHARP`; en los demás casos usa `none`.
+   - `frontend`: `none`, `angular`, `typescript` o `javascript`. Un frontend distinto de `none` solo se admite con `lenguaje` `JAVA` o `CSHARP`; en los demás casos usa `none`.
    - `persistencia`: `none` o `h2`.
    - `stack`: `spring-boot`, `spring-boot-jpa-h2`, `aspnet-core` o `aspnet-core-efcore-sqlite`. Es opcional: si no sabes cuál usar, omítelo.
    - `tecnologias`: ids en minúscula del catálogo: `java`, `javascript`, `typescript`, `sql-query`, `csharp`, `angular` y `h2`.
@@ -51,6 +51,13 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
      - Un `frontend` distinto de `none` solo con `JAVA` o `CSHARP`.
    - Los stacks de C# existen: `aspnet-core` y `aspnet-core-efcore-sqlite`, con `lenguaje` `CSHARP` y la tecnología `csharp`.
    - Los desafíos prácticos se crean solo si el curso tiene su organización de GitHub vinculada, algo que se hace desde la configuración del curso una vez creado; si no, quedan pendientes hasta vincularla y reintentar la importación.
+   - `plantilla` (alias `modelo`), opcional: el código y los tests con los que arranca el práctico. Solo se admite con `lenguaje` `JAVA`, `tipoPractico` `ALGORITHMS_WITH_AUTOMATIC_TESTS`, sin `stack` y con `frontend` y `persistencia` `none` (o sin esas claves). Tiene tres listas de archivos `{ruta, contenido}` (alias `path`/`caminho` y `content`/`conteudo`):
+     - `codigoBase` (alias `starterFiles`): entre 1 y 20 archivos en `src/main/java/ar/edu/utn/`. Es un esqueleto con las firmas y un `// TODO` donde va la solución. Debe COMPILAR, pero NO resolver el enunciado (por ejemplo, devolver `0`).
+     - `testsVisibles` (alias `visibleTests`): entre 0 y 10 archivos en `src/test/java/ar/edu/utn/visible/`. Son los ejemplos que ve el alumno.
+     - `testsOcultos` (alias `hiddenTests`): entre 1 y 10 archivos en `tests/src/test/java/ar/edu/utn/hidden/`. Deciden la nota, así que cubren casos borde: cero, negativos, vacíos y valores grandes, y no solo el caso feliz.
+     - Los tests usan JUnit 5 y `@Test`, y solo la API pública del código base: no dependen de detalles internos, para que cualquier solución correcta pase.
+     - Cada archivo declara el paquete de su carpeta (`package ar.edu.utn.hidden;`). La clase de un test oculto se llama igual que su archivo (`GcdHiddenTest.java` declara `class GcdHiddenTest`). Ninguna ruta lleva `..`, `\` ni `//`.
+     - No más de 5 archivos por práctico. La dificultad (`BASICA`, `MEDIA` o `AVANZADA`) debe corresponder al ejercicio real.
 9. **Valores de desafío**: `dificultad` es `BASICA`, `MEDIA` o `AVANZADA`. `reintentos` es un entero mayor o igual que 0. `umbralAprobacion` está entre 0 y 100.
 10. **Cohorte**: `visibilidad` es `PUBLICA` o `PRIVADA`. `modalidad` es `PRESENCIAL`, `VIRTUAL` o `HIBRIDA`. `color` tiene la forma `#RRGGBB`. `profesores` son direcciones de correo. `iaHabilitada` es `true` o `false`. `biomas` es opcional: lista, sin repetidos y no vacía, con los biomas disponibles para la cursada. Valores válidos: `MEADOW`, `DESERT`, `SNOW`, `LAVA`, `SPACE`, `JAPAN`, `ZOMBIE`, `CYBERPUNK`, `CEMETERY`, `PIRATE_ISLAND`. Si no escribís `biomas`, todos quedan disponibles.
 11. **Sin HTML**: ningún texto contiene etiquetas ni `<`. Escribe texto plano.
@@ -60,9 +67,8 @@ Vas a crear un archivo JSON que describe un curso completo para la plataforma TP
 15. **Nombres de unidades, secciones y títulos de desafíos**: al menos 3 caracteres.
 16. **Preguntas de cuestionario** (`opciones`): entre 2 y 10 opciones, y al menos una con `"correcta": true`. Lo mismo vale para `OPCION_MULTIPLE` de los desafíos teóricos.
 17. **Cantidades máximas**: 30 unidades, 100 secciones, 500 materiales, 100 desafíos y 1000 preguntas en total. El archivo no pasa de 512 KB.
-18. **Recuperación de vida**: cada desafío admite el campo opcional `politicaVidas`, con valores `STANDARD` (común, consume una vida por intento), `RECOVERY` (recuperación de vida) o `LLM` (no consume vida). Genera siempre, en cada unidad que tenga desafíos, al menos un desafío con `"politicaVidas": "RECOVERY"` (por ejemplo, un repaso teórico corto de la unidad). Sirve para que un alumno que se quedó sin vidas pueda recuperar una resolviéndolo.
-19. **Publicación**: al importar, los desafíos se publican y quedan accesibles para los alumnos automáticamente (el docente puede apagar esa opción en la pantalla de revisión). Un desafío práctico solo se publica cuando su contenido está completo (plantilla y tests); eso lo completa el docente en el editor, así que ese desafío queda sin publicar hasta entonces. Eso no es un error del JSON.
-20. **Antes de responder con el JSON**, revisa mentalmente cada regla de esta lista contra tu borrador. Si algo no cumple, corrígelo o pregúntale al docente.
+18. **Publicación y recuperación de vidas**: al importar, los desafíos se publican y quedan accesibles para los alumnos automáticamente (el docente puede apagar esa opción en la pantalla de revisión). Un desafío práctico sin `plantilla` queda sin publicar hasta que el docente completa su contenido en el editor, y eso no es un error del JSON. Un práctico con `plantilla` válida se publica al importar. No generes desafíos ni nodos con `politicaVidas: "RECUPERACION"`: la plataforma crea y gestiona las recuperaciones de vida automáticamente.
+19. **Antes de responder con el JSON**, revisa mentalmente cada regla de esta lista contra tu borrador. Si algo no cumple, corrígelo o pregúntale al docente.
 
 ## Descripción del curso
 

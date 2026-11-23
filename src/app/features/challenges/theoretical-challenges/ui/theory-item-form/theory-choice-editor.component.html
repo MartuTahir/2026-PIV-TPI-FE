@@ -22,7 +22,7 @@
     <p class="rule-text">{{ 'theoryForm.mode.' + mode() + '.rule' | t }}</p>
     <div class="grading-checks">
       @if (kind() === 'MULTIPLE') {
-        <div class="penalty-row partial-toggle">
+        <div class="partial-toggle">
           <generic-checkbox
             [label]="'theoryForm.partialLabel' | t"
             [checked]="partial()"
@@ -35,18 +35,6 @@
           />
         </div>
       }
-      <div class="penalty-row">
-        <generic-checkbox
-          [label]="penaltyLabel()"
-          [checked]="penalty()"
-          (checkedChange)="penaltyChanged.emit($event)"
-        />
-        <app-help-hint
-          [iconSize]="18"
-          [title]="penaltyLabel()"
-          [steps]="[penaltyHelp(), 'theoryForm.unansweredZero' | t]"
-        />
-      </div>
     </div>
   </div>
   @if (error('criterion.scoring.mode')) {
@@ -169,10 +157,10 @@
           invalidWeightRange()
             ? ('theoryForm.weightsRange' | t)
             : negativeWeightsSum() < 0
-              ? ('theoryForm.weightsBar' | t: { sum: formatWeight(positiveWeightsSum()) }) +
+              ? ('theoryForm.weightsBar' | t: { sum: formatShare(positiveWeightsSum()) }) +
                 ' · ' +
-                ('theoryForm.weightsBarNegative' | t: { sum: formatWeight(-negativeWeightsSum()) })
-              : ('theoryForm.weightsBar' | t: { sum: formatWeight(positiveWeightsSum()) })
+                ('theoryForm.weightsBarNegative' | t: { sum: formatShare(-negativeWeightsSum()) })
+              : ('theoryForm.weightsBar' | t: { sum: formatShare(positiveWeightsSum()) })
         "
         [valueText]="null"
       />

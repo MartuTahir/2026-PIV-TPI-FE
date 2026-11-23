@@ -38,6 +38,9 @@ export const API = {
   sessions: `${API_BASE}/api/users/auth/sessions`,
   session: (id: string) => `${API_BASE}/api/users/auth/sessions/${id}`,
   trustedDevices: `${API_BASE}/api/users/auth/trusted-devices`,
+  // Professor's personal access tokens for AI agents (MCP): create, list, revoke.
+  agentTokens: `${API_BASE}/api/users/auth/agent-tokens`,
+  agentToken: (id: string) => `${API_BASE}/api/users/auth/agent-tokens/${id}`,
   trustedDevice: (id: string) => `${API_BASE}/api/users/auth/trusted-devices/${id}`,
   passwordChange: `${API_BASE}/api/users/auth/password/change`,
   passwordReset: `${API_BASE}/api/users/public/auth/password/reset`,
@@ -271,6 +274,8 @@ export const API = {
   accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
   accountingCourseEconomySummary: (courseId: string) =>
     `${API_BASE}/api/accounting/courses/${encodeURIComponent(courseId)}/economy/summary`,
+  // Robot skins the student bought (tpi-market): `{ owned: ['ROBOT_SKIN_RED'] }`.
+  marketMyRobotSkins: `${API_BASE}/api/market/students/me/robot-skins`,
   marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
   marketCourseSalesSummary: (courseId: string) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/sales/summary`,

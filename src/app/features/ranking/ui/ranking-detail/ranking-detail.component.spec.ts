@@ -182,7 +182,7 @@ describe('RankingDetailComponent', () => {
     expect(closing?.textContent).not.toContain('Estar en el 10 % superior');
     const conditionCount: number = closing?.querySelectorAll('.rk-detail-checklist li').length ?? 0;
     expect(conditionCount).toBe(2);
-    expect(closing?.textContent).toContain('8 de 114 desafíos obligatorios superados');
+    expect(closing?.textContent).toContain('8 de 114 desafíos obligatorios superados (7\u00a0%)');
     expect(closing?.textContent).toContain('pueden estar sin intentar');
     expect(closing?.textContent).toContain('Por completar');
   });
@@ -196,6 +196,30 @@ describe('RankingDetailComponent', () => {
     fixture.detectChanges();
     expect(closing()?.textContent).toContain('ocupa un puesto P90');
     expect(closing()?.textContent).toContain('Candidato a promoción');
+  });
+
+  it('marks both configured thresholds as met at their exact limits', () => {
+    fixture.componentRef.setInput('rules', { maxLostLives: 1, promotionPct: 50, riskPct: 20 });
+    fixture.componentRef.setInput('row', {
+      ...MOCK_ROW,
+      zone: 'p90',
+      rankingState: 'candidate',
+      lostLives: 1,
+      mandatoryPassed: 1,
+      mandatoryTotal: 2,
+      mandatoryPassedPct: 50,
+    });
+    fixture.detectChanges();
+
+    const closing = (fixture.nativeElement as HTMLElement).querySelector('.rk-detail-closing');
+    expect(closing?.textContent).toContain('ocupa un puesto P90');
+    expect(closing?.textContent).toContain('máximo 1');
+    expect(closing?.textContent).toContain('mínimo\u00a050\u00a0%');
+    expect(
+      [...(closing?.querySelectorAll('.rk-detail-checklist generic-badge') ?? [])].map(badge =>
+        badge.textContent?.trim(),
+      ),
+    ).toEqual(['Cumplido', 'Cumplido']);
   });
 
   it('renders the streak HUD with the current and best streak handed down by the page, on the own row', () => {
@@ -353,10 +377,12 @@ describe('RankingDetailComponent', () => {
     } satisfies StreakInput);
     ownFixture.detectChanges();
 
+    // Labelled, so it does not read as the same streak repeated next to the flame.
     expect(
-      (ownFixture.nativeElement as HTMLElement).querySelector('app-streak .streak-max')
-        ?.textContent,
-    ).toBe('9');
+      (ownFixture.nativeElement as HTMLElement)
+        .querySelector('app-streak .streak-max')
+        ?.textContent?.trim(),
+    ).toBe('máx. 9');
 
     // Own row whose best streak is zero: the flame shows but the counter is omitted.
     const zeroFixture = TestBed.createComponent(RankingDetailComponent);

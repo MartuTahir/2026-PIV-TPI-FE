@@ -57,6 +57,10 @@ describe('WalletMovementsComponent', () => {
     fixture.componentRef.setInput('movements', toWalletMovements(coins, lives, translateEs));
     fixture.detectChanges();
   };
+  const totals = (coinsEarned: number, coinsSpent: number, livesLost = 0): void => {
+    fixture.componentRef.setInput('totals', { coinsEarned, coinsSpent, livesLost });
+    fixture.detectChanges();
+  };
   const itemMovement = (): WalletMovement[] =>
     itemsToWalletMovements(
       [
@@ -91,30 +95,6 @@ describe('WalletMovementsComponent', () => {
       // The unit is read, not written: the sprite of the item says what moved.
       expect(element.querySelector('.amount generic-item-icon')).not.toBeNull();
       expect(element.querySelector('.detail')?.textContent).toContain('Escudo');
-    });
-
-    it('keeps the coins and lives when the items fail, and asks to retry', async () => {
-      show([coin('c-1', 10, '')]);
-      fixture.componentRef.setInput('itemsError', true);
-      await fixture.whenStable();
-      const element = fixture.nativeElement as HTMLElement;
-      const retried: unknown[] = [];
-      fixture.componentInstance.itemsRetry.subscribe(() => retried.push(true));
-
-      expect(element.querySelector('.row')).not.toBeNull();
-      element.querySelector<HTMLElement>('.items-failed generic-button')?.click();
-      expect(retried.length).toBe(1);
-    });
-
-    it('does not say there are no movements when only the failed items are asked for', async () => {
-      show([coin('c-1', 10, '')]);
-      fixture.componentRef.setInput('itemsError', true);
-      fixture.componentInstance.resource.set('items');
-      await fixture.whenStable();
-      const element = fixture.nativeElement as HTMLElement;
-
-      expect(element.querySelector('.body generic-empty-state')).toBeNull();
-      expect(element.querySelector('.items-failed')).not.toBeNull();
     });
   });
 
@@ -158,15 +138,25 @@ describe('WalletMovementsComponent', () => {
   });
 
   it('shows the period totals of coins and lives', () => {
-    show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
+    show([coin('a', 20, 'Quiz')]);
+    totals(120, 500, 1);
 
-    expect(summary()).toContain('+20');
+    // The totals of Accounting, not the sum of the page.
+    expect(summary()).toContain('+120');
     expect(summary()).toContain('−500');
-    expect(summary()).toContain('−1 vida');
+    expect(summary()).toContain('1 vida perdida');
+  });
+
+  it('marks a movement worth 0 as "Sin cambios" and only that one', () => {
+    show([coin('a', 0, 'Corrección'), coin('b', 20, 'Quiz')]);
+
+    expect(host.querySelectorAll('.row .unchanged').length).toBe(1);
+    expect(host.querySelector('.row .unchanged')?.textContent?.trim()).toBe('Sin cambios');
   });
 
   it('writes a plain zero, not "−-0", when nothing was spent', () => {
     show([coin('a', 20, 'Quiz')]);
+    totals(20, 0);
 
     expect(summary()).toContain('−0');
     expect(summary()).not.toContain('-0');
@@ -175,6 +165,7 @@ describe('WalletMovementsComponent', () => {
   it('keeps the period totals when the list is narrowed by the name search', () => {
     show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
 
+    totals(20, 500);
     emit(GenericSearchField, 0, 'compra');
 
     expect(rows()).toBe(1);
@@ -185,6 +176,7 @@ describe('WalletMovementsComponent', () => {
   it('keeps the period totals when the list is narrowed by resource', () => {
     show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
 
+    totals(20, 500, 1);
     emit(GenericSelect, 0, 'lives');
 
     expect(rows()).toBe(1);
@@ -263,6 +255,7 @@ describe('WalletMovementsComponent', () => {
 
     it('shows the credited and spent coins of the period, and the reserved ones of today', () => {
       show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
+      totals(20, 500);
       fixture.componentRef.setInput('reservedCoins', 120);
       fixture.detectChanges();
 
@@ -282,9 +275,50 @@ describe('WalletMovementsComponent', () => {
 
     it('shows zeros for an empty period', () => {
       show([]);
+      totals(0, 0);
 
       expect(stat('Acreditados')).toContain('+0');
       expect(stat('Gastados')).toContain('−0');
+    });
+  });
+
+  describe('totals of Accounting', () => {
+    it('reads a dash, never a 0, while they are not known', () => {
+      show([coin('a', 20, 'Quiz')]);
+
+      expect(summary()).toContain('Acreditados —');
+      expect(summary()).toContain('Gastados —');
+    });
+
+    it('writes the sign of a side an older reversal left below zero', () => {
+      show([]);
+      totals(-10, -30, -1);
+
+      expect(summary()).toContain('Acreditados −10');
+      expect(summary()).toContain('Gastados +30');
+      expect(summary()).toContain('0 vidas perdidas');
+    });
+
+    it('tells a failure in place, keeps the rows and asks to retry', () => {
+      show([coin('a', 20, 'Quiz')]);
+      fixture.componentRef.setInput('totalsError', true);
+      fixture.detectChanges();
+      let retried = 0;
+      fixture.componentInstance.totalsRetry.subscribe(() => retried++);
+
+      expect(rows()).toBe(1);
+      expect(summary()).not.toContain('Acreditados');
+      host.querySelector<HTMLButtonElement>('.totals-failed button')?.click();
+      expect(retried).toBe(1);
+    });
+
+    it('has none in a list that is not of every movement', () => {
+      show([coin('a', -20, 'Subasta')]);
+      fixture.componentRef.setInput('showTotals', false);
+      fixture.detectChanges();
+
+      expect(host.querySelector('.summary')).toBeNull();
+      expect(summary()).not.toContain('Acreditados');
     });
   });
 
@@ -304,25 +338,14 @@ describe('WalletMovementsComponent', () => {
       expect(segmented.label()).toBe('Tipo de operación');
     });
 
-    it('leaves only the credits, and says how many', () => {
-      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
-      expect(count()).toContain('3');
+    it('leaves the filtering to who reads the list, as the net coins are of Accounting', () => {
+      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')]);
 
       emit(GenericSegmented, 0, 'credit');
 
-      expect(rows()).toBe(1);
-      expect(host.querySelector('li.row .name')?.textContent).toContain('Desafío');
-      expect(count()).toBe('1 movimiento');
-    });
-
-    it('combines with the resource filter', () => {
-      show([coin('a', 20, 'Quiz'), coin('b', -500, 'Poción')], [life('c', -1)]);
-
-      emit(GenericSegmented, 0, 'debit');
-      expect(rows()).toBe(1);
-
-      emit(GenericSelect, 0, 'lives');
-      expect(rows()).toBe(0);
+      expect(fixture.componentInstance.direction()).toBe('credit');
+      expect(rows()).toBe(2);
+      expect(count()).toBe('2 movimientos');
     });
 
     it('is cleared with the other filters', () => {
@@ -374,6 +397,7 @@ describe('WalletMovementsComponent', () => {
 
     it('keeps the period totals while paging', () => {
       show(many(25));
+      totals(25, 0);
       goTo(1);
 
       expect(summary()).toContain('+25');
@@ -406,11 +430,42 @@ describe('WalletMovementsComponent', () => {
       expect(rows()).toBe(5);
     });
 
-    it('goes back to the first page when other movements arrive', () => {
+    it('keeps the page when more movements arrive, as when the XP of Roadmap lands later', () => {
       show(many(45));
       goTo(2);
 
       show([...many(45), coin('new', 5, 'Bonus')]);
+
+      expect(pager()?.page()).toBe(2);
+      expect(rows()).toBe(6);
+    });
+
+    it('goes to the last page when the list gets shorter', () => {
+      show(many(45));
+      goTo(2);
+
+      show(many(30));
+
+      expect(pager()?.page()).toBe(1);
+      expect(rows()).toBe(10);
+    });
+
+    it('goes back to the first page when the period changes', () => {
+      show(many(45));
+      goTo(2);
+
+      emit(GenericSelect, 1, '12');
+
+      expect(pager()?.page()).toBe(0);
+    });
+
+    it('starts another list (another course or scope) on its first page', () => {
+      fixture.componentRef.setInput('listId', 'course-a:all');
+      show(many(45));
+      goTo(2);
+
+      fixture.componentRef.setInput('listId', 'course-b:all');
+      show(many(45));
 
       expect(pager()?.page()).toBe(0);
     });
@@ -434,6 +489,58 @@ describe('WalletMovementsComponent', () => {
       fixture.detectChanges();
 
       expect(rows()).toBe(10);
+    });
+  });
+
+  describe('a page of the server', () => {
+    const serve = (index: number, total: number, count = 20): void => {
+      fixture.componentRef.setInput('serverPage', { index, total });
+      show(Array.from({ length: count }, (_, i) => coin(`p${index}-${i}`, 1, 'Quiz')));
+    };
+
+    it('shows the page as it came and counts what the server counts', () => {
+      serve(2, 57, 17);
+
+      const pager = fixture.debugElement.query(By.directive(GenericPagination))
+        .componentInstance as GenericPagination;
+      expect(rows()).toBe(17);
+      expect([pager.page(), pager.total()]).toEqual([2, 57]);
+      expect(host.querySelector('.count')?.textContent).toContain('57');
+    });
+
+    it('never cuts a page that also lists XP of its stretch of time', () => {
+      serve(0, 57, 23);
+
+      expect(rows()).toBe(23);
+    });
+
+    it('counts its rows when it is the only page', () => {
+      serve(0, 3, 4);
+
+      expect(host.querySelector('.count')?.textContent).toContain('4');
+    });
+
+    it('asks for the page the student goes to', () => {
+      serve(0, 57);
+      const asked: number[] = [];
+      fixture.componentInstance.pageRequested.subscribe(page => asked.push(page));
+
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageChange', 1);
+
+      expect(asked).toEqual([1]);
+    });
+
+    it('keeps the rows out of reach and the pager in reach while the next one arrives', () => {
+      serve(0, 57);
+      fixture.componentRef.setInput('refreshing', true);
+      fixture.detectChanges();
+
+      expect(rows()).toBe(20);
+      expect(host.querySelector<HTMLElement>('ul.list')?.inert).toBe(true);
+      expect(host.querySelector('generic-pagination')?.closest('[inert]')).toBeNull();
+      expect(host.querySelector('.body')?.getAttribute('aria-busy')).toBe('true');
     });
   });
 
@@ -562,6 +669,25 @@ describe('WalletMovementsComponent', () => {
       expect(field('Estado')).toBeUndefined();
 
       open();
+
+      expect(host.querySelector('.detail')).toBeNull();
+    });
+
+    it('keeps the detail open when more movements arrive', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+      open();
+
+      show([coin('mov-2', 20, 'Bonus'), coin('mov-1', -150, 'Quiz')]);
+
+      expect(host.querySelector('.detail')).not.toBeNull();
+      expect(field('Monto')).toContain('−150');
+    });
+
+    it('closes the detail when its movement is no longer listed', () => {
+      show([coin('mov-1', -150, 'Quiz')]);
+      open();
+
+      show([coin('mov-2', 20, 'Bonus')]);
 
       expect(host.querySelector('.detail')).toBeNull();
     });

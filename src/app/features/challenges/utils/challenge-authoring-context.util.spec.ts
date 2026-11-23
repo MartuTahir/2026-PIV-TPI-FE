@@ -32,6 +32,17 @@ describe('readChallengeAuthoringContext', () => {
     }
   });
 
+  it('reads the copilot instruction and drops one that is too long', () => {
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ copilotInstruction: '  Generá el práctico  ' }),
+      ),
+    ).toEqual({ copilotInstruction: 'Generá el práctico' });
+    expect(
+      readChallengeAuthoringContext(convertToParamMap({ copilotInstruction: 'a'.repeat(1_001) })),
+    ).toEqual({});
+  });
+
   it('reads the course context allowlisted fields', () => {
     expect(
       readChallengeAuthoringContext(
@@ -79,6 +90,15 @@ describe('readChallengeAuthoringContext', () => {
         convertToParamMap({ returnTo: 'review', returnUrl: '/courses/12/general' }),
       ),
     ).toEqual({ returnUrl: '/courses/12/general' });
+  });
+
+  it('reads the grades page that opened the recalculation, only with a way back', () => {
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ returnTo: 'grades', returnUrl: '/courses/c1/grades?challengeId=ch1' }),
+      ),
+    ).toEqual({ returnTo: 'grades', returnUrl: '/courses/c1/grades?challengeId=ch1' });
+    expect(readChallengeAuthoringContext(convertToParamMap({ returnTo: 'grades' }))).toEqual({});
   });
 
   it('keeps a trimmed challenge title only within the form length limit', () => {

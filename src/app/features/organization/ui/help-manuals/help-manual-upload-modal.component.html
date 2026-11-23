@@ -12,6 +12,7 @@
         [label]="'organization.helpManuals.upload.audience.label' | t"
         [options]="audienceOptions()"
         [(value)]="selectedAudience"
+        [disabled]="audienceLocked()"
       />
     </div>
 

@@ -252,7 +252,7 @@ const deepKeys = (value, rename) =>
 // so this middleware must not rename them in either direction. The evaluator models answer in
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/(golden-set-confirmations|detailed-prompt))|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/detailed-prompt)|rubric-templates|evaluator-skills|evaluator-skill-catalog|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|evaluator-skill-attachments|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-models|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits|calibration-copilot|calibration\/challenges))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
@@ -1203,7 +1203,15 @@ registerTheoryAttemptResultMock(app, { requireSession });
 // The calibration demo cohort goes first: the community mock answers any cohort id as a student.
 if (CALIBRATION_MOCK) registerCourseCohortMock(app, { requireSession });
 registerCommunityMock(app, { requireSession });
-registerAiConsumptionMock(app, { requireSession });
+registerAiConsumptionMock(app, {
+  requireSession,
+  userName: id => {
+    const user = db.users.find(candidate => candidate.id === id);
+    return user
+      ? [user.first_names, user.last_names].filter(Boolean).join(' ') || undefined
+      : undefined;
+  },
+});
 registerCsatKpiMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });
 registerLlmCalibrationMock(app, { requireSession });

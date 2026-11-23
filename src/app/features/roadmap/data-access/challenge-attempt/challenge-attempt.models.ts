@@ -56,6 +56,7 @@ export type GateReason =
   | 'origin_unavailable'
   // The Motor archived the node's challenge (gate v1.5, HT-32 T-32.1).
   | 'challenge_unavailable'
+  | 'challenge_not_published'
   | 'unknown';
 
 /**
@@ -75,6 +76,8 @@ export interface ChallengeEligibility {
    * is still the one that decides the workspace, so this only explains the screen.
    */
   aiAllowed: boolean;
+  /** Effective attempt budget returned by the roadmap eligibility gate. */
+  allowedRetries?: number | null;
 }
 
 /** Node types that open a Motor attempt through the roadmap. */
@@ -87,6 +90,11 @@ export interface OpenAttemptCommand {
   /** Challenge configured on the node; the gate can override it with the Motor's own id. */
   challengeId: string;
   nodeType: AttemptNodeType;
+  /**
+   * The screen shows an audience refusal itself (the introduction): the service then stays silent
+   * about it instead of adding a toast.
+   */
+  silentRefusal?: boolean;
   /** Rules already shown by the introduction, carried to the launch screen. */
   introRules?: IntroRules;
   /** Description already shown on the introduction, kept for the launch wizard. */

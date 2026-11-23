@@ -55,7 +55,8 @@
   position: static;
 }
 
-.vit-name a {
+.vit-name a,
+.vit-title-text {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -67,11 +68,22 @@
 }
 
 /* Stretched link: one tab stop and one click target for the whole card, no `(click)` on a div. */
-.vit-name a::after {
+.vit-name a::after,
+.vit-stretched::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: var(--radius-card);
+}
+
+/* Keep the stretched CTA out of its own positioning context so `::after` spans the whole card. */
+.vit-card .vit-stretched {
+  position: static;
+}
+
+.vit-stretched:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .vit-name a:focus-visible {
@@ -81,6 +93,23 @@
 .vit-name a:focus-visible::after {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
+}
+
+.vit-wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--accent-gold);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.vit-stock-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 /* Key figure: right under the name, in the accent color. */
@@ -162,108 +191,67 @@
 }
 
 /*
- * Cards view: the look of a course card on /courses (ui/cohort-card). The values below mirror that
- * card on purpose: its styles belong to its component, so they are repeated here instead of
- * reaching into it. The color comes from the same cohort setting, through `--cohort-color`.
+ * Cards view: the look of the kit course card on /courses (GenericCourseCard). Tinted with the
+ * course color (the theme accent when it has none), no border, the card shadow and a focus glow
+ * on hover. Its styles live inside the kit component, so the values are repeated here.
  */
 .vit-card.is-cards {
-  --tile-accent: var(--border-subtle);
-
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
-  min-height: 20rem;
-  padding: 1.25rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-top: 5px solid var(--tile-accent);
-  border-radius: var(--radius-card);
-  transition: none;
-}
-
-.is-cards.status-active {
-  --tile-accent: var(--accent-success-fill);
-}
-
-.is-cards.status-draft {
-  --tile-accent: var(--accent-gold-fill);
-}
-
-/* The configured cohort color provides both an accent and a subtle gradient fill. */
-.is-cards.has-color {
-  --tile-accent: var(--cohort-color);
-
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--cohort-color) 16%, var(--bg-surface)) 0%,
-    color-mix(in srgb, var(--cohort-color) 4%, var(--bg-surface)) 100%
+  padding: var(--space-4);
+  background-color: color-mix(
+    in srgb,
+    var(--cohort-color, var(--accent-primary-fill)) 16%,
+    var(--bg-surface)
   );
-  border-color: color-mix(in srgb, var(--cohort-color) 40%, var(--border-subtle));
+  border: 0;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
 }
 
-.vit-card.is-cards:hover {
-  transform: translateY(-2px);
-}
-
-:root:not([data-appearance='sober']) .vit-card.is-cards:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 var(--tpi-text);
+.vit-card.is-cards:hover,
+.vit-card.is-cards:focus-within {
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 3px var(--focus-glow);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .vit-card.is-cards {
-    transition:
-      transform 120ms cubic-bezier(0.25, 1, 0.5, 1),
-      box-shadow 120ms cubic-bezier(0.25, 1, 0.5, 1);
+    transition: box-shadow var(--duration-fast) ease;
   }
 }
 
-/* Header: color dot and name on the left, status on the right, a rule below. */
 .is-cards .vit-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border-subtle);
+  gap: var(--space-2);
 }
 
 .is-cards .vit-name {
-  display: flex;
   flex: 1;
-  align-items: flex-start;
   min-width: 0;
-  font-weight: 700;
+  font-size: var(--fs-title-3);
+  font-weight: 600;
 }
 
 .is-cards .vit-name generic-tooltip {
   min-width: 0;
 }
 
-.is-cards .color-mark {
-  flex: none;
-  width: 0.75rem;
-  height: 0.75rem;
-  margin-top: 0.3em;
-  margin-right: 0.4rem;
-  border-radius: 50%;
-}
-
 .is-cards .vit-tags {
   flex: none;
 }
 
-.is-cards .badge-content {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
 .is-cards .vit-body {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 0.6rem;
-  min-height: 0;
+  gap: var(--space-2);
+}
+
+.is-cards .vit-stock {
+  font-size: var(--fs-ui);
 }
 
 /* Context lines under the key figure: period, course progress, role and last update. */
@@ -271,7 +259,7 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 
 .vit-line {
@@ -291,24 +279,11 @@
   color: var(--tpi-text-secondary);
 }
 
-/* The full-width primary button sits at the bottom of every card, as on /courses. */
+/* The action sits at the bottom of every card, so it lines up across a row. */
 .vit-foot {
   display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+  justify-content: flex-end;
   margin-top: auto;
-}
-
-.arrow-icon {
-  width: 1rem;
-  height: 1rem;
-  margin-left: 0.35rem;
-  vertical-align: -0.15em;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 @media (width >= 821px) {
@@ -342,7 +317,7 @@
     grid-area: meta;
   }
 
-  .is-list .vit-stock {
+  .is-list .vit-stock-slot {
     grid-area: stock;
   }
 

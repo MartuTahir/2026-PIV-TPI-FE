@@ -83,13 +83,13 @@ describe('ResourceBatchState: the list', () => {
     expect(batch.active().id).toBe(first);
   });
 
-  it('gives the common availability and requirement to every resource', () => {
+  it('keeps the availability of each resource apart: setting one leaves the others as they were', () => {
     const batch = batchWith();
     batch.add();
     batch.state.setAvailability({ kind: 'from', from: '2026-11-20' });
-    for (const entry of batch.items()) {
-      expect(entry.state.availability().kind).toBe('from');
-    }
+    const kinds = batch.items().map(entry => entry.state.availability().kind);
+    expect(kinds.filter(kind => kind === 'from')).toHaveLength(1);
+    expect(kinds.filter(kind => kind === 'always')).toHaveLength(1);
   });
 });
 
@@ -235,6 +235,72 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(batch.missingOf(batch.active())).toEqual([]);
   });
 
+  describe('repeated titles', () => {
+    function linkOf(batch: ResourceBatchState, title: string): void {
+      batch.state.pickKind('link');
+      batch.state.patch({ title, linkUrl: 'https://example.com' });
+    }
+
+    it('refuses two resources of the batch with the same title, ignoring case and outer spaces', () => {
+      const batch = batchWith();
+      linkOf(batch, 'Guía SQL');
+      batch.add();
+      linkOf(batch, '  guía sql ');
+      const [first, second] = batch.items();
+
+      expect(batch.missingOf(first)).toEqual(['duplicate']);
+      expect(batch.missingOf(second)).toEqual(['duplicate']);
+      expect(second.state.issues()).toContainEqual({ field: 'title', reason: 'duplicate' });
+      expect(batch.goTo(2)).toBe(false);
+
+      second.state.patch({ title: 'Guía SQL avanzada' });
+      expect(batch.missingOf(first)).toEqual([]);
+      expect(batch.goTo(2)).toBe(true);
+    });
+
+    it('refuses a title already used in the unit', () => {
+      const batch = new ResourceBatchState(
+        () => null,
+        () => ['Apunte 1', 'Guía SQL'],
+      );
+      linkOf(batch, 'GUÍA SQL');
+
+      expect(batch.missingOf(batch.active())).toEqual(['duplicate']);
+      expect(batch.submission()).toBeNull();
+    });
+
+    it('accepts a title the unit does not have', () => {
+      const batch = new ResourceBatchState(
+        () => null,
+        () => ['Apunte 1'],
+      );
+      linkOf(batch, 'Apunte 2');
+
+      expect(batch.missingOf(batch.active())).toEqual([]);
+    });
+
+    it('frees the title when the repeated resource is removed', () => {
+      const batch = batchWith();
+      linkOf(batch, 'Guía');
+      batch.add();
+      linkOf(batch, 'Guía');
+      batch.remove(batch.active().id);
+
+      expect(batch.missingOf(batch.active())).toEqual([]);
+    });
+
+    it('reports an empty title as missing, never as repeated', () => {
+      const batch = batchWith();
+      batch.state.pickKind('link');
+      batch.state.patch({ linkUrl: 'https://example.com' });
+      batch.add();
+      batch.state.pickKind('link');
+      batch.state.patch({ linkUrl: 'https://example.com' });
+
+      expect(batch.missingOf(batch.active())).toEqual(['title']);
+    });
+  });
+
   it('names a title that is out of length as something invalid, not as missing', () => {
     const batch = batchWith();
     batch.state.pickKind('link');
@@ -277,7 +343,38 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(batch.state.contentErrorsShown()).toBe(true);
   });
 
-  it('gives every resource, in order, with the common settings once all are valid', () => {
+  it('does not leave the availability step while another resource has no date', () => {
+    const batch = batchWith();
+    const first = batch.active();
+    first.state.pickKind('link');
+    first.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.add();
+    const second = batch.active();
+    second.state.pickKind('link');
+    second.state.patch({ title: 'Lectura', linkUrl: 'https://example.com/b' });
+    second.state.setAvailability({ kind: 'from', from: '' });
+    expect(batch.goTo(2)).toBe(true);
+
+    select(batch, first.id);
+    expect(batch.goTo(3)).toBe(false);
+    expect(batch.active().id).toBe(second.id);
+    expect(batch.state.step()).toBe(2);
+    expect(batch.state.availabilityErrorsShown()).toBe(true);
+  });
+
+  it('marks the step where a multi-step jump stops as reached', () => {
+    const batch = batchWith();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.state.setAvailability({ kind: 'from', from: '' });
+
+    expect(batch.state.reached()).toBe(1);
+    expect(batch.goTo(3)).toBe(false);
+    expect(batch.state.step()).toBe(2);
+    expect(batch.state.reached()).toBe(2);
+  });
+
+  it('gives every resource, in order, with its own settings once all are valid', () => {
     const batch = batchWith();
     batch.state.pickKind('link');
     batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
@@ -289,6 +386,48 @@ describe('ResourceBatchState: validity and submission', () => {
     expect(items?.map(item => item.draft.title)).toEqual(['Guía', 'Lectura']);
     expect(items?.every(item => item.file === null)).toBe(true);
     expect(items?.[0].availability.kind).toBe('always');
+  });
+
+  it('gives each resource its own availability and requirement in the submission', () => {
+    const batch = batchWith();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Guía', linkUrl: 'https://example.com/a' });
+    batch.state.setAvailability({ kind: 'from', from: '2026-11-20' });
+    batch.state.setRequirementKind('none');
+    batch.add();
+    batch.state.pickKind('link');
+    batch.state.patch({ title: 'Lectura', linkUrl: 'https://example.com/b' });
+
+    const items = batch.submission();
+    expect(items?.map(item => item.availability.kind)).toEqual(['from', 'always']);
+    expect(items?.map(item => item.requirement.kind)).toEqual(['none', 'order']);
+  });
+
+  it('seeds the availability and requirement of the edited resource', () => {
+    const batch = batchWith();
+    batch.seed(
+      { ...batch.state.draft(), kind: 'link', title: 'Guía', linkUrl: 'https://example.com/a' },
+      { kind: 'from', from: '2026-11-20' } as never,
+      { kind: 'order', picked: [] } as never,
+    );
+    expect(batch.state.availability().kind).toBe('from');
+    expect(batch.state.requirement().kind).toBe('order');
+    const items = batch.submission();
+    expect(items?.[0].availability.kind).toBe('from');
+    expect(items?.[0].requirement.kind).toBe('order');
+  });
+
+  it('lets the edit of a file go on without uploading another one', () => {
+    const batch = batchWith();
+    batch.seed(
+      { ...batch.state.draft(), kind: 'file', title: 'Guía de lectura', file: null },
+      { kind: 'always' } as never,
+      { kind: 'none', picked: [] } as never,
+    );
+
+    expect(batch.state.contentValid()).toBe(true);
+    expect(batch.goTo(2)).toBe(true);
+    expect(batch.state.step()).toBe(2);
   });
 
   it('gives no submission while a resource is not valid', () => {

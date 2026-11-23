@@ -1,19 +1,27 @@
 @if (forbidden()) {
   <app-manage-forbidden-state />
 } @else {
-  <app-page
-    [title]="'marketplace.chests.manage.editTitle' | t"
-    [subtitle]="'marketplace.chests.manage.editSubtitle' | t"
-    [backLink]="link(courseId(), 'chests', chestId())"
-    [backLabel]="'marketplace.chests.manage.detail.titleFallback' | t"
-  >
+  @if (embedded()) {
+    <p class="tpi-sr-only" tabindex="-1">{{ 'marketplace.chests.manage.editSubtitle' | t }}</p>
+    <ng-container [ngTemplateOutlet]="body" />
+  } @else {
+    <app-page
+      [title]="'marketplace.chests.manage.editTitle' | t"
+      [subtitle]="'marketplace.chests.manage.editSubtitle' | t"
+      [backLink]="link(courseId(), 'chests', chestId())"
+      [backLabel]="'marketplace.chests.manage.detail.titleFallback' | t"
+    >
+      <ng-container [ngTemplateOutlet]="body" />
+    </app-page>
+  }
+  <ng-template #body>
     @if (closed()) {
       <app-course-closed-notice audience="professor" />
     } @else if (professorReadOnly()) {
       <generic-callout tone="info" [title]="'marketplace.chests.manage.readOnlyTitle' | t">
         {{ 'marketplace.chests.manage.readOnlyEdit' | t }}
       </generic-callout>
-    } @else if ((chestResource.isLoading() && !session.chest()) || offersResource.isLoading()) {
+    } @else if (chestResource.isLoading() && !session.chest()) {
       <div class="loading-state">
         <generic-skeleton variant="card" />
       </div>
@@ -22,13 +30,14 @@
         [title]="'marketplace.chests.manage.loadFailedTitle' | t"
         [description]="message"
         [retryLabel]="'marketplace.manage.retry' | t"
-        (retry)="reloadAll()"
+        (retry)="reloadChest()"
       />
     } @else if (session.chest(); as chest) {
       <app-chest-editor
+        [layout]="embedded() ? 'single' : 'steps'"
         [courseId]="courseId()"
         [initialChest]="chest"
-        [catalog]="catalogOffers()"
+        [prizePicker]="prizePicker"
         [createOfferLink]="createOfferLink()"
         [serverErrors]="session.serverErrors()"
         [busy]="session.busy()"
@@ -39,7 +48,7 @@
         (cancelled)="goBack()"
       />
     }
-  </app-page>
+  </ng-template>
 }
 
 @if (leave.pendingUrl()) {

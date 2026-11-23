@@ -122,7 +122,7 @@ describe('RepositoryViewerPageComponent', () => {
         { provide: CourseContentService, useValue: service },
         {
           provide: CohortContextFacade,
-          useValue: { cohort: signal({ id: 'cohort-1' }), canWrite },
+          useValue: { cohort: signal({ id: 'cohort-1' }), canWriteContentRepository: canWrite },
         },
       ],
     }).compileComponents();
@@ -144,7 +144,10 @@ describe('RepositoryViewerPageComponent', () => {
     expect(element.textContent).toContain('utn/tp · rama main · commit 0123456');
     expect(service.folderPath?.()).toBe('');
     expect(service.filePath?.()).toBe('README.md');
-    expect(element.querySelector('generic-code-block')?.textContent).toContain('# TP final');
+    // A README is Markdown: it is read rendered, like any file of the course, not as raw text.
+    expect(element.querySelector('app-content-preview .markdown-html')?.textContent).toContain(
+      'TP final',
+    );
   });
 
   it('reads the open folder and file from the query', () => {
@@ -184,6 +187,48 @@ describe('RepositoryViewerPageComponent', () => {
     fixture.componentInstance.refresh(REPOSITORY);
 
     expect(service.refreshRepository).toHaveBeenCalledWith('repo-1', undefined);
+    expect(toastMessages()).toContain('ya estaba en el último commit');
+    expect(service.contents.reload).not.toHaveBeenCalled();
+  });
+
+  it('says the indexing is retried when a failed repository comes back pending', () => {
+    service.refreshRepository.mockReturnValue(of({ ...REPOSITORY, indexingStatus: 'PENDING' }));
+    host();
+
+    fixture.componentInstance.refresh({ ...REPOSITORY, indexingStatus: 'FAILED' });
+
+    expect(toastMessages()).toContain('reintentando indexar el repositorio');
+    expect(toastMessages()).not.toContain('ya estaba en el último commit');
+    expect(service.contents.reload).toHaveBeenCalled();
+  });
+
+  it('says the indexing is retried when the list on screen was older than the answer', () => {
+    service.refreshRepository.mockReturnValue(of({ ...REPOSITORY, indexingStatus: 'PENDING' }));
+    host();
+
+    fixture.componentInstance.refresh({ ...REPOSITORY, indexingStatus: 'INDEXED' });
+
+    expect(toastMessages()).toContain('reintentando indexar el repositorio');
+    expect(toastMessages()).not.toContain('ya estaba en el último commit');
+    expect(service.contents.reload).toHaveBeenCalled();
+  });
+
+  it('reloads the list when the indexing state moved without becoming pending', () => {
+    service.refreshRepository.mockReturnValue(of({ ...REPOSITORY, indexingStatus: 'FAILED' }));
+    host();
+
+    fixture.componentInstance.refresh({ ...REPOSITORY, indexingStatus: 'INDEXED' });
+
+    expect(toastMessages()).not.toContain('reintentando');
+    expect(service.contents.reload).toHaveBeenCalled();
+  });
+
+  it('keeps the list when the commit and the indexing state are the same', () => {
+    service.refreshRepository.mockReturnValue(of({ ...REPOSITORY, indexingStatus: 'INDEXED' }));
+    host();
+
+    fixture.componentInstance.refresh({ ...REPOSITORY, indexingStatus: 'INDEXED' });
+
     expect(toastMessages()).toContain('ya estaba en el último commit');
     expect(service.contents.reload).not.toHaveBeenCalled();
   });

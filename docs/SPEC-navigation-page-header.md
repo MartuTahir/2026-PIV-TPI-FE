@@ -267,11 +267,11 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `courses/pages/attendance/attendance-history-page/attendance-history-page.component.ts`
 - `courses/pages/attendance/attendance-layout-page/attendance-layout-page.component.ts` · tabs · LAYOUT
 - `courses/pages/attendance/attendance-manual-page/attendance-manual-page.component.ts`
-- `courses/pages/attendance/attendance-qr-page/attendance-qr-page.component.ts` · tabs
+- `courses/pages/attendance/attendance-qr-page/attendance-qr-page.component.ts`
 - `courses/pages/attendance/attendance-ranking-page/attendance-ranking-page.component.ts`
 - `courses/pages/attendance/attendance-scan-page/attendance-scan-page.component.ts`
 - `courses/pages/attendance/attendance-settings-page/attendance-settings-page.component.ts`
-- `courses/pages/attendance/attendance-start-page/attendance-start-page.component.ts`
+- `courses/pages/attendance/attendance-today-card/attendance-today-card.component.ts` (card inside the attendance layout, no route of its own)
 - `courses/pages/attendance/attendance-student-layout-page/attendance-student-layout-page.component.ts` · LAYOUT
 - `courses/pages/attendance/attendance-student-page/attendance-student-page.component.ts`
 - `courses/pages/cohort-ai-consumption-page/cohort-ai-consumption-page.component.ts`
@@ -298,7 +298,7 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 ### C — challenges (27)
 
 - `challenges/pages/challenge-create-page/challenge-create-page.component.ts`
-- `challenges/pages/challenge-detail-page/challenge-detail-page.component.ts`
+- `challenges/pages/challenge-detail-page/challenge-detail-page.component.ts` (removed on 2026-11-22: challenges are edited in the course node wizard)
 - `challenges/pages/challenge-library-page/challenge-library-page.component.ts`
 - `challenges/pages/challenge-list-page/challenge-list-page.component.ts`
 - `challenges/pages/challenge-marketplace-page/challenge-marketplace-page.component.ts`
@@ -319,7 +319,7 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `challenges/theoretical-challenges/pages/integrity-review-detail-page/integrity-review-detail-page.component.ts`
 - `challenges/theoretical-challenges/pages/integrity-review-page/integrity-review-page.component.ts`
 - `challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component.ts`
-- `challenges/theoretical-challenges/pages/my-quizzes-page/my-quizzes-page.component.ts`
+- `challenges/theoretical-challenges/pages/my-quizzes-page/my-quizzes-page.component.ts` (removed on 2026-11-22: `/challenges/theoretical/quizzes` redirects to the course)
 - `challenges/theoretical-challenges/pages/question-editor-page/question-editor-page.component.ts`
 - `challenges/theoretical-challenges/pages/question-generator-page/question-generator-page.component.ts` · tabs
 - `challenges/theoretical-challenges/pages/quiz-preview-page/quiz-preview-page.component.ts`

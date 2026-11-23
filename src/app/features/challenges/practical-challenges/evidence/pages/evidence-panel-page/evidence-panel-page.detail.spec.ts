@@ -8,12 +8,13 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { EvidencePanelService } from '../../evidence-panel.service';
-import { TimelinePage } from '../../evidence-panel.models';
+import { TimelineItem, TimelinePage } from '../../evidence-panel.models';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { EvidenceTimelineSnapshotStub } from '../../data-access/evidence-timeline-snapshot.testing';
@@ -137,6 +138,8 @@ describe('EvidencePanelPageComponent detail wiring', () => {
     selectDetailEvent: vi.fn(),
     clearDetailEvent: vi.fn(),
     reloadDetail: vi.fn(),
+    readEvent: vi.fn(),
+    readCommandOutput: vi.fn(),
   };
 
   let fixture: ComponentFixture<EvidencePanelPageComponent>;
@@ -146,6 +149,9 @@ describe('EvidencePanelPageComponent detail wiring', () => {
 
   /** Emits the timeline output the detail action fires, exercising the binding. */
   const requestDetailFromTimeline = (): void => {
+    // The timeline of the legacy trail only mounts while a chart selection is active.
+    component.onChartSelection({ type: null });
+    fixture.detectChanges();
     const debug = fixture.debugElement.query(By.directive(EvidenceTimelineComponent));
     const timeline = debug.componentInstance as EvidenceTimelineComponent;
     timeline.detailRequested.emit(component.items()[0]);
@@ -289,6 +295,70 @@ describe('EvidencePanelPageComponent detail wiring', () => {
     expect(serviceStub.setTimelineQuery.mock.calls.length).toBe(queries);
   });
 
+  describe('a link of a detail to an event that is not loaded', () => {
+    const COMMAND_ID = '123e4567-e89b-42d3-a456-426614174000';
+    const event = (eventId: string, type: string): TimelineItem =>
+      ({ eventId, type, serverTs: '2026-01-01T00:00:00Z' }) as TimelineItem;
+    let opened: TimelineItem[];
+    let searched: string[];
+
+    beforeEach(() => {
+      opened = [];
+      searched = [];
+      vi.spyOn(component, 'onDetailRequested').mockImplementation(item => opened.push(item));
+      vi.spyOn(component, 'onTelemetryReference').mockImplementation(id => searched.push(id));
+    });
+
+    it('opens the event read from the backend beside the list', () => {
+      const read = event(COMMAND_ID, 'PTY_COMMAND');
+      serviceStub.readEvent.mockReturnValue(of(read));
+
+      component.openReference({ eventId: COMMAND_ID });
+
+      expect(serviceStub.readEvent).toHaveBeenCalledWith('intento-1', COMMAND_ID);
+      expect(serviceStub.readCommandOutput).not.toHaveBeenCalled();
+      expect(opened).toEqual([read]);
+      expect(searched).toEqual([]);
+    });
+
+    it('opens the output of a command when it was asked for, else the command itself', () => {
+      const command = event(COMMAND_ID, 'PTY_COMMAND');
+      const chunk = event('chunk-1', 'PTY_OUTPUT');
+      serviceStub.readEvent.mockReturnValue(of(command));
+      serviceStub.readCommandOutput.mockReturnValueOnce(of(chunk));
+
+      component.openReference({ eventId: COMMAND_ID, output: true });
+      expect(serviceStub.readCommandOutput).toHaveBeenCalledWith('intento-1', command);
+      expect(opened).toEqual([chunk]);
+
+      // A command that printed nothing (or whose output cannot be read) opens itself.
+      serviceStub.readCommandOutput.mockReturnValueOnce(of(undefined));
+      component.openReference({ eventId: COMMAND_ID, output: true });
+      serviceStub.readCommandOutput.mockReturnValueOnce(throwError(() => new Error('down')));
+      component.openReference({ eventId: COMMAND_ID, output: true });
+      expect(opened).toEqual([chunk, command, command]);
+      expect(searched).toEqual([]);
+    });
+
+    it('falls back to finding the event in the process when it cannot be read', () => {
+      serviceStub.readEvent.mockReturnValueOnce(of(undefined));
+      component.openReference({ eventId: COMMAND_ID });
+      serviceStub.readEvent.mockReturnValueOnce(throwError(() => new Error('down')));
+      component.openReference({ eventId: COMMAND_ID });
+
+      expect(searched).toEqual([COMMAND_ID, COMMAND_ID]);
+      expect(opened).toEqual([]);
+    });
+
+    it('ignores a link whose id is not an event id', () => {
+      component.openReference({ eventId: 'not-an-id' });
+
+      expect(serviceStub.readEvent).not.toHaveBeenCalled();
+      expect(opened).toEqual([]);
+      expect(searched).toEqual([]);
+    });
+  });
+
   it('pages without ever selecting a detail event', () => {
     fixture.detectChanges();
     serviceStub.timelinePageValue = page(['evt-1'], 'c1');
@@ -385,6 +455,10 @@ describe('EvidencePanelPageComponent detail reads (#6440)', () => {
   };
 
   const requestDetail = (): void => {
+    // The legacy chronology shows the detail of any event; the explorer needs a selected moment.
+    component.onChartSelection({ type: null });
+    fixture.detectChanges();
+    TestBed.tick();
     component.onDetailRequested(component.items()[0]);
     fixture.detectChanges();
     TestBed.tick();

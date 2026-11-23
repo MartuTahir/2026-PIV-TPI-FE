@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { GenericPagination } from '@2026-p4-fe/ui';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -75,13 +77,19 @@ describe('CohortGroupMembersManagerComponent', () => {
       fixture.detectChanges();
     });
 
-    it('shows the shared pagination only when there is more than one page', () => {
+    it('shows the shared pagination only when the list does not fit the smallest page', () => {
       expect(compiled().querySelector('generic-pagination')).not.toBeNull();
 
       fixture.componentRef.setInput('totalPages', 1);
+      fixture.componentRef.setInput('totalElements', 15);
       fixture.detectChanges();
 
       expect(compiled().querySelector('generic-pagination')).toBeNull();
+
+      fixture.componentRef.setInput('totalElements', 21);
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('generic-pagination')).not.toBeNull();
     });
 
     it('emits the zero-based page the user picks', () => {
@@ -91,6 +99,16 @@ describe('CohortGroupMembersManagerComponent', () => {
       press('Página siguiente');
 
       expect(picked).toEqual([1]);
+    });
+
+    it('emits the new page size when pageSizeChange fires', () => {
+      const picked: number[] = [];
+      component.pageSizeChange.subscribe(size => picked.push(size));
+
+      const pagination = fixture.debugElement.query(By.directive(GenericPagination));
+      expect(pagination).not.toBeNull();
+      pagination.triggerEventHandler('pageSizeChange', 20);
+      expect(picked).toEqual([20]);
     });
 
     it('disables the pager while a membership change is in flight', () => {

@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
-import { GenericCombobox, GenericInput } from '@2026-p4-fe/ui';
+import { GenericInput } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -31,6 +31,7 @@ describe('CohortStreakSettingsEditorComponent', () => {
       .map(element => (element.componentInstance as HelpHintComponent).topic()?.id);
     expect(topics).toEqual([
       'streakChanges',
+      'streakTimezone',
       'streakDailyGoal',
       'streakDailyStreak',
       'streakChallengeStreak',
@@ -38,28 +39,37 @@ describe('CohortStreakSettingsEditorComponent', () => {
     expect(
       fixture.debugElement
         .queryAll(By.directive(HelpHintComponent))
-        .every(
-          element =>
-            (element.componentInstance as HelpHintComponent).topic()?.stepKeys.length === 3,
-        ),
-    ).toBe(true);
+        .map(element => (element.componentInstance as HelpHintComponent).topic()?.stepKeys.length),
+    ).toEqual([3, 2, 3, 3, 3]);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain(es.t('courses.help.streakChanges.title'));
     // The consequences live in the help, not in a callout above the fields.
     expect(text).not.toContain(es.t('courses.help.streakChanges.step1'));
   });
 
-  it('picks the timezone from a searchable list that holds the saved zone once', () => {
-    const combobox = fixture.debugElement.query(By.directive(GenericCombobox))
-      .componentInstance as GenericCombobox;
-    expect(combobox.value()).toBe('America/Argentina/Cordoba');
-    expect(combobox.searchable()).toBe(true);
-    const saved = combobox.options().filter(option => option.value === 'America/Argentina/Cordoba');
-    expect(saved.length).toBe(1);
+  it('shows the zone of the platform as text, with no control to change it', () => {
+    const zone = (fixture.nativeElement as HTMLElement).querySelector('.timezone');
+    expect(zone?.textContent).toContain(`${es.t('courses.streaks.fields.timezone')}:`);
+    expect(zone?.textContent).toContain('Buenos Aires, Argentina (GMT-3)');
+    // What the zone is for lives in the help beside it, not in a line of text below.
+    expect(zone?.textContent).not.toContain(es.t('courses.help.streakTimezone.step1'));
+    expect(zone?.querySelector('input, select, [role="combobox"]')).toBeNull();
+  });
+
+  it('does not count a cohort saved in another zone as an unsaved change', () => {
+    fixture.componentRef.setInput('settings', { ...streakSettingsFixture(), timezone: 'UTC' });
+    fixture.detectChanges();
     expect(component.dirty()).toBe(false);
-    combobox.value.set('UTC');
-    expect(component.draft().timezone).toBe('UTC');
-    expect(component.dirty()).toBe(true);
+    expect(component.payload()?.timezone).toBe('America/Argentina/Buenos_Aires');
+  });
+
+  it('tells a bonus above the maximum apart from an invalid number', () => {
+    component.updateEnabled('dailyGoal', true);
+    component.updateNumber('dailyGoal', 'bonusXp', '99999999999999999999');
+    expect(component.fieldError('dailyGoal.bonusXp')).toBe(
+      'courses.streaks.validation.maximumReward',
+    );
+    expect(component.payload()).toBeNull();
   });
 
   it('updates from kit events and hands over the complete settings', () => {
@@ -95,8 +105,10 @@ describe('CohortStreakSettingsEditorComponent', () => {
     expect(component.dirty()).toBe(true);
     component.discard();
     expect(component.dirty()).toBe(false);
-    component.updateTimezone('UTC');
-    fixture.componentRef.setInput('settings', { ...streakSettingsFixture(), timezone: 'UTC' });
+    component.updateEnabled('dailyGoal', true);
+    const saved = streakSettingsFixture();
+    saved.dailyGoal.enabled = true;
+    fixture.componentRef.setInput('settings', saved);
     fixture.detectChanges();
     expect(component.dirty()).toBe(false);
   });
@@ -114,13 +126,11 @@ describe('CohortStreakSettingsEditorComponent', () => {
     ).not.toBeNull();
   });
 
-  it('validates timezone and rule before handing over the settings', () => {
-    component.updateTimezone('No/Zone');
+  it('validates the rule before handing over the settings', () => {
     component.updateEnabled('dailyStreak', true);
     component.updateRule('INVALID');
     component.showErrors();
     expect(component.payload()).toBeNull();
-    expect(component.fieldError('timezone')).toBe('courses.streaks.validation.timezone');
     expect(component.fieldError('dailyStreak.dayRule')).toBe('courses.streaks.validation.dayRule');
   });
 
@@ -129,11 +139,9 @@ describe('CohortStreakSettingsEditorComponent', () => {
       component.updateEnabled('dailyGoal', true);
       fixture.componentRef.setInput(locked, true);
       fixture.detectChanges();
-      component.updateTimezone('UTC');
       component.updateEnabled('dailyGoal', false);
       component.updateNumber('dailyGoal', 'targetChallenges', '9');
       component.discard();
-      expect(component.draft().timezone).toBe('America/Argentina/Cordoba');
       expect(component.draft().groups.dailyGoal.enabled).toBe(true);
       expect(component.draft().groups.dailyGoal.values.targetChallenges).toBe('3');
       expect(
@@ -141,21 +149,16 @@ describe('CohortStreakSettingsEditorComponent', () => {
           .queryAll(By.directive(GenericInput))
           .every(element => (element.componentInstance as GenericInput).disabled()),
       ).toBe(true);
-      expect(
-        (
-          fixture.debugElement.query(By.directive(GenericCombobox))
-            .componentInstance as GenericCombobox
-        ).disabled(),
-      ).toBe(true);
     });
   }
 
   it('marks the fields the server rejected while retaining the draft', () => {
-    component.updateTimezone('UTC');
-    fixture.componentRef.setInput('serverFields', new Set(['timezone']));
+    component.updateEnabled('dailyGoal', true);
+    component.updateNumber('dailyGoal', 'bonusXp', '70');
+    fixture.componentRef.setInput('serverFields', new Set(['dailyGoal.bonusXp']));
     fixture.detectChanges();
-    expect(component.draft().timezone).toBe('UTC');
-    expect(component.fieldError('timezone')).toBe('courses.streaks.validation.server');
+    expect(component.draft().groups.dailyGoal.values.bonusXp).toBe('70');
+    expect(component.fieldError('dailyGoal.bonusXp')).toBe('courses.streaks.validation.server');
   });
 
   it('guards unsaved changes, reuses a pending confirmation, and supports cancel and confirm', async () => {

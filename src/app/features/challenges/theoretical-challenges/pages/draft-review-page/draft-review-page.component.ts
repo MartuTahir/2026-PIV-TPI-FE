@@ -5,6 +5,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  Injector,
   effect,
   ElementRef,
   inject,
@@ -52,7 +53,10 @@ import { ItemCategoryService } from '../../data-access/item-category.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
-import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
+import {
+  cohortContextAiPermission,
+  cohortContextAiUnreadable,
+} from '../../../utils/course-ai-permission';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -398,6 +402,20 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   </generic-button>
                 </li>
               </ul>
+              @if (courseAiUnconfirmedForOpen()) {
+                <!-- The course could not be read: its open questions go by key terms only. -->
+                <generic-callout
+                  tone="warning"
+                  density="compact"
+                  data-course-ai-unconfirmed
+                  [title]="'theoryForm.courseAiUnconfirmedTitle' | t"
+                >
+                  <p>{{ 'theoretical.draftReview.courseAiUnconfirmed' | t }}</p>
+                  <generic-button variant="secondary" size="sm" (click)="retryCourseAi()">
+                    {{ 'theoryForm.courseAiRetry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
               <div class="add-actions">
                 <generic-button variant="ghost" [disabled]="locked()" (click)="openVersion()">
                   {{ 'theoretical.draftReview.openVersion' | t }}
@@ -580,7 +598,7 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
             }
             @if (current.status === 'IN_REVIEW') {
               <!-- HU92: the last step of the review, after the questions it closes. -->
-              <div class="approve-set">
+              <div #approveSetBox class="approve-set">
                 @if (!draftApprovable()) {
                   <p id="approve-set-hint" class="hint">
                     {{ 'theoretical.draftReview.approveSetHint' | t }}
@@ -683,10 +701,26 @@ export class DraftReviewPageComponent {
 
   /**
    * Whether the course is still being read: the import waits for it, so an open question never goes
-   * to the bank before the page knows whether to ask its AI correction. A failed read does not hold
-   * it: the questions then go without the AI correction.
+   * to the bank before the page knows whether to ask its AI correction.
    */
   protected readonly courseLoading = computed(() => this.courseAi() === 'checking');
+
+  /**
+   * Whether the course was read but it is not known if it has AI (the read failed, or came back
+   * without saying it) while open questions wait to be imported. The import is never blocked: they go
+   * with the AI correction off and are corrected by key terms. The page says so and offers to read
+   * the course again. Without open questions nothing depends on it.
+   */
+  protected readonly courseAiUnconfirmedForOpen = computed(
+    () =>
+      cohortContextAiUnreadable(this.cohortId(), this.course) &&
+      this.importable().some(question => question.type === 'OPEN_ANSWER'),
+  );
+
+  /** Reads the course again, to know whether its open questions ask the AI correction. */
+  protected retryCourseAi(): void {
+    this.course.reload();
+  }
 
   /** The latest version of the draft (E4). */
   protected readonly draftResource = this.generator.draftResource(
@@ -810,6 +844,7 @@ export class DraftReviewPageComponent {
 
   private readonly pageHeader = viewChild<ElementRef<HTMLElement>>('pageHeader');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   /** What the page scrolls with: the shell panel, not the window. Found once it is in the document. */
   private scrollTarget: ScrollTarget | null = null;
   private readonly destroyed = inject(DestroyRef);
@@ -941,6 +976,33 @@ export class DraftReviewPageComponent {
   protected readonly draftApprovable = computed(() => {
     const current = this.draft();
     return current !== undefined && canApproveDraft(current);
+  });
+
+  private readonly approveSetBox = viewChild<ElementRef<HTMLElement>>('approveSetBox');
+  private wasApprovable: boolean | null = null;
+
+  /**
+   * When the last question gets approved, the page goes down to «Aprobar el conjunto y continuar»
+   * and puts the focus on it: the next step is in front of the professor, with no scrolling. It
+   * only reacts to the change, so opening a review that is already complete does not move the page.
+   */
+  private readonly goToApproveSet = effect(() => {
+    const approvable = this.draftApprovable();
+    const changed = this.wasApprovable === false && approvable;
+    this.wasApprovable = approvable;
+    if (!changed) return;
+    afterNextRender(
+      () => {
+        const box = this.approveSetBox()?.nativeElement;
+        if (!box) return;
+        const reduced =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        box.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' });
+        box.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   });
 
   protected readonly approvablePending = computed(() =>

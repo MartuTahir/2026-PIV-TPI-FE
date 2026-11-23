@@ -13,7 +13,7 @@ import { provideSpanishI18n } from '../../i18n/i18n-testing';
 import { Role } from '../../models/auth.model';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
-import { backofficeNavigation, NAVIGATION_BY_ROLE } from '../navigation/navigation';
+import { NAVIGATION_BY_ROLE } from '../navigation/navigation';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
 import { NotificationsService } from '../../../features/notifications/data-access/services/notifications.service';
@@ -29,6 +29,11 @@ describe('MainLayoutComponent', () => {
   let logout: ReturnType<typeof vi.fn>;
   let refreshAvatarUrl: ReturnType<typeof vi.fn>;
   let termsCheck: ReturnType<typeof vi.fn>;
+  let streamSource: {
+    onopen: (() => void) | null;
+    addEventListener: () => void;
+    close: () => void;
+  };
 
   const main = (): HTMLElement => host.querySelector('main#main')!;
 
@@ -41,6 +46,11 @@ describe('MainLayoutComponent', () => {
   ): void {
     refreshAvatarUrl = vi.fn();
     termsCheck = vi.fn();
+    streamSource = {
+      onopen: null,
+      addEventListener: (): void => undefined,
+      close: (): void => undefined,
+    };
     logout = vi.fn((): Observable<void> => of(undefined));
     TestBed.configureTestingModule({
       imports: [MainLayoutComponent],
@@ -62,11 +72,7 @@ describe('MainLayoutComponent', () => {
         {
           // The bell in the top bar opens an SSE stream on creation; jsdom has no EventSource.
           provide: NOTIFICATION_EVENT_SOURCE_FACTORY,
-          useValue: (): EventSource =>
-            ({
-              addEventListener: (): void => undefined,
-              close: (): void => undefined,
-            }) as unknown as EventSource,
+          useValue: (): EventSource => streamSource as unknown as EventSource,
         },
         {
           provide: AuthService,
@@ -155,6 +161,20 @@ describe('MainLayoutComponent', () => {
     },
   );
 
+  it('drops "Volver al inicio" when the market was opened from the roadmap', async () => {
+    create();
+    const backHome = (): boolean => host.querySelector('app-back-link') !== null;
+
+    await router.navigateByUrl('/courses/c1/market');
+    fixture.detectChanges();
+    expect(backHome()).toBe(true);
+
+    const world = encodeURIComponent('/roadmap/play/c1');
+    await router.navigateByUrl(`/courses/c1/market?returnTo=${world}`);
+    fixture.detectChanges();
+    expect(backHome()).toBe(false);
+  });
+
   it('makes the main content programmatically focusable only', () => {
     create();
 
@@ -171,6 +191,24 @@ describe('MainLayoutComponent', () => {
     await router.navigateByUrl('/two');
     fixture.detectChanges();
     expect(document.activeElement).toBe(main());
+  });
+
+  it('leaves the focus in the field when the navigation only changes the query', async () => {
+    create();
+    await router.navigateByUrl('/one');
+    fixture.detectChanges();
+
+    // The user is typing in the search of the screen: the query it writes goes to the URL.
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    field.focus();
+    expect(document.activeElement).toBe(field);
+
+    await router.navigateByUrl('/one?q=search');
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(field);
+    field.remove();
   });
 
   it('builds the navigation of the primary role of the user', () => {
@@ -202,7 +240,7 @@ describe('MainLayoutComponent', () => {
     create('ADMIN');
 
     // The rail lists every destination; the phone bar keeps five tabs and moves the rest to "More".
-    expect(railLinks()).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
+    expect(railLinks()).toEqual(NAVIGATION_BY_ROLE.ADMIN.primary.map(item => item.path));
   });
 
   it('keeps the rail for every role, the student included, in the order of the menu', () => {
@@ -215,9 +253,9 @@ describe('MainLayoutComponent', () => {
     expect(host.querySelector('generic-app-shell')).not.toBeNull();
   });
 
-  it('shows no breadcrumb to a student, and keeps it for the other roles', () => {
+  it('shows the breadcrumb for a student as well as other roles', () => {
     create('STUDENT');
-    expect(host.querySelector('app-shell-crumbs')).toBeNull();
+    expect(host.querySelector('app-shell-crumbs')).not.toBeNull();
 
     TestBed.resetTestingModule();
     create('PROFESSOR');
@@ -377,12 +415,7 @@ describe('MainLayoutComponent', () => {
     create();
     expect(termsCheck).toHaveBeenCalledTimes(1);
 
-    const opens = (
-      TestBed.inject(NotificationsService) as unknown as {
-        streamOpensState: WritableSignal<number>;
-      }
-    ).streamOpensState;
-    opens.update(count => count + 1);
+    streamSource.onopen?.();
     fixture.detectChanges();
 
     expect(termsCheck).toHaveBeenCalledTimes(2);

@@ -1518,6 +1518,40 @@ describe('QuestionEditorPageComponent', () => {
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
+    it('N-08: saves a bank question only the copies use without the panel, and says they keep their version', () => {
+      previewImpact.mockReturnValue(
+        of({
+          ...RECALCULATION,
+          estimatedSubmissions: 0,
+          affectedContents: [],
+          recalculates: false,
+        }),
+      );
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      // The backend still asks the confirmation of every recalculation (CI-66).
+      expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
+      expect(toastSuccess).toHaveBeenCalledWith(
+        'Pregunta guardada como v2. Los cuestionarios que ya la usan conservan su versión.',
+      );
+    });
+
+    it('N-08: still asks when the backend says the edit recalculates, even with no estimate yet', () => {
+      previewImpact.mockReturnValue(
+        of({ ...RECALCULATION, estimatedSubmissions: 0, recalculates: true }),
+      );
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).not.toBeNull();
+      expect(updateItem).not.toHaveBeenCalled();
+    });
+
     it('scenario 1: a key change answered by twenty students warns that it recalculates 20 submissions', () => {
       previewImpact.mockReturnValue(of(RECALCULATION));
       render('7');
@@ -1526,7 +1560,7 @@ describe('QuestionEditorPageComponent', () => {
 
       expect(dialog()).not.toBeNull();
       expect(dialog()!.textContent).toContain(
-        'Esto recalcula 20 entregas; algunas notas pueden bajar.',
+        'Esto recalcula 20 entregas; algunas notas pueden cambiar.',
       );
       expect(updateItem).not.toHaveBeenCalled();
     });
@@ -1555,7 +1589,7 @@ describe('QuestionEditorPageComponent', () => {
 
       const callout = query('generic-callout', dialog()!);
       expect(callout.getAttribute('tone')).toBe('warning');
-      expect(callout.textContent).toContain('Algunas notas pueden bajar');
+      expect(callout.textContent).toContain('Algunas notas pueden cambiar');
     });
 
     it('confirming saves the edit with the confirmation and the reason', () => {
@@ -1584,6 +1618,25 @@ describe('QuestionEditorPageComponent', () => {
 
       clickButton('Recalcular y guardar', dialog()!);
 
+      expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
+      expect(sentRequest(updateItem).reason).toBeUndefined();
+    });
+
+    it('a recalculation that touches no delivery saves right away, with no panel and no reason', () => {
+      const untouched: TheoryItemImpact = {
+        editClassification: 'RECALCULATION',
+        estimatedSubmissions: 0,
+        requeuedAnswers: 0,
+        affectedContents: [],
+      };
+      previewImpact.mockReturnValue(of(untouched));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      submitForm();
+
+      expect(dialog()).toBeNull();
+      expect(updateItem).toHaveBeenCalledTimes(1);
       expect(sentRequest(updateItem).recalculationConfirmed).toBe(true);
       expect(sentRequest(updateItem).reason).toBeUndefined();
     });
@@ -2200,7 +2253,7 @@ describe('QuestionEditorPageComponent', () => {
       expect(page.generalError()).toBe('Marcá al menos una opción correcta.');
     });
 
-    it('opens an older question with weights and no scoring as "Pesos por opción"', () => {
+    it('opens an older question with weights and no scoring as weighted ("Varias correctas")', () => {
       getItem.mockReturnValue(of({ ...EXISTING_ITEM, criterion: { weights: [60, 40] } }));
 
       render('7');
@@ -2451,7 +2504,7 @@ describe('QuestionEditorPageComponent', () => {
       statement: 'Value of PI?',
       type: 'NUMERIC',
       payload: {},
-      criterion: { expected_value: 3.14, tolerance: 0.01 },
+      criterion: { expectedValue: 3.14, tolerance: 0.01 },
       authorId: 'prof-1',
       totalVersions: 1,
       createdAt: '2026-09-01T10:00:00Z',
@@ -2825,6 +2878,33 @@ describe('QuestionEditorPageComponent', () => {
       chooseType('OPEN_ANSWER');
 
       expect(form().courseHasAi()).toBe(false);
+    });
+
+    it('says the AI is not confirmed but still creates the question, by key terms only', () => {
+      withCohort({ id: 'course-1' });
+      render();
+      chooseType('OPEN_ANSWER');
+      typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
+
+      const notice = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-course-ai-unconfirmed]',
+      )?.textContent;
+      expect(notice).toContain('No pudimos confirmar si este curso tiene IA');
+      expect(notice).toContain('se corrige por términos clave');
+      submitForm();
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(sentRequest(createItem)).not.toHaveProperty('aiCorrection');
+    });
+
+    it('shows no notice when no course is loaded yet', () => {
+      withCohort(null);
+      render();
+      chooseType('OPEN_ANSWER');
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-course-ai-unconfirmed]'),
+      ).toBeNull();
     });
 
     it('creates an open answer with the AI correction off by default when the course has AI', () => {

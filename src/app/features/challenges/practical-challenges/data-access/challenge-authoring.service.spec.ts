@@ -577,6 +577,41 @@ describe('ChallengeAuthoringService', () => {
   });
 
   describe('mutations', () => {
+    it('sends ideTutorial to Practical only when the Motor challenge was created with it', async () => {
+      const service = TestBed.inject(ChallengeAuthoringService);
+      postResult$ = of({ id: 'challenge-1' });
+
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+        ),
+      );
+      expect(lastPost?.body).not.toHaveProperty('ideTutorial');
+
+      await firstValueFrom(
+        service.ensureFromMotor(
+          'challenge-1',
+          'course-1',
+          ChallengeType.AlgorithmsWithAutomaticTests,
+          'cohort-1',
+          undefined,
+          undefined,
+          undefined,
+          true,
+        ),
+      );
+      expect(lastPost?.body).toEqual({
+        challengeId: 'challenge-1',
+        courseId: 'course-1',
+        type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+        courseCohortId: 'cohort-1',
+        ideTutorial: true,
+      });
+    });
+
     it('sends the explicitly selected JavaScript language to Practical', async () => {
       const service = TestBed.inject(ChallengeAuthoringService);
       postResult$ = of({ id: 'challenge-1' });

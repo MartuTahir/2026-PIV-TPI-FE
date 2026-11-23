@@ -19,7 +19,7 @@
     [aiEnabled]="aiEnabled()"
     (addResource)="openSectionResources($event)"
     (openResource)="openFileById($event)"
-    (resourceUploaded)="contentsResource.reload()"
+    (resourceUploaded)="reloadContents()"
     (openChallenge)="viewChallenge($event)"
     (removeResource)="removeResource($event)"
     [resourceDetail]="repositoryTree"
@@ -154,6 +154,7 @@
           </ul>
         } @else if (!contentsResource.error()) {
           <app-section-resource-list
+            [showIndexingNotice]="true"
             [contents]="contents()"
             [entries]="segment.entries"
             [showHeading]="false"
@@ -177,6 +178,7 @@
       @if (firstReadingSegment() < 0 && !contentsResource.error()) {
         <!-- No reading to list yet: the list still says it is loading, or holds the completion. -->
         <app-section-resource-list
+          [showIndexingNotice]="true"
           [contents]="contents()"
           [entries]="[]"
           [showHeading]="false"

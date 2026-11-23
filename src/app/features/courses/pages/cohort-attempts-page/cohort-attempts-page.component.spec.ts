@@ -214,6 +214,14 @@ describe('CohortAttemptsPageComponent', () => {
     vi.useRealTimers();
   });
 
+  it('refreshes the history on its own every 15 seconds, and not before', () => {
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(14_999);
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('groups the course history by challenge, hides unattempted challenges and paginates', () => {
     const page = fixture.componentInstance;
     expect(page.cohortId()).toBe('course-1');
@@ -509,6 +517,16 @@ describe('CohortAttemptsPageComponent', () => {
       expect(paginationEl).not.toBeNull();
       const pageButtons = paginationEl?.querySelectorAll('button[aria-label*="Página"]');
       expect(pageButtons?.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it('updates page size and resets page when setPageSize is called', () => {
+      const page = fixture.componentInstance;
+      page.page.set(2);
+      page.setPageSize(16);
+      fixture.detectChanges();
+
+      expect(page.pageSize()).toBe(16);
+      expect(page.page()).toBe(0);
     });
 
     it('e) reads XP, coins and grade from response.summary and preserves them across page or filter changes', () => {

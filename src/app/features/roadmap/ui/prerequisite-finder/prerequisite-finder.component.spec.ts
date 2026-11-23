@@ -71,4 +71,45 @@ describe('PrerequisiteFinderComponent', () => {
 
     expect(finder.visibleCount()).toBe(4);
   });
+
+  it('shows what was searched and clears it from the empty state in cards', () => {
+    fixture.componentRef.setInput('layout', 'cards');
+    finder.search.set('xyz');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('No hay secciones ni nodos que se llamen «xyz»');
+    const clear = Array.from(host.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Limpiar búsqueda'),
+    );
+    clear!.click();
+    fixture.detectChanges();
+
+    expect(finder.visibleCount()).toBe(4);
+    expect(host.querySelector('app-prerequisite-picker')).not.toBeNull();
+  });
+
+  it('keeps a section the teacher opened through a search that matches nothing', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const foldOf = (name: string): HTMLElement =>
+      Array.from(host.querySelectorAll<HTMLElement>('[data-prerequisite-fold]')).find(fold =>
+        fold.closest('.row')?.textContent?.includes(name),
+      )!;
+    foldOf('Angular').click();
+    fixture.detectChanges();
+    expect(foldOf('Angular').getAttribute('aria-expanded')).toBe('true');
+
+    finder.search.set('nada que ver');
+    fixture.detectChanges();
+    const tree = host.querySelector<HTMLElement>('.tree')!;
+    expect(tree.hidden).toBe(true);
+    expect(host.textContent).toContain('coincide con la búsqueda');
+
+    finder.clearFilters();
+    fixture.detectChanges();
+
+    expect(tree.hidden).toBe(false);
+    expect(foldOf('Angular').getAttribute('aria-expanded')).toBe('true');
+    expect(foldOf('Docker').getAttribute('aria-expanded')).toBe('false');
+  });
 });

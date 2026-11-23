@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { GenericPagination, GenericTableRow } from '@2026-p4-fe/ui';
+import { GenericPagination, GenericTable, GenericTableRow } from '@2026-p4-fe/ui';
 
 import { vi } from 'vitest';
 
@@ -223,6 +223,21 @@ describe('IngestionHistoryPanelComponent', () => {
     expect(fixture.componentInstance.hasPage()).toBe(false);
   });
 
+  it('sourceWithoutEvents_saysNoneArrivedFromItByItsName', async () => {
+    // GIVEN: opened from the menu of a source
+    await createFixture();
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+
+    // WHEN
+    fakes.history.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No llegaron eventos de Cursos con estos filtros en el período.',
+    );
+  });
+
   it('reloadOfTheSameQueryFails_keepsTheRows', async () => {
     // GIVEN
     await createFixture();
@@ -272,6 +287,41 @@ describe('IngestionHistoryPanelComponent', () => {
 
     // WHEN
     open(fixture.componentInstance.rows()[0]);
+
+    // THEN
+    expect(fakes.detailId[0]()).toBe('5b0e7c1a-uuid');
+  });
+
+  it('rowMenu_offersViewDetailAndOpensTheSameDetailAsTheRow', async () => {
+    // GIVEN
+    await createFixture();
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
+    const table = fixture.debugElement.query(By.directive(GenericTable))
+      .componentInstance as GenericTable;
+
+    // THEN: the ⋮ menu of every row, named after its event, offers the detail
+    expect(table.actionsMode()).toBe('menu');
+    expect(table.actionsHeader()).toBe('Acciones');
+    expect(table.actionsLabelKey()).toBe('actionsLabel');
+    expect(table.actions()).toEqual([{ id: 'view-detail', label: 'Ver detalle' }]);
+    // Named after the event and its moment, so the menus of rows of one event stay apart
+    const label = String(fixture.componentInstance.rows()[0]['actionsLabel']);
+    expect(label).toContain(' · ');
+    expect(label.startsWith(String(fixture.componentInstance.rows()[0]['eventLabel']))).toBe(true);
+
+    // WHEN another action of the menu is picked, nothing opens
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: { id: 'other', label: 'Otra' },
+    });
+    expect(fakes.detailId[0]()).toBe('');
+
+    // WHEN
+    table.actionClick.emit({
+      row: fixture.componentInstance.rows()[0],
+      action: table.actions()[0],
+    });
 
     // THEN
     expect(fakes.detailId[0]()).toBe('5b0e7c1a-uuid');

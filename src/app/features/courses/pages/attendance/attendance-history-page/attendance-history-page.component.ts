@@ -1,9 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -13,9 +15,9 @@ import {
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
+  GenericIcon,
   GenericSearchField,
   GenericSkeleton,
   GenericStat,
@@ -27,6 +29,7 @@ import {
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { pollEvery } from '../../../../../core/utils/poll-every';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
 import { resolveManualKey } from '../../../data-access/attendance/attendance-keyboard';
@@ -48,8 +51,10 @@ import {
 } from '../../../data-access/attendance/attendance.models';
 import { AttendanceService } from '../../../data-access/attendance/attendance.service';
 import { CohortContextFacade } from '../../../data-access/cohort-context.facade';
+import { COURSES_POLL_SLOW_MS } from '../../../data-access/courses-poll';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
 import { AttendanceHelpComponent } from '../../../ui/attendance/attendance-help/attendance-help.component';
+import { AttendanceMarkMenuComponent } from '../../../ui/attendance/attendance-mark-menu/attendance-mark-menu.component';
 import { AttendanceInlineNoteComponent } from '../../../ui/attendance/attendance-inline-note/attendance-inline-note.component';
 import { AttendanceObservationComponent } from '../../../ui/attendance/attendance-observation/attendance-observation.component';
 import { AttendanceStatusChipComponent } from '../../../ui/attendance/attendance-status-chip/attendance-status-chip.component';
@@ -59,6 +64,13 @@ const CLASS_COLUMN_PREFIX = 'class-';
 
 /** Width of the student number column, the same in the alerts and in the matrix. */
 const STUDENT_NUMBER_COLUMN_WIDTH = '8rem';
+
+/**
+ * Width, in rem, of the columns that stay in place while the matrix scrolls sideways: the student
+ * number and the name on the left, the absences on the right. Kept in step with the styles below.
+ */
+const MATRIX_FIXED_START_REM = 24;
+const MATRIX_FIXED_END_REM = 7;
 
 /** The cell of the matrix the keys change: one student in one class. */
 interface SelectedCell {
@@ -76,9 +88,9 @@ interface SelectedCell {
   standalone: true,
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
+    GenericIcon,
     GenericSearchField,
     GenericSkeleton,
     GenericStat,
@@ -86,6 +98,7 @@ interface SelectedCell {
     GenericTableCell,
     AttendanceHelpComponent,
     AttendanceInlineNoteComponent,
+    AttendanceMarkMenuComponent,
     AttendanceObservationComponent,
     AttendanceStatusChipComponent,
     HelpHintComponent,
@@ -229,6 +242,27 @@ interface SelectedCell {
                   [label]="'courses.attendance.history.matrix.helpLabel' | t"
                 />
               </div>
+              <!-- The matrix starts on the latest classes; these move it one screen of classes. -->
+              <div class="class-scroll">
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="atFirstClasses()"
+                  (click)="scrollClasses(-1)"
+                >
+                  <generic-icon name="arrow-left" [size]="14" aria-hidden="true" />
+                  {{ 'courses.attendance.history.matrix.scroll.previous' | t }}
+                </generic-button>
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  [disabled]="atLatestClasses()"
+                  (click)="scrollClasses(1)"
+                >
+                  {{ 'courses.attendance.history.matrix.scroll.next' | t }}
+                  <generic-icon name="arrow-right" [size]="14" aria-hidden="true" />
+                </generic-button>
+              </div>
             </div>
 
             @if (visibleStudents().length === 0) {
@@ -251,29 +285,46 @@ interface SelectedCell {
                     @for (item of classes(); track item.id) {
                       <ng-template [genericTableCell]="columnKey(item.id)" let-row>
                         <span class="cell-wrap">
-                          <button
-                            genericButton
-                            variant="quiet"
-                            type="button"
-                            class="cell-btn"
-                            [class.selected]="isSelected(row['id'], item.id)"
-                            [attr.aria-pressed]="isSelected(row['id'], item.id)"
-                            [attr.aria-label]="cellLabel(row['name'], item, row['id'])"
-                            (click)="selectCell(row['id'], item.id)"
-                          >
-                            @if (baseOf(row['id'], item.id); as base) {
-                              <app-attendance-status-chip
-                                [letter]="base.letter"
-                                [color]="base.color"
-                              />
-                            }
-                            @for (tag of tagsOf(row['id'], item.id); track tag.id) {
-                              <app-attendance-status-chip
-                                [letter]="tag.letter"
-                                [color]="tag.color"
-                              />
-                            }
-                          </button>
+                          @let present = groups().present;
+                          @let absent = groups().absent;
+                          <!-- A click opens the window of the cell: present or absent, and the tags. -->
+                          @if (canWrite() && present && absent) {
+                            <app-attendance-mark-menu
+                              [mark]="markAt(row['id'], item.id)"
+                              [present]="present"
+                              [absent]="absent"
+                              [tags]="groups().tags"
+                              [label]="cellLabel(row['name'], item, row['id'])"
+                              (markChange)="changeMarkAt(row['id'], item.id, $event)"
+                              [active]="isChosen(row['id'], item.id)"
+                              (opened)="selectCell(row['id'], item.id)"
+                            >
+                              <span
+                                class="cell-btn"
+                                [class.selected]="isSelected(row['id'], item.id)"
+                              >
+                                @for (chip of chipsOf(row['id'], item.id); track chip.id) {
+                                  <app-attendance-status-chip
+                                    [letter]="chip.letter"
+                                    [color]="chip.color"
+                                  />
+                                }
+                              </span>
+                            </app-attendance-mark-menu>
+                          } @else {
+                            <span
+                              class="cell-btn read-only"
+                              role="img"
+                              [attr.aria-label]="cellLabel(row['name'], item, row['id'])"
+                            >
+                              @for (chip of chipsOf(row['id'], item.id); track chip.id) {
+                                <app-attendance-status-chip
+                                  [letter]="chip.letter"
+                                  [color]="chip.color"
+                                />
+                              }
+                            </span>
+                          }
                           <!-- The note opens in its own window, like the student sees it; a cell without one offers it once it is chosen. -->
                           @if (
                             markAt(row['id'], item.id).observation ||
@@ -364,6 +415,14 @@ interface SelectedCell {
     :host ::ng-deep .matrix .tpi-table-wrap {
       max-height: 35rem;
       overflow: auto;
+      /* A cell reached with the arrow keys is never left under the columns that stay in place. */
+      scroll-padding-inline: 24rem 7rem;
+    }
+
+    .class-scroll {
+      display: flex;
+      gap: var(--space-2, 0.5rem);
+      margin-inline-start: auto;
     }
 
     :host ::ng-deep .matrix table.tpi-data thead th,
@@ -511,12 +570,17 @@ interface SelectedCell {
       cursor: pointer;
     }
 
-    .cell-btn:hover:not(:disabled) {
+    .cell-btn:hover {
       border-color: var(--border-subtle);
     }
 
-    .cell-btn:disabled {
+    /* A professor who can only read sees the marks, with nothing to open. */
+    .cell-btn.read-only {
       cursor: default;
+    }
+
+    .cell-btn.read-only:hover {
+      border-color: transparent;
     }
 
     /* The mark the keys will change. */
@@ -524,11 +588,6 @@ interface SelectedCell {
       border-color: var(--accent-primary);
       background: var(--bg-surface-alt);
       box-shadow: 0 0 0 3px var(--focus-glow, transparent);
-    }
-
-    .cell-btn:focus-visible {
-      outline: 2px solid var(--accent-primary);
-      outline-offset: 2px;
     }
   `,
 })
@@ -548,7 +607,7 @@ export class AttendanceHistoryPageComponent {
 
   private readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
   protected readonly history = this.service.history(() => this.activeCohortId());
-  protected readonly canWrite = this.facade.canWrite;
+  protected readonly canWrite = this.facade.canWriteAttendance;
   protected readonly groups = this.store.groups;
 
   /** The alert list stays closed until the professor asks for it. */
@@ -558,12 +617,73 @@ export class AttendanceHistoryPageComponent {
   /** Every class of the cohort: the table scrolls sideways instead of being filtered. */
   protected readonly classes = computed(() => this.history.value()?.classes ?? []);
 
+  /** Whether the matrix shows the oldest classes, or the latest ones: a button stops there. */
+  protected readonly atFirstClasses = signal(true);
+  protected readonly atLatestClasses = signal(true);
+
+  /** Box of the matrix that scrolls, and where it was left when the table is drawn again. */
+  private scrollBox: HTMLElement | null = null;
+  private lastScrollLeft: number | null = null;
+  private readonly updateScrollEdges = (): void => {
+    const box = this.scrollBox;
+    if (!box) return;
+    this.lastScrollLeft = box.scrollLeft;
+    this.atFirstClasses.set(box.scrollLeft <= 1);
+    this.atLatestClasses.set(box.scrollLeft + box.clientWidth >= box.scrollWidth - 1);
+  };
+
+  /**
+   * Finds the box of the matrix each time the table is drawn. A new one starts on the latest
+   * classes, the ones the professor looks at; when the table is only drawn again (the alerts open
+   * or close), it keeps the place where the professor left it.
+   */
+  protected readonly trackScrollBox = afterRenderEffect(() => {
+    this.matrixColumns();
+    this.matrixRows();
+    this.showFlagged();
+    const box = this.host.nativeElement.querySelector<HTMLElement>('.matrix .tpi-table-wrap');
+    if (box !== this.scrollBox) {
+      this.scrollBox?.removeEventListener('scroll', this.updateScrollEdges);
+      this.scrollBox = box;
+      if (box) {
+        box.addEventListener('scroll', this.updateScrollEdges, { passive: true });
+        box.scrollLeft = this.lastScrollLeft ?? box.scrollWidth;
+      }
+    }
+    this.updateScrollEdges();
+  });
+
+  private readonly releaseScrollBox = inject(DestroyRef).onDestroy(() =>
+    this.scrollBox?.removeEventListener('scroll', this.updateScrollEdges),
+  );
+
+  /** Moves the matrix one screen of classes back (-1) or forward (1). */
+  protected scrollClasses(direction: -1 | 1): void {
+    const box = this.scrollBox;
+    if (!box) return;
+    const rem = parseFloat(getComputedStyle(box.ownerDocument.documentElement).fontSize) || 16;
+    const fixed = (MATRIX_FIXED_START_REM + MATRIX_FIXED_END_REM) * rem;
+    const step = Math.max(box.clientWidth - fixed, 10 * rem);
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    box.scrollBy({ left: direction * step, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
+
   /** Cell the keys change, and whether the keyboard belongs to the matrix. */
   private readonly selected = signal<SelectedCell | undefined>(undefined);
   private readonly armed = signal(false);
 
   /** Saves sent and not answered yet: the history is read again only when none is left. */
   private pendingSaves = 0;
+
+  /**
+   * Marks taken by other professors show up without F5: the history is read again in the
+   * background, keeping the matrix on screen. Skipped while a save is pending or a cell is being
+   * changed, so a read never moves the cell under the professor's keys.
+   */
+  private readonly keepFresh = pollEvery(() => this.history.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () => this.history.isLoading() || this.pendingSaves > 0 || this.armed(),
+  });
 
   /**
    * Marks the professor just set, shown until the history is read again. A read that lands while
@@ -772,15 +892,12 @@ export class AttendanceHistoryPageComponent {
     );
   }
 
-  /** The present or absent status that tells how the student got the class. */
-  protected baseOf(studentId: unknown, classId: string): AttendanceStatus | undefined {
-    return this.markAt(studentId, classId).present ? this.groups().present : this.groups().absent;
-  }
-
-  protected tagsOf(studentId: unknown, classId: string): AttendanceStatus[] {
-    return this.markAt(studentId, classId)
-      .tagIds.map(id => this.statusById().get(id))
-      .filter((tag): tag is AttendanceStatus => !!tag);
+  /** What a cell shows: present or absent first, then its tags. */
+  protected chipsOf(studentId: unknown, classId: string): AttendanceStatus[] {
+    const mark = this.markAt(studentId, classId);
+    const base = mark.present ? this.groups().present : this.groups().absent;
+    const tags = mark.tagIds.map(id => this.statusById().get(id));
+    return [base, ...tags].filter((status): status is AttendanceStatus => !!status);
   }
 
   protected cellLabel(studentName: unknown, item: AttendanceClass, studentId: unknown): string {
@@ -795,10 +912,16 @@ export class AttendanceHistoryPageComponent {
       : label;
   }
 
+  /** The clicked cell is the one the keys change while its window is closed. */
   protected selectCell(studentId: unknown, classId: string): void {
     this.armed.set(this.canWrite());
     this.selected.set({ studentId: String(studentId), classId });
     this.afterSelectionChange();
+  }
+
+  /** The professor changed the mark of a cell in its window. */
+  protected changeMarkAt(studentId: unknown, classId: string, mark: AttendanceMark): void {
+    this.changeMark({ studentId: String(studentId), classId }, mark);
   }
 
   /** The professor saved the note of a cell in its window. */
@@ -822,12 +945,17 @@ export class AttendanceHistoryPageComponent {
   }
 
   protected onDocumentClick(event: MouseEvent): void {
-    if (!this.host.nativeElement.contains(event.target as Node | null)) this.armed.set(false);
+    const target = event.target as Element | null;
+    // The window of a cell lives in the overlay of the page, outside this element.
+    if (target?.closest?.('.cdk-overlay-container')) return;
+    if (!this.host.nativeElement.contains(target)) this.armed.set(false);
   }
 
   /** Tabbing away from the page content hands the keyboard back to the next control. */
   protected onFocusOut(event: FocusEvent): void {
-    const next = event.relatedTarget as Node | null;
+    const next = event.relatedTarget as Element | null;
+    // The window of a cell takes the focus from the overlay of the page: the keys stay with the cell.
+    if (next?.closest?.('.cdk-overlay-container')) return;
     if (next && !this.host.nativeElement.contains(next)) this.armed.set(false);
   }
 
@@ -939,10 +1067,12 @@ export class AttendanceHistoryPageComponent {
     afterNextRender(
       () => {
         const root = this.host.nativeElement;
-        const selected = root.querySelector<HTMLElement>('.cell-btn.selected');
-        if (!selected) return;
+        const mark = root.querySelector<HTMLElement>('.cell-btn.selected');
+        if (!mark) return;
+        // The focus lives on the button of the cell window, around the marks.
+        const selected = mark.closest<HTMLElement>('button') ?? mark;
         const active = root.ownerDocument.activeElement;
-        if (active?.classList.contains('cell-btn') && active !== selected) {
+        if (active?.querySelector('.cell-btn') && active !== selected) {
           selected.focus({ preventScroll: true });
         }
         selected.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });

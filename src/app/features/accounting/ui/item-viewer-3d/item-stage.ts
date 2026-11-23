@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-
-import { releaseRenderer } from '../../../../core/three/release-renderer';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+import { releaseRenderer } from '../../../../core/three/release-renderer';
+import type { ItemArt } from '../../data-access/item-art';
+import { buildItemDropMesh } from './item-drop-voxels';
 
 /** Colors of the stage, resolved from the theme tokens by the component that owns it. */
 export interface StageColors {
@@ -35,6 +37,8 @@ const FLOAT_GAP = 0.12;
 /** How far and how fast the model floats up and down: subtle, about 4 seconds a cycle. */
 const FLOAT_AMPLITUDE = 0.05;
 const FLOAT_SPEED = 1.5;
+/** Turn of a spinning model: one full turn every 4 seconds. */
+const SPIN_RADIANS_PER_MS = (2 * Math.PI) / 4000;
 
 /**
  * Name of the part of a model that swings open when something is stored in it, e.g. the flap
@@ -116,6 +120,8 @@ const INTRO_TURN_DURATION = 650;
 const INTRO_FLAP_DELAY = 150;
 const DROP_HEIGHT = 0.6;
 const STASH_SQUASH = 0.15;
+/** Scale of a voxel item drop relative to its 1-unit bounds so it fits neatly into the mouth. */
+const ITEM_DROP_SCALE = 0.3;
 
 /**
  * The camera looks down at the platform, as a game item showcase does, high enough to see into
@@ -151,7 +157,11 @@ export class ItemStage {
   /** Text for the plate, kept for the next model; `null` keeps the model's own. */
   private plateText: string | null = null;
   /** Glowing gem that stands for the stored item while it drops in; the stage owns it. */
-  private readonly drop: THREE.Mesh;
+  private readonly defaultDrop: THREE.Mesh;
+  /** Active custom item drop mesh (voxelized sprite), if any. */
+  private customDrop: THREE.Group | null = null;
+  /** Active drop object being animated (custom drop or default gem). */
+  private currentDrop: THREE.Object3D;
   /** When the running stash animation started, or `null` when none runs. */
   private stashStart: number | null = null;
   private stashDirection: StashDirection = 'in';
@@ -161,6 +171,12 @@ export class ItemStage {
   private openTurnFrom = 0;
   private finishOpen: (() => void) | null = null;
   private continuous = true;
+  /** Whether the model turns around on its own (see `setSpin`). */
+  private spinning = false;
+  /** The spin stopped and the model turns back to the front, the short way. */
+  private spinReturning = false;
+  /** Time of the last frame that turned the model, so the turn follows the clock. */
+  private lastSpinTime: number | null = null;
   private frame = 0;
   private onScreen = true;
   /** Bumped on every load, so a slow load that was replaced never shows. */
@@ -183,7 +199,8 @@ export class ItemStage {
     this.camera.lookAt(CAMERA_TARGET);
     this.addLights(colors);
     this.scene.add(buildPlatform(colors));
-    this.drop = buildDrop(colors);
+    this.defaultDrop = buildDrop(colors);
+    this.currentDrop = this.defaultDrop;
     this.scene.add(this.pivot);
   }
 
@@ -196,9 +213,22 @@ export class ItemStage {
     this.draw();
   }
 
+  /**
+   * Turns the model around while `on`; never with reduced motion. Turned off, the model goes
+   * back to the front it had before.
+   */
+  setSpin(on: boolean): void {
+    const wasSpinning = this.spinning;
+    this.spinning = on && this.motion;
+    this.spinReturning = !this.spinning && (wasSpinning || this.spinReturning);
+    this.lastSpinTime = null;
+    this.play();
+  }
+
   /** Pauses the animation while the stage is scrolled out of view. */
   setOnScreen(onScreen: boolean): void {
     this.onScreen = onScreen;
+    this.lastSpinTime = null;
     if (onScreen) {
       this.play();
       this.draw();
@@ -258,23 +288,28 @@ export class ItemStage {
   }
 
   /**
-   * Plays the model taking an item in (`'in'`): its flap opens, a glowing gem drops in through
-   * the mouth and the model squashes as it lands; or giving one back (`'out'`): the model
-   * squeezes, the gem shoots up out of the mouth and vanishes. Does nothing without motion,
-   * off screen or without a model.
+   * Plays the model taking an item in (`'in'`): its flap opens, the item (or glowing gem fallback)
+   * drops in through the mouth and the model squashes as it lands; or giving one back (`'out'`):
+   * the model squeezes, the item shoots up out of the mouth and vanishes. Does nothing without
+   * motion, off screen or without a model.
    */
-  stash(direction: StashDirection): void {
+  stash(direction: StashDirection, art?: ItemArt | null): void {
     if (!this.motion || !this.onScreen || !this.model) return;
     this.stashDirection = direction;
     this.stashStart = performance.now();
-    this.mouth?.add(this.drop);
+    this.clearCustomDrop();
+    if (art) {
+      this.customDrop = buildItemDropMesh(art);
+    }
+    this.currentDrop = this.customDrop ?? this.defaultDrop;
+    this.mouth?.add(this.currentDrop);
   }
 
   /** Opens the backpack flap and leaves it open; other models complete immediately. */
   openFlap(intro = false): Promise<void> {
     this.cancelOpen();
     this.stashStart = null;
-    this.drop.removeFromParent();
+    this.clearCustomDrop();
     if (!this.flap || !this.motion || !this.onScreen) {
       this.setFlapOpen();
       return Promise.resolve();
@@ -309,8 +344,8 @@ export class ItemStage {
     this.pause();
     this.controls?.dispose();
     this.controls = null;
-    this.drop.removeFromParent();
-    disposeObject(this.drop);
+    this.clearCustomDrop();
+    disposeObject(this.defaultDrop);
     disposeObject(this.scene);
     releaseRenderer(this.renderer);
   }
@@ -379,8 +414,7 @@ export class ItemStage {
   private clearModel(): void {
     if (!this.model) return;
     this.cancelOpen();
-    // The gem belongs to the stage, not to the model: out before the model is freed.
-    this.drop.removeFromParent();
+    this.clearCustomDrop();
     this.pivot.remove(this.model);
     disposeObject(this.model);
     this.model = null;
@@ -401,7 +435,13 @@ export class ItemStage {
 
   private play(): void {
     if (this.frame !== 0 || !this.onScreen || !this.model) return;
-    if (!(this.motion && this.continuous) && this.openStart === null && this.openTurnStart === null)
+    if (
+      !(this.motion && this.continuous) &&
+      !this.spinning &&
+      !this.spinReturning &&
+      this.openStart === null &&
+      this.openTurnStart === null
+    )
       return;
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -414,6 +454,19 @@ export class ItemStage {
   private readonly tick = (time: number): void => {
     if (this.motion && this.continuous) {
       this.pivot.position.y = FLOAT_AMPLITUDE * Math.sin((time / 1000) * FLOAT_SPEED);
+    }
+    if (this.spinning || this.spinReturning) {
+      const elapsed = this.lastSpinTime === null ? 0 : time - this.lastSpinTime;
+      this.lastSpinTime = time;
+      if (this.spinning) {
+        this.pivot.rotation.y += elapsed * SPIN_RADIANS_PER_MS;
+      } else {
+        // Back to the front the short way, twice as fast as the spin.
+        const angle = Math.atan2(Math.sin(this.pivot.rotation.y), Math.cos(this.pivot.rotation.y));
+        const step = elapsed * SPIN_RADIANS_PER_MS * 2;
+        this.pivot.rotation.y = Math.abs(angle) <= step ? 0 : angle - Math.sign(angle) * step;
+        if (this.pivot.rotation.y === 0) this.spinReturning = false;
+      }
     }
     this.animateStash(time);
     const opening = this.openStart !== null;
@@ -459,18 +512,30 @@ export class ItemStage {
       this.stashStart = null;
       this.flap?.rotation.set(0, 0, 0);
       this.pivot.scale.set(1, 1, 1);
-      this.drop.removeFromParent();
+      this.clearCustomDrop();
       if (this.platePending) this.plate?.writeText(this.plateText);
       this.platePending = false;
       return;
     }
     const pose = this.stashDirection === 'in' ? stashInPose(t) : stashOutPose(t);
     this.flap?.rotation.set(-FLAP_OPEN_ANGLE * pose.open, 0, 0);
-    this.drop.visible = pose.gemScale > 0;
-    this.drop.position.y = pose.gemHeight;
-    this.drop.scale.setScalar(Math.max(pose.gemScale, 0.0001));
-    this.drop.rotation.y = t * 14;
+    this.currentDrop.visible = pose.gemScale > 0;
+    this.currentDrop.position.y = pose.gemHeight;
+    const scale =
+      this.currentDrop === this.defaultDrop ? pose.gemScale : pose.gemScale * ITEM_DROP_SCALE;
+    this.currentDrop.scale.setScalar(Math.max(scale, 0.0001));
+    this.currentDrop.rotation.y = t * 14;
     this.pivot.scale.set(1 + pose.squash / 2, 1 - pose.squash, 1 + pose.squash / 2);
+  }
+
+  private clearCustomDrop(): void {
+    this.defaultDrop.removeFromParent();
+    if (this.customDrop) {
+      this.customDrop.removeFromParent();
+      disposeObject(this.customDrop);
+      this.customDrop = null;
+    }
+    this.currentDrop = this.defaultDrop;
   }
 
   /** One frame on demand: after a resize, a turn of the controls or with the loop paused. */

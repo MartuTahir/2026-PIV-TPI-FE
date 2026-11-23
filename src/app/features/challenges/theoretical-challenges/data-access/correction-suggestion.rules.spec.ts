@@ -3,6 +3,7 @@ import localeEsAr from '@angular/common/locales/es-AR';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  aiUnavailableNoticeKeys,
   canAcceptSuggestion,
   isSuspectAnswer,
   suggestionView,
@@ -60,7 +61,23 @@ describe('correction suggestion rules (HU123)', () => {
     it('says the AI could not help when Tema 07 failed or could not grade it', () => {
       expect(suggestionView(suggestion({ status: 'UNAVAILABLE' }), 100)).toEqual({
         kind: 'unavailable',
+        reason: null,
       });
+    });
+
+    it('says why the AI could not grade it, when the service says', () => {
+      expect(
+        suggestionView(
+          suggestion({ status: 'UNAVAILABLE', unavailableReason: 'TEACHER_KEY_NO_BALANCE' }),
+          100,
+        ),
+      ).toEqual({ kind: 'unavailable', reason: 'TEACHER_KEY_NO_BALANCE' });
+    });
+
+    it('reads a reason it does not know as a technical failure', () => {
+      expect(
+        suggestionView(suggestion({ status: 'UNAVAILABLE', unavailableReason: 'NEW_REASON' }), 100),
+      ).toEqual({ kind: 'unavailable', reason: 'TECHNICAL' });
     });
 
     describe('when the AI failed (ai_outcome UNAVAILABLE)', () => {
@@ -75,28 +92,41 @@ describe('correction suggestion rules (HU123)', () => {
           matchedTerms: ['pila'],
           missingTerms: ['cola'],
           aiFailed: true,
+          aiFailedReason: null,
         });
+      });
+
+      it('carries why the AI failed into the fallback by key terms', () => {
+        const view = suggestionView(aiFailed({ unavailableReason: 'USAGE_CAP' }), 100);
+        expect(view).toMatchObject({ kind: 'terms', aiFailed: true, aiFailedReason: 'USAGE_CAP' });
       });
 
       it('says the AI could not help when the key terms found no support', () => {
         expect(suggestionView(aiFailed({ reviewReason: 'NO_SUPPORT' }), 100)).toEqual({
           kind: 'unavailable',
+          reason: null,
         });
       });
 
       it('says the AI could not help when the reason is unknown or undecided', () => {
         expect(suggestionView(aiFailed({ reviewReason: 'SOMETHING_NEW' }), 100)).toEqual({
           kind: 'unavailable',
+          reason: null,
         });
         expect(suggestionView(aiFailed({ reviewReason: 'REVIEW' }), 100)).toEqual({
           kind: 'unavailable',
+          reason: null,
         });
       });
 
       it('says the AI could not help without a verdict or without points', () => {
-        expect(suggestionView(aiFailed({ correct: null }), 100)).toEqual({ kind: 'unavailable' });
+        expect(suggestionView(aiFailed({ correct: null }), 100)).toEqual({
+          kind: 'unavailable',
+          reason: null,
+        });
         expect(suggestionView(aiFailed({ suggestedPoints: null }), 100)).toEqual({
           kind: 'unavailable',
+          reason: null,
         });
       });
 
@@ -119,9 +149,20 @@ describe('correction suggestion rules (HU123)', () => {
         kind: 'rubric',
         met: true,
         points: '2,50',
+        percent: 25,
         justification: 'Explica la diferencia entre pila y cola.',
         criteria: [],
         penalties: null,
+      });
+    });
+
+    it('fills the bar over the maximum of the question, not over 100', () => {
+      // A 25-point question with 20 suggested is 80 %, not 20 %.
+      const view = suggestionView(suggestion({ suggestedPoints: 20 }), 100, 'es-AR', 25);
+
+      expect(view).toMatchObject({ kind: 'rubric', percent: 80 });
+      expect(suggestionView(suggestion({ suggestedPoints: 30 }), 100, 'es-AR', 25)).toMatchObject({
+        percent: 100,
       });
     });
 
@@ -202,7 +243,74 @@ describe('correction suggestion rules (HU123)', () => {
           100,
         );
 
-        expect(view).toMatchObject({ points: '33,34', penalties: { floored: false } });
+        expect(view).toMatchObject({
+          points: '33,34',
+          penalties: { floored: false, closes: false, taken: '33,34' },
+        });
+      });
+
+      it('writes each criterion and penalty in points and closes the subtraction to the cent', () => {
+        const view = suggestionView(
+          suggestion({
+            correct: false,
+            reviewReason: 'RUBRIC_NOT_MET',
+            suggestedPoints: 36.67,
+            rubricPoints: 56.67,
+            criteriaScores: [
+              { key: 'a', name: 'Explicar', weight: 33.33, score: 0.7, justification: 'Bien.' },
+              { key: 'b', name: 'Ejemplo', weight: 33.33, score: 0, justification: 'No da.' },
+              { key: 'c', name: 'Simple', weight: 33.34, score: 1, justification: 'Sí.' },
+            ],
+            penaltyScores: [
+              penalty({ key: 'x', weight: 10, deduction: 0.1, deductionPoints: 10 }),
+              penalty({ key: 'y', weight: 10, deduction: 0.1, deductionPoints: 10 }),
+            ],
+          }),
+          100,
+          'es-AR',
+          100,
+        );
+
+        expect(view).toMatchObject({
+          points: '36,67',
+          criteria: [
+            { points: '23,33', max: '33,33' },
+            { points: '0,00', max: '33,33' },
+            { points: '33,34', max: '33,34' },
+          ],
+          penalties: {
+            rubricPoints: '56,67',
+            taken: '20,00',
+            closes: true,
+            rows: [
+              { points: '10,00', max: '10,00' },
+              { points: '10,00', max: '10,00' },
+            ],
+          },
+        });
+      });
+
+      it('keeps the subtotal for a rubric of one text, without a breakdown by criterion', () => {
+        const view = suggestionView(
+          suggestion({ suggestedPoints: 40, rubricPoints: 70, penaltyScores: [penalty()] }),
+          10,
+          'es-AR',
+          100,
+        );
+
+        expect(view).toMatchObject({
+          criteria: [],
+          penalties: { rubricPoints: '7,00', taken: '3,00', closes: true, rows: [{ max: '3,00' }] },
+        });
+      });
+
+      it('leaves the points of each row out when the question points are not known', () => {
+        const view = suggestionView(
+          suggestion({ suggestedPoints: 40, rubricPoints: 70, penaltyScores: [penalty()] }),
+          100,
+        );
+
+        expect(view).toMatchObject({ penalties: { rows: [{ max: null, weight: '30' }] } });
       });
 
       it('says the points stopped at 0 when the penalties take off more than the rubric gave', () => {
@@ -217,7 +325,8 @@ describe('correction suggestion rules (HU123)', () => {
           100,
         );
 
-        expect(view).toMatchObject({ points: '0,00', penalties: { floored: true } });
+        // 20 − 30 is not 0: the line shows only the final points, with the note.
+        expect(view).toMatchObject({ points: '0,00', penalties: { floored: true, closes: false } });
       });
 
       it('does not say it stopped at 0 when the penalties take off exactly what the rubric gave', () => {
@@ -303,7 +412,9 @@ describe('correction suggestion rules (HU123)', () => {
           'es-AR',
         );
 
-        expect(view).toMatchObject({ criteria: [{ weight: '33,3', score: '75,5' }] });
+        expect(view).toMatchObject({
+          criteria: [{ weight: '33,3', score: '75,5', percent: 75.5 }],
+        });
       });
 
       it('shows no breakdown for a rubric of one text, null or absent', () => {
@@ -336,6 +447,7 @@ describe('correction suggestion rules (HU123)', () => {
         kind: 'rubric',
         met: false,
         points: '10,00',
+        percent: 10,
         justification: 'Explica la diferencia entre pila y cola.',
         criteria: [],
         penalties: null,
@@ -350,6 +462,7 @@ describe('correction suggestion rules (HU123)', () => {
         matchedTerms: ['pila'],
         missingTerms: ['cola'],
         aiFailed: false,
+        aiFailedReason: null,
       });
     });
 
@@ -366,6 +479,7 @@ describe('correction suggestion rules (HU123)', () => {
         matchedTerms: [],
         missingTerms: [],
         aiFailed: false,
+        aiFailedReason: null,
       });
     });
 
@@ -434,6 +548,45 @@ describe('correction suggestion rules (HU123)', () => {
       expect(isSuspectAnswer(suggestion())).toBe(false);
       expect(isSuspectAnswer(suggestion({ suspectAnswer: null }))).toBe(false);
       expect(isSuspectAnswer(null)).toBe(false);
+    });
+  });
+  describe('aiUnavailableNoticeKeys', () => {
+    const KEY = 'manualCorrection.suggestion.aiUnavailable';
+
+    it('keeps the generic text when the service does not say why', () => {
+      expect(aiUnavailableNoticeKeys({ kind: 'unavailable', reason: null })).toEqual([
+        'manualCorrection.suggestion.unavailable',
+      ]);
+    });
+
+    it('says why, then to grade it by hand, without a suggestion', () => {
+      expect(
+        aiUnavailableNoticeKeys({ kind: 'unavailable', reason: 'TEACHER_KEY_NO_BALANCE' }),
+      ).toEqual([`${KEY}.teacherKeyNoBalance`, `${KEY}.gradeByHand`]);
+    });
+
+    it('says only that the student did not answer for a blank answer', () => {
+      expect(aiUnavailableNoticeKeys({ kind: 'unavailable', reason: 'BLANK_ANSWER' })).toEqual([
+        `${KEY}.blankAnswer`,
+      ]);
+    });
+
+    it('says why, then to check the key terms, for the fallback by key terms', () => {
+      const view = suggestionView(
+        byTerms({ aiOutcome: 'UNAVAILABLE', unavailableReason: 'FUNCTION_OFF' }),
+        100,
+      );
+      expect(aiUnavailableNoticeKeys(view)).toEqual([`${KEY}.functionOff`, `${KEY}.reviewTerms`]);
+    });
+
+    it('keeps the generic fallback text when the service does not say why', () => {
+      const view = suggestionView(byTerms({ aiOutcome: 'UNAVAILABLE' }), 100);
+      expect(aiUnavailableNoticeKeys(view)).toEqual(['manualCorrection.suggestion.aiFailedTerms']);
+    });
+
+    it('has no notice when the AI was simply not used', () => {
+      expect(aiUnavailableNoticeKeys(suggestionView(byTerms(), 100))).toBeNull();
+      expect(aiUnavailableNoticeKeys({ kind: 'requested' })).toBeNull();
     });
   });
 });

@@ -116,6 +116,13 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Short answer comparison rule: explains case, accent, and edge whitespace behavior. */
+.answer-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 /* Open answer: what the student has to do and the rubric share the height of the column. */
 .open-field {
   flex: 1;
@@ -244,4 +251,9 @@
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   align-items: end;
   gap: var(--space-3);
+}
+
+/* Under the statement, left aligned: it opens the code block in its place. */
+.add-code {
+  align-self: flex-start;
 }

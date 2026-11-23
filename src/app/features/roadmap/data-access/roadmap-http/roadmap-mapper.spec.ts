@@ -116,6 +116,27 @@ describe('roadmap-mapper', () => {
     expect(start.challengeId).toBeUndefined();
   });
 
+  it('keeps the text of a unit boundary, its only content (HU-64)', () => {
+    const start = backendNodeToActivity({
+      id: 'start-1',
+      type: 'START',
+      name: 'Bienvenidos',
+      description: 'En esta unidad vas a ver amenazas.',
+      sortOrder: 0,
+      mandatory: false,
+    });
+    const end = backendNodeToActivity({
+      id: 'end-1',
+      type: 'END',
+      name: 'Felicitaciones',
+      sortOrder: 0,
+      mandatory: false,
+    });
+
+    expect(start.description).toBe('En esta unidad vas a ver amenazas.');
+    expect(end).not.toHaveProperty('description');
+  });
+
   it('keeps the editable types free of boundaries in both directions', () => {
     for (const type of NODE_TYPES) {
       expect(frontNodeTypeToBackend(type)).not.toBe('START');
@@ -151,6 +172,7 @@ describe('roadmap-mapper', () => {
       prerequisiteMode: 'AND',
       livesPolicy: 'RECOVERY',
       available: true,
+      challengePublished: true,
     });
     // An editable node is never a boundary (HU-64).
     expect(activity.boundary).toBeUndefined();
@@ -183,6 +205,23 @@ describe('roadmap-mapper', () => {
 
     expect(activity.challengeUnavailable).toBe(true);
     expect(activity.available).toBe(false);
+  });
+
+  it('keeps a node that is on but whose challenge is not published apart from `available`', () => {
+    const base = {
+      id: 'n-1',
+      type: 'PRACTICAL_CHALLENGE' as const,
+      name: 'Desafío de Funciones',
+      sortOrder: 3,
+      mandatory: false,
+      challengeId: 'ch-1',
+    };
+
+    const waiting = backendNodeToActivity({ ...base, available: true, challengePublished: false });
+    expect(waiting.available).toBe(true);
+    expect(waiting.challengePublished).toBe(false);
+    // A backend that does not send the flag yet reads as published.
+    expect(backendNodeToActivity(base).challengePublished).toBe(true);
   });
 
   it('carries whether the node uses the AI, and adds no key when the backend omits it', () => {
@@ -738,6 +777,7 @@ describe('roadmap-mapper', () => {
       'node_unavailable',
       'origin_unavailable',
       'challenge_unavailable',
+      'challenge_not_published',
       'date_restricted',
       'exam_date_restricted',
       'group_restricted',
@@ -885,6 +925,7 @@ describe('roadmap-mapper', () => {
       expect(toNodeBlockReason('origin_unavailable')).toBe('origin_unavailable');
       // HT-32 T-32.1: the Motor archived the challenge; also its own reason.
       expect(toNodeBlockReason('challenge_unavailable')).toBe('challenge_unavailable');
+      expect(toNodeBlockReason('challenge_not_published')).toBe('challenge_not_published');
       expect(toNodeBlockReason('')).toBe('unknown');
     });
   });

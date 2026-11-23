@@ -5,8 +5,10 @@ import {
   type TestRequest,
 } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
-import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
+import { provideFakeI18n, provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../core/services/toast.service';
 import type { CoinAdjustmentDraft } from './coin-adjustment';
 import { CoinGrantFlow, type CoinGrantFlowHooks } from './coin-grant-flow';
 
@@ -161,5 +163,45 @@ describe('CoinGrantFlow', () => {
       'accounting.coinAdjustment.skipped.reason.unknown',
       'accounting.coinAdjustment.skipped.reason.unknown',
     ]);
+  });
+
+  it('uses singular and plural forms in Spanish confirm and success messages (R2)', () => {
+    TestBed.resetTestingModule();
+    const toast = { success: vi.fn(), error: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideSpanishI18n(),
+        { provide: ToastService, useValue: toast },
+        CoinGrantFlow,
+      ],
+    });
+    const esFlow = TestBed.inject(CoinGrantFlow);
+    const esHttp = TestBed.inject(HttpTestingController);
+
+    const singleDraft: CoinAdjustmentDraft = {
+      ...draft(1),
+      recipients: { target: 'SINGLE', studentIds: ['s1'] },
+    };
+    esFlow.ask(singleDraft);
+    expect(esFlow.confirmMessage()).toContain('1 moneda a 1 alumno');
+    expect(esFlow.confirmMessage()).not.toContain('1 monedas');
+    expect(esFlow.confirmMessage()).not.toContain('1 alumnos');
+
+    esFlow.confirm('c1', hooks);
+    esHttp
+      .expectOne(r => r.url.endsWith('/courses/c1/coin-grants'))
+      .flush({
+        operation: 'CREDIT',
+        amount: 1,
+        appliedCount: 1,
+        skippedCount: 0,
+        skipped: [],
+      });
+    expect(toast.success).toHaveBeenCalledWith('Se acreditó 1 moneda a 1 alumno.');
+
+    esFlow.ask(draft(10));
+    expect(esFlow.confirmMessage()).toContain('10 monedas a 2 alumnos');
   });
 });

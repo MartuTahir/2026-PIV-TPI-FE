@@ -14,15 +14,40 @@ try {
 
 import {
   AUDIO_COOLDOWN_MS,
+  DEFAULT_NOTIFICATION_VOLUME,
+  NOTIFICATION_VOLUME_STORAGE_KEY,
   NotificationSoundEngineService,
   playFallbackSynthChime,
+  readStoredVolume,
   resolveSoundKindFromCategory,
   soundAssetPath,
+  volumeToGain,
 } from './notification-sound-engine.service';
 
 interface PrivateSoundEngine {
   playFileAudio: (kind: string, mode: string) => boolean;
+  outputFor: (ctx: AudioContext) => AudioNode;
   lastPlayedTimestamp: number;
+}
+
+interface FakeGain {
+  gain: { value: number };
+  connect: ReturnType<typeof vi.fn>;
+  context: unknown;
+}
+
+/** An audio context that only knows how to make gain nodes, enough for the master volume. */
+function fakeAudioContext(): { ctx: AudioContext; gains: FakeGain[] } {
+  const gains: FakeGain[] = [];
+  const ctx = {
+    destination: {},
+    createGain: (): FakeGain => {
+      const node: FakeGain = { gain: { value: 1 }, connect: vi.fn(), context: ctx };
+      gains.push(node);
+      return node;
+    },
+  };
+  return { ctx: ctx as unknown as AudioContext, gains };
 }
 
 describe('NotificationSoundEngineService', () => {
@@ -131,13 +156,13 @@ describe('NotificationSoundEngineService', () => {
     expect(playSpy).not.toHaveBeenCalled();
   });
 
-  it('keeps the chat chime independent from the global sound preference', () => {
+  it('silences the chat chime when the global sound preference is disabled', () => {
     service.setUserSoundEnabled(false);
     const priv = service as unknown as PrivateSoundEngine;
     const playSpy = vi.spyOn(priv, 'playFileAudio').mockReturnValue(true);
 
-    expect(service.playSound('Mensajes', 'msg-user-1')).toBe(true);
-    expect(playSpy).toHaveBeenCalledWith('Mensajes', 'Arcade');
+    expect(service.playSound('Mensajes', 'msg-user-1')).toBe(false);
+    expect(playSpy).not.toHaveBeenCalled();
   });
 
   it('uses sober folder when appearance is sober', () => {
@@ -147,6 +172,192 @@ describe('NotificationSoundEngineService', () => {
 
     expect(service.playSound('Sistema', 'sober-evt-1')).toBe(true);
     expect(playSpy).toHaveBeenCalledWith('Sistema', 'Sobrio');
+  });
+
+  describe('master volume', () => {
+    function freshEngine(): NotificationSoundEngineService {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [NotificationSoundEngineService] });
+      return TestBed.inject(NotificationSoundEngineService);
+    }
+
+    beforeEach(() => {
+      localStorage.clear();
+    });
+
+    afterEach(() => {
+      localStorage.clear();
+    });
+
+    it('maps the slider to a squared gain and keeps it within 0 to 100', () => {
+      expect(volumeToGain(100)).toBe(1);
+      expect(volumeToGain(50)).toBe(0.25);
+      expect(volumeToGain(0)).toBe(0);
+      expect(volumeToGain(150)).toBe(1);
+      expect(volumeToGain(-20)).toBe(0);
+      expect(volumeToGain(Number.NaN)).toBe(1);
+    });
+
+    it('starts at full volume on a device that never moved the slider', () => {
+      expect(readStoredVolume()).toBe(DEFAULT_NOTIFICATION_VOLUME);
+      expect(freshEngine().volume()).toBe(100);
+    });
+
+    it('reads the volume saved on this device and ignores an unreadable one', () => {
+      localStorage.setItem(NOTIFICATION_VOLUME_STORAGE_KEY, '40');
+      expect(freshEngine().volume()).toBe(40);
+
+      localStorage.setItem(NOTIFICATION_VOLUME_STORAGE_KEY, 'loud');
+      expect(freshEngine().volume()).toBe(100);
+    });
+
+    it('rounds, clamps and saves the volume on this device', () => {
+      const engine = freshEngine();
+
+      engine.setVolume(37.6);
+      expect(engine.volume()).toBe(38);
+      expect(localStorage.getItem(NOTIFICATION_VOLUME_STORAGE_KEY)).toBe('38');
+
+      engine.setVolume(140);
+      expect(engine.volume()).toBe(100);
+    });
+
+    it('keeps the volume for the session when storage is blocked', () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      const engine = freshEngine();
+
+      expect(() => engine.setVolume(20)).not.toThrow();
+      expect(engine.volume()).toBe(20);
+    });
+
+    it('plays nothing at volume 0, chat included', () => {
+      const engine = freshEngine();
+      engine.setVolume(0);
+      const playSpy = vi.spyOn(engine as unknown as PrivateSoundEngine, 'playFileAudio');
+
+      expect(engine.playSound('Desafios', 'quiet-1')).toBe(false);
+      expect(engine.playSound('Mensajes', 'quiet-2')).toBe(false);
+      expect(playSpy).not.toHaveBeenCalled();
+    });
+
+    it('routes every sound through one master gain that follows the slider', () => {
+      const engine = freshEngine();
+      engine.setVolume(50);
+      const { ctx, gains } = fakeAudioContext();
+      const priv = engine as unknown as PrivateSoundEngine;
+
+      const output = priv.outputFor(ctx);
+      expect(output).toBe(gains[0]);
+      expect(gains[0].gain.value).toBe(0.25);
+      expect(gains[0].connect).toHaveBeenCalledWith(ctx.destination);
+
+      engine.setVolume(100);
+      expect(gains[0].gain.value).toBe(1);
+      expect(priv.outputFor(ctx)).toBe(gains[0]);
+      expect(gains).toHaveLength(1);
+    });
+
+    it('previews the volume with a sample, and stays silent while the sounds are muted', () => {
+      const engine = freshEngine();
+      const playSpy = vi
+        .spyOn(engine as unknown as PrivateSoundEngine, 'playFileAudio')
+        .mockReturnValue(true);
+
+      expect(engine.previewVolume()).toBe(true);
+      expect(playSpy).toHaveBeenCalledWith('Sistema', 'Arcade');
+
+      engine.setUserSoundEnabled(false);
+      expect(engine.previewVolume()).toBe(false);
+
+      engine.setUserSoundEnabled(true);
+      engine.setVolume(0);
+      expect(engine.previewVolume()).toBe(false);
+    });
+
+    it('skips the synthesized chime entirely at volume 0', () => {
+      const audioContext = vi.fn();
+      vi.stubGlobal('AudioContext', audioContext);
+      try {
+        playFallbackSynthChime(0);
+        expect(audioContext).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('does not swallow the sound that arrives right after the preview', () => {
+      const engine = freshEngine();
+      const priv = engine as unknown as PrivateSoundEngine;
+      const playSpy = vi.spyOn(priv, 'playFileAudio').mockReturnValue(true);
+
+      expect(engine.previewVolume()).toBe(true);
+      expect(engine.playSound('Desafios', 'event-1')).toBe(true);
+      expect(playSpy).toHaveBeenCalledWith('Desafios', 'Arcade');
+    });
+  });
+
+  describe('local sounds', () => {
+    class FakeAudio {
+      volume = 1;
+      readonly play = vi.fn(() => Promise.resolve());
+
+      constructor(readonly src: string) {}
+    }
+
+    let created: FakeAudio[];
+
+    beforeEach(() => {
+      created = [];
+      vi.stubGlobal(
+        'Audio',
+        class extends FakeAudio {
+          constructor(src: string) {
+            super(src);
+            created.push(this);
+          }
+        },
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('plays a local sound at the volume of the app', () => {
+      const engine = TestBed.inject(NotificationSoundEngineService);
+      engine.setVolume(100);
+
+      expect(engine.playLocalSound('/assets/sounds/PanelChat/APLAUSOS.mp3')).toBe(true);
+      expect(created).toHaveLength(1);
+      expect(created[0].volume).toBe(1);
+      expect(created[0].play).toHaveBeenCalled();
+    });
+
+    it('lowers a local sound with the volume of the app', () => {
+      const engine = TestBed.inject(NotificationSoundEngineService);
+      engine.setVolume(50);
+
+      expect(engine.playLocalSound('/assets/sounds/PanelChat/APLAUSOS.mp3')).toBe(true);
+      expect(created[0].volume).toBe(0.25);
+    });
+
+    it('plays no local sound at volume 0', () => {
+      const engine = TestBed.inject(NotificationSoundEngineService);
+      engine.setVolume(0);
+
+      expect(engine.playLocalSound('/assets/sounds/PanelChat/APLAUSOS.mp3')).toBe(false);
+      expect(created).toHaveLength(0);
+    });
+
+    it('plays no local sound while the sounds are muted', () => {
+      const engine = TestBed.inject(NotificationSoundEngineService);
+      engine.setUserSoundEnabled(false);
+
+      expect(engine.playLocalSound('/assets/sounds/PanelChat/APLAUSOS.mp3')).toBe(false);
+      expect(created).toHaveLength(0);
+    });
   });
 
   describe('resolveSoundKindFromCategory', () => {

@@ -16,7 +16,6 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
-  GenericPageLoading,
 } from '@2026-p4-fe/ui';
 
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
@@ -26,6 +25,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import {
   AuctionFormValue,
   formFromAuction,
@@ -33,11 +33,7 @@ import {
   toLaunchRequest,
   toAuctionStart,
 } from '../../data-access/auction-form';
-import {
-  AI_CREDITS_MOCK_ENABLED,
-  AI_CREDITS_MOCK_TEMPLATE_ID,
-  withAiCreditsMock,
-} from '../../data-access/ai-credits-mock.flag';
+import {} from '../../data-access/ai-credits-mock.flag';
 import { AuctionResponse } from '../../data-access/auction-manage.models';
 import { AuctionManageService } from '../../data-access/auction-manage.service';
 import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
@@ -57,7 +53,8 @@ import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /**
- * Creates an auction (`manage/:courseId/auctions/new`) or edits a draft or a scheduled one
+ * Creates an auction (`manage/:courseId/auctions/new`, in the drawer over the auctions list, or
+ * `manage/:courseId/publish/auction`, in the catalog's) or edits a draft or a scheduled one
  * (`manage/:courseId/auctions/:auctionId/edit`). The last step decides how it starts: saved as a
  * draft, scheduled (draft + schedule) or opened now (direct launch, or open for an edited draft).
  */
@@ -71,7 +68,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
-    GenericPageLoading,
+    FormSkeletonComponent,
     ManageForbiddenStateComponent,
     OfferEditorHeadComponent,
     RouterLink,
@@ -81,8 +78,9 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="page">
+      <section class="page" [class.is-embedded]="embedded()">
         <app-offer-editor-head
+          [embedded]="embedded()"
           [title]="
             (editing()
               ? 'marketplace.professor.auctions.form.editTitle'
@@ -99,11 +97,13 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           <app-course-closed-notice audience="professor" />
         }
 
-        <generic-page-loading
-          [level]="2"
-          [loading]="loading()"
-          [title]="'marketplace.professor.auctions.form.templatesLoading' | t"
-        />
+        @if (loading()) {
+          <app-form-skeleton
+            layout="form"
+            showActions
+            [label]="'marketplace.professor.auctions.form.templatesLoading' | t"
+          />
+        }
 
         @if (loadError(); as message) {
           <app-error-state
@@ -142,6 +142,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           </generic-callout>
         } @else if (ready()) {
           <app-auction-form
+            [layout]="embedded() ? 'single' : 'steps'"
             [templates]="templateOptions()"
             [initial]="initial()"
             [editing]="editing()"
@@ -171,6 +172,11 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
       min-width: 0;
     }
 
+    .page.is-embedded {
+      gap: var(--space-3);
+      margin-block: calc(-1 * var(--space-4));
+    }
+
     .page {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
@@ -193,8 +199,20 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   protected readonly link = injectManageMarketLink();
 
   readonly courseId = input.required<string>();
+  /** Rendered inside the catalog's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
+  /** Section to return to after save or close (`auctions`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
   /** Set on the edit route only. */
   readonly auctionId = input<string | undefined>(undefined);
+
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.embedded() ? this.link(this.courseId()) : this.sectionLink();
+  }
 
   readonly editing = computed(() => !!this.auctionId());
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
@@ -243,19 +261,16 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
         });
   });
 
-  private readonly aiCreditsMockEnabled = inject(AI_CREDITS_MOCK_ENABLED);
-
   /**
-   * Lives cannot be auctioned (tpi-market rejects them), so they are not offered. AI credits lots
-   * wait for `market.ai-credits.auctions.enabled`, a later phase of B8 that the front does not see;
-   * with the mock on, only the mock template is offered for them.
+   * Lives cannot be auctioned (tpi-market rejects them), and neither can AI credits (auctions with
+   * credits are out of scope: the server keeps them off), so none of them is offered.
    */
   readonly templateOptions = computed((): AuctionTemplateOption[] => {
     const listed = (this.templates.error() ? [] : (this.templates.value() ?? [])).filter(
       template => template.itemType !== 'LIFE' && template.itemType !== 'AI_CREDITS',
     );
     this.i18n.lang();
-    return withAiCreditsMock(listed, this.aiCreditsMockEnabled, this.i18n).map(template => ({
+    return listed.map(template => ({
       templateId: template.templateId,
       itemType: template.itemType,
       name: template.name,
@@ -319,28 +334,17 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
 
   /** Cancel: goes back to the list, through the guard when there are changes. */
   backToSection(): void {
-    void this.router.navigate(this.sectionLink());
+    void this.router.navigate(this.returnTarget());
   }
 
   save(value: AuctionFormValue): void {
     if (this.saving() || !this.canMutate()) return;
-    if (this.aiCreditsMockEnabled && value.templateId === AI_CREDITS_MOCK_TEMPLATE_ID) {
-      // shortcut: the mock AI credits auction is not saved and never shows in the list (tpi-market
-      // would reject the lot); delete the mock when tpi-market turns market.ai-credits.enabled and
-      // market.ai-credits.auctions.enabled on.
-      this.toast.info(
-        this.i18n.t('marketplace.professor.auctions.form.aiCreditsMockTitle'),
-        this.i18n.t('marketplace.professor.auctions.form.aiCreditsMockDetail'),
-      );
-      this.leave.leaveAfterSave(this.sectionLink());
-      return;
-    }
     this.saving.set(true);
     this.request(value).subscribe({
       next: () => {
         this.saving.set(false);
         this.toast.success(this.successMessage(value));
-        this.leave.leaveAfterSave(this.sectionLink());
+        this.leave.leaveAfterSave(this.returnTarget());
       },
       error: (error: unknown) => {
         this.saving.set(false);

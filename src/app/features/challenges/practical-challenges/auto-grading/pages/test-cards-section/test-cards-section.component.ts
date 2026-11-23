@@ -53,7 +53,7 @@ import {
 } from '../../data-access/test-tree/class-methods-validation';
 import { testTreeFromFiles } from '../../data-access/test-tree/test-tree-from-files';
 import { TestTreeStatus } from '../../data-access/test-tree/test-tree.models';
-import { computeTotals, MAX_TESTS } from '../../data-access/totals/grading-totals';
+import { MAX_TESTS } from '../../data-access/totals/grading-totals';
 import {
   UndoEntry,
   captureSnapshot,
@@ -69,7 +69,7 @@ import {
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
 import { BulkApplyDialogComponent } from '../../ui/bulk-apply-dialog/bulk-apply-dialog.component';
 import { ByClassDialogComponent } from '../../ui/by-class-dialog/by-class-dialog.component';
-import { ImportDrawerComponent } from '../../ui/import-drawer/import-drawer.component';
+import { ImportModalComponent } from '../../ui/import-modal/import-modal.component';
 import { TestCardComponent } from '../../ui/test-card/test-card.component';
 import { TestListFilterComponent } from '../../ui/test-list-filter/test-list-filter.component';
 import { TestTotalsComponent } from '../../ui/test-totals/test-totals.component';
@@ -96,6 +96,9 @@ const PATCH_FIELDS: Partial<Record<keyof TestCardPatch, CardServerErrorField>> =
 /** Card type the by-class and import flows create: a test of chosen methods of one class. */
 const METHODS_CARD_TYPE = 'methods';
 
+/** Card type ids the front names itself through i18n (`autoGrading.cardTypes.<id>`). */
+const KNOWN_CARD_TYPE_IDS: ReadonlySet<string> = new Set(['class', 'methods']);
+
 /**
  * Container of the "Pruebas" section of the auto-grading page (HU-8.3-T5 to T7). It reads the
  * cards from `AutoGradingStore`, derives the test tree from the template files and turns the card
@@ -120,7 +123,7 @@ const METHODS_CARD_TYPE = 'methods';
     GenericText,
     GenericTitle,
     HelpHintComponent,
-    ImportDrawerComponent,
+    ImportModalComponent,
     TestCardComponent,
     TestListFilterComponent,
     TestTotalsComponent,
@@ -192,16 +195,30 @@ export class TestCardsSectionComponent {
 
   readonly cardTypes = computed(() => this.store.selectedProfile()?.cardTypes ?? []);
 
-  readonly typeLabels = computed(
-    () => new Map(this.cardTypes().map(cardType => [cardType.id, cardType.label])),
-  );
+  /**
+   * Name of each card type: the front names the known ids in the active language, with class or
+   * file wording like the rest of the section; an unknown id keeps the label of the backend.
+   */
+  readonly typeLabels = computed(() => {
+    this.i18n.lang();
+    // The language decides it, not the test tree: a Java class typed by hand is still a class.
+    const wording = this.selectorKind() === 'vitest' ? 'files' : 'classes';
+    return new Map(
+      this.cardTypes().map(cardType => [
+        cardType.id,
+        KNOWN_CARD_TYPE_IDS.has(cardType.id)
+          ? this.i18n.t(`autoGrading.cardTypes.${cardType.id}.${wording}`)
+          : cardType.label,
+      ]),
+    );
+  });
 
   readonly addItems = computed<GenericMenuItem[]>(() =>
-    this.cardTypes().map(cardType => ({ id: cardType.id, label: cardType.label })),
+    this.cardTypes().map(cardType => ({
+      id: cardType.id,
+      label: this.typeLabels().get(cardType.id) ?? cardType.label,
+    })),
   );
-
-  /** Sum of the weights of the cards: each test shows what share of it is its own. */
-  readonly totalWeight = computed(() => computeTotals(this.store.cards()).points);
 
   /** Why a card cannot be added, or an empty string when it can. */
   readonly addDisabledReason = computed(() => {
@@ -346,6 +363,7 @@ export class TestCardsSectionComponent {
   readonly moreItems = computed<GenericMenuItem[]>(() => {
     this.i18n.lang();
     const full = this.store.cards().length >= MAX_TESTS;
+    const noTree = this.treeStatus() !== 'tree';
     const prefix = 'autoGrading.listTools.addMenu.';
     return [
       {
@@ -357,8 +375,8 @@ export class TestCardsSectionComponent {
       },
       {
         id: 'import',
-        label: this.i18n.t(prefix + (full ? 'importMax' : 'import')),
-        disabled: full,
+        label: this.i18n.t(prefix + (full ? 'importMax' : noTree ? 'importNoTree' : 'import')),
+        disabled: full || noTree,
       },
     ];
   });
@@ -481,18 +499,13 @@ export class TestCardsSectionComponent {
   }
 
   /**
-   * Opens or closes a card. Opening one closes the others, so a single test is open at a time.
+   * Opens or closes a card. The other cards keep their state, so several tests can be open at once.
    * @param uid card whose header was pressed
    */
   onToggleCollapsed(uid: string): void {
-    const card = this.store.cards().find(item => item.uid === uid);
-    if (card === undefined) {
-      return;
+    if (this.store.cards().some(item => item.uid === uid)) {
+      this.store.toggleCollapsed(uid);
     }
-    if (card.collapsed) {
-      this.collapseAllExcept(uid);
-    }
-    this.store.toggleCollapsed(uid);
   }
 
   /** Appends a card of the only card type of the profile. */
@@ -691,6 +704,7 @@ export class TestCardsSectionComponent {
       updates.map(row => ({
         uid: row.existingCardUid!,
         patch: {
+          typeId: METHODS_CARD_TYPE,
           name: row.name,
           className: row.className,
           methods: [...row.methods],

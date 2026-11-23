@@ -9,6 +9,8 @@ import { statusView } from '../../../../core/ui/status/status-tone';
 import {
   AuctionAction,
   AuctionCardView,
+  auctionActionsFor,
+  auctionEditLink,
   auctionIsOver,
 } from '../../data-access/auction-manage-view';
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
@@ -50,7 +52,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
       </div>
 
       <div class="main">
-        <div class="meta">
+        <div class="meta" [attr.data-flash]="flashOn('status')">
           <generic-badge size="sm" appearance="solid" [tone]="status().tone">
             {{ auction().statusLabel }}
           </generic-badge>
@@ -70,7 +72,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
         </div>
         <!-- ui-review: a long name is cut to one line; the hover shows it whole and the heading keeps it for screen readers -->
         <h2 class="name tpi-offer-name" [attr.title]="auction().name">
-          <a class="name-link" [routerLink]="detailLink()">{{ auction().name }}</a>
+          <a class="name-link" [routerLink]="openLink()">{{ auction().name }}</a>
         </h2>
         @if (auction().description; as desc) {
           <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
@@ -81,7 +83,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
       </div>
 
       <div class="facts">
-        <div class="bid">
+        <div class="bid" [attr.data-flash]="flashOn('bid')">
           <span class="bid-label">{{ auction().bidLabel }}</span>
           @if (auction().bidAmount !== null) {
             <span class="bid-value">
@@ -154,8 +156,19 @@ export class AuctionRowComponent {
   /** Route of the auction detail. */
   readonly detailLink = input<readonly unknown[] | string>([]);
   readonly readOnly = input(false);
+  /** The row opens the editor in the side panel while the auction is an editable draft, its detail otherwise. */
+  protected readonly openLink = computed(() =>
+    auctionActionsFor(this.auction(), this.readOnly()).menu.includes('edit')
+      ? auctionEditLink(this.detailLink())
+      : this.detailLink(),
+  );
   /** An action on this auction is running: its buttons wait. */
   readonly busy = input(false);
+  /**
+   * Values of the list that just changed in a background read, as `<auctionId>:bid` or
+   * `<auctionId>:status`: this row tints its own.
+   */
+  readonly flash = input<ReadonlySet<string>>(new Set());
 
   readonly action = output<AuctionAction>();
 
@@ -166,6 +179,11 @@ export class AuctionRowComponent {
   protected readonly metaLine = computed(() =>
     [this.auction().typeLabel, this.auction().lotSummary].filter(Boolean).join(' · '),
   );
+
+  /** `data-flash` of the element that shows `field` of this auction: on while its flash lasts. */
+  protected flashOn(field: 'bid' | 'status'): 'true' | null {
+    return this.flash().has(`${this.auction().id}:${field}`) ? 'true' : null;
+  }
 
   protected coins(amount: number): string {
     return this.regionalFormat.number(amount);

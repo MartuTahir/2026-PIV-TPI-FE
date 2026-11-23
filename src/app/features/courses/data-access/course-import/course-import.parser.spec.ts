@@ -214,6 +214,33 @@ describe('parseCourseImport', () => {
     }
   });
 
+  it('reads the materials and pending files of a unit in any language, and defaults them to none', () => {
+    const withUnitContent = {
+      ...EN,
+      units: [
+        {
+          ...EN.units[0],
+          materials: [{ ref: 'mu1', type: 'LINK', title: 'Programa', url: 'https://angular.dev' }],
+          pendingFiles: [{ name: 'programa.pdf' }],
+        },
+      ],
+    };
+    const english = parseObject(withUnitContent);
+    expect(english.errors).toEqual([]);
+    expect(english.document?.units[0].materials.map(material => material.ref)).toEqual(['mu1']);
+    expect(english.document?.units[0].pendingFiles.map(file => file.name)).toEqual([
+      'programa.pdf',
+    ]);
+
+    const spanish = parseObject(rename(withUnitContent, ES_KEYS));
+    expect(spanish.errors).toEqual([]);
+    expect(spanish.document).toEqual(english.document);
+
+    const plain = parseObject(EN);
+    expect(plain.document?.units[0].materials).toEqual([]);
+    expect(plain.document?.units[0].pendingFiles).toEqual([]);
+  });
+
   it('ignores accents and case in keys', () => {
     const result = parseObject({
       FORMATO: EN.format,
@@ -378,21 +405,32 @@ describe('parseCourseImport', () => {
       result.document?.units[0].challenges[0].livesPolicy;
 
     it('keeps the canonical values', () => {
-      for (const value of ['STANDARD', 'RECOVERY', 'LLM']) {
+      for (const value of ['STANDARD', 'LLM']) {
         const result = parseObject(withPolicy(value));
         expect(result.errors).toEqual([]);
         expect(policyOf(result)).toBe(value);
       }
     });
 
-    it('reads the Spanish key and the Spanish names of the values', () => {
+    it('refuses a life recovery challenge: the roadmap generates those itself', () => {
+      expect(parseObject(withPolicy('RECOVERY')).errors).toEqual([
+        { path: 'units[0].challenges[0].livesPolicy', code: 'RECOVERY_SYSTEM_MANAGED' },
+      ]);
+    });
+
+    it('reads the Spanish key and the Spanish names of the values, and still refuses recovery', () => {
       const doc = JSON.parse(JSON.stringify(withPolicy('x'))) as Dict;
       const challenge = (doc['units'] as Dict[])[0]['challenges'] as Dict[];
       delete challenge[0]['livesPolicy'];
       challenge[0]['politicaVidas'] = 'Recuperación de vida';
+      // The path names the key as the teacher wrote it.
+      expect(parseObject(doc).errors).toEqual([
+        { path: 'units[0].challenges[0].politicaVidas', code: 'RECOVERY_SYSTEM_MANAGED' },
+      ]);
+      challenge[0]['politicaVidas'] = 'Estándar';
       const result = parseObject(doc);
       expect(result.errors).toEqual([]);
-      expect(policyOf(result)).toBe('RECOVERY');
+      expect(policyOf(result)).toBe('STANDARD');
     });
 
     it('is optional, and a value outside the enum is INVALID_ENUM at its path', () => {
@@ -696,5 +734,197 @@ describe('stripCourseImportFence', () => {
 
   it('leaves text without a fence as it is, trimmed', () => {
     expect(stripCourseImportFence('  {"a": 1}  ')).toBe('{"a": 1}');
+  });
+});
+
+describe('practical template', () => {
+  const STARTER = 'package ar.edu.utn;\n\npublic class Sumar {\n    // TODO\n}\n';
+  const HIDDEN =
+    'package ar.edu.utn.hidden;\n\nclass SumarHiddenTest {\n    @Test\n    void suma() {}\n}\n';
+  const STARTER_PATH = 'src/main/java/ar/edu/utn/Sumar.java';
+  const HIDDEN_PATH = 'tests/src/test/java/ar/edu/utn/hidden/SumarHiddenTest.java';
+
+  /** The English course, with its units replaced by the given ones. */
+  const withUnits = (units: Dict[]): Dict => {
+    const doc = JSON.parse(JSON.stringify(EN)) as Dict;
+    doc['units'] = units;
+    return doc;
+  };
+
+  /** A course whose unit is written in Spanish, with one practical challenge of the given keys. */
+  const withSpanishPractical = (challenge: Dict): Dict => {
+    const doc = JSON.parse(JSON.stringify(EN)) as Dict;
+    delete doc['units'];
+    doc['unidades'] = [{ ref: 'u1', nombre: 'Unidad uno', desafios: [challenge] }];
+    return doc;
+  };
+
+  /** The practical challenge of the first unit of a parsed document. */
+  const challengeOf = (result: ReturnType<typeof parseCourseImport>): Dict =>
+    result.document?.units[0].challenges[0] as unknown as Dict;
+
+  it('reads the template in English keys into the canonical document', () => {
+    const result = parseObject(
+      withUnits([
+        {
+          ref: 'u1',
+          name: 'Unidad uno',
+          isVisible: true,
+          challenges: [
+            {
+              ref: 'p1',
+              type: 'PRACTICAL',
+              title: 'Sumar',
+              difficulty: 'BASIC',
+              retries: 0,
+              approvalThreshold: 50,
+              statement: 'Enunciado.',
+              language: 'JAVA',
+              technologies: ['java'],
+              template: {
+                starterFiles: [{ path: STARTER_PATH, content: STARTER }],
+                visibleTests: [],
+                hiddenTests: [{ path: HIDDEN_PATH, content: HIDDEN }],
+              },
+            },
+          ],
+        },
+      ]),
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.ok).toBe(true);
+    expect(challengeOf(result)['template']).toEqual({
+      starterFiles: [{ path: STARTER_PATH, content: STARTER }],
+      visibleTests: [],
+      hiddenTests: [{ path: HIDDEN_PATH, content: HIDDEN }],
+    });
+  });
+
+  it('reads the template in Spanish keys: plantilla, codigoBase, testsOcultos, ruta, contenido', () => {
+    const result = parseObject(
+      withSpanishPractical({
+        ref: 'p1',
+        tipo: 'PRACTICO',
+        titulo: 'Sumar',
+        dificultad: 'BASICA',
+        reintentos: 0,
+        umbralAprobacion: 50,
+        enunciado: 'Enunciado.',
+        lenguaje: 'JAVA',
+        tecnologias: ['java'],
+        plantilla: {
+          codigoBase: [{ ruta: STARTER_PATH, contenido: STARTER }],
+          testsOcultos: [{ ruta: HIDDEN_PATH, contenido: HIDDEN }],
+        },
+      }),
+    );
+    expect(result.errors).toEqual([]);
+    expect(challengeOf(result)['template']).toEqual({
+      starterFiles: [{ path: STARTER_PATH, content: STARTER }],
+      hiddenTests: [{ path: HIDDEN_PATH, content: HIDDEN }],
+    });
+  });
+
+  it('reads the template in Portuguese keys: modelo, testesVisiveis, caminho, conteudo', () => {
+    const visible = 'package ar.edu.utn.visible;\n\n@Test\nclass SumarVisibleTest {}\n';
+    const result = parseObject(
+      withSpanishPractical({
+        ref: 'p1',
+        tipo: 'PRATICO',
+        titulo: 'Sumar',
+        dificuldade: 'BASICA',
+        tentativas: 0,
+        limiarAprovacao: 50,
+        enunciado: 'Enunciado.',
+        linguagem: 'JAVA',
+        tecnologias: ['java'],
+        modelo: {
+          codigoBase: [{ caminho: STARTER_PATH, conteudo: STARTER }],
+          testesVisiveis: [
+            {
+              caminho: 'src/test/java/ar/edu/utn/visible/SumarVisibleTest.java',
+              conteudo: visible,
+            },
+          ],
+          testesOcultos: [{ caminho: HIDDEN_PATH, conteudo: HIDDEN }],
+        },
+      }),
+    );
+    expect(result.errors).toEqual([]);
+    expect(challengeOf(result)['template']).toEqual({
+      starterFiles: [{ path: STARTER_PATH, content: STARTER }],
+      visibleTests: [
+        { path: 'src/test/java/ar/edu/utn/visible/SumarVisibleTest.java', content: visible },
+      ],
+      hiddenTests: [{ path: HIDDEN_PATH, content: HIDDEN }],
+    });
+  });
+
+  it('refuses an unknown key inside a template file with UNKNOWN_KEY at its path', () => {
+    const result = parseObject(
+      withUnits([
+        {
+          ref: 'u1',
+          name: 'Unidad uno',
+          isVisible: true,
+          challenges: [
+            {
+              ref: 'p1',
+              type: 'PRACTICAL',
+              title: 'Sumar',
+              difficulty: 'BASIC',
+              retries: 0,
+              approvalThreshold: 50,
+              statement: 'Enunciado.',
+              language: 'JAVA',
+              technologies: ['java'],
+              template: {
+                starterFiles: [{ path: STARTER_PATH, content: STARTER, extra: 1 }],
+                hiddenTests: [{ path: HIDDEN_PATH, content: HIDDEN }],
+              },
+            },
+          ],
+        },
+      ]),
+    );
+    expect(result.ok).toBe(false);
+    expect(result.errors).toEqual([
+      expect.objectContaining({
+        path: 'units[0].challenges[0].template.starterFiles[0].extra',
+        code: 'UNKNOWN_KEY',
+      }),
+    ]);
+  });
+
+  it('refuses a template in a theoretical challenge with UNKNOWN_KEY', () => {
+    const doc = JSON.parse(JSON.stringify(EN)) as Dict;
+    const theoretical = ((doc['units'] as Dict[])[0]['challenges'] as Dict[])[0];
+    theoretical['template'] = { hiddenTests: [] };
+    const result = parseObject(doc);
+    expect(result.errors).toEqual([
+      expect.objectContaining({ path: 'units[0].challenges[0].template', code: 'UNKNOWN_KEY' }),
+    ]);
+  });
+
+  it('reports a missing hidden test list with its own code, at the teacher key', () => {
+    const result = parseObject(
+      withSpanishPractical({
+        ref: 'p1',
+        tipo: 'PRACTICO',
+        titulo: 'Sumar',
+        dificultad: 'BASICA',
+        reintentos: 0,
+        umbralAprobacion: 50,
+        enunciado: 'Enunciado.',
+        lenguaje: 'JAVA',
+        tecnologias: ['java'],
+        plantilla: { codigoBase: [{ ruta: STARTER_PATH, contenido: STARTER }] },
+      }),
+    );
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toMatchObject({ code: 'PRACTICAL_TEMPLATE_HIDDEN_TESTS_REQUIRED' });
+    expect(result.errors[0]?.path).toMatch(
+      /^unidades\[0\]\.desafios\[0\]\.plantilla\.(testsOcultos|hiddenTests)$/,
+    );
   });
 });

@@ -21,7 +21,7 @@
   </generic-button>
   <div class="popup-body">
     <span class="popup-art" aria-hidden="true">
-      <generic-item-icon
+      <app-item-icon-3d
         [kind]="item().art.kind"
         [tier]="item().art.tier"
         [variant]="item().art.variant ?? 'default'"
@@ -47,7 +47,12 @@
         }
         <span class="muted">
           @if (from() === 'pool') {
-            {{ 'accounting.inventory.freeUnits' | t: { count: free() } }}
+            {{
+              (free() === 1
+                ? 'accounting.inventory.freeUnitsOne'
+                : 'accounting.inventory.freeUnits'
+              ) | t: { count: free() }
+            }}
           } @else {
             {{ 'accounting.inventory.inBackpack' | t }}
           }
@@ -71,6 +76,9 @@
         <span class="muted">
           {{ 'accounting.inventory.uses' | t: { left: count.left, max: count.max } }}
         </span>
+      }
+      @if (ttlText(); as ttl) {
+        <span class="muted">{{ ttl }}</span>
       }
       @if (noSlotReason(); as reason) {
         <span class="muted">{{ reason }}</span>

@@ -190,13 +190,15 @@ describe('BackofficeShellComponent', () => {
       expect(host.querySelectorAll('generic-nav-tabs').length).toBe(1);
     });
 
-    it('keeps one Calibración tab in the AI group, like the teacher, without AI usage', async () => {
+    it('keeps one Calibración tab in the AI group, plus the evaluator base guide, without AI usage', async () => {
       const { host } = await renderAt('/admin/llm/providers', [allowing('all')]);
 
       expect(tabButtons(host).map(tabName)).toEqual([
-        'Proveedores LLM',
-        'Modelos LLM',
+        'Proveedores',
+        'Funciones',
         'Calibración',
+        'Guía base del evaluador',
+        'Keys de alumnos',
       ]);
     });
 
@@ -433,7 +435,8 @@ describe('BackofficeShellComponent', () => {
     it('names the group and the active tab on a section', async () => {
       const { shell } = await openAt('/admin/users');
 
-      expect(trail(shell)).toBe('Cuentas / Usuarios');
+      // The group is named like its only tab, so the trail names it once.
+      expect(trail(shell)).toBe('Usuarios');
     });
 
     it('adds the screen that hangs from the section, with the section as a way back', async () => {
@@ -445,7 +448,7 @@ describe('BackofficeShellComponent', () => {
     it('keeps the user screens under the Users section', async () => {
       const { shell } = await openAt('/admin/users/new');
 
-      expect(trail(shell)).toBe('Cuentas / Usuarios / Nuevo administrador');
+      expect(trail(shell)).toBe('Usuarios / Nuevo administrador');
     });
 
     describe('the course of the teacher panel', () => {
@@ -503,11 +506,6 @@ describe('BackofficeShellComponent', () => {
       expect(matchScreen('/admin/alerts', segments)).toBeNull();
     });
 
-    it('keeps the calibration section as the parent of its new test cases', async () => {
-      const { shell } = await openAt('/admin/llm/golden-set/new-cases');
-      expect(trail(shell)).toBe('IA / Calibración / Casos de prueba nuevos');
-    });
-
     it('names an old test cases link by its calibration section, the screen was removed', async () => {
       const { shell } = await openAt('/admin/llm/golden-set/cases');
 
@@ -556,6 +554,21 @@ describe('BackofficeShellComponent', () => {
       await settle();
 
       expect(router.url).toBe('/admin/llm/providers');
+    });
+  });
+
+  describe('back to home', () => {
+    const backToHome = (host: HTMLElement): Element | null => host.querySelector('.back-to-home');
+
+    it('does not render a duplicate back-to-home link on backoffice screens (the shell provides it)', async () => {
+      for (const url of [
+        '/admin/llm/models/tutor',
+        '/admin/llm/models',
+        '/admin/llm/golden-set/launch',
+      ]) {
+        const { host } = await renderAt(url, [allowing('all')]);
+        expect(backToHome(host)).toBeNull();
+      }
     });
   });
 });

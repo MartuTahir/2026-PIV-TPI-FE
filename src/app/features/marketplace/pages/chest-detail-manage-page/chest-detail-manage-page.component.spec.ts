@@ -217,6 +217,38 @@ describe('ChestDetailManagePageComponent', () => {
     expect(kinds).toContain('coin');
   });
 
+  it('shows an XP prize as XP named by its amount, with no coin value nor suggestion (DEC-033)', () => {
+    chestSignal.set({
+      ...MOCK_CHEST_DRAFT,
+      prizes: [
+        MOCK_CHEST_DRAFT.prizes[0],
+        {
+          ...MOCK_CHEST_DRAFT.prizes[1],
+          rewardKind: 'XP',
+          rarity: 'EPIC',
+          suggestedRarity: null,
+          sourceOfferId: null as unknown as number,
+          itemType: null,
+          itemValue: null,
+          xpAmount: 1500,
+          name: 'Etiqueta del backend',
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    const text = plain(host());
+    expect(text).toContain('1.500 XP');
+    expect(text).toContain('Sin valor en monedas');
+    expect(text).not.toContain('Etiqueta del backend');
+    expect(text).not.toContain('Rareza sugerida');
+    expect(text).not.toContain('itemType.null');
+    const kinds = fixture.debugElement
+      .queryAll(By.directive(GenericItemIcon))
+      .map(icon => (icon.componentInstance as GenericItemIcon).kind());
+    expect(kinds).toContain('xp');
+  });
+
   it('says that a rarity with weight 0 never comes out', () => {
     chestSignal.set({
       ...MOCK_CHEST_DRAFT,
@@ -314,6 +346,49 @@ describe('ChestDetailManagePageComponent', () => {
     expect(chestService.delete).toHaveBeenCalledWith('C1', '55');
     expect(toast.show).toHaveBeenCalledWith('success', 'Borrador descartado.');
     expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'chests']);
+  });
+
+  describe('in the side panel', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('returnTo', 'chests');
+      fixture.detectChanges();
+    });
+
+    it('draws the chest without the page header or its back link', () => {
+      expect(host().querySelector('app-page')).toBeNull();
+      expect(host().querySelector('app-back-link')).toBeNull();
+      expect(host().classList.contains('is-embedded')).toBe(true);
+      expect(host().querySelector('.embedded-title')?.textContent).toContain('Cofre en Borrador');
+      expect(host().querySelector('generic-card')).not.toBeNull();
+    });
+
+    it('keeps the status and the actions, with Editar pointing at the edit form', () => {
+      expect(host().querySelector('.embedded-head generic-badge')).not.toBeNull();
+      const edit = host().querySelector('.embedded-head a');
+      expect(edit?.getAttribute('href')).toBe('/courses/C1/market/chests/55/edit');
+      expect(host().querySelector('.embedded-head .head-actions')?.textContent).toContain(
+        'Descartar borrador',
+      );
+    });
+
+    it('returns to the section it was opened from after discarding the draft', () => {
+      component.onDelete();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'chests']);
+    });
+
+    it('returns to the catalog when the route says so', () => {
+      fixture.componentRef.setInput('returnTo', '');
+      component.onDelete();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market']);
+    });
+  });
+
+  it('keeps the page header outside the side panel', () => {
+    expect(host().querySelector('app-page')).not.toBeNull();
+    expect(host().classList.contains('is-embedded')).toBe(false);
   });
 
   it('does not render discard button for non-draft chests', () => {

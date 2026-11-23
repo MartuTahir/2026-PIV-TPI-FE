@@ -110,6 +110,7 @@
   } @else if (total() === 0) {
     <generic-empty-state [title]="copy().emptyTitle | t" [description]="copy().empty | t" />
   } @else {
+    <p class="note">{{ 'admin.llm.providers.reorderHint' | t }}</p>
     <ul
       class="list"
       [class.cards]="mode() === 'cards'"
@@ -174,9 +175,22 @@
         [needsKey]="needsKeyFor(detail)"
         [test]="tests()[detail.id] ?? null"
         [spent]="spentByKey()[detail.id] ?? null"
+        [canManageLimits]="canManageLimits()"
+        (loadLimits)="openLimits($event, false)"
+        (clearLimits)="openLimits($event, true)"
         (closed)="closeOverlay()"
       />
     }
+  } @else if (open.kind === 'limits') {
+    <app-llm-capability-limits-modal
+      [mode]="open.clear ? 'clear' : 'load'"
+      [modelId]="open.model.modelId"
+      [busy]="busy()"
+      [error]="limitsError()"
+      (closed)="closeLimits()"
+      (saved)="saveLimits($event)"
+      (cleared)="clearLimits()"
+    />
   } @else if (open.kind === 'remove') {
     <app-llm-remove-provider-modal
       [name]="open.card.displayName"

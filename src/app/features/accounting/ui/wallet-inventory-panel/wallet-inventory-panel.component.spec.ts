@@ -74,7 +74,9 @@ describe('WalletInventoryPanelComponent', () => {
   it('shows only the equipped items, without the available ones nor a detail line', () => {
     expect(host.textContent).not.toContain('Disponibles');
     expect(host.textContent).not.toContain('Tocá un ítem');
-    expect(host.querySelectorAll('.compartment generic-item-icon').length).toBe(3);
+    expect(
+      host.querySelectorAll('.compartment app-item-icon-3d, .compartment generic-item-icon').length,
+    ).toBe(3);
   });
 
   it('only shows the backpack: no slot is a button, has a "+" or a hover tile', () => {
@@ -122,7 +124,7 @@ describe('WalletInventoryPanelComponent', () => {
     expect(slot?.classList).toContain('in-use');
     expect(slot?.querySelector('.in-use-mark')?.textContent?.trim()).toBe('En uso');
     expect(slot?.getAttribute('aria-label')).toBe('Escudo · en uso en un desafío');
-    expect(host.querySelector('.subhead .muted')?.textContent?.trim()).toBe('1 ítems');
+    expect(host.querySelector('.subhead .muted')?.textContent?.trim()).toBe('1 ítem');
   });
 
   it('marks no unit as a spare, even with two of the same effect', () => {
@@ -157,5 +159,13 @@ describe('WalletInventoryPanelComponent', () => {
     expect(host.querySelector('header generic-badge')).toBeNull();
     expect(host.textContent?.match(/\d+ ítems/g)).toEqual(['3 ítems']);
     expect(host.querySelector('.subhead')?.textContent).toContain('3 ítems');
+  });
+
+  it('says "1 ítem" for a single equipped unit, not "1 ítems"', () => {
+    const [one] = first.equippedItems;
+    showCourse({ ...first, equippedItems: [{ ...one, quantity: 1 }] });
+
+    expect(host.querySelector('.subhead')?.textContent).toContain('1 ítem');
+    expect(host.querySelector('.subhead')?.textContent).not.toContain('1 ítems');
   });
 });

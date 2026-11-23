@@ -66,6 +66,17 @@ export interface AiTurnSummary {
   readonly initiator?: AiTurnInitiator | null;
 }
 
+/**
+ * What the attempt used of the turn budget the teacher set. A `turnsMax` of `null` means unlimited
+ * turns; steps are only a metric and have no maximum. The whole object is absent when the attempt
+ * has no budget.
+ */
+export interface AiBudget {
+  readonly turnsUsed: number;
+  readonly turnsMax: number | null;
+  readonly stepsUsed: number;
+}
+
 /** `GET .../evidence/ai-usage` (contract 09). */
 export interface AiUsage {
   readonly attemptId?: string;
@@ -82,6 +93,8 @@ export interface AiUsage {
   readonly codeOriginBreakdown?: CodeOriginBreakdown | null;
   readonly finalCodeAiSimilarity?: number | null;
   readonly turns?: readonly AiTurnSummary[] | null;
+  /** Turns used against the budget, and steps as a metric of the challenge; absent without a budget. */
+  readonly aiBudget?: AiBudget | null;
 }
 
 /** Classification of the lines an agent edit left in the code (contract 09). */

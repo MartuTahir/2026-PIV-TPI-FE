@@ -45,7 +45,7 @@ describe('AI usage mock data', () => {
       }
     });
 
-    it('covers the twelve domains the service records', () => {
+    it('covers the fourteen domains the service records', () => {
       const domains = new Set(dataset.usage.map(row => row.domain));
       expect([...domains].sort()).toEqual([...AI_DOMAINS].sort());
     });

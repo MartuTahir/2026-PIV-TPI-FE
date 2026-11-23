@@ -43,6 +43,25 @@ describe('UnitNodeListComponent', () => {
     type: UnitNodeEntry['type'] = 'theory',
   ): UnitNodeEntry => ({ id, type, status: 'locked', isMandatory: true, blockReason });
 
+  it('lets the student read an available content node from its detail, but not a challenge or a locked one', () => {
+    const el = render([
+      read,
+      pending,
+      locked('l-1', 'prerequisite_pending'),
+      { id: 'c-1', type: 'practical-challenge', status: 'enabled', isMandatory: true },
+    ]);
+    const rows: NodeRow[] = [];
+    fixtures.get(el)!.componentInstance.detailsRequested.subscribe(row => rows.push(row));
+    fixtures.get(el)!.componentRef.setInput('compact', true);
+    fixtures.get(el)!.detectChanges();
+    el.querySelectorAll<HTMLButtonElement>('.node-details').forEach(button => button.click());
+    const byId = new Map(rows.map(row => [row.id, row]));
+    expect(byId.get('n-1')?.readable).toEqual({ reread: true });
+    expect(byId.get('n-2')?.readable).toEqual({ reread: false });
+    expect(byId.get('l-1')?.readable).toBeUndefined();
+    expect(byId.get('c-1')?.readable).toBeUndefined();
+  });
+
   it('reacts to the system clock and zone without changing the unlock instant', () => {
     const el = render([
       { ...locked('exam', 'exam_date_restricted', 'boss'), availableAt: '2026-10-25T01:30:00Z' },
@@ -647,7 +666,7 @@ describe('UnitNodeListComponent', () => {
     expect(el.textContent).not.toContain('Se habilita el');
   });
 
-  it('writes the availability in the compact row itself, on the line of the name and without a tooltip', () => {
+  it('writes the availability in the compact row itself, under the name and without a tooltip', () => {
     const soon = new Date(Date.now() + 10 * 60 * 60 * 1000).toISOString();
     const el = render([{ ...pending, availableUntil: soon }]);
     fixtures.get(el)!.componentRef.setInput('compact', true);
@@ -655,9 +674,30 @@ describe('UnitNodeListComponent', () => {
     const row = el.querySelector('.compact-node')!;
     expect(row.querySelector('.availability-chip')?.textContent).toContain('Últimas horas');
     expect(row.querySelector('.availability-chip-danger')).not.toBeNull();
-    expect(row.querySelector('.compact-node-name')?.nextElementSibling?.className).toContain(
-      'availability-chip',
-    );
+    // The chip has a line of its own under the name, so a date is never squeezed by the buttons.
+    expect(row.lastElementChild?.className).toContain('availability-chip');
+  });
+
+  it('keeps the state of an open exam next to its storm cloud, for screen readers', () => {
+    const exam: UnitNodeEntry = {
+      id: 'e-1',
+      type: 'boss',
+      status: 'enabled',
+      title: 'Parcial',
+      isMandatory: true,
+    };
+    const el = render([exam]);
+    const rows: NodeRow[] = [];
+    fixtures.get(el)!.componentInstance.detailsRequested.subscribe(row => rows.push(row));
+    fixtures.get(el)!.componentRef.setInput('compact', true);
+    fixtures.get(el)!.detectChanges();
+    el.querySelector<HTMLButtonElement>('.node-details')!.click();
+
+    const row = el.querySelector('.compact-node')!;
+    expect(row.querySelector('.exam-cloud')).not.toBeNull();
+    expect(rows[0].statusLabel).toBeTruthy();
+    const hidden = Array.from(row.querySelectorAll('.visually-hidden')).map(e => e.textContent);
+    expect(hidden).toContain(rows[0].statusLabel);
   });
 
   describe('what the student lacks for a node rule (HU-59 CA4, T-59.3)', () => {
@@ -710,6 +750,31 @@ describe('UnitNodeListComponent', () => {
       ]);
     });
 
+    it('names a required unit in both the full rule and the missing explanation (#2733)', () => {
+      const unitRule: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'required-unit', elementType: 'SECTION' }],
+      };
+      const unitMissing: MissingRule = {
+        op: 'AND',
+        missingXp: 0,
+        missingElements: ['required-unit'],
+        missingGroups: [],
+      };
+      const el = render(
+        [waiting({ rule: unitRule, missing: unitMissing })],
+        undefined,
+        undefined,
+        new Map([['required-unit', 'Unidad 2: Arquitectura Web y Despliegue']]),
+      );
+      expect(lines(el)).toEqual([
+        'Requiere: Unidad 2: Arquitectura Web y Despliegue (pendiente)',
+        'Te falta: Unidad 2: Arquitectura Web y Despliegue',
+      ]);
+      expect(el.textContent).not.toContain('otro nodo');
+      expect(el.textContent).not.toContain('required-unit');
+    });
+
     it('names a prerequisite of another unit, and the titles of this unit win over those names', () => {
       const crossRule: RuleGroup = {
         op: 'AND',
@@ -752,7 +817,7 @@ describe('UnitNodeListComponent', () => {
 
       expect(lines(el)).toEqual([
         'Requiere: Variables · cumplido , al menos 500 XP',
-        'Te faltan 180 XP',
+        'Necesitás 180 XP más',
       ]);
     });
 

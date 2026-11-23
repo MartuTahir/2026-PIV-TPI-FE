@@ -18,13 +18,21 @@ import {
   buildExpectedSteps,
   documentOfPayload,
 } from './course-import.mapper';
+import { composeTemplateFiles } from './course-import.template';
 import {
   CourseImportOrchestrator,
+  RECOVERY_ARCHIVE_FAILED_CODE,
+  RECOVERY_SYSTEM_MANAGED_CODE,
   reduceCourseImportState,
   type CourseImportElementState,
   type CourseImportRunState,
 } from './course-import.orchestrator';
-import { COURSE_IMPORT_FORMAT, type CourseImportDocument } from './course-import.schema';
+import {
+  COURSE_IMPORT_FORMAT,
+  type CourseImportDocument,
+  type ImportPracticalChallenge,
+  type ImportPracticalTemplate,
+} from './course-import.schema';
 
 const IMPORT_ID = '3f2b8d6e-6c1a-4f5e-9d0a-1b2c3d4e5f60';
 const COHORT_ID = 'coh-1';
@@ -50,6 +58,8 @@ const FULL_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       sections: [
         {
           ref: 'u1s1',
@@ -103,6 +113,8 @@ const MATERIAL_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       challenges: [],
       sections: [
         {
@@ -128,6 +140,8 @@ const EMPTY_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       challenges: [],
       sections: [
         {
@@ -137,6 +151,32 @@ const EMPTY_DOC: CourseImportDocument = {
           materials: [],
           quizzes: [],
           pendingFiles: [],
+        },
+      ],
+    },
+  ],
+};
+
+/**
+ * A document stored by an import started before the roadmap took over life recovery nodes: it
+ * still carries a recovery challenge, which the validator refuses in new documents.
+ */
+const RECOVERY_DOC: CourseImportDocument = {
+  ...FULL_DOC,
+  units: [
+    {
+      ...FULL_DOC.units[0],
+      challenges: [
+        ...FULL_DOC.units[0].challenges,
+        {
+          ref: 'dr1',
+          type: 'THEORETICAL',
+          title: 'Recuperacion',
+          difficulty: 'BASIC',
+          retries: 2,
+          approvalThreshold: 60,
+          livesPolicy: 'RECOVERY',
+          questions: [{ ref: 'rq1', type: 'TRUE_FALSE', statement: 'Recupera', answer: true }],
         },
       ],
     },
@@ -234,6 +274,20 @@ const syncJob = (status: 'QUEUED' | 'DONE'): Record<string, unknown> => ({
   },
 });
 
+/** The answer of the provisioning status of a practical challenge. */
+const provisioning = (
+  status: 'PROVISIONING' | 'READY' | 'FAILED',
+  challengeId = 'ch-p1',
+  failure: { retryable: boolean; errorCode: string } | null = null,
+): Record<string, unknown> => ({
+  challengeId,
+  status,
+  retryable: failure?.retryable ?? false,
+  errorCode: failure?.errorCode ?? null,
+  baselineMatches: null,
+  updatedAt: '2026-11-10T00:00:00Z',
+});
+
 /** The default answers of every endpoint of a run that goes well. */
 function happyRoute(request: HttpRequest<unknown>): Reply {
   const path = pathOf(request);
@@ -277,6 +331,9 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
     return ok({ data: { id: `node-${body?.['challengeId'] as string}` } });
   }
   if (request.method === 'POST' && path === '/practical-challenge/challenges') return ok({});
+  if (request.method === 'GET' && path.endsWith('/provisioning-status')) {
+    return ok(provisioning('READY', path.split('/')[3]));
+  }
   if (request.method === 'POST' && path.endsWith('/publication/freeze')) {
     return ok({ status: 'FROZEN' });
   }
@@ -287,9 +344,12 @@ function happyRoute(request: HttpRequest<unknown>): Reply {
     return ok({ data: { id: path.split('/')[3] } });
   }
   if (request.method === 'PUT' && path.endsWith('/agent')) return ok({ enabled: true });
-  if (request.method === 'PUT' && path.endsWith('/evaluator-skills')) return ok([]);
+  if (request.method === 'PUT' && path.endsWith('/evaluator-skill-attachments')) return ok([]);
   return refused(404, { code: 'UNEXPECTED' });
 }
+
+/** Clock steps of one second a run takes before the fake clock jumps a minute at a time. */
+const SMALL_CLOCK_STEPS = 30;
 
 describe('CourseImportOrchestrator', () => {
   let http: HttpTestingController;
@@ -318,14 +378,18 @@ describe('CourseImportOrchestrator', () => {
 
   /** Answers every open request with the route, until none is open; every request is logged. */
   function serve(route: Route = happyRoute, advanceTimers = true): void {
+    let clockJumps = 0;
     for (let round = 0; round < 400; round++) {
       const open = http.match(() => true);
       if (open.length === 0) {
         if (!advanceTimers || !vi.isFakeTimers() || vi.getTimerCount() === 0) return;
-        vi.advanceTimersByTime(1000);
+        // Long waits (the 15 minutes of a practical publication) are crossed in big steps.
+        vi.advanceTimersByTime(++clockJumps > SMALL_CLOCK_STEPS ? 60_000 : 1000);
         continue;
       }
       for (const testRequest of open) {
+        // A deadline can cancel a request between two rounds.
+        if (testRequest.cancelled) continue;
         const request = testRequest.request;
         log.push({ line: lineOf(request), body: request.body, headers: request.headers });
         const reply = route(request);
@@ -400,7 +464,6 @@ describe('CourseImportOrchestrator', () => {
       `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-d1-n]`,
       `PUT ${stepPath('roadmap-node:d1')}`,
       'PATCH /engine-challenge/challenges/ch-d1/estado',
-      'PATCH /roadmap/nodes/node-ch-d1/availability',
       `PUT ${stepPath('publish:d1')}`,
       `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p1]`,
       `PUT ${stepPath('challenge:p1')}`,
@@ -408,9 +471,9 @@ describe('CourseImportOrchestrator', () => {
       `PUT ${stepPath('practical:p1')}`,
       `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-p1-n]`,
       `PUT ${stepPath('roadmap-node:p1')}`,
+      'GET /practical-challenge/challenges/ch-p1/provisioning-status',
       'POST /engine-challenge/challenges/ch-p1/publication/freeze',
       'PATCH /engine-challenge/challenges/ch-p1/estado',
-      'PATCH /roadmap/nodes/node-ch-p1/availability',
       `PUT ${stepPath('publish:p1')}`,
       `POST ${PREFIX}/complete`,
     ]);
@@ -456,9 +519,9 @@ describe('CourseImportOrchestrator', () => {
       sortOrder: 1,
       mandatory: true,
       challengeId: 'ch-d1',
-      available: false,
+      available: true,
     });
-    expect(bodyOf('/roadmap/nodes/node-ch-d1/availability')).toEqual({ available: true });
+    expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
     expect(bodyOf('/engine-challenge/challenges/ch-d1/estado')).toEqual({ status: 'PUBLISHED' });
     expect(bodyOf(stepPath('publish:d1'))).toEqual({
       service: 'engine',
@@ -590,6 +653,7 @@ describe('CourseImportOrchestrator', () => {
       expect(statusOf(last, dependent)?.status).toBe('blocked');
     }
     expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`))).toBe(true);
     expect(last.phase).toBe('incomplete');
   });
 
@@ -732,11 +796,12 @@ describe('CourseImportOrchestrator', () => {
       errorCode: 'COURSE_IMPORT_PROFESSOR_GIT_MISSING',
     });
     expect(statusOf(last, 'practical:p1')?.errorDetail).toBeUndefined();
-    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('blocked');
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`))).toBe(false);
     expect(last.phase).not.toBe('interrupted');
   });
 
-  it('keeps a practical challenge pending on a refusal and still places its node', () => {
+  it('keeps a practical pending on a refusal without creating an orphan roadmap node', () => {
     const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
     serve(request => {
       if (request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges') {
@@ -745,11 +810,7 @@ describe('CourseImportOrchestrator', () => {
       return happyRoute(request);
     });
 
-    const roadmapNodeIndex = log.findIndex(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`));
-    const practicalIndex = log.findIndex(entry =>
-      entry.line.startsWith('POST /practical-challenge'),
-    );
-    expect(roadmapNodeIndex).toBeGreaterThan(practicalIndex);
+    expect(log.some(entry => entry.line.includes(`imp-${IMPORT_ID}-p1-n`))).toBe(false);
     expect(bodyOf(stepPath('practical:p1'))).toEqual({
       service: 'practical',
       status: 'PENDING',
@@ -761,7 +822,7 @@ describe('CourseImportOrchestrator', () => {
       status: 'pending',
       errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING',
     });
-    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('done');
+    expect(statusOf(last, 'roadmap-node:p1')?.status).toBe('blocked');
     expect(last.phase).toBe('incomplete');
   });
 
@@ -1127,11 +1188,20 @@ describe('CourseImportOrchestrator', () => {
       expect(keys.indexOf('publish:p1')).toBe(keys.indexOf('roadmap-node:p1') + 1);
     });
 
-    it('skips, without a message, a practical that cannot be published yet; its node stays disabled', () => {
+    it('creates the pending roadmap node when the practical was completed in an earlier run', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumeRoute(['roadmap-node:p1', 'publish:p1']));
+
+      expect(statusOf(lastOf(states), 'practical:p1')?.status).toBe('done');
+      expect(statusOf(lastOf(states), 'roadmap-node:p1')?.status).toBe('done');
+      expect(log.some(entry => entry.line === `PUT ${stepPath('roadmap-node:p1')}`)).toBe(true);
+    });
+
+    it('leaves a practical the Motor never accepts PENDING after the deadline; its node stays on and waits', () => {
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
       serve(request => {
         if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
-          return refused(409, { status: 'REJECTED', diagnostics: ['HIDDEN_TESTS_MISSING'] });
+          return refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_NOT_PROVISIONED'] });
         }
         if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
           return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
@@ -1141,13 +1211,236 @@ describe('CourseImportOrchestrator', () => {
 
       expect(log.some(entry => entry.line.includes('/challenges/ch-p1/estado'))).toBe(false);
       expect(log.some(entry => entry.line.includes('/nodes/node-ch-p1/availability'))).toBe(false);
-      expect(bodyOf(stepPath('publish:p1'))).toEqual({ service: 'engine', status: 'SKIPPED' });
+      // It kept asking the Motor while it waited: more than one freeze.
+      expect(
+        log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze')).length,
+      ).toBeGreaterThan(1);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      });
       const last = lastOf(states);
-      expect(statusOf(last, 'publish:p1')).toMatchObject({ status: 'done' });
-      expect(statusOf(last, 'publish:p1')?.errorCode).toBeUndefined();
-      // The theoretical challenge is published and enabled regardless.
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      });
+      // The theoretical challenge is published regardless.
       expect(statusOf(last, 'publish:d1')?.status).toBe('done');
-      expect(last.phase).toBe('completed');
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it('waits for the repository, then publishes without touching the node', () => {
+      let reads = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'GET' && pathOf(request).endsWith('/provisioning-status')) {
+          return ok(provisioning(++reads < 3 ? 'PROVISIONING' : 'READY'));
+        }
+        return happyRoute(request);
+      });
+
+      expect(reads).toBe(3);
+      const lines = log.map(entry => entry.line);
+      expect(lines.indexOf('PATCH /engine-challenge/challenges/ch-p1/estado')).toBeGreaterThan(
+        lines.lastIndexOf('GET /practical-challenge/challenges/ch-p1/provisioning-status'),
+      );
+      expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('keeps waiting through a 409 challenge-provisioning read', () => {
+      let reads = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'GET' && pathOf(request).endsWith('/provisioning-status')) {
+          return ++reads < 2
+            ? refused(409, { type: 'https://errors/challenge-provisioning', status: 409 })
+            : ok(provisioning('READY'));
+        }
+        return happyRoute(request);
+      });
+
+      expect(reads).toBe(2);
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('lets a 403 on the provisioning read through as a failed step', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'GET' && pathOf(request).endsWith('/provisioning-status')
+          ? refused(403, { code: 'FORBIDDEN' })
+          : happyRoute(request),
+      );
+      expect(statusOf(lastOf(states), 'publish:p1')?.status).toBe('failed');
+      expect(log.some(entry => entry.line.includes('/ch-p1/estado'))).toBe(false);
+    });
+
+    it('asks the Motor again when it still refuses a READY practical, then publishes', () => {
+      let freezes = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return ++freezes < 2
+            ? refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_NOT_PROVISIONED'] })
+            : ok({ status: 'FROZEN' });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(freezes).toBe(2);
+      expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('keeps asking while a bug-fix baseline is still running, then publishes', () => {
+      let freezes = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return ++freezes < 2
+            ? refused(409, { status: 'REJECTED', diagnostics: ['BASELINE_NOT_READY'] })
+            : ok({ status: 'FROZEN' });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(freezes).toBe(2);
+      expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('leaves a bug-fix practical whose baseline never finishes PENDING, with the baseline text', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['BASELINE_NOT_READY'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      // It kept asking the Motor while it waited: more than one freeze.
+      expect(
+        log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze')).length,
+      ).toBeGreaterThan(1);
+      expect(log.some(entry => entry.line.endsWith('/ch-p1/estado'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY',
+      });
+      expect(lastOf(states).phase).toBe('incomplete');
+    });
+
+    it('stops at once when the baseline is pending together with another diagnostic', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, {
+            status: 'REJECTED',
+            diagnostics: ['BASELINE_NOT_READY', 'TEMPLATE_VERSION_PENDING'],
+          });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze'))).toHaveLength(1);
+      expect(log.some(entry => entry.line.endsWith('/ch-p1/estado'))).toBe(false);
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+      });
+      expect(lastOf(states).phase).toBe('incomplete');
+    });
+
+    it('retries a retryable FAILED provisioning once, then publishes when it is READY', () => {
+      let reads = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        const path = pathOf(request);
+        if (request.method === 'GET' && path.endsWith('/provisioning-status')) {
+          return ok(
+            ++reads === 1
+              ? provisioning('FAILED', 'ch-p1', { retryable: true, errorCode: 'GITHUB_DOWN' })
+              : provisioning('READY'),
+          );
+        }
+        if (request.method === 'POST' && path.endsWith('/provisioning/retry')) {
+          return ok(provisioning('PROVISIONING'));
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/provisioning/retry'))).toHaveLength(1);
+      expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('records PROVISIONING_FAILED when the failure cannot be retried, or fails again after the retry', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'GET' && pathOf(request).endsWith('/provisioning-status')
+          ? ok(provisioning('FAILED', 'ch-p1', { retryable: false, errorCode: 'REPO_GONE' }))
+          : happyRoute(request),
+      );
+      expect(log.some(entry => entry.line.endsWith('/provisioning/retry'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')?.status).toBe('pending');
+      expect(lastOf(states).phase).toBe('incomplete');
+
+      log = [];
+      const again = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        const path = pathOf(request);
+        if (request.method === 'GET' && path.endsWith('/provisioning-status')) {
+          return ok(provisioning('FAILED', 'ch-p1', { retryable: true, errorCode: 'X' }));
+        }
+        if (request.method === 'POST' && path.endsWith('/provisioning/retry')) {
+          return ok(provisioning('PROVISIONING'));
+        }
+        return happyRoute(request);
+      });
+      expect(log.filter(entry => entry.line.endsWith('/provisioning/retry'))).toHaveLength(1);
+      expect(statusOf(lastOf(again), 'publish:p1')?.errorCode).toBe(
+        'COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED',
+      );
+    });
+
+    it('does not skip a practical whose provisioning was not requested: its publish is PENDING', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges'
+          ? refused(400, { code: 'PRACTICAL_INVALID' })
+          : happyRoute(request),
+      );
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')?.status).toBe('pending');
     });
 
     it('does not mistake a real failure for an unpublishable practical: a 5xx or a 403 is not skipped', () => {
@@ -1162,7 +1455,7 @@ describe('CourseImportOrchestrator', () => {
       expect(lastOf(states).phase).not.toBe('completed');
     });
 
-    it('also skips it when the status change is refused after a good freeze', () => {
+    it('stops at a refusal that waiting will not fix: PENDING with the backend code, no retry', () => {
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
       serve(request => {
         if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-p1/estado')) {
@@ -1174,12 +1467,187 @@ describe('CourseImportOrchestrator', () => {
         return happyRoute(request);
       });
 
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/estado'))).toHaveLength(1);
       expect(log.some(entry => entry.line.includes('/nodes/node-ch-p1/availability'))).toBe(false);
-      expect(bodyOf(stepPath('publish:p1'))).toEqual({ service: 'engine', status: 'SKIPPED' });
-      expect(lastOf(states).phase).toBe('completed');
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PUBLISH_REFUSED',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_REFUSED',
+        errorDetail: 'ENGINE_CHALLENGE_NOT_PUBLISHABLE',
+      });
+      expect(last.phase).toBe('incomplete');
     });
 
-    it('goes on to the node when the refused challenge is already published', () => {
+    it('stops at once when the template version is pending, with the text that says to save the template', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_VERSION_PENDING'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze'))).toHaveLength(1);
+      expect(log.some(entry => entry.line.endsWith('/ch-p1/estado'))).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING',
+        provisioned: true,
+      });
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it.each([
+      [
+        'with its reason',
+        {
+          code: 'ENGINE_CHALLENGE_INCOMPLETE',
+          params: { reason: 'PRACTICAL_CONTENT_NOT_CONFIRMED' },
+        },
+      ],
+      ['without a reason', { code: 'ENGINE_CHALLENGE_INCOMPLETE' }],
+    ])('stops at once when the content is incomplete, %s', (_label, problem) => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-p1/estado')) {
+          return refused(409, problem);
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/estado'))).toHaveLength(1);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_CONTENT_INCOMPLETE',
+      });
+      expect(lastOf(states).phase).toBe('incomplete');
+    });
+
+    it('says the material is missing, not the tests, when Motor gives that reason', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-p1/estado')) {
+          return refused(409, {
+            code: 'ENGINE_CHALLENGE_INCOMPLETE',
+            params: { reason: 'CHALLENGE_MATERIAL_MISSING' },
+          });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/estado'))).toHaveLength(1);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+      });
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_MATERIAL_MISSING',
+      });
+    });
+
+    it('stops at any other freeze refusal and keeps its diagnostic as the detail', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['COMPOSITION_NOT_PUBLISHABLE'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.filter(entry => entry.line.endsWith('/ch-p1/publication/freeze'))).toHaveLength(1);
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PUBLISH_REFUSED',
+        errorDetail: 'COMPOSITION_NOT_PUBLISHABLE',
+      });
+    });
+
+    it('counts the practical as ready once its repository is READY, even when the publication is refused', () => {
+      let reads = 0;
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request => {
+        if (request.method === 'GET' && pathOf(request).endsWith('/provisioning-status')) {
+          return ok(provisioning(++reads < 3 ? 'PROVISIONING' : 'READY'));
+        }
+        if (request.method === 'POST' && pathOf(request).endsWith('/ch-p1/publication/freeze')) {
+          return refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_VERSION_PENDING'] });
+        }
+        if (request.method === 'GET' && pathOf(request) === '/engine-challenge/challenges/ch-p1') {
+          return ok({ id: 'ch-p1', status: 'DRAFT', type: 'PRACTICAL' });
+        }
+        return happyRoute(request);
+      });
+
+      const whileWaiting = states.find(
+        state => statusOf(state, 'publish:p1')?.status === 'running',
+      );
+      const firstReady = states.find(state => statusOf(state, 'publish:p1')?.provisioned === true);
+      if (!whileWaiting || !firstReady) throw new Error('The run never waited for the repository');
+      expect(statusOf(whileWaiting, 'publish:p1')?.provisioned).toBeUndefined();
+      expect(statusOf(firstReady, 'publish:p1')?.status).toBe('running');
+      expect(statusOf(lastOf(states), 'publish:p1')).toMatchObject({
+        status: 'pending',
+        provisioned: true,
+      });
+    });
+
+    it('does not count a practical whose repository failed as ready', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'GET' && pathOf(request).endsWith('/provisioning-status')
+          ? ok(provisioning('FAILED', 'ch-p1', { retryable: false, errorCode: 'REPO_GONE' }))
+          : happyRoute(request),
+      );
+      expect(statusOf(lastOf(states), 'publish:p1')?.provisioned).toBeUndefined();
+    });
+
+    it('does not create a roadmap node when practical provisioning fails', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve(request =>
+        request.method === 'POST' && pathOf(request) === '/practical-challenge/challenges'
+          ? refused(422, { code: 'STACK_UNAVAILABLE' })
+          : happyRoute(request),
+      );
+
+      expect(
+        log.some(
+          entry => entry.line.includes('/roadmap/sections/') && entry.line.endsWith('/nodes'),
+        ),
+      ).toBe(false);
+      expect(statusOf(lastOf(states), 'roadmap-node:p1')?.status).toBe('blocked');
+    });
+
+    it('settles the publish step when the refused challenge is already published', () => {
       const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
       serve(request => {
         if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-d1/estado')) {
@@ -1191,7 +1659,7 @@ describe('CourseImportOrchestrator', () => {
         return happyRoute(request);
       });
 
-      expect(log.some(entry => entry.line.includes('/nodes/node-ch-d1/availability'))).toBe(true);
+      expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
       expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('done');
     });
 
@@ -1224,11 +1692,10 @@ describe('CourseImportOrchestrator', () => {
         `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
         `GET /roadmap/courses/${COHORT_ID}`,
         'PATCH /engine-challenge/challenges/ch-d1/estado',
-        'PATCH /roadmap/nodes/node-ch-d1/availability',
         `PUT ${stepPath('publish:d1')}`,
+        'GET /practical-challenge/challenges/ch-p1/provisioning-status',
         'POST /engine-challenge/challenges/ch-p1/publication/freeze',
         'PATCH /engine-challenge/challenges/ch-p1/estado',
-        'PATCH /roadmap/nodes/node-ch-p1/availability',
         `PUT ${stepPath('publish:p1')}`,
         `POST ${PREFIX}/complete`,
       ]);
@@ -1243,6 +1710,577 @@ describe('CourseImportOrchestrator', () => {
       expect(log.some(entry => entry.line.includes('node-ch-d1'))).toBe(false);
       expect(log.some(entry => entry.line.includes('/challenges/ch-p1/estado'))).toBe(true);
       expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+  });
+
+  describe('the template of a practical challenge', () => {
+    const TEMPLATE: ImportPracticalTemplate = {
+      starterFiles: [{ path: 'src/main/java/ar/edu/utn/Gcd.java', content: '// TODO' }],
+      visibleTests: [
+        {
+          path: 'src/test/java/ar/edu/utn/visible/GcdVisibleTest.java',
+          content: 'class GcdVisibleTest {}',
+        },
+      ],
+      hiddenTests: [
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/GcdHiddenTest.java',
+          content: 'class GcdHiddenTest {}',
+        },
+      ],
+    };
+
+    /** The practical of FULL_DOC, carrying the template. */
+    const TEMPLATE_DOC: CourseImportDocument = {
+      ...FULL_DOC,
+      units: [
+        {
+          ...FULL_DOC.units[0],
+          challenges: [
+            FULL_DOC.units[0].challenges[0],
+            {
+              ...(FULL_DOC.units[0].challenges[1] as ImportPracticalChallenge),
+              template: TEMPLATE,
+            },
+          ],
+        },
+      ],
+    };
+
+    const BASE = '/practical-challenge/challenges/ch-p1';
+    const ENGINE_ESTADO = 'PATCH /engine-challenge/challenges/ch-p1/estado';
+    const BASE_FILES = [
+      { path: 'pom.xml', content: '<project/>' },
+      { path: 'tests/grading.yml', content: 'schemaVersion: 0' },
+    ];
+
+    /** What the template endpoints answer; every other endpoint is the happy route. */
+    interface TemplateScenario {
+      readonly read?: Reply;
+      /** The reads in order; a read past the list is `read`, or the base read. */
+      readonly reads?: readonly Reply[];
+      readonly sync?: readonly Reply[];
+      readonly status?: Reply;
+    }
+
+    /** The template as the repository serves it before the sync. */
+    const READ_BASE: Reply = {
+      status: 200,
+      body: BASE_FILES,
+      headers: { 'X-Template-Main-Sha': 'a'.repeat(40) },
+    };
+
+    function withTemplate(scenario: TemplateScenario = {}): Route {
+      let syncs = 0;
+      let reads = 0;
+      return request => {
+        const path = pathOf(request);
+        if (request.method === 'GET' && path === `${BASE}/template/files`) {
+          return scenario.reads?.[reads++] ?? scenario.read ?? READ_BASE;
+        }
+        if (request.method === 'POST' && path === `${BASE}/template/sync`) {
+          return scenario.sync?.[syncs++] ?? ok({});
+        }
+        if (request.method === 'GET' && path === `${BASE}/content/status`) {
+          return scenario.status ?? ok({ complete: true, missing: [] });
+        }
+        return happyRoute(request);
+      };
+    }
+
+    it('plans template:{ref} after practical:{ref} and before publish:{ref}', () => {
+      const keys = buildExpectedSteps(TEMPLATE_DOC);
+      expect(keys.indexOf('template:p1')).toBe(keys.indexOf('practical:p1') + 1);
+      expect(keys.indexOf('publish:p1')).toBeGreaterThan(keys.indexOf('template:p1'));
+    });
+
+    it('loads the template, then publishes once its content is complete', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate());
+
+      const lines = log.map(entry => entry.line);
+      expect(lines.indexOf(`POST ${BASE}/template/sync`)).toBeGreaterThan(
+        lines.lastIndexOf(`GET ${BASE}/provisioning-status`),
+      );
+      expect(lines.indexOf(ENGINE_ESTADO)).toBeGreaterThan(
+        lines.indexOf(`GET ${BASE}/content/status`),
+      );
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')?.status).toBe('done');
+      expect(statusOf(last, 'publish:p1')?.status).toBe('done');
+      expect(last.phase).toBe('completed');
+    });
+
+    it('commits the document files over the base, with the grading descriptor of its hidden tests', () => {
+      collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate());
+
+      const body = bodyOf(`POST ${BASE}/template/sync`) as {
+        files: { path: string; content: string }[];
+        expectedRefs: unknown;
+        commitMessage: string;
+        operationId: string;
+      };
+      const files = new Map(body.files.map(file => [file.path, file.content]));
+      expect(files.get('pom.xml')).toBe('<project/>');
+      expect(files.get('src/main/java/ar/edu/utn/Gcd.java')).toBe('// TODO');
+      expect(files.get('tests/grading.yml')).toContain(
+        'classes: [ar.edu.utn.hidden.GcdHiddenTest]',
+      );
+      expect(body.expectedRefs).toEqual([
+        { ref: 'refs/heads/main', sha: 'a'.repeat(40) },
+        { ref: 'refs/heads/tests', sha: '0'.repeat(40) },
+      ]);
+      expect(body.commitMessage).toBe('Import del curso: contenido de Practico');
+      expect(body.operationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]/);
+    });
+
+    it('keeps the template PENDING while the repository serves its snapshot, and does not publish', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(
+        withTemplate({
+          read: { status: 200, body: [], headers: { 'X-Template-Source': 'SNAPSHOT' } },
+        }),
+      );
+
+      expect(log.some(entry => entry.line === `POST ${BASE}/template/sync`)).toBe(false);
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      });
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE',
+      });
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it('keeps the template PENDING with the missing pieces when its content is incomplete', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ status: ok({ complete: false, missing: ['tests', 'codigo base'] }) }));
+
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE',
+        errorDetail: 'tests, codigo base',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(statusOf(last, 'publish:p1')?.status).toBe('pending');
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it('reads the template again and sends it once more when a commit moved (409)', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ sync: [refused(409, { code: 'STALE_REFS' }), ok({})] }));
+
+      const lines = log.map(entry => entry.line);
+      expect(lines.filter(line => line === `GET ${BASE}/template/files`)).toHaveLength(2);
+      expect(lines.filter(line => line === `POST ${BASE}/template/sync`)).toHaveLength(2);
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    const syncIds = (): string[] =>
+      log
+        .filter(entry => entry.line === `POST ${BASE}/template/sync`)
+        .map(entry => (entry.body as { operationId: string }).operationId);
+
+    it('replays the same operation after a 409 that left the refs where they were', () => {
+      collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ sync: [refused(409, { code: 'REPOSITORY_CONFLICT' }), ok({})] }));
+
+      const ids = syncIds();
+      expect(ids).toHaveLength(2);
+      expect(ids[1]).toBe(ids[0]);
+    });
+
+    it('sends a new operation id only when the replay of the same operation is refused too', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(
+        withTemplate({
+          sync: [
+            refused(409, { code: 'REPOSITORY_CONFLICT' }),
+            refused(409, { code: 'REPOSITORY_CONFLICT' }),
+            ok({}),
+          ],
+        }),
+      );
+
+      const ids = syncIds();
+      expect(ids).toHaveLength(3);
+      expect(ids[1]).toBe(ids[0]);
+      expect(ids[2]).not.toBe(ids[0]);
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
+    });
+
+    it('takes the template as landed, without sending it again, when the refs moved and its files are already there', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      const landed: Reply = {
+        status: 200,
+        body: composeTemplateFiles([], TEMPLATE),
+        headers: { 'X-Template-Main-Sha': 'b'.repeat(40) },
+      };
+      serve(
+        withTemplate({
+          reads: [READ_BASE, landed],
+          sync: [refused(409, { code: 'REPOSITORY_CONFLICT' })],
+        }),
+      );
+
+      expect(syncIds()).toHaveLength(1);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
+    });
+
+    it('stops the template as stale, for the next run, when the refs moved and its files are not the document files', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      const moved: Reply = {
+        status: 200,
+        body: BASE_FILES,
+        headers: { 'X-Template-Main-Sha': 'b'.repeat(40) },
+      };
+      serve(
+        withTemplate({
+          reads: [READ_BASE, moved],
+          sync: [refused(409, { code: 'REPOSITORY_CONFLICT' })],
+        }),
+      );
+
+      expect(syncIds()).toHaveLength(1);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE',
+      });
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it('fails the template when the repository refuses its content, and keeps the publication pending', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ sync: [refused(422, { detail: 'El paquete no coincide' })] }));
+
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'FAILED',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')).toMatchObject({
+        status: 'failed',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED',
+        errorDetail: 'El paquete no coincide',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE',
+      });
+    });
+
+    it('loads the template even when the publication is off, and then skips the publication', () => {
+      const states = collect(
+        orchestrator.start(createRequestFor(TEMPLATE_DOC), { publish: false }),
+      );
+      serve(withTemplate());
+
+      expect(log.some(entry => entry.line === `POST ${BASE}/template/sync`)).toBe(true);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({ service: 'engine', status: 'SKIPPED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('does not touch the template endpoints of a practical without template', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve();
+
+      expect(log.some(entry => entry.line.includes('/template/'))).toBe(false);
+      expect(log.some(entry => entry.line.includes('/content/status'))).toBe(false);
+      expect(buildExpectedSteps(FULL_DOC)).not.toContain('template:p1');
+      expect(statusOf(lastOf(states), 'publish:p1')?.status).toBe('done');
+    });
+
+    it('skips a template an earlier run completed, and publishes', () => {
+      const RESOURCES: Readonly<Record<string, string>> = {
+        'github:g1': 'content-g1',
+        'challenge:d1': 'ch-d1',
+        'theory-item:q1': '101',
+        'theory-item:q2': '102',
+        'theory-content:d1': 'tc-1',
+        'roadmap-node:d1': 'node-ch-d1',
+        'challenge:p1': 'ch-p1',
+        'practical:p1': 'ch-p1',
+        'roadmap-node:p1': 'node-ch-p1',
+      };
+      const steps: CourseImportStepRecord[] = buildExpectedSteps(TEMPLATE_DOC).map(stepKey => {
+        if (stepKey === 'publish:p1') return { stepKey, service: 'engine', status: 'PENDING' };
+        return {
+          stepKey,
+          service: 'engine',
+          status: 'COMPLETED',
+          ...(RESOURCES[stepKey] ? { resourceId: RESOURCES[stepKey] } : {}),
+        };
+      });
+      const route = withTemplate();
+      const resumed: Route = request =>
+        request.method === 'GET' && pathOf(request) === PREFIX
+          ? ok(importResponse(steps, { payload: createRequestFor(TEMPLATE_DOC).payload }))
+          : route(request);
+
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumed);
+
+      expect(log.some(entry => entry.line.includes('/template/'))).toBe(false);
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(true);
+      expect(statusOf(lastOf(states), 'publish:p1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('loads the template of a practical an earlier run already published', () => {
+      const RESOURCES: Readonly<Record<string, string>> = {
+        'github:g1': 'content-g1',
+        'challenge:d1': 'ch-d1',
+        'theory-item:q1': '101',
+        'theory-item:q2': '102',
+        'theory-content:d1': 'tc-1',
+        'roadmap-node:d1': 'node-ch-d1',
+        'challenge:p1': 'ch-p1',
+        'practical:p1': 'ch-p1',
+        'roadmap-node:p1': 'node-ch-p1',
+      };
+      const steps: CourseImportStepRecord[] = buildExpectedSteps(TEMPLATE_DOC).map(stepKey => {
+        if (stepKey === 'template:p1') return { stepKey, service: 'practical', status: 'PENDING' };
+        return {
+          stepKey,
+          service: 'engine',
+          status: 'COMPLETED',
+          ...(RESOURCES[stepKey] ? { resourceId: RESOURCES[stepKey] } : {}),
+        };
+      });
+      const route = withTemplate();
+      const resumed: Route = request =>
+        request.method === 'GET' && pathOf(request) === PREFIX
+          ? ok(importResponse(steps, { payload: createRequestFor(TEMPLATE_DOC).payload }))
+          : route(request);
+
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumed);
+
+      expect(log.some(entry => entry.line === `POST ${BASE}/template/sync`)).toBe(true);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+  });
+
+  describe('a life recovery challenge of a document stored before system-managed recovery', () => {
+    /** Resource each done step of RECOVERY_DOC records. */
+    const STUCK_RESOURCES: Readonly<Record<string, string>> = {
+      'github:g1': 'content-g1',
+      'challenge:d1': 'ch-d1',
+      'theory-item:q1': '101',
+      'theory-item:q2': '102',
+      'theory-content:d1': 'tc-1',
+      'roadmap-node:d1': 'node-ch-d1',
+      'challenge:p1': 'ch-p1',
+      'practical:p1': 'ch-p1',
+      'roadmap-node:p1': 'node-ch-p1',
+      'challenge:dr1': 'ch-dr1',
+      'theory-item:rq1': '103',
+      'theory-content:dr1': 'tc-2',
+    };
+
+    const recoveryKeys = (): string[] =>
+      buildExpectedSteps(RECOVERY_DOC).filter(key => /:(dr1|rq1)$/.test(key));
+
+    /** Every step done except the recovery node and publication, which Roadmap kept refusing. */
+    const stuckRoute =
+      (override: Route = happyRoute): Route =>
+      request => {
+        if (request.method === 'GET' && pathOf(request) === PREFIX) {
+          const steps: CourseImportStepRecord[] = buildExpectedSteps(RECOVERY_DOC).map(stepKey => {
+            if (stepKey === 'roadmap-node:dr1') {
+              return { stepKey, service: 'roadmap', status: 'FAILED' };
+            }
+            if (stepKey === 'publish:dr1') return { stepKey, service: 'engine', status: 'PENDING' };
+            const resourceId = STUCK_RESOURCES[stepKey];
+            return {
+              stepKey,
+              service: 'engine',
+              status: 'COMPLETED',
+              ...(resourceId ? { resourceId } : {}),
+            };
+          });
+          return ok(importResponse(steps, { payload: createRequestFor(RECOVERY_DOC).payload }));
+        }
+        return override(request);
+      };
+
+    it('archives the orphan challenge, skips its open steps and completes a stuck import', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(stuckRoute());
+
+      const archive = log.find(
+        entry => entry.line === 'PATCH /engine-challenge/challenges/ch-dr1/estado',
+      );
+      expect(archive?.body).toEqual({ status: 'ARCHIVED' });
+      expect(
+        log.some(
+          entry => (entry.body as { challengeId?: string } | null)?.challengeId === 'ch-dr1',
+        ),
+      ).toBe(false);
+      for (const key of ['roadmap-node:dr1', 'publish:dr1']) {
+        expect(bodyOf(stepPath(key))).toMatchObject({
+          status: 'SKIPPED',
+          errorCode: RECOVERY_SYSTEM_MANAGED_CODE,
+        });
+      }
+      expect(log.some(entry => entry.line === `PUT ${stepPath('challenge:dr1')}`)).toBe(false);
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('creates nothing for a recovery challenge that never reached the Motor', () => {
+      const states = collect(orchestrator.start(createRequestFor(RECOVERY_DOC)));
+      serve();
+
+      expect(
+        log.some(
+          entry => bodyTitle({ body: entry.body } as HttpRequest<unknown>) === 'Recuperacion',
+        ),
+      ).toBe(false);
+      expect(log.some(entry => entry.line.includes('ch-dr1'))).toBe(false);
+      for (const key of recoveryKeys()) {
+        expect(bodyOf(stepPath(key))).toMatchObject({
+          status: 'SKIPPED',
+          errorCode: RECOVERY_SYSTEM_MANAGED_CODE,
+        });
+        expect(statusOf(lastOf(states), key)?.status).toBe('done');
+      }
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('still completes when the orphan cannot be archived, and records why', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(
+        stuckRoute(request => {
+          if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-dr1/estado')) {
+            return refused(409, { code: 'ENGINE_INVALID_STATE_TRANSITION' });
+          }
+          if (
+            request.method === 'GET' &&
+            pathOf(request) === '/engine-challenge/challenges/ch-dr1'
+          ) {
+            return ok({ id: 'ch-dr1', status: 'PUBLISHED', type: 'THEORETICAL' });
+          }
+          return happyRoute(request);
+        }),
+      );
+
+      expect(bodyOf(stepPath('roadmap-node:dr1'))).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: RECOVERY_ARCHIVE_FAILED_CODE,
+      });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('still completes when the Motor fails with a server error on the archive', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(
+        stuckRoute(request => {
+          if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-dr1/estado')) {
+            return refused(503, {});
+          }
+          if (
+            request.method === 'GET' &&
+            pathOf(request) === '/engine-challenge/challenges/ch-dr1'
+          ) {
+            return refused(503, {});
+          }
+          return happyRoute(request);
+        }),
+      );
+
+      expect(bodyOf(stepPath('publish:dr1'))).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: RECOVERY_ARCHIVE_FAILED_CODE,
+      });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('does not ask the Motor again once every step of the recovery challenge is settled', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(request => {
+        if (request.method === 'GET' && pathOf(request) === PREFIX) {
+          const steps: CourseImportStepRecord[] = buildExpectedSteps(RECOVERY_DOC).map(stepKey => ({
+            stepKey,
+            service: 'engine',
+            status:
+              /:(dr1|rq1)$/.test(stepKey) && stepKey !== 'challenge:dr1' ? 'SKIPPED' : 'COMPLETED',
+            ...(STUCK_RESOURCES[stepKey] ? { resourceId: STUCK_RESOURCES[stepKey] } : {}),
+          }));
+          return ok(importResponse(steps, { payload: createRequestFor(RECOVERY_DOC).payload }));
+        }
+        return happyRoute(request);
+      });
+
+      expect(log.some(entry => entry.line.includes('ch-dr1'))).toBe(false);
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('counts a recovery challenge a previous run already archived as archived', () => {
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(
+        stuckRoute(request => {
+          if (request.method === 'PATCH' && pathOf(request).endsWith('/ch-dr1/estado')) {
+            return refused(409, { code: 'ENGINE_INVALID_STATE_TRANSITION' });
+          }
+          if (
+            request.method === 'GET' &&
+            pathOf(request) === '/engine-challenge/challenges/ch-dr1'
+          ) {
+            return ok({ id: 'ch-dr1', status: 'ARCHIVED', type: 'THEORETICAL' });
+          }
+          return happyRoute(request);
+        }),
+      );
+
+      expect(bodyOf(stepPath('publish:dr1'))).toMatchObject({
+        status: 'SKIPPED',
+        errorCode: RECOVERY_SYSTEM_MANAGED_CODE,
+      });
       expect(lastOf(states).phase).toBe('completed');
     });
   });
@@ -1277,7 +2315,10 @@ describe('CourseImportOrchestrator', () => {
       ],
     };
 
-    /** happyRoute, except that the second practical has no publishable content yet. */
+    /**
+     * happyRoute, except that the second practical is not provisioned for publication yet: a refusal
+     * that waiting fixes, so the run keeps asking until the deadline.
+     */
     function e2eRoute(request: HttpRequest<unknown>): Reply {
       const path = pathOf(request);
       if (
@@ -1288,7 +2329,7 @@ describe('CourseImportOrchestrator', () => {
         return ok({ id: 'ch-p2' });
       }
       if (request.method === 'POST' && path.endsWith('/ch-p2/publication/freeze')) {
-        return refused(409, { status: 'REJECTED', diagnostics: ['HIDDEN_TESTS_MISSING'] });
+        return refused(409, { status: 'REJECTED', diagnostics: ['TEMPLATE_NOT_PROVISIONED'] });
       }
       if (request.method === 'GET' && path === '/engine-challenge/challenges/ch-p2') {
         return ok({ id: 'ch-p2', status: 'DRAFT', type: 'PRACTICAL' });
@@ -1335,7 +2376,9 @@ describe('CourseImportOrchestrator', () => {
         (bodyOf('POST /course/course-imports') as { payload: CourseImportPayload }).payload.cohort
           .biomes,
       ).toEqual(['DESERT', 'SNOW']);
-      expect(stepLines()).toEqual([
+      const lines = stepLines();
+      const chainsEnd = lines.indexOf(`PUT ${stepPath('roadmap-node:p2')}`) + 1;
+      expect(lines.slice(0, chainsEnd)).toEqual([
         'POST /course/course-imports',
         `GET /roadmap/courses/${COHORT_ID}`,
         `POST /engine-challenge/challenges [imp-${IMPORT_ID}-d1]`,
@@ -1349,7 +2392,6 @@ describe('CourseImportOrchestrator', () => {
         `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-d1-n]`,
         `PUT ${stepPath('roadmap-node:d1')}`,
         'PATCH /engine-challenge/challenges/ch-d1/estado',
-        'PATCH /roadmap/nodes/node-ch-d1/availability',
         `PUT ${stepPath('publish:d1')}`,
         `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p1]`,
         `PUT ${stepPath('challenge:p1')}`,
@@ -1357,55 +2399,76 @@ describe('CourseImportOrchestrator', () => {
         `PUT ${stepPath('practical:p1')}`,
         `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-p1-n]`,
         `PUT ${stepPath('roadmap-node:p1')}`,
-        'POST /engine-challenge/challenges/ch-p1/publication/freeze',
-        'PATCH /engine-challenge/challenges/ch-p1/estado',
-        'PATCH /roadmap/nodes/node-ch-p1/availability',
-        `PUT ${stepPath('publish:p1')}`,
         `POST /engine-challenge/challenges [imp-${IMPORT_ID}-p2]`,
         `PUT ${stepPath('challenge:p2')}`,
         'POST /practical-challenge/challenges',
         `PUT ${stepPath('practical:p2')}`,
         `POST /roadmap/sections/rs-u1/nodes [imp-${IMPORT_ID}-p2-n]`,
         `PUT ${stepPath('roadmap-node:p2')}`,
-        'POST /engine-challenge/challenges/ch-p2/publication/freeze',
-        'GET /engine-challenge/challenges/ch-p2',
-        `PUT ${stepPath('publish:p2')}`,
-        `POST ${PREFIX}/complete`,
       ]);
 
-      // Every node is created disabled; only the published challenges enable theirs.
+      // The practicals are published after every chain, together: both wait for their repository.
+      const publishPhase = lines.slice(chainsEnd);
+      expect(publishPhase.slice(0, 2)).toEqual([
+        'GET /practical-challenge/challenges/ch-p1/provisioning-status',
+        'GET /practical-challenge/challenges/ch-p2/provisioning-status',
+      ]);
+      expect(publishPhase.at(-2)).toBe(`PUT ${stepPath('publish:p2')}`);
+      expect(publishPhase.at(-1)).toBe(`POST ${PREFIX}/complete`);
+      expect(publishPhase.indexOf(`PUT ${stepPath('publish:p1')}`)).toBeLessThan(
+        publishPhase.indexOf(`PUT ${stepPath('publish:p2')}`),
+      );
+      // p2 kept asking the Motor until the deadline.
+      expect(
+        publishPhase.filter(line => line.endsWith('/ch-p2/publication/freeze')).length,
+      ).toBeGreaterThan(5);
+
+      // Every node is created on and waits for its challenge; nothing patches the availability.
       for (const ref of ['d1', 'p1', 'p2']) {
-        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: false });
+        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: true });
       }
-      expect(bodyOf('/nodes/node-ch-d1/availability')).toEqual({ available: true });
-      expect(log.some(entry => entry.line.includes('/nodes/node-ch-p2/availability'))).toBe(false);
+      expect(log.some(entry => entry.line.includes('/availability'))).toBe(false);
       expect(bodyOf(stepPath('publish:d1'))).toMatchObject({ status: 'COMPLETED' });
       expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
-      expect(bodyOf(stepPath('publish:p2'))).toEqual({ service: 'engine', status: 'SKIPPED' });
+      expect(bodyOf(stepPath('publish:p2'))).toEqual({
+        service: 'engine',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      });
 
       const last = lastOf(states);
-      expect(statusOf(last, 'publish:p2')).toEqual({
+      expect(statusOf(last, 'publish:p2')).toMatchObject({
         stepKey: 'publish:p2',
         ref: 'p2',
         kind: 'publish',
-        status: 'done',
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
       });
-      expect(last.phase).toBe('completed');
-      expect(last.missingSteps).toBeUndefined();
+      // Nothing is silently resolved: the import is incomplete until p2 is published.
+      expect(last.phase).toBe('incomplete');
 
-      // A resume repeats nothing that is done, the skipped publication included.
+      // A resume repeats only what is not done: the pending publication of p2, which waits again.
       const records = recordedSteps();
       log = [];
       const resumed = collect(orchestrator.resume(IMPORT_ID));
       serve(resumeRecorded(records));
-      expect(log.map(entry => entry.line)).toEqual([
+      const resumedLines = log
+        .map(entry => entry.line)
+        .filter(
+          line =>
+            !line.endsWith('/ch-p2/publication/freeze') &&
+            line !== 'GET /engine-challenge/challenges/ch-p2',
+        );
+      expect(resumedLines).toEqual([
         `GET ${PREFIX}`,
         `POST /roadmap/courses/${COHORT_ID}/sections/sync [imp-${IMPORT_ID}-roadmap-sync]`,
         `GET /roadmap/courses/${COHORT_ID}/sections/sync/${SYNC_JOB_ID}`,
         `GET /roadmap/courses/${COHORT_ID}`,
+        'GET /practical-challenge/challenges/ch-p2/provisioning-status',
+        `PUT ${stepPath('publish:p2')}`,
         `POST ${PREFIX}/complete`,
       ]);
-      expect(lastOf(resumed).phase).toBe('completed');
+      expect(lastOf(resumed).phase).toBe('incomplete');
     });
 
     describe('when GitHub is not linked', () => {
@@ -1455,17 +2518,19 @@ describe('CourseImportOrchestrator', () => {
         expect(statusOf(lastOf(second), 'challenge:p1')?.status).toBe('pending');
         const afterSecond = merged(afterFirst);
 
-        // GitHub is linked and the teacher resumes: practicals created, published and enabled.
+        // GitHub is linked and the teacher resumes: practicals created and published.
         log = [];
         const third = collect(orchestrator.resume(IMPORT_ID));
         serve(resumeRecorded(afterSecond));
         expect(log.some(entry => entry.line.includes('/ch-d1/'))).toBe(false);
         expect(bodyOf(stepPath('challenge:p1'))).toMatchObject({ status: 'COMPLETED' });
         expect(bodyOf(stepPath('practical:p1'))).toMatchObject({ status: 'COMPLETED' });
-        expect(bodyOf('/nodes/node-ch-p1/availability')).toEqual({ available: true });
         expect(bodyOf(stepPath('publish:p1'))).toMatchObject({ status: 'COMPLETED' });
-        expect(bodyOf(stepPath('publish:p2'))).toEqual({ service: 'engine', status: 'SKIPPED' });
-        expect(lastOf(third).phase).toBe('completed');
+        expect(bodyOf(stepPath('publish:p2'))).toMatchObject({
+          status: 'PENDING',
+          errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+        });
+        expect(lastOf(third).phase).toBe('incomplete');
       });
 
       it('asks for the account of the professor when that is what is missing', () => {
@@ -1481,7 +2546,7 @@ describe('CourseImportOrchestrator', () => {
       });
     });
 
-    it('with the switch off skips every publication, leaves the nodes disabled and keeps the choice on a retry', () => {
+    it('with the switch off skips every publication, leaves the nodes on, waiting for their challenge, and keeps the choice on a retry', () => {
       const states = collect(orchestrator.start(createRequestFor(E2E_DOC), { publish: false }));
       serve(e2eRoute);
 
@@ -1489,7 +2554,7 @@ describe('CourseImportOrchestrator', () => {
         log.some(line => /\/estado|\/availability|\/publication\/freeze/.test(line.line)),
       ).toBe(false);
       for (const ref of ['d1', 'p1', 'p2']) {
-        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: false });
+        expect(bodyOf(`imp-${IMPORT_ID}-${ref}-n`)).toMatchObject({ available: true });
         expect(bodyOf(stepPath(`publish:${ref}`))).toEqual({
           service: 'engine',
           status: 'SKIPPED',

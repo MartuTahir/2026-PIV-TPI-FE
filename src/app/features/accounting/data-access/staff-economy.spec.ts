@@ -5,6 +5,7 @@ import {
   economyWindow,
   joinStaffTransactions,
   matchingStudentIds,
+  MOVEMENT_FILTERS,
   periodDays,
   applyFilter,
   chipOf,
@@ -42,6 +43,25 @@ const coinsRow = (
 });
 
 describe('toStaffMovements', () => {
+  it('names the game room buy-in and payout instead of an unknown coins movement', () => {
+    const [entry, payout] = toStaffMovements([
+      coinsRow({ id: 'b1', movementType: 'CASINO_BUY_IN_DEBIT', amount: -100 }),
+      coinsRow({ id: 'p1', movementType: 'CASINO_PAYOUT_CREDIT', amount: 110 }),
+    ]);
+    expect(entry.titleKey).toBe('accounting.movements.kinds.coins.CASINO_BUY_IN_DEBIT');
+    expect(payout.titleKey).toBe('accounting.movements.kinds.coins.CASINO_PAYOUT_CREDIT');
+    expect([entry.chip.label, payout.chip.label]).toEqual(['casino', 'casino']);
+  });
+
+  it('names one game room session when its buy-in and payout join into a row', () => {
+    const rows = toStaffMovements([
+      coinsRow({ id: 'b1', movementType: 'CASINO_BUY_IN_DEBIT', amount: -100 }, 'order:s-1'),
+      coinsRow({ id: 'p1', movementType: 'CASINO_PAYOUT_CREDIT', amount: 110 }, 'order:s-1'),
+    ]);
+    const [session] = joinStaffTransactions(rows);
+    expect(session.titleKey).toBe('accounting.movements.kinds.coins.CASINO_SESSION');
+  });
+
   it('reads a challenge credit without its internal free text', () => {
     const [row] = toStaffMovements([coinsRow({})]);
     expect(row).toMatchObject({
@@ -54,6 +74,34 @@ describe('toStaffMovements', () => {
       reason: null,
     });
     expect(row.chip.label).toBe('challenge');
+  });
+
+  it('reads the bonus of a challenge as an approved challenge linked to its attempt', () => {
+    const [row] = toStaffMovements([
+      coinsRow({ id: 'b1', movementType: 'CHALLENGE_BONUS_CREDIT', amount: 30 }),
+    ]);
+    expect(row).toMatchObject({
+      titleKey: 'accounting.movements.kinds.coins.CHALLENGE_BONUS_CREDIT',
+      amount: 30,
+      attemptId: 'attempt-1',
+      outcome: 'approved',
+      orderRef: null,
+    });
+    expect(row.chip.label).toBe('challenge');
+  });
+
+  it('keeps an attempt that is all bonus as an approved challenge in its own row', () => {
+    const bonus = coinsRow(
+      { id: 'b1', movementType: 'CHALLENGE_BONUS_CREDIT', amount: 30 },
+      'attempt:attempt-1',
+    );
+    const [row] = joinStaffTransactions(toStaffMovements([bonus]));
+    expect(row).toMatchObject({ attemptId: 'attempt-1', outcome: 'approved' });
+    expect(row.chip.label).toBe('challenge');
+  });
+
+  it('brings the bonus of a challenge with the "Desafíos" filter', () => {
+    expect(MOVEMENT_FILTERS.challenge.movement_type).toContain('CHALLENGE_BONUS_CREDIT');
   });
 
   it('shows the reason and the requester only in a reversal, and links both ends', () => {

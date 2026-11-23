@@ -8,7 +8,6 @@ export const AVATAR_DANCES = [
   { id: 'six-seven', nameKey: 'courses.harbor.dances.sixSeven', asset: 'emote-six-seven' },
   { id: 'samba', nameKey: 'courses.harbor.dances.samba', asset: 'winner-samba' },
   { id: 'thriller', nameKey: 'courses.harbor.dances.thriller', asset: 'silver-thriller' },
-  { id: 'twerk', nameKey: 'courses.harbor.dances.twerk', asset: 'bronze-dance' },
   { id: 'breakdance', nameKey: 'courses.harbor.dances.breakdance', asset: 'winner-breakdance' },
   { id: 'thriller-3', nameKey: 'courses.harbor.dances.thriller3', asset: 'emote-thriller-3' },
   { id: 'thriller-4', nameKey: 'courses.harbor.dances.thriller4', asset: 'emote-thriller-4' },
@@ -50,14 +49,32 @@ export const AVATAR_DANCES = [
 ] as const;
 
 export type AvatarDanceId = (typeof AVATAR_DANCES)[number]['id'];
+/** Hidden in the selector. Saved avatars with these IDs use the default dance. */
+const RETIRED_DANCES: readonly AvatarDanceId[] = [
+  'six-seven',
+  'belgrano-pirata',
+  'samba',
+  'salsa',
+  'guitar',
+  'fishing',
+  'goalkeeper-kick',
+  'soccer-header',
+  'shooting',
+];
+export const SELECTABLE_AVATAR_DANCES = AVATAR_DANCES.filter(
+  dance => !RETIRED_DANCES.includes(dance.id),
+);
+export function isSelectableAvatarDanceId(value: unknown): value is AvatarDanceId {
+  return SELECTABLE_AVATAR_DANCES.some(dance => dance.id === value);
+}
 /** Invalidates cached clips after changing the offline retargeting/contact correction. */
 export const AVATAR_ANIMATION_REVISION = 'contact-3';
-export const DEFAULT_AVATAR_DANCE: AvatarDanceId = 'samba';
+export const DEFAULT_AVATAR_DANCE: AvatarDanceId = 'thriller';
 
 export function isAvatarDanceId(value: unknown): value is AvatarDanceId {
   return AVATAR_DANCES.some(dance => dance.id === value);
 }
 
 export function sanitizeAvatarDance(value: unknown): AvatarDanceId {
-  return isAvatarDanceId(value) ? value : DEFAULT_AVATAR_DANCE;
+  return isSelectableAvatarDanceId(value) ? value : DEFAULT_AVATAR_DANCE;
 }

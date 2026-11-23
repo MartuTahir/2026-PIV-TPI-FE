@@ -20,10 +20,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import {
@@ -33,11 +33,43 @@ import {
   videoEmbedUrlOf,
   type ContentPreview,
 } from '../../data-access/content-preview';
-import { CourseContent } from '../../data-access/course-content.models';
+import {
+  CourseContent,
+  extensionOf,
+  formatFileSize,
+} from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { ContentPreviewComponent } from '../../ui/content-preview/content-preview.component';
 import { MarkContentReadComponent } from '../mark-content-read/mark-content-read.component';
 import { contentDetails } from '../../ui/section-resource-list/section-resource-list.component';
+
+/** Dictionary key of the kind of a file, by its extension. */
+function fileKindKey(fileName: string | null): string {
+  switch (extensionOf(fileName ?? '')) {
+    case 'pdf':
+      return 'courses.preview.kindPdf';
+    case 'doc':
+    case 'docx':
+      return 'courses.preview.kindWord';
+    case 'xls':
+    case 'xlsx':
+      return 'courses.preview.kindExcel';
+    case 'ppt':
+    case 'pptx':
+      return 'courses.preview.kindPowerpoint';
+    case 'csv':
+      return 'courses.preview.kindCsv';
+    case 'txt':
+      return 'courses.preview.kindText';
+    case 'png':
+    case 'jpg':
+    case 'jpeg':
+    case 'webp':
+      return 'courses.preview.kindImage';
+    default:
+      return 'courses.preview.kindFile';
+  }
+}
 
 /** Action on the file in flight, so its button is disabled while the signed URL arrives. */
 type FileAction = 'open' | 'download';
@@ -51,10 +83,8 @@ type FileAction = 'open' | 'download';
   selector: 'app-content-preview-page',
   standalone: true,
   imports: [
-    BackLinkComponent,
     ContentPreviewComponent,
     ErrorStateComponent,
-    BackLinkComponent,
     GenericButton,
     GenericButtonStyle,
     GenericPageLoading,
@@ -64,8 +94,6 @@ type FileAction = 'open' | 'download';
   ],
   template: `
     <section class="preview-page">
-      <app-back-link [to]="backLink()" [label]="'courses.preview.back' | t" />
-
       @if (contentsResource.error()) {
         <app-error-state
           [title]="'courses.preview.loadErrorTitle' | t"
@@ -77,7 +105,7 @@ type FileAction = 'open' | 'download';
         <header class="page-header">
           <div class="page-heading">
             <h1>{{ file.title }}</h1>
-            <p class="page-details">{{ details() }}</p>
+            <p class="page-details" [attr.title]="file.fileName">{{ details() }}</p>
           </div>
           <div class="page-actions">
             <app-mark-content-read
@@ -177,6 +205,8 @@ export class ContentPreviewPageComponent {
   readonly sectionId = input<string>();
   /** Page the user came from, offered as the way back when it is a local path. */
   readonly returnUrl = input<string>();
+  /** Section title passed in query params when opened from a course section. */
+  readonly sectionTitle = input<string>();
 
   protected readonly cohortId = computed(() => this.facade.cohort()?.id);
 
@@ -215,6 +245,13 @@ export class ContentPreviewPageComponent {
     this.i18n.lang();
     const content = this.content();
     if (!content) return '';
+    if (content.type === 'FILE' && content.size !== null) {
+      // The kind and the size, as the design reads it: «PDF · 2,4 MB». The name is the title.
+      return this.i18n.t('courses.preview.fileDetails', {
+        kind: this.i18n.t(fileKindKey(content.fileName)),
+        size: formatFileSize(content.size).replace(',0 ', ' '),
+      });
+    }
     const details = contentDetails(this.i18n, content);
     return content.fileName ? `${content.fileName} · ${details}` : details;
   });
@@ -261,6 +298,12 @@ export class ContentPreviewPageComponent {
   private objectUrl: string | undefined;
 
   constructor() {
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const title = this.sectionTitle()?.trim().slice(0, 80);
+      if (!title) return null;
+      const returnPath = safeReturnUrl(this.returnUrl() ?? null)?.split(/[?#]/)[0];
+      return { label: title, path: returnPath ?? undefined };
+    });
     inject(DestroyRef).onDestroy(() => this.keepObjectUrl({ kind: 'none' }));
   }
 

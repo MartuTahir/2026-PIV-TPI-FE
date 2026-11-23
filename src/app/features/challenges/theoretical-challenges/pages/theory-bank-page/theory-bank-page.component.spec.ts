@@ -36,7 +36,6 @@ import { EDITABLE_THEORY_ITEM_TYPES } from '../../ui/theory-item-form/theory-ite
 import {
   ALL_TYPES,
   DEFAULT_SORT,
-  CAPACITY_DELAY_MS,
   HIGHLIGHT_MS,
   SEARCH_DELAY_MS,
   TheoryBankPageComponent,
@@ -160,6 +159,7 @@ describe('TheoryBankPageComponent', () => {
 
   /** Whether the session holds the capability of the generator, which its route asks for too. */
   const mayGenerate = signal(true);
+  const mayWriteBank = signal(true);
 
   const render = (query: Record<string, string> = {}): TheoryBankPageComponent => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
@@ -197,6 +197,7 @@ describe('TheoryBankPageComponent', () => {
     reload.mockClear();
     useCourse.mockClear();
     serviceStub.pageSizeMeasured.set(true);
+    mayWriteBank.set(true);
     serviceStub.cohortId.set(undefined);
     serviceStub.setPageSize.mockClear();
     selectedCategory.set(undefined);
@@ -220,8 +221,10 @@ describe('TheoryBankPageComponent', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: Capability): boolean =>
-              capability !== 'generateQuestions' || mayGenerate(),
+            can: (capability: Capability): boolean => {
+              if (capability === 'writeTheoreticalBank') return mayWriteBank();
+              return capability !== 'generateQuestions' || mayGenerate();
+            },
           },
         },
         // HU111: the bank is opened from the tab of a course.
@@ -407,13 +410,15 @@ describe('TheoryBankPageComponent', () => {
     expect(goToPage).toHaveBeenCalledWith(1);
   });
 
-  it('hides the pagination in cards when every question fits in one page', () => {
+  it('keeps the page size selector in cards too, so they show the questions picked', () => {
     value.set(bankPage([question(2), question(1)]));
     const page = render();
     page.setViewMode('cards');
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-pagination')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
+    ).not.toBeNull();
   });
 
   it('keeps pagination and the 10, 20 and 50 page sizes in list view for one page', () => {
@@ -602,6 +607,23 @@ describe('TheoryBankPageComponent', () => {
       ['/courses', 'course-1', 'question-bank', 'questions', 'new'],
       { queryParams: { from: 42 } },
     );
+  });
+
+  it('keeps the bank readable but hides and blocks item mutations without item.write', () => {
+    mayWriteBank.set(false);
+    value.set(bankPage([question(42)]));
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi
+      .spyOn(router, 'navigate')
+      .mockImplementation(() => Promise.resolve(true));
+    const page = render();
+
+    expect(page.rowActions().map(action => action.id)).toEqual(['view']);
+    expect(pageText()).not.toContain('Nueva pregunta');
+    expect(pageText()).not.toContain('Importar/Exportar');
+    expect(table().selectable()).toBe(false);
+    page.onRowAction({ id: 'edit', item: question(42) });
+    expect(navigateSpy).not.toHaveBeenCalled();
   });
 
   it('HU111 - the bank is always that of a course: before the course is read it creates nothing', () => {
@@ -1298,14 +1320,32 @@ describe('TheoryBankPageComponent', () => {
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-stat')).toBeNull();
     });
 
-    it('lists as many questions as fit the window, in as many columns as fit', () => {
+    it('lays the cards in the columns the width fits, with the questions picked per page', () => {
       serviceStub.pageSizeMeasured.set(false);
       const page = render();
+      page.setViewMode('cards');
+      page.onListPageSizeChange(8);
 
-      page.onCapacity({ columns: 3, rows: 2, pageSize: 6 });
+      page.onCapacity({ columns: 4, rows: 1, pageSize: 4 });
 
-      expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(6);
-      expect(page.cardColumns()).toBe(3);
+      expect(serviceStub.setPageSize).toHaveBeenLastCalledWith(8);
+      expect(page.cardColumns()).toBe(4);
+    });
+
+    it('shows the rows picked for the table and lets the page grow with them', () => {
+      const page = render();
+      page.setViewMode('list');
+      fixture.detectChanges();
+      page.onListPageSizeChange(50);
+      serviceStub.setPageSize.mockClear();
+
+      // The area of the table grows with its rows: its measure never changes the rows picked.
+      page.onCapacity({ columns: 1, rows: 4, pageSize: 4 });
+
+      expect(serviceStub.setPageSize.mock.calls).toEqual([[50]]);
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.hasAttribute('data-fit-viewport')).toBe(false);
+      expect(host.querySelector<HTMLElement>('.bank-page')?.style.height).toBe('');
     });
 
     it('accepts a typed list size like 35 and ignores invalid ones', () => {
@@ -1320,20 +1360,6 @@ describe('TheoryBankPageComponent', () => {
       for (const bad of [0, 101, 2.5]) page.onListPageSizeChange(bad);
       expect(page.listPageSize()).toBe(35);
       expect(serviceStub.setPageSize).not.toHaveBeenCalled();
-    });
-
-    it('asks for a new size once the window settles, not on every step of a resize', () => {
-      vi.useFakeTimers();
-      const page = render();
-      serviceStub.setPageSize.mockClear();
-
-      page.onCapacity({ columns: 1, rows: 5, pageSize: 5 });
-      page.onCapacity({ columns: 1, rows: 6, pageSize: 6 });
-      expect(serviceStub.setPageSize).not.toHaveBeenCalled();
-
-      vi.advanceTimersByTime(CAPACITY_DELAY_MS);
-      expect(serviceStub.setPageSize.mock.calls).toEqual([[6]]);
-      vi.useRealTimers();
     });
 
     it('never shows the questions of another course while the new one loads', () => {

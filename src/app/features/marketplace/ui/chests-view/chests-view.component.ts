@@ -17,6 +17,7 @@ import {
   OrderChestReward,
   compareRarity,
   isCoinsPrize,
+  isXpPrize,
 } from '../../data-access/chest.models';
 import { itemIconColorOf } from '../../data-access/item-icon';
 import {
@@ -122,6 +123,11 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                               : 'marketplace.chests.student.coinsCreditedSoon'
                             ) | t
                           }}
+                        </span>
+                      } @else if (prize.xp) {
+                        <!-- Roadmap credits the XP after the order is confirmed (DEC-033). -->
+                        <span class="won-note">
+                          {{ 'marketplace.chests.student.xpCreditedSoon' | t }}
                         </span>
                       }
                     </span>
@@ -247,7 +253,11 @@ import { ItemArtComponent } from '../item-art/item-art.component';
       <section class="picker-view" [attr.aria-label]="'marketplace.chests.student.title' | t">
         <div class="grid">
           @for (chest of chests(); track chest.chestId) {
-            <app-chest-card [chest]="chest" (selected)="chestSelected.emit($event)" />
+            <app-chest-card
+              [chest]="chest"
+              [balance]="balance()"
+              (selected)="chestSelected.emit($event)"
+            />
           }
         </div>
         <ng-content />
@@ -346,6 +356,7 @@ export class ChestsViewComponent {
       label: chestPrizeLabel(prize, prize.rewardName ?? '', this.i18n),
       rarityClass: chestRarityClass(prize.rarity),
       coins: isCoinsPrize(prize),
+      xp: isXpPrize(prize),
     };
   });
 }

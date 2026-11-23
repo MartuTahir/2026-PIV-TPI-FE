@@ -141,12 +141,27 @@ export interface ImportPracticalChallenge extends ImportChallengeBase {
   readonly technologies: readonly string[];
   /** Stack id: spring-boot, spring-boot-jpa-h2, aspnet-core or aspnet-core-efcore-sqlite. Optional. */
   readonly stack?: string;
-  /** Upper case after parsing: NONE, ANGULAR, TYPESCRIPT, JAVASCRIPT or STATIC. Null means none. */
+  /** Upper case after parsing: NONE, ANGULAR, TYPESCRIPT or JAVASCRIPT. Null means none. */
   readonly frontend?: string | null;
   /** Upper case after parsing: NONE or H2. Null means none. */
   readonly persistence?: string | null;
   /** Practical modality. Optional: absent means ALGORITHMS_WITH_AUTOMATIC_TESTS. */
   readonly practicalType?: PracticalModality;
+  /** Code and tests the challenge starts with. Optional: absent means the base template only. */
+  readonly template?: ImportPracticalTemplate;
+}
+
+/** One file of a practical template: its path in the repository and its full content. */
+export interface ImportTemplateFile {
+  readonly path: string;
+  readonly content: string;
+}
+
+/** Files a practical challenge starts with: the base code and its visible and hidden tests. */
+export interface ImportPracticalTemplate {
+  readonly starterFiles: readonly ImportTemplateFile[];
+  readonly visibleTests: readonly ImportTemplateFile[];
+  readonly hiddenTests: readonly ImportTemplateFile[];
 }
 
 export type ImportChallenge = ImportTheoreticalChallenge | ImportPracticalChallenge;
@@ -156,6 +171,10 @@ export interface ImportUnit {
   readonly name: string;
   readonly description?: string;
   readonly isVisible: boolean;
+  /** Materials of the whole unit, not of one of its subsections. */
+  readonly materials: readonly ImportMaterial[];
+  /** Pending files of the whole unit, not of one of its subsections. */
+  readonly pendingFiles: readonly ImportPendingFile[];
   readonly sections: readonly ImportSection[];
   readonly challenges: readonly ImportChallenge[];
 }
@@ -247,7 +266,16 @@ export type CourseImportIssueCode =
   | 'OUT_OF_RANGE'
   | 'MISSING_QUESTIONS'
   | 'MISSING_CORRECT_OPTION'
-  | 'INCOMPATIBLE_PRACTICAL_SETUP';
+  | 'INCOMPATIBLE_PRACTICAL_SETUP'
+  | 'RECOVERY_SYSTEM_MANAGED'
+  | 'PRACTICAL_TEMPLATE_UNSUPPORTED_SETUP'
+  | 'PRACTICAL_TEMPLATE_INVALID_PATH'
+  | 'PRACTICAL_TEMPLATE_DUPLICATE_PATH'
+  | 'PRACTICAL_TEMPLATE_FILE_TOO_LARGE'
+  | 'PRACTICAL_TEMPLATE_TOO_LARGE'
+  | 'PRACTICAL_TEMPLATE_TOO_MANY_FILES'
+  | 'PRACTICAL_TEMPLATE_HIDDEN_TESTS_REQUIRED'
+  | 'PRACTICAL_TEMPLATE_INVALID_CONTENT';
 
 /**
  * One problem found in the document. `path` is what the teacher wrote: the original keys and

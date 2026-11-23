@@ -65,6 +65,10 @@ export interface BackendInventoryItem {
   maxCharges?: number;
   /** Uses left before the instance is consumed. */
   remainingUses?: number;
+  /** Expiration timestamp for time-based items; null while the item was never equipped. */
+  expiresAt?: string | null;
+  /** Duration in minutes for time-based items; null for items with charges. */
+  durationMinutes?: number | null;
   /** Row the instance is equipped in; `null` when it is not equipped (tpi-accounting#395). */
   equippedRow?: BackendEquipmentRow | null;
   // Sent by Accounting since tpi-accounting#390; null on items bought before it or without a choice.
@@ -97,6 +101,8 @@ export interface BackendHistoryPage<T> {
 /** Kinds of coins movement (`CoinMovementType`). */
 export type BackendCoinMovementType =
   | 'CHALLENGE_CREDIT'
+  /** Bonus of an approved challenge, after its `CHALLENGE_CREDIT` (tpi-accounting#591). */
+  | 'CHALLENGE_BONUS_CREDIT'
   | 'DIRECT_PURCHASE_DEBIT'
   | 'AUCTION_WIN_DEBIT'
   /** A losing bid of an auction where the losing bids pay (tpi-accounting#453). */
@@ -112,7 +118,10 @@ export type BackendCoinMovementType =
   | 'COINS_REVERSAL'
   /** A professor of the cohort or an admin credited or debited coins by hand. */
   | 'MANUAL_GRANT_CREDIT'
-  | 'MANUAL_GRANT_DEBIT';
+  | 'MANUAL_GRANT_DEBIT'
+  // Legacy: casino feature removed; historical movements only.
+  | 'CASINO_BUY_IN_DEBIT'
+  | 'CASINO_PAYOUT_CREDIT';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */
 export interface BackendCoinsMovement {
@@ -189,6 +198,37 @@ export interface BackendItemMovement {
   challengeId: string | null;
   orderId: string;
   createdDatetime: string;
+}
+
+/**
+ * One row of `GET .../accounts/me/movements`: the entry its own history returns, in the field its
+ * `resource` names.
+ */
+export interface BackendOwnMovement {
+  resource: 'COINS' | 'LIVES' | 'ITEMS';
+  coins: BackendCoinsMovement | null;
+  lives: BackendLivesMovement | null;
+  item: BackendItemMovement | null;
+  /** Transaction of the movement; null on one that joins nothing. */
+  transactionRef: string | null;
+}
+
+/**
+ * Totals of one student (`StudentEconomySummaryResponse`): the sums are of the window asked for,
+ * the balances and lives of now. A reversal counts on the side of what it reverses, so a sum can
+ * be negative when the original is older than the window.
+ */
+export interface BackendStudentEconomySummary {
+  totalBalance: number;
+  reservedBalance: number;
+  availableBalance: number;
+  coinsEarned: number;
+  /** A positive amount, net of refunds. */
+  coinsSpent: number;
+  /** Lives lost, less the losses undone. */
+  livesLost: number;
+  currentLives: number;
+  active: boolean;
 }
 
 /** Item history row, ADMIN only (`ItemHistoryEntryResponse`). */

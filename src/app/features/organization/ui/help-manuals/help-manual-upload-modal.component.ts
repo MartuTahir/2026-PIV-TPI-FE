@@ -59,8 +59,8 @@ export const HELP_MANUAL_ZIP_IMPORTER = new InjectionToken<ZipImporter>(
 /**
  * "Upload new version" dialog of a help manual.
  *
- * It takes the preselected audience (the one of the row it was opened from), the current manual
- * of that audience for the informative text, and the upload state and error (if any), which the
+ * It takes the preselected audience (the one of the row it was opened from; locked when it updates
+ * an existing manual), the current manual of that audience for the informative text, and the upload state and error (if any), which the
  * screen manages. It validates the type, size and content of the file on the client before
  * emitting the upload; while it uploads and indexes, the upload button is disabled and the
  * dialog cannot be dismissed. A chosen PDF can be previewed before uploading, or replaced.
@@ -99,8 +99,13 @@ export class HelpManualUploadModalComponent {
 
   /** Open/closed state of the dialog (bound from the screen). */
   readonly open = model<boolean>(false);
-  /** Audience the dialog opens with; the operator can change it. */
+  /** Audience the dialog opens with; the operator can change it unless it is locked. */
   readonly audience = input.required<HelpManualAudience>();
+  /**
+   * Updating an existing manual: the audience is the one of that manual and cannot be changed,
+   * so the selector shows it disabled and the upload always goes to that audience.
+   */
+  readonly audienceLocked = input<boolean>(false);
   /** Current manual of that audience, for the informative text. */
   readonly manual = input<HelpManual | null>(null);
   /** While uploading and indexing: button disabled and no way out of the dialog. */
@@ -116,6 +121,10 @@ export class HelpManualUploadModalComponent {
   readonly previewRequested = output<UploadHelpManualRequest>();
 
   readonly selectedAudience = signal<HelpManualAudience>('STUDENT');
+  /** Audience the upload goes to: the received one when locked, the chosen one otherwise. */
+  private readonly targetAudience = computed<HelpManualAudience>(() =>
+    this.audienceLocked() ? this.audience() : this.selectedAudience(),
+  );
   readonly selectedFile = signal<File | null>(null);
   readonly fileError = signal<string | null>(null);
   readonly dragging = signal(false);
@@ -289,7 +298,7 @@ export class HelpManualUploadModalComponent {
   /** Opens the preview of the chosen file with the screen's viewer. */
   previewSelected(): void {
     const file = this.selectedFile();
-    if (file) this.previewRequested.emit({ file, audience: this.selectedAudience() });
+    if (file) this.previewRequested.emit({ file, audience: this.targetAudience() });
   }
 
   /** Name and size of the chosen file, or null when there is none. */
@@ -308,7 +317,7 @@ export class HelpManualUploadModalComponent {
   /** Informative text: the system assigns the version and the current one keeps answering. */
   readonly currentKeepsWorking = computed(() =>
     this.i18n.t('organization.helpManuals.upload.info.currentKeepsWorking', {
-      audience: this.audienceDisplayName(this.selectedAudience()),
+      audience: this.audienceDisplayName(this.targetAudience()),
     }),
   );
 
@@ -323,6 +332,6 @@ export class HelpManualUploadModalComponent {
       return;
     }
     this.fileError.set(null);
-    this.uploadRequested.emit({ file, audience: this.selectedAudience() });
+    this.uploadRequested.emit({ file, audience: this.targetAudience() });
   }
 }

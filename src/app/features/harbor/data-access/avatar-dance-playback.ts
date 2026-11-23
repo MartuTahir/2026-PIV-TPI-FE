@@ -1,4 +1,11 @@
-import { AnimationMixer, AnimationClip, type AnimationAction, LoopOnce, Object3D } from 'three';
+import {
+  AnimationMixer,
+  AnimationClip,
+  type AnimationAction,
+  LoopOnce,
+  LoopRepeat,
+  Object3D,
+} from 'three';
 
 import { AvatarDanceProp } from './avatar-dance-prop';
 import { dancePropForClip } from './avatar-dance-props';
@@ -9,6 +16,7 @@ export class AvatarDancePlayback {
   private action: AnimationAction | null = null;
   private elapsed = 0;
   private active = false;
+  private repeating = false;
   private patch: AvatarPiratePatch | null = null;
   /** The object in the hands for this dance (guitar, ball...), if it carries one. */
   private prop: AvatarDanceProp | null = null;
@@ -22,15 +30,20 @@ export class AvatarDancePlayback {
     return this.active;
   }
 
-  play(clip: AnimationClip): void {
+  play(clip: AnimationClip, repeat = false): void {
     const previous = this.active ? this.action : this.settled;
     const next = this.mixer.clipAction(clip);
-    next.reset().setLoop(LoopOnce, 1).setEffectiveWeight(1).play();
-    next.clampWhenFinished = true;
+    next
+      .reset()
+      .setLoop(repeat ? LoopRepeat : LoopOnce, repeat ? Infinity : 1)
+      .setEffectiveWeight(1)
+      .play();
+    next.clampWhenFinished = !repeat;
     if (previous && previous !== next) previous.crossFadeTo(next, 0.3, false);
     this.action = next;
     this.elapsed = 0;
     this.active = true;
+    this.repeating = repeat;
     this.patch?.dispose();
     this.prop?.dispose();
     const root = this.mixer.getRoot();
@@ -45,6 +58,7 @@ export class AvatarDancePlayback {
   stop(immediate = false): void {
     if (!this.active && !immediate) return;
     this.active = false;
+    this.repeating = false;
     this.patch?.dispose();
     this.patch = null;
     this.prop?.dispose();
@@ -62,6 +76,12 @@ export class AvatarDancePlayback {
       return;
     }
     if (this.active && this.action) {
+      if (this.repeating) {
+        this.mixer.update(dt);
+        this.elapsed = (this.elapsed + dt) % this.action.getClip().duration;
+        this.patch?.update(true, this.elapsed);
+        return;
+      }
       const remaining = Math.max(0, this.action.getClip().duration - this.elapsed);
       const advance = Math.min(dt, remaining);
       this.mixer.update(advance);

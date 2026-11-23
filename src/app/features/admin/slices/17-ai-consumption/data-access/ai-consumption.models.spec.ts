@@ -2,6 +2,7 @@ import {
   AI_DOMAINS,
   DomainConsumption,
   isAiDomain,
+  LISTED_DOMAINS,
   normalizeConsumptionFilters,
   withAllDomains,
 } from './ai-consumption.models';
@@ -19,23 +20,43 @@ describe('ai-consumption.models', () => {
       errorRatePct: '0.00',
     };
 
-    it('keeps the domains that came first and adds the other nine in zero', () => {
+    it('keeps the domains that came first and adds the other functionalities in zero', () => {
       const all = withAllDomains([tutor]);
 
-      expect(all.map(item => item.domain).sort()).toEqual([...AI_DOMAINS].sort());
+      expect(all.map(item => item.domain).sort()).toEqual([...LISTED_DOMAINS].sort());
       expect(all[0]).toBe(tutor);
       expect(all.slice(1).every(item => item.calls === 0 && item.costUsd === '0.0000')).toBe(true);
     });
 
     it('lists every domain in zero when nothing came', () => {
-      expect(withAllDomains([]).map(item => item.domain)).toEqual([...AI_DOMAINS]);
+      expect(withAllDomains([]).map(item => item.domain)).toEqual([...LISTED_DOMAINS]);
+    });
+
+    it('givenNoCallsWithoutAFunctionality_whenListed_thenThatRowIsNotShown', () => {
+      expect(withAllDomains([]).map(item => item.domain)).not.toContain('unattributed');
+    });
+
+    it('givenNoChatModerationNorPersonalizedChallenges_whenListed_thenTheyAreNotShown', () => {
+      const domains = withAllDomains([]).map(item => item.domain);
+
+      expect(domains).not.toContain('moderation');
+      expect(domains).not.toContain('personalized_challenge');
+    });
+
+    it('givenCallsWithoutAFunctionality_whenListed_thenThatRowIsShown', () => {
+      const unattributed: DomainConsumption = { ...tutor, domain: 'unattributed' };
+
+      expect(withAllDomains([unattributed])[0]).toBe(unattributed);
     });
   });
 
-  it('lists the twelve domains T07 records, unattributed included', () => {
-    expect(AI_DOMAINS.length).toBe(12);
+  it('lists the fourteen domains T07 records, unattributed included, and the calibration copilot', () => {
+    expect(AI_DOMAINS.length).toBe(14);
+    expect(AI_DOMAINS).toContain('calibration_copilot');
+    expect(AI_DOMAINS).toContain('assistant');
     expect(AI_DOMAINS).toContain('authoring');
     expect(AI_DOMAINS).toContain('practical_grader');
+    expect(AI_DOMAINS).toContain('assistant');
     expect(AI_DOMAINS).toContain('unattributed');
   });
 

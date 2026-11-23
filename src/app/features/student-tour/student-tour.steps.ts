@@ -1,5 +1,7 @@
 import type { Alignment, Side } from 'driver.js';
 
+import type { PracticeNodeId } from './student-tour.state';
+
 /** Page a step lives on: the tour navigates there before it looks for the element. */
 export type TourPage = 'home' | 'course' | 'market' | 'backpack';
 
@@ -15,10 +17,19 @@ export interface StudentTourStep {
   side?: Side;
   align?: Alignment;
   courses?: boolean;
-  /** Opens the account menu while the step is shown. */
-  opensMenu?: boolean;
   /** The student clicks the element itself to go on, instead of the next button. */
   clickToContinue?: boolean;
+  /**
+   * A node of the practice unit: the student enters it by its name, which takes them to a screen of
+   * its own (see `PRACTICE_NODES`). The tour stops there and the course picks it up again when
+   * they come back.
+   */
+  node?: PracticeNodeId;
+  /**
+   * Not part of the walk: a card the tour shows on its own (`announce`), once the student has done
+   * what a handoff asked. Its button brings them back to the course.
+   */
+  standalone?: boolean;
 }
 
 /**
@@ -54,25 +65,24 @@ export const STUDENT_TOUR_STEPS: readonly StudentTourStep[] = [
   {
     id: 'account',
     page: 'home',
-    element: '#account-menu',
+    element: 'app-topbar .me-chip',
     side: 'left',
     align: 'start',
-    opensMenu: true,
   },
   {
     id: 'courses',
     page: 'home',
-    // The home lists the courses itself: its first card is the way into the course.
-    element: 'app-student-home .track > li:first-child',
+    // Pending enrollment cards have no link: point to the first course that can be opened.
+    element: 'app-student-home .track > li:has(generic-course-card a[href])',
     side: 'bottom',
     align: 'start',
     courses: true,
     clickToContinue: true,
   },
   {
-    id: 'hud',
+    id: 'courseNav',
     page: 'course',
-    element: 'app-cohort-student-panel .student-hud-panel',
+    element: 'generic-course-header',
     side: 'bottom',
     align: 'start',
     courses: true,
@@ -90,20 +100,32 @@ export const STUDENT_TOUR_STEPS: readonly StudentTourStep[] = [
     courses: true,
   },
   {
-    id: 'adventure',
+    // The practice quiz leads back to this course on its own (`courseId`).
+    id: 'theory',
     page: 'course',
-    element: '.top-nav-bar generic-button[variant="gold"]',
-    side: 'bottom',
-    align: 'end',
-    courses: true,
-  },
-  {
-    id: 'courseNav',
-    page: 'course',
-    element: 'app-cohort-professor-nav nav.cohort-nav',
+    element: 'app-tour-practice-unit [data-tour-node="theory"]',
     side: 'bottom',
     align: 'start',
     courses: true,
+    node: 'theory',
+  },
+  {
+    // Said over the practice quiz when it is finished: the way back to the course, where the tour
+    // goes on with the practical challenge.
+    id: 'theoryDone',
+    page: 'course',
+    courses: true,
+    standalone: true,
+  },
+  {
+    // The "prepare my computer" page leads back to this course on its own (`courseId`).
+    id: 'practical',
+    page: 'course',
+    element: 'app-tour-practice-unit [data-tour-node="practical"]',
+    side: 'bottom',
+    align: 'start',
+    courses: true,
+    node: 'practical',
   },
   {
     id: 'goShop',
@@ -118,7 +140,7 @@ export const STUDENT_TOUR_STEPS: readonly StudentTourStep[] = [
   {
     id: 'shop',
     page: 'market',
-    element: 'app-catalog-page .offers, app-market-dashboard-page .shop-widget',
+    element: 'app-market-dashboard-page .section-title',
     side: 'top',
     align: 'start',
     courses: true,

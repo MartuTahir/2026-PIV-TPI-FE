@@ -31,11 +31,13 @@ import { MarketplaceOffer } from '../../data-access/marketplace.models';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { MarketplaceService, StorefrontQuery } from '../../data-access/marketplace.service';
 import { fakeStorefront } from '../../data-access/catalog-page.testing';
+import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
 import { SEARCH_DEBOUNCE_MS } from '../../data-access/catalog-paging';
 import { PURCHASE_ERROR_KEYS } from '../../data-access/orders.errors';
 import { normalizeCatalogSearch } from '../../data-access/catalog-search';
 import { CreateOrderRequest, CreateOrderResponse } from '../../data-access/orders.models';
 import { OrderTrackingService } from '../../data-access/order-tracking.service';
+import { RobotSkinOwnershipService } from '../../data-access/robot-skin-ownership.service';
 
 import { OrderStatus, OrderStatusEvent } from '../../data-access/order-status.models';
 import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
@@ -141,6 +143,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
   const mockIsLoading = signal(false);
   const mockError = signal<unknown>(undefined);
   const reloadSpy = vi.fn();
+  const reloadTotalSpy = vi.fn();
   const wallet = signal<CourseWallet | null | undefined>(undefined);
   const accountState = signal<BackendAccountState | undefined>(undefined);
 
@@ -149,6 +152,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     isLoading: mockIsLoading.asReadonly(),
     error: mockError.asReadonly(),
     reload: reloadSpy,
+    reloadTotal: reloadTotalSpy,
   });
 
   function element(): HTMLElement {
@@ -232,6 +236,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     reloadAccount.mockClear();
     walletFlightSpy = vi.fn();
     reloadSpy.mockReset();
+    reloadTotalSpy.mockReset();
 
     await TestBed.configureTestingModule({
       imports: [CatalogPageComponent],
@@ -261,6 +266,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
             }),
             provideSpanishI18n(),
             { provide: OrderTrackingService, useValue: trackingStub },
+            RobotSkinOwnershipService,
           ],
         },
       })
@@ -296,7 +302,6 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('.toolbar-card')).toBeNull();
       expect(element().querySelector('generic-view-toggle')).toBeNull();
       expect(element().querySelector('.filters')).toBeNull();
-      expect(element().querySelector('.pager-slot')).toBeNull();
       expect(element().querySelector('generic-pagination')).toBeNull();
       expect(element().querySelector('.showcase-heading a')).toBeNull();
       expect(element().querySelector('.offers')?.getAttribute('data-view')).toBe('cards');
@@ -338,18 +343,16 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
       const header = element().querySelector('app-course-market-header');
       expect(header?.querySelector('h1')?.textContent).toContain('Comisión 3K1');
-      expect(header?.querySelector('app-course-switcher')).not.toBeNull();
+      // A student picks the course from the pill of the topbar: the market keeps no switcher of its own.
+      expect(header?.querySelector('app-course-switcher')).toBeNull();
     });
 
-    it('shows the wallet chip with the coins of the course once the balance is known', () => {
+    it('does not repeat the available coins, which the topbar course pill shows (A20)', () => {
       mockValue.set([OFFER]);
       fixture.detectChanges();
-      expect(element().querySelector('a.wallet')).toBeNull();
-
       coins(1240);
 
-      expect(text('a.wallet')).toBe('1.240 monedas');
-      expect(element().querySelector('a.wallet')?.getAttribute('href')).toBe('/accounting');
+      expect(element().querySelector('a.wallet')).toBeNull();
     });
 
     it('hides the wallet chip when the account of the course failed', () => {
@@ -755,12 +758,11 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('generic-pagination')?.textContent).toContain('recompensas');
     });
 
-    it('needs no pager for twelve rewards or fewer, but keeps its room', () => {
+    it('keeps the pager for twelve rewards or fewer', () => {
       mockValue.set(manyOffers(12));
       fixture.detectChanges();
 
-      expect(element().querySelector('generic-pagination')).toBeNull();
-      expect(element().querySelector('.pager-slot')).not.toBeNull();
+      expect(element().querySelector('generic-pagination')).not.toBeNull();
     });
 
     it('goes back to the first page when the view changes', () => {
@@ -1411,6 +1413,55 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(component.livesRoomOf(OFFER)).toBeNull();
     });
   });
+
+  describe('background refresh', () => {
+    function pollingPage(): ComponentFixture<CatalogPageComponent> {
+      const page = TestBed.createComponent(CatalogPageComponent);
+      page.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      page.detectChanges();
+      return page;
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('reads the catalog and totals on every tick, and skips a tick while a read is running', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      reloadSpy.mockClear();
+      reloadTotalSpy.mockClear();
+
+      // One catalog page and one total per type filter (all, shield, XP, coins, life, AI credits).
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(7);
+
+      mockIsLoading.set(true);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadSpy).toHaveBeenCalledTimes(1);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(7);
+
+      mockIsLoading.set(false);
+      page.detectChanges();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      expect(reloadSpy).toHaveBeenCalledTimes(2);
+      expect(reloadTotalSpy).toHaveBeenCalledTimes(14);
+    });
+
+    it('keeps the offers on screen, without skeletons, while a background read runs', () => {
+      mockValue.set([OFFER]);
+      const page = pollingPage();
+      const shown = (): number =>
+        elementOf(page).querySelectorAll('app-shop-card, app-shop-offer-card').length;
+      expect(shown()).toBeGreaterThan(0);
+
+      mockIsLoading.set(true);
+      page.detectChanges();
+
+      expect(shown()).toBeGreaterThan(0);
+      expect(elementOf(page).querySelector('.offers-area generic-skeleton')).toBeNull();
+    });
+  });
 });
 
 describe('CatalogPageComponent · without a course (unreachable through routing)', () => {
@@ -1461,6 +1512,7 @@ describe('CatalogPageComponent · without a course (unreachable through routing)
             provideMarketHeaderTesting(),
             provideSpanishI18n(),
             { provide: OrderTrackingService, useValue: trackingStub },
+            RobotSkinOwnershipService,
           ],
         },
       })
@@ -1610,6 +1662,7 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
             provideMarketHeaderTesting(undefined, reloadAccount),
             provideSpanishI18n(),
             { provide: OrderTrackingService, useValue: trackingStub },
+            RobotSkinOwnershipService,
           ],
         },
       })
@@ -2586,5 +2639,21 @@ describe('CatalogPageComponent purchase flow (US-138 · T09)', () => {
 
     expect(fixture.componentInstance.cancelNotice()).toContain('Ya no se puede cancelar');
     expect(trackingStub.event()?.status).toBe('PROCESSING');
+  });
+
+  it('disables the purchase confirmation button synchronously on the first click before detectChanges (R21)', () => {
+    const pendingOrder = new Subject<CreateOrderResponse>();
+    orders.createOrder.mockReturnValueOnce(pendingOrder.asObservable());
+
+    clickCardPurchase('Escudo Rúnico');
+
+    const confirmBtn = confirmButton()!;
+    expect(confirmBtn.disabled).toBe(false);
+
+    confirmBtn.click();
+
+    // Without calling fixture.detectChanges(), the confirm button is already disabled on the DOM.
+    expect(orders.createOrder).toHaveBeenCalledTimes(1);
+    expect(confirmBtn.disabled).toBe(true);
   });
 });

@@ -42,12 +42,15 @@ export const AI_DOMAINS = [
   'authoring',
   'open_answer_grader',
   'practical_grader',
+  'calibration_copilot',
+  'assistant',
   'platform',
   'unattributed',
 ];
 
 const GRANULARITIES = ['day', 'week', 'month'];
 const ROLES = ['PROFESSOR', 'STUDENT'];
+const REPORT_SORT_FIELDS = ['course', 'allocated', 'consumed', 'remaining', 'calls', 'tokens'];
 const MAX_PAGE_SIZE = 100;
 const MAX_RANGE_MONTHS = 12;
 const MAX_REASON_LENGTH = 500;
@@ -123,6 +126,50 @@ export class LlmProblem extends Error {
 }
 
 const invalidParameter = parameter => new LlmProblem(422, 'invalid_parameter', { parameter });
+
+function reportCoordinates(query, columns) {
+  const page = query.page === undefined ? 0 : Number(query.page);
+  const size = query.size === undefined ? 20 : Number(query.size);
+  if (!Number.isInteger(page) || page < 0) throw invalidParameter('page');
+  if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE) throw invalidParameter('size');
+  const sort = query.sort ?? '';
+  if (typeof sort !== 'string') throw invalidParameter('sort');
+  const [key, direction, extra] = sort.trim() ? sort.split(',') : ['consumed', 'desc'];
+  const column = key.toLowerCase();
+  if (extra !== undefined || !columns.includes(column) || !['asc', 'desc'].includes(direction)) {
+    throw invalidParameter('sort');
+  }
+  return { page, size, column, descending: direction === 'desc' };
+}
+
+function pageOf(rows, { page, size }) {
+  return {
+    items: rows.slice(page * size, (page + 1) * size),
+    page: {
+      number: page,
+      size,
+      total_items: rows.length,
+      total_pages: Math.ceil(rows.length / size),
+    },
+  };
+}
+
+function reportId(text, parameter) {
+  if (text === undefined || (typeof text === 'string' && !text.trim())) return undefined;
+  if (typeof text !== 'string' || !UUID_PATTERN.test(text.trim()))
+    throw invalidParameter(parameter);
+  return text.trim().toLowerCase();
+}
+
+function compareReportValues(left, right, descending = false) {
+  if (left == null) return right == null ? 0 : 1;
+  if (right == null) return -1;
+  const order =
+    typeof left === 'string'
+      ? left.localeCompare(right, 'es')
+      : Number(left > right) - Number(left < right);
+  return descending ? -order : order;
+}
 
 // ---------- the API ----------
 
@@ -203,9 +250,12 @@ function addVolume(state) {
  * only, so they reset when the server restarts.
  *
  * @param {object} dataset raw facts.
- * @param {{ scenario?: string }} options scenario of the run.
+ * @param {{ scenario?: string, userName?: (id: string) => string | undefined }} options mock inputs.
  */
-export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
+export function createAiConsumptionApi(
+  dataset,
+  { scenario = 'ok', userName = () => undefined } = {},
+) {
   const state = structuredClone(dataset);
   if (scenario === 'many') addVolume(state);
   if (scenario === 'empty') {
@@ -390,6 +440,30 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       consumed_usd: fromUnits(sumUnits(rows, row => row.consumed_usd)),
       version: course?.version ?? 0,
     };
+  };
+
+  const courseNames = new Map(
+    state.courses.map(course => [course.course_cohort_id, course.display_name]),
+  );
+  const reportValues = {
+    user: row => userName(row.user_id),
+    course: row => courseNames.get(row.course_cohort_id),
+    allocated: row => toUnits(row.allocated_usd),
+    consumed: row => toUnits(row.consumed_usd),
+    remaining: row => toUnits(row.remaining_usd),
+    calls: row => row.calls,
+    tokens: row => row.tokens,
+  };
+
+  const orderReport = (rows, { column, descending }) => {
+    const value = reportValues[column];
+    return rows.sort(
+      (a, b) =>
+        compareReportValues(value(a), value(b), descending) ||
+        compareReportValues(reportValues.consumed(a), reportValues.consumed(b), true) ||
+        (a.user_id ?? a.course_cohort_id).localeCompare(b.user_id ?? b.course_cohort_id) ||
+        a.course_cohort_id.localeCompare(b.course_cohort_id),
+    );
   };
 
   /** Applies the idempotency rule of the contract: same key + same body = same answer. */
@@ -633,22 +707,29 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
       };
     },
 
-    /** GET /api/llm/admin/consumption/users [3.7.0, not merged yet] */
+    /** GET /api/llm/admin/consumption/users */
     users(query) {
       if (!ROLES.includes(query.role)) throw invalidParameter('role');
-      const page = query.page === undefined ? 0 : Number(query.page);
-      const size = query.size === undefined ? 20 : Number(query.size);
-      if (!Number.isInteger(page) || page < 0) throw invalidParameter('page');
-      if (!Number.isInteger(size) || size < 1 || size > MAX_PAGE_SIZE)
-        throw invalidParameter('size');
+      const coordinates = reportCoordinates(query, ['user', ...REPORT_SORT_FIELDS]);
+      const courseId = reportId(query.course_cohort_id, 'course_cohort_id');
+      const userId = reportId(query.user_id, 'user_id');
       const { includeNonAi } = readFilters({ include_non_ai: query.include_non_ai });
+      const professor = query.role === 'PROFESSOR';
       const rows = state.users
-        .filter(row => row.role === query.role)
-        .filter(row => !query.course_cohort_id || row.course_cohort_id === query.course_cohort_id)
-        .sort((a, b) => (toUnits(b.consumed_usd) > toUnits(a.consumed_usd) ? 1 : -1));
-      const items = rows
-        .slice(page * size, page * size + size)
-        .map(({ role: _role, ...row }) => row);
+        .filter(
+          row =>
+            row.role === query.role &&
+            (!courseId || row.course_cohort_id === courseId) &&
+            (!userId || row.user_id === userId),
+        )
+        .map(({ role: _role, ...row }) => ({
+          ...row,
+          allocated_usd: professor ? '0.0000' : row.allocated_usd,
+          remaining_usd: professor
+            ? '0.0000'
+            : fromUnits(toUnits(row.allocated_usd) - toUnits(row.consumed_usd)),
+        }));
+      const { items, page } = pageOf(orderReport(rows, coordinates), coordinates);
       const courseIds = [...new Set(items.map(row => row.course_cohort_id))];
       return {
         role: query.role,
@@ -659,13 +740,39 @@ export function createAiConsumptionApi(dataset, { scenario = 'ok' } = {}) {
           const { consumed_usd: _consumed, version: _version, ...pool } = coursePool(courseId);
           return pool;
         }),
-        page: {
-          number: page,
-          size,
-          total_items: rows.length,
-          total_pages: Math.ceil(rows.length / size),
-        },
+        page,
       };
+    },
+
+    /** GET /api/llm/admin/consumption/courses */
+    courses(query) {
+      const coordinates = reportCoordinates(query, REPORT_SORT_FIELDS);
+      const courseId = reportId(query.course_cohort_id, 'course_cohort_id');
+      readFilters({ include_non_ai: query.include_non_ai });
+      const courses = new Map();
+      for (const row of state.users) {
+        if (row.role !== 'STUDENT' || (courseId && row.course_cohort_id !== courseId)) continue;
+        const totals = courses.get(row.course_cohort_id) ?? {
+          allocated: 0n,
+          consumed: 0n,
+          calls: 0,
+          tokens: 0,
+        };
+        totals.allocated += toUnits(row.allocated_usd);
+        totals.consumed += toUnits(row.consumed_usd);
+        totals.calls += row.calls;
+        totals.tokens += row.tokens;
+        courses.set(row.course_cohort_id, totals);
+      }
+      const rows = [...courses].map(([id, totals]) => ({
+        course_cohort_id: id,
+        allocated_usd: fromUnits(totals.allocated),
+        consumed_usd: fromUnits(totals.consumed),
+        remaining_usd: fromUnits(totals.allocated - totals.consumed),
+        calls: totals.calls,
+        tokens: totals.tokens,
+      }));
+      return pageOf(orderReport(rows, coordinates), coordinates);
     },
 
     /** PUT /api/llm/admin/courses/{course_cohort_id}/ai-budget [3.7.0, not merged yet] */
@@ -706,16 +813,16 @@ export function loadDataset() {
  * real llm-service speaks snake_case and the app's case converter must do the work.
  *
  * @param {import('express').Express} app the mock server.
- * @param {{ requireSession: Function }} helpers session check of the mock server.
+ * @param {{ requireSession: Function, userName?: Function }} helpers session and directory lookups.
  */
-export function registerAiConsumptionMock(app, { requireSession }) {
+export function registerAiConsumptionMock(app, { requireSession, userName }) {
   const scenario = process.env.AI_MOCK_SCENARIO ?? 'ok';
   const delayMs = Number(process.env.AI_MOCK_DELAY_MS ?? 400);
   const dataset = loadDataset();
   // AI_MOCK_LIVE_DATES=1 slides the dataset so its last day is today: the screens that open on the
   // last days (Funcionalidades, Sistemas) show data without picking dates by hand.
   if (process.env.AI_MOCK_LIVE_DATES === '1') shiftDatasetToToday(dataset);
-  const api = createAiConsumptionApi(dataset, { scenario });
+  const api = createAiConsumptionApi(dataset, { scenario, userName });
 
   const send = (res, status, body, type = 'application/json') =>
     setTimeout(() => res.status(status).type(type).send(JSON.stringify(body)), delayMs);
@@ -825,6 +932,10 @@ export function registerAiConsumptionMock(app, { requireSession }) {
   app.get(
     `${base}/users`,
     handle(req => api.users(req.query)),
+  );
+  app.get(
+    `${base}/courses`,
+    handle(req => api.courses(req.query)),
   );
   app.put(
     '/api/llm/admin/courses/:courseCohortId/ai-budget',
