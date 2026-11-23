@@ -106,7 +106,10 @@ export function resolveStudentNodeStatus(input: StudentNodeStatusInput): Student
     if (isPending) {
       return {
         kind: 'toGrade',
-        labelKey: 'studentNodeStatus.toGrade',
+        labelKey:
+          input.nodeType === 'boss'
+            ? 'studentNodeStatus.resultPending'
+            : 'studentNodeStatus.toGrade',
         tone: 'gold',
         icon: 'clock',
       };

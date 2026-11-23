@@ -247,6 +247,22 @@ describe('resolveStudentNodeStatus', () => {
       });
     });
 
+    it('returns resultPending badge for pending exam (boss) nodes instead of toGrade', () => {
+      expect(
+        resolveStudentNodeStatus({
+          nodeType: 'boss',
+          countedAttempt: {
+            verdict: 'PENDING',
+          },
+        }),
+      ).toEqual({
+        kind: 'toGrade',
+        labelKey: 'studentNodeStatus.resultPending',
+        tone: 'gold',
+        icon: 'clock',
+      });
+    });
+
     it('returns toGrade badge when state is PENDING_CORRECTION', () => {
       expect(
         resolveStudentNodeStatus({

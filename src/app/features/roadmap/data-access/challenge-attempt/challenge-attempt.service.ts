@@ -147,6 +147,7 @@ interface GateDecision {
   challengeId: string | null;
   attemptType: AttemptKind;
   aiAllowed: boolean | null;
+  customParameters?: { allowedRetries?: number | null } | null;
 }
 
 /** Closes the backend's `GateReason` vocabulary, mapping anything unknown to `unknown`. */
@@ -1103,6 +1104,7 @@ export class ChallengeAttemptService {
           challengeId: response.data.challengeId ?? null,
           attemptType: response.data.attemptType,
           aiAllowed: response.data.aiAllowed === true,
+          allowedRetries: response.data.customParameters?.allowedRetries ?? null,
         })),
         catchError(() => of(null)),
       );

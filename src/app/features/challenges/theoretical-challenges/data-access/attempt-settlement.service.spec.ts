@@ -1896,6 +1896,51 @@ describe('summarizeMovements', () => {
       vi.useRealTimers();
     });
 
+    it('marks PENDING_CLOSURE with masked score/verdict as RESULTS_HIDDEN instead of timeout', async () => {
+      const pendingClosure = {
+        attempt_id: ATTEMPT,
+        source: 'PENDING_CLOSURE',
+        result_revision: null,
+        settlement_status: null,
+        reversed: null,
+        lives: { status: 'PENDING', net_life_delta: null, life_reason: null },
+        coins: { status: 'PENDING', net_amount: null },
+        items: { status: 'PENDING', summary: null, entries: null },
+        account_now: null,
+      };
+      const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
+        [MOTOR_PATH]: sequence(motor('COMPLETED', null, { score: null, verdict: null })),
+        [BREAKDOWN_PATH]: (): Observable<unknown> => of(pendingClosure),
+      };
+      const localGet = vi.fn((path: string, options?: RequestOptions) => {
+        const route = localRoutes[path];
+        return route ? route(options) : throwError(() => new Error(`unexpected ${path}`));
+      });
+
+      TestBed.resetTestingModule();
+      vi.useFakeTimers();
+      TestBed.configureTestingModule({
+        providers: [
+          { provide: HttpGenericService, useValue: { get: localGet } },
+          { provide: AccountingService, useValue: { userAccounting: { reload: vi.fn() } } },
+        ],
+      });
+      const localService = TestBed.inject(AttemptSettlementService);
+      const steps: AttemptSettlementStep[] = [];
+      localService.settle(COURSE, CHALLENGE, ATTEMPT).subscribe(step => steps.push(step));
+      await vi.advanceTimersByTimeAsync(10_000);
+
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        lifeOutcomeState: {
+          kind: 'pending',
+          status: 'PENDING',
+          pendingReason: 'RESULTS_HIDDEN',
+        },
+      });
+      vi.useRealTimers();
+    });
+
     it('marks adjusted true when settlement_status is RECTIFIED even with reversed false', async () => {
       const localRoutes: Record<string, (options?: RequestOptions) => Observable<unknown>> = {
         [MOTOR_PATH]: sequence(motor('COMPLETED', 10, { verdict: 'PASSED' })),

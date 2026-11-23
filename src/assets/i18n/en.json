@@ -30157,7 +30157,8 @@
     "passedWithGrade": "Passed · {{ score }}/{{ max }}",
     "toGrade": "To be graded",
     "pendingReading": "Pending reading",
-    "read": "Read"
+    "read": "Read",
+    "resultPending": "Result after close"
   },
   "nodeDetail": {
     "read": "Read",
@@ -45642,6 +45643,7 @@
       "missing": {
         "threshold": "Check the pass mark.",
         "items": "Choose at least one allowed item.",
+        "examTime": "Set the time per attempt in Attempts and time.",
         "other": "Check the rules."
       }
     }

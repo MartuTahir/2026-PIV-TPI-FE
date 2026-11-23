@@ -9,6 +9,7 @@ import {
   canRetryLifeOutcome,
   isLifeOutcomeConfirmed,
   lifeOutcomePendingBodyKey,
+  lifeOutcomePendingTitleKey,
   parseAttemptLifeOutcome,
 } from './attempt-life-outcome.models';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
@@ -78,8 +79,16 @@ describe('parseAttemptLifeOutcome', () => {
         pendingReason: reason,
       });
       expect(lifeOutcomePendingBodyKey(state)).toBe(
-        `practicalReview.states.lifePending.reasons.${reason}`,
+        reason === 'RESULTS_HIDDEN'
+          ? 'practicalReview.states.hidden.body'
+          : `practicalReview.states.lifePending.reasons.${reason}`,
       );
+      expect(lifeOutcomePendingTitleKey(state)).toBe(
+        reason === 'RESULTS_HIDDEN'
+          ? 'practicalReview.states.hidden.title'
+          : 'practicalReview.states.lifePending.title',
+      );
+      expect(canRetryLifeOutcome(state)).toBe(reason !== 'RESULTS_HIDDEN');
     }
   });
 

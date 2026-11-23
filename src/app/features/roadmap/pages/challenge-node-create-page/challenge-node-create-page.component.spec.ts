@@ -2768,14 +2768,43 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     page.setExamMode(true);
     expect(page.examTimeMissing()).toBe(true);
+    expect(page.rulesStepValid()).toBe(false);
     expect(page.courseStepValid()).toBe(false);
 
     page.setSource('existing');
     expect(page.examOn()).toBe(false);
+    expect(page.rulesStepValid()).toBe(true);
     expect(page.courseStepValid()).toBe(true);
     page.setExamMode(false);
     page.setExamMode(true);
     expect(page.examMode()).toBe(false);
+  });
+
+  it('blocks leaving Reglas when an exam has no time limit and shows the exam time hint and field error', () => {
+    page.form.title.set('Parcial 1');
+    page.form.type.set('THEORETICAL');
+    page.setExamMode(true);
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: null }));
+    page.next();
+    expect(page.step()).toBe('rules');
+    expect(page.rulesMissingHint()).toBe('');
+    expect(page.rulesTimeLimitError()).toBe('');
+
+    page.next();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('rules');
+    expect(page.rulesStepValid()).toBe(false);
+    expect(page.rulesMissingHint()).toBe('Definí el tiempo por intento en Intentos y tiempo.');
+    expect(page.rulesTimeLimitError()).toBe('Un examen necesita tiempo por intento.');
+
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 60 }));
+    fixture.detectChanges();
+
+    expect(page.examTimeMissing()).toBe(false);
+    expect(page.rulesStepValid()).toBe(true);
+    expect(page.rulesMissingHint()).toBe('');
+    expect(page.rulesTimeLimitError()).toBe('');
   });
 
   /** A course with one unit to wait for, and a theoretical challenge ready to be saved as an exam. */
@@ -6975,6 +7004,49 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.form.retries.set('2');
     page.setLivesMode('NONE');
     expect(page.form.retries()).toBe('0');
+  });
+
+  it('hydrates examMode when editing a boss node, counts its node timeLimitMinutes, and keeps type boss on save', async () => {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'exam-node',
+            name: 'Parcial 1',
+            type: 'boss',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            timeLimitMinutes: 90,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('nodeId', 'exam-node');
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.examMode()).toBe(true);
+    expect(page.examOn()).toBe(true);
+    expect(page.nodeTimeLimit()).toBe('90');
+    expect(page.examTimeMissing()).toBe(false);
+    expect(page.rulesStepValid()).toBe(true);
+
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'boss',
+      timeLimitMinutes: 90,
+    });
+
+    page.nodeTimeLimit.set('');
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: null }));
+    expect(page.examTimeMissing()).toBe(true);
+    expect(page.rulesStepValid()).toBe(false);
   });
 });
 

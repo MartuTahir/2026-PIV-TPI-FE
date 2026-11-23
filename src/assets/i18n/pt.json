@@ -30138,7 +30138,8 @@
     "passedWithGrade": "Aprovado · {{ score }}/{{ max }}",
     "toGrade": "Para corrigir",
     "pendingReading": "Pendente de leitura",
-    "read": "Lido"
+    "read": "Lido",
+    "resultPending": "Resultado ao encerrar"
   },
   "nodeDetail": {
     "read": "Lido",
@@ -45199,6 +45200,7 @@
       "missing": {
         "threshold": "Revise a nota para aprovar.",
         "items": "Escolha pelo menos um item permitido.",
+        "examTime": "Defina o tempo por tentativa em Tentativas e tempo.",
         "other": "Revise as regras."
       }
     },
