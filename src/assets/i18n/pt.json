@@ -45347,6 +45347,14 @@
         "draftNotice": "Ao continuar, o rascunho é criado e aberto no editor. Quando você salvar o conteúdo e concluir a criação, o desafio é publicado com a visibilidade escolhida para este curso.",
         "buildInEditor": "Montar no editor"
       },
+      "bugFixingTutor": {
+        "title": "O tutor agêntico resolve o bug se pedirem",
+        "body": "Em um desafio de correção de erros, o tutor agêntico corrige o bug assim que o aluno pede. Recomendamos o tutor socrático ou o assistido, que orientam sem resolver. Você pode mudar aqui, sem voltar a «Regras».",
+        "useSocratic": "Usar tutor socrático",
+        "useAssisted": "Usar assistido",
+        "keepAgent": "Manter agêntico",
+        "changed": "Pronto: o tutor de IA agora é «{{ tutor }}». Você pode mudá-lo em «Regras»."
+      },
       "practicalEdit": {
         "title": "Conteúdo do prático",
         "description": "A modalidade e as tecnologias deste desafio já estão definidas. Abra o editor para alterar o enunciado, os arquivos iniciais ou os testes.",

@@ -45275,6 +45275,14 @@
         "draftNotice": "Continuing creates a draft and opens it in its editor. Once you save its content and finish creation, the challenge is published with the visibility chosen for this course.",
         "buildInEditor": "Build in the editor"
       },
+      "bugFixingTutor": {
+        "title": "The agentic tutor fixes the bug when asked",
+        "body": "In a bug-fixing challenge, the agentic tutor fixes the bug as soon as the student asks it to. We recommend the Socratic or the assisted tutor, which guide without solving it. You can change it here, without going back to «Rules».",
+        "useSocratic": "Use Socratic tutor",
+        "useAssisted": "Use assisted",
+        "keepAgent": "Keep agentic",
+        "changed": "Done: the AI tutor is now «{{ tutor }}». You can change it in «Rules»."
+      },
       "practicalEdit": {
         "title": "Practical content",
         "description": "This challenge's modality and technologies are already set. Open the editor to update the statement, starter files, or tests.",
