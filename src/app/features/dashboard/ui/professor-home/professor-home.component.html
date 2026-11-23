@@ -117,6 +117,7 @@
         <generic-callout tone="danger">{{ 'homeSummary.unavailable' | t }}</generic-callout>
       } @else {
         <!-- One course chosen: each row opens its challenge; "Ir a corregir" is for every course. -->
+        <!-- The kit shows 2 rows: one-row footprints and a clipped body (ui-kit#629). -->
         <generic-pending-corrections-widget
           [size]="size"
           [title]="widgetTitle('to-grade')"
