@@ -54,18 +54,13 @@ interface GroupSectionConfig {
   readonly boostFields: readonly StreakNumericField[];
 }
 
-interface TranslatedPhrase {
-  readonly key: string;
-  readonly params: Readonly<Record<string, number>>;
-}
-
 type StreakPreviewState =
   | { readonly kind: 'disabled' }
   | { readonly kind: 'incomplete' }
   | {
       readonly kind: 'ready';
-      readonly main: TranslatedPhrase;
-      readonly boost: TranslatedPhrase | null;
+      readonly main: string;
+      readonly boost: string | null;
       readonly dayRule: string | null;
     };
 
@@ -134,6 +129,10 @@ function rewardVariant(xp: number, coins: number): 'Both' | 'Xp' | 'Coins' | 'No
   if (xp > 0) return 'Xp';
   if (coins > 0) return 'Coins';
   return 'None';
+}
+
+function isControlDisabled(element: HTMLElement): boolean {
+  return element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true';
 }
 
 /** Presentational editor; hands over the complete validated settings without performing HTTP calls. */
@@ -230,6 +229,7 @@ export class CohortStreakSettingsEditorComponent {
 
   /** Live student-facing preview computed from the current draft for the active tab. */
   protected readonly preview = computed<StreakPreviewState>(() => {
+    this.i18n.lang();
     const group = this.activeTab();
     const draft = this.draft();
     const groupDraft = draft.groups[group];
@@ -245,12 +245,21 @@ export class CohortStreakSettingsEditorComponent {
     const coins = parseWholeNumber(groupDraft.values.bonusCoins);
     if (count === null || xp === null || coins === null) return { kind: 'incomplete' };
 
-    const main: TranslatedPhrase = {
-      key: `courses.streaks.preview.${group}${rewardVariant(xp, coins)}`,
-      params: { count, xp, coins },
-    };
+    const target = this.i18n.t(
+      `courses.streaks.preview.${group}Target${count === 1 ? 'One' : 'Many'}`,
+      { count },
+    );
+    const coinsText = this.i18n.t(
+      coins === 1 ? 'courses.streaks.preview.coinsOne' : 'courses.streaks.preview.coinsMany',
+      { coins },
+    );
+    const main = this.i18n.t(`courses.streaks.preview.${group}${rewardVariant(xp, coins)}`, {
+      target,
+      xp,
+      coins: coinsText,
+    });
 
-    let boost: TranslatedPhrase | null = null;
+    let boost: string | null = null;
     if (group === 'dailyStreak' || group === 'challengeStreak') {
       const everyField: StreakNumericField =
         group === 'dailyStreak' ? 'boostEveryDays' : 'boostEveryChallenges';
@@ -259,10 +268,11 @@ export class CohortStreakSettingsEditorComponent {
       const max = parseWholeNumber(groupDraft.values.boostMaxPercent);
       if (every === null || step === null || max === null) return { kind: 'incomplete' };
       if (step > 0 && max > 0 && every > 0) {
-        boost = {
-          key: `courses.streaks.preview.${group}Boost`,
-          params: { step, every, max },
-        };
+        boost = this.i18n.t(`courses.streaks.preview.${group}Boost${every === 1 ? 'One' : ''}`, {
+          step,
+          every,
+          max,
+        });
       }
     }
 
@@ -324,8 +334,7 @@ export class CohortStreakSettingsEditorComponent {
         },
       },
     }));
-    const path = `${group}.${field}`;
-    this.touched.update(touched => new Set(touched).add(path));
+    this.touch(`${group}.${field}`);
   }
 
   fieldError(path: string): string {
@@ -375,12 +384,25 @@ export class CohortStreakSettingsEditorComponent {
     resolve?.(allow);
   }
 
-  /** Switches to the first tab holding an error, if any, and focuses its first invalid field. */
+  /**
+   * Switches to the first tab holding an error, if any, and focuses its first invalid field.
+   * When that field is disabled because the group is off, focuses the group's enable switch instead.
+   */
   focusInvalidField(): void {
     const invalidGroup = this.firstErrorGroup();
     if (invalidGroup) this.activeTab.set(invalidGroup);
     afterNextRender(
-      () => this.element.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      () => {
+        const root = this.element.nativeElement;
+        const invalid = root.querySelector<HTMLElement>('[aria-invalid="true"]');
+        if (invalid && !isControlDisabled(invalid)) {
+          invalid.focus();
+          return;
+        }
+        if (invalidGroup && !this.draft().groups[invalidGroup].enabled && !this.locked()) {
+          root.querySelector<HTMLElement>('.switch-cell [role="switch"]')?.focus();
+        }
+      },
       { injector: this.injector },
     );
   }

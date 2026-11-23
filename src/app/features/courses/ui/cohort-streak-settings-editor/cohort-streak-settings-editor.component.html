@@ -206,9 +206,9 @@
               } @else if (state.kind === 'incomplete') {
                 <p class="preview-muted">{{ 'courses.streaks.preview.incomplete' | t }}</p>
               } @else {
-                <p class="preview-sentence">{{ state.main.key | t: state.main.params }}</p>
+                <p class="preview-sentence">{{ state.main }}</p>
                 @if (state.boost) {
-                  <p class="preview-detail">{{ state.boost.key | t: state.boost.params }}</p>
+                  <p class="preview-detail">{{ state.boost }}</p>
                 }
                 @if (state.dayRule) {
                   <p class="preview-rule">
