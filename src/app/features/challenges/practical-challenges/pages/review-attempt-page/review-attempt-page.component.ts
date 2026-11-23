@@ -83,8 +83,12 @@ import { ReviewSubmissionSummaryComponent } from '../../ui/review-submission-sum
 /** Beyond this many conventions the section folds: the list would push the rest of the screen away. */
 const FOLDED_CONVENTIONS = 6;
 
-/** The range problems the composer hint already covers while no line is picked. */
+/**
+ * The problems the composer hint already covers while no line is picked: the file and the range
+ * both come from the line picked in the diff, so asking for them there would name the wrong thing.
+ */
 const RANGE_PROBLEMS: readonly string[] = [
+  'vpcr.validation.fileRequired',
   'vpcr.validation.startLineRequired',
   'vpcr.validation.endLineRequired',
   'vpcr.validation.sideRequired',
@@ -412,12 +416,14 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
               (click)="submit()"
               [busy]="submitting()"
               [disabled]="!canSubmit()"
-              [ariaDescribedBy]="sendHintId"
+              [ariaDescribedBy]="canSubmit() ? null : sendHintId"
             >
               {{ 'vpcr.submitReview' | t }}
             </generic-button>
-            <!-- Why the button is disabled, told once and next to it. -->
-            <p class="muted" [id]="sendHintId">{{ 'vpcr.sendBlocked' | t }}</p>
+            <!-- Why the button is disabled, told once and next to it; nothing to say once it opens. -->
+            @if (!canSubmit()) {
+              <p class="muted" [id]="sendHintId">{{ 'vpcr.sendBlocked' | t }}</p>
+            }
           </generic-section-card>
         </div>
       </app-page>

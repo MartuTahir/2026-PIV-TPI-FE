@@ -183,6 +183,15 @@ describe('ReviewAttemptPageComponent', () => {
     expect(component.commentProblems()).toContain('vpcr.validation.commentBodyRequired');
   });
 
+  it('does not ask for a file or a line while no line is picked in the diff', () => {
+    component.body.set('Body');
+
+    // The file and the range come from the line picked in the diff: naming them as missing
+    // would ask for something the composer does not offer.
+    expect(call<string[]>('composerProblems')).toEqual([]);
+    expect(component.commentProblems()).toContain('vpcr.validation.fileRequired');
+  });
+
   it('adds a FILE comment with the range picked in the diff and the severity', () => {
     call('toggleLine', {
       filePath: 'src/Main.java',
