@@ -526,11 +526,6 @@ export class LearningMapCanvasComponent {
   protected readonly metrics = MAP_METRICS;
   /** Space between an arrow tip and its card; the paths here use {@link ARROW_GAP} directly. */
   protected readonly arrowGap = ARROW_GAP;
-  /**
-   * {@link SUMMARY_THRESHOLD} for the template: an expanded region above it offers «Resumir», the
-   * same count that decides its default view.
-   */
-  protected readonly summaryThreshold = SUMMARY_THRESHOLD;
 
   /** Views the teacher chose; regions not listed use their default. Presentation only. */
   private readonly views = signal<ReadonlyMap<string, RegionView>>(new Map());
@@ -1738,7 +1733,7 @@ export class LearningMapCanvasComponent {
   }
 
   /**
-   * Applies a view chosen in the region header («+N más», «Resumir», the collapse toggle) and
+   * Applies a view chosen in the region header («+N más», the collapse toggle) and
    * announces it. Presentation only: nothing is saved.
    */
   protected setView(unit: LearningMapUnit, view: RegionView): void {

@@ -41995,7 +41995,6 @@
       "collapseAria": "Recolher «{{ unit }}»",
       "addFirstNode": "+ Adicionar primeiro nó",
       "showMore": "+{{ n }} mais",
-      "summarise": "Resumir",
       "onPath": "Faz parte do percurso do nó selecionado",
       "fit": "Ajustar",
       "zoomTools": "Zoom do mapa",

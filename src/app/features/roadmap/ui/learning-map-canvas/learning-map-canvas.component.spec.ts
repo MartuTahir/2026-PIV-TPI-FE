@@ -147,11 +147,14 @@ const clickButton = (button: HTMLElement): void => {
   fixture.detectChanges();
 };
 const summarise = (id: string): void => {
-  clickButton(region(id).querySelector<HTMLButtonElement>('.region-name')!);
-  const button = Array.from(host().querySelectorAll<HTMLButtonElement>('.map-popover button')).find(
-    item => text(item) === 'Resumir',
-  );
-  clickButton(button!);
+  const canvas = fixture.componentInstance as unknown as {
+    units: () => readonly LearningMapUnit[];
+    setView: (unit: LearningMapUnit, view: 'summary' | 'expanded' | 'collapsed') => void;
+  };
+  const unit = canvas.units().find(item => item.id === id);
+  if (!unit) throw new Error(`Missing unit ${id}`);
+  canvas.setView(unit, 'summary');
+  fixture.detectChanges();
 };
 
 // The layout is a protected signal; reading it gives the world coordinates the canvas painted.
@@ -623,11 +626,11 @@ describe('LearningMapCanvasComponent region views', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
-  it('opens a large region expanded and offers a summary in its popover', () => {
+  it('opens a large region expanded and does not offer a summarise button in its popover', () => {
     expect(region('lab').getAttribute('data-view')).toBe('expanded');
     expect(cards()).toHaveLength(10);
     clickButton(region('lab').querySelector<HTMLButtonElement>('.region-name')!);
-    expect(text(host().querySelector('.map-popover'))).toContain('Resumir');
+    expect(text(host().querySelector('.map-popover'))).not.toContain('Resumir');
   });
 
   // Rule: the summary keeps entry points (no prerequisite) and landmarks first, then fills the
@@ -652,10 +655,11 @@ describe('LearningMapCanvasComponent region views', () => {
     expect(cardIds()).toEqual(['L5', 'L7', 'L9', 'L10']);
   });
 
-  it('summarises and expands through the section popover', () => {
+  it('expands a summarised region through the section popover', () => {
     summarise('lab');
     expect(region('lab').getAttribute('data-view')).toBe('summary');
     expect(cards()).toHaveLength(4);
+    clickButton(region('lab').querySelector<HTMLButtonElement>('.region-name')!);
     const showMore = Array.from(
       host().querySelectorAll<HTMLButtonElement>('.map-popover button'),
     ).find(item => text(item) === '+6 más');

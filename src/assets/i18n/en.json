@@ -42991,7 +42991,6 @@
       "collapseAria": "Collapse “{{ unit }}”",
       "addFirstNode": "+ Add first node",
       "showMore": "+{{ n }} more",
-      "summarise": "Summarise",
       "onPath": "Part of the selected node’s path",
       "fit": "Fit",
       "zoomTools": "Map zoom",

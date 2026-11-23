@@ -42991,7 +42991,6 @@
       "collapseAria": "Colapsar «{{ unit }}»",
       "addFirstNode": "+ Agregar primer nodo",
       "showMore": "+{{ n }} más",
-      "summarise": "Resumir",
       "onPath": "Forma parte del recorrido del nodo seleccionado",
       "fit": "Ajustar",
       "zoomTools": "Zoom del mapa",
