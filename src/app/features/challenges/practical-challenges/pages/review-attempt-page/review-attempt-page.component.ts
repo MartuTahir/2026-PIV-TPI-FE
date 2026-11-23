@@ -140,250 +140,253 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
       <app-review-submission-summary [submission]="review" (back)="back()" />
     } @else if (content(); as current) {
       <app-page
+        focusTitle
         [title]="current.title || ('vpcr.untitled' | t)"
         [subtitle]="metaLine()"
         [backLink]="backTarget()"
         [backLabel]="'vpcr.backToCourse' | t"
       >
-        @if (pendingLocalDraft()) {
-          <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
-            <p>{{ 'vpcr.localDraft.restoreMessage' | t }}</p>
-            <div action>
-              <generic-button variant="primary" size="sm" (click)="restoreLocalDraft()">
-                {{ 'vpcr.localDraft.restore' | t }}
+        <div class="review">
+          @if (pendingLocalDraft()) {
+            <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
+              <p>{{ 'vpcr.localDraft.restoreMessage' | t }}</p>
+              <div action>
+                <generic-button variant="primary" size="sm" (click)="restoreLocalDraft()">
+                  {{ 'vpcr.localDraft.restore' | t }}
+                </generic-button>
+                <generic-button variant="ghost" size="sm" (click)="discardLocalDraft()">
+                  {{ 'vpcr.localDraft.discard' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          }
+          @if (localDraftMessage(); as message) {
+            <generic-callout tone="warning" [title]="'vpcr.localDraft.unavailableTitle' | t">
+              {{ message | t }}
+            </generic-callout>
+          }
+          @if (submissionError(); as message) {
+            <generic-callout tone="danger" [title]="'vpcr.errors.submissionReadTitle' | t">
+              <p>{{ message }}</p>
+              <generic-button action variant="ghost" size="sm" (click)="reloadSubmission()">
+                {{ 'common.actions.retry' | t }}
               </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="discardLocalDraft()">
-                {{ 'vpcr.localDraft.discard' | t }}
-              </generic-button>
-            </div>
-          </generic-callout>
-        }
-        @if (localDraftMessage(); as message) {
-          <generic-callout tone="warning" [title]="'vpcr.localDraft.unavailableTitle' | t">
-            {{ message | t }}
-          </generic-callout>
-        }
-        @if (submissionError(); as message) {
-          <generic-callout tone="danger" [title]="'vpcr.errors.submissionReadTitle' | t">
-            <p>{{ message }}</p>
-            <generic-button action variant="ghost" size="sm" (click)="reloadSubmission()">
-              {{ 'common.actions.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-        @if (localDraftState() === 'saving') {
-          <p aria-live="polite">{{ 'vpcr.localDraft.saving' | t }}</p>
-        } @else if (localDraftState() === 'saved') {
-          <p aria-live="polite">{{ 'vpcr.localDraft.saved' | t }}</p>
-        }
+            </generic-callout>
+          }
+          @if (localDraftState() === 'saving') {
+            <p aria-live="polite">{{ 'vpcr.localDraft.saving' | t }}</p>
+          } @else if (localDraftState() === 'saved') {
+            <p aria-live="polite">{{ 'vpcr.localDraft.saved' | t }}</p>
+          }
 
-        @if (current.statement) {
-          <section class="section statement">{{ current.statement }}</section>
-        }
+          @if (current.statement) {
+            <section class="section statement">{{ current.statement }}</section>
+          }
 
-        @if (current.pullRequest; as pr) {
-          <generic-section-card [title]="'vpcr.pullRequest' | t" [headingLevel]="2">
-            <dl class="details">
-              <dt>{{ 'vpcr.prTitle' | t }}</dt>
-              <dd>{{ pr.title }}</dd>
-              @if (pr.author) {
-                <dt>{{ 'vpcr.prAuthor' | t }}</dt>
-                <dd>{{ pr.author }}</dd>
-              }
-              <dt>{{ 'vpcr.prDescription' | t }}</dt>
-              <dd>{{ pr.description }}</dd>
-              <dt>{{ 'vpcr.headBranch' | t }}</dt>
-              <dd>{{ pr.headBranch }}</dd>
-              <dt>{{ 'vpcr.baseBranch' | t }}</dt>
-              <dd>{{ pr.baseBranch }}</dd>
-            </dl>
-          </generic-section-card>
-        }
+          @if (current.pullRequest; as pr) {
+            <generic-section-card [title]="'vpcr.pullRequest' | t" [headingLevel]="2">
+              <dl class="details">
+                <dt>{{ 'vpcr.prTitle' | t }}</dt>
+                <dd>{{ pr.title }}</dd>
+                @if (pr.author) {
+                  <dt>{{ 'vpcr.prAuthor' | t }}</dt>
+                  <dd>{{ pr.author }}</dd>
+                }
+                <dt>{{ 'vpcr.prDescription' | t }}</dt>
+                <dd>{{ pr.description }}</dd>
+                <dt>{{ 'vpcr.headBranch' | t }}</dt>
+                <dd>{{ pr.headBranch }}</dd>
+                <dt>{{ 'vpcr.baseBranch' | t }}</dt>
+                <dd>{{ pr.baseBranch }}</dd>
+              </dl>
+            </generic-section-card>
+          }
 
-        @if (current.conventions.length) {
-          <generic-disclosure
-            appearance="section"
-            [title]="'vpcr.conventions' | t"
-            [count]="foldedConventions() ? current.conventions.length : undefined"
-            [collapsible]="foldedConventions()"
-          >
-            <ul class="conventions">
-              @for (convention of current.conventions; track convention) {
-                <li>{{ convention }}</li>
-              }
-            </ul>
-          </generic-disclosure>
-        }
+          @if (current.conventions.length) {
+            <generic-disclosure
+              appearance="section"
+              [title]="'vpcr.conventions' | t"
+              [count]="foldedConventions() ? current.conventions.length : undefined"
+              [collapsible]="foldedConventions()"
+            >
+              <ul class="conventions">
+                @for (convention of current.conventions; track convention) {
+                  <li>{{ convention }}</li>
+                }
+              </ul>
+            </generic-disclosure>
+          }
 
-        <section class="section">
-          <h2>{{ 'vpcr.codeChanges' | t }}</h2>
-          <app-vpcr-diff-viewer
-            [files]="current.diff.files"
-            [allowedSides]="commentSides"
-            [selection]="selection()"
-            [toggleMode]="true"
-            (lineToggled)="toggleLine($event)"
-            (rangePicked)="setRange($event)"
-          />
-        </section>
-
-        <generic-section-card [title]="'vpcr.addComment' | t" [headingLevel]="2">
-          <div class="grid three">
-            <generic-select
-              [label]="'vpcr.targetType' | t"
-              [options]="targetOptions()"
-              [value]="targetType()"
-              (valueChange)="setTargetType($event)"
+          <section class="section">
+            <h2>{{ 'vpcr.codeChanges' | t }}</h2>
+            <app-vpcr-diff-viewer
+              [files]="current.diff.files"
+              [allowedSides]="commentSides"
+              [selection]="selection()"
+              [toggleMode]="true"
+              (lineToggled)="toggleLine($event)"
+              (rangePicked)="setRange($event)"
             />
-            <generic-select
-              [label]="'vpcr.severity' | t"
-              [options]="severityOptions()"
-              [value]="severity()"
-              (valueChange)="setSeverity($event)"
-            />
-            @if (targetType() === 'FILE') {
+          </section>
+
+          <generic-section-card [title]="'vpcr.addComment' | t" [headingLevel]="2">
+            <div class="grid three">
               <generic-select
-                [label]="'vpcr.file' | t"
-                [options]="fileOptions()"
-                [value]="filePath()"
-                (valueChange)="setFilePath($event)"
+                [label]="'vpcr.targetType' | t"
+                [options]="targetOptions()"
+                [value]="targetType()"
+                (valueChange)="setTargetType($event)"
               />
-            }
-          </div>
-          @if (targetType() === 'FILE') {
-            <!-- The range is picked in the diff: one source, so the comment cannot point elsewhere. -->
-            @if (selection()) {
-              <p class="muted">{{ 'vpcr.selectedRange' | t }}: {{ selectionLabel() }}</p>
-            } @else {
-              <p class="muted">{{ 'vpcr.pickLineHint' | t }}</p>
-            }
-          } @else {
-            <div class="grid two">
               <generic-select
-                [label]="'vpcr.prPart' | t"
-                [options]="prPartOptions()"
-                [value]="prPart()"
-                (valueChange)="setPrPart($event)"
+                [label]="'vpcr.severity' | t"
+                [options]="severityOptions()"
+                [value]="severity()"
+                (valueChange)="setSeverity($event)"
               />
-              @if (prPart() === 'BRANCH') {
+              @if (targetType() === 'FILE') {
                 <generic-select
-                  [label]="'vpcr.branchRole' | t"
-                  [options]="branchRoleOptions()"
-                  [value]="branchRole() ?? ''"
-                  (valueChange)="setBranchRole($event)"
+                  [label]="'vpcr.file' | t"
+                  [options]="fileOptions()"
+                  [value]="filePath()"
+                  (valueChange)="setFilePath($event)"
                 />
               }
             </div>
-          }
-          <generic-textarea
-            [label]="'vpcr.commentBody' | t"
-            [placeholder]="'vpcr.commentPlaceholder' | t"
-            [value]="body()"
-            (valueChange)="setBody($event)"
-            [maxLength]="limits().maxBodyChars"
-            [showCount]="true"
-            [rows]="3"
-          />
-          <generic-textarea
-            [label]="'vpcr.suggestedFix' | t"
-            [placeholder]="'vpcr.suggestedFixPlaceholder' | t"
-            [value]="suggestedFix()"
-            (valueChange)="setSuggestedFix($event)"
-            [maxLength]="limits().maxSuggestedFixChars"
-            [showCount]="true"
-            [rows]="2"
-          />
-          <generic-button
-            variant="secondary"
-            size="sm"
-            (click)="addComment()"
-            [disabled]="comments().length >= limits().maxComments"
-          >
-            {{ 'vpcr.addComment' | t }}
-          </generic-button>
-          @if (composerProblems().length) {
-            <generic-callout tone="danger" [title]="'vpcr.errors.invalidComment' | t">
-              <ul>
-                @for (problem of composerProblems(); track problem) {
-                  <li>{{ problem | t }}</li>
+            @if (targetType() === 'FILE') {
+              <!-- The range is picked in the diff: one source, so the comment cannot point elsewhere. -->
+              @if (selection()) {
+                <p class="muted">{{ 'vpcr.selectedRange' | t }}: {{ selectionLabel() }}</p>
+              } @else {
+                <p class="muted">{{ 'vpcr.pickLineHint' | t }}</p>
+              }
+            } @else {
+              <div class="grid two">
+                <generic-select
+                  [label]="'vpcr.prPart' | t"
+                  [options]="prPartOptions()"
+                  [value]="prPart()"
+                  (valueChange)="setPrPart($event)"
+                />
+                @if (prPart() === 'BRANCH') {
+                  <generic-select
+                    [label]="'vpcr.branchRole' | t"
+                    [options]="branchRoleOptions()"
+                    [value]="branchRole() ?? ''"
+                    (valueChange)="setBranchRole($event)"
+                  />
                 }
-              </ul>
-            </generic-callout>
-          }
-        </generic-section-card>
-
-        <generic-section-card [title]="'vpcr.yourComments' | t" [headingLevel]="2">
-          @for (comment of comments(); track $index; let index = $index) {
-            <app-vpcr-comment-card
-              [severity]="comment.severity"
-              [location]="commentLocation(comment)"
-              [body]="comment.body"
-              [suggestedFix]="comment.suggestedFix || null"
+              </div>
+            }
+            <generic-textarea
+              [label]="'vpcr.commentBody' | t"
+              [placeholder]="'vpcr.commentPlaceholder' | t"
+              [value]="body()"
+              (valueChange)="setBody($event)"
+              [maxLength]="limits().maxBodyChars"
+              [showCount]="true"
+              [rows]="3"
+            />
+            <generic-textarea
+              [label]="'vpcr.suggestedFix' | t"
+              [placeholder]="'vpcr.suggestedFixPlaceholder' | t"
+              [value]="suggestedFix()"
+              (valueChange)="setSuggestedFix($event)"
+              [maxLength]="limits().maxSuggestedFixChars"
+              [showCount]="true"
+              [rows]="2"
+            />
+            <generic-button
+              variant="secondary"
+              size="sm"
+              (click)="addComment()"
+              [disabled]="comments().length >= limits().maxComments"
             >
-              <generic-button actions variant="ghost" size="sm" (click)="removeComment(index)">
-                {{ 'common.actions.delete' | t }}
-              </generic-button>
-            </app-vpcr-comment-card>
-          } @empty {
-            <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
-          }
-        </generic-section-card>
+              {{ 'vpcr.addComment' | t }}
+            </generic-button>
+            @if (composerProblems().length) {
+              <generic-callout tone="danger" [title]="'vpcr.errors.invalidComment' | t">
+                <ul>
+                  @for (problem of composerProblems(); track problem) {
+                    <li>{{ problem | t }}</li>
+                  }
+                </ul>
+              </generic-callout>
+            }
+          </generic-section-card>
 
-        <generic-section-card [title]="'vpcr.yourReview' | t" [headingLevel]="2">
-          <generic-badge headerEnd size="sm" tone="neutral">
-            {{ 'vpcr.commentCount' | t: { count: comments().length } }}
-          </generic-badge>
-          <p class="muted">
-            {{
-              (comments().length ? 'vpcr.reviewHelpWithComments' : 'vpcr.reviewHelpEmpty')
-                | t: { count: comments().length }
-            }}
-          </p>
-          <generic-textarea
-            [label]="'vpcr.summaryLabel' | t"
-            [placeholder]="'vpcr.summaryPlaceholder' | t"
-            [value]="summary()"
-            (valueChange)="setSummary($event)"
-            [maxLength]="limits().maxSummaryChars"
-            [showCount]="true"
-            [rows]="4"
-          />
-          <generic-radio-group
-            name="vpcr-decision"
-            orientation="horizontal"
-            [label]="'vpcr.decision' | t"
-            [options]="decisionOptions()"
-            [value]="decision() ?? undefined"
-            (valueChange)="setDecision($event)"
-          />
-          @if (submitMessage(); as message) {
-            <generic-callout [tone]="submitTone()" [title]="'vpcr.submissionError' | t">
-              {{ message }}
-            </generic-callout>
-          }
-          @if (submitProblems().length) {
-            <generic-callout tone="danger" [title]="'vpcr.validation.submission' | t">
-              <ul>
-                @for (problem of submitProblems(); track problem) {
-                  <li>{{ problem | t }}</li>
-                }
-              </ul>
-            </generic-callout>
-          }
-          <generic-button
-            variant="primary"
-            size="md"
-            block
-            (click)="submit()"
-            [busy]="submitting()"
-            [disabled]="!canSubmit()"
-            [ariaDescribedBy]="sendHintId"
-          >
-            {{ 'vpcr.submitReview' | t }}
-          </generic-button>
-          <!-- Why the button is disabled, told once and next to it. -->
-          <p class="muted" [id]="sendHintId">{{ 'vpcr.sendBlocked' | t }}</p>
-        </generic-section-card>
+          <generic-section-card [title]="'vpcr.yourComments' | t" [headingLevel]="2">
+            @for (comment of comments(); track $index; let index = $index) {
+              <app-vpcr-comment-card
+                [severity]="comment.severity"
+                [location]="commentLocation(comment)"
+                [body]="comment.body"
+                [suggestedFix]="comment.suggestedFix || null"
+              >
+                <generic-button actions variant="ghost" size="sm" (click)="removeComment(index)">
+                  {{ 'common.actions.delete' | t }}
+                </generic-button>
+              </app-vpcr-comment-card>
+            } @empty {
+              <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
+            }
+          </generic-section-card>
+
+          <generic-section-card [title]="'vpcr.yourReview' | t" [headingLevel]="2">
+            <generic-badge headerEnd size="sm" tone="neutral">
+              {{ 'vpcr.commentCount' | t: { count: comments().length } }}
+            </generic-badge>
+            <p class="muted">
+              {{
+                (comments().length ? 'vpcr.reviewHelpWithComments' : 'vpcr.reviewHelpEmpty')
+                  | t: { count: comments().length }
+              }}
+            </p>
+            <generic-textarea
+              [label]="'vpcr.summaryLabel' | t"
+              [placeholder]="'vpcr.summaryPlaceholder' | t"
+              [value]="summary()"
+              (valueChange)="setSummary($event)"
+              [maxLength]="limits().maxSummaryChars"
+              [showCount]="true"
+              [rows]="4"
+            />
+            <generic-radio-group
+              name="vpcr-decision"
+              orientation="horizontal"
+              [label]="'vpcr.decision' | t"
+              [options]="decisionOptions()"
+              [value]="decision() ?? undefined"
+              (valueChange)="setDecision($event)"
+            />
+            @if (submitMessage(); as message) {
+              <generic-callout [tone]="submitTone()" [title]="'vpcr.submissionError' | t">
+                {{ message }}
+              </generic-callout>
+            }
+            @if (submitProblems().length) {
+              <generic-callout tone="danger" [title]="'vpcr.validation.submission' | t">
+                <ul>
+                  @for (problem of submitProblems(); track problem) {
+                    <li>{{ problem | t }}</li>
+                  }
+                </ul>
+              </generic-callout>
+            }
+            <generic-button
+              variant="primary"
+              size="md"
+              block
+              (click)="submit()"
+              [busy]="submitting()"
+              [disabled]="!canSubmit()"
+              [ariaDescribedBy]="sendHintId"
+            >
+              {{ 'vpcr.submitReview' | t }}
+            </generic-button>
+            <!-- Why the button is disabled, told once and next to it. -->
+            <p class="muted" [id]="sendHintId">{{ 'vpcr.sendBlocked' | t }}</p>
+          </generic-section-card>
+        </div>
       </app-page>
     }
   `,

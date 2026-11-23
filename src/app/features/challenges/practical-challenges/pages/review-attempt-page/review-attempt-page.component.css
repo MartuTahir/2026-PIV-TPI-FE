@@ -2,6 +2,15 @@
    <app-page>; the rhythm and the grids both VPCR screens share live in ../../ui/vpcr-layout.css,
    and every section with a title is a generic-section-card, so no card is drawn here. */
 
+/* The content keeps a readable measure on a wide screen, the same one challenge-preview uses:
+   <app-page> gives the box, this gives the line length. */
+.review {
+  display: grid;
+  gap: var(--page-gap);
+  max-width: 72rem;
+  margin-inline: auto;
+}
+
 .statement {
   white-space: pre-wrap;
 }
