@@ -1,41 +1,13 @@
 <div class="connect">
-  <div class="brief">
-    <h2 class="tpi-sr-only">{{ 'profile.agentAccess.install.intro.title' | t }}</h2>
-    <ul class="facts" role="list">
-      <li>
-        <generic-icon class="fact-icon" name="check" [size]="16" />
-        <span>{{ 'profile.agentAccess.install.intro.short.reads' | t }}</span>
-      </li>
-      <li>
-        <generic-icon class="fact-icon" name="edit" [size]="16" />
-        <span>{{ 'profile.agentAccess.install.intro.short.drafts' | t }}</span>
-      </li>
-      <li>
-        <generic-icon class="fact-icon" name="lock" [size]="16" />
-        <span>{{ 'profile.agentAccess.install.intro.short.never' | t }}</span>
-      </li>
-    </ul>
-    <generic-callout class="security" tone="warning" density="compact" [live]="false">
-      <strong>{{ 'profile.agentAccess.install.security.title' | t }}</strong>
-      .
-      {{ 'profile.agentAccess.install.security.short' | t }}
-    </generic-callout>
-  </div>
+  <h2 class="tpi-sr-only">{{ 'profile.agentAccess.install.intro.title' | t }}</h2>
 
-  @if (narrow()) {
-    <section class="pick-bar" [attr.aria-label]="'profile.agentAccess.install.pick.title' | t">
-      <div class="picker pick-os">
-        <h3 class="picker-label">{{ 'profile.agentAccess.install.pick.os' | t }}</h3>
-        <generic-segmented
-          fullWidth
-          [label]="'profile.agentAccess.install.pick.os' | t"
-          [options]="osOptions()"
-          [value]="os()"
-          (valueChange)="pickOs($event)"
-        />
-      </div>
-      <div class="picker pick-client">
-        <h3 class="picker-label">{{ 'profile.agentAccess.install.pick.client' | t }}</h3>
+  <section class="pick-bar" [attr.aria-label]="'profile.agentAccess.install.pick.title' | t">
+    <!-- Visible labels are aria-hidden: each control already names itself with the same text. -->
+    <div class="picker pick-client">
+      <p class="picker-label" aria-hidden="true">
+        {{ 'profile.agentAccess.install.pick.client' | t }}
+      </p>
+      @if (narrow()) {
         <generic-segmented
           [fullWidth]="!phone()"
           [label]="'profile.agentAccess.install.pick.client' | t"
@@ -43,41 +15,32 @@
           [value]="client()"
           (valueChange)="pickClient($event)"
         />
-      </div>
-    </section>
-    <ng-container [ngTemplateOutlet]="steps" />
-  } @else {
-    <div class="tutorial">
-      <aside class="side" [attr.aria-label]="'profile.agentAccess.install.pick.title' | t">
-        <generic-card padding="sm">
-          <div class="side-body">
-            <div class="picker">
-              <h3 class="picker-label">{{ 'profile.agentAccess.install.pick.os' | t }}</h3>
-              <generic-segmented
-                fullWidth
-                [label]="'profile.agentAccess.install.pick.os' | t"
-                [options]="osOptions()"
-                [value]="os()"
-                (valueChange)="pickOs($event)"
-              />
-            </div>
-            <div class="picker">
-              <h3 class="picker-label">{{ 'profile.agentAccess.install.pick.client' | t }}</h3>
-              <generic-option-cards
-                name="agent-client"
-                density="compact"
-                [label]="'profile.agentAccess.install.pick.client' | t"
-                [options]="clientCards()"
-                [value]="client()"
-                (valueChange)="pickClient($event)"
-              />
-            </div>
-          </div>
-        </generic-card>
-      </aside>
-      <ng-container [ngTemplateOutlet]="steps" />
+      } @else {
+        <generic-option-cards
+          name="agent-client"
+          density="compact"
+          [columns]="4"
+          [label]="'profile.agentAccess.install.pick.client' | t"
+          [options]="clientCards()"
+          [value]="client()"
+          (valueChange)="pickClient($event)"
+        />
+      }
     </div>
-  }
+    <div class="picker pick-os">
+      <p class="picker-label" aria-hidden="true">
+        {{ 'profile.agentAccess.install.pick.os' | t }}
+      </p>
+      <generic-segmented
+        [label]="'profile.agentAccess.install.pick.os' | t"
+        [options]="osOptions()"
+        [value]="os()"
+        (valueChange)="pickOs($event)"
+      />
+    </div>
+  </section>
+
+  <ng-container [ngTemplateOutlet]="steps" />
 </div>
 
 <ng-template #steps>
@@ -103,13 +66,27 @@
         </generic-callout>
       }
 
+      <generic-stepper
+        class="stepper"
+        density="compact"
+        labels="auto"
+        [steps]="stepItems()"
+        [currentIndex]="currentStep()"
+        (stepClick)="goToStep($event.index)"
+      />
+
       @let r = recipe();
       <ol class="steps" role="list">
         <li>
           <generic-disclosure
             [order]="1"
-            [collapsible]="false"
             titleVariant="heading"
+            [flush]="currentStep() !== 0"
+            [density]="currentStep() === 0 ? 'comfortable' : 'compact'"
+            [accent]="currentStep() === 0 ? accent : null"
+            [accentHeader]="currentStep() === 0"
+            [open]="currentStep() === 0"
+            (openChange)="toggleStep(0, $event)"
             [title]="'profile.agentAccess.install.steps.requirements.title' | t"
           >
             <div class="step-body">
@@ -130,17 +107,47 @@
         <li>
           <generic-disclosure
             [order]="2"
-            [collapsible]="false"
             titleVariant="heading"
+            [flush]="currentStep() !== 1"
+            [density]="currentStep() === 1 ? 'comfortable' : 'compact'"
+            [accent]="currentStep() === 1 ? accent : null"
+            [accentHeader]="currentStep() === 1"
+            [open]="currentStep() === 1"
+            (openChange)="toggleStep(1, $event)"
             [title]="'profile.agentAccess.install.steps.token.title' | t"
           >
             <div class="step-body">
-              <generic-text>{{ 'profile.agentAccess.install.steps.token.text' | t }}</generic-text>
+              <generic-text id="agent-connect-token-text">
+                {{ 'profile.agentAccess.install.steps.token.text' | t }}
+              </generic-text>
+              <ul class="facts" role="list">
+                <li>
+                  <generic-icon class="fact-icon" name="check" [size]="16" />
+                  <span>{{ 'profile.agentAccess.install.intro.short.reads' | t }}</span>
+                </li>
+                <li>
+                  <generic-icon class="fact-icon" name="edit" [size]="16" />
+                  <span>{{ 'profile.agentAccess.install.intro.short.drafts' | t }}</span>
+                </li>
+                <li>
+                  <generic-icon class="fact-icon" name="lock" [size]="16" />
+                  <span>{{ 'profile.agentAccess.install.intro.short.never' | t }}</span>
+                </li>
+              </ul>
+              <generic-callout class="security" tone="warning" density="compact" [live]="false">
+                <strong>{{ 'profile.agentAccess.install.security.title' | t }}</strong>
+                . {{ 'profile.agentAccess.install.security.short' | t }}
+              </generic-callout>
               <generic-text size="sm" [muted]="true">
                 {{ 'profile.agentAccess.scopes.hint' | t }}
               </generic-text>
               <div class="step-actions">
-                <generic-button variant="secondary" size="sm" (click)="createToken.emit()">
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  ariaDescribedBy="agent-connect-token-text"
+                  (click)="createToken.emit()"
+                >
                   {{ 'profile.agentAccess.create' | t }}
                 </generic-button>
               </div>
@@ -150,8 +157,13 @@
         <li>
           <generic-disclosure
             [order]="3"
-            [collapsible]="false"
             titleVariant="heading"
+            [flush]="currentStep() !== 2"
+            [density]="currentStep() === 2 ? 'comfortable' : 'compact'"
+            [accent]="currentStep() === 2 ? accent : null"
+            [accentHeader]="currentStep() === 2"
+            [open]="currentStep() === 2"
+            (openChange)="toggleStep(2, $event)"
             [title]="'profile.agentAccess.install.steps.save.title' | t"
           >
             <div class="step-body">
@@ -190,8 +202,13 @@
         <li>
           <generic-disclosure
             [order]="4"
-            [collapsible]="false"
             titleVariant="heading"
+            [flush]="currentStep() !== 3"
+            [density]="currentStep() === 3 ? 'comfortable' : 'compact'"
+            [accent]="currentStep() === 3 ? accent : null"
+            [accentHeader]="currentStep() === 3"
+            [open]="currentStep() === 3"
+            (openChange)="toggleStep(3, $event)"
             [title]="'profile.agentAccess.install.steps.register.title' | t"
           >
             <div class="step-body">
@@ -226,8 +243,13 @@
         <li>
           <generic-disclosure
             [order]="5"
-            [collapsible]="false"
             titleVariant="heading"
+            [flush]="currentStep() !== 4"
+            [density]="currentStep() === 4 ? 'comfortable' : 'compact'"
+            [accent]="currentStep() === 4 ? accent : null"
+            [accentHeader]="currentStep() === 4"
+            [open]="currentStep() === 4"
+            (openChange)="toggleStep(4, $event)"
             [title]="'profile.agentAccess.install.steps.verify.title' | t"
           >
             <div class="step-body">
@@ -242,9 +264,42 @@
         </li>
       </ol>
 
-      <!-- Secondary help, folded until the person opens it. -->
+      <!-- Help sections: right after the steps; "Probalo" closes the flow. -->
       <generic-disclosure
-        class="help-try"
+        class="help help-trouble"
+        titleVariant="heading"
+        [title]="'profile.agentAccess.install.trouble.title' | t"
+      >
+        <dl class="trouble">
+          @for (key of troubleKeys; track key) {
+            <div class="trouble-item">
+              <dt>{{ 'profile.agentAccess.install.trouble.' + key + '.label' | t }}</dt>
+              <dd>{{ 'profile.agentAccess.install.trouble.' + key + '.text' | t }}</dd>
+            </div>
+          }
+        </dl>
+      </generic-disclosure>
+      <generic-disclosure
+        class="help help-manage"
+        titleVariant="heading"
+        [title]="'profile.agentAccess.install.manage.title' | t"
+      >
+        <div class="step-body">
+          <generic-text>{{ 'profile.agentAccess.install.manage.revoke' | t }}</generic-text>
+          <generic-text>{{ 'profile.agentAccess.install.manage.rotate' | t }}</generic-text>
+          <generic-text>{{ r.rotateText.key | t: r.rotateText.params }}</generic-text>
+          @if (r.rotate) {
+            <generic-code-block
+              [code]="r.rotate"
+              [language]="r.shell"
+              [copyFailedLabel]="'common.clipboard.copyFailed' | t"
+            />
+          }
+        </div>
+      </generic-disclosure>
+      <!-- Closing block: example requests. -->
+      <generic-disclosure
+        class="help help-try"
         titleVariant="heading"
         [title]="'profile.agentAccess.install.try.title' | t"
       >
@@ -273,38 +328,6 @@
             {{ 'profile.agentAccess.install.try.note' | t }}
           </generic-text>
         </div>
-      </generic-disclosure>
-      <generic-disclosure
-        class="help-manage"
-        titleVariant="heading"
-        [title]="'profile.agentAccess.install.manage.title' | t"
-      >
-        <div class="step-body">
-          <generic-text>{{ 'profile.agentAccess.install.manage.revoke' | t }}</generic-text>
-          <generic-text>{{ 'profile.agentAccess.install.manage.rotate' | t }}</generic-text>
-          <generic-text>{{ r.rotateText.key | t: r.rotateText.params }}</generic-text>
-          @if (r.rotate) {
-            <generic-code-block
-              [code]="r.rotate"
-              [language]="r.shell"
-              [copyFailedLabel]="'common.clipboard.copyFailed' | t"
-            />
-          }
-        </div>
-      </generic-disclosure>
-      <generic-disclosure
-        class="help-trouble"
-        titleVariant="heading"
-        [title]="'profile.agentAccess.install.trouble.title' | t"
-      >
-        <dl class="trouble">
-          @for (key of troubleKeys; track key) {
-            <div class="trouble-item">
-              <dt>{{ 'profile.agentAccess.install.trouble.' + key + '.label' | t }}</dt>
-              <dd>{{ 'profile.agentAccess.install.trouble.' + key + '.text' | t }}</dd>
-            </div>
-          }
-        </dl>
       </generic-disclosure>
     </div>
   </div>

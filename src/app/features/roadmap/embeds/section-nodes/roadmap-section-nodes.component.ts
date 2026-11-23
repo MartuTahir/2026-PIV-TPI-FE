@@ -60,7 +60,7 @@ import type { MotorChallengeDefaults } from '../../data-access/challenge-pool/ch
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
-import { type NodeDraft, NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
+import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import {
   type Activity,
   type AiRole,
@@ -118,7 +118,6 @@ import {
 } from '../../ui/content-indexing-notice/content-indexing-notice.component';
 import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
-  type EditChallengeRequest,
   type EditorResult,
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
@@ -352,7 +351,6 @@ export class RoadmapSectionNodesComponent {
   /** Whether the course has the platform AI on: with it off the node editor locks the AI switch. */
   readonly aiEnabled = input(true);
   /** Whether the dialog may start the challenge authoring flow this page cannot complete for GESTOR. */
-  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** Emitted when a challenge node is clicked (typically by a student). */
   readonly openChallenge = output<Activity>();
 
@@ -525,7 +523,14 @@ export class RoadmapSectionNodesComponent {
   readonly editingRuleOptions = computed<PrerequisiteOptions>(() => {
     const editing = this.editing();
     if (editing?.nodeId) {
-      return prerequisiteOptionsOf(this.store.sections(), this.store.connections(), editing.nodeId);
+      // The editor hides its rules tab while the node is a recovery one: when it shows it, the node
+      // is (or is turning into) a standard one, which may pick anything, whatever it was saved as.
+      return prerequisiteOptionsOf(
+        this.store.sections(),
+        this.store.connections(),
+        editing.nodeId,
+        true,
+      );
     }
     // A node being created has no id yet: it can require the same things, but not its own unit.
     return editing?.isNew
@@ -545,7 +550,6 @@ export class RoadmapSectionNodesComponent {
   private editingNodeSnapshot: string | null = null;
   /** A reload asked by the tab becoming visible is waiting for the roadmap to land. */
   private readonly pendingNodeCheck = signal(false);
-  readonly challengeAuthoring = signal(false);
   readonly rulesNodeId = signal<string | null>(null);
   /**
    * Configuration reported by the Motor for the node being edited (P-23): read-only, never saved.
@@ -1426,14 +1430,6 @@ export class RoadmapSectionNodesComponent {
     );
   }
 
-  /** Motor authoring value for a PAR-01 key; a custom key has no base equivalent. */
-  motorDifficultyOf(key: string | undefined): 'BASIC' | 'MEDIUM' | 'ADVANCED' | null {
-    if (key === 'easy') return 'BASIC';
-    if (key === 'medium') return 'MEDIUM';
-    if (key === 'hard') return 'ADVANCED';
-    return null;
-  }
-
   /** Label of a PAR-01 key: base keys are translated, custom ones read as the admin named them. */
   difficultyLabel(key: string): string {
     const normalized =
@@ -1655,6 +1651,18 @@ export class RoadmapSectionNodesComponent {
     this.resourceWizardOpen.set(true);
   }
 
+  /**
+   * The name of a challenge node: whoever can edit the row opens its editor, exactly like the
+   * «Editar» button, and a read-only viewer gets the challenge page the host opens.
+   */
+  openChallengeNode(row: NodeRow, node: Activity): void {
+    if (this.canWrite() && this.unit() && row.kind === 'node' && isEditableActivity(node)) {
+      this.edit(row);
+      return;
+    }
+    this.openChallenge.emit(node);
+  }
+
   edit(row: NodeRow): void {
     const unit = this.unit();
     if (!unit) return;
@@ -1826,168 +1834,6 @@ export class RoadmapSectionNodesComponent {
         },
       },
     );
-  }
-
-  /**
-   * Opens the challenge creation form filled with what the node editor holds. The dialog state is
-   * kept in a draft, so the form comes back to this page with it and the created challenge
-   * selected; the node is only created when the teacher saves.
-   */
-  onCreateChallenge(sectionId: string, r: EditorResult): void {
-    const e = this.editing();
-    if (e?.sectionId !== sectionId) return;
-    this.openChallengeAuthoring(this.challengeDraftOf(sectionId, e, r));
-  }
-
-  /**
-   * Opens the editor of the challenge chosen on the node, from the dialog. The way back is the one
-   * of creating it: the dialog comes back as the teacher left it, with that challenge on it.
-   */
-  onEditChallenge(sectionId: string, request: EditChallengeRequest): void {
-    const e = this.editing();
-    const challengeId = request.result.challengeId;
-    if (e?.sectionId !== sectionId || !challengeId) return;
-    this.openChallengeAuthoring(
-      this.challengeDraftOf(sectionId, e, request.result, request.challengeTitle),
-      { challengeId, type: request.challengeType },
-    );
-  }
-
-  /** What the dialog holds while the teacher is away at the Motor, to give it back on return. */
-  private challengeDraftOf(
-    sectionId: string,
-    e: Editing,
-    r: EditorResult,
-    challengeTitle?: string,
-  ): NodeDraft {
-    const resolvedTitle = challengeTitle ?? e.challengeTitle ?? undefined;
-    return {
-      unitId: sectionId,
-      nodeId: e.nodeId,
-      courseSectionId: this.courseSectionId(),
-      intent: 'challenge',
-      knownIds: [],
-      savedAt: Date.now(),
-      form: {
-        heading: e.heading,
-        title: r.title,
-        description: r.description,
-        url: r.url ?? '',
-        isMandatory: r.isMandatory ?? true,
-        nodeType: r.nodeType ?? e.nodeType,
-        challengeId: r.challengeId,
-        ...(resolvedTitle ? { challengeTitle: resolvedTitle } : {}),
-        difficulty: r.difficulty ?? undefined,
-        livesPolicy: r.livesPolicy,
-        available: r.available,
-        iconKey: r.iconKey,
-        usesAi: r.usesAi,
-        aiMode: r.aiMode,
-        agentLevel: r.agentLevel,
-        aiRoles: r.aiRoles,
-        availableFrom: r.availableFrom,
-        availableUntil: r.availableUntil,
-        alwaysAvailable: r.alwaysAvailable,
-        allowedRetries: r.allowedRetries,
-        timeLimitMinutes: r.timeLimitMinutes,
-        allowedItemEffects: r.allowedItemEffects,
-        ruleIds: r.ruleIds,
-        ruleMode: r.ruleMode,
-      },
-    };
-  }
-
-  private openChallengeAuthoring(
-    draft: NodeDraft,
-    edit?: { challengeId: string; type: 'PRACTICAL' | 'THEORETICAL' },
-  ): void {
-    if (!this.canAuthorChallenges() || this.challengeAuthoring()) return;
-    if (!this.drafts.save(draft)) {
-      this.feedback.error(this.i18n.t('roadmapNodes.challengeDraftNotSaved'));
-      return;
-    }
-    this.challengeAuthoring.set(true);
-    // The current model has no Courses identity on a Roadmap section. Only the
-    // host's explicit Courses input is trustworthy; another target stays course-wide.
-    const courseSectionId =
-      !draft.wizard || draft.wizard.sectionId === draft.unitId ? draft.courseSectionId : undefined;
-    const failed = (): void => {
-      this.drafts.clear();
-      this.feedback.error(this.i18n.t('roadmapNodes.challengeAuthoringFailed'));
-    };
-    // Keep the mounted form until navigation succeeds: a rejected/cancelled navigation loses nothing.
-    // The way back is the same for creating and for editing: the course, the unit and this page.
-    const context = {
-      origin: 'course',
-      ...(this.store.courseCohortId() ? { courseCohortId: this.store.courseCohortId() } : {}),
-      ...(courseSectionId ? { sectionId: courseSectionId } : {}),
-      nodeUnitId: draft.unitId,
-      returnUrl: this.router.url,
-    };
-    const destination = !edit
-      ? {
-          commands: ['/challenges', 'new'],
-          queryParams: {
-            // E-13: a non-empty node name becomes the new challenge title, unless it matches an existing challenge.
-            ...(this.shouldForwardTitleToAuthoring(draft)
-              ? { title: draft.form.title.trim().slice(0, 100) }
-              : {}),
-            description: draft.form.description || null,
-            difficulty: this.motorDifficultyOf(draft.form.difficulty) ?? null,
-            // The node's own "uses AI" switch decides which AI options the next screens offer; an
-            // untouched switch (`null`) sends no value and the challenge keeps deciding.
-            ...(typeof draft.form.usesAi === 'boolean'
-              ? { usesAi: String(draft.form.usesAi) }
-              : {}),
-            ...context,
-            ...(draft.nodeId && draft.form.nodeType !== 'boss'
-              ? {
-                  type: draft.form.nodeType === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL',
-                }
-              : {}),
-          },
-        }
-      : edit.type === 'PRACTICAL'
-        ? {
-            // The challenge data first; from there the professor continues to its content.
-            commands: ['/challenges', edit.challengeId, 'edit'],
-            queryParams: {
-              ...(typeof draft.form.usesAi === 'boolean'
-                ? { usesAi: String(draft.form.usesAi) }
-                : {}),
-              ...context,
-            },
-          }
-        : {
-            commands: ['/challenges', 'theoretical', 'authoring', edit.challengeId],
-            queryParams: { ...context, edit: 1 },
-          };
-    void this.router
-      .navigate(destination.commands, { queryParams: destination.queryParams })
-      .then(navigated => {
-        if (!navigated) failed();
-      })
-      .catch(failed)
-      .finally(() => this.challengeAuthoring.set(false));
-  }
-
-  /**
-   * Challenge authoring starts with an empty title when the node name mirrors an existing challenge
-   * from the catalog or the one selected on the node, to prevent duplicate challenge creation.
-   */
-  private shouldForwardTitleToAuthoring(draft: NodeDraft): boolean {
-    const raw = draft.form.title.trim();
-    if (!raw) return false;
-    const lower = raw.toLowerCase();
-    const catalog = this.challengePoolStore.catalog();
-    const catalogChallenges = [...catalog.PRACTICAL.challenges, ...catalog.THEORETICAL.challenges];
-    if (catalogChallenges.some(c => c.title.trim().toLowerCase() === lower)) {
-      return false;
-    }
-    if (draft.form.challengeTitle?.trim().toLowerCase() === lower) {
-      return false;
-    }
-    return this.editing()?.challengeTitle?.trim().toLowerCase() !== lower;
   }
 
   /** The dialog picked another challenge: its Motor retries are what an empty field inherits. */
@@ -2339,7 +2185,7 @@ export class RoadmapSectionNodesComponent {
   /** Closes the editor discarding the Motor retries preview. */
   cancelEditing(): void {
     const unitId = this.editing()?.sectionId;
-    if (!this.challengeAuthoring() && unitId && this.drafts.peek(unitId)?.intent === 'challenge') {
+    if (unitId && this.drafts.peek(unitId)?.intent === 'challenge') {
       this.drafts.clear();
     }
     this.editing.set(null);

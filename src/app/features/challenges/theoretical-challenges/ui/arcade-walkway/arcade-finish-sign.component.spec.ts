@@ -289,13 +289,33 @@ describe('ArcadeFinishSignComponent', () => {
       );
     });
 
-    it('says no item was consumed, in the words of the classic summary', () => {
+    it('says the student entered without items, with no list title, when Motor lists none', () => {
       fixture.componentRef.setInput('items', { consumed: [], pending: false });
       fixture.detectChanges();
 
-      expect(host().querySelector('.finish-items')?.textContent).toContain(
-        'No se consumieron ítems en este intento.',
-      );
+      const finishItems = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(finishItems).toContain('Entraste sin ítems en este intento.');
+      expect(finishItems).not.toContain('Ítems consumidos');
+      expect(finishItems).not.toContain('No pudimos leer');
+    });
+
+    it('says the items are not verifiable, not unavailable, when the settlement cannot tell them', () => {
+      fixture.componentRef.setInput('reward', { kind: 'nothing', itemsStatus: 'UNKNOWN' });
+      fixture.componentRef.setInput('items', null);
+      fixture.detectChanges();
+
+      const finishItems = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(finishItems).toContain('No verificable.');
+      expect(finishItems).not.toContain('No pudimos leer');
+    });
+
+    it('keeps the list title while the items load', () => {
+      fixture.componentRef.setInput('itemsLoading', true);
+      fixture.detectChanges();
+
+      const finishItems = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(finishItems).toContain('Ítems consumidos');
+      expect(finishItems).not.toContain('Entraste sin ítems');
     });
 
     it('does not say it is still confirming once the prize is settled, it says there is no news', () => {

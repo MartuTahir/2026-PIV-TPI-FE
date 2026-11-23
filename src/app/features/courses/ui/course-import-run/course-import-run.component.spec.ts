@@ -239,6 +239,35 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.pending.practicalRepoMissing');
   });
 
+  it('does not list a practical whose document carries its template as needing tests', () => {
+    const withTemplate: CourseImportSubmission = {
+      ...SUBMISSION,
+      document: {
+        ...DOCUMENT,
+        units: DOCUMENT.units.map(unit => ({
+          ...unit,
+          challenges: unit.challenges.map(challenge => ({
+            ...challenge,
+            template: {
+              starterFiles: [{ path: 'src/main/java/ar/edu/utn/A.java', content: 'x' }],
+              visibleTests: [],
+              hiddenTests: [
+                { path: 'tests/src/test/java/ar/edu/utn/hidden/ATest.java', content: 'x' },
+              ],
+            },
+          })),
+        })),
+      },
+    };
+    render({ submission: withTemplate });
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).not.toContain('courses.import.run.pending.practicals');
+  });
+
   it('never calls the course complete while anything is pending', () => {
     render({ submission: SUBMISSION });
 
@@ -470,6 +499,30 @@ describe('CourseImportRunComponent', () => {
 
     expect(fixture.componentInstance.leaveConfirmOpen()).toBe(false);
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the drawer when "Go to the course" is used after the run stopped', () => {
+    render({ submission: SUBMISSION });
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.componentInstance.closeWhenStopped();
+
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the drawer open on "Go to the course" while the run goes on', () => {
+    render({ submission: SUBMISSION });
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+
+    orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+    fixture.detectChanges();
+    fixture.componentInstance.closeWhenStopped();
+
+    expect(closed).not.toHaveBeenCalled();
   });
 
   it('shows the dictionary text of a failed element code, and the raw code next to it', () => {

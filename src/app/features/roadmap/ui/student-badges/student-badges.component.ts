@@ -96,6 +96,8 @@ export class StudentBadgesComponent {
   readonly courseCohortId = input.required<string>();
   /** Each node of the course by its id, so a badge of a node says which node and unit earn it. */
   readonly nodes = input<ReadonlyMap<string, BadgeNodeRef>>(new Map());
+  /** Incremented by the page when an event for this student invalidates the badges. */
+  readonly refreshTrigger = input(0);
 
   private readonly data = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
@@ -262,6 +264,9 @@ export class StudentBadgesComponent {
   });
 
   constructor() {
+    effect(() => {
+      if (this.refreshTrigger() > 0) untracked(() => this.badges.reload());
+    });
     effect(() => {
       // `value()` throws while the resource is in error: only read it when there is one.
       const earned = this.badges.hasValue() ? this.badges.value().earned : undefined;

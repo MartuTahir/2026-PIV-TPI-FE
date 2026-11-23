@@ -36,4 +36,13 @@ describe('nodeAiOverrideState', () => {
     });
     expect(nodeAiOverrideState({})).toEqual({ allowed: false, reason: 'ai-disabled' });
   });
+
+  it('reads only `aiEnabled`: a course with AI on is allowed whatever its calibration says', () => {
+    // The backend keeps `ai_enabled` off until the calibration is approved, so this pins that
+    // contract: if it ever stops holding, this is the line to revisit.
+    expect(nodeAiOverrideState({ aiEnabled: true, calibrationStatus: 'PENDING' })).toEqual({
+      allowed: true,
+      reason: null,
+    });
+  });
 });

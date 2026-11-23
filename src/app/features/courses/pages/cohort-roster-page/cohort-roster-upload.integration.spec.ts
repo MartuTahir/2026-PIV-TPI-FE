@@ -59,6 +59,7 @@ class RosterFacadeStub {
   readonly totalPages = signal(1);
   readonly totalElements = signal(1);
   readonly isLoading = signal(false);
+  readonly isFirstLoad = (): boolean => this.isLoading();
   readonly error = signal<unknown>(undefined);
   readonly isEmpty = signal(false);
   readonly hasActiveSearch = signal(false);

@@ -666,6 +666,33 @@ export interface ImpactSummary {
 }
 
 /**
+ * HU51: whether a recalculation touches any delivery at all. With none (every count the confirmation
+ * would show is 0) there is nothing to confirm, so the edit is saved right away.
+ * @param summary the added-up impact the confirmation would show
+ * @param students the per-delivery counts of the impact preview, when the screen has them
+ * @returns true when at least one delivery, answer or content is affected
+ */
+export function hasAffectedDeliveries(
+  summary: ImpactSummary,
+  students?: EditImpactPreview | null,
+): boolean {
+  if (summary.submissions > 0 || summary.requeuedAnswers > 0) return true;
+  if (summary.contents.some(content => content.submissions > 0)) return true;
+  if (summary.questions.some(question => question.submissions > 0)) return true;
+  if (!students) return false;
+  return (
+    students.students.length > 0 ||
+    students.increased > 0 ||
+    students.decreased > 0 ||
+    students.unchanged > 0 ||
+    (students.passedToFailed ?? 0) > 0 ||
+    (students.failedToPassed ?? 0) > 0 ||
+    students.incompatibleCount > 0 ||
+    students.manualTotalCount > 0
+  );
+}
+
+/**
  * HU51: adds up the impact of the recalculating edits; errata are left out, they change no grade.
  * @param impacts the impact of each edit
  * @param labels how each edit is named, in the same order as `impacts` (for the per-question detail)

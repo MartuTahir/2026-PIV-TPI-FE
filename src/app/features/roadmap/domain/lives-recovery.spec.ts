@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Activity, Section } from '../data-access/roadmap/roadmap.models';
-import {
-  hasRecoveryNode,
-  isEmptyRecoveryNode,
-  isRecoveryNode,
-  recoveryNodeOf,
-} from './lives-recovery';
+import { hasRecoveryNode, isRecoveryNode, recoveryNodeOf } from './lives-recovery';
 
 function node(id: string, livesPolicy?: Activity['livesPolicy']): Activity {
   return {
@@ -51,17 +46,11 @@ describe('recoveryNodeOf', () => {
   });
 });
 
-describe('isRecoveryNode / isEmptyRecoveryNode', () => {
+describe('isRecoveryNode', () => {
   it('tells a recovery node from the others', () => {
     expect(isRecoveryNode(node('r', 'RECOVERY'))).toBe(true);
     expect(isRecoveryNode(node('a'))).toBe(false);
     expect(isRecoveryNode(node('s', 'STANDARD'))).toBe(false);
-  });
-
-  it('calls empty only a recovery node without a challenge', () => {
-    expect(isEmptyRecoveryNode({ ...node('r', 'RECOVERY'), challengeId: undefined })).toBe(true);
-    expect(isEmptyRecoveryNode(node('r', 'RECOVERY'))).toBe(false);
-    expect(isEmptyRecoveryNode({ ...node('a'), challengeId: undefined })).toBe(false);
   });
 
   it('does not offer an empty recovery node as a way out', () => {

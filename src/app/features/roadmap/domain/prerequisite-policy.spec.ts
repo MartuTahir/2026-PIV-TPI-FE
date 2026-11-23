@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Activity, Connection, Section } from '../data-access/roadmap/roadmap.models';
-import { canBePrerequisite, prerequisitePolicy, type PrerequisiteRef } from './prerequisite-policy';
+import {
+  canBePrerequisite,
+  canHavePrerequisites,
+  prerequisitePolicy,
+  type PrerequisiteRef,
+} from './prerequisite-policy';
 
 const nodeRef = (id: string): PrerequisiteRef => ({ kind: 'node', id });
 const sectionRef = (id: string): PrerequisiteRef => ({ kind: 'section', id });
@@ -83,6 +88,23 @@ describe('prerequisitePolicy', () => {
     );
 
     expect(validate(nodeRef('owner'), nodeRef('recovery')).reasons).toEqual(['recovery']);
+  });
+
+  it('lets a life-recovery node require nothing, neither a node nor a unit', () => {
+    const validate = prerequisitePolicy(
+      [
+        unit('u1', [activity('a')]),
+        unit('u2', [
+          activity('recovery', { type: 'practical-challenge', livesPolicy: 'RECOVERY' }),
+        ]),
+      ],
+      [],
+    );
+
+    expect(validate(nodeRef('recovery'), nodeRef('a')).reasons).toEqual(['recoveryOwner']);
+    expect(validate(nodeRef('recovery'), sectionRef('u1')).reasons).toEqual(['recoveryOwner']);
+    expect(canHavePrerequisites({ livesPolicy: 'RECOVERY' })).toBe(false);
+    expect(canHavePrerequisites({ livesPolicy: 'STANDARD' })).toBe(true);
   });
 
   it('reports missing references and self-links without relying on a UI filter', () => {

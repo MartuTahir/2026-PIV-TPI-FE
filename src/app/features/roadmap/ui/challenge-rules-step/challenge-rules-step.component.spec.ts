@@ -28,6 +28,9 @@ import { ChallengeRulesStepComponent } from './challenge-rules-step.component';
       livesLabel="Consume una vida si desaprueba"
       [retriesShown]="retriesShown()"
       [aiShown]="aiShown()"
+      [nodeScope]="nodeScope()"
+      [readOnly]="readOnly()"
+      [itemsAllowed]="itemsAllowedOverride()"
       (itemsAllowedChange)="itemsAllowed.push($event)"
       (resetDefaults)="resets = resets + 1"
     >
@@ -45,6 +48,9 @@ class TestHostComponent {
   readonly retries = signal('0');
   readonly timeLimitMax = signal<number | null>(120);
   readonly aiShown = signal(true);
+  readonly nodeScope = signal(false);
+  readonly readOnly = signal(false);
+  readonly itemsAllowedOverride = signal<boolean | null>(null);
   readonly retriesShown = signal(true);
   readonly itemsAllowed: boolean[] = [];
   resets = 0;
@@ -219,5 +225,29 @@ describe('ChallengeRulesStepComponent', () => {
 
     expect(query('.projected-ai')).toBeNull();
     expect(query('.projected-lives')).not.toBeNull();
+  });
+
+  it('locks challenge-wide controls in nodeScope while keeping node overrides editable', () => {
+    host.nodeScope.set(true);
+    host.itemsAllowedOverride.set(false);
+    fixture.detectChanges();
+
+    expect(step.challengeControlsDisabled()).toBe(true);
+    expect(step.effectiveItemsAllowed()).toBe(false);
+    expect(query('.projected-items')).toBeNull();
+
+    // Node-level overrides remain mutable in nodeScope.
+    step.setTime('30');
+    expect(host.settings().timeLimitMinutes).toBe(30);
+    step.setItemsAllowed('on');
+    expect(host.itemsAllowed).toEqual([true]);
+  });
+
+  it('locks every control in readOnly mode', () => {
+    host.readOnly.set(true);
+    fixture.detectChanges();
+
+    expect(step.challengeControlsDisabled()).toBe(true);
+    expect(query('[data-testid="rules-reset"]')).toBeNull();
   });
 });

@@ -36,7 +36,7 @@
   <div class="select-all">
     <generic-checkbox
       [label]="'entityEditor.allowedItemsSelectAll' | t"
-      [disabled]="noneAvailable()"
+      [disabled]="disabled() || noneAvailable()"
       [checked]="allSelected()"
       (checkedChange)="setAll($event)"
     />
@@ -73,7 +73,7 @@
           [class.unavailable]="!isAvailable(row)"
           role="option"
           [attr.aria-selected]="isSelected(row)"
-          [attr.aria-disabled]="isAvailable(row) ? null : 'true'"
+          [attr.aria-disabled]="disabled() || !isAvailable(row) ? 'true' : null"
           [attr.tabindex]="tabIndexOf(row)"
           (focus)="onOptionFocus(row)"
           (keydown)="onListKeydown($event)"

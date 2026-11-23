@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import {
   GenericButton,
   GenericButtonStyle,
@@ -14,7 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 import { CLOZE_BLANK, CLOZE_BLANK_TYPES } from '../../data-access/theory-bank.models';
 import {
-  formatWeight,
+  formatWeightShare,
   isNearTotal,
   roundWeight,
   weightChoices,
@@ -22,12 +22,12 @@ import {
 import type { ClozeBlankDraft } from './theory-item-form.component';
 import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
 
-import { TPipe } from '../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 /** A points value as a select option: the stored number is the value, the number is the label. */
-const pointOption = (value: number): GenericSelectOption => ({
+const pointOption = (value: number, locale: string): GenericSelectOption => ({
   value: String(value),
-  label: formatWeight(value),
+  label: formatWeightShare(value, locale),
 });
 
 /** Cloze editor view; draft mutations and request construction remain in the form. */
@@ -70,6 +70,7 @@ export class TheoryClozeEditorComponent {
   readonly answerChanged = output<{ blankIndex: number; answerIndex: number; value: string }>();
   readonly answerAdded = output<number>();
   readonly answerRemoved = output<{ blankIndex: number; answerIndex: number }>();
+  private readonly i18n = inject(I18nPort);
 
   /** Adds a gap marker at the end of the text; the form makes one more gap for it. */
   insertMarker(): void {
@@ -82,7 +83,9 @@ export class TheoryClozeEditorComponent {
   private readonly pointValues = computed(() =>
     weightChoices({ allowNegative: false, current: null }).filter(value => value > 0),
   );
-  private readonly pointBaseOptions = computed(() => this.pointValues().map(pointOption));
+  private readonly pointBaseOptions = computed(() =>
+    this.pointValues().map(value => pointOption(value, this.i18n.locale())),
+  );
 
   /**
    * The choices of one blank's points select: the shared list, plus the blank's own points when
@@ -98,7 +101,7 @@ export class TheoryClozeEditorComponent {
     if (this.pointValues().includes(roundWeight(current))) return this.pointBaseOptions();
     return weightChoices({ allowNegative: false, current })
       .filter(value => value > 0)
-      .map(pointOption);
+      .map(value => pointOption(value, this.i18n.locale()));
   }
 
   /** Green once the gaps add up to the total, red past it, gold while some are missing. */

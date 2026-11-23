@@ -372,7 +372,7 @@ function supportsWebgl(): boolean {
         <!-- Loading overlay: keeps the loading screen visible until 3D engine, textures, and models are fully loaded and rendered -->
         @if (webgl && !engineReady()) {
           <div class="worlds-loading-overlay" aria-live="polite">
-            <app-avatar-run-loader [label]="'worldsPage.loading'" />
+            <app-avatar-run-loader bare [label]="'worldsPage.loading'" />
           </div>
         }
       </div>
@@ -440,7 +440,7 @@ function supportsWebgl(): boolean {
       </generic-empty-state>
     } @else {
       <div class="worlds-loading-page">
-        <app-avatar-run-loader [label]="'worldsPage.loading'" />
+        <app-avatar-run-loader bare [label]="'worldsPage.loading'" />
       </div>
     }
     @if (settingsOpen()) {

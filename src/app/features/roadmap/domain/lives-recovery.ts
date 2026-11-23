@@ -38,17 +38,6 @@ export function isRecoveryNode(activity: Pick<Activity, 'livesPolicy'>): boolean
 }
 
 /**
- * Whether a recovery node has no challenge yet: it exists but a student cannot take it.
- * @param activity node to classify
- * @returns true for a recovery node without a challenge
- */
-export function isEmptyRecoveryNode(
-  activity: Pick<Activity, 'livesPolicy' | 'challengeId'>,
-): boolean {
-  return isRecoveryNode(activity) && !activity.challengeId;
-}
-
-/**
  * The first recovery node of the roadmap, preferring the unit the student is in.
  *
  * A course must offer one, so the world uses it to lead the student out of «no lives»: a recovery

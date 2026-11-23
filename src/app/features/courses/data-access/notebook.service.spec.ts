@@ -42,6 +42,10 @@ class HttpStub {
     this.calls.push({ method: 'DELETE', url, options });
     return of({});
   }
+  getBlob(url: string, options?: RequestOptions): Observable<Blob> {
+    this.calls.push({ method: 'GET', url, options });
+    return of(new Blob());
+  }
 }
 
 function setup(): { http: HttpStub; service: NotebookService } {
@@ -256,5 +260,45 @@ describe('NotebookService', () => {
       'DELETE /llm/courses/c1/agent/notebook/profile',
     ]);
     expect(http.calls[0].body).toEqual({ tone: 'formal', saveAsDefault: true });
+  });
+
+  it('manages summary plans, requests PDF generation and downloads PDF files quietly', () => {
+    const { http, service } = setup();
+    const planInput = {
+      title: 'Plan v1',
+      goal: 'Repasar',
+      level: 'intermediate' as const,
+      sections: [{ id: 's1', title: 'Kafka' }],
+      emphasis: ['Kafka'],
+      exclude: ['Docker'],
+      version: 1,
+    };
+    const pdfReq = {
+      name: 'Resumen',
+      pages: 4,
+      pageSize: 'a4' as const,
+      fontSize: 'normal' as const,
+      cover: true,
+      toc: true,
+      sourcesList: true,
+    };
+
+    service.getSummaryPlan('c1', 'm1').subscribe();
+    service.updateSummaryPlan('c1', 'm1', planInput).subscribe();
+    service.requestPdf('c1', 'm1', pdfReq, 'idem-123').subscribe();
+    service.downloadPdf('c1', 's1').subscribe();
+
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'GET /llm/courses/c1/agent/notebook/messages/m1/summary-plan',
+      'PUT /llm/courses/c1/agent/notebook/messages/m1/summary-plan',
+      'POST /llm/courses/c1/agent/notebook/messages/m1/summary-pdf',
+      'GET /llm/courses/c1/agent/notebook/sources/s1/file',
+    ]);
+    expect(http.calls[1].body).toEqual(planInput);
+    expect(http.calls[2].body).toEqual(pdfReq);
+    expect(http.calls[2].options?.headers).toEqual(
+      expect.objectContaining({ 'Idempotency-Key': 'idem-123' }),
+    );
+    expect(http.calls.every(c => c.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 });

@@ -1,8 +1,4 @@
-import {
-  ChestPrizeOfferSource,
-  savedChestPrizeBlock,
-  toChestOfferOption,
-} from './chest-prize-offers';
+import { ChestPrizeOfferSource, toChestOfferOption } from './chest-prize-offers';
 
 const NOW = new Date(Date.UTC(2026, 9, 27, 12, 0, 0));
 
@@ -51,15 +47,5 @@ describe('toChestOfferOption', () => {
 
   it('keeps any item type the server sends, such as AI credits', () => {
     expect(toChestOfferOption(offer({ itemType: 'AI_CREDITS' }), NOW).itemType).toBe('AI_CREDITS');
-  });
-});
-
-describe('savedChestPrizeBlock', () => {
-  it('asks to replace only a saved copy of a boost by duration', () => {
-    expect(savedChestPrizeBlock({ itemType: 'BOOST_XP', boostMode: 'TTL' })).toBe('TTL_BOOST');
-    expect(savedChestPrizeBlock({ itemType: 'BOOST_COINS', boostMode: 'TTL' })).toBe('TTL_BOOST');
-    expect(savedChestPrizeBlock({ itemType: 'BOOST_XP', boostMode: 'PER_EXAM' })).toBeNull();
-    expect(savedChestPrizeBlock({ itemType: 'SHIELD', boostMode: null })).toBeNull();
-    expect(savedChestPrizeBlock({ itemType: 'LIFE' })).toBeNull();
   });
 });

@@ -330,6 +330,19 @@
           {{ 'calibrationFlow.edit.calibrateBlocked' | t }}
         </p>
       }
+      @if (!platform()) {
+        <app-calibration-model-select
+          [options]="modelOptions()"
+          [value]="modelId()"
+          [defaultId]="modelDefaultId()"
+          [defaultMissing]="modelDefaultMissing()"
+          [loading]="models.isLoading()"
+          [error]="!!models.error()"
+          [disabled]="calibrating() || !canWrite()"
+          (valueChange)="modelId.set($event)"
+          (retry)="models.reload()"
+        />
+      }
       <div class="actions">
         <generic-button variant="primary" [disabled]="!canCalibrate()" (click)="calibrate()">
           {{

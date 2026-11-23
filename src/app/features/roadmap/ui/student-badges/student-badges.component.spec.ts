@@ -1,6 +1,6 @@
+import { signal } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
-import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -56,10 +56,7 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
         provideSystemSettingsTesting(),
         provideSpanishI18n(),
         { provide: BadgesDataPort, useValue: { getStudentBadges } },
-        {
-          provide: AuthService,
-          useValue: { currentUser: signal(userId ? { id: userId } : null) },
-        },
+        { provide: AuthService, useValue: { currentUser: signal(userId ? { id: userId } : null) } },
       ],
     });
     const fixture = TestBed.createComponent(StudentBadgesComponent);
@@ -70,12 +67,25 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     // The celebration opens from an effect that runs after the badges arrive: one more pass shows it.
     await fixture.whenStable();
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement, getStudentBadges };
+    return {
+      fixture,
+      el: fixture.nativeElement as HTMLElement,
+      getStudentBadges,
+    };
   }
 
   it('asks for the signed-in student’s badges of the course', async () => {
     const { getStudentBadges } = await render();
     expect(getStudentBadges).toHaveBeenCalledWith('course-1', 'student-1');
+  });
+
+  it('reloads when its page increments the refresh trigger', async () => {
+    const { fixture, getStudentBadges } = await render();
+    fixture.componentRef.setInput('refreshTrigger', 1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(getStudentBadges).toHaveBeenCalledTimes(2);
   });
 
   it('shows the earned ones with why and when, and the pending ones with what earns them', async () => {
@@ -200,7 +210,7 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
   });
 
   it('asks for nothing without a signed-in student', async () => {
-    const { getStudentBadges } = await render(undefined, null);
+    const { getStudentBadges } = await render(() => of(BADGES), null);
     expect(getStudentBadges).not.toHaveBeenCalled();
   });
 

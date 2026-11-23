@@ -121,6 +121,7 @@ import {
   requirementSummary,
   type RequirementDraft,
 } from '../../domain/requirement-picker';
+import { isRecoveryNode } from '../../domain/lives-recovery';
 import { nodeMoveViolations } from '../../domain/semantic-move';
 import { roadmapErrorMessage } from '../../data-access/roadmap/roadmap-error-message';
 import { isSectionManagedInCourses } from '../../domain/section-ownership';
@@ -1062,6 +1063,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly deletingNodeId = signal<string | null>(null);
   readonly nodeDeleteError = signal('');
   readonly showNodeDeleteDialog = signal(false);
+  /** Confirmation of removing a recovery node: lives stop coming back, so it never goes unasked. */
+  readonly recoveryDeleteOpen = signal(false);
+  /** Warning of that confirmation; it says so when this is the only recovery node of the course. */
+  readonly recoveryDeleteLead = computed(() =>
+    this.store.isLastRecoveryNode(this.deletingNodeId() ?? '')
+      ? 'roadmapNodes.removeLastRecoveryConfirmLead'
+      : 'roadmapNodes.removeRecoveryConfirmLead',
+  );
   readonly nodesByIdForDeletion = computed(() => this.nodesById().get(this.deletingNodeId() ?? ''));
   readonly nodeDependents = computed(() => {
     const id = this.deletingNodeId();
@@ -1158,6 +1167,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.nodeDeleteError.set('');
       this.deletingNodeId.set(node.id);
       if (this.deleteDependents().length) this.showNodeDeleteDialog.set(true);
+      else if (this.isRecoveryActivity(node)) this.recoveryDeleteOpen.set(true);
       else this.deleteNode();
     } else if (request.action === 'move') {
       this.captureDialogOrigin();
@@ -1192,9 +1202,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  /** The editor's node card carries no lives policy: it is read from the unit that holds it. */
+  private isRecoveryActivity(node: EditorNode): boolean {
+    const activity = this.store.sectionById(node.unitId)?.activities.find(a => a.id === node.id);
+    return !!activity && isRecoveryNode(activity);
+  }
+
   cancelNodeDelete(): void {
     if (this.editingNodeSaving()) return;
     this.showNodeDeleteDialog.set(false);
+    this.recoveryDeleteOpen.set(false);
     this.deletingNodeId.set(null);
   }
 

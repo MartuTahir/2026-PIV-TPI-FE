@@ -2,7 +2,32 @@
 
 Traceability: E-02 and E-13 of the Roadmap handoff. No Taiga identifier was supplied.
 
-## Course content: one page for a new challenge (supersedes the drawer roundtrip below)
+## Shared challenge wizard (create, edit, and read-only detail)
+
+Creation, node editing, and read-only challenge detail (`/challenges/:challengeId/view`) all share
+the exact same five-step wizard (`ChallengeNodeCreatePageComponent`): **Desafío**, **Reglas**,
+**Curso**, **Contenido**, and **Revisión**, with the same stepper, cards, disclosures, quiz wizard
+layout, review layout, and footer structure.
+
+- **Editing (`/courses/:cohortId/general[/sections/:sectionId]/challenge/:nodeId/edit`)** prefills
+  all five steps, locks the linked challenge's type and practical composition, distinguishes
+  node-only rule overrides from general challenge rules inside `ChallengeRulesStepComponent`
+  without reverting to a legacy two-column layout, and saves on **Revisión** instead of creating or
+  publishing.
+- **Read-only detail (`/challenges/:challengeId/view`)** mounts `ChallengeNodeCreatePageComponent`
+  in `readOnly` mode (distinct from professor authoring permissions). Every step and disclosure is
+  directly navigable while all write controls and mutation handlers are disabled. When opened from
+  a course node, it resolves the node context; when opened without course/node context, it states
+  that explicitly on **Curso** and **Revisión** without fabricating a node, while preserving
+  archived-state handling, load retry, breadcrumbs, and safe return navigation.
+
+## Original course-content flow (historical reference)
+
+The initial creation flow below is retained for its persistence and hand-back contracts. Its
+older visual descriptions are superseded by the shared five-step wizard above: editing and
+read-only detail never skip steps, the current creation rules use disclosures, and course dates
+are entered directly rather than enabled by a separate window switch. Node rule overrides are
+also available in the wizard's node scope, not only in the original node drawer.
 
 «Añadir a la sección → Desafío» no longer opens the node drawer. It opens
 `/courses/:cohortId/general[/sections/:sectionId]/challenge/new?nodeUnitId=…&returnUrl=…`
@@ -79,15 +104,17 @@ historic name of the profile that takes no life. How many lives a node takes or 
 field in the roadmap, and the bank caps lives at 3 (PAR-12), so the page does not offer the amount
 until both exist (`LivesMode` in the page says the same).
 
-The node drawer no longer offers «Crear desafío nuevo» (`offersNewChallenge`); it
-still picks an existing challenge and edits the linked one. The challenge editor
-and this page share `createChallengeDraftForm` (values, validation, request) and
-`challengeAuthoringDestination` (which content editor, with what context).
+The node drawer neither creates nor edits challenges (no «Crear desafío nuevo» and no
+«Editar original»; the `createChallenge` and `editChallenge` outputs are gone): it only picks
+an existing one, and «Ver detalle» opens the read-only `/challenges/:id/view`. Creating and
+editing happen in the course node wizard, which shares `createChallengeDraftForm` (values,
+validation, request) and `challengeAuthoringDestination` (which content editor, with what
+context) with the content editors.
 
 The Identity panel and the node assistant distinguish existing challenges from new
 ones. Both use the institutional GenericSegmented control. Selecting a mode never
 navigates, creates a challenge or saves a node. Only the explicit authoring action
-opens the existing Challenges authoring route (`/challenges/new`). Roadmap does not
+opens the course node wizard (`/courses/:cohortId/general[/sections/:sectionId]/challenge/(new|:nodeId/edit)`), which creates and edits the challenge and opens the content editors (`/challenges/practical/edit|setup/:id`, `/challenges/theoretical/authoring/:id`) from there; the old `/challenges/new` route only redirects to the course. Roadmap does not
 implement a second challenge editor or change Challenges/Motor contracts.
 
 ## Behavior

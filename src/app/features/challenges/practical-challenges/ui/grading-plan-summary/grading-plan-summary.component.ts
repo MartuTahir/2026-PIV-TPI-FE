@@ -187,7 +187,13 @@ export interface SummaryIssue {
         />
         @if (recalculationLink(); as link) {
           <div class="recalc">
-            <a genericButton variant="link" size="sm" [routerLink]="link">
+            <a
+              genericButton
+              variant="link"
+              size="sm"
+              [routerLink]="link"
+              queryParamsHandling="preserve"
+            >
               {{ 'rubricAuthoring.gradingPlan.summary.recalculate' | t }}
             </a>
             <p class="note">{{ 'rubricAuthoring.gradingPlan.summary.recalculateHint' | t }}</p>

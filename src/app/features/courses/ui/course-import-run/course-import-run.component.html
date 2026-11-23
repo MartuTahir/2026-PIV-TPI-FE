@@ -248,6 +248,7 @@
           size="sm"
           [routerLink]="['/courses', cohortId()]"
           [queryParams]="courseLinkParams"
+          (click)="closeWhenStopped()"
         >
           {{ 'courses.import.run.goToCourse' | t }}
         </a>

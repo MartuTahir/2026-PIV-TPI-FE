@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { addPayload, blockedInstant } from './course-notebook-page.component';
+import {
+  addPayload,
+  blockedInstant,
+  pdfFileName,
+  pdfKeyFor,
+} from './course-notebook-page.component';
 
 const extras = { name: '', labelIds: [] };
 
@@ -39,5 +44,29 @@ describe('blockedInstant', () => {
   it('blocks nothing when the backend says neither', () => {
     expect(blockedInstant(detail, now)).toBeNull();
     expect(blockedInstant({ ...detail, retryAfterSeconds: null }, now)).toBeNull();
+  });
+});
+
+describe('pdfFileName', () => {
+  it('names the download after its source, with .pdf once', () => {
+    expect(pdfFileName('Microservicios')).toBe('Microservicios.pdf');
+    expect(pdfFileName('Resumen.PDF')).toBe('Resumen.PDF');
+    expect(pdfFileName('  ')).toBe('resumen.pdf');
+  });
+});
+
+describe('pdfKeyFor', () => {
+  const newKey = (): string => 'k-new';
+
+  it('repeats the kept key only for the same request', () => {
+    expect(pdfKeyFor('k-1', '{"a":1}', '{"a":1}', newKey)).toBe('k-1');
+  });
+
+  it('takes a new key when the request changed after a failed try', () => {
+    expect(pdfKeyFor('k-1', '{"a":1}', '{"a":2}', newKey)).toBe('k-new');
+  });
+
+  it('takes a new key when none was kept', () => {
+    expect(pdfKeyFor(null, '{"a":1}', '{"a":1}', newKey)).toBe('k-new');
   });
 });

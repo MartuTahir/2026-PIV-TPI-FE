@@ -13,7 +13,6 @@ import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { RequestOptions } from '../../../../core/http';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { ChallengeLookup } from '../../../challenges/types/challenge-response';
-import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
@@ -1084,6 +1083,31 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       'roadmapNodes.removeRecoveryConfirmLead',
     );
     expect(component.removalTexts({ kind: 'node', node }).lead).not.toContain('Recovery');
+  });
+
+  it('says so when the recovery node removed is the last one of the course', () => {
+    const { fixture, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+    vi.spyOn(component.store, 'isLastRecoveryNode').mockReturnValue(true);
+
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+
+    expect(component.removalTexts({ kind: 'node', node: recovery }).lead).toBe(
+      'roadmapNodes.removeLastRecoveryConfirmLead',
+    );
+  });
+
+  it('reads the recovery pool again after removing a recovery node', () => {
+    const { fixture, section, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+    const loadPool = vi.spyOn(component.recovery, 'loadPool').mockReturnValue();
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+    vi.spyOn(component.store, 'removeActivity').mockImplementation((_unit, _id, ok) => ok?.());
+    component.pendingRemoval.set({ kind: 'node', node: recovery });
+
+    component.confirmRemoval();
+
+    expect(loadPool).toHaveBeenCalledWith(section.id);
   });
 
   it('keeps a required node when the removal is cancelled', () => {
@@ -2388,44 +2412,6 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       // GenericIcon hides decorative names (trophy, medal…) in the sober appearance.
       expect(DECORATIVE_ICON_NAMES.has(icon)).toBe(false);
     }
-  });
-
-  it('does not send title in queryParams when the node name matches an existing challenge title', () => {
-    asProfessor();
-    const { fixture, section } = unitWhere(() => true);
-    const component = fixture.componentInstance;
-    const pool = component.challengePoolStore as unknown as {
-      catalog: {
-        set: (catalog: ChallengePoolCatalog) => void;
-      };
-    };
-    pool.catalog.set({
-      THEORETICAL: { status: 'empty', challenges: [] },
-      PRACTICAL: {
-        status: 'ready',
-        challenges: [
-          {
-            challengeId: 'chal-1',
-            type: 'PRACTICAL',
-            title: 'Desafío Existente',
-            difficulty: 'MEDIUM',
-            authorId: 'author-1',
-          },
-        ],
-      },
-    });
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    openNewChallenge(fixture);
-
-    component.onCreateChallenge(section.id, {
-      title: '  desafío existente  ',
-      description: '',
-      challengeId: 'chal-1',
-    });
-
-    const queryParams = navigate.mock.calls[0]?.[1]?.queryParams as
-      Record<string, unknown> | undefined;
-    expect(queryParams?.['title']).toBeUndefined();
   });
 
   it('does not offer a new challenge in the node dialog: the course creates them on their own page', async () => {
