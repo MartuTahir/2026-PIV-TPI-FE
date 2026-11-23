@@ -53,7 +53,7 @@ import {
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
 import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
-import { spendsLives } from '../../domain/lives-recovery';
+import { isRecoveryNode, spendsLives } from '../../domain/lives-recovery';
 import {
   combinedRuleOf,
   hasMinXp,
@@ -1125,7 +1125,7 @@ export class RoadmapStore {
     const removed = this.sectionById(sectionId)?.activities ?? [];
     const recoveries = withSubsections(this.sections())
       .flatMap(section => section.activities)
-      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+      .filter(isRecoveryNode);
     const keepsOne = recoveries.some(
       recovery => !removed.some(activity => activity.id === recovery.id),
     );
@@ -1541,10 +1541,13 @@ export class RoadmapStore {
     const saveEffects = (): void => {
       const effects = changes.allowedItemEffects;
       const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
+      // A node that inherits and picks a list sets an override even when the list is every effect:
+      // its challenge may allow fewer, so «all» is not the same as «inherit».
       if (
         effects === undefined ||
         (effects === null && current.allowedItemEffects == null) ||
         (effects !== null &&
+          current.allowedItemEffects != null &&
           effects.length === previous.length &&
           effects.every(effect => previous.includes(effect)))
       )
@@ -1597,7 +1600,7 @@ export class RoadmapStore {
     options: SaveFailureOptions & { silent?: boolean } = {},
   ): void {
     // The last recovery node cannot stop being one: the course would lose its only way back.
-    if (this.isLastRecoveryNode(activityId) && dto.livesPolicy !== 'RECOVERY') {
+    if (this.isLastRecoveryWayBack(activityId) && dto.livesPolicy !== 'RECOVERY') {
       this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
       onError(undefined);
       return;
@@ -1763,15 +1766,29 @@ export class RoadmapStore {
   }
 
   /**
-   * Whether this node is the only recovery one of the roadmap. Removing it or turning it into
-   * something else would leave a student without lives with no way back, so both are refused.
+   * Whether this node is the only recovery one of the roadmap. Turning it into something else, or
+   * removing its unit, would leave a student without lives with no way back, so both are refused.
+   * Removing the node itself is the teacher's call: they may not want lives to come back.
+   * Every recovery node counts, empty or not, because the backend counts them all.
    */
   isLastRecoveryNode(activityId: string): boolean {
-    // Same rule as `recoveryNodeOf`: only a recovery node that can be taken counts.
     const recoveries = withSubsections(this.sections())
       .flatMap(section => section.activities)
-      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+      .filter(isRecoveryNode);
     return recoveries.length === 1 && recoveries[0]?.id === activityId;
+  }
+
+  /**
+   * Whether this node is the only one that gives a student a way back: the last recovery node, or
+   * the only one with a challenge when empty ones remain. The backend only counts the first case,
+   * so the second is kept here: turning it into something else would leave no way back.
+   */
+  isLastRecoveryWayBack(activityId: string): boolean {
+    if (this.isLastRecoveryNode(activityId)) return true;
+    const usable = withSubsections(this.sections())
+      .flatMap(section => section.activities)
+      .filter(activity => isRecoveryNode(activity) && !!activity.challengeId);
+    return usable.length === 1 && usable[0]?.id === activityId;
   }
 
   /**
@@ -1813,11 +1830,6 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: (error: unknown) => void = noop,
   ): void {
-    if (this.isLastRecoveryNode(activityId)) {
-      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
-      onError(new Error('roadmap.last-recovery-node'));
-      return;
-    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
       onError(undefined);

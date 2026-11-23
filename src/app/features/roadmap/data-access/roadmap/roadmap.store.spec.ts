@@ -21,6 +21,7 @@ import {
   countableActivityCountOf,
   CONTENT_LINK_FAILED,
   isEditableActivity,
+  ITEM_EFFECTS,
   NewActivity,
   Roadmap,
   NodeRules,
@@ -130,6 +131,65 @@ describe('RoadmapStore', () => {
         vi.fn(),
       );
       expect(order).toEqual(['node', 'availability', 'rules', 'effects', 'ai', 'done']);
+    });
+
+    it('saves a list of every effect on a node that inherits: its challenge may allow fewer', () => {
+      const current: Activity = {
+        id: 'node',
+        name: 'Original',
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge',
+        isMandatory: true,
+        allowedItemEffects: null,
+      };
+      const dto: NewActivity = { name: 'Original', type: 'practical-challenge', isMandatory: true };
+      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => ok?.());
+      const effects = vi
+        .spyOn(store, 'updateItemEffects')
+        .mockImplementation((_i, _e, ok) => ok?.());
+
+      store.saveNodeEdit(
+        'unit',
+        current,
+        dto,
+        { allowedItemEffects: [...ITEM_EFFECTS] },
+        vi.fn(),
+        vi.fn(),
+      );
+
+      expect(effects).toHaveBeenCalledWith(
+        'node',
+        [...ITEM_EFFECTS],
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('does not save the same list again on a node that already has it', () => {
+      const current: Activity = {
+        id: 'node',
+        name: 'Original',
+        positionX: 0,
+        positionY: 0,
+        type: 'practical-challenge',
+        isMandatory: true,
+        allowedItemEffects: [...ITEM_EFFECTS],
+      };
+      const dto: NewActivity = { name: 'Original', type: 'practical-challenge', isMandatory: true };
+      vi.spyOn(store, 'editActivity').mockImplementation((_unit, _id, _dto, ok) => ok?.());
+      const effects = vi.spyOn(store, 'updateItemEffects');
+
+      store.saveNodeEdit(
+        'unit',
+        current,
+        dto,
+        { allowedItemEffects: [...ITEM_EFFECTS] },
+        vi.fn(),
+        vi.fn(),
+      );
+
+      expect(effects).not.toHaveBeenCalled();
     });
 
     it('makes no AI request when the changes carry no AI field (a locked node)', () => {
@@ -3168,6 +3228,74 @@ describe('RoadmapStore', () => {
       expect(remove).not.toHaveBeenCalled();
       expect(onError).toHaveBeenCalled();
       expect(failure.mock.calls[0][0]).toContain('recuperación');
+    });
+  });
+
+  describe('removeActivity() and the recovery node', () => {
+    function openWithOnlyRecovery(challengeId: string | undefined): {
+      unitId: string;
+      nodeId: string;
+    } {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const recovery: Activity = {
+        ...unit.activities[0],
+        livesPolicy: 'RECOVERY',
+        challengeId,
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({ ...current, sections: [{ ...unit, activities: [recovery] }] }),
+      );
+      store.syncSections();
+      return { unitId: unit.id, nodeId: recovery.id };
+    }
+
+    it('lets the teacher remove the last recovery node', () => {
+      const { unitId, nodeId } = openWithOnlyRecovery('challenge-recovery');
+      const remove = vi.spyOn(port, 'removeActivity').mockReturnValue(of(undefined));
+      const failure = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+      expect(store.isLastRecoveryNode(nodeId)).toBe(true);
+
+      store.removeActivity(unitId, nodeId);
+
+      expect(remove).toHaveBeenCalled();
+      expect(failure).not.toHaveBeenCalled();
+    });
+
+    it('keeps the only usable recovery node as the way back while an empty one remains', () => {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const usable: Activity = {
+        ...unit.activities[0],
+        id: 'usable',
+        livesPolicy: 'RECOVERY',
+        challengeId: 'challenge-recovery',
+      };
+      const empty: Activity = {
+        ...unit.activities[0],
+        id: 'empty',
+        livesPolicy: 'RECOVERY',
+        challengeId: undefined,
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({ ...current, sections: [{ ...unit, activities: [usable, empty] }] }),
+      );
+      store.syncSections();
+
+      expect(store.isLastRecoveryNode('usable')).toBe(false);
+      expect(store.isLastRecoveryWayBack('usable')).toBe(true);
+      expect(store.isLastRecoveryWayBack('empty')).toBe(false);
+    });
+
+    it('counts an empty recovery node as a recovery node, as the backend does', () => {
+      const { nodeId } = openWithOnlyRecovery(undefined);
+
+      expect(store.isLastRecoveryNode(nodeId)).toBe(true);
     });
   });
 

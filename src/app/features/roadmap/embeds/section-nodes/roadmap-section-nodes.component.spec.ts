@@ -1073,6 +1073,43 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).not.toContain(node.id);
   });
 
+  it('warns that lives cannot be recovered when the node removed is a recovery one', () => {
+    const { fixture, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+
+    expect(component.removalTexts({ kind: 'node', node: recovery }).lead).toBe(
+      'roadmapNodes.removeRecoveryConfirmLead',
+    );
+    expect(component.removalTexts({ kind: 'node', node }).lead).not.toContain('Recovery');
+  });
+
+  it('says so when the recovery node removed is the last one of the course', () => {
+    const { fixture, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+    vi.spyOn(component.store, 'isLastRecoveryNode').mockReturnValue(true);
+
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+
+    expect(component.removalTexts({ kind: 'node', node: recovery }).lead).toBe(
+      'roadmapNodes.removeLastRecoveryConfirmLead',
+    );
+  });
+
+  it('reads the recovery pool again after removing a recovery node', () => {
+    const { fixture, section, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+    const loadPool = vi.spyOn(component.recovery, 'loadPool').mockReturnValue();
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+    vi.spyOn(component.store, 'removeActivity').mockImplementation((_unit, _id, ok) => ok?.());
+    component.pendingRemoval.set({ kind: 'node', node: recovery });
+
+    component.confirmRemoval();
+
+    expect(loadPool).toHaveBeenCalledWith(section.id);
+  });
+
   it('keeps a required node when the removal is cancelled', () => {
     const { fixture, section, node } = nodeWithDependents(true);
     const component = fixture.componentInstance;

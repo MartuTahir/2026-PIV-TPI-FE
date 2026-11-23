@@ -418,7 +418,7 @@
                   [retriesShown]="livesShown() !== 'NONE'"
                   [itemsAllowed]="nodeItemsAllowed()"
                   [itemsSummaryText]="nodeItemsSummary()"
-                  [itemsLocked]="isReadOnly() || examOn() || !form.settings().itemsAllowed"
+                  [itemsLocked]="isReadOnly() || examOn()"
                   [aiShown]="!aiHidden()"
                   [disabled]="isReadOnly() || saving()"
                   [resetLabel]="'challengeNodeCreate.scope.inheritAll'"
@@ -436,6 +436,11 @@
                       [selected]="nodeEffectsAvailable()"
                       (selectedChange)="setNodeItemEffects($event)"
                     />
+                    @if (nodeWidensItems()) {
+                      <generic-callout tone="warning" density="compact" [live]="false">
+                        <p>{{ 'challengeNodeCreate.items.nodeWidens' | t }}</p>
+                      </generic-callout>
+                    }
                   </div>
                   <generic-select
                     rulesLives
@@ -446,6 +451,11 @@
                     [disabled]="isReadOnly() || saving() || examOn() || recoveryOnly() === '1'"
                     (valueChange)="setLivesMode($event)"
                   />
+                  @if (nodeAiBlockedText(); as blocked) {
+                    <generic-callout rulesAi tone="warning" density="compact" [live]="false">
+                      <p>{{ blocked }}</p>
+                    </generic-callout>
+                  }
                   <app-challenge-rules-card
                     rulesAi
                     fieldsShown="ai"

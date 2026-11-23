@@ -31819,6 +31819,8 @@
     "removeConfirmLead": "O nó é removido do mapa. O recurso, se tiver, permanece no curso e você pode adicioná-lo novamente.",
     "removeConfirmAria": "Confirmar a exclusão do nó {{ name }}",
     "removeConfirm": "Excluir nó",
+    "removeRecoveryConfirmLead": "Os estudantes que ficarem sem vidas poderão recuperá-las a partir deste nó. Se você removê-lo, esse caminho some da unidade.",
+    "removeLastRecoveryConfirmLead": "É o único nó de recuperação do curso. Sem ele, os estudantes que ficarem sem vidas não poderão recuperá-las. Os trabalhos de recuperação pendentes da unidade são cancelados.",
     "removeNodeWithResourceConfirmLead": "O nó e o recurso anexado a ele serão excluídos. Os alunos deixarão de vê-los e não será possível recuperá-los daqui.",
     "removeNodeWithResourceConfirmAria": "Confirmar a exclusão do nó e do seu recurso {{ name }}",
     "removeNodeWithResourceConfirm": "Excluir nó e recurso",
@@ -32054,7 +32056,7 @@
     "levelFailed": "Não foi possível atualizar seu nível e XP.",
     "networkFailed": "A conexão não pôde ser estabelecida. Verifique sua conexão e tente a ação novamente.",
     "courseManagement": "Os cursos são gerenciados em Meus cursos. Retorne a essa tela para criar ou gerenciar um curso.",
-    "lastRecoveryNode": "O curso precisa de pelo menos um nó de recuperação: você não pode removê-lo nem mudar o perfil.",
+    "lastRecoveryNode": "O curso precisa de pelo menos um nó de recuperação: você não pode mudar o perfil dele nem excluir a unidade.",
     "recoveryRulesFailed": "O nó ficou como recuperação, mas não foi possível remover seus pré-requisitos. Revise as regras da unidade e tente novamente.",
     "templateOk": "Roteiro criado a partir do template",
     "templateFailed": "Não foi possível criar o roteiro a partir do template. Atualize a página para verificar se foi criado antes de tentar de novo."
@@ -43684,6 +43686,7 @@
     "backToRoadmap": "Voltar ao roadmap"
   },
   "recovery": {
+    "noAiHint": "Sem IA calibrada, a recuperação alterna entre os desafios desta seção. Os que você adicionar depois entram sozinhos.",
     "nodeTitle": "Recuperação de vida",
     "drawerTitle": "Recuperação de vida",
     "drawerSubtitle": "Os desafios desta seção rotacionam quando o aluno já concluiu o ativo ou depois de uma tentativa de recuperação.",
@@ -45536,6 +45539,11 @@
     }
   },
   "challengeNodeCreate": {
+    "ai": {
+      "blocked": {
+        "not-calibrated": "A IA deste curso foi solicitada, mas ainda não está calibrada: este nó não pode definir sua própria IA até a calibração ser aprovada."
+      }
+    },
     "courseStep": {
       "title": "Quando é liberado",
       "description": "Por padrão o aluno o vê e pode começá-lo assim que você o publica.",
@@ -45894,6 +45902,7 @@
       "on": "Ativos",
       "off": "Inativos",
       "nodeHint": "Esta seleção se aplica somente a este nó; ela não altera as configurações do desafio.",
+      "nodeWidens": "O desafio não permite estes itens. Eles são habilitados só neste nó e não mudam o desafio.",
       "offHint": "Neste desafio os alunos não podem usar itens da loja.",
       "effectsRequired": "Escolha pelo menos um item ou desative o uso de itens."
     },
