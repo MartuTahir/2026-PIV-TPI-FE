@@ -30,7 +30,11 @@ import { provideFakeAuthoringParameters } from '../../../challenges/data-access/
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
-import { markPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import {
+  markPracticalContentSaved,
+  markPracticalRevisionFrozen,
+  practicalRevisionFrozenKey,
+} from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import {
   provideFakeLanguageCatalog,
   publishingOption,
@@ -285,6 +289,8 @@ const recoveryJobs = signal<readonly RecoveryJob[]>([]);
 const recoveryJobsSettled = signal(true);
 const beginGeneration = vi.fn<(jobId: string) => void>();
 const getChallengeVersions = vi.fn((_id: string, _options?: unknown) => of<ChallengeVersion[]>([]));
+/** What a test changes in the catalog entry of the edited challenge, e.g. to make it a published practical one. */
+const catalogOverride = signal<Partial<Challenge>>({});
 
 /**
  * Builds the page with every service it reads stubbed. `realTemplate` keeps the shipped markup,
@@ -322,6 +328,7 @@ async function createPage(
   warning.mockReset();
   editChallengeLoadingStub.set(false);
   editChallengeErrorStub.set(undefined);
+  catalogOverride.set({});
   sessionStorage.clear();
 
   // The shipped markup, with everything it mounts treated as unknown: only the stack selector
@@ -427,7 +434,9 @@ async function createPage(
           getChallengeResource: (id?: () => string | undefined): unknown => ({
             value: computed(() => {
               const target = id?.();
-              return (target ? EXISTING_CHALLENGES[target]?.catalog : undefined) ?? CREATED;
+              const catalog =
+                (target ? EXISTING_CHALLENGES[target]?.catalog : undefined) ?? CREATED;
+              return { ...catalog, ...catalogOverride() };
             }),
             isLoading: editChallengeLoadingStub,
             error: editChallengeErrorStub,
@@ -991,6 +1000,63 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
     expect(updateChallenge).not.toHaveBeenCalled();
     expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain('select=node-edit');
+  });
+
+  describe('publishing the new revision when the edit ends', () => {
+    const publication = (): (HTMLElement & { challengeId?: string }) | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('tpi-revision-publication');
+
+    it('holds the way out for a published practical challenge until its revision is published', async () => {
+      catalogOverride.set({ type: 'PRACTICAL', status: 'PUBLISHED' });
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+      expect(publication()?.challengeId).toBe(CREATED.id);
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      publication()?.dispatchEvent(new CustomEvent('finished'));
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain(
+        'select=node-edit',
+      );
+    });
+
+    it('does not freeze again a revision the editor already froze when it was left by the browser back', async () => {
+      catalogOverride.set({ type: 'PRACTICAL', status: 'PUBLISHED' });
+      markPracticalRevisionFrozen(CREATED.id);
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledOnce();
+      sessionStorage.removeItem(practicalRevisionFrozenKey(CREATED.id));
+    });
+
+    it('does not publish a revision for a practical challenge that is not published', async () => {
+      catalogOverride.set({ type: 'PRACTICAL', status: 'DRAFT' });
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledOnce();
+    });
+
+    it('does not publish a revision for a theoretical challenge', async () => {
+      catalogOverride.set({ type: 'THEORETICAL', status: 'PUBLISHED' });
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledOnce();
+    });
   });
 
   /** A loaded quiz with unsaved edits whose save reports back as the real composer does. */
@@ -2446,7 +2512,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.contentState()).toBe('generated');
     expect(page.contentStepValid()).toBe(true);
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
-    // A browser back only unlocks the step: the wizard never submits by itself.
+    // A browser back only unlocks the step: the wizard never submits by itself (the editor froze the revision on its way out).
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 

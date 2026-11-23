@@ -5,6 +5,8 @@ import {
   buildGradingYml,
   buildTemplateSyncRequest,
   composeTemplateFiles,
+  isTemplateInPlace,
+  sameTemplateRefs,
   templateOperationId,
 } from './course-import.template';
 
@@ -219,5 +221,41 @@ describe('buildTemplateSyncRequest', () => {
     );
 
     expect(moved.operationId).not.toBe(first.operationId);
+  });
+});
+
+describe('the reads a template sync is checked against', () => {
+  const TEMPLATE: ImportPracticalTemplate = {
+    starterFiles: [{ path: 'src/main/java/ar/edu/utn/Gcd.java', content: '// TODO' }],
+    visibleTests: [{ path: 'src/test/java/ar/edu/utn/GcdTest.java', content: 'class GcdTest {}' }],
+    hiddenTests: [
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/GcdHiddenTest.java', content: 'class H {}' },
+    ],
+  };
+
+  it('treats two reads with the same commits as the same template', () => {
+    const read = { mainSha: 'a'.repeat(40), testsSha: '0'.repeat(40) };
+    expect(sameTemplateRefs(read, { ...read })).toBe(true);
+    expect(sameTemplateRefs(read, { ...read, mainSha: 'b'.repeat(40) })).toBe(false);
+    expect(sameTemplateRefs(read, { ...read, testsSha: 'c'.repeat(40) })).toBe(false);
+  });
+
+  it('finds the document files in place only when every one of them has its content', () => {
+    const inPlace = composeTemplateFiles([], TEMPLATE);
+    expect(isTemplateInPlace(inPlace, TEMPLATE)).toBe(true);
+
+    const edited = inPlace.map(file =>
+      file.path === 'src/main/java/ar/edu/utn/Gcd.java' ? { ...file, content: 'x' } : file,
+    );
+    expect(isTemplateInPlace(edited, TEMPLATE)).toBe(false);
+    expect(isTemplateInPlace([], TEMPLATE)).toBe(false);
+  });
+
+  it('is not in place while a stale test file of the repository remains', () => {
+    const withStale = [
+      ...composeTemplateFiles([], TEMPLATE),
+      { path: 'src/test/java/ar/edu/utn/visible/OldVisibleTest.java', content: 'class Old {}' },
+    ];
+    expect(isTemplateInPlace(withStale, TEMPLATE)).toBe(false);
   });
 });

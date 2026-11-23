@@ -40,6 +40,8 @@ import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
 import { CharacterModalComponent } from '../character-modal/character-modal.component';
 import { CoursePillMenuComponent } from '../course-pill-menu/course-pill-menu.component';
+import { CoursePickerComponent } from '../../../features/admin/ui/course-picker/course-picker.component';
+import { AdminHomeCourseScopeService } from './admin-home-course-scope.service';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { coursePlaceOf } from './student-course-pill/student-course-place';
 import { StudentCoursePillComponent } from './student-course-pill/student-course-pill.component';
@@ -76,6 +78,7 @@ export interface TopbarUser {
     GenericPopover,
     AccountPreferencesComponent,
     CharacterModalComponent,
+    CoursePickerComponent,
     CoursePillMenuComponent,
     NotificationBellComponent,
     NoticeDotComponent,
@@ -104,6 +107,7 @@ export class TopbarComponent {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   protected readonly chatPanel = inject(ChatPanelStateService);
+  protected readonly adminHomeCourseScope = inject(AdminHomeCourseScopeService);
   /** Full-screen chat is portaled to the page, so the popover must not dismiss under it. */
   protected readonly chatExpanded = signal(false);
   private readonly injector = inject(Injector);

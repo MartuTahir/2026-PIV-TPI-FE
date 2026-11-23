@@ -841,6 +841,8 @@ describe('grading suite and unselected component refusals in the preview', () =>
     ['PRACTICAL_GRADING_SUITE_SPANS_COMPONENTS', 'previewSuiteSpansComponents'],
     ['PRACTICAL_GRADING_SUITE_WITHOUT_COMPONENT', 'previewSuiteWithoutComponent'],
     ['PRACTICAL_GRADING_SUITE_IN_SUPPORT_COMPONENT', 'previewSuiteInSupportComponent'],
+    // Since #658 a preview refuses a suite map it cannot rewrite (issue #660).
+    ['PRACTICAL_GRADING_SUITE_MAP_UNWRITABLE', 'previewSuiteMapUnwritable'],
   ])('maps %s for the draft preview', (code, key) => {
     const mapped = bugFixPreviewRequestProblem(refusal(code));
     expect(mapped).toBe(`${NS}.${key}`);

@@ -91,7 +91,12 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import type { TeachingDestination } from '../../../challenges/data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
-import { isPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import {
+  isPracticalContentSaved,
+  isPracticalRevisionFrozen,
+  markPracticalRevisionFrozen,
+} from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import { RevisionPublicationComponent } from '../../../challenges/practical-challenges/retest/ui/revision-publication/revision-publication.component';
 import { GRADING_PLAN_ENABLED } from '../../../challenges/practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../../challenges/practical-challenges/data-access/grading-plan.service';
 import { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
@@ -522,6 +527,7 @@ const NOTHING_SAVED: Progress = {
     ComposeQuizPageComponent,
     ChallengeAudiencePickerComponent,
     ExistingChallengeDrawerComponent,
+    RevisionPublicationComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -1036,6 +1042,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }));
   });
   readonly existingId = signal('');
+  /** The published practical challenge whose new revision is being published after its edit; empty when none. */
+  protected readonly publishingRevisionOf = signal('');
   private readonly needsLoadedChallenge = computed(
     () =>
       !!this.nodeId() ||
@@ -4629,9 +4637,46 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       .finally(() => this.saving.set(false));
   }
 
-  /** Leaves the edit once everything is saved: the one success message of the flow goes here. */
+  /**
+   * Whether the edit that just ended changed a practical challenge that was already published: its new revision
+   * is frozen then, so new attempts and the retest of the submitted ones use it. There is no publish step for the
+   * professor: the challenge is published since it was created.
+   */
+  private editedPublishedPractical(): boolean {
+    const catalog = this.editCatalog.value();
+    const id = this.existingId();
+    return (
+      !!id &&
+      this.source() !== 'replacement' &&
+      this.node()?.challengeId === id &&
+      catalog?.id === id &&
+      catalog.type === 'PRACTICAL' &&
+      catalog.status === 'PUBLISHED'
+    );
+  }
+
+  /** Ends the edit once everything is saved; a published practical challenge publishes its new revision first. */
   private finishEditedNode(): void {
     this.leaveConfirmed = true;
+    // The editor freezes by itself when it is left without the hand-back (browser back): never twice.
+    if (this.editedPublishedPractical() && !isPracticalRevisionFrozen(this.existingId())) {
+      this.publishingRevisionOf.set(this.existingId());
+      return;
+    }
+    this.leaveEditedNode();
+  }
+
+  /** The revision was frozen here: the editor must not freeze it again on a later exit. */
+  protected markRevisionFrozen(challengeId: string): void {
+    markPracticalRevisionFrozen(challengeId);
+  }
+
+  /**
+   * Leaves the editor once the new revision is published, or when there is none to publish: the one success
+   * message of the flow goes here.
+   */
+  protected leaveEditedNode(): void {
+    this.publishingRevisionOf.set('');
     this.toast.success(this.i18n.t('roadmapStore.nodeSaved'));
     const tree = this.router.parseUrl(this.exitUrl());
     tree.queryParams = { ...tree.queryParams, select: this.nodeId() };
