@@ -135,6 +135,8 @@ export class SectionEditorDrawerComponent implements OnInit {
   readonly section = input.required<SectionResponse>();
   /** `inline` leaves the form in a page that draws the steps and the buttons and calls `save`. */
   readonly presentation = input<'drawer' | 'inline'>('drawer');
+  /** Step/tab selected when the editor opens (e.g. `rules` when jumping to section prerequisites). */
+  readonly initialTab = input<SectionTab>('general');
   /** Every subsection inside the section, at any depth, as the page listed them. */
   readonly subsections = input<readonly SectionResponse[]>([]);
   readonly roadmapGroupIds = input<readonly string[]>([]);
@@ -165,7 +167,7 @@ export class SectionEditorDrawerComponent implements OnInit {
 
   private readonly settingsEditor = viewChild<SectionSettingsEditorComponent>('sectionSettings');
 
-  readonly activeTab = signal<SectionTab>('general');
+  readonly activeTab = linkedSignal<SectionTab>(() => this.initialTab());
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly visibilityError = signal('');

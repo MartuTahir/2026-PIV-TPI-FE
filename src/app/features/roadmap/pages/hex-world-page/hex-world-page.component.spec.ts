@@ -2473,6 +2473,80 @@ describe('PlayComponent', () => {
       expect(html.textContent).not.toContain('Leer');
     });
 
+    describe('reading asked from the node list', () => {
+      /** The page's list handlers and its pending request, which are not part of its public API. */
+      interface NodeMenuApi {
+        readFromNodeMenu(nodeId: string): void;
+        pickNode(nodeId: string): void;
+        pendingRead(): string | null;
+      }
+      const menu = (fixture: ComponentFixture<HexWorldPageComponent>): NodeMenuApi =>
+        fixture.componentInstance as unknown as NodeMenuApi;
+
+      it('opens it on arrival, once the detail of the node is unlocked', async () => {
+        const fixture = await openSection('u1');
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        expect(menu(fixture).pendingRead()).toBe('u1-a1');
+        expect(fixture.componentInstance.reading()).toBeNull();
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+        expect(fixture.componentInstance.reading()?.attachmentId).toBe('u1-a1');
+        expect(menu(fixture).pendingRead()).toBeNull();
+      });
+
+      it('opens it right away when the character already stands at the chest', async () => {
+        const fixture = await openSection('u1');
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        fixture.detectChanges();
+        await settle();
+
+        expect(fixture.componentInstance.reading()?.attachmentId).toBe('u1-a1');
+      });
+
+      it('never opens a reading the node detail does not unlock, and says nothing is pending', async () => {
+        class Closed extends InMemoryRoadmapAdapter {
+          override getNodeDetail(_courseId: string, nodeId: string): Observable<NodeDetail> {
+            return of({ id: nodeId, status: 'locked' });
+          }
+        }
+        const fixture = await openSection('u1', Closed);
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+        expect(fixture.componentInstance.reading()).toBeNull();
+        expect(menu(fixture).pendingRead()).toBeNull();
+      });
+
+      it('drops it when another row of the list is picked before arriving', async () => {
+        const fixture = await openSection('u1');
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        menu(fixture).pickNode('u1-a3');
+        expect(menu(fixture).pendingRead()).toBeNull();
+        // The way to the other node passes by the first chest: nothing opens by surprise.
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+        expect(fixture.componentInstance.reading()).toBeNull();
+      });
+
+      it('keeps it when the same row is picked again', async () => {
+        const fixture = await openSection('u1');
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        menu(fixture).pickNode('u1-a1');
+
+        expect(menu(fixture).pendingRead()).toBe('u1-a1');
+      });
+    });
+
     /** In-memory port whose unlocked node details carry the material the test queues. */
     function adapterServing(materials: (NodeMaterial | undefined)[]): Type<RoadmapDataPort> {
       let calls = 0;
@@ -3275,6 +3349,27 @@ describe('PlayComponent', () => {
       );
     });
 
+    it.each(['fogged', 'nowhere'] as const)(
+      'drops a reading asked from the list when the trip to its node is %s',
+      async trip => {
+        const fixture = await openSection('u1');
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        fixture.componentRef.setInput('node', 'u1-a1');
+        fixture.detectChanges();
+        await settle();
+        goToNode.mockReturnValueOnce(trip);
+
+        const api = fixture.componentInstance as unknown as {
+          readFromNodeMenu(nodeId: string): void;
+          pendingRead(): string | null;
+        };
+        api.readFromNodeMenu('u1-a1');
+
+        expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
+        expect(api.pendingRead()).toBeNull();
+      },
+    );
+
     it('walks again when the same node is tapped once more (its link leaves the URL as it is)', async () => {
       const fixture = await openSection('u1');
       vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -3517,7 +3612,7 @@ describe('PlayComponent', () => {
       openMarket!.click();
       await settle();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID], {
+      expect(navigate).toHaveBeenCalledWith(['/courses', COURSE_SEED_ID, 'market'], {
         queryParams: { returnTo: router.url },
       });
     });
@@ -3531,7 +3626,7 @@ describe('PlayComponent', () => {
 
       fixture.componentInstance.goToMarket();
 
-      expect(navigate).toHaveBeenCalledWith(['/o/tup/marketplace', 'course', COURSE_SEED_ID], {
+      expect(navigate).toHaveBeenCalledWith(['/o/tup/courses', COURSE_SEED_ID, 'market'], {
         queryParams: { returnTo: world },
       });
     });
@@ -4677,8 +4772,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       comp.openReview();
 
+      // The roadmap already played the item recap: the review does not play it again.
       expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
         queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
+        state: { itemRecapSeen: true },
       });
       fixture.destroy();
     });

@@ -201,7 +201,12 @@ function platformCalibration(): CalibrationScope {
   const templatesApi = inject(RubricTemplatesService);
   // An httpResource throws on `value()` after a failure: every read goes through a safe resource.
   const profile = safeResource(profileApi.profileResource());
-  const history = safeResource(runsApi.runsResource());
+  const page = signal<{ page: number; size: number } | undefined>(undefined);
+  const history = safeResource(runsApi.runsResource(page));
+  const pageRuns = computed(() => {
+    const answer = history.value();
+    return answer === undefined ? undefined : historyRunsOf(answer);
+  });
   const evaluator = safeResource(runsApi.activeEvaluatorResource());
   const goldenSetsApi = inject(InstitutionalGoldenSetsService);
   const cases = goldenSetsApi.goldenSetsResource();
@@ -225,17 +230,32 @@ function platformCalibration(): CalibrationScope {
     cases,
     casesFor: rubricId => institutionalCasesFor(cases.value()?.items ?? [], rubricId),
     runs: {
-      groups: computed<ScopeGroup[] | undefined>(() => {
-        const answer = history.value();
-        return answer === undefined
-          ? undefined
-          : historyRunsOf(answer).map(run => ({
-              id: run.id,
-              state: groupStateOf(run),
-              created_at: run.created_at,
-              runs: [run],
-            }));
-      }),
+      groups: computed<ScopeGroup[] | undefined>(() =>
+        pageRuns()?.map(run => ({
+          id: run.id,
+          state: groupStateOf(run),
+          created_at: run.created_at,
+          runs: [run],
+        })),
+      ),
+      total: computed(() => history.value()?.total),
+      shouldPoll: computed(() => pageRuns()?.some(run => groupStateOf(run) === 'RUNNING') ?? false),
+      setPage: (number, size) => page.set({ page: number, size }),
+      groupFor: runId => {
+        const selected = safeResource(runsApi.runResource(runId));
+        return {
+          ...selected,
+          value: computed(() => {
+            const answer = selected.value();
+            if (answer === undefined) return undefined;
+            if (answer === null) return null;
+            const [run] = historyRunsOf([answer]);
+            return run
+              ? { id: run.id, state: groupStateOf(run), created_at: run.created_at, runs: [run] }
+              : null;
+          }),
+        };
+      },
       isLoading: history.isLoading,
       error: history.error,
       reload: () => void history.reload(),

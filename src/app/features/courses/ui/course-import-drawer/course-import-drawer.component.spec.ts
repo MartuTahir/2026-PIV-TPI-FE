@@ -26,6 +26,27 @@ const VALID_DOCUMENT = {
   ],
 };
 
+/** The same document, with two files declared in its one section. */
+const DOCUMENT_WITH_FILES = {
+  ...VALID_DOCUMENT,
+  units: [
+    {
+      ref: 'u1',
+      name: 'Unidad uno',
+      sections: [
+        {
+          ref: 's1',
+          name: 'Componentes',
+          archivosPendientes: [
+            { nombre: 'guia.pdf', descripcion: 'Apunte de la clase 1' },
+            { nombre: 'faltante.pdf' },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 const PROMPT = '# Instrucciones para la IA';
 const TEMPLATE = '{"format":"tpi.course-create/v1"}';
 
@@ -41,6 +62,16 @@ describe('CourseImportDrawerComponent', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
   };
+
+  /** Lets the open effect and the asset reads settle, then redraws. */
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 3; i++) {
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+  };
+
+  const file = (name: string, content = 'x'): File => new File([content], name);
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -101,7 +132,7 @@ describe('CourseImportDrawerComponent', () => {
     component.onJsonChange(JSON.stringify(wrong));
     component.review();
     fixture.detectChanges();
-    component.goToStep(2);
+    component.goToStep(1);
     fixture.detectChanges();
 
     const rows = [...root().querySelectorAll('.issues li')];
@@ -109,6 +140,8 @@ describe('CourseImportDrawerComponent', () => {
     expect(
       rows.some(row => row.querySelector('.issue-path')?.textContent?.includes('modality')),
     ).toBe(true);
+    component.goToStep(2);
+    fixture.detectChanges();
     expect(root().querySelector<HTMLButtonElement>('#applyImport button')?.disabled).toBe(true);
   });
 
@@ -139,11 +172,11 @@ describe('CourseImportDrawerComponent', () => {
 
   it('keeps the picked file name while the review is of the file text', async () => {
     setup();
-    const file = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
+    const picked = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
       type: 'application/json',
     });
 
-    await component.onFilesSelected([file]);
+    await component.onFilesSelected([picked]);
     component.review();
 
     expect(component.fileName()).toBe('curso.json');
@@ -152,11 +185,11 @@ describe('CourseImportDrawerComponent', () => {
   it('shows the pasted-text label when the text was edited after picking the file', async () => {
     setup();
     const pastedText = TestBed.inject(I18nPort).t('courses.import.ui.load.pastedText');
-    const file = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
+    const picked = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
       type: 'application/json',
     });
 
-    await component.onFilesSelected([file]);
+    await component.onFilesSelected([picked]);
     component.onJsonChange(JSON.stringify({ ...VALID_DOCUMENT, format: 'otro' }));
     component.review();
 
@@ -166,66 +199,58 @@ describe('CourseImportDrawerComponent', () => {
 
   it('clears the file name when the textarea is cleared', async () => {
     setup();
-    const file = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
+    const picked = new File([JSON.stringify(VALID_DOCUMENT)], 'curso.json', {
       type: 'application/json',
     });
 
-    await component.onFilesSelected([file]);
+    await component.onFilesSelected([picked]);
     component.onJsonChange('');
 
     expect(component.fileName()).toBe('');
   });
 
-  it('starts on the prompt step and shows the prompt read-only', async () => {
+  it('starts on the guide step, with the prompt and the template in it', async () => {
     setup();
-    // The open effect runs on the first check; the asset read settles on the next ones.
-    for (let i = 0; i < 3; i++) {
-      await fixture.whenStable();
-      fixture.detectChanges();
-    }
+    await settle();
 
-    expect(component.steps().map(step => step.id)).toEqual(['prompt', 'template', 'load']);
-    expect(component.activeStep()).toBe('prompt');
+    expect(component.steps().map(step => step.id)).toEqual(['guide', 'json', 'files']);
+    expect(component.activeStep()).toBe('guide');
     expect(component.promptText()).toBe(PROMPT);
-    const viewer = root().querySelector<HTMLTextAreaElement>('#promptViewer textarea');
-    expect(viewer?.value).toBe(PROMPT);
+    expect(root().querySelector<HTMLTextAreaElement>('#promptViewer textarea')?.value).toBe(PROMPT);
+    expect(root().querySelector<HTMLTextAreaElement>('#templateViewer textarea')?.value).toBe(
+      TEMPLATE,
+    );
   });
 
-  it('walks prompt, template and load JSON with Next and Back', async () => {
+  it('walks guide, JSON and files with Next and Back', async () => {
     setup();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await settle();
     expect(root().querySelector('#previousStep')).toBeNull();
 
     root().querySelector<HTMLElement>('#nextStep')?.click();
-    await fixture.whenStable();
     fixture.detectChanges();
-
-    expect(component.activeStep()).toBe('template');
-    const panel = root().querySelector('.step-panel:not([hidden])');
-    expect(panel?.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe(TEMPLATE);
-    expect(panel?.querySelector('#downloadTemplate')).not.toBeNull();
-    expect(panel?.querySelector('#copyTemplate')).not.toBeNull();
+    expect(component.activeStep()).toBe('json');
+    expect(root().querySelector('#importJson')).not.toBeNull();
+    expect(root().querySelector('#applyImport')).toBeNull();
 
     root().querySelector<HTMLElement>('#nextStep')?.click();
     fixture.detectChanges();
-
-    expect(component.activeStep()).toBe('load');
+    expect(component.activeStep()).toBe('files');
     expect(root().querySelector('#nextStep')).toBeNull();
-    expect(root().querySelector('#importJson')).not.toBeNull();
+    expect(root().querySelector('#applyImport')).not.toBeNull();
 
     root().querySelector<HTMLElement>('#previousStep')?.click();
     fixture.detectChanges();
-    expect(component.activeStep()).toBe('template');
+    expect(component.activeStep()).toBe('json');
   });
 
   it('lets the teacher jump straight to the JSON step from the stepper', () => {
     setup();
 
-    component.onStepClick({ index: 2 });
+    component.onStepClick({ index: 1 });
     fixture.detectChanges();
 
-    expect(component.activeStep()).toBe('load');
+    expect(component.activeStep()).toBe('json');
   });
 
   it('shows the finish button on the last step only, enabled once the document is valid', () => {
@@ -248,10 +273,7 @@ describe('CourseImportDrawerComponent', () => {
 
   it('holds the first edit back and asks for confirmation before the prompt can be edited', async () => {
     setup();
-    for (let i = 0; i < 3; i++) {
-      await fixture.whenStable();
-      fixture.detectChanges();
-    }
+    await settle();
     const viewer = root().querySelector<HTMLTextAreaElement>('#promptViewer textarea');
     const event = new Event('beforeinput', { bubbles: true, cancelable: true });
 
@@ -269,10 +291,7 @@ describe('CourseImportDrawerComponent', () => {
 
   it('keeps the viewer read-only when the teacher cancels the warning', async () => {
     setup();
-    for (let i = 0; i < 3; i++) {
-      await fixture.whenStable();
-      fixture.detectChanges();
-    }
+    await settle();
     const viewer = root().querySelector<HTMLTextAreaElement>('#promptViewer textarea');
 
     viewer?.dispatchEvent(new Event('beforeinput', { bubbles: true, cancelable: true }));
@@ -286,10 +305,7 @@ describe('CourseImportDrawerComponent', () => {
 
   it('restores the original prompt, and only enables the button once it was edited', async () => {
     setup();
-    for (let i = 0; i < 3; i++) {
-      await fixture.whenStable();
-      fixture.detectChanges();
-    }
+    await settle();
     const restore = (): HTMLButtonElement | null =>
       root().querySelector<HTMLButtonElement>('#restorePrompt button');
     expect(restore()?.disabled).toBe(true);
@@ -308,11 +324,7 @@ describe('CourseImportDrawerComponent', () => {
     setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    component.goToStep(1);
-    for (let i = 0; i < 3; i++) {
-      await fixture.whenStable();
-      fixture.detectChanges();
-    }
+    await settle();
 
     component.onTemplateEdit('{"mine":true}');
     await component.copyTemplate();
@@ -320,9 +332,45 @@ describe('CourseImportDrawerComponent', () => {
     expect(writeText).toHaveBeenCalledWith('{"mine":true}');
   });
 
+  it('copies the prompt and the template together, the template as a json block', async () => {
+    setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    await settle();
+
+    await component.copyGuide();
+
+    expect(writeText).toHaveBeenCalledWith(`${PROMPT}\n\n\`\`\`json\n${TEMPLATE}\n\`\`\`\n`);
+    expect(component.feedback()).toBe('Copiado al portapapeles');
+  });
+
+  it('downloads the prompt and the template as one markdown file', async () => {
+    setup();
+    await settle();
+    const created: Blob[] = [];
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob: Blob | MediaSource) => {
+      created.push(blob as Blob);
+      return 'blob:guide';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+
+    await component.downloadGuide();
+
+    expect(names).toEqual(['prompt-y-plantilla-curso.md']);
+    expect(created).toHaveLength(1);
+    expect(created[0].type).toBe('text/markdown');
+    expect(await created[0].text()).toBe(`${PROMPT}\n\n\`\`\`json\n${TEMPLATE}\n\`\`\`\n`);
+  });
+
   it('puts the caret on the line the error names and selects it', () => {
     setup();
-    component.goToStep(2);
+    component.goToStep(1);
     const text = ['{', '  "a": 1,', '  "b": oops', '}'].join('\n');
     component.onJsonChange(text);
     fixture.detectChanges();
@@ -336,7 +384,7 @@ describe('CourseImportDrawerComponent', () => {
 
   it('offers a go-to-line button for an error with a position, and none for the others', () => {
     setup();
-    component.goToStep(2);
+    component.goToStep(1);
     component.onJsonChange(['{', '  "format": "tpi.course-create/v1",', '  oops', '}'].join('\n'));
     component.review();
     fixture.detectChanges();
@@ -352,7 +400,7 @@ describe('CourseImportDrawerComponent', () => {
 
   it('follows the caret of the JSON field as the teacher moves in it', () => {
     setup();
-    component.goToStep(2);
+    component.goToStep(1);
     component.onJsonChange(['ab', 'cde'].join('\n'));
     fixture.detectChanges();
     const field = root().querySelector<HTMLTextAreaElement>('#importJson textarea');
@@ -403,5 +451,108 @@ describe('CourseImportDrawerComponent', () => {
     expect(root().querySelector('.feedback')?.textContent?.trim()).toBe(
       'No se pudo obtener el archivo. Probá de nuevo.',
     );
+  });
+
+  it('asks for a valid JSON on the files step while there is none', () => {
+    setup();
+    component.goToStep(2);
+    fixture.detectChanges();
+
+    const panel = root().querySelector('.step-panel:not([hidden])');
+    expect(panel?.textContent).toContain(
+      TestBed.inject(I18nPort).t('courses.import.ui.files.needJsonTitle'),
+    );
+    expect(component.fileRows()).toBeNull();
+  });
+
+  it('previews the delivered files against the pending files of the document', () => {
+    setup();
+    component.onJsonChange(JSON.stringify(DOCUMENT_WITH_FILES));
+    component.review();
+
+    component.onFilesPicked([file('GUIA.pdf'), file('otro.pdf'), file('malo.exe')]);
+
+    expect(component.fileRows()).toEqual({
+      declared: 2,
+      matched: [{ name: 'GUIA.pdf', place: 'Unidad uno · Subsección Componentes' }],
+      missing: [{ name: 'faltante.pdf', place: 'Unidad uno · Subsección Componentes' }],
+      extra: ['otro.pdf'],
+      rejected: [{ name: 'malo.exe', reason: 'Tipo de archivo no admitido' }],
+    });
+  });
+
+  it('lists nothing to match when the document declares no pending files', () => {
+    setup();
+    component.onJsonChange(JSON.stringify(VALID_DOCUMENT));
+    component.review();
+
+    component.onFilesPicked([file('guia.pdf')]);
+
+    expect(component.fileRows()?.declared).toBe(0);
+    expect(component.fileRows()?.extra).toEqual(['guia.pdf']);
+  });
+
+  it('keeps a file once when it is picked twice, and removes the one the teacher drops', () => {
+    setup();
+    const guide = file('guia.pdf');
+    const other = file('otro.pdf');
+
+    component.onFilesPicked([guide]);
+    component.onFilesPicked([guide, other]);
+    expect(component.files()).toHaveLength(2);
+
+    component.removeFile(0);
+    expect(component.files()).toEqual([other]);
+  });
+
+  it('shows each file as one row: name with its title, size, and an icon-only remove button', () => {
+    setup();
+    component.onFilesPicked([new File(['x'.repeat(2048)], 'guia.pdf'), file('otro.pdf')]);
+    component.goToStep(2);
+    fixture.detectChanges();
+
+    const rows = [...root().querySelectorAll<HTMLElement>('.item-row')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0].querySelector('.item-name')?.textContent?.trim()).toBe('guia.pdf');
+    expect(rows[0].querySelector<HTMLElement>('.item-name')?.title).toBe('guia.pdf');
+    expect(rows[0].querySelector('.item-meta')?.textContent?.trim()).toBe('2,0 KB');
+
+    const remove = rows[0].querySelector<HTMLElement>('.remove-file');
+    expect(remove?.textContent?.trim()).toBe('');
+    expect(remove?.querySelector('button')?.getAttribute('aria-label')).toContain('guia.pdf');
+
+    remove?.click();
+    fixture.detectChanges();
+    expect(component.files().map(item => item.name)).toEqual(['otro.pdf']);
+    expect(root().querySelectorAll('.item-row')).toHaveLength(1);
+  });
+
+  it('hands the delivered files over with the document, before it is applied', () => {
+    setup();
+    component.onJsonChange(JSON.stringify(DOCUMENT_WITH_FILES));
+    component.review();
+    const guide = file('guia.pdf');
+    component.onFilesPicked([guide]);
+    const order: string[] = [];
+    vi.spyOn(component.applyFiles, 'emit').mockImplementation(() => order.push('files'));
+    vi.spyOn(component.apply, 'emit').mockImplementation(() => order.push('apply'));
+
+    component.applyImport();
+
+    expect(order).toEqual(['files', 'apply']);
+    expect(component.applyFiles.emit).toHaveBeenCalledWith([guide]);
+  });
+
+  it('applies with no files when the teacher skips the files step', () => {
+    setup();
+    component.onJsonChange(JSON.stringify(VALID_DOCUMENT));
+    component.review();
+    const applyFiles = vi.spyOn(component.applyFiles, 'emit');
+    const apply = vi.spyOn(component.apply, 'emit');
+
+    component.applyImport();
+
+    expect(applyFiles).toHaveBeenCalledWith([]);
+    expect(apply).toHaveBeenCalledTimes(1);
   });
 });

@@ -77,6 +77,13 @@ const RULES = {
    */
   recalculateGrades: ['PROFESSOR'],
   /**
+   * The retest of the submitted attempts after the tests or the rubric of a challenge changed
+   * (`/assessment/challenges/{id}/retest-*`: `practical-challenge.regrade.read` to read, `.regrade.write` to ask,
+   * `.grade-adjustment.write` to confirm, legacy PROFESSOR). The backend then applies the cohort rule: a teacher of
+   * the cohort reads, a professor or coordinator of the cohort acts, a read-only teacher gets 403 on the writes.
+   */
+  retestAttempts: ['PROFESSOR'],
+  /**
    * The turn and step budget of the assistant per challenge (`GET|PUT /challenges/{id}/assistant-usage-budget`,
    * `practical-challenge.rubric.read` and `.write`, legacy PROFESSOR), the same codes as the token caps beside it.
    */
@@ -636,6 +643,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
+  retestAttempts: ['practical-challenge.regrade.read'],
   readAssistantUsageBudget: ['practical-challenge.rubric.read'],
   editAssistantUsageBudget: ['practical-challenge.rubric.write'],
   readBugFixBaseline: ['practical-challenge.bugfix-baseline.read'],

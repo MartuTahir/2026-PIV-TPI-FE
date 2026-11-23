@@ -18,9 +18,11 @@
 } @else {
   <div
     class="layer"
-    role="dialog"
-    aria-modal="true"
+    [class.on-page]="onPage()"
+    [attr.role]="onPage() ? null : 'dialog'"
+    [attr.aria-modal]="onPage() ? null : 'true'"
     [attr.aria-label]="'resourceWizard.title' | t"
+    tabindex="-1"
     (keydown.escape)="requestClose()"
   >
     <app-resource-wizard
@@ -33,6 +35,7 @@
       [itemErrors]="itemErrors()"
       [uploadPort]="edit() ? null : uploadPort"
       [mode]="edit() ? 'edit' : 'add'"
+      [onPage]="onPage()"
       [editSeed]="editSeed()"
       [allowInteractiveHtml]="allowInteractiveHtml()"
       [indexingNotice]="edit()?.indexingNotice ?? null"

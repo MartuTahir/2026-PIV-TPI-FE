@@ -2,6 +2,10 @@
 export type EvaluationTeamFunction =
   'evaluator' | 'evaluator_b' | 'evaluator_arbiter' | 'calibration_copilot';
 
+/** Team functions assigned directly from their own cards in the models grid. */
+export type AssignableEvaluationTeamFunction =
+  'evaluator_b' | 'evaluator_arbiter' | 'calibration_copilot';
+
 /** The team rows in the order the screen lists them. */
 export const EVALUATION_TEAM_FUNCTIONS: readonly EvaluationTeamFunction[] = [
   'evaluator',
@@ -10,12 +14,17 @@ export const EVALUATION_TEAM_FUNCTIONS: readonly EvaluationTeamFunction[] = [
   'calibration_copilot',
 ];
 
-/** Functions an administrator assigns from the team section. The main evaluator is proposed and calibrated. */
-export const ASSIGNABLE_TEAM_FUNCTIONS: readonly EvaluationTeamFunction[] = [
+/** Functions an administrator assigns directly. The main evaluator is proposed and calibrated. */
+export const ASSIGNABLE_TEAM_FUNCTIONS: readonly AssignableEvaluationTeamFunction[] = [
   'evaluator_b',
   'evaluator_arbiter',
   'calibration_copilot',
 ];
+
+/** Stable card id used for drag-and-drop ordering in the models grid. */
+export function evaluationTeamCardId(fn: AssignableEvaluationTeamFunction): string {
+  return fn.toUpperCase();
+}
 
 /** What changing a member does to the calibrations already certified. */
 export type TeamChangeImpact = 'recalibrate' | 'none';

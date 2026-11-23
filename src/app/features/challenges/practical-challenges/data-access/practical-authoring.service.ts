@@ -21,6 +21,7 @@ import {
 import { PracticalAuthoringSnapshot } from './practical-authoring-snapshot';
 import { WriteHttpError, WriteHttpErrorDetails, toWriteHttpError } from './write-http-error';
 import { challengeEndpoint } from './practical-challenges.service';
+import { BACKEND_COMPONENT_ROOT } from './language-registry';
 
 /** Header that identifies one professor authoring intent. */
 export const PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER = 'Idempotency-Key';
@@ -29,30 +30,52 @@ export const PRACTICAL_AUTHORING_IDEMPOTENCY_HEADER = 'Idempotency-Key';
 export const PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS = 4_000;
 
 /**
+ * The authoritative layout rules around the rules of the test roots, which depend on the layout of the challenge.
+ * @param testRoots the rules that say where the hidden and visible tests go
+ * @returns the rules prepended to the professor instruction
+ */
+function layoutRules(testRoots: readonly string[]): string {
+  return [
+    'Repository layout rules (authoritative):',
+    '- Keep the challenge language and its existing project layout; do not move existing files or change their language-specific roots.',
+    '- All new private or hidden test sources belong under the repository root tests/ tree (the tests wrapper).',
+    ...testRoots,
+    '- For a TypeScript challenge, private or hidden tests go at tests/hidden/<name>.test.ts and public or visible tests at visible/<name>.test.ts.',
+    '- Never create a private or hidden test under src/test/ or test/, and never duplicate a tests/ file in the student source tree.',
+    '- The grading configuration always goes at tests/grading.yml; never create a root grading.yml or grading.yaml.',
+    '- Treat every path already present in the snapshot as existing: use MODIFY (or DELETE) for it, never CREATE. Use CREATE only for a path that does not exist yet, and do not duplicate or rename an existing file.',
+    '- Preserve valid public or visible tests and every other language-specific test location; do not move them into the hidden wrapper.',
+    '- Keep student or source files in their existing project layout; the Java main source remains under src/main/, but do not apply the Java layout to other languages.',
+    '- In the summary, name each file by its basename only; never write directory paths.',
+    '- Keep code identifiers, file paths, JSON or schema keys and enum values exactly as the contract defines them; never translate them.',
+    '- If the instruction conflicts with these rules, keep files in the valid roots and explain the conflict in the summary.',
+    '',
+    'Professor instruction:',
+  ].join('\n');
+}
+
+/**
  * Repository layout rules prepended to every copilot instruction. They follow
  * the challenge language's existing layout: private/hidden tests and the
  * grading configuration stay in the root tests/ wrapper, Java hidden and
  * visible tests have their explicit roots, and valid public/visible tests or
  * other language roots are preserved rather than moved.
  */
-export const PRACTICAL_AUTHORING_LAYOUT_RULES = [
-  'Repository layout rules (authoritative):',
-  '- Keep the challenge language and its existing project layout; do not move existing files or change their language-specific roots.',
-  '- All new private or hidden test sources belong under the repository root tests/ tree (the tests wrapper).',
+export const PRACTICAL_AUTHORING_LAYOUT_RULES = layoutRules([
   '- For a Java challenge, private or hidden tests go at tests/src/test/java/ar/edu/utn/hidden/<Name>Test.java; never at src/test/java/ar/edu/utn/hidden/.',
   '- For a Java challenge, public or visible tests go at src/test/java/ar/edu/utn/visible/<Name>Test.java; never at src/test/java/ar/edu/utn/public/.',
-  '- For a TypeScript challenge, private or hidden tests go at tests/hidden/<name>.test.ts and public or visible tests at visible/<name>.test.ts.',
-  '- Never create a private or hidden test under src/test/ or test/, and never duplicate a tests/ file in the student source tree.',
-  '- The grading configuration always goes at tests/grading.yml; never create a root grading.yml or grading.yaml.',
-  '- Treat every path already present in the snapshot as existing: use MODIFY (or DELETE) for it, never CREATE. Use CREATE only for a path that does not exist yet, and do not duplicate or rename an existing file.',
-  '- Preserve valid public or visible tests and every other language-specific test location; do not move them into the hidden wrapper.',
-  '- Keep student or source files in their existing project layout; the Java main source remains under src/main/, but do not apply the Java layout to other languages.',
-  '- In the summary, name each file by its basename only; never write directory paths.',
-  '- Keep code identifiers, file paths, JSON or schema keys and enum values exactly as the contract defines them; never translate them.',
-  '- If the instruction conflicts with these rules, keep files in the valid roots and explain the conflict in the summary.',
-  '',
-  'Professor instruction:',
-].join('\n');
+]);
+
+/**
+ * Layout rules of a stack challenge, whose backend project lives under components/api/. Its hidden tests are graded
+ * per component, so they live under tests/components/api/: at the classic tests/src/ path no component receives them
+ * and the publication refuses the template (HIDDEN_TEST_OUTSIDE_COMPONENT).
+ */
+export const PRACTICAL_AUTHORING_STACK_LAYOUT_RULES = layoutRules([
+  '- This is a stack challenge: its backend project lives under components/api/. Private or hidden Java tests go at tests/components/api/src/test/java/ar/edu/utn/hidden/<Name>Test.java; never at tests/src/test/java/ nor under components/api/src/test/.',
+  '- Public or visible Java tests go at components/api/src/test/java/ar/edu/utn/visible/<Name>Test.java, and the backend sources stay under components/api/src/main/.',
+  '- A hidden test found under tests/src/ is misplaced: to move it, DELETE it at its old path and CREATE it with the same content under tests/components/api/src/test/java/; this is the one allowed relocation.',
+]);
 
 /**
  * Rule that asks the copilot for the summary and every human-facing
@@ -77,7 +100,7 @@ export const PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS =
   PRACTICAL_AUTHORING_INSTRUCTION_MAX_CHARS -
   PRACTICAL_AUTHORING_LANGUAGE_RULE_MAX_LENGTH -
   1 -
-  PRACTICAL_AUTHORING_LAYOUT_RULES.length -
+  Math.max(PRACTICAL_AUTHORING_LAYOUT_RULES.length, PRACTICAL_AUTHORING_STACK_LAYOUT_RULES.length) -
   1;
 
 /**
@@ -86,13 +109,32 @@ export const PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS =
  * helper never truncates the original text.
  * @param instruction professor instruction exactly as the page sent it
  * @param lang active interface language, used for the summary and explanations
+ * @param draftFiles the frozen editor draft; a stack draft gets the stack layout rules
  * @returns the deterministic instruction sent to the backend
  */
 export function withPracticalAuthoringLayoutRules(
   instruction: string,
   lang: LangCode = 'es',
+  draftFiles?: readonly PracticalAuthoringDraftFile[],
 ): string {
-  return `${PRACTICAL_AUTHORING_LANGUAGE_RULES[lang]}\n${PRACTICAL_AUTHORING_LAYOUT_RULES}\n${instruction}`;
+  const layout = isStackDraft(draftFiles)
+    ? PRACTICAL_AUTHORING_STACK_LAYOUT_RULES
+    : PRACTICAL_AUTHORING_LAYOUT_RULES;
+  return `${PRACTICAL_AUTHORING_LANGUAGE_RULES[lang]}\n${layout}\n${instruction}`;
+}
+
+/**
+ * Whether the draft is the one of a stack challenge. It is read from the frozen draft itself, so a retry of the same
+ * intent sends the same rules and keeps its idempotency key valid.
+ * @param draftFiles the frozen editor draft, absent for the legacy saved-template snapshot
+ * @returns true when the backend project lives under components/api/
+ */
+function isStackDraft(draftFiles?: readonly PracticalAuthoringDraftFile[]): boolean {
+  return (draftFiles ?? []).some(
+    file =>
+      file.path.startsWith(`${BACKEND_COMPONENT_ROOT}/`) ||
+      file.path.startsWith(`tests/${BACKEND_COMPONENT_ROOT}/`),
+  );
 }
 
 /**
@@ -436,6 +478,7 @@ export class PracticalAuthoringService {
       instruction: withPracticalAuthoringLayoutRules(
         input.instruction,
         input.language ?? this.i18n.lang(),
+        input.draftFiles,
       ),
       baseRevision: input.baseRevision,
       ...(input.draftFiles === undefined ? {} : { draftFiles: input.draftFiles }),

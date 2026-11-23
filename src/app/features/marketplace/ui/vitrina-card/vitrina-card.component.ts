@@ -13,13 +13,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 
-import {
-  GenericBadge,
-  GenericButtonStyle,
-  GenericIcon,
-  GenericItemIcon,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { RegionalFormatService } from '../../../../core/format';
@@ -52,9 +46,9 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
  * progress, role, last update) and the action that leads to its catalog
  * (read-only cohorts view it, they do not manage it). The whole card is one
  * link: the title link stretches over it and the action label describes it.
- * The cards view looks like the course card of /courses (same color, status badge, header
- * rule and full-width primary button). The `list` view lays the same content out as a compact
- * row. Framed with the kit's `tpi-card tpi-studs` classes.
+ * The cards view takes the look of the kit course card of /courses (tinted with the course color,
+ * no border, hover glow). The `list` view lays the same content out as a compact row. Framed with
+ * the kit's `tpi-card tpi-studs` classes.
  */
 @Component({
   selector: 'app-vitrina-card',
@@ -63,7 +57,6 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
     NgTemplateOutlet,
     RouterLink,
     GenericBadge,
-    GenericButtonStyle,
     GenericIcon,
     GenericItemIcon,
     GenericTooltip,
@@ -114,6 +107,27 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
           </span>
         }
       </p>
+    </ng-template>
+
+    <!-- The way into the catalog, shared by both layouts. In enter mode it is the card's real link,
+         stretched across it; otherwise the title link stretches and this label describes it. -->
+    <ng-template #action>
+      @if (enterMode()) {
+        <a
+          class="vit-action vit-stretched"
+          [id]="actionId()"
+          [routerLink]="marketLink()"
+          [attr.aria-label]="enterAriaLabel()"
+        >
+          {{ actionLabel() | t }}
+          <generic-icon name="arrow-right" [size]="16" />
+        </a>
+      } @else {
+        <span class="vit-action" [id]="actionId()">
+          {{ actionLabel() | t }}
+          <generic-icon name="arrow-right" [size]="16" />
+        </span>
+      }
     </ng-template>
 
     <!-- Student coin balance of this course; shown only in enter mode once provided. -->
@@ -191,47 +205,19 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
         </p>
 
         <div class="vit-cta">
-          @if (enterMode()) {
-            <!-- Real focusable CTA stretched over the whole card: one tab stop per course. -->
-            <a
-              class="vit-action vit-stretched"
-              [id]="actionId()"
-              [routerLink]="marketLink()"
-              [attr.aria-label]="enterAriaLabel()"
-            >
-              {{ actionLabel() | t }}
-              <generic-icon name="arrow-right" [size]="16" />
-            </a>
-          } @else {
-            <span class="vit-action" [id]="actionId()">
-              {{ actionLabel() | t }}
-              <generic-icon name="arrow-right" [size]="16" />
-            </span>
-          }
+          <ng-container [ngTemplateOutlet]="action" />
         </div>
       </article>
     } @else {
-      <!-- Same card as a course on /courses: its color, status badge, header rule and a full-width
-           primary button at the bottom. In enter mode the visible CTA itself is the real focusable
-           link stretched across the card; in manage mode the title link stretches over the card. -->
+      <!-- The look of the kit course card on /courses: tinted with the course color, no border.
+           The action sits at the bottom as a text link, the same as in the list layout. -->
       <article
         class="vit-card tpi-card tpi-studs is-cards"
-        [class.status-active]="cohort().status === 'ACTIVE'"
-        [class.status-draft]="cohort().status === 'DRAFT'"
-        [class.status-archived]="cohort().status === 'ARCHIVED'"
-        [class.has-color]="!!color()"
         [style.--cohort-color]="color() | visionColor"
         [attr.aria-labelledby]="titleId()"
       >
         <header class="vit-head">
           <h2 class="vit-name" [id]="titleId()">
-            @if (color() && !enterMode()) {
-              <span
-                class="color-mark"
-                [style.background]="color() | visionColor"
-                aria-hidden="true"
-              ></span>
-            }
             <!-- The name is clamped to two lines; the tooltip gives the rest only when it is cut. -->
             <generic-tooltip [text]="displayName()" [disabled]="!isClamped()">
               @if (enterMode()) {
@@ -246,14 +232,11 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
           </h2>
           <div class="vit-tags">
             <generic-badge
-              [tone]="statusInfo().tone"
-              appearance="solid"
               size="sm"
-              [attr.aria-label]="'courses.card.statusAria' | t: { status: statusInfo().label | t }"
+              [tone]="statusInfo().tone"
+              [appearance]="statusInfo().tone === 'neutral' ? 'outline' : 'soft'"
             >
-              <span class="badge-content">
-                <span class="badge-text">{{ statusInfo().label | t }}</span>
-              </span>
+              {{ statusInfo().label | t }}
             </generic-badge>
             @if (!enterMode() && !canManage()) {
               <generic-badge size="sm" tone="neutral" appearance="outline">
@@ -294,39 +277,7 @@ export type VitrinaStatusConfig = Omit<StatusConfig, 'icon'>;
         </div>
 
         <footer class="vit-foot">
-          @if (enterMode()) {
-            <a
-              genericButton
-              block
-              variant="primary"
-              size="sm"
-              class="vit-button vit-stretched"
-              [id]="actionId()"
-              [routerLink]="marketLink()"
-              [attr.aria-label]="enterAriaLabel()"
-            >
-              {{ actionLabel() | t }}
-              <generic-icon name="arrow-right" [size]="16" />
-            </a>
-          } @else {
-            <button
-              genericButton
-              block
-              type="button"
-              variant="primary"
-              size="sm"
-              class="vit-button"
-              tabindex="-1"
-              aria-hidden="true"
-              [id]="actionId()"
-            >
-              {{ actionLabel() | t }}
-              <svg class="arrow-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
-            </button>
-          }
+          <ng-container [ngTemplateOutlet]="action" />
         </footer>
       </article>
     }
