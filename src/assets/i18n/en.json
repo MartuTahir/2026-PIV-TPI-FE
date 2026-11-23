@@ -48048,7 +48048,8 @@
     "models": {
       "title": "{{ provider }} models",
       "hint": {
-        "admin": "Models from the BYOK catalog of {{ provider }}.",
+        "admin": "{{ provider }} models in the organization catalog.",
+        "adminCodex": "ChatGPT Codex models of the organization catalog. They are added by hand and start disabled.",
         "teacher": "Your students start with the first enabled model; if their key cannot use it, they try the next. Change the order with the arrows."
       },
       "providerState": {
@@ -48093,7 +48094,13 @@
       "moveDown": "Move {{ model }} down",
       "noResults": "No model matches \"{{ query }}\"",
       "clearSearch": "Clear search",
-      "orgDisabled": "Disabled by the organization; you cannot change it."
+      "orgDisabled": "Disabled by the organization; you cannot change it.",
+      "orgDisabledDetail": "The organization stopped enabling this model. Your students do not use it; it comes back on its own if the organization enables it again.",
+      "removeFromCourse": "Remove from course",
+      "orphan": {
+        "title": "Models disabled by the organization",
+        "hint": "The organization stopped enabling these models. Your students do not use them; they come back on their own if the organization enables them again."
+      }
     },
     "view": {
       "group": "View",
@@ -48107,7 +48114,8 @@
       "badge": {
         "none": "No retention",
         "accepted": "Accepted",
-        "pending": "Not accepted yet"
+        "pending": "Not accepted yet",
+        "orgDisabled": "Disabled by the organization"
       },
       "text": {
         "FORCED_NO_STORE": "It does not store or train on what it receives, according to its data policy.",
@@ -48149,6 +48157,8 @@
         "providerKnown": "That known provider is not valid.",
         "limit": "The catalog limit of {{ max }} was reached.",
         "modelDuplicate": "That model is already in that provider's catalog.",
+        "modelDuplicateOrganization": "That model is already loaded in this provider in the organization catalog.",
+        "modelDuplicateCourse": "That model is already loaded in this provider in the course catalog.",
         "modelRetention": "You must accept the retention to add this model.",
         "modelProvider": "The chosen provider is not valid."
       },

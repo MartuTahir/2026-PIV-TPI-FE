@@ -216,7 +216,75 @@ describe('StudentKeysPanelComponent', () => {
     expect(tooltip).toBeDefined();
   });
 
-  it('P6e: a disabled model of another provider is not listed under the selected one', () => {
+  it('P6c2: a model the organization disabled shows no retention it does not know', () => {
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    render(
+      panelView({
+        role: 'teacher',
+        fallback: 'STUDENT_THEN_SYSTEM',
+        providers: [provider({ id: 'groq', label: 'Groq' })],
+        selectedProvider: 'groq',
+        models: [],
+        staleModels,
+      }),
+    );
+
+    const models = host.querySelector('#student-keys-models-title')!;
+    expect(models.textContent).toContain('Deshabilitado por la organización');
+    expect(models.textContent).not.toContain('Falta aceptar');
+
+    button('Detalles').click();
+    fixture.detectChanges();
+    const drawer = host.querySelector('generic-drawer')!;
+    expect(drawer.textContent).toContain('La organización dejó de habilitar este modelo.');
+    expect(drawer.textContent).not.toContain('Retención del proveedor');
+    expect(drawer.textContent).not.toContain('No sabemos cómo lo retiene.');
+    expect(drawer.textContent).not.toContain('La aceptó el administrador de la organización.');
+  });
+
+  it('P6c3: the teacher removes a model the organization disabled from its details', () => {
+    const removed: string[] = [];
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    const view = (busy: boolean): StudentKeysPanelView =>
+      panelView({
+        role: 'teacher',
+        fallback: 'STUDENT_THEN_SYSTEM',
+        providers: [provider({ id: 'groq', label: 'Groq' })],
+        selectedProvider: 'groq',
+        models: [],
+        staleModels,
+        busy,
+      });
+    render(view(false));
+    fixture.componentInstance.staleModelRemoved.subscribe(id => removed.push(id));
+
+    button('Detalles').click();
+    fixture.detectChanges();
+    const remove = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-drawer button'),
+    ).find(b => b.textContent?.includes('Quitar del curso'))!;
+    expect(
+      Array.from(host.querySelectorAll('generic-drawer button')).some(b =>
+        b.textContent?.includes('Quitar del catálogo'),
+      ),
+    ).toBe(false);
+    remove.click();
+    expect(removed).toEqual(['d-groq-1']);
+
+    update(view(true));
+    expect(
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-drawer button')).find(b =>
+        b.textContent?.includes('Quitar del curso'),
+      )!.disabled,
+    ).toBe(true);
+  });
+
+  it('P6e: a disabled model whose provider is not listed keeps its own list and can be removed', () => {
+    const removed: string[] = [];
     const staleModels = [
       { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
     ];
@@ -230,8 +298,46 @@ describe('StudentKeysPanelComponent', () => {
         staleModels,
       }),
     );
+    fixture.componentInstance.staleModelRemoved.subscribe(id => removed.push(id));
 
-    expect(host.textContent).not.toContain('llama-3');
+    expect(host.querySelector('#student-keys-models-title')!.textContent).not.toContain('llama-3');
+    const orphans = host.querySelector('.orphan-list')!;
+    expect(orphans.textContent).toContain('llama-3');
+    expect(orphans.textContent).toContain('Groq');
+    expect(host.textContent).toContain('Modelos deshabilitados por la organización');
+    button('Quitar del curso').click();
+    expect(removed).toEqual(['d-groq-1']);
+  });
+
+  it('P6g: with the course keys off every disabled model stays removable', () => {
+    const removed: string[] = [];
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    render(
+      panelView({
+        role: 'teacher',
+        main: 'off',
+        fallback: null,
+        providers: [provider({ id: 'groq', label: 'Groq' })],
+        selectedProvider: 'groq',
+        models: [],
+        staleModels,
+      }),
+    );
+    fixture.componentInstance.staleModelRemoved.subscribe(id => removed.push(id));
+
+    expect(host.querySelector('.orphan-list')!.textContent).toContain('llama-3');
+    button('Quitar del curso').click();
+    expect(removed).toEqual(['d-groq-1']);
+  });
+
+  it('P6h: the admin never sees the teacher list of disabled models', () => {
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    render(panelView({ staleModels }));
+    expect(host.querySelector('.orphan-list')).toBeNull();
   });
 
   it('P6f: stale models are hidden when the organization locked the keys', () => {
@@ -781,10 +887,15 @@ describe('StudentKeysPanelComponent', () => {
       }),
     );
 
-    // The only place the word appears is the provider hint, "Modelos del catálogo BYOK de <proveedor>.".
-    expect(host.textContent?.replace('Modelos del catálogo BYOK de OpenAI.', '')).not.toContain(
-      'BYOK',
+    expect(host.textContent).not.toContain('BYOK');
+    update(
+      panelView({
+        providers: [provider(), provider({ id: 'chatgpt-codex', label: 'Codex' })],
+        selectedProvider: 'chatgpt-codex',
+        models: [model()],
+      }),
     );
+    expect(host.textContent).not.toContain('BYOK');
   });
 
   describe('catalog without credential', () => {
@@ -1153,7 +1264,7 @@ describe('StudentKeysPanelComponent', () => {
         fixture.componentInstance.catalogModelAdded.subscribe(d => drafts.push(d));
         const models = host.querySelector('#student-keys-models-title')!;
 
-        expect(models.textContent).toContain('Modelos del catálogo BYOK de Acme.');
+        expect(models.textContent).toContain('Modelos de Acme en el catálogo de la organización.');
         const add = Array.from(models.querySelectorAll('button')).find(b =>
           b.textContent?.includes('Agregar modelo'),
         )!;
@@ -1169,6 +1280,49 @@ describe('StudentKeysPanelComponent', () => {
         render(catalogAdmin());
 
         expect(host.querySelectorAll('.catalog li').length).toBe(0);
+      });
+
+      it('S1: each provider says its scope only when the panel knows it', () => {
+        const scopes = (): string[] =>
+          Array.from(host.querySelectorAll('.provider-cards li')).map(card =>
+            (card.querySelector('.title-with-scope generic-badge')?.textContent ?? '-').trim(),
+          );
+        render(
+          catalogAdmin({
+            providers: [
+              provider({ id: 'acme-1', label: 'Acme' }),
+              provider({ id: 'beta-1', label: 'Beta' }),
+              provider({ id: 'chatgpt-codex', label: 'ChatGPT Codex', auth: 'chatgptAccount' }),
+              provider({ id: 'unknown-1', label: 'Otro' }),
+            ],
+          }),
+        );
+
+        expect(scopes()).toEqual(['Organización', 'Curso', 'Organización', '-']);
+      });
+
+      it('S2: the list view keeps the scope next to the provider name', () => {
+        localStorage.setItem('tpi.view.student-keys.providers.admin', 'list');
+        render(catalogAdmin());
+
+        const cell = host.querySelector('generic-table .title-with-scope')!;
+        expect(cell.textContent).toContain('Acme');
+        expect(cell.querySelector('generic-badge')?.textContent.trim()).toBe('Organización');
+      });
+
+      it('S3: the admin hint of Codex says its models are added by hand', () => {
+        render(
+          catalogAdmin({
+            providers: [
+              provider({ id: 'chatgpt-codex', label: 'ChatGPT Codex', auth: 'chatgptAccount' }),
+            ],
+            selectedProvider: 'chatgpt-codex',
+          }),
+        );
+
+        expect(host.querySelector('#student-keys-models-title')!.textContent).toContain(
+          'Modelos de ChatGPT Codex del catálogo de la organización. Se agregan a mano',
+        );
       });
 
       it('F6: known providers already in the catalog are not offered again', () => {

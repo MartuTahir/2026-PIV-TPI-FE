@@ -93,6 +93,30 @@
   </generic-callout>
 }
 
+@if (orphanStaleModels().length > 0) {
+  <generic-callout tone="warning" [title]="'studentKeys.models.orphan.title' | t">
+    <p>{{ 'studentKeys.models.orphan.hint' | t }}</p>
+    <ul class="orphan-list" role="list">
+      @for (stale of orphanStaleModels(); track stale.deploymentId) {
+        <li class="orphan-item">
+          <span class="orphan-name">
+            <strong>{{ stale.modelId }}</strong>
+            <generic-text size="sm">{{ stale.providerLabel }}</generic-text>
+          </span>
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="view().busy"
+            (click)="removeStale(stale.deploymentId)"
+          >
+            {{ 'studentKeys.models.removeFromCourse' | t }}
+          </generic-button>
+        </li>
+      }
+    </ul>
+  </generic-callout>
+}
+
 @if (catalog(); as cat) {
   @if (view().main === 'on' || view().main === 'off') {
     <section class="catalog" aria-labelledby="student-keys-catalog-title">
@@ -170,10 +194,14 @@
         >
           <ng-template genericTableCell="label" let-row>
             @if (providerOf(row); as provider) {
-              <generic-cell-name [name]="provider.label" />
-              <generic-badge tone="neutral" appearance="soft" size="sm">
-                {{ scopeLabel(provider) }}
-              </generic-badge>
+              <div class="title-with-scope">
+                <generic-cell-name [name]="provider.label" />
+                @if (scopeLabel(provider); as scope) {
+                  <generic-badge tone="neutral" appearance="soft" size="sm">
+                    {{ scope }}
+                  </generic-badge>
+                }
+              </div>
             }
           </ng-template>
           <ng-template genericTableCell="auth" let-row>
@@ -217,11 +245,13 @@
             <li>
               <generic-card padding="md" [fill]="true">
                 <div class="card-body">
-                  <div class="card-title-row">
+                  <div class="title-with-scope">
                     <h3 class="card-title">{{ provider.label }}</h3>
-                    <generic-badge tone="neutral" appearance="soft" size="sm">
-                      {{ scopeLabel(provider) }}
-                    </generic-badge>
+                    @if (scopeLabel(provider); as scope) {
+                      <generic-badge tone="neutral" appearance="soft" size="sm">
+                        {{ scope }}
+                      </generic-badge>
+                    }
                   </div>
                   <generic-text size="sm">{{ authLabel(provider) }}</generic-text>
                   <div class="card-meta">
@@ -582,13 +612,19 @@
     <div class="detail">
       <generic-data-list [items]="detailItems()" />
 
-      <generic-title [level]="3">{{ 'studentKeys.retention.title' | t }}</generic-title>
-      <generic-text>{{ retentionTextKey(model) | t }}</generic-text>
-
-      @if (isTeacher() && model.retentionClass !== 'FORCED_NO_STORE') {
+      @if (model.orgDisabled) {
         <generic-callout tone="info" density="compact">
-          <p>{{ 'studentKeys.retention.acceptedByAdmin' | t }}</p>
+          <p>{{ 'studentKeys.models.orgDisabledDetail' | t }}</p>
         </generic-callout>
+      } @else {
+        <generic-title [level]="3">{{ 'studentKeys.retention.title' | t }}</generic-title>
+        <generic-text>{{ retentionTextKey(model) | t }}</generic-text>
+
+        @if (isTeacher() && model.retentionClass !== 'FORCED_NO_STORE') {
+          <generic-callout tone="info" density="compact">
+            <p>{{ 'studentKeys.retention.acceptedByAdmin' | t }}</p>
+          </generic-callout>
+        }
       }
 
       @if (isAdmin() && model.retentionClass !== 'FORCED_NO_STORE') {
@@ -615,7 +651,20 @@
       }
     </div>
 
-    @if ((isAdmin() && (isCodex() || selectedIsCatalog())) || (isTeacher() && model.removable)) {
+    @if (isTeacher() && model.orgDisabled) {
+      <div footer class="detail-foot">
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="view().busy"
+          (click)="removeStale(model.deploymentId)"
+        >
+          {{ 'studentKeys.models.removeFromCourse' | t }}
+        </generic-button>
+      </div>
+    } @else if (
+      (isAdmin() && (isCodex() || selectedIsCatalog())) || (isTeacher() && model.removable)
+    ) {
       <div footer class="detail-foot">
         <generic-button
           variant="danger"

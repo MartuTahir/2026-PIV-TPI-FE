@@ -648,19 +648,37 @@ describe('StudentKeysAdminFacade', () => {
       expect(facade.addError()).toBe('studentKeys.catalog.error.modelProvider');
     });
 
-    it('D5: a new duplicate code (409) or a non-BYOK deployment (422) shows the ApiError message', () => {
+    it('D5: a repeated model 409 says where it is loaded from params.scope (tpi-llm 4.133.0)', () => {
       load();
       service.addProviderModel.mockReturnValueOnce(
-        throwError(() => problem(409, 'BYOK_MODEL_DUPLICATE', '')),
+        throwError(() => problem(409, 'CONFLICT', '', { scope: 'ORGANIZATION' })),
       );
       facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
-      expect(facade.addError()).toBe('generic');
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelDuplicateOrganization');
 
       service.addProviderModel.mockReturnValueOnce(
-        throwError(() => problem(422, 'BYOK_DEPLOYMENT_NOT_BYOK', '')),
+        throwError(() => problem(409, 'CONFLICT', '', { scope: 'COURSE' })),
       );
       facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
-      expect(facade.addError()).toBe('generic');
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelDuplicateCourse');
+
+      service.addProviderModel.mockReturnValueOnce(
+        throwError(() => problem(409, 'CONFLICT', '', { scope: 'ELSEWHERE' })),
+      );
+      facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
+      expect(facade.addError()).toBe('studentKeys.catalog.error.modelDuplicate');
+    });
+
+    it('D5: saving the marks with a deployment outside the catalog (422) shows the error on screen', () => {
+      load();
+      service.saveModels.mockReturnValueOnce(
+        throwError(() => problem(422, 'VALIDATION_ERROR', 'models')),
+      );
+
+      facade.modelToggled({ deploymentId: 'dep-2', enabled: false });
+
+      expect(facade.error()).toBe('generic');
+      expect(facade.addError()).toBeNull();
     });
 
     it('F5/F6: the catalog providers carry their model count and known id', () => {

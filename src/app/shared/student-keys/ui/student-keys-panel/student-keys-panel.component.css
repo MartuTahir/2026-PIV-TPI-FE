@@ -40,6 +40,29 @@
   gap: var(--space-3, 0.75rem);
 }
 
+/* Models the organization disabled whose provider no list shows. */
+.orphan-list {
+  display: grid;
+  gap: var(--space-2, 0.5rem);
+  margin: var(--space-2, 0.5rem) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orphan-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3, 0.75rem);
+}
+
+.orphan-name {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .toolbar {
   margin-top: var(--space-3, 0.75rem);
 }
@@ -100,11 +123,13 @@
   min-width: 0;
 }
 
-.card-title-row {
+/* Provider name and its Organization/Course tag, in the cards and in the list cell. */
+.title-with-scope {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2, 0.5rem);
+  min-width: 0;
 }
 
 .card-title {

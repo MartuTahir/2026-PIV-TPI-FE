@@ -48048,7 +48048,8 @@
     "models": {
       "title": "Modelos de {{ provider }}",
       "hint": {
-        "admin": "Modelos do catálogo BYOK de {{ provider }}.",
+        "admin": "Modelos de {{ provider }} no catálogo da organização.",
+        "adminCodex": "Modelos do ChatGPT Codex do catálogo da organização. São adicionados à mão e começam desabilitados.",
         "teacher": "Seus alunos começam pelo primeiro modelo habilitado; se a chave não puder usá-lo, tentam o próximo. Mude a ordem com as setas."
       },
       "providerState": {
@@ -48093,7 +48094,13 @@
       "moveDown": "Descer {{ model }}",
       "noResults": "Nenhum modelo corresponde a \"{{ query }}\"",
       "clearSearch": "Limpar busca",
-      "orgDisabled": "A organização o desabilitou; você não pode alterá-lo."
+      "orgDisabled": "A organização o desabilitou; você não pode alterá-lo.",
+      "orgDisabledDetail": "A organização deixou de habilitar este modelo. Seus alunos não o usam; ele volta sozinho se a organização o habilitar de novo.",
+      "removeFromCourse": "Remover do curso",
+      "orphan": {
+        "title": "Modelos desabilitados pela organização",
+        "hint": "A organização deixou de habilitar estes modelos. Seus alunos não os usam; voltam sozinhos se a organização os habilitar de novo."
+      }
     },
     "view": {
       "group": "Visualização",
@@ -48107,7 +48114,8 @@
       "badge": {
         "none": "Sem retenção",
         "accepted": "Aceita",
-        "pending": "Falta aceitar"
+        "pending": "Falta aceitar",
+        "orgDisabled": "Desabilitado pela organização"
       },
       "text": {
         "FORCED_NO_STORE": "Não guarda nem usa para treinar o que recebe, segundo a política de dados.",
@@ -48149,6 +48157,8 @@
         "providerKnown": "Esse provedor conhecido não é válido.",
         "limit": "O limite de {{ max }} do catálogo foi atingido.",
         "modelDuplicate": "Esse modelo já está no catálogo desse provedor.",
+        "modelDuplicateOrganization": "Esse modelo já está carregado neste provedor no catálogo da organização.",
+        "modelDuplicateCourse": "Esse modelo já está carregado neste provedor no catálogo do curso.",
         "modelRetention": "Você precisa aceitar a retenção para adicionar este modelo.",
         "modelProvider": "O provedor escolhido não é válido."
       },
