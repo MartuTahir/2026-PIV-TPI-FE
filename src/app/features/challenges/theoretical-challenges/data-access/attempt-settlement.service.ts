@@ -517,6 +517,23 @@ function reportsLiquidation(motor: MotorAttemptResult): boolean {
 /**
  * Whether the ledgers already hold everything the attempt leaves in them, so the wait can end.
  * Motor's newest answer ends it first when it reports Accounting's answer on the liquidation
+/**
+ * Whether the ledgers cannot answer however long the wait: a 404 on the ledger the summary needs
+ * (wrong course, or no account yet) or a ledger cut by the page cap. Asking again cannot heal either,
+ * so the wait stops at once, also when consumed items would otherwise wait for the liquidation.
+ */
+function isLedgerUnrecoverable(movements: AttemptMovements, motor: MotorAttemptResult): boolean {
+  if (movements.cut) return true;
+  if (movements.coinsMissing && movements.livesMissing) return true;
+  const motorCoins = motorCoinsOf(motor);
+  if (movements.coinsMissing && motorCoins !== null && motorCoins !== 0) return true;
+  const failed = verdictOf(motor.verdict) === 'failed';
+  if (movements.livesMissing && failed) return true;
+  return false;
+}
+
+/**
+ * Whether the movements already hold the entries of this attempt. Accounting liquidation settles both
  * (see {@link liquidationAnswered}); without it, the ledgers are read as follows. The coins are in
  * when the ledger has the attempt's entry Motor announced (none is expected when Motor awarded 0;
  * any coins or lives entry counts while Motor hides the amount). On a failed attempt the life is
@@ -533,16 +550,9 @@ function isSettled(
   current: MotorAttemptResult = motor,
 ): boolean {
   if (liquidationAnswered(current)) return true;
+  if (isLedgerUnrecoverable(movements, motor)) return true;
   const motorCoins = motorCoinsOf(motor);
   const failed = verdictOf(motor.verdict) === 'failed';
-  // A 404 does not heal by asking again (wrong course, or no account yet). The wait stops only
-  // when the ledger the summary needs is the missing one: a missing lives ledger on an attempt
-  // that risked no life must not cut the wait for its coins.
-  if (movements.coinsMissing && movements.livesMissing) return true;
-  if (movements.coinsMissing && motorCoins !== null && motorCoins !== 0) return true;
-  if (movements.livesMissing && failed) return true;
-  // A ledger cut by the page cap stays cut however long the wait: asking again cannot help.
-  if (movements.cut) return true;
   const coinsIn =
     movements.coinsMissing ||
     (!movements.coinsUnavailable &&
@@ -988,7 +998,9 @@ export class AttemptSettlementService {
         liquidationAnswered(current);
       const ledgers$ = pollUntil(
         this.readLedgers(cohort, attemptId, ledgerWindowOf(motor)),
-        movements => isSettled(movements, motor, current) && itemsSettled(),
+        movements =>
+          isLedgerUnrecoverable(movements, motor) ||
+          (isSettled(movements, motor, current) && itemsSettled()),
       );
       return merge(motor$, ledgers$).pipe(
         take(1),

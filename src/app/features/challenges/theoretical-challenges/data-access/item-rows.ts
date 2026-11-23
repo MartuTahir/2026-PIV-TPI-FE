@@ -17,8 +17,11 @@ export interface ItemRow {
  * @returns for an item effect, whether its boost had no gain to add to
  */
 export const noGainOf = (step: AttemptSettlementStep): ((effect: string) => boolean) => {
-  const coins =
-    step.kind === 'nothing'
+  if (step.kind === 'settled' && step.adjusted) return () => false;
+  const coinsUnavailable = 'coinsUnavailable' in step && Boolean(step.coinsUnavailable);
+  const coins = coinsUnavailable
+    ? null
+    : step.kind === 'nothing'
       ? 0
       : step.kind === 'settled' || step.kind === 'timeout'
         ? step.coins

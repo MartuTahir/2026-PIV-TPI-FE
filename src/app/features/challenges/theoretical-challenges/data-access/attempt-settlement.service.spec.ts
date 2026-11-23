@@ -810,6 +810,31 @@ describe('AttemptSettlementService', () => {
       });
     });
 
+    it('stops asking at once on 404 even when consumed items would otherwise await liquidation', async () => {
+      routes[MOTOR_PATH] = sequence(
+        motor('COMPLETED', 12, {
+          verdict: 'PASSED',
+          coins: 50,
+          consumedItemIds: ['inst-1'],
+          reservedItems: [{ itemInstanceId: 'inst-1', itemEffect: 'BOOST_COINS' }],
+        }),
+      );
+      routes[COINS_PATH] = notFound;
+      routes[LIVES_PATH] = notFound;
+      routes[ACCOUNT_PATH] = notFound;
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps);
+      await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
+
+      expect(calls(COINS_PATH)).toBe(1);
+      expect(steps.at(-1)).toMatchObject({
+        kind: 'timeout',
+        reason: 'unconfirmed',
+        verdict: 'passed',
+      });
+    });
+
     it('keeps waiting for the coins when only the lives ledger is missing on a passed attempt', async () => {
       routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, { verdict: 'PASSED', coins: 50 }));
       routes[COINS_PATH] = sequence(page<BackendCoinsMovement>([]), page([coin(ATTEMPT, 50)]));
