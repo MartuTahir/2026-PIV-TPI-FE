@@ -13,7 +13,11 @@ import {
 } from '../practical-challenges/data-access/language-catalog-testing';
 import { TechnologyOption } from '../practical-challenges/data-access/technology-selection.models';
 import { JAVA_LANGUAGE } from '../practical-challenges/data-access/language-registry';
-import { FORM_PRACTICAL_TYPES } from '../practical-challenges/data-access/practical-challenges.models';
+import {
+  ChallengeType,
+  FORM_PRACTICAL_TYPES,
+} from '../practical-challenges/data-access/practical-challenges.models';
+import { VPCR_ENABLED } from '../practical-challenges/data-access/vpcr.flag';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../types/challenge-settings';
 import { createChallengeDraftForm } from './challenge-draft-form';
@@ -878,5 +882,40 @@ describe('createChallengeDraftForm title validation', () => {
 
     form.title.set(`<b>${'a'.repeat(100)}</b>`);
     expect(form.titleError()).toBe('challengeForm.validation.titleTooLong');
+  });
+});
+
+describe('createChallengeDraftForm and the VPCR feature flag', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideFakeLanguageCatalog([], { options: CATALOG }),
+        TechnologySelectionStore,
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: I18nPort,
+          useValue: { lang: signal('es'), t: (key: string): string => key },
+        },
+        // The flag is off in production until the review screens are validated: the modality
+        // must not be offered there, and the default environment keeps it on for the other
+        // describes of this file.
+        { provide: VPCR_ENABLED, useValue: false },
+      ],
+    });
+  });
+
+  it('keeps the virtual peer code review out of the modality select', () => {
+    const form = TestBed.runInInjectionContext(() => createChallengeDraftForm());
+    const offered = form.practicalTypeOptions().map(entry => String(entry.value));
+
+    expect(offered).not.toContain(ChallengeType.VirtualPeerCodeReview);
+    // Only the flagged modality goes: every other one stays offered.
+    expect(offered).toEqual(
+      [...FORM_PRACTICAL_TYPES]
+        .filter(value => value !== ChallengeType.VirtualPeerCodeReview)
+        .map(String),
+    );
   });
 });

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DebugElement, signal } from '@angular/core';
+import { DebugElement, Provider, signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import {
   ActivatedRoute,
@@ -39,6 +39,7 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { VPCR_ENABLED } from '../../data-access/vpcr.flag';
 import {
   FakeTechnologySelectionStore,
   provideFakeTechnologySelection,
@@ -203,7 +204,7 @@ describe('ChallengeContentPageComponent', () => {
     );
   };
 
-  beforeEach(async () => {
+  const configurePage = async (extraProviders: readonly Provider[] = []): Promise<void> => {
     TestBed.resetTestingModule();
     vi.clearAllMocks();
     params.next(convertToParamMap({}));
@@ -231,6 +232,7 @@ describe('ChallengeContentPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [ChallengeContentPageComponent],
       providers: [
+        ...extraProviders,
         provideFakeLanguageCatalog(),
         { provide: ChallengeAuthoringService, useValue: serviceStub },
         { provide: DRAFT_STORAGE, useValue: storage },
@@ -271,6 +273,10 @@ describe('ChallengeContentPageComponent', () => {
     });
     await TestBed.compileComponents();
     fixture = TestBed.createComponent(ChallengeContentPageComponent);
+  };
+
+  beforeEach(async () => {
+    await configurePage();
   });
 
   it('imports the Motor challenge with the route course before selecting it', () => {
@@ -2826,6 +2832,21 @@ describe('ChallengeContentPageComponent', () => {
       const event = new Event('beforeunload', { cancelable: true });
       window.dispatchEvent(event);
       expect(event.defaultPrevented).toBe(true);
+    });
+
+    describe('with the feature flag off', () => {
+      beforeEach(async () => {
+        await configurePage([{ provide: VPCR_ENABLED, useValue: false }]);
+      });
+
+      it('keeps a VPCR challenge away from the review workbench', () => {
+        seedVpcr();
+
+        // The flag, not the type, is what decides: the same VPCR challenge that renders the
+        // workbench above must fall back to the plain authoring page on a production build.
+        expect(fixture.componentInstance.isReview()).toBe(false);
+        expect(fixture.debugElement.query(By.css('app-review-authoring-workbench'))).toBeNull();
+      });
     });
   });
 
