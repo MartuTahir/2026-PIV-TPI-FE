@@ -724,6 +724,23 @@ describe('createChallengeDraftForm tutor type', () => {
     expect(sent.llmAllowed).toBe(false);
     expect(sent.tutorMode).toBeNull();
   });
+
+  it('starts with one hour per attempt and sends the action the rules step shows for its type', () => {
+    const form = build();
+    expect(form.settings().timeLimitMinutes).toBe(60);
+    expect(form.settings().onTimeLimit).toBeNull();
+
+    form.type.set('PRACTICAL');
+    expect(form.settingsToSend(false).onTimeLimit).toBe('MARK_LATE');
+    form.type.set('THEORETICAL');
+    expect(form.settingsToSend(false).onTimeLimit).toBe('SUBMIT');
+
+    form.settings.update(current => ({ ...current, onTimeLimit: 'CLOSE' }));
+    expect(form.settingsToSend(false).onTimeLimit).toBe('CLOSE');
+    form.settings.update(current => ({ ...current, timeLimitMinutes: null, onTimeLimit: null }));
+    expect(form.settingsToSend(false).onTimeLimit).toBeNull();
+  });
+
   describe('a challenge saved with the retired "no AI" ceiling', () => {
     it('loads with the AI off and no tutor type: the retired ceiling meant no AI', () => {
       const form = build();

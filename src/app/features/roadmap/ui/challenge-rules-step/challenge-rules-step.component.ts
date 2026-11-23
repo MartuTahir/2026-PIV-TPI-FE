@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   model,
   output,
   signal,
@@ -38,10 +39,15 @@ const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANC
 const GRADING_MODES = ['AUTOMATIC', 'MIXED', 'MANUAL'] as const;
 const ROUNDING_MODES = ['HALF_UP', 'DOWN', 'NONE'] as const;
 const TIME_LIMIT_ACTIONS = ['SUBMIT', 'CLOSE', 'MARK_LATE'] as const;
-/** Minutes per attempt offered in the time select; the course maximum trims the list. */
-const TIME_CHOICES: readonly number[] = [15, 30, 45, 60, 90, 120, 180];
-/** Value of the time select that means no limit. */
-const NO_TIME = 'none';
+const TIME_UNITS = ['MINUTES', 'HOURS', 'DAYS'] as const;
+type TimeUnit = (typeof TIME_UNITS)[number];
+const UNIT_MINUTES: Readonly<Record<TimeUnit, number>> = { MINUTES: 1, HOURS: 60, DAYS: 24 * 60 };
+
+/** The largest unit the minutes divide into, so 120 reads «2 horas». */
+const unitFor = (minutes: number | null): TimeUnit =>
+  minutes === null || minutes <= 0
+    ? 'MINUTES'
+    : ([...TIME_UNITS].reverse().find(unit => minutes % UNIT_MINUTES[unit] === 0) ?? 'MINUTES');
 
 const isOneOf = <Value extends string>(value: string, options: readonly Value[]): value is Value =>
   options.some(option => option === value);
@@ -206,24 +212,46 @@ export class ChallengeRulesStepComponent {
   });
 
   readonly timeLimit = computed(() => this.settings().timeLimitMinutes);
-  readonly timeValue = computed(() => {
-    const minutes = this.timeLimit();
-    return minutes === null ? NO_TIME : String(minutes);
+  /** The minutes the time field saved last: its own write keeps what the teacher typed. */
+  private writtenMinutes: number | null | undefined;
+  /** Unit of the time field: the largest that fits a time from outside, the chosen one otherwise. */
+  readonly timeUnit = linkedSignal<number | null, TimeUnit>({
+    source: this.timeLimit,
+    computation: (minutes, previous) =>
+      previous && minutes === this.writtenMinutes ? previous.value : unitFor(minutes),
   });
-  /** No limit and the fixed choices up to the maximum, plus a time the challenge already had. */
-  readonly timeOptions = computed<GenericSelectOption[]>(() => {
+  /** What the time field shows: empty is no limit. A typed value that is not valid stays here. */
+  readonly timeAmount = linkedSignal<number | null, string>({
+    source: this.timeLimit,
+    computation: (minutes, previous) => {
+      if (previous && minutes === this.writtenMinutes) return previous.value;
+      return minutes === null ? '' : String(minutes / UNIT_MINUTES[untracked(this.timeUnit)]);
+    },
+  });
+  /** «Minuto / Hora / Día» next to a 1, the plural otherwise. */
+  readonly timeUnitOptions = computed(() =>
+    this.optionsFor(
+      TIME_UNITS,
+      this.timeAmount().trim() === '1'
+        ? 'challengeNodeCreate.rulesStep.time.unitsOne'
+        : 'challengeNodeCreate.rulesStep.time.units',
+    ),
+  );
+  /** Why the typed time is not saved; empty while it is valid or blank. */
+  readonly timeError = computed(() => {
     this.i18n.lang();
-    const max = this.timeLimitMax() ?? Infinity;
-    const current = this.timeLimit();
-    const minutes = TIME_CHOICES.filter(choice => choice <= max);
-    if (current !== null && current > 0 && !minutes.includes(current)) minutes.push(current);
-    return [
-      { value: NO_TIME, label: this.i18n.t('challengeNodeCreate.rulesStep.time.none') },
-      ...minutes
-        .sort((a, b) => a - b)
-        .map(value => ({ value: String(value), label: this.timeLabel(value) })),
-    ];
+    const raw = this.timeAmount().trim();
+    if (raw === '') return '';
+    const minutes = this.minutesOf(raw, this.timeUnit());
+    if (minutes === null) return this.i18n.t('challengeNodeCreate.rulesStep.time.invalid');
+    const max = this.timeLimitMax();
+    return max !== null && minutes > max
+      ? this.i18n.t('challengeNodeCreate.rulesStep.time.max', { time: this.timeLabel(max) })
+      : '';
   });
+
+  /** The typed time's own error first, then the page's (an exam with no time). */
+  readonly shownTimeError = computed(() => this.timeError() || this.timeLimitError());
 
   readonly itemsSummary = computed(() => {
     this.i18n.lang();
@@ -293,8 +321,34 @@ export class ChallengeRulesStepComponent {
     }
   }
 
-  setTime(value: string): void {
-    if (value === NO_TIME) {
+  /** The number typed in the time field, in the chosen unit; blank means no limit. */
+  setTimeAmount(value: string): void {
+    this.timeAmount.set(value);
+    this.applyTime();
+  }
+
+  setTimeUnit(value: string): void {
+    if (!isOneOf(value, TIME_UNITS)) return;
+    this.timeUnit.set(value);
+    this.applyTime();
+  }
+
+  /**
+   * Leaving the field with a time that cannot be saved brings back the saved one, in the unit that
+   * holds it exactly: 480 minutes come back as «8 horas» even if «Días» was chosen meanwhile.
+   */
+  restoreTime(): void {
+    if (!this.timeError()) return;
+    const minutes = this.timeLimit();
+    const unit = unitFor(minutes);
+    this.timeUnit.set(unit);
+    this.timeAmount.set(minutes === null ? '' : String(minutes / UNIT_MINUTES[unit]));
+  }
+
+  private applyTime(): void {
+    const raw = this.timeAmount().trim();
+    if (raw === '') {
+      this.writtenMinutes = null;
       this.patch(
         this.nodeScope()
           ? { timeLimitMinutes: null }
@@ -302,8 +356,9 @@ export class ChallengeRulesStepComponent {
       );
       return;
     }
-    const minutes = Number(value);
-    if (!Number.isInteger(minutes) || minutes <= 0) return;
+    const minutes = this.minutesOf(raw, this.timeUnit());
+    if (minutes === null || this.timeError()) return;
+    this.writtenMinutes = minutes;
     this.settings.update(current =>
       this.nodeScope()
         ? { ...current, timeLimitMinutes: minutes }
@@ -326,11 +381,27 @@ export class ChallengeRulesStepComponent {
     return this.type() === 'THEORETICAL' ? 'SUBMIT' : 'MARK_LATE';
   }
 
+  /** Minutes for a typed whole number in a unit; null when it is not a whole number above 0. */
+  private minutesOf(raw: string, unit: TimeUnit): number | null {
+    if (!/^\d+$/.test(raw)) return null;
+    const amount = Number(raw);
+    return amount > 0 ? amount * UNIT_MINUTES[unit] : null;
+  }
+
   private retriesLabel(value: number): string {
     return value === 0 ? this.i18n.t('challengeNodeCreate.rulesStep.retriesNone') : String(value);
   }
 
   private timeLabel(minutes: number): string {
+    if (minutes % UNIT_MINUTES.DAYS === 0) {
+      const days = minutes / UNIT_MINUTES.DAYS;
+      return this.i18n.t(
+        days === 1
+          ? 'challengeNodeCreate.rulesStep.time.day'
+          : 'challengeNodeCreate.rulesStep.time.days',
+        { days },
+      );
+    }
     const hours = Math.floor(minutes / 60);
     const rest = minutes % 60;
     if (hours === 0) return this.i18n.t('challengeNodeCreate.rulesStep.time.minutes', { minutes });

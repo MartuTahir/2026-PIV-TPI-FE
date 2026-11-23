@@ -131,15 +131,33 @@
             />
           </div>
         }
-        <div class="field">
-          <generic-select
+        <div class="field field-time">
+          <generic-input
+            type="number"
+            name="timeLimitAmount"
+            [stepper]="false"
             [label]="'challengeCreate.rules.timeLimitLabel' | t"
-            [options]="timeOptions()"
-            [value]="timeValue()"
+            [placeholder]="'challengeNodeCreate.rulesStep.time.none' | t"
+            [min]="1"
+            [step]="1"
             [required]="timeLimitRequired()"
-            [error]="timeLimitError()"
+            [hint]="
+              shownTimeError() || timeLimitRequired()
+                ? ''
+                : ('challengeNodeCreate.rulesStep.time.hint' | t)
+            "
+            [error]="shownTimeError()"
             [disabled]="controlsDisabled()"
-            (valueChange)="setTime($event)"
+            [value]="timeAmount()"
+            (valueChange)="setTimeAmount($event)"
+            (touch)="restoreTime()"
+          />
+          <generic-select
+            [label]="'challengeNodeCreate.rulesStep.time.unitLabel' | t"
+            [options]="timeUnitOptions()"
+            [value]="timeUnit()"
+            [disabled]="controlsDisabled()"
+            (valueChange)="setTimeUnit($event)"
           />
         </div>
         <div class="field">
@@ -155,7 +173,8 @@
       </div>
     </generic-disclosure>
 
-    @if (aiShown()) {
+    <!-- Only a practical challenge configures the AI tutor and evaluator. -->
+    @if (aiShown() && type() === 'PRACTICAL') {
       <generic-disclosure
         chevron="start"
         [title]="'challengeNodeCreate.rulesStep.aiTitle' | t"
