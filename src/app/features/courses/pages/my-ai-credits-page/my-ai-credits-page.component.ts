@@ -8,7 +8,6 @@ import {
   computed,
   effect,
   inject,
-  linkedSignal,
   signal,
   untracked,
 } from '@angular/core';
@@ -48,7 +47,6 @@ import {
   createCourseCreditContext,
 } from '../../data-access/course-ai-credit-context';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
-import { CREDIT_HISTORY_MAX_ITEMS } from '../../data-access/course-credit-history';
 
 /**
  * Pause after the last change of a date before the range applies: each digit typed already makes
@@ -62,8 +60,7 @@ export const RANGE_APPLY_DELAY_MS = 400;
  * history) and their movements, simple. Credits are cosmetic: with 0 the screen says "0" and
  * nothing more, no warning nor blocked state. Reservations, debt, quality, tokens and USD stay out.
  *
- * The movements come by cursor without a total. The kit paginator uses the rows already loaded
- * while the remaining pages (up to 2 000 movements) arrive. One view only: a history is read, not browsed as cards.
+ * The movement history reads one cursor page at a time, with no exact total.
  */
 @Component({
   selector: 'app-my-ai-credits-page',
@@ -158,26 +155,16 @@ export class MyAiCreditsPageComponent {
 
   // Movements --------------------------------------------------------------------------------
 
-  readonly history = this.service.myFullHistoryResource(() => {
-    const cohortId = this.context.cohortId();
-    return cohortId ? { cohortId, ...this.context.range() } : undefined;
-  });
-  readonly historyWindow = this.history.window;
-  readonly movements = computed(() => this.historyWindow()?.items ?? []);
-  readonly capped = computed(() => !!this.historyWindow()?.capped);
-  readonly cappedCount = CREDIT_HISTORY_MAX_ITEMS;
   readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE.list }, (_, i) => i);
-  /** Zero-based page; another course or range starts again at the first one. */
-  readonly page = linkedSignal({
-    source: () => ({ cohortId: this.context.cohortId(), range: this.context.range() }),
-    computation: () => 0,
-  });
-  readonly pageItems = computed(() => {
-    const start = this.page() * this.pageSize();
-    return this.movements().slice(start, start + this.pageSize());
-  });
+  readonly history = this.service.myMovementsResource(() => {
+    const cohortId = this.context.cohortId();
+    return cohortId ? { cohortId, ...this.context.range() } : undefined;
+  }, this.pageSize);
+  readonly historyWindow = this.history.window;
+  readonly movements = computed(() => this.historyWindow()?.items ?? []);
+  readonly page = this.history.page;
   /** A range the student applied. */
   readonly filtered = computed(() => !!this.context.range().from);
   /** When the balance was read, in the regional format the rest of the page uses. */
@@ -214,19 +201,11 @@ export class MyAiCreditsPageComponent {
       if (previous?.courseCohortId === cohortId && accountChanged(previous, mine))
         untracked(() => this.history.refreshLatest());
     });
-    // A page left past the end after a new read goes back to the last one.
-    effect(() => {
-      const total = this.movements().length;
-      const size = this.pageSize();
-      const page = this.page();
-      if (page > 0 && page * size >= total)
-        untracked(() => this.page.set(Math.max(0, Math.ceil(total / size) - 1)));
-    });
   }
 
   /** Another page: the focus goes to the top of the list and the range is announced. */
   goToPage(page: number): void {
-    this.page.set(page);
+    if (!this.history.goToPage(page)) return;
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>('#my-credits-history')?.focus(),
       { injector: this.injector },
@@ -236,7 +215,6 @@ export class MyAiCreditsPageComponent {
   /** A new page size starts again at the first page. */
   setPageSize(size: number): void {
     this.pageSize.set(size);
-    this.page.set(0);
   }
 
   /**

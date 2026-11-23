@@ -101,22 +101,31 @@ interface StartFixture {
   runs: CalibrationRun[];
 }
 
-/** The course history as the server answers it: one run per start, the start's state on it. */
-function asRuns(source: FakeResource<Page<StartFixture>>): unknown {
+/** The course history answers with one run per start. */
+function runOf(start: StartFixture): CalibrationRun {
+  return {
+    ...start.runs[0],
+    state: start.state === 'RUNNING' ? 'RUNNING' : start.state === 'FAILED' ? 'FAILED' : 'PASSED',
+    created_at: start.created_at,
+  };
+}
+
+function asRuns(
+  source: FakeResource<Page<StartFixture>>,
+  query: () => { page: number; size: number } | undefined,
+): unknown {
   return {
     value: computed(() => {
-      const page = source.value();
-      if (!page) return undefined;
+      const answer = source.value();
+      const coordinates = query();
+      if (!answer || !coordinates) return undefined;
+      const { page, size } = coordinates;
+      const start = page * size;
       return {
-        items: page.items.map(start => ({
-          ...start.runs[0],
-          state:
-            start.state === 'RUNNING' ? 'RUNNING' : start.state === 'FAILED' ? 'FAILED' : 'PASSED',
-          created_at: start.created_at,
-        })),
-        page: 0,
-        size: 100,
-        total_elements: page.items.length,
+        items: answer.items.slice(start, start + size).map(runOf),
+        page,
+        size,
+        total_elements: answer.items.length,
       };
     }),
     isLoading: source.isLoading,
@@ -221,7 +230,8 @@ describe('LaunchCalibrationPageComponent', () => {
           useValue: {
             activeResource: (): unknown =>
               resource(undefined, new HttpErrorResponse({ status: 404 })),
-            historyResource: (): unknown => asRuns(historyResource),
+            historyResource: (query: () => { page: number; size: number } | undefined): unknown =>
+              asRuns(historyResource, query),
             metrics,
             start,
           },
@@ -229,7 +239,23 @@ describe('LaunchCalibrationPageComponent', () => {
         {
           provide: ChallengeCalibrationService,
           useValue: {
-            runResource: (): unknown => resource(undefined),
+            runResource: (ids: () => { runId: string } | undefined): unknown => {
+              const detail = computed(() =>
+                historyResource.value()?.items.find(start => start.runs[0].id === ids()?.runId),
+              );
+              return {
+                ...resource<CalibrationRun>(undefined),
+                value: computed(() => {
+                  const start = detail();
+                  return start ? runOf(start) : undefined;
+                }),
+                error: computed(() =>
+                  ids() && historyResource.value() && !detail()
+                    ? new HttpErrorResponse({ status: 404 })
+                    : undefined,
+                ),
+              };
+            },
           },
         },
       ],
@@ -332,9 +358,27 @@ describe('LaunchCalibrationPageComponent', () => {
     it('pages the history 10 at a time and refreshes it while a run is going', async () => {
       historyResource.value.set(history(Array.from({ length: 11 }, (_, index) => `r${index + 1}`)));
       expect(page.rows()).toHaveLength(10);
+      const host = fixture.nativeElement as HTMLElement;
+      const pager = host.querySelector('.history generic-pagination');
+      expect(pager).not.toBeNull();
+      const loaded = historyResource.value();
+      historyResource.isLoading.set(true);
+      historyResource.value.set(undefined);
       page.page.set(1);
+      fixture.detectChanges();
+      expect(page.firstLoad()).toBe(false);
+      expect(page.rows()).toHaveLength(10);
+      expect(host.querySelector('.history generic-pagination')).toBe(pager);
+
+      historyResource.value.set(loaded);
+      historyResource.isLoading.set(false);
+      fixture.detectChanges();
       expect(page.rows()).toHaveLength(1);
+      historyResource.reload.mockClear();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(historyResource.reload).not.toHaveBeenCalled();
       page.page.set(0);
+      fixture.detectChanges();
       expect(page.rows()[0]).toMatchObject({ status: 'notPassed', difference: '7,4 puntos' });
       historyResource.value.set({
         items: [{ ...history(['r1']).items[0], state: 'RUNNING' }],
@@ -500,8 +544,10 @@ describe('LaunchCalibrationPageComponent', () => {
     historyResource.value.set(history(ids));
 
     page.page.set(2);
+    fixture.detectChanges();
     expect(page.rows()).toHaveLength(5);
     page.pageSize.set(20);
+    fixture.detectChanges();
     expect(page.page()).toBe(0);
     expect(page.rows()).toHaveLength(20);
   });
@@ -978,7 +1024,23 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
   function render(history: unknown[] = [], allowed: readonly string[] = WRITER): HTMLElement {
     calls = [];
     runs = {
-      runsResource: (): unknown => fakeHttpResource<unknown>({ items: history }),
+      runsResource: (query?: () => { page: number; size: number } | undefined): unknown => ({
+        ...fakeHttpResource<unknown>(undefined),
+        hasValue: () => !!query?.(),
+        value: computed(() => {
+          const page = query?.();
+          if (!page) return undefined;
+          const start = page.page * page.size;
+          return { items: history.slice(start, start + page.size), total: history.length };
+        }),
+      }),
+      runResource: (runId?: () => string | null): unknown => ({
+        ...fakeHttpResource<unknown>(undefined),
+        hasValue: () => !!runId?.(),
+        value: computed(
+          () => history.find(run => (run as { id: string }).id === runId?.()) ?? null,
+        ),
+      }),
       run: vi.fn(() =>
         of({
           ...platformRun('r1', 'PASSED'),
@@ -1171,6 +1233,20 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     page.launch();
 
     expect(page.launchError()).toContain('ya no están publicados');
+  });
+
+  it('polls a queued institutional run on the visible history page', () => {
+    const history = Array.from({ length: 11 }, (_, index) =>
+      platformRun(`r${index + 1}`, index === 0 ? 'QUEUED' : 'PASSED'),
+    );
+    render(history);
+    expect(page.groups.shouldPoll()).toBe(true);
+
+    page.page.set(1);
+    fixture.detectChanges();
+
+    expect(page.rows().map(row => row['id'])).toEqual(['r11']);
+    expect(page.groups.shouldPoll()).toBe(false);
   });
 
   it('pages the history by ten and opens a run with its error per criterion', () => {
