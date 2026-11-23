@@ -467,7 +467,7 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).toBeNull();
+    expect(menu()?.querySelector('a[href^="/harbor?editor=true"]')).toBeNull();
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
@@ -483,10 +483,14 @@ describe('TopbarComponent', () => {
     charBtn?.click();
     fixture.detectChanges();
     // The modal is deferred: its code loads on the first opening.
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(host().querySelector('app-character-modal')).not.toBeNull();
-    });
+    // Cold compilation of the deferred 3D editor can exceed waitFor's default one-second window.
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(host().querySelector('app-character-modal')).not.toBeNull();
+      },
+      { timeout: 5_000 },
+    );
   });
 
   it('offers the character and inventory shortcuts to students', () => {
@@ -499,7 +503,7 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).not.toBeNull();
+    expect(menu()?.querySelector('a[href^="/harbor?editor=true"]')).not.toBeNull();
     expect(menu()?.querySelector('.character-btn')).toBeNull();
     expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
@@ -518,8 +522,25 @@ describe('TopbarComponent', () => {
     trigger().click();
     fixture.detectChanges();
 
-    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).toBeNull();
+    expect(menu()?.querySelector('a[href^="/harbor?editor=true"]')).toBeNull();
     expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
+  });
+
+  it('carries the current course store URL into the character shortcut', async () => {
+    const store = '/o/utn/courses/cohort-1/market/offers?category=outfits#offers';
+    await TestBed.inject(Router).navigateByUrl(store);
+    fixture.componentRef.setInput('user', {
+      firstName: 'Matías',
+      lastName: 'Peralta',
+      role: 'STUDENT',
+    });
+    trigger().click();
+    fixture.detectChanges();
+    const href = menu()?.querySelector('a[href*="harbor"]')?.getAttribute('href');
+    const destination = TestBed.inject(Router).parseUrl(href ?? '');
+
+    expect(destination.queryParams['returnUrl']).toBe(store);
+    expect(destination.queryParams['editor']).toBe('true');
   });
 
   it('keeps the character modal for professors outside a desktop', () => {

@@ -206,6 +206,14 @@ export class TopbarComponent {
   protected readonly canEditCharacter = computed(() => this.user()?.role === 'PROFESSOR');
   /** The student edits the character in the harbor, which only opens on a desktop. */
   protected readonly canOpenHarbor = inject(DesktopViewportService).isDesktop;
+  /**
+   * The fullscreen harbor destroys this layout. Carry the origin in the link itself so a reload
+   * still returns to the same organization, course, filters and fragment rather than router history.
+   */
+  protected readonly characterQueryParams = computed(() => ({
+    editor: true,
+    returnUrl: this.currentUrl(),
+  }));
 
   /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
   protected readonly managesAiKeys = computed(() => {
