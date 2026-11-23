@@ -3,11 +3,7 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import {
-  HelpChapterView,
-  HelpGuideItemView,
-  HelpGuideListComponent,
-} from './help-guide-list.component';
+import { HelpGuideItemView, HelpGuideListComponent } from './help-guide-list.component';
 
 const GUIDES: readonly HelpGuideItemView[] = [
   {
@@ -30,13 +26,16 @@ const GUIDES: readonly HelpGuideItemView[] = [
   },
 ];
 
-const CHAPTERS: readonly HelpChapterView[] = [
-  {
-    key: '1',
-    title: 'Capítulo uno',
-    guides: [{ id: '1.1', number: '1.1', title: 'Primera guía', purpose: 'Para algo.' }],
-  },
-];
+const MANUAL_GUIDE: HelpGuideItemView = {
+  id: '12.3',
+  number: '12.3',
+  chapter: 'Monitoreo',
+  title: 'Revisar las alertas',
+  purpose: 'Lista las alertas.',
+  tone: 'info',
+  icon: 'trending-up',
+  scheme: 'category-monitoring.svg',
+};
 
 describe('HelpGuideListComponent', () => {
   let fixture: ComponentFixture<HelpGuideListComponent>;
@@ -103,20 +102,26 @@ describe('HelpGuideListComponent', () => {
       );
     });
 
-    it('does not draw chapters', () => {
+    it('draws no number or chapter line for a hand-written guide', () => {
+      fixture.componentRef.setInput('layout', 'cards');
       fixture.detectChanges();
-      expect(host().querySelector('generic-disclosure')).toBeNull();
+      expect(host().querySelector('.eyebrow')).toBeNull();
     });
   });
 
-  describe('chapters (manual)', () => {
-    it('keeps the collapsible chapters and their numbered guides', () => {
-      fixture.componentRef.setInput('chapters', CHAPTERS);
-      fixture.componentRef.setInput('openKeys', new Set(['1']));
-      fixture.detectChanges();
-      expect(host().querySelector('generic-disclosure')).not.toBeNull();
-      expect(host().querySelector('.number')?.textContent).toContain('1.1');
-      expect(host().textContent).toContain('Primera guía');
+  describe('manual guides', () => {
+    it('draws the number and the chapter over the title, in cards and in rows', () => {
+      fixture.componentRef.setInput('guides', [MANUAL_GUIDE]);
+      for (const layout of ['cards', 'list'] as const) {
+        fixture.componentRef.setInput('layout', layout);
+        fixture.detectChanges();
+        expect(host().querySelector('.eyebrow .number')?.textContent).toBe('12.3');
+        expect(host().querySelector('.eyebrow .chapter')?.textContent).toBe('Monitoreo');
+        expect(host().querySelector('img')?.getAttribute('src')).toBe(
+          'assets/help/schemes/category-monitoring.svg',
+        );
+        expect(host().querySelector('a')?.getAttribute('href')).toContain('article=12.3');
+      }
     });
   });
 });
