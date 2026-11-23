@@ -1534,7 +1534,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!courseId) return;
     for (const entry of entries) {
       if (
-        (entry.type === 'practical-challenge' || entry.type === 'theoretical-challenge') &&
+        (entry.type === 'practical-challenge' ||
+          entry.type === 'theoretical-challenge' ||
+          entry.type === 'boss') &&
         entry.status !== 'locked'
       ) {
         const activity = this.activityOf(entry.id);
@@ -3227,7 +3229,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
-      (activity?.type !== 'practical-challenge' && activity?.type !== 'theoretical-challenge') ||
+      (activity?.type !== 'practical-challenge' &&
+        activity?.type !== 'theoretical-challenge' &&
+        activity?.type !== 'boss') ||
       !activity.challengeId ||
       this.countedAttempts().has(tower.moduleId) ||
       this.countedAttemptReads.has(tower.moduleId)
@@ -3294,13 +3298,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
                 quiet: true,
               }),
             );
-            if (
-              attempt.state === 'IN_PROGRESS' ||
-              attempt.state === 'PENDING_CORRECTION' ||
-              attempt.state === 'RESULTS_HIDDEN'
-            ) {
-              return;
-            }
+            // RESULTS_HIDDEN is stored: a corrected-but-hidden exam must stop saying "to correct".
+            if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
             const safe = await this.countedForDisplay(attempt);
             if (this.worldPageDestroyed) return;
             this.countedAttempts.update(current => new Map(current).set(nodeId, safe));

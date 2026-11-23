@@ -4261,6 +4261,31 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         fixture.destroy();
       });
 
+      it('reads an exam tower on load and stores the move from pending correction to results hidden', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'boss',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt
+          .mockReturnValueOnce(of(pendingAttempt))
+          .mockReturnValueOnce(of({ ...pendingAttempt, state: 'RESULTS_HIDDEN' }));
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(countedAttempt).toHaveBeenCalledTimes(1);
+        expect(comp.countedAttemptState(tower)).toBe('PENDING_CORRECTION');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(comp.countedAttemptState(tower)).toBe('RESULTS_HIDDEN');
+        fixture.destroy();
+      });
+
       it('keeps a failed background read cached and retries it on the next tick', async () => {
         const fixture = await mountWorldForFeedback();
         const comp = fixture.componentInstance;
