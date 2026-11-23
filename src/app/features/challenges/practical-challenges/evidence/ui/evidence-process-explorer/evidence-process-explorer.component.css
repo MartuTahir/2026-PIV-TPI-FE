@@ -1,7 +1,9 @@
 :host {
-  /* One row of filters, fixed; the work area takes what is left of the viewport under it. */
+  /* Where the sticky filters stick, and their measured height (the component keeps it up to date);
+     the work area takes what is left of the viewport under them. */
   --explorer-header-height: var(--shell-header-height, 3.5rem);
   --explorer-filters-height: 4rem;
+  --explorer-sticky-offset: calc(var(--explorer-header-height) + var(--explorer-filters-height));
 
   display: block;
   min-width: 0;
@@ -34,13 +36,9 @@
   grid-template-columns: minmax(22rem, 28rem) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: stretch;
-  height: calc(
-    100dvh - var(--explorer-header-height) - var(--explorer-filters-height) - var(--space-5)
-  );
+  height: calc(100dvh - var(--explorer-sticky-offset) - var(--space-4));
   min-height: 34rem;
-  scroll-margin-block-start: calc(
-    var(--explorer-header-height) + var(--explorer-filters-height) + var(--space-3)
-  );
+  scroll-margin-block-start: calc(var(--explorer-sticky-offset) + var(--space-3));
 }
 
 .explorer-work > * {

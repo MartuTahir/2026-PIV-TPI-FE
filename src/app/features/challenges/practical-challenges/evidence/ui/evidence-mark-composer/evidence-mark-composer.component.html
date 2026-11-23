@@ -29,6 +29,9 @@
     />
 
     <div class="mark-field">
+      <span class="mark-label" aria-hidden="true">
+        {{ 'evidencePanel.review.marks.severity' | t }}
+      </span>
       <generic-segmented
         [label]="'evidencePanel.review.marks.severity' | t"
         [options]="severityOptions()"

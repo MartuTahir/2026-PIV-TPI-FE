@@ -12,17 +12,29 @@
 }
 
 .filters-search {
-  flex: 0 1 13rem;
-  min-width: 9rem;
+  flex: none;
+  width: 13rem;
 }
 
+/* The chips share the row; when they do not fit they scroll sideways instead of wrapping. */
 .filters-chips {
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.filters-chips ::ng-deep .chips {
+  flex-wrap: nowrap;
+}
+
+.filters-chips ::ng-deep .chips button {
+  flex: none;
+  white-space: nowrap;
 }
 
 .filters-spacer {
-  flex: 1 1 0;
+  flex: none;
 }
 
 .filters-switch {
@@ -55,5 +67,14 @@
 
   .filters-spacer {
     display: none;
+  }
+
+  .filters-chips {
+    flex: 1 1 100%;
+    overflow-x: visible;
+  }
+
+  .filters-chips ::ng-deep .chips {
+    flex-wrap: wrap;
   }
 }

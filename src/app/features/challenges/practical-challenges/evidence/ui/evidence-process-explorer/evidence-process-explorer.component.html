@@ -34,7 +34,7 @@
       (momentSelected)="select($event)"
       (stepRequested)="step($event)"
     />
-    <div class="explorer-filters">
+    <div #bar class="explorer-filters">
       <app-evidence-process-filters
         [counts]="counts()"
         [technicalCount]="technicalCount()"

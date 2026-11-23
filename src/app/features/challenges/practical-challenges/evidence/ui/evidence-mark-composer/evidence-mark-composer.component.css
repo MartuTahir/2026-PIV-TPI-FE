@@ -38,6 +38,13 @@
   gap: var(--space-2);
 }
 
+/* Same look as the label of the field above it ("Motivo"); the segmented keeps its own accessible name. */
+.mark-label {
+  color: var(--text-primary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
 .mark-error {
   margin: 0;
   color: var(--tpi-danger);

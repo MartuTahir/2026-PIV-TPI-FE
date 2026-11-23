@@ -15,7 +15,6 @@ const TEXTS: Record<string, string> = {
   'evidencePanel.process.stats.duration.sessionsOne': '1 session',
   'evidencePanel.process.stats.duration.sessionsMany': '{{ count }} sessions',
   'evidencePanel.process.stats.duration.ongoing': 'Ongoing',
-  'evidencePanel.explorer.stats.filterLabel': 'Filter',
   'evidencePanel.explorer.stats.session.hint': '{{ from }} to {{ to }} · {{ sessions }}',
   'evidencePanel.explorer.stats.away.label': 'Away from the app',
   'evidencePanel.explorer.stats.away.ofOne': 'in 1 exit',

@@ -148,6 +148,8 @@ export class EvidenceProcessExplorerComponent {
   private readonly composer = viewChild(EvidenceMarkComposerComponent);
   private readonly filtersBar = viewChild(EvidenceProcessFiltersComponent);
   private readonly work = viewChild<ElementRef<HTMLElement>>('work');
+  private readonly bar = viewChild<ElementRef<HTMLElement>>('bar');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** The instant an open session counts up to; it only advances while a session is in progress. */
   private readonly now = signal(Date.now());
@@ -210,6 +212,20 @@ export class EvidenceProcessExplorerComponent {
   readonly initialFailed = computed(() => this.items().length === 0 && this.failed());
 
   constructor() {
+    // The sticky filter bar is measured so the work area sits fully under it at any scroll.
+    effect(onCleanup => {
+      const bar = this.bar()?.nativeElement;
+      if (!bar || typeof ResizeObserver === 'undefined') return;
+      const publish = (): void =>
+        this.host.nativeElement.style.setProperty(
+          '--explorer-filters-height',
+          `${bar.getBoundingClientRect().height}px`,
+        );
+      publish();
+      const observer = new ResizeObserver(publish);
+      observer.observe(bar);
+      onCleanup(() => observer.disconnect());
+    });
     // A session in progress keeps counting while the explorer is open.
     effect(onCleanup => {
       if (!this.sessions().some(session => session.state === 'ACTIVE')) return;
