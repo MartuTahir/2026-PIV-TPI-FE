@@ -47,4 +47,25 @@ describe('Student tour driver integration', () => {
     await vi.waitFor(() => expect(document.querySelector('.driver-overlay')).toBeNull());
     expect(tour.isActive()).toBe(false);
   });
+
+  it('lets an extra footer button move forward without driver.js also going back', async () => {
+    document.body.innerHTML = '<div id="a"></div><div id="b"></div><div id="c"></div>';
+    tour = driver({
+      animate: false,
+      steps: ['#a', '#b', '#c'].map(element => ({ element, popover: { title: element } })),
+      onPopoverRender: (popover, { driver: activeTour }) => {
+        const skip = document.createElement('button');
+        // The classes the tour gives its «Saltar» button.
+        skip.className = 'driver-popover-footer-btn student-tour-skip';
+        skip.addEventListener('click', () => activeTour.moveNext());
+        popover.footerButtons.append(skip);
+      },
+    });
+
+    tour.drive(1);
+    await vi.waitFor(() => expect(document.querySelector('.student-tour-skip')).not.toBeNull());
+    document.querySelector<HTMLElement>('.student-tour-skip')?.click();
+
+    await vi.waitFor(() => expect(tour?.getActiveIndex()).toBe(2));
+  });
 });

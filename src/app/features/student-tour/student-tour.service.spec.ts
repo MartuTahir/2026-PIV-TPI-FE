@@ -611,9 +611,10 @@ describe('StudentTourService', () => {
       const withSkip = render(titles().indexOf('Entrá al desafío teórico de prueba'));
       expect(withSkip.textContent).toContain('Saltar');
       // Themed like the other footer buttons, not left as a native one.
-      expect(withSkip.querySelector('.student-tour-skip')?.classList).toContain(
-        'driver-popover-footer-btn',
-      );
+      const skipClasses = withSkip.querySelector('.student-tour-skip')?.classList;
+      expect(skipClasses).toContain('driver-popover-footer-btn');
+      // driver.js treats any click on a `driver-popover-prev-btn` as "previous".
+      expect(skipClasses).not.toContain('driver-popover-prev-btn');
       expect(render(titles().indexOf('Más del curso')).textContent).not.toContain('Saltar');
     });
   });

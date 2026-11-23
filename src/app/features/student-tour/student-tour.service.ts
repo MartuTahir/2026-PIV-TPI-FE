@@ -306,7 +306,9 @@ export class StudentTourService {
     const skip = document.createElement('button');
     skip.type = 'button';
     // The footer button class is what the tour's stylesheet themes; without it the button is native.
-    skip.className = 'driver-popover-footer-btn driver-popover-prev-btn student-tour-skip';
+    // Never `driver-popover-prev-btn`: driver.js routes popover clicks by class, so it would also go
+    // back a step and undo the skip.
+    skip.className = 'driver-popover-footer-btn student-tour-skip';
     skip.textContent = this.i18n.t('studentTour.skip');
     skip.addEventListener('click', () => this.advance());
     popover.footerButtons.insertBefore(skip, popover.nextButton);
