@@ -277,7 +277,9 @@ export class ProfessorHomeComponent {
     return chosen ? [chosen] : [];
   });
   protected readonly classes = computed(() =>
-    todayClasses(this.scopedCohorts(), this.scopedCourses(), this.now),
+    todayClasses(this.scopedCohorts(), this.scopedCourses(), this.now, modality =>
+      this.i18n.t(`courses.modality.${modality}`),
+    ),
   );
   protected readonly corrections = computed(() =>
     pendingCorrections(
@@ -360,8 +362,8 @@ export class ProfessorHomeComponent {
 
   /** Every course of a block failed: the widget says so instead of looking empty. */
   protected unavailable(block: 'answers' | 'appeals' | 'risk'): boolean {
-    if (block === 'risk') return this.risk.hasValue() && this.risk.value() === undefined;
-    const list = this.courses();
+    if (block === 'risk') return this.risk.hasValue() && this.risk.value() === null;
+    const list = this.scopedCourses();
     const field = block === 'answers' ? 'pendingByContent' : 'pendingAppeals';
     return list.length > 0 && list.every(course => course[field] === null);
   }
@@ -475,7 +477,7 @@ export class ProfessorHomeComponent {
   }
 
   protected openAppeals(): void {
-    const course = this.courses().find(entry => !!entry.pendingAppeals?.length);
+    const course = this.scopedCourses().find(entry => !!entry.pendingAppeals?.length);
     this.openCourse(course?.id, ['grades', 'appeals']);
   }
 

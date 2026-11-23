@@ -49,11 +49,13 @@ export class ProfessorWidgetsService {
     });
   }
 
-  /** The students most at risk across the courses, with their names when they can be read. */
-  /** Students at risk (RED or YELLOW) of every course, from each course's teacher report. */
+  /**
+   * Students at risk (RED or YELLOW) of every course, from each course's teacher report; `null`
+   * when no course could be read, so the widget says so instead of showing nobody at risk.
+   */
   atRisk(
     courses: () => readonly WidgetCourse[] | undefined,
-  ): ResourceRef<readonly AtRiskEntry[] | undefined> {
+  ): ResourceRef<readonly AtRiskEntry[] | null | undefined> {
     return rxResource({
       params: () => courses(),
       stream: ({ params }) =>
@@ -63,18 +65,20 @@ export class ProfessorWidgetsService {
           }),
         ).pipe(
           map(panels =>
-            mostAtRisk(
-              params.flatMap(course => {
-                const panel = panels.get(course.id);
-                return (panel?.students ?? []).map(student => ({
-                  courseId: course.id,
-                  course: course.name,
-                  student,
-                  maxLives: panel?.livesConfig?.maxLives ?? null,
-                }));
-              }),
-              Infinity,
-            ),
+            [...panels.values()].every(panel => panel === null)
+              ? null
+              : mostAtRisk(
+                  params.flatMap(course => {
+                    const panel = panels.get(course.id);
+                    return (panel?.students ?? []).map(student => ({
+                      courseId: course.id,
+                      course: course.name,
+                      student,
+                      maxLives: panel?.livesConfig?.maxLives ?? null,
+                    }));
+                  }),
+                  Infinity,
+                ),
           ),
         ),
     });

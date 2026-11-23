@@ -38798,7 +38798,8 @@
         "grades": {
           "title": "Notas",
           "description": "As notas dos seus últimos desafios",
-          "action": "Ver tentativas"
+          "action": "Ver tentativas",
+          "untitled": "Sem título"
         },
         "attendance": {
           "title": "Presença",

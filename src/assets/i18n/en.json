@@ -38680,7 +38680,8 @@
         "grades": {
           "title": "Grades",
           "description": "Scores of your latest challenges",
-          "action": "View attempts"
+          "action": "View attempts",
+          "untitled": "Untitled"
         },
         "attendance": {
           "title": "Attendance",

@@ -108,7 +108,6 @@ export class TopbarComponent {
   protected readonly chatExpanded = signal(false);
   private readonly injector = inject(Injector);
   private readonly tokenStore = inject(TokenStoreService);
-  /** Course filter of the professor home: drawn here while that home is on screen. */
   private chatPolling: ChatUnreadPollingService | null = null;
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);

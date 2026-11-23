@@ -52,6 +52,7 @@ export function todayClasses(
   cohorts: readonly CourseCohortItem[],
   overview: readonly ProfessorCourseOverview[],
   now: Date,
+  modalityLabel: (modality: string) => string = modality => modality,
 ): GenericTodayClass[] {
   const today = WEEKDAYS[now.getDay()];
   return cohorts.flatMap(cohort => {
@@ -65,7 +66,7 @@ export function todayClasses(
         courseId: cohort.id,
         course: cohortDisplayName(cohort),
         commission: '',
-        room: settings.classroom || settings.modality,
+        room: settings.classroom || (settings.modality ? modalityLabel(settings.modality) : ''),
         start: settings.startTime,
         end,
         live: now >= at(now, settings.startTime) && now < at(now, end),
@@ -231,7 +232,9 @@ export function calendarEvents(
     for (let day = 0; day < days; day++) {
       const date = new Date(first.getFullYear(), first.getMonth(), day + 1);
       if (!settings.classDays.some(classDay => classDay === WEEKDAYS[date.getDay()])) continue;
-      const time = settings.startTime ? `${settings.startTime}–${settings.endTime}` : '';
+      const time = settings.startTime
+        ? `${settings.startTime}–${settings.endTime || settings.startTime}`
+        : '';
       events.push({
         date: localDay(date),
         type: 'class',

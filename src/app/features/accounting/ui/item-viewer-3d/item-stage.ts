@@ -228,6 +228,7 @@ export class ItemStage {
   /** Pauses the animation while the stage is scrolled out of view. */
   setOnScreen(onScreen: boolean): void {
     this.onScreen = onScreen;
+    this.lastSpinTime = null;
     if (onScreen) {
       this.play();
       this.draw();

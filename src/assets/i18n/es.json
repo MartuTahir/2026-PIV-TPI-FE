@@ -38680,7 +38680,8 @@
         "grades": {
           "title": "Calificaciones",
           "description": "Las notas de tus últimos desafíos",
-          "action": "Ver intentos"
+          "action": "Ver intentos",
+          "untitled": "Sin título"
         },
         "attendance": {
           "title": "Asistencia",
