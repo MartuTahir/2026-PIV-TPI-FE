@@ -734,7 +734,7 @@ describe('LlmFunctionPolicyComponent', () => {
 
     const body = models.savePolicy.mock.calls[0]?.[1];
     expect(body?.effectiveAt).toBe(new Date(local).toISOString());
-    // The back applies it together with the mode on that date (OpenAPI 4.130.0).
+    // The back applies it together with the mode on that date (OpenAPI 4.132.0).
     expect(body?.fallbackToOrganization).toBe(false);
     expect(body?.fallbackCapUsd).toBeNull();
     expect(body?.fallbackCapPeriod).toBeNull();

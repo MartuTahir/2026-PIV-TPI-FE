@@ -685,13 +685,13 @@ export interface FunctionPolicy {
   /** ISO-8601. */
   readonly pendingRequestedAt?: string | null;
   /**
-   * Fallback that applies together with the scheduled mode (OpenAPI 4.130.0). Null without a
+   * Fallback that applies together with the scheduled mode (OpenAPI 4.132.0). Null without a
    * scheduled change, or when it keeps the fallback in force.
    */
   readonly pendingFallbackToOrganization?: boolean | null;
-  /** Cap of the scheduled fallback (OpenAPI 4.130.0). */
+  /** Cap of the scheduled fallback (OpenAPI 4.132.0). */
   readonly pendingFallbackCapUsd?: number | null;
-  /** Period of the scheduled fallback cap (OpenAPI 4.130.0). */
+  /** Period of the scheduled fallback cap (OpenAPI 4.132.0). */
   readonly pendingFallbackCapPeriod?: FallbackCapPeriod | null;
   /** 0 while the function has no row of its own. */
   readonly version: number;

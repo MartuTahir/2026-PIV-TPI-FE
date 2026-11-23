@@ -271,7 +271,7 @@ export class LlmFunctionPolicyComponent {
   readonly fallbackEditable = computed(() => this.mode() === 'TEACHER_KEY_ONLY');
   /**
    * The fallback the form keeps. A scheduled change carries it too: the back applies it together
-   * with the mode on the chosen date (OpenAPI 4.130.0), so it is editable with any date.
+   * with the mode on the chosen date (OpenAPI 4.132.0), so it is editable with any date.
    */
   readonly formFallback = computed(() => this.fallback());
   /** The fallback cap the form keeps. */
@@ -363,7 +363,7 @@ export class LlmFunctionPolicyComponent {
 
   /**
    * The fallback the scheduled change brings, as one line for the pending callout; empty when the
-   * change keeps the fallback in force (scheduled before OpenAPI 4.130.0) or the mode has none.
+   * change keeps the fallback in force (scheduled before OpenAPI 4.132.0) or the mode has none.
    */
   readonly pendingFallbackLine = computed(() => {
     const policy = this.current();
