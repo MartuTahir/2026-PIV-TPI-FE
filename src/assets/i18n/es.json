@@ -18489,19 +18489,13 @@
         }
       },
       "team": {
-        "title": "Equipo de evaluación y calibración",
-        "lede": "Los modelos que corrigen el uso de IA de los alumnos y que ayudan a los docentes a calibrar. Rigen para todos los cursos de la organización.",
         "members": {
-          "evaluator": {
-            "name": "Evaluador principal",
-            "role": "Corrige el uso de IA de cada intento. Es el modelo que la calibración certifica."
-          },
           "evaluator_b": {
-            "name": "Segundo evaluador",
+            "name": "Segundo evaluador (Modelo B)",
             "role": "Corrige el mismo intento por separado, sin ver al principal, para contrastar su nota. Conviene que sea de otra familia de modelos."
           },
           "evaluator_arbiter": {
-            "name": "Árbitro",
+            "name": "Árbitro de evaluación",
             "role": "Solo interviene donde los dos evaluadores no coinciden de nivel: elige uno citando una regla o declara duda."
           },
           "calibration_copilot": {
@@ -18525,10 +18519,6 @@
           "title": "Misma familia que el evaluador principal",
           "body": "Dos modelos de la misma familia tienden a equivocarse igual, y el contraste vale menos. Se puede guardar, pero conviene elegir uno de otra familia."
         },
-        "principal": {
-          "changeNote": "Se cambia proponiendo otro modelo en la tarjeta Evaluador, y se rige por la calibración. Cuando cambia, las calibraciones que lo certificaron se suspenden.",
-          "change": "Cambiar el evaluador principal"
-        },
         "save": "Guardar",
         "readOnly": "Podés ver el equipo, pero solo un administrador puede cambiarlo.",
         "loadError": "No se pudo cargar el equipo",
@@ -18541,11 +18531,6 @@
           "recalibrate": "Los docentes de los cursos con calibración vigente van a recibir un aviso para recalibrar.",
           "action": "Cambiar",
           "copilotNote": "El cambio rige desde la próxima conversación del copiloto."
-        },
-        "empty": {
-          "title": "Todavía no hay credenciales",
-          "body": "Agregá una credencial con un modelo de chat para armar el equipo.",
-          "action": "Ir a Proveedores"
         }
       },
       "policy": {

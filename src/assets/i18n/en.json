@@ -18489,19 +18489,13 @@
         }
       },
       "team": {
-        "title": "Evaluation and calibration team",
-        "lede": "The models that grade students' AI use and help teachers calibrate. They apply to every course of the organization.",
         "members": {
-          "evaluator": {
-            "name": "Main evaluator",
-            "role": "Grades the AI use of every attempt. It is the model that calibration certifies."
-          },
           "evaluator_b": {
-            "name": "Second evaluator",
+            "name": "Second evaluator (Model B)",
             "role": "Grades the same attempt separately, without seeing the main one, to cross-check its grade. It should come from a different model family."
           },
           "evaluator_arbiter": {
-            "name": "Arbiter",
+            "name": "Evaluation arbiter",
             "role": "Steps in only where the two evaluators disagree on level: it picks one citing a rule or declares doubt."
           },
           "calibration_copilot": {
@@ -18525,10 +18519,6 @@
           "title": "Same family as the main evaluator",
           "body": "Two models of the same family tend to make the same mistakes, so the cross-check is worth less. You can save it, but a different family is better."
         },
-        "principal": {
-          "changeNote": "It is changed by proposing another model on the Evaluator card, and it follows calibration. When it changes, the calibrations that certified it are suspended.",
-          "change": "Change the main evaluator"
-        },
         "save": "Save",
         "readOnly": "You can see the team, but only an administrator can change it.",
         "loadError": "The team could not be loaded",
@@ -18541,11 +18531,6 @@
           "recalibrate": "Teachers of courses with a valid calibration will receive a notice to recalibrate.",
           "action": "Change",
           "copilotNote": "The change applies from the copilot's next conversation."
-        },
-        "empty": {
-          "title": "No credentials yet",
-          "body": "Add a credential with a chat model to build the team.",
-          "action": "Go to Providers"
         }
       },
       "policy": {
