@@ -15,6 +15,26 @@ export const CALIBRATION_RUNS_ENDPOINT = `${GOLDEN_SET_API_BASE}/runs`;
 /** Evaluator model candidates of llm-service (T07): the models a run can calibrate. */
 export const EVALUATOR_MODELS_ENDPOINT = '/llm/admin/evaluator-models';
 
+interface CalibrationRunPage {
+  readonly items: readonly unknown[];
+  readonly total: number;
+}
+
+function parseRunPage(value: unknown): CalibrationRunPage {
+  if (typeof value === 'object' && value !== null && 'items' in value && 'total' in value) {
+    const { items, total } = value;
+    if (
+      Array.isArray(items) &&
+      typeof total === 'number' &&
+      Number.isSafeInteger(total) &&
+      total >= 0
+    ) {
+      return { items, total };
+    }
+  }
+  throw new Error('Invalid institutional calibration page');
+}
+
 /**
  * Data-access service of the golden set runs slice (S13, HU06).
  *
@@ -33,21 +53,25 @@ export class CalibrationRunsService {
   }
 
   /**
-   * Reactive query of the calibration runs. The answer is a free object, so it is
-   * returned untouched and normalized by the caller.
+   * Reactive query of the calibration runs. Run fields are normalized by the caller.
    *
-   * @returns the raw list answer; undefined while it is loading.
+   * @returns the runs and their global total; undefined while it is loading.
    */
-  runsResource(query?: () => { page: number; size: number } | undefined): HttpResourceRef<unknown> {
-    return this.httpService.resource<unknown>(() => {
-      const page = query?.();
-      if (query && !page) return undefined;
-      return {
-        url: CALIBRATION_RUNS_ENDPOINT,
-        context: this.requestContext(),
-        ...(page ? { params: { limit: page.size, offset: page.page * page.size } } : {}),
-      };
-    });
+  runsResource(
+    query?: () => { page: number; size: number } | undefined,
+  ): HttpResourceRef<CalibrationRunPage | undefined> {
+    return this.httpService.resource<CalibrationRunPage>(
+      () => {
+        const page = query?.();
+        if (query && !page) return undefined;
+        return {
+          url: CALIBRATION_RUNS_ENDPOINT,
+          context: this.requestContext(),
+          ...(page ? { params: { limit: page.size, offset: page.page * page.size } } : {}),
+        };
+      },
+      { parse: parseRunPage },
+    );
   }
 
   /**

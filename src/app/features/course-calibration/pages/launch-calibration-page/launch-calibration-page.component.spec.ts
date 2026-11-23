@@ -374,6 +374,9 @@ describe('LaunchCalibrationPageComponent', () => {
       historyResource.isLoading.set(false);
       fixture.detectChanges();
       expect(page.rows()).toHaveLength(1);
+      historyResource.reload.mockClear();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(historyResource.reload).not.toHaveBeenCalled();
       page.page.set(0);
       fixture.detectChanges();
       expect(page.rows()[0]).toMatchObject({ status: 'notPassed', difference: '7,4 puntos' });
@@ -1232,17 +1235,18 @@ describe('LaunchCalibrationPageComponent (platform)', () => {
     expect(page.launchError()).toContain('ya no están publicados');
   });
 
-  it('keeps refreshing the institutional history when a run may be on another page', () => {
+  it('polls a queued institutional run on the visible history page', () => {
     const history = Array.from({ length: 11 }, (_, index) =>
-      platformRun(`r${index + 1}`, index === 0 ? 'RUNNING' : 'PASSED'),
+      platformRun(`r${index + 1}`, index === 0 ? 'QUEUED' : 'PASSED'),
     );
     render(history);
+    expect(page.groups.shouldPoll()).toBe(true);
 
     page.page.set(1);
     fixture.detectChanges();
 
     expect(page.rows().map(row => row['id'])).toEqual(['r11']);
-    expect(page.groups.shouldPoll()).toBe(true);
+    expect(page.groups.shouldPoll()).toBe(false);
   });
 
   it('pages the history by ten and opens a run with its error per criterion', () => {

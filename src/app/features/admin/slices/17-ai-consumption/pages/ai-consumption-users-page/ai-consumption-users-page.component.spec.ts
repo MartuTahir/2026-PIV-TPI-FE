@@ -317,6 +317,50 @@ describe('AiConsumptionUsersPageComponent', () => {
     expect(sentQuery()).not.toHaveProperty('from');
   });
 
+  async function expectReportWhileLoading(change: () => void): Promise<void> {
+    await render(answer({ items: students(21) }));
+    const table = host().querySelector('app-courses-table');
+    const pager = host().querySelector('generic-pagination');
+    expect(table).not.toBeNull();
+    expect(pager).not.toBeNull();
+
+    change();
+    valueSignal.set(undefined);
+    loadingSignal.set(true);
+    fixture.detectChanges();
+
+    expect(component.coursePageItems()).toHaveLength(20);
+    expect(host().querySelector('app-courses-table')).toBe(table);
+    expect(host().querySelector('generic-pagination')).toBe(pager);
+    expect(host().querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('true');
+
+    valueSignal.set(answer({ items: [MOCK_STUDENT] }));
+    loadingSignal.set(false);
+    fixture.detectChanges();
+
+    expect(component.coursePageItems()).toHaveLength(1);
+    expect(host().querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('false');
+  }
+
+  it('keeps the table and pager while changing pages', () =>
+    expectReportWhileLoading(() => component.setPage(1)));
+
+  it('keeps the table and pager while changing the sort', () =>
+    expectReportWhileLoading(() => component.setSort({ key: 'consumed', direction: 'asc' })));
+
+  it('clears the retained report when the course filter changes', async () => {
+    await render(answer({ items: students(21) }));
+
+    component.onCourseChange(COURSE_UUID);
+    valueSignal.set(undefined);
+    loadingSignal.set(true);
+    fixture.detectChanges();
+
+    expect(component.coursePageItems()).toEqual([]);
+    expect(host().querySelector('app-courses-table')).toBeNull();
+    expect(host().querySelector('generic-pagination')).toBeNull();
+  });
+
   describe('courses tab', () => {
     it('render_studentRows_showsTheCoursesTableWithoutAUserColumn', async () => {
       // GIVEN / WHEN

@@ -345,6 +345,10 @@ function courseCalibration(): CalibrationScope {
     return courseId && runId ? { courseId, runId } : undefined;
   }, QUIET_WIRE);
   const activeRubricId = computed(() => activeRun.value()?.rubric_version_id ?? null);
+  const activeRunInProgress = computed(() => {
+    const run = activeRun.value();
+    return !!run && stateOfRun(run) === 'RUNNING';
+  });
   const canAuthor = computed(() => facade.canWrite() && permissions.can('createCourseRubric'));
   const canLaunch = computed(() => facade.canWrite() && permissions.can('startCourseCalibration'));
   const courseId = (): string => id() ?? '';
@@ -356,14 +360,11 @@ function courseCalibration(): CalibrationScope {
     runs: {
       groups: computed(() => history.value()?.items.map(scopeGroupOf)),
       total: computed(() => history.value()?.total_elements),
-      shouldPoll: computed(() => {
-        const page = history.value();
-        if (!page) return false;
-        return (
-          page.total_elements > page.items.length ||
-          page.items.some(run => stateOfRun(run) === 'RUNNING')
-        );
-      }),
+      shouldPoll: computed(
+        () =>
+          activeRunInProgress() ||
+          (history.value()?.items.some(run => stateOfRun(run) === 'RUNNING') ?? false),
+      ),
       setPage: (page, size) => historyPage.set({ page, size }),
       groupFor: runId => {
         const selected = runDetails.runResource(() => {
@@ -381,7 +382,10 @@ function courseCalibration(): CalibrationScope {
       },
       isLoading: history.isLoading,
       error: history.error,
-      reload: () => void history.reload(),
+      reload: () => {
+        void history.reload();
+        if (activeRunInProgress() && !activeRun.isLoading()) void activeRun.reload();
+      },
       numbers: runId =>
         runsApi.metrics(courseId(), runId).pipe(
           map(answer => ({

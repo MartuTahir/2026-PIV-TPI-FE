@@ -108,8 +108,8 @@ export function createCreditHistory<T>(
     },
     reload,
     refreshLatest: () => {
-      // Older pages belong to the cursor's snapshot. Returning to the first page reads it afresh.
-      if (cursors().length === 1 && canRetryCourseCredits(history.error())) reload();
+      // A balance change starts a new snapshot at the newest movements.
+      if (scope() && canRetryCourseCredits(history.error())) cursors.set([undefined]);
     },
   };
 }

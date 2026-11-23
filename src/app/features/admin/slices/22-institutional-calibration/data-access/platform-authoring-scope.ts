@@ -207,13 +207,6 @@ function platformCalibration(): CalibrationScope {
     const answer = history.value();
     return answer === undefined ? undefined : historyRunsOf(answer);
   });
-  const total = computed(() => {
-    const answer = history.value();
-    if (typeof answer === 'object' && answer !== null && 'total' in answer) {
-      if (typeof answer.total === 'number') return answer.total;
-    }
-    return pageRuns()?.length;
-  });
   const evaluator = safeResource(runsApi.activeEvaluatorResource());
   const goldenSetsApi = inject(InstitutionalGoldenSetsService);
   const cases = goldenSetsApi.goldenSetsResource();
@@ -245,16 +238,8 @@ function platformCalibration(): CalibrationScope {
           runs: [run],
         })),
       ),
-      total,
-      shouldPoll: computed(() => {
-        const visible = pageRuns();
-        if (!visible) return false;
-        // The institutional endpoint has no global run state. Keep refreshing the visible page
-        // when a run could be in another page, without fetching the rest of the history.
-        return (
-          (total() ?? 0) > visible.length || visible.some(run => groupStateOf(run) === 'RUNNING')
-        );
-      }),
+      total: computed(() => history.value()?.total),
+      shouldPoll: computed(() => pageRuns()?.some(run => groupStateOf(run) === 'RUNNING') ?? false),
       setPage: (number, size) => page.set({ page: number, size }),
       groupFor: runId => {
         const selected = safeResource(runsApi.runResource(runId));

@@ -346,19 +346,22 @@ describe('MyAiCreditsPageComponent', () => {
     expect(page.movements().map(item => item.id)).toEqual(['previous']);
   });
 
-  it('keeps an older page on balance updates and reloads the head when going back', async () => {
+  it('returns to the newest movements when the balance changes on an older page', async () => {
     await load(summary(), historyPage([movement('first', 'DEBIT', '10')], 'older'));
     const page = fixture.componentInstance;
     page.goToPage(1);
     await historyRead(historyPage([movement('second', 'DEBIT', '10')]));
-    page.history.refreshLatest();
-    await flushMicrotasks();
-    http.expectNone(req => req.url === HISTORY_URL);
     expect(page.page()).toBe(1);
-    expect(page.movements().map(item => item.id)).toEqual(['second']);
-    page.goToPage(0);
-    const head = await historyRead(historyPage([movement('newest', 'DEBIT', '10')], 'older'));
+
+    vi.advanceTimersByTime(15_000);
+    await flushMicrotasks();
+    http.expectOne(req => req.url === URL).flush(summary({ available: amount('37650') }));
+    const head = await historyRead(
+      historyPage([movement('newest', 'DEBIT', '10')], 'fresh-cursor'),
+    );
+
     expect(head.request.params.has('cursor')).toBe(false);
+    expect(page.page()).toBe(0);
     expect(page.movements().map(item => item.id)).toEqual(['newest']);
   });
 

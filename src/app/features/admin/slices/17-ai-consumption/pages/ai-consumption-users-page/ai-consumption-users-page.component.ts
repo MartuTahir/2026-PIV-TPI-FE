@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -91,7 +92,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
     </div>
 
     <app-consumption-state
-      [loading]="loading()"
+      [loading]="loading() && !result()"
       [problem]="viewDisabled() ? null : problem()"
       [empty]="viewDisabled() || isEmpty()"
       [emptyTitleKey]="
@@ -114,6 +115,7 @@ const ROLE_TABS_PREFIX = 'ai-consumption-users-tabs';
           tabindex="-1"
           [id]="roleTabsPrefix + '-panel-' + role()"
           [attr.aria-labelledby]="roleTabsPrefix + '-tab-' + role()"
+          [attr.aria-busy]="loading()"
         >
           @if (role() === 'PROFESSOR') {
             <app-professors-table
@@ -227,11 +229,25 @@ export class AiConsumptionUsersPageComponent {
 
   private readonly usersResource = this.service.reportResource(() => this.query());
 
-  readonly result = computed(() => {
+  private readonly currentResult = computed(() => {
     const value = this.usersResource.hasValue() ? this.usersResource.value() : undefined;
     return value && (value.role === 'PROFESSOR') === (this.role() === 'PROFESSOR')
       ? value
       : undefined;
+  });
+
+  readonly result = linkedSignal({
+    source: () => ({
+      role: this.role(),
+      course: this.courseCohortId(),
+      result: this.currentResult(),
+    }),
+    computation: ({ role, course, result }, previous): ReturnType<typeof this.currentResult> => {
+      if (previous?.source.role === role && previous.source.course === course) {
+        return result ?? previous.value;
+      }
+      return result === previous?.source.result ? undefined : result;
+    },
   });
 
   readonly pageItems = computed<UserConsumption[]>(() => {
@@ -274,7 +290,7 @@ export class AiConsumptionUsersPageComponent {
       }
     });
     effect(() => {
-      const result = this.result();
+      const result = this.currentResult();
       if (result?.page.number === this.page()) {
         const last = Math.max(0, result.page.totalPages - 1);
         if (this.page() > last) {
