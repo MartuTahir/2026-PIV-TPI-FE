@@ -584,13 +584,16 @@
   color: var(--accent-primary);
 }
 
-/* ---------- Stage 2: Band 2 (symmetrical 50/50 equal-height cards) ---------- */
-.sym-grid {
+/* ---------- Stage 2: Instructions above the pairing code and game ---------- */
+.pair-layout {
   display: grid;
-  flex: none;
+  flex: 1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 14px;
   align-items: stretch;
+  min-height: 0;
+  min-width: 0;
 }
 
 .sym-card {
@@ -603,6 +606,18 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-surface-alt);
+}
+
+.instructions-card {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 0;
+}
+
+.instructions-card > :first-child {
+  grid-column: 1 / -1;
 }
 
 .sym-card.code-accent {
@@ -704,6 +719,17 @@
   gap: 8px;
 }
 
+.instructions-card .s3-steps {
+  flex-flow: row wrap;
+  column-gap: 18px;
+}
+
+.instructions-card .card-foot {
+  justify-content: flex-end;
+  margin-top: 0;
+  padding-top: 0;
+}
+
 /* ---------- Stage 2: Band 3 (centered Bug Guard) ---------- */
 .s3-pending {
   display: flex;
@@ -733,7 +759,7 @@
 }
 
 .waiting-game {
-  min-height: 12rem;
+  min-height: 16rem;
 }
 
 .waiting-head {
@@ -1170,9 +1196,26 @@
     grid-row: 3;
   }
 
-  .sym-grid,
+  .pair-layout,
   .next-3 {
     grid-template-columns: 1fr;
+  }
+
+  .pair-layout {
+    flex: none;
+    grid-template-rows: auto;
+  }
+
+  .instructions-card {
+    grid-template-columns: 1fr;
+  }
+
+  .instructions-card .card-foot {
+    justify-content: flex-start;
+  }
+
+  .waiting-game {
+    min-height: 20rem;
   }
 }
 

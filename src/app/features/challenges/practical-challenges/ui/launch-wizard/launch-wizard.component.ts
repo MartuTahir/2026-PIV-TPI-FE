@@ -455,9 +455,8 @@ const COPY_FEEDBACK_MS = 1_500;
                     }
                   </div>
 
-                  <!-- Band 2: Strictly symmetrical 50/50 equal-height cards -->
-                  <div class="sym-grid">
-                    <div class="sym-card">
+                  <div class="pair-layout">
+                    <div class="sym-card instructions-card">
                       @if (liveCode(); as code) {
                         <p class="small gen-only">
                           <generic-icon name="check" [size]="14" />
@@ -628,25 +627,27 @@ const COPY_FEEDBACK_MS = 1_500;
                         </div>
                       }
                     </div>
-                  </div>
-
-                  <!-- Band 3: Centered Bug Guard within the remaining space -->
-                  @if (state() === 'empty' || state() === 'live' || state() === 'preparing') {
-                    <div class="waiting waiting-game" data-testid="waiting">
-                      <div class="waiting-head" role="status" aria-describedby="waiting-game-foot">
-                        <div class="pix" aria-hidden="true">
-                          @for (cell of pixels; track cell) {
-                            <i class="pix-cell"></i>
-                          }
+                    @if (state() === 'empty' || state() === 'live' || state() === 'preparing') {
+                      <div class="waiting waiting-game" data-testid="waiting">
+                        <div
+                          class="waiting-head"
+                          role="status"
+                          aria-describedby="waiting-game-foot"
+                        >
+                          <div class="pix" aria-hidden="true">
+                            @for (cell of pixels; track cell) {
+                              <i class="pix-cell"></i>
+                            }
+                          </div>
+                          <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
                         </div>
-                        <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
+                        <app-bug-guard class="bug-guard" ratio="1 / 1" [fill]="true" />
+                        <p id="waiting-game-foot" class="tpi-sr-only">
+                          {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
+                        </p>
                       </div>
-                      <app-bug-guard class="bug-guard" ratio="1 / 1" [fill]="true" />
-                      <p id="waiting-game-foot" class="tpi-sr-only">
-                        {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
-                      </p>
-                    </div>
-                  }
+                    }
+                  </div>
                 }
               }
             </div>
