@@ -2,6 +2,7 @@ import {
   clozeBlankResponse,
   currentOrder,
   isAnswerable,
+  marksKey,
   matchedRight,
   move,
   selectedIndexes,
@@ -17,6 +18,15 @@ describe('theory-question-answer models', () => {
     expect(isAnswerable('RANDOM_MATCHING')).toBe(true);
     expect(isAnswerable('CLOZE')).toBe(true);
     expect(isAnswerable('UNKNOWN_TYPE')).toBe(false);
+  });
+
+  it('marks the key only of the choice types the component knows how to mark', () => {
+    expect(marksKey('MULTIPLE_CHOICE')).toBe(true);
+    expect(marksKey('TRUE_FALSE')).toBe(true);
+    expect(marksKey('CALCULATED_MULTIPLE_CHOICE')).toBe(true);
+    expect(marksKey('ORDERING')).toBe(false);
+    expect(marksKey('NUMERIC')).toBe(false);
+    expect(marksKey('OPEN_ANSWER')).toBe(false);
   });
 
   it('adds a blank answer to the list, replacing the one already there', () => {

@@ -1,4 +1,4 @@
-import { Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import type { Observable } from 'rxjs';
@@ -15,6 +15,7 @@ import {
   NotificationSoundEngineService,
   resolveSoundKindFromCategory,
 } from '../../../../core/services/notification-sound-engine.service';
+import { NotificationStreamService } from '../../../../core/realtime/notification-stream.service';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import {
   isNotificationStreamEvent,
@@ -30,22 +31,12 @@ import { NotificationMuteService } from '../notification-mute.service';
 import { NotificationFeed, type NotificationFeedSnapshot } from '../notification-feed';
 import { type NotificationFilters, toFilterParams } from '../notification-filters';
 
-/** Opens the notification SSE connection. Tests replace it. */
-export type NotificationEventSourceFactory = (url: string, withCredentials: boolean) => EventSource;
-
-export const NOTIFICATION_EVENT_SOURCE_FACTORY = new InjectionToken<NotificationEventSourceFactory>(
-  'NOTIFICATION_EVENT_SOURCE_FACTORY',
-  {
-    providedIn: 'root',
-    factory: (): NotificationEventSourceFactory => {
-      return (url: string, withCredentials: boolean): EventSource =>
-        new EventSource(url, { withCredentials });
-    },
-  },
-);
+export {
+  NOTIFICATION_EVENT_SOURCE_FACTORY,
+  type NotificationEventSourceFactory,
+} from '../../../../core/realtime/notification-stream.service';
 
 const NOTIFICATIONS_API = '/api/notifications';
-const NOTIFICATIONS_STREAM = '/api/notifications/stream';
 
 /** Notice types of the terms of service: `TERMS_VERSION_SCHEDULED`, `..._SCHEDULE_CANCELLED`, ... */
 const TERMS_NOTICE_PREFIX = 'TERMS_VERSION_';
@@ -103,7 +94,8 @@ export class NotificationsService {
   /** Same for marking read; one and all are separate actions, so each is told on its own. */
   private markReadWarned = false;
   private markAllReadWarned = false;
-  private readonly createEventSource = inject(NOTIFICATION_EVENT_SOURCE_FACTORY);
+  private readonly stream = inject(NotificationStreamService);
+  private streamListening = false;
   private readonly soundEngine = inject(NotificationSoundEngineService);
   private readonly mute = inject(NotificationMuteService);
   private readonly channel =
@@ -112,15 +104,12 @@ export class NotificationsService {
   private readonly unreadCountState = signal(0);
   private readonly termsNoticesState = signal(0);
   private readonly requestDeclinedNoticesState = signal(0);
-  private readonly streamOpensState = signal(0);
   private readonly isPanelOpenState = signal(false);
   private readonly categoriesState = signal<NotificationCategorySummary[]>([]);
   private readonly categoriesLoadedState = signal(false);
   private readonly feeds = new Set<NotificationFeed>();
   /** The bell lists unread notices only: one leaves it as soon as it is read. */
   private readonly bellFeed = this.createFeed({ unreadOnly: true });
-  private eventSource: EventSource | null = null;
-  private streamSubscribersCount = 0;
 
   readonly unreadCount = this.unreadCountState.asReadonly();
   /**
@@ -134,7 +123,7 @@ export class NotificationsService {
    */
   readonly requestDeclinedNotices = this.requestDeclinedNoticesState.asReadonly();
   /** Counts the times the live stream connected, the first one and every reconnection. */
-  readonly streamOpens = this.streamOpensState.asReadonly();
+  readonly streamOpens = this.stream.opens;
   readonly notifications = this.bellFeed.items;
   readonly hasMore = this.bellFeed.hasMore;
   readonly currentPage = this.bellFeed.currentPage;
@@ -293,27 +282,15 @@ export class NotificationsService {
    * The connection opens for the first subscriber and is reused by the rest.
    */
   connectStream(): EventSource {
-    this.streamSubscribersCount += 1;
-    if (this.streamSubscribersCount === 1 || !this.eventSource) {
-      const source = this.createEventSource(NOTIFICATIONS_STREAM, true);
-      this.eventSource = source;
-      source.onopen = (): void => {
-        this.streamOpensState.update(count => count + 1);
-      };
+    if (!this.streamListening) {
+      this.streamListening = true;
+      const consume = (data: string): void => this.consumeStreamData(data);
       for (const type of STREAM_EVENT_TYPES) {
-        source.addEventListener(type, (event: Event) => {
-          this.consumeStreamData(readEventData(event));
-        });
+        this.stream.on(type, consume);
       }
-      source.onmessage = (event: MessageEvent<string>): void => {
-        this.consumeStreamData(event.data);
-      };
+      this.stream.on('message', consume);
     }
-    const active = this.eventSource;
-    if (!active) {
-      throw new Error('Notification stream failed to open');
-    }
-    return active;
+    return this.stream.connect();
   }
 
   /**
@@ -321,11 +298,7 @@ export class NotificationsService {
    * The connection closes only after the last subscriber leaves.
    */
   disconnectStream(): void {
-    this.streamSubscribersCount = Math.max(0, this.streamSubscribersCount - 1);
-    if (this.streamSubscribersCount === 0) {
-      this.eventSource?.close();
-      this.eventSource = null;
-    }
+    this.stream.disconnect();
   }
 
   openPanel(): void {
@@ -553,11 +526,4 @@ export class NotificationsService {
     }
     return candidate.type === 'NOTIFICATION_READ' && typeof candidate.notificationId === 'string';
   }
-}
-
-function readEventData(event: Event): string {
-  if (!('data' in event)) {
-    return '';
-  }
-  return String((event as MessageEvent<string>).data);
 }

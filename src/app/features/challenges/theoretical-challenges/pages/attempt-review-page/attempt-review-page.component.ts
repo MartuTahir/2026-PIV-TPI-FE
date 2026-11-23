@@ -30,6 +30,7 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { TheoryQuestionAnswerComponent } from '../../ui/theory-question-answer/theory-question-answer.component';
+import { marksKey } from '../../ui/theory-question-answer/theory-question-answer.models';
 import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
 import { StudentAppeal } from '../../data-access/appeal.models';
 import { StudentAppealService } from '../../data-access/student-appeal.service';
@@ -59,6 +60,8 @@ import {
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isDevAttempt } from '../../data-access/dev-attempts';
+import { formatInScale, gradeScaleOf } from '../../data-access/grade-scale';
+import { NodeFeedbackService, shownGradeOf } from '../../../data-access/node-feedback.service';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -302,7 +305,9 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                     | t: { correct: current.correctCount, total: current.questions.length }
                 }}
               </p>
-              <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+              @if (!current.answersRevealed) {
+                <p class="muted">{{ 'theoretical.attempt.review.noKeyNote' | t }}</p>
+              }
             } @else if (current.submittedAnswersVisible) {
               <p class="muted">{{ withheldNoticeKey(current) | t }}</p>
             } @else {
@@ -350,7 +355,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                             'theoretical.attempt.review.question' | t: { number: question.position }
                           }}
                         </h2>
-                        @if (!showsChoiceView(question, current.correctionVisible)) {
+                        @if (!showsAnswerView(question, current.correctionVisible)) {
                           <app-statement-view class="statement" [statement]="question.statement" />
                         }
 
@@ -388,7 +393,10 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         }
                       </header>
 
-                      @if (question.variables.length > 0) {
+                      @if (
+                        question.variables.length > 0 &&
+                        !showsAnswerView(question, current.correctionVisible)
+                      ) {
                         <h3 class="part-title">{{ 'theoretical.attempt.review.variables' | t }}</h3>
                         <ul class="variables">
                           @for (variable of question.variables; track variable.name) {
@@ -399,9 +407,12 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                         </ul>
                       }
 
-                      @if (showsChoiceView(question, current.correctionVisible)) {
-                        <!-- The whole question with its options as the arcade shows it: the key marked
-                             once it travels, or only the student's pick, neutral, while it is withheld. -->
+                      @if (showsAnswerView(question, current.correctionVisible)) {
+                        <!-- The student's own answer, read-only, drawn as the question is: the key marked once
+                             revealed, or only the student's pick, neutral, while the correction is withheld. -->
+                        @if (!question.answered) {
+                          <p class="muted">{{ 'theoretical.attempt.review.noAnswer' | t }}</p>
+                        }
                         <app-theory-question-answer
                           [itemVersionId]="question.itemVersionId"
                           [index]="question.position"
@@ -412,7 +423,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                           [gradeScale]="current.scale === 10 ? 10 : 100"
                           [disabled]="true"
                           [toggleSelected]="true"
-                          [reveal]="question.answerKey"
+                          [reveal]="revealOf(question)"
                           [response]="question.response"
                         />
                       } @else {
@@ -484,6 +495,7 @@ export class AttemptReviewPageComponent {
   private readonly appealService = inject(StudentAppealService);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
+  private readonly nodeFeedback = inject(NodeFeedbackService);
 
   /** The course the attempt belongs to, read for its display name in the breadcrumb trail. */
   private readonly crumbCourse = rxResource({
@@ -596,6 +608,22 @@ export class AttemptReviewPageComponent {
    */
   protected readonly appealsClosedNotice = signal<string | null>(null);
 
+  /**
+   * N-05: the official grade Motor keeps for a graded attempt, rounded as the challenge says. The
+   * sum of the points can carry decimals the rounding took away (83,34 against 83).
+   */
+  readonly officialScore = rxResource({
+    params: () => {
+      const result = this.source()?.result;
+      return result?.status === 'GRADED' &&
+        result.attemptId === this.attemptId() &&
+        !isDevAttempt(this.attemptId())
+        ? result.attemptId
+        : undefined;
+    },
+    stream: ({ params }) => this.nodeFeedback.officialScore(params),
+  });
+
   /** The review in the language of the interface; it is built again when the language changes. */
   readonly review = computed(() => {
     const source = this.source();
@@ -603,7 +631,18 @@ export class AttemptReviewPageComponent {
       return null;
     }
     this.i18n.lang();
-    return buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
+    const review = buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
+    const official = this.officialScore.hasValue() ? this.officialScore.value() : null;
+    // The header shows the grade that counts; the points of each question keep their decimals.
+    // Motor's grade only while it is the rounding of ours: after a rectification it may be stale.
+    const own = source.result.grade;
+    const shown = shownGradeOf(official, own);
+    return review.grade !== null && shown !== null && shown !== own
+      ? {
+          ...review,
+          grade: formatInScale(shown, gradeScaleOf(review.scale), this.i18n.locale()),
+        }
+      : review;
   });
 
   /**
@@ -700,19 +739,29 @@ export class AttemptReviewPageComponent {
   }
 
   /**
-   * Whether a question is shown as the whole question with its options. Only for the types the
-   * answer component draws whole: with the key marked once it is known, or neutral, with only the
-   * student's pick, while the correction is withheld.
+   * Whether the answer is drawn with the answer component instead of as text: every answerable type
+   * but an open answer (its payload is null), once the student answered it. An unanswered question is
+   * drawn only for a choice type (the ones whose key the component marks), and only when its key is
+   * marked or the correction is withheld: the options then show under "Sin responder", while an
+   * unanswered ordering or matching never shows a starting layout as if it were an answer.
    * @param question the question of the review
    * @param correctionVisible whether the correction of the attempt travels
-   * @returns true when the choice view replaces the "Tu respuesta" block
+   * @returns true when the drawn answer replaces the "Tu respuesta" block
    */
-  showsChoiceView(question: ReviewQuestion, correctionVisible: boolean): boolean {
-    return (
-      (question.type === 'MULTIPLE_CHOICE' || question.type === 'TRUE_FALSE') &&
-      question.payload !== null &&
-      (question.answerKey !== undefined || !correctionVisible)
-    );
+  showsAnswerView(question: ReviewQuestion, correctionVisible: boolean): boolean {
+    if (question.payload === null) return false;
+    if (question.answered) return true;
+    return marksKey(question.type) && (this.revealOf(question) !== undefined || !correctionVisible);
+  }
+
+  /**
+   * The key the answer component marks: only for the types it marks, and only once the review
+   * reveals it. Any other question gets no key, so nothing else is marked.
+   * @param question the question of the review
+   * @returns the key, or undefined
+   */
+  revealOf(question: ReviewQuestion): unknown {
+    return marksKey(question.type) ? question.answerKey : undefined;
   }
 
   /**

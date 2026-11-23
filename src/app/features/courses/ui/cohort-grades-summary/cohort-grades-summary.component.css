@@ -19,10 +19,6 @@
   margin-block-start: var(--space-5);
 }
 
-.warning {
-  margin-block-start: var(--space-4);
-}
-
 .note {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-body);

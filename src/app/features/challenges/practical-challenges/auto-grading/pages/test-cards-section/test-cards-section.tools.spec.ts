@@ -524,6 +524,30 @@ describe('TestCardsSectionComponent list tools', () => {
     });
   });
 
+  describe('import from a file', () => {
+    const importItem = () => component.moreItems().find(item => item.id === 'import');
+
+    it('is offered when the repo has test classes', () => {
+      expect(importItem()?.disabled).toBe(false);
+    });
+
+    it('is disabled, with the reason in its label, when the repo has no test classes', () => {
+      fixture.componentRef.setInput('testFiles', []);
+      fixture.detectChanges();
+
+      expect(importItem()?.disabled).toBe(true);
+      expect(importItem()?.label).toContain('el repo no tiene tests para leer');
+    });
+
+    it('is not offered in the empty state when the repo has no test classes', () => {
+      fixture.componentRef.setInput('testFiles', []);
+      fixture.detectChanges();
+
+      const empty = host.querySelector('[data-testid="empty-start"]');
+      expect(empty?.textContent).not.toContain('Importar desde archivo');
+    });
+  });
+
   describe('import', () => {
     const row = (over: Partial<ImportRow>): ImportRow => ({
       rowNumber: 1,
@@ -551,7 +575,7 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(added.ref).toBe('r-1');
       expect(added.scoring).toBe('all_or_nothing');
       expect(added.visibility).toBe('status');
-      expect(text()).toContain('Importación: 1 nuevas y 0 actualizadas.');
+      expect(text()).toContain('Importación lista (nuevas: 1, actualizadas: 0).');
     });
 
     it('updates the existing test of a row instead of adding another one', () => {
@@ -573,6 +597,25 @@ describe('TestCardsSectionComponent list tools', () => {
       expect(store.cards()[1].uid).toBe(target.uid);
     });
 
+    it('sets typeId to methods when updating an existing class test', () => {
+      store.addCard('class', 'Clase completa');
+      const target = store.cards()[0];
+      expect(target.typeId).toBe('class');
+
+      component.onImported([
+        row({
+          name: 'Clase actualizada a metodos',
+          existingCardUid: target.uid,
+          existingCardName: target.name,
+          className: 'ej.SumaTest',
+          methods: ['suma'],
+          points: 50,
+        }),
+      ]);
+
+      expect(store.cards()[0].typeId).toBe('methods');
+    });
+
     it('can be undone as one step', () => {
       seed(2);
       const before = JSON.stringify(store.cards());
@@ -586,33 +629,6 @@ describe('TestCardsSectionComponent list tools', () => {
       component.undo();
 
       expect(JSON.stringify(store.cards())).toBe(before);
-    });
-  });
-
-  describe('adjust to 100', () => {
-    const adjustButton = (): HTMLButtonElement | null =>
-      host.querySelector<HTMLButtonElement>('[data-testid="adjust-weights"] button');
-
-    function seedRelativeWeights(): void {
-      seed(3);
-      [3, 2, 1].forEach((points, index) => store.updateCard(store.cards()[index].uid, { points }));
-      fixture.detectChanges();
-    }
-
-    it('rescales the weights keeping the proportions and is undone as one step', () => {
-      seedRelativeWeights();
-
-      adjustButton()?.click();
-      fixture.detectChanges();
-
-      expect(store.cards().map(card => card.points)).toEqual([50, 33.33, 16.67]);
-      expect(host.querySelector('[data-testid="weights-sum-error"]')).toBeNull();
-      expect(text()).toContain('Pesos ajustados a 100.');
-
-      component.undo();
-      fixture.detectChanges();
-
-      expect(store.cards().map(card => card.points)).toEqual([3, 2, 1]);
     });
   });
 });

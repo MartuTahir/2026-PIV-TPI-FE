@@ -1,7 +1,6 @@
 import { DrawRule } from '../../data-access/content-catalog.models';
 import { GradeScale } from '../../data-access/grade-scale';
 import { isWithinSumTolerance } from '../../data-access/quiz-points';
-import { TheoryItemType } from '../../data-access/theory-bank.models';
 
 /**
  * Question pool, as the composer authors it: a quiz where every student gets K of its questions.
@@ -11,12 +10,6 @@ export const POOL_RULE = 1;
 
 /** The default amount of questions each student gets when the professor turns the draw on. */
 export const DEFAULT_DRAW_COUNT = 3;
-
-/**
- * The type a rule cannot hold: the professor grades it, so a student who did not draw it would wait
- * for a correction that does not exist (`items: content.draw_rule.teacher_review_not_allowed`).
- */
-export const POOL_EXCLUDED_TYPE: TheoryItemType = 'OPEN_ANSWER';
 
 /**
  * Keeps the amount of questions each student gets between 1 and the questions of the quiz.
@@ -101,15 +94,6 @@ export function adjacentFittingCount(
     if (poolPointsFit(next, fullScore, scale)) return next;
   }
   return null;
-}
-
-/**
- * Where the questions a pool cannot hold are, in the order of the list.
- * @param types the type of each question of the quiz
- * @returns the 1-based positions of the open ones
- */
-export function excludedPositions(types: readonly TheoryItemType[]): number[] {
-  return types.flatMap((type, index) => (type === POOL_EXCLUDED_TYPE ? [index + 1] : []));
 }
 
 /**

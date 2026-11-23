@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { EMPTY, expand, reduce } from 'rxjs';
 
 import {
@@ -32,12 +32,13 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { userErrorMessage } from '../../../../core/http';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
-import { pollEvery } from '../../../../core/utils/poll-every';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
@@ -79,9 +80,6 @@ import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/coh
 import { FinalStatusSectionComponent } from '../final-status-section/final-status-section.component';
 
 const SEARCH_DEBOUNCE_MS = 300;
-
-/** How often the grades are read again in the background, so a correction made elsewhere shows up. */
-const GRADES_REFRESH_MS = 15_000;
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -308,7 +306,7 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
   });
 
   /**
-   * A read the page makes by itself every few seconds (see `keepFresh`). It must not mark the results
+   * A read the page makes by itself when the engine reports a change (see `watchChanges`). It must not mark the results
    * busy: a screen reader would announce it each time, and nobody asked for it.
    */
   private readonly backgroundRead = signal(false);
@@ -409,14 +407,19 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
    */
   readonly canAnnulAttempts = computed(() => this.cohortAllowsEdits('annulAttempts'));
 
-  readonly recalculationLink = computed(() => {
+  /** The page as the professor sees it (filters included): the recalculation goes straight back to it. */
+  private readonly currentUrl = injectCurrentUrl();
+
+  readonly recalculationLink = computed<UrlTree | null>(() => {
     const challengeId = this.challengeFilter();
     const column = this.columns().find(candidate => candidate.challengeId === challengeId);
     return challengeId &&
       column &&
       column.contentType !== 'THEORETICAL' &&
       this.permissions.can('recalculateGrades')
-      ? '/challenges/practical/recalculation/' + encodeURIComponent(challengeId)
+      ? this.router.createUrlTree(['/challenges', 'practical', 'recalculation', challengeId], {
+          queryParams: { returnUrl: this.currentUrl(), returnTo: 'grades' },
+        })
       : null;
   });
 
@@ -524,20 +527,21 @@ export class CohortGradesPageComponent implements LeaveConfirmable {
 
   /**
    * A correction is made on another screen (or another tab), so the grades read when this page
-   * opened go stale: the "pending" count stayed until a manual refresh. The page reads them again in
-   * the background, keeping what is on screen, and at once when the tab is shown again.
+   * opened go stale. When the engine says the attempts of the course changed the page reads them
+   * again in the background, keeping what is on screen, its page, search and group.
    */
-  private readonly keepFresh = pollEvery(
+  private readonly watchChanges = inject(ResourceInvalidationService).watch(
+    'course-attempts',
+    () => {
+      const courseId = this.cohortId();
+      return courseId ? { courseId } : null;
+    },
     () => {
       this.backgroundRead.set(true);
       // The service keeps the pages it read: without dropping them the reload would return the old one.
       this.gradesService.clearGradebookCache();
       this.gradebookPage.reload();
       if (this.selectedStudentId()) this.breakdown.reload();
-    },
-    {
-      intervalMs: GRADES_REFRESH_MS,
-      isBusy: () => this.gradebookPage.isLoading() || this.breakdown.isLoading(),
     },
   );
 

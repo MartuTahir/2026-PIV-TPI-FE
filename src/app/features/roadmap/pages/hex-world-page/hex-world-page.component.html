@@ -197,6 +197,8 @@
       alignment="start"
       [width]="300"
       [animateClose]="false"
+      [closeOnOutsideClick]="false"
+      [closeOnFocusOut]="false"
     >
       <span popoverTrigger class="node-menu-trigger">
         <generic-icon name="book" [size]="16" />
@@ -1000,7 +1002,7 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <app-avatar-run-loader [biome]="currentBiome()" />
+        <app-avatar-run-loader bare [biome]="currentBiome()" />
       </div>
     }
     @if (error()) {

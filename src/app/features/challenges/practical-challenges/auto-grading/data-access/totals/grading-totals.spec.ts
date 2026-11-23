@@ -4,7 +4,6 @@ import {
   computeTotals,
   MAX_TESTS,
   methodsCount,
-  rescaleToTotal,
   splitEvenly,
   totalsLimitErrors,
   weightsSumError,
@@ -33,19 +32,30 @@ function card(overrides: Partial<TestCard> = {}): TestCard {
 }
 
 describe('splitEvenly', () => {
-  it('adds up to exactly 100 with 2 decimals, the extra cents going to the first cards', () => {
-    expect(splitEvenly(1)).toEqual([100]);
-    expect(splitEvenly(2)).toEqual([50, 50]);
-    expect(splitEvenly(3)).toEqual([33.34, 33.33, 33.33]);
-    expect(splitEvenly(7)).toEqual([14.29, 14.29, 14.29, 14.29, 14.28, 14.28, 14.28]);
+  const cardsWith = (weights: readonly number[]): TestCard[] =>
+    weights.map(points => card({ points }));
+
+  for (const n of [1, 2, 3, 4, 6, 7, 9, 11, 100]) {
+    it(`gives all ${n} tests the same weight, round(100 / n, 5), and the sum is accepted`, () => {
+      const weights = splitEvenly(n) ?? [];
+      const expected = Math.round((100 / n) * 1e5) / 1e5;
+
+      expect(weights).toEqual(Array.from({ length: n }, () => expected));
+      expect(weightsSumError(cardsWith(weights))).toBeNull();
+    });
+  }
+
+  it('keeps five decimals and does not hand the remainder to the first tests', () => {
+    expect(splitEvenly(3)).toEqual([33.33333, 33.33333, 33.33333]);
+    expect(splitEvenly(7)).toEqual(Array.from({ length: 7 }, () => 14.28571));
     expect(splitEvenly(MAX_TESTS)).toEqual(Array.from({ length: MAX_TESTS }, () => 1));
   });
 
-  it('sums to 100 for every count up to the tests cap', () => {
+  it('stays within 0.0005 of 100 for every count up to the tests cap', () => {
     for (let n = 1; n <= MAX_TESTS; n++) {
       const weights = splitEvenly(n) ?? [];
-      const total = Math.round(weights.reduce((sum, weight) => sum + weight, 0) * 100);
-      expect(total).toBe(10000);
+      const total = weights.reduce((sum, weight) => sum + weight, 0);
+      expect(Math.abs(total - 100)).toBeLessThanOrEqual(0.0005);
     }
   });
 
@@ -85,6 +95,21 @@ describe('weightsSumError', () => {
       total: 99.98,
       amount: 0.02,
     });
+  });
+
+  it('rejects sums whose gap exceeds WEIGHT_TOLERANCE with 5 decimals: 50 + 49.98501', () => {
+    const cards = [card({ points: 50 }), card({ points: 49.98501 })];
+    expect(weightsSumError(cards)).toEqual({
+      kind: 'missing',
+      total: 99.99,
+      amount: 0.01499,
+    });
+  });
+
+  it('shows the total of a 99.99999 split as 100 and accepts weights with 5 decimals', () => {
+    const three = [33.33333, 33.33333, 33.33333].map(points => card({ points }));
+    expect(computeTotals(three).points).toBe(100);
+    expect(weightsSumError(three)).toBeNull();
   });
 
   it('is null without cards, and counts a card without a weight as 0', () => {
@@ -129,46 +154,5 @@ describe('totalsLimitErrors', () => {
       'tooManyMethods',
       'tooManyClasses',
     ]);
-  });
-});
-
-describe('rescaleToTotal', () => {
-  const sum = (values: readonly number[]): number =>
-    Math.round(values.reduce((acc, value) => acc + value, 0) * 100) / 100;
-
-  it('keeps the proportions: 3 / 2 / 1 becomes 50 / 33.33 / 16.67', () => {
-    expect(rescaleToTotal([3, 2, 1])).toEqual([50, 33.33, 16.67]);
-  });
-
-  it('always adds up to exactly 100', () => {
-    const sets = [
-      [1, 1, 1],
-      [7, 3],
-      [0.5, 0.25, 0.25],
-      [13, 29, 41, 5],
-      [99, 1, 0.01],
-      [40, 40],
-    ];
-    for (const set of sets) {
-      expect(sum(rescaleToTotal(set) ?? [])).toBe(100);
-    }
-  });
-
-  it('gives the rounding cents to the largest dropped fraction, ties to the first card', () => {
-    // 1/3 each: every fraction ties, so the extra cent goes to the first card.
-    expect(rescaleToTotal([1, 1, 1])).toEqual([33.34, 33.33, 33.33]);
-    // 6 / 6 / 1 of 13 = 46.153.. / 46.153.. / 7.692..: the first two tie on the dropped fraction.
-    expect(rescaleToTotal([6, 6, 1])).toEqual([46.16, 46.15, 7.69]);
-  });
-
-  it('keeps a weight that falls below 1 as computed', () => {
-    expect(rescaleToTotal([199, 1])).toEqual([99.5, 0.5]);
-  });
-
-  it('returns null when there is nothing valid to rescale', () => {
-    expect(rescaleToTotal([])).toBeNull();
-    expect(rescaleToTotal([0, 0])).toBeNull();
-    expect(rescaleToTotal([3, 0])).toBeNull();
-    expect(rescaleToTotal([3, Number.NaN])).toBeNull();
   });
 });

@@ -86,18 +86,23 @@ const CLOCK_TICK_MS = 30_000;
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="detail-page">
+      <section class="detail-page" [class.is-embedded]="embedded()">
         <div class="head-block">
           <header class="page-head">
             <div class="head-text">
-              <app-back-link
-                [to]="link(courseId(), 'goals')"
-                [label]="'marketplace.professor.goals.backToSection' | t"
-              />
-              <generic-title #pageHeading [level]="1">
+              <!-- In the side panel the panel's own close button leads back to the list. -->
+              @if (!embedded()) {
+                <app-back-link
+                  [to]="link(courseId(), 'goals')"
+                  [label]="'marketplace.professor.goals.backToSection' | t"
+                />
+              }
+              <generic-title #pageHeading [level]="embedded() ? 2 : 1">
                 {{ goal()?.title ?? ('marketplace.goals.manage.detail.titleFallback' | t) }}
               </generic-title>
-              <p class="subtitle">{{ courseName() ?? '' }}</p>
+              @if (!embedded()) {
+                <p class="subtitle">{{ courseName() ?? '' }}</p>
+              }
             </div>
             <div class="head-tools">
               @if (!readOnly() && goal(); as g) {
@@ -415,6 +420,19 @@ export class GoalDetailManagePageComponent {
 
   readonly courseId = input.required<string>();
   readonly goalId = input.required<string>();
+  /** Rendered inside the section's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
+  /** Section to return to after the goal is discarded (`goals`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
+
+  /** Where leaving the detail lands: the panel's section, or the goals list. */
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.link(this.courseId(), 'goals');
+  }
 
   readonly numericGoalId = computed(() => Number(this.goalId()));
 
@@ -725,7 +743,7 @@ export class GoalDetailManagePageComponent {
         this.actionInFlight.set(false);
         this.discardModalOpen.set(false);
         this.toast.success(this.i18n.t('marketplace.goals.manage.toasts.discarded'));
-        void this.router.navigate(this.link(this.courseId(), 'goals'));
+        void this.router.navigate(this.returnTarget());
       },
       error: (err: unknown) => {
         this.actionInFlight.set(false);

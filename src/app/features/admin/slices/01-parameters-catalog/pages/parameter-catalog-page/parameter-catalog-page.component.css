@@ -38,6 +38,13 @@
   flex: 1 1 auto;
 }
 
+/* One letter typed: the search waits for a second one (as in the teacher panel). */
+.search-note {
+  margin: 0;
+  font-size: var(--fs-ui);
+  color: var(--tpi-text-secondary);
+}
+
 .search {
   flex: 1 1 16rem;
   max-width: 26rem;

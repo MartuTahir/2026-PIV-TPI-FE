@@ -340,7 +340,8 @@ export class StaffStudentProgressPageComponent {
 
   /**
    * State of the attendance by class. It needs two reads, the history and the statuses, so it
-   * fails or loads if either does, and it is empty when the student or the statuses are missing.
+   * fails or loads if either does, it is forbidden when one of them refuses the reader, and it is
+   * empty when the student or the statuses are missing.
    */
   private readonly attendanceClassesState = computed<ProgressBlockState>(() => {
     const history = progressBlockStateOf(this.attendance, this.attendance.hasValue());
@@ -348,6 +349,9 @@ export class StaffStudentProgressPageComponent {
       this.attendanceSettings,
       this.attendanceSettings.hasValue(),
     );
+    if (history === 'forbidden' || settings === 'forbidden') {
+      return 'forbidden';
+    }
     if (history === 'error' || settings === 'error') {
       return 'error';
     }

@@ -21,9 +21,12 @@
   }
 }
 
+/* The two cards share a row and take the height of the taller one. Their content sits in the
+   middle, so the Telegram icon and button line up with the sound switch and the volume. */
 .integration-card {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: stretch;
   gap: var(--space-3);
   min-width: 0;

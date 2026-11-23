@@ -41,7 +41,7 @@
     </div>
 
     <div class="head-actions">
-      @if (exportableRows().length > 0) {
+      @if (canExport()) {
         <generic-dropdown
           align="right"
           [label]="exportLabel()"
@@ -58,13 +58,18 @@
     </div>
   </header>
 
+  @if (searchTooShort()) {
+    <!-- Only on the page: the polite region does not speak at every key. -->
+    <p class="search-note">{{ 'admin.backoffice.parameters.catalog.search.tooShort' | t }}</p>
+  }
+
   <div class="table-area">
     <p class="tpi-sr-only" role="status">
-      @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
+      @if (firstLoad()) {
         {{ 'admin.backoffice.parameters.catalog.loading' | t }}
       }
     </p>
-    @if (parametersResource.isLoading() && !parametersResource.hasValue()) {
+    @if (firstLoad()) {
       <div class="loading-state" aria-busy="true">
         <generic-skeleton variant="text" [lines]="pageSize()" />
       </div>
@@ -81,13 +86,20 @@
         </generic-callout>
       </div>
     } @else {
+      <!-- The table holds one page as it came: the pager below asks the Backoffice for the others,
+           and a header arrow asks it to sort the whole tab. -->
       <generic-table
         [caption]="'admin.backoffice.parameters.catalog.caption' | t"
         [columns]="columns()"
-        [rows]="pagedRows()"
-        [pageSize]="pagedRows().length || 1"
+        [rows]="rows()"
+        [pageSize]="rows().length || 1"
         [searchable]="false"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
+        [attr.aria-busy]="catalogResource.isLoading() ? 'true' : null"
+        manualSort
+        [sortKey]="tableSortKey()"
+        [sortDir]="tableSortDir()"
+        (sortChange)="setSort($event)"
       >
         <!-- A PAR-/SYS- code is a reference the ADMIN uses; a dynamic key is the technical id of
              its micro, so its cell stays empty and the key is shown under the name. -->
@@ -164,7 +176,7 @@
           [page]="page()"
           [pageSize]="pageSize()"
           [pageSizeOptions]="pageSizeOptions"
-          [total]="filteredParameters().length"
+          [total]="total()"
           (pageChange)="onPageChange($event)"
           (pageSizeChange)="onPageSizeChange($event)"
         />

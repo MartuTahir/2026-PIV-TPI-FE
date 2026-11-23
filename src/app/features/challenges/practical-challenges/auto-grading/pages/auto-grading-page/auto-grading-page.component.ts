@@ -31,6 +31,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { errorStatus } from '../../../../../../core/http';
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
@@ -115,6 +116,7 @@ const TARGET_KINDS: readonly ExecutionTargetKind[] = ['JENKINS', 'GITHUB_ACTIONS
     GenericTitle,
     ExecutionLimitsFormComponent,
     GradingYamlPanelComponent,
+    HelpHintComponent,
     OverlayFocusDirective,
     SaveBarComponent,
     TestCardsSectionComponent,
@@ -491,6 +493,23 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     return result;
   });
 
+  /**
+   * Why the page cannot save when the card summary lists nothing: derived from saveBlocker
+   * (the single source of truth of the page), excluding only card errors and empty cards which
+   * the panel handles separately with cardErrors and cardsCount.
+   */
+  readonly yamlBlockedReason = computed<string | null>(() => {
+    this.i18n.lang();
+    if (this.store.cards().length === 0 || this.cardErrorsSummary().length > 0) {
+      return null;
+    }
+    const blocker = this.saveBlocker();
+    if (blocker === null || blocker.key === 'errors' || blocker.key === 'empty') {
+      return null;
+    }
+    return blocker.text;
+  });
+
   /** Execution target diff notice for YAML panel. */
   readonly targetChange = computed<TargetChangeSummary | null>(() => {
     this.i18n.lang();
@@ -816,6 +835,14 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       // The CI could not be assigned: its error is shown, and nothing else is sent.
       () => this.isSaving.set(false),
     );
+  }
+
+  /**
+   * Closes the YAML drawer and scrolls/focuses the element blocking the save.
+   */
+  onYamlReview(): void {
+    this.yamlDrawerOpen.set(false);
+    this.onBlockedSave();
   }
 
   /**

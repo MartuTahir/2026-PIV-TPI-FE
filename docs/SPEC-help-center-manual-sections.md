@@ -331,6 +331,11 @@ with the guide title.
    check; a mock server (`mock-server/`) with the shapes of §5 until the endpoints are deployed.
 3. **Switch and migrate**: turn the manual adapter on per audience; compare chapter by chapter;
    delete the local texts the manual covers (`npm run check:i18n:update`).
+   _Status (2026-11-22)_: the switch is on for every audience at once (`helpFromManual: true` in
+   `environment.ts` and `environment.production.ts`), because the front has a single switch and
+   the endpoints are already in `llm-service` (`HelpFeatureController`). An audience with no active
+   manual sees the "no manual yet" state, not the local guides; turning the switch off brings
+   them back. The chapter comparison and the deletion of the local texts are still pending.
 4. **Cleanup**: delete `help-screen-routes.ts` once the backend returns `route` everywhere; update `HANDOFF.md` ("help follows capabilities" becomes "the backend decides the
    audience"); delete the fallback when nothing depends on it.
 

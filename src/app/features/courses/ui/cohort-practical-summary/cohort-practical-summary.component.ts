@@ -14,12 +14,14 @@ import {
   GenericStat,
   GenericTable,
   GenericTableColumn,
+  GenericTablePaginationLabels,
   GenericTableRow,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination/pagination';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
 import { formatGeneratedAt } from '../../data-access/cohort-dashboard.view';
@@ -130,6 +132,27 @@ export class CohortPracticalSummaryComponent {
       { key: 'score', header: this.i18n.t(`${KEYS}.challenges.score`), align: 'right' },
       { key: 'ai', header: this.i18n.t(`${KEYS}.challenges.ai`) },
     ];
+  });
+
+  /**
+   * Rows per page of the challenges table: the list standard, so a course with many practical
+   * challenges keeps the section the same height and the professor pages through the rest.
+   */
+  protected readonly challengesPageSize = signal<number>(PAGE_SIZE.list);
+  protected readonly challengesPageSizeOptions = PAGE_SIZE_OPTIONS.list;
+
+  protected readonly challengesPagination = computed<GenericTablePaginationLabels>(() => {
+    this.i18n.lang();
+    return {
+      noun: this.i18n.t(`${KEYS}.challenges.noun`),
+      showingLabel: this.i18n.t('common.pagination.showing'),
+      ofLabel: this.i18n.t('common.pagination.of'),
+      pageSizeLabel: this.i18n.t('common.pagination.pageSize'),
+      navLabel: this.i18n.t('common.pagination.nav'),
+      previousLabel: this.i18n.t('common.pagination.previous'),
+      nextLabel: this.i18n.t('common.pagination.next'),
+      pageLabel: this.i18n.t('common.pagination.page'),
+    };
   });
 
   /** One row per challenge, as Prácticos sent them. */

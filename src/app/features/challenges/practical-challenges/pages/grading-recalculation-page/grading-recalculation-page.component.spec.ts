@@ -1,6 +1,6 @@
 import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
 
@@ -26,6 +26,7 @@ const DICTIONARY: Record<string, string> = {
   'challengeVariants.recalculation.title': 'Recalcular notas',
   'challengeVariants.recalculation.subtitle': 'Desafío {{ title }}',
   'challengeVariants.recalculation.back': 'Volver',
+  'challengeVariants.recalculation.backToGrades': 'Volver a las calificaciones',
   'challengeVariants.recalculation.whatHappens.title': 'Qué pasa cuando recalcule',
   'challengeVariants.recalculation.whatHappens.summary': 'Cómo termina cada entrega.',
   'challengeVariants.recalculation.whatHappens.APPLIED': 'Se actualiza la nota.',
@@ -245,6 +246,29 @@ describe('GradingRecalculationPageComponent', () => {
   });
 
   afterEach(() => TestBed.resetTestingModule());
+
+  it('goes back to the editor of the row by default', () => {
+    mount();
+    const back = (fixture.nativeElement as HTMLElement).querySelector(
+      'a[href*="/challenges/practical/edit/"]',
+    );
+    expect(back?.textContent).toContain('Volver');
+    expect(back?.textContent).not.toContain('calificaciones');
+  });
+
+  it('goes straight back to the grades page it was opened from, keeping its query', async () => {
+    await TestBed.inject(Router).navigate([], {
+      queryParams: {
+        returnUrl: '/courses/c1/grades?challengeId=ch1&page=2',
+        returnTo: 'grades',
+      },
+    });
+    mount();
+    const back = (fixture.nativeElement as HTMLElement).querySelector(
+      'a[href="/courses/c1/grades?challengeId=ch1&page=2"]',
+    );
+    expect(back?.textContent).toContain('Volver a las calificaciones');
+  });
 
   it('explains in a collapsible what each outcome means once the preview is ready', () => {
     mount();

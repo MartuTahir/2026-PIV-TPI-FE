@@ -92,6 +92,15 @@ describe('readChallengeAuthoringContext', () => {
     ).toEqual({ returnUrl: '/courses/12/general' });
   });
 
+  it('reads the grades page that opened the recalculation, only with a way back', () => {
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ returnTo: 'grades', returnUrl: '/courses/c1/grades?challengeId=ch1' }),
+      ),
+    ).toEqual({ returnTo: 'grades', returnUrl: '/courses/c1/grades?challengeId=ch1' });
+    expect(readChallengeAuthoringContext(convertToParamMap({ returnTo: 'grades' }))).toEqual({});
+  });
+
   it('keeps a trimmed challenge title only within the form length limit', () => {
     expect(readChallengeAuthoringContext(convertToParamMap({ title: '  Shared node  ' }))).toEqual({
       title: 'Shared node',
