@@ -340,6 +340,15 @@ export class ResultOutcomeComponent {
     this.onSegmentActivated({ id: target.id, kind: target.kind });
   });
 
+  /** Text of a zero reward: why the Motor suppressed it, or the plain "no XP" when it did not say. */
+  readonly noExperienceKey = computed(() => {
+    if (this.experience() === 0) {
+      const reason = this.rewardsSuppressionReason();
+      if (reason === 'ALREADY_APPROVED') return 'attemptResult.reward.xp.alreadyApproved';
+      if (reason === 'IDE_TUTORIAL') return 'attemptResult.reward.xp.ideTutorial';
+    }
+    return 'practicalReview.resultSummary.noExperience';
+  });
   readonly passed = computed(() => this.verdict() === 'PASSED');
   readonly failed = computed(() => this.verdict() === 'FAILED');
 
