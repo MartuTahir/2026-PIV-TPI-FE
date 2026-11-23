@@ -43004,8 +43004,7 @@
       "saved": "Section change saved.",
       "failed": "The section change could not be saved.",
       "confirmDelete": "Delete this section and its subsections?",
-      "new": "New section",
-      "created": "Section “{{ name }}” created and selected."
+      "new": "New section"
     },
     "mobile": {
       "new": "New",
@@ -43471,11 +43470,9 @@
       "contextPrerequisite": "New node in {{ section }}, requiring {{ prerequisite }}.",
       "noLinkedSection": "This section is not linked to Courses; select existing material.",
       "uploadFailed": "The content could not be uploaded. Check the details and try again.",
-      "newZone": "+ Subsection",
-      "newZoneOf": "New zone of {{ name }}"
+      "newZone": "+ Subsection"
     },
     "ownership": {
-      "zoneInCourses": "This subsection comes from General: its name is edited and it is deleted there.",
       "zoneDeleteInnerFirst": "To delete it, first delete the subsections inside it.",
       "renameZoneOf": "Edit the name of {{ name }}",
       "zoneDeleteTitle": "Delete the subsection?",

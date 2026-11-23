@@ -244,7 +244,6 @@ function mount(
           roadmapId: signal(query['roadmap'] ?? null),
           selectedGroupId: signal(null),
           availableGroups: signal([]),
-          addZone: vi.fn(),
           addSection: vi.fn(),
           editSection: vi.fn(),
           updateSectionVisibility: vi.fn(),

@@ -42008,8 +42008,7 @@
       "saved": "Alteração da seção salva.",
       "failed": "Não foi possível salvar a alteração da seção.",
       "confirmDelete": "Excluir esta seção e suas subseções?",
-      "new": "Nova seção",
-      "created": "Seção “{{ name }}” criada e selecionada."
+      "new": "Nova seção"
     },
     "mobile": {
       "new": "Novo",
@@ -42475,11 +42474,9 @@
       "contextPrerequisite": "Novo nó em {{ section }}, com {{ prerequisite }} como requisito.",
       "noLinkedSection": "Esta seção não está vinculada a Courses; selecione um material existente.",
       "uploadFailed": "Não foi possível enviar o conteúdo. Confira os dados e tente novamente.",
-      "newZone": "+ Subseção",
-      "newZoneOf": "Nova zona de {{ name }}"
+      "newZone": "+ Subseção"
     },
     "ownership": {
-      "zoneInCourses": "Esta subseção vem de Geral: o nome dela é editado e excluído lá.",
       "zoneDeleteInnerFirst": "Para excluí-la, primeiro exclua as subseções que ela contém.",
       "renameZoneOf": "Editar o nome de {{ name }}",
       "zoneDeleteTitle": "Excluir a subseção?",

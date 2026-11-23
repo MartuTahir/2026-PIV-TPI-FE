@@ -43004,8 +43004,7 @@
       "saved": "Cambio de sección guardado.",
       "failed": "No se pudo guardar el cambio de sección.",
       "confirmDelete": "¿Eliminar esta sección y sus subsecciones?",
-      "new": "Nueva sección",
-      "created": "Sección «{{ name }}» creada y seleccionada."
+      "new": "Nueva sección"
     },
     "mobile": {
       "new": "Nuevo",
@@ -43471,11 +43470,9 @@
       "contextPrerequisite": "Nuevo nodo en {{ section }}, con {{ prerequisite }} como requisito.",
       "noLinkedSection": "Esta sección no está vinculada a Courses; elegí un material existente.",
       "uploadFailed": "No se pudo subir el contenido. Revisá los datos y volvé a intentar.",
-      "newZone": "+ Subsección",
-      "newZoneOf": "Nueva zona de {{ name }}"
+      "newZone": "+ Subsección"
     },
     "ownership": {
-      "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
       "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
       "renameZoneOf": "Editar el nombre de {{ name }}",
       "zoneDeleteTitle": "¿Borrar la subsección?",
