@@ -48010,10 +48010,6 @@
     "cancel": "Cancelar",
     "providers": {
       "title": "Proveedores",
-      "hint": {
-        "admin": "Elegí uno para ver y habilitar sus modelos.",
-        "teacher": "Los que habilitó la organización. Elegí uno para ver y habilitar sus modelos en tu curso."
-      },
       "filter": {
         "enabled": "Solo habilitados",
         "all": "Todos"
@@ -48043,7 +48039,11 @@
         "state": "Estado"
       },
       "select": "Ver modelos",
-      "selected": "Seleccionado"
+      "selected": "Seleccionado",
+      "scope": {
+        "ORGANIZATION": "Organización",
+        "COURSE": "Curso"
+      }
     },
     "models": {
       "title": "Modelos de {{ provider }}",
@@ -48092,7 +48092,8 @@
       "moveUp": "Subir {{ model }}",
       "moveDown": "Bajar {{ model }}",
       "noResults": "Ningún modelo coincide con \"{{ query }}\"",
-      "clearSearch": "Limpiar búsqueda"
+      "clearSearch": "Limpiar búsqueda",
+      "orgDisabled": "La organización lo deshabilitó; no podés cambiarlo."
     },
     "view": {
       "group": "Vista",
@@ -48129,11 +48130,6 @@
         "hint": "Le mandamos a este modelo un mensaje de una palabra y vemos si responde. Para proveedores que no dan la lista de modelos; gasta una fracción de centavo de la key del alumno."
       }
     },
-    "stale": {
-      "title": "Modelos deshabilitados por la organización",
-      "hint": "La organización dejó de habilitar estos modelos. Tus alumnos no los usan; vuelven solos si la organización los habilita de nuevo.",
-      "remove": "Quitar del curso"
-    },
     "drawer": {
       "subtitle": "Detalle del modelo",
       "provider": "Proveedor",
@@ -48146,7 +48142,6 @@
       "addTitle": "Agregar modelo de Codex",
       "addSubtitle": "Catálogo de la organización",
       "addSubtitleCourse": "Catálogo del curso",
-      "modelCount": "Modelos: {{ count }}",
       "error": {
         "providerUrl": "La URL no se acepta: tiene que ser https pública y compatible con OpenAI, sin IP privada, credenciales, parámetros ni hosts reservados.",
         "providerHost": "Ese host ya está cargado con otra URL.",

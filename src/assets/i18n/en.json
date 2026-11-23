@@ -48010,10 +48010,6 @@
     "cancel": "Cancel",
     "providers": {
       "title": "Providers",
-      "hint": {
-        "admin": "Pick one to see and enable its models.",
-        "teacher": "The ones the organization enabled. Pick one to see and enable its models in your course."
-      },
       "filter": {
         "enabled": "Enabled only",
         "all": "All"
@@ -48043,7 +48039,11 @@
         "state": "Status"
       },
       "select": "View models",
-      "selected": "Selected"
+      "selected": "Selected",
+      "scope": {
+        "ORGANIZATION": "Organization",
+        "COURSE": "Course"
+      }
     },
     "models": {
       "title": "{{ provider }} models",
@@ -48092,7 +48092,8 @@
       "moveUp": "Move {{ model }} up",
       "moveDown": "Move {{ model }} down",
       "noResults": "No model matches \"{{ query }}\"",
-      "clearSearch": "Clear search"
+      "clearSearch": "Clear search",
+      "orgDisabled": "Disabled by the organization; you cannot change it."
     },
     "view": {
       "group": "View",
@@ -48129,11 +48130,6 @@
         "hint": "We send this model a one-word message and see if it answers. For providers that do not list their models; it costs a fraction of a cent of the student's key."
       }
     },
-    "stale": {
-      "title": "Models disabled by the organization",
-      "hint": "The organization stopped enabling these models. Your students do not use them; they come back on their own if the organization enables them again.",
-      "remove": "Remove from course"
-    },
     "drawer": {
       "subtitle": "Model details",
       "provider": "Provider",
@@ -48146,7 +48142,6 @@
       "addTitle": "Add a Codex model",
       "addSubtitle": "Organization catalog",
       "addSubtitleCourse": "Course catalog",
-      "modelCount": "Models: {{ count }}",
       "error": {
         "providerUrl": "The URL is not accepted: it must be a public https, OpenAI-compatible URL, with no private IP, credentials, query or reserved host.",
         "providerHost": "That host is already loaded with another URL.",

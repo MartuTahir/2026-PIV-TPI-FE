@@ -93,33 +93,6 @@
   </generic-callout>
 }
 
-@if (isTeacher() && view().staleModels?.length && (view().main === 'on' || view().main === 'off')) {
-  <section class="stale" aria-labelledby="student-keys-stale-title">
-    <generic-title id="student-keys-stale-title" [level]="2">
-      {{ 'studentKeys.stale.title' | t }}
-    </generic-title>
-    <generic-text>{{ 'studentKeys.stale.hint' | t }}</generic-text>
-    <ul class="stale-list" role="list">
-      @for (stale of view().staleModels; track stale.deploymentId) {
-        <li class="stale-item">
-          <span class="stale-name">
-            <strong>{{ stale.modelId }}</strong>
-            <generic-text size="sm">{{ stale.providerLabel }}</generic-text>
-          </span>
-          <generic-button
-            variant="secondary"
-            size="sm"
-            [disabled]="view().busy"
-            (click)="removeStale(stale.deploymentId)"
-          >
-            {{ 'studentKeys.stale.remove' | t }}
-          </generic-button>
-        </li>
-      }
-    </ul>
-  </section>
-}
-
 @if (catalog(); as cat) {
   @if (view().main === 'on' || view().main === 'off') {
     <section class="catalog" aria-labelledby="student-keys-catalog-title">
@@ -156,45 +129,13 @@
           <p>{{ 'studentKeys.catalog.teachersOff' | t }}</p>
         </generic-callout>
       }
-
-      @if (cat.providers.length > 0) {
-        <ul class="stale-list" role="list">
-          @for (provider of cat.providers; track provider.id) {
-            <li class="stale-item">
-              <span class="stale-name">
-                <strong>{{ provider.label }}</strong>
-                <generic-text size="sm">{{ provider.baseUrl }}</generic-text>
-                <generic-text size="sm">
-                  {{ 'studentKeys.catalog.modelCount' | t: { count: provider.models } }}
-                </generic-text>
-              </span>
-              @if (provider.removable) {
-                <generic-button
-                  variant="danger"
-                  size="sm"
-                  [disabled]="view().busy"
-                  (click)="confirmProviderRemove.set(provider)"
-                >
-                  {{ 'studentKeys.catalog.remove' | t }}
-                </generic-button>
-              }
-            </li>
-          }
-        </ul>
-      }
     </section>
   }
 }
 
 @if (view().main === 'on') {
-  <section class="providers" aria-labelledby="student-keys-providers-title">
+  <section class="providers" [attr.aria-label]="'studentKeys.providers.title' | t">
     <div class="section-head">
-      <div>
-        <generic-title id="student-keys-providers-title" [level]="2">
-          {{ 'studentKeys.providers.title' | t }}
-        </generic-title>
-        <generic-text>{{ 'studentKeys.providers.hint.' + view().role | t }}</generic-text>
-      </div>
       <div class="head-controls">
         <generic-segmented
           [label]="'studentKeys.providers.title' | t"
@@ -230,6 +171,9 @@
           <ng-template genericTableCell="label" let-row>
             @if (providerOf(row); as provider) {
               <generic-cell-name [name]="provider.label" />
+              <generic-badge tone="neutral" appearance="soft" size="sm">
+                {{ scopeLabel(provider) }}
+              </generic-badge>
             }
           </ng-template>
           <ng-template genericTableCell="auth" let-row>
@@ -273,7 +217,12 @@
             <li>
               <generic-card padding="md" [fill]="true">
                 <div class="card-body">
-                  <h3 class="card-title">{{ provider.label }}</h3>
+                  <div class="card-title-row">
+                    <h3 class="card-title">{{ provider.label }}</h3>
+                    <generic-badge tone="neutral" appearance="soft" size="sm">
+                      {{ scopeLabel(provider) }}
+                    </generic-badge>
+                  </div>
                   <generic-text size="sm">{{ authLabel(provider) }}</generic-text>
                   <div class="card-meta">
                     <generic-badge
@@ -366,6 +315,17 @@
         >
           {{ 'studentKeys.models.add' | t }}
         </generic-button>
+      }
+      @if (selectedCatalogProvider(); as catalogProvider) {
+        @if (catalogProvider.removable) {
+          <generic-button
+            variant="danger"
+            [disabled]="view().busy"
+            (click)="confirmProviderRemove.set(catalogProvider)"
+          >
+            {{ 'studentKeys.catalog.remove' | t }}
+          </generic-button>
+        }
       }
       <div class="view-mode" [attr.inert]="view().busy ? '' : null">
         <generic-view-toggle

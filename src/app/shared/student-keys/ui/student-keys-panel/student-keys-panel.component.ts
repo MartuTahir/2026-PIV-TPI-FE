@@ -249,10 +249,29 @@ export class StudentKeysPanelComponent {
     return !!selected && this.totalCourseModels() - selected.modelsEnabled === 0;
   });
 
+  /** The selected provider's models plus the ones the organization disabled for the course. */
+  protected readonly providerModels = computed<readonly StudentKeysModelView[]>(() => {
+    const view = this.view();
+    const stale = (view.staleModels ?? [])
+      .filter(model => model.provider === view.selectedProvider)
+      .map<StudentKeysModelView>(model => ({
+        deploymentId: model.deploymentId,
+        modelId: model.modelId,
+        enabled: false,
+        retentionClass: 'UNKNOWN',
+        accepted: false,
+        needsAcceptance: false,
+        probeMode: null,
+        position: null,
+        lastEnabled: false,
+        orgDisabled: true,
+      }));
+    return stale.length ? [...view.models, ...stale] : view.models;
+  });
   protected readonly filteredModels = computed(() => {
     const query = this.search().trim().toLocaleLowerCase();
-    if (!query) return this.view().models;
-    return this.view().models.filter(model => model.modelId.toLocaleLowerCase().includes(query));
+    if (!query) return this.providerModels();
+    return this.providerModels().filter(model => model.modelId.toLocaleLowerCase().includes(query));
   });
   protected readonly pagedModels = computed(() => {
     const start = this.page() * this.pageSize();
@@ -298,7 +317,7 @@ export class StudentKeysPanelComponent {
   protected readonly detailModel = computed<StudentKeysModelView | undefined>(() => {
     const state = this.drawer();
     if (state?.kind !== 'model') return undefined;
-    return this.view().models.find(model => model.deploymentId === state.deploymentId);
+    return this.providerModels().find(model => model.deploymentId === state.deploymentId);
   });
   protected readonly detailItems = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
@@ -386,9 +405,12 @@ export class StudentKeysPanelComponent {
   protected readonly showRetention = computed(() => this.modelProvider() !== CODEX_PROVIDER);
   protected readonly canAddModel = computed(() => this.catalog()?.canAdd ?? false);
   /** Models of a catalog provider can be taken out of the catalog, like Codex's. */
-  protected readonly selectedIsCatalog = computed(() =>
-    (this.catalog()?.providers ?? []).some(p => p.provider === this.view().selectedProvider),
+  protected readonly selectedCatalogProvider = computed(
+    () =>
+      (this.catalog()?.providers ?? []).find(p => p.provider === this.view().selectedProvider) ??
+      null,
   );
+  protected readonly selectedIsCatalog = computed(() => this.selectedCatalogProvider() !== null);
   protected readonly providerError = computed(() =>
     this.submitted() && this.providerChoice() === ''
       ? this.i18n.t('studentKeys.catalog.providerRequired')
@@ -463,7 +485,7 @@ export class StudentKeysPanelComponent {
     effect(() => {
       const state = this.drawer();
       if (state?.kind !== 'model') return;
-      if (!this.view().models.some(model => model.deploymentId === state.deploymentId)) {
+      if (!this.providerModels().some(model => model.deploymentId === state.deploymentId)) {
         this.drawer.set(null);
         if (this.returnFocusToModels) {
           this.returnFocusToModels = false;
@@ -503,6 +525,16 @@ export class StudentKeysPanelComponent {
     return `${this.i18n.t(`studentKeys.providers.state.${provider.enabled ? 'on' : 'off'}`)} · ${this.i18n.t('studentKeys.providers.count', { enabled: provider.modelsEnabled, total: provider.modelsTotal })}`;
   }
 
+  /** Codex and organization catalog providers belong to the organization; the rest to a course. */
+  protected scopeLabel(provider: StudentKeysProviderView): string {
+    const entry = this.catalog()?.providers.find(found => found.provider === provider.id);
+    const scope =
+      provider.id === CODEX_PROVIDER
+        ? 'ORGANIZATION'
+        : (entry?.scope ?? (this.isAdmin() ? 'COURSE' : 'ORGANIZATION'));
+    return this.i18n.t(`studentKeys.providers.scope.${scope}`);
+  }
+
   protected authLabel(provider: StudentKeysProviderView): string {
     return this.i18n.t(`studentKeys.providers.auth.${provider.auth}`);
   }
@@ -533,10 +565,6 @@ export class StudentKeysPanelComponent {
     if (this.view().busy) return;
     this.mode.set(mode);
     persistViewMode(`tpi.view.student-keys.${this.view().role}`, mode);
-  }
-
-  protected removeStale(deploymentId: string): void {
-    if (!this.view().busy) this.staleModelRemoved.emit(deploymentId);
   }
 
   protected selectProvider(value: string | undefined): void {
@@ -728,15 +756,16 @@ export class StudentKeysPanelComponent {
   }
 
   protected modelOf(row: GenericTableRow): StudentKeysModelView | undefined {
-    return this.view().models.find(model => model.deploymentId === row['deploymentId']);
+    return this.providerModels().find(model => model.deploymentId === row['deploymentId']);
   }
 
   /** The switch is blocked while a model awaits the retention acceptance, or is the last one. */
   protected modelDisabled(model: StudentKeysModelView): boolean {
-    return this.view().busy || model.needsAcceptance || model.lastEnabled;
+    return this.view().busy || model.needsAcceptance || model.lastEnabled || !!model.orgDisabled;
   }
 
   protected modelTooltip(model: StudentKeysModelView): string | null {
+    if (model.orgDisabled) return this.i18n.t('studentKeys.models.orgDisabled');
     if (model.needsAcceptance) return this.i18n.t('studentKeys.models.needsAcceptance');
     if (model.lastEnabled) return this.i18n.t('studentKeys.models.lastEnabled');
     return null;

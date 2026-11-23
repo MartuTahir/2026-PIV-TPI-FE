@@ -48010,10 +48010,6 @@
     "cancel": "Cancelar",
     "providers": {
       "title": "Provedores",
-      "hint": {
-        "admin": "Escolha um para ver e habilitar os modelos.",
-        "teacher": "Os que a organização habilitou. Escolha um para ver e habilitar os modelos no seu curso."
-      },
       "filter": {
         "enabled": "Só habilitados",
         "all": "Todos"
@@ -48043,7 +48039,11 @@
         "state": "Status"
       },
       "select": "Ver modelos",
-      "selected": "Selecionado"
+      "selected": "Selecionado",
+      "scope": {
+        "ORGANIZATION": "Organização",
+        "COURSE": "Curso"
+      }
     },
     "models": {
       "title": "Modelos de {{ provider }}",
@@ -48092,7 +48092,8 @@
       "moveUp": "Subir {{ model }}",
       "moveDown": "Descer {{ model }}",
       "noResults": "Nenhum modelo corresponde a \"{{ query }}\"",
-      "clearSearch": "Limpar busca"
+      "clearSearch": "Limpar busca",
+      "orgDisabled": "A organização o desabilitou; você não pode alterá-lo."
     },
     "view": {
       "group": "Visualização",
@@ -48129,11 +48130,6 @@
         "hint": "Enviamos a este modelo uma mensagem de uma palavra e vemos se responde. Para provedores que não listam os modelos; gasta uma fração de centavo da chave do aluno."
       }
     },
-    "stale": {
-      "title": "Modelos desabilitados pela organização",
-      "hint": "A organização deixou de habilitar estes modelos. Seus alunos não os usam; voltam sozinhos se a organização os habilitar de novo.",
-      "remove": "Remover do curso"
-    },
     "drawer": {
       "subtitle": "Detalhes do modelo",
       "provider": "Provedor",
@@ -48146,7 +48142,6 @@
       "addTitle": "Adicionar modelo do Codex",
       "addSubtitle": "Catálogo da organização",
       "addSubtitleCourse": "Catálogo do curso",
-      "modelCount": "Modelos: {{ count }}",
       "error": {
         "providerUrl": "A URL não é aceita: deve ser https pública e compatível com OpenAI, sem IP privado, credenciais, parâmetros nem hosts reservados.",
         "providerHost": "Esse host já está carregado com outra URL.",
