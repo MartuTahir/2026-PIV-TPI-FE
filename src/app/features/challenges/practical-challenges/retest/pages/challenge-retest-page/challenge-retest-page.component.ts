@@ -47,6 +47,7 @@ import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { generateUuidV4 } from '../../../../../../core/utils/secure-random-uuid';
 import { CohortRosterService } from '../../../../../courses/data-access/cohort-roster.service';
 import { authoringReturnQueryParams } from '../../../../utils/challenge-authoring-context.util';
 
@@ -56,6 +57,7 @@ import {
   RetestBatch,
   RetestCandidate,
   RetestPlan,
+  canConfirm,
   isInProgress,
   isOutdated,
   outcomesOf,
@@ -505,6 +507,8 @@ export class ChallengeRetestPageComponent {
   private candidatesRefresh: Subscription | undefined;
   /** Consecutive failed reads of the open batch, which make the next try wait longer. */
   private failedReads = 0;
+  /** Set when a read answered 404/403, so the watch stops instead of retrying forever. */
+  private batchGone = false;
   private pendingKey: { readonly body: string; readonly key: string } | undefined;
   /** Batch whose read is in flight, so two sources of the same id do not open it twice. */
   private openingBatchId: string | null = null;
@@ -564,6 +568,7 @@ export class ChallengeRetestPageComponent {
     this.batches.set([]);
     this.excluded.set(new Set());
     this.selected.set(new Set());
+    this.pendingKey = undefined;
     this.failure.set(null);
     this.loadCandidates();
     this.loadPlan();
@@ -660,6 +665,7 @@ export class ChallengeRetestPageComponent {
    */
   private openBatch(batchId: string, focus = false): void {
     this.openingBatchId = batchId;
+    this.excluded.set(new Set());
     this.failure.set(null);
     this.service
       .batch(this.challengeId(), batchId)
@@ -817,6 +823,7 @@ export class ChallengeRetestPageComponent {
       .subscribe({
         next: created => {
           this.requesting.set(false);
+          this.pendingKey = undefined;
           this.candidatesRefresh?.unsubscribe();
           this.batch.set(created);
           this.lastReadAt.set(new Date());
@@ -863,7 +870,7 @@ export class ChallengeRetestPageComponent {
   /** Confirms the batch once, leaving out the attempts the professor excluded. */
   protected confirm(): void {
     const current = this.batch();
-    if (current === null) {
+    if (current === null || !canConfirm(current)) {
       return;
     }
     this.confirming.set(true);
@@ -896,6 +903,7 @@ export class ChallengeRetestPageComponent {
   private watch(batchId: string): void {
     this.polling?.unsubscribe();
     this.failedReads = 0;
+    this.batchGone = false;
     this.polling = this.readBatch(batchId)
       .pipe(
         expand(read => {
@@ -925,7 +933,16 @@ export class ChallengeRetestPageComponent {
           this.loadBatches(false);
         }
       }),
-      catchError(() => {
+      catchError((error: unknown) => {
+        if (error instanceof HttpErrorResponse && (error.status === 404 || error.status === 403)) {
+          // The batch is gone or no longer ours: retrying cannot help, so stop and drop it from the URL.
+          this.batchGone = true;
+          this.clearBatch();
+          this.forgetBatch();
+          this.failure.set('challengeRetest.batch.loadFailed');
+          this.loadCandidates();
+          return of(null);
+        }
         this.failedReads += 1;
         this.pollFailed.set(true);
         return of(null);
@@ -939,6 +956,9 @@ export class ChallengeRetestPageComponent {
    * @returns the wait in milliseconds, or null when the batch is confirmed and nothing changes anymore
    */
   private nextReadIn(read: RetestBatch | null): number | null {
+    if (this.batchGone) {
+      return null;
+    }
     if (read === null) {
       return Math.min(POLL_INTERVAL_MS * 2 ** this.failedReads, MAX_RETRY_INTERVAL_MS);
     }
@@ -965,7 +985,7 @@ export class ChallengeRetestPageComponent {
   private keyFor(body: CreateRetestRequest): string {
     const serialized = JSON.stringify(body);
     if (this.pendingKey?.body !== serialized) {
-      this.pendingKey = { body: serialized, key: crypto.randomUUID() };
+      this.pendingKey = { body: serialized, key: generateUuidV4() };
     }
     return this.pendingKey.key;
   }

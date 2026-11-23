@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -10,7 +11,7 @@ import {
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
-import { catchError, of } from 'rxjs';
+import { catchError, of, throwError } from 'rxjs';
 
 import {
   GenericBadge,
@@ -526,14 +527,18 @@ export class CohortSubmissionsPageComponent {
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`courses.submissions.columns.${key}`);
-    return [
+    const columns: GenericTableColumn[] = [
       { key: 'challenge', header: header('challenge'), sortable: true },
       { key: 'type', header: header('type'), sortable: true, priority: 'secondary' },
       { key: 'submitted', header: header('submitted'), sortable: true, align: 'right' },
       { key: 'passed', header: header('passed'), sortable: true, align: 'right' },
       { key: 'pending', header: header('pending'), sortable: true, align: 'right' },
-      { key: 'retest', header: header('retest'), priority: 'secondary' },
     ];
+    // The retest column exists only for who may retest, and once the overview was resolved.
+    if (this.permissions.can('retestAttempts') && this.retestOverview.hasValue()) {
+      columns.push({ key: 'retest', header: header('retest'), priority: 'secondary' });
+    }
+    return columns;
   });
 
   readonly actions = computed<GenericTableAction[]>(() => {
@@ -590,7 +595,14 @@ export class CohortSubmissionsPageComponent {
     },
     stream: ({ params }) =>
       // error-toast-exempt: the label is an aid; a failed read leaves the list without it.
-      this.retestService.cohortOverview(params).pipe(catchError(() => of({ challenges: [] }))),
+      this.retestService.cohortOverview(params).pipe(
+        catchError((error: unknown) =>
+          // Only a 404 means "no feature or no access"; any other failure is a real error state.
+          error instanceof HttpErrorResponse && error.status === 404
+            ? of({ challenges: [] })
+            : throwError(() => error),
+        ),
+      ),
   });
 
   /** The overview by challenge; the last read keeps showing while a background read runs. */
@@ -609,7 +621,7 @@ export class CohortSubmissionsPageComponent {
   /** Reads the overview again while a batch runs; the poll ends with the page. */
   private readonly keepRetestFresh = pollEvery(
     () => {
-      if (this.retestRunning()) this.retestOverview.reload();
+      if (this.retestRunning() || this.retestOverview.error()) this.retestOverview.reload();
     },
     { intervalMs: RETEST_REFRESH_MS, isBusy: () => this.retestOverview.isLoading() },
   );

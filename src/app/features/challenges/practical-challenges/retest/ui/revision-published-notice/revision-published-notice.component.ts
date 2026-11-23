@@ -15,6 +15,7 @@ import { Router, RouterLink } from '@angular/router';
 import { GenericButton, GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { generateUuidV4 } from '../../../../../../core/utils/secure-random-uuid';
 import { RetestPlan } from '../../data-access/challenge-retest.models';
 import { ChallengeRetestService } from '../../data-access/challenge-retest.service';
 
@@ -156,7 +157,7 @@ export class RevisionPublishedNoticeComponent implements OnInit {
     if (this.requesting()) {
       return;
     }
-    this.idempotencyKey ??= crypto.randomUUID();
+    this.idempotencyKey ??= generateUuidV4();
     this.requesting.set(true);
     this.failed.set(false);
     this.service

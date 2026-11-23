@@ -27693,7 +27693,7 @@
       "retest": {
         "outdated": "{{ count }} com versão anterior · Recorrigir",
         "running": "Recorrigindo {{ done }}/{{ total }}",
-        "awaitingAi": "A IA está pontuando",
+        "awaitingAi": "A IA vai pontuar",
         "ready": "Pronto para confirmar"
       },
       "filters": {
@@ -44076,7 +44076,7 @@
         "RUNNING": "Rodando os testes",
         "AI_RUNNING": "A IA está pontuando",
         "FIRST_RUNNING": "Avaliando (primeira nota)",
-        "AWAITING_AI": "Aguardando a IA",
+        "AWAITING_AI": "A IA vai pontuar",
         "READY": "Pronta para confirmar",
         "FIRST_GRADED": "Recebeu sua primeira nota",
         "FAILED": "Falhou",

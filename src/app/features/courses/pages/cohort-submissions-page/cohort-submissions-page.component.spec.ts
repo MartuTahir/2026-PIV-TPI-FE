@@ -591,7 +591,7 @@ describe('CohortSubmissionsPageComponent', () => {
       show(retestEntry({ openBatchId: 'b1', openBatchPhase: 'AWAITING_AI', outdated: 2 }));
 
       expect(retestOf('c1')).toMatchObject({
-        retest: 'La IA está puntuando',
+        retest: 'La IA está por puntuar',
         retestKind: 'awaitingAi',
       });
       expect(

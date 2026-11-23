@@ -343,20 +343,33 @@ describe('ChallengeRetestPageComponent', () => {
     expect(root.textContent).not.toContain('Autorizar');
   });
 
-  it('reuses the idempotency key for the same intention and takes a new one when it changes', () => {
+  it('reuses the idempotency key for a retry of the same intention and takes a new one when it changes', () => {
     create();
     page.reason.set('Fixed case 3');
+    service.request
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })))
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
 
     page.request();
-    page.batch.set(null);
     page.request();
-    page.batch.set(null);
     page.reason.set('Another reason');
     page.request();
 
     const keys = service.request.mock.calls.map(call => (call as [string, unknown, string])[2]);
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it('takes a new idempotency key once a batch was created for the same intention', () => {
+    create();
+    page.reason.set('Fixed case 3');
+
+    page.request();
+    page.batch.set(null);
+    page.request();
+
+    const keys = service.request.mock.calls.map(call => (call as [string, unknown, string])[2]);
+    expect(keys[1]).not.toBe(keys[0]);
   });
 
   it('explains a conflict and a missing challenge instead of a generic failure', () => {
@@ -505,6 +518,15 @@ describe('ChallengeRetestPageComponent', () => {
     page.confirm();
 
     expect(page.failure()).toBe('challengeRetest.request.forbidden');
+  });
+
+  it('does not confirm a finished batch while the AI is still scoring an attempt', () => {
+    create();
+    page.batch.set(batch({ items: [item({ aiState: 'RUNNING' })] }));
+
+    page.confirm();
+
+    expect(service.confirm).not.toHaveBeenCalled();
   });
 
   it('retries a failed attempt of the batch and keeps watching it', () => {
