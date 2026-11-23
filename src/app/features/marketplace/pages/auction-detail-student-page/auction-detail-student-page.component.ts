@@ -57,7 +57,10 @@ import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { resolveAuctionBenefit } from '../../data-access/market-benefit';
 import { MarketBenefitComponent } from '../../ui/market-benefit/market-benefit.component';
 import { AuctionBidPanelComponent } from '../../ui/auction-bid-panel/auction-bid-panel.component';
-import { AuctionRankingComponent } from '../../ui/auction-ranking/auction-ranking.component';
+import {
+  AuctionRankingComponent,
+  AuctionResult,
+} from '../../ui/auction-ranking/auction-ranking.component';
 import { AuctionRulesComponent } from '../../ui/auction-rules/auction-rules.component';
 import { AuctionTimeComponent } from '../../ui/auction-time/auction-time.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
@@ -185,6 +188,7 @@ const WITHDRAW_SUCCESS_DETAIL_KEYS = {
                   [myBid]="ownBidSummary()"
                   [ranking]="ranking()"
                   [flash]="flash()"
+                  [result]="result()"
                 />
               </generic-card>
             </div>
@@ -346,6 +350,13 @@ export class AuctionDetailStudentPageComponent {
     return null;
   });
 
+  /** The result the ranking banner tells once closed, from the final status of the own bid. */
+  protected readonly result = computed((): AuctionResult | null => {
+    const key = this.outcome()?.key;
+    if (key === 'WINNING') return 'WON';
+    return key === 'RELEASED' ? 'LOST' : null;
+  });
+
   /** "Abrió el … · cierra el …", with the dates in the regional pattern. */
   protected readonly spanText = computed(() => {
     this.i18n.lang();
@@ -353,7 +364,18 @@ export class AuctionDetailStudentPageComponent {
     if (!a?.endsAt) return '';
     // tpi-market sends zoneless UTC: hand the formatter an instant, not the raw text.
     const end = this.regionalFormat.dateTime(parseMarketDateTime(a.endsAt));
-    if (this.stage().stage === 'closed') return this.i18n.t(KEY + 'detail.closedOn', { end });
+    if (this.stage().stage === 'closed') {
+      // tpi-market keeps the planned end on an auction the professor closed early, and sends no
+      // actual close time: before that end, say it closed early instead of a date in the future.
+      // Once the planned end passes this falls back to "Cerró el <planned end>", which is only
+      // exact when the auction ran to its end; the real time needs a `closed_at` from tpi-market.
+      // A cancelled auction did not close: it says so, with no date.
+      if (a.status === 'CANCELLED') return this.i18n.t(KEY + 'detail.cancelled');
+      const plannedEnd = parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
+      // Settling (EVALUATING_WINNER…), deserted and CLOSED all come from a close.
+      const key = plannedEnd > this.now() ? 'detail.closedEarly' : 'detail.closedOn';
+      return this.i18n.t(KEY + key, { end });
+    }
     return a.startsAt
       ? this.i18n.t(KEY + 'detail.opensCloses', {
           start: this.regionalFormat.dateTime(parseMarketDateTime(a.startsAt)),

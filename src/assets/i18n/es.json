@@ -10121,6 +10121,8 @@
         "opensCloses": "Abrió el {{ start }} · cierra el {{ end }}",
         "closesOn": "Cierra el {{ end }}",
         "closedOn": "Cerró el {{ end }}",
+        "closedEarly": "Se cerró antes de lo previsto (estaba programada para el {{ end }})",
+        "cancelled": "Se canceló antes del cierre",
         "result": {
           "title": "Resultado",
           "WINNING": "Ganaste esta subasta con tu puja de {{ amount }} monedas.",
@@ -10135,9 +10137,13 @@
         "banner": {
           "LEADING": "Vas ganando",
           "OUTBID": "Te superaron",
-          "position": "Estás en el puesto #{{ position }} de {{ total }}"
+          "WON": "Ganaste",
+          "LOST": "No ganaste",
+          "position": "Estás en el puesto #{{ position }} de {{ total }}",
+          "finalPosition": "Quedaste en el puesto #{{ position }} de {{ total }}"
         },
         "leadingDetail": "Tu puja es la más alta por ahora",
+        "wonDetail": "Tu puja fue la más alta",
         "missing": "Te faltan {{ n }} monedas para el primer puesto",
         "leader": "Puja líder",
         "yourBid": "Tu puja",
@@ -11565,6 +11571,8 @@
         "back": "Volver a los cofres",
         "openFor": "Abrir por {{ price }} monedas",
         "openAnother": "Abrir otro por {{ price }} monedas",
+        "openForOne": "Abrir por {{ price }} moneda",
+        "openAnotherOne": "Abrir otro por {{ price }} moneda",
         "opening": "Abriendo cofre...",
         "prizesTitle": "Qué puede tocar",
         "probabilitiesHidden": "Probabilidades ocultas por el docente",

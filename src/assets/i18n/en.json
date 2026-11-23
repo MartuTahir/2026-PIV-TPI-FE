@@ -10121,6 +10121,8 @@
         "opensCloses": "Opened on {{ start }} · closes on {{ end }}",
         "closesOn": "Closes on {{ end }}",
         "closedOn": "Closed on {{ end }}",
+        "closedEarly": "Closed earlier than planned (it was set to close on {{ end }})",
+        "cancelled": "Cancelled before closing",
         "result": {
           "title": "Result",
           "WINNING": "You won this auction with your bid of {{ amount }} coins.",
@@ -10135,9 +10137,13 @@
         "banner": {
           "LEADING": "You're winning",
           "OUTBID": "You were outbid",
-          "position": "You're in place #{{ position }} of {{ total }}"
+          "WON": "You won",
+          "LOST": "You didn’t win",
+          "position": "You're in place #{{ position }} of {{ total }}",
+          "finalPosition": "You finished #{{ position }} of {{ total }}"
         },
         "leadingDetail": "Your bid is the highest for now",
+        "wonDetail": "Your bid was the highest",
         "missing": "You need {{ n }} more coins to take the lead",
         "leader": "Leading bid",
         "yourBid": "Your bid",
@@ -11565,6 +11571,8 @@
         "back": "Back to chests",
         "openFor": "Open for {{ price }} coins",
         "openAnother": "Open another for {{ price }} coins",
+        "openForOne": "Open for {{ price }} coin",
+        "openAnotherOne": "Open another for {{ price }} coin",
         "opening": "Opening chest...",
         "prizesTitle": "What you can get",
         "probabilitiesHidden": "Probabilities hidden by professor",

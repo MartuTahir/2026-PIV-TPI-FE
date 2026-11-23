@@ -36,6 +36,14 @@ describe('auction bid rules', () => {
     expect(isFinalPhase({ ...blind, inFinalPhase: true }, NOW)).toBe(false);
   });
 
+  it('leaves the final phase once the auction closes, even before its planned end', () => {
+    const closed = { ...visible, status: 'CLOSED' as const };
+
+    expect(isFinalPhase({ ...closed, inFinalPhase: true }, NOW)).toBe(false);
+    expect(isFinalPhase(closed, NOW + 50 * MINUTE)).toBe(false);
+    expect(auctionView({ ...closed, inFinalPhase: true }, NOW)).toBe('VISIBLE');
+  });
+
   it('hides the offers of a blind auction and of the final phase', () => {
     expect(auctionView(visible, NOW)).toBe('VISIBLE');
     expect(auctionView(blind, NOW)).toBe('BLIND');
