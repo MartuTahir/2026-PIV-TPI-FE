@@ -7,6 +7,7 @@ import {
   COURSE_FUNCTIONS,
   courseChoicesOf,
   EvaluatorDeployment,
+  fallbackCapOf,
   freeEvaluatorSlot,
   fitsKind,
   FUNCTIONS,
@@ -334,6 +335,29 @@ describe('function models', () => {
       expect(DEFAULT_MODE_DELAY_DAYS).toBe(7);
       expect(DEFAULT_AI_HOLD_HOURS).toBe(72);
       expect(FALLBACK_CAP_PERIODS).toEqual(['MONTH', 'WEEK', 'COURSE']);
+    });
+  });
+
+  describe('fallbackCapOf', () => {
+    it('returnsAmountAndPeriodWhenCapIsPositiveFiniteAndPeriodIsSet', () => {
+      expect(fallbackCapOf(25, 'WEEK')).toEqual({ amount: 25, period: 'WEEK' });
+      expect(fallbackCapOf(0.01, 'MONTH')).toEqual({ amount: 0.01, period: 'MONTH' });
+      expect(fallbackCapOf(100, 'COURSE')).toEqual({ amount: 100, period: 'COURSE' });
+    });
+
+    it('returnsNullWhenCapIsMissingNonPositiveOrNonFinite', () => {
+      expect(fallbackCapOf(null, 'MONTH')).toBeNull();
+      expect(fallbackCapOf(undefined, 'MONTH')).toBeNull();
+      expect(fallbackCapOf(0, 'MONTH')).toBeNull();
+      expect(fallbackCapOf(-5, 'MONTH')).toBeNull();
+      expect(fallbackCapOf(Number.NaN, 'MONTH')).toBeNull();
+      expect(fallbackCapOf(Number.POSITIVE_INFINITY, 'MONTH')).toBeNull();
+      expect(fallbackCapOf(Number.NEGATIVE_INFINITY, 'MONTH')).toBeNull();
+    });
+
+    it('returnsNullWhenPeriodIsMissing', () => {
+      expect(fallbackCapOf(25, null)).toBeNull();
+      expect(fallbackCapOf(25, undefined)).toBeNull();
     });
   });
 });

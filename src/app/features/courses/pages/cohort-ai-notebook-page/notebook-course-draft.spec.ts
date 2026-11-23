@@ -8,7 +8,7 @@ import {
   invalidFields,
   wholeNumber,
 } from './notebook-course-draft';
-import { ownKeyFixture, settingsFixture } from './notebook-course-settings.testing';
+import { ownKeyFixture, settingsFixture, withOwnCap } from './notebook-course-settings.testing';
 
 describe('notebook course draft', () => {
   it('reads what rules in the course', () => {
@@ -21,9 +21,32 @@ describe('notebook course draft', () => {
       files: '10',
       mb: '20',
       links: '10',
+      ownCap: '',
       notebookEnabled: true,
       studentKeyEnabled: true,
     });
+  });
+
+  it('caps the daily cap of the own key at the institution value, sent as null when equal', () => {
+    const settings = withOwnCap(ownKeyFixture());
+    const draft = draftOf(settings);
+    expect(draft.ownCap).toBe('300');
+    expect(changeOf(settings, draft)).toEqual(
+      expect.objectContaining({ studentKeyDailyLimit: null }),
+    );
+    expect(changeOf(settings, { ...draft, ownCap: '120' })).toEqual(
+      expect.objectContaining({ studentKeyDailyLimit: 120 }),
+    );
+    expect(invalidFields(settings, { ...draft, ownCap: '301' })).toEqual(['ownCap']);
+    expect(invalidFields(settings, { ...draft, ownCap: '0' })).toEqual(['ownCap']);
+    expect(invalidFields(settings, { ...draft, ownCap: '300' })).toEqual([]);
+    expect(draftOf(withOwnCap(ownKeyFixture(), 150)).ownCap).toBe('150');
+  });
+
+  it('leaves the daily cap of the own key out with a backend that does not have it', () => {
+    const settings = ownKeyFixture();
+    expect(changeOf(settings, draftOf(settings))).not.toHaveProperty('studentKeyDailyLimit');
+    expect(invalidFields(settings, { ...draftOf(settings), ownCap: '' })).toEqual([]);
   });
 
   it('sends null for what equals the institution, so it keeps following it', () => {

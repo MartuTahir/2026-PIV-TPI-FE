@@ -8,6 +8,7 @@ import {
   Router,
   RouterLink,
 } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericCallout } from '@2026-p4-fe/ui';
@@ -103,6 +104,8 @@ function avatarMock(): {
 async function createPage(
   editorParam: string | null = null,
   shouldFail = false,
+  originUrl?: string,
+  returnUrl?: string,
 ): Promise<{
   fixture: ComponentFixture<HarborPageComponent>;
   harbor3d: Harbor3dMock;
@@ -117,7 +120,7 @@ async function createPage(
     imports: [HarborPageComponent],
     providers: [
       provideSpanishI18n(),
-      provideRouter([]),
+      provideRouter([{ path: '**', children: [] }]),
       { provide: Harbor3dService, useValue: harbor3d },
       // jsdom's audio element has no real play(); the real service would throw into the boot chain.
       { provide: StageMusicService, useValue: { select: vi.fn(), stop: vi.fn() } },
@@ -136,12 +139,16 @@ async function createPage(
         useValue: {
           snapshot: {
             paramMap: { get: (): string => 'cohort-1' },
-            queryParamMap: convertToParamMap(editorParam ? { editor: editorParam } : {}),
+            queryParamMap: convertToParamMap({
+              ...(editorParam ? { editor: editorParam } : {}),
+              ...(returnUrl ? { returnUrl } : {}),
+            }),
           },
         },
       },
     ],
   }).compileComponents();
+  if (originUrl) await TestBed.inject(Router).navigateByUrl(originUrl);
   const fixture = TestBed.createComponent(HarborPageComponent);
   fixture.componentRef.setInput('cohortId', 'cohort-1');
   fixture.detectChanges();
@@ -226,12 +233,129 @@ describe('HarborPageComponent', () => {
 
   it('links back to the course detail', async () => {
     await setup();
-    expect(root.querySelector('app-back-link')?.textContent).toContain('Volver al curso');
+    expect(root.querySelector('app-back-link')?.textContent?.trim()).toBe('Volver');
 
     const routerLink = fixture.debugElement
       .query(By.directive(RouterLink))
       ?.injector.get(RouterLink);
     expect(routerLink?.urlTree?.toString()).toBe('/courses/cohort-1');
+  });
+
+  it.each([
+    ['/o/utn/market?category=outfits#offers', 'Volver a Tienda'],
+    ['/o/utn/courses/cohort-1/market/offers?category=outfits#offers', 'Volver a Tienda'],
+    ['/o/utn/courses/market', 'Volver a Tienda'],
+    ['/marketplace', 'Volver a Tienda'],
+    ['/o/utn/profile?tab=activity', 'Volver a Perfil'],
+    ['/o/utn/courses', 'Volver a Mis cursos'],
+    ['/o/utn/courses/cohort-1', 'Volver al Curso'],
+    ['/o/utn/unknown-section?market=true', 'Volver'],
+  ])('names the back destination accessibly for %s', async (origin, accessibleName) => {
+    const page = await createPage('true', false, undefined, origin);
+    const link = page.root.querySelector('app-back-link a');
+
+    expect(link?.textContent?.trim()).toBe('Volver');
+    expect(link?.getAttribute('aria-label')).toBe(accessibleName);
+    expect(link?.getAttribute('href')).toBe(origin);
+  });
+
+  it('names the direct-entry fallback as the cohort input changes', async () => {
+    const page = await createPage();
+    const link = page.root.querySelector('app-back-link a');
+    expect(link?.getAttribute('aria-label')).toBe('Volver al Curso');
+
+    page.fixture.componentRef.setInput('cohortId', undefined);
+    page.fixture.detectChanges();
+
+    expect(link?.getAttribute('aria-label')).toBe('Volver a Mis cursos');
+    expect(link?.getAttribute('href')).toBe('/courses');
+  });
+
+  it('returns to the shop with filters and fragment when opening the character', async () => {
+    const origin = '/o/utn/market?category=outfits#offers';
+    const page = await createPage('true', false, origin);
+    const link = page.fixture.debugElement.query(By.directive(RouterLink)).injector.get(RouterLink);
+
+    expect(link.urlTree?.toString()).toBe(origin);
+    expect(page.root.querySelector('app-back-link')?.textContent).toContain('Volver');
+    expect(page.root.querySelector('app-back-link')?.textContent).not.toContain('curso');
+    expect(page.harbor3d.startAvatarEditor).toHaveBeenCalledOnce();
+  });
+
+  it('returns to the previous section rather than the cohort fallback', async () => {
+    const page = await createPage(null, false, '/o/utn/profile?tab=activity');
+    const link = page.fixture.debugElement.query(By.directive(RouterLink)).injector.get(RouterLink);
+
+    expect(link.urlTree?.toString()).toBe('/o/utn/profile?tab=activity');
+  });
+
+  it('keeps the explicit course store origin even when router history points to a course', async () => {
+    const store = '/o/utn/courses/cohort-1/market/offers?category=outfits#offers';
+    const page = await createPage('true', false, '/o/utn/courses/cohort-1', store);
+    const link = page.fixture.debugElement.query(By.directive(RouterLink)).injector.get(RouterLink);
+
+    expect(link.urlTree?.toString()).toBe(store);
+    expect(page.root.querySelector('app-back-link')?.textContent?.trim()).toBe('Volver');
+  });
+
+  it('keeps the explicit origin after a reload without router history', async () => {
+    const store = '/o/utn/courses/cohort-1/market/offers?category=outfits#offers';
+    const page = await createPage('true', false, undefined, store);
+    const link = page.fixture.debugElement.query(By.directive(RouterLink)).injector.get(RouterLink);
+
+    expect(link.urlTree?.toString()).toBe(store);
+    expect(page.root.querySelector('app-back-link')?.textContent?.trim()).toBe('Volver');
+  });
+
+  it.each(['https://external.example/shop', '//external.example/shop', '/\\external.example/shop'])(
+    'rejects the unsafe return URL %s and keeps the previous internal section',
+    async returnUrl => {
+      const origin = '/o/utn/profile?tab=activity';
+      const page = await createPage('true', false, origin, returnUrl);
+      const link = page.fixture.debugElement
+        .query(By.directive(RouterLink))
+        .injector.get(RouterLink);
+
+      expect(link.urlTree?.toString()).toBe(origin);
+    },
+  );
+
+  it.each(['/harbor', '/o/utn/harbor/cohort-1?editor=true'])(
+    'does not turn the back link into a harbor self-link for %s',
+    async returnUrl => {
+      const page = await createPage('true', false, undefined, returnUrl);
+      const link = page.fixture.debugElement
+        .query(By.directive(RouterLink))
+        .injector.get(RouterLink);
+
+      expect(link.urlTree?.toString()).toBe('/courses/cohort-1');
+    },
+  );
+
+  it('uses the course list for a direct entry without a cohort', async () => {
+    const page = await createPage();
+    page.fixture.componentRef.setInput('cohortId', undefined);
+    page.fixture.detectChanges();
+    const link = page.fixture.debugElement.query(By.directive(RouterLink)).injector.get(RouterLink);
+
+    expect(link.urlTree?.toString()).toBe('/courses');
+    expect(page.root.querySelector('app-back-link')?.textContent?.trim()).toBe('Volver');
+  });
+
+  it('captures the origin during a real navigation into the harbor', async () => {
+    await createPage();
+    const router = TestBed.inject(Router);
+    router.resetConfig([
+      { path: 'harbor', component: HarborPageComponent },
+      { path: '**', children: [] },
+    ]);
+    await router.navigateByUrl('/o/utn/market?category=outfits#offers');
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/harbor?editor=true', HarborPageComponent);
+
+    expect(harness.routeNativeElement?.querySelector('app-back-link a')?.getAttribute('href')).toBe(
+      '/o/utn/market?category=outfits#offers',
+    );
   });
 
   it('docks the sidebar without intercepting canvas clicks', async () => {

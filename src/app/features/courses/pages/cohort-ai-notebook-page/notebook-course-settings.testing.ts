@@ -49,6 +49,22 @@ export function settingsFixture(
   };
 }
 
+/**
+ * The same course from a backend with the daily cap of the own key: the institution sets 300 and
+ * the course follows it unless `course` says its own.
+ */
+export function withOwnCap(
+  settings: NotebookCourseSettings,
+  course: number | null = null,
+): NotebookCourseSettings {
+  return {
+    ...settings,
+    studentKeyDailyLimit: course,
+    effective: { ...settings.effective, studentKeyDailyLimit: course ?? 300 },
+    defaults: { ...settings.defaults, studentKeyDailyLimit: 300 },
+  };
+}
+
 /** A course that answers with the teacher's own key: the teacher can change it. */
 export function ownKeyFixture(
   overrides: Partial<NotebookCourseSettings> = {},
