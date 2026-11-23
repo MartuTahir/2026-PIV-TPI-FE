@@ -564,6 +564,7 @@
     [picked]="pickedLines()"
     [written]="writtenAdded() + pendingWritten()"
     [adding]="addingPicked()"
+    [confirmBlocked]="writtenBeforeLastStep()"
     (closed)="requestCloseAdd()"
     (confirm)="confirmPicked()"
     (remove)="removePicked($event)"

@@ -232,6 +232,15 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
       expect(hasModelAnswer(render('OPEN_ANSWER', null, false))).toBe(true);
     });
 
+    it('says the lexical corrector uses it, with a help that explains the corrector', () => {
+      const note = element(render('OPEN_ANSWER')).querySelector('.lexical-note');
+
+      expect(note?.textContent).toContain(
+        'Esta respuesta modelo será utilizada por el corrector léxico.',
+      );
+      expect(note?.querySelector('button[aria-label="Ayuda: Corrector léxico"]')).not.toBeNull();
+    });
+
     it('sends the text trimmed as the rubric of the criterion', () => {
       const form = render('OPEN_ANSWER').componentInstance;
       form.statement.set('Explain dependency inversion');

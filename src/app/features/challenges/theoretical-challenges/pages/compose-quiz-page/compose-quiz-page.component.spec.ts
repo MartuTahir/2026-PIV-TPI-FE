@@ -1335,6 +1335,33 @@ describe('ComposeQuizPageComponent', () => {
       expect(footerConfirm()?.disabled).toBe(false);
     });
 
+    it('keeps «Añadir al desafío» off for an open question the AI corrects until its last step', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse(true);
+      const form = editorForm();
+      form.aiCorrection.set(true);
+      form.statement.set('Explicá la inversión de dependencias.');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(form.stepCount()).toBe(4);
+      expect(page.writtenBeforeLastStep()).toBe(true);
+      expect(footerConfirm()?.disabled).toBe(true);
+
+      form.goToStep(3);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(page.writtenBeforeLastStep()).toBe(false);
+
+      form.goToStep(1);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(page.writtenBeforeLastStep()).toBe(true);
+      expect(footerConfirm()?.disabled).toBe(true);
+    });
+
     /** Types into a real control of the open form, the way a person does. */
     function typeInto(control: HTMLInputElement | HTMLTextAreaElement, value: string): void {
       control.value = value;

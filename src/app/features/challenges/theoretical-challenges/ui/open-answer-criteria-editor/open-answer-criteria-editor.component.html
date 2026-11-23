@@ -73,6 +73,8 @@
   @if (!hasCriteria) {
     <p class="muted">{{ labels() + '.addHint' | t }}</p>
   } @else {
+    <!-- Criteria and penalties are optional: a blank row is dropped. Each list words it its own way. -->
+    <p class="muted optional-note">{{ labels() + '.optionalNote' | t }}</p>
     <!-- Visible column labels; each input keeps its own accessible name with the row number. -->
     <div class="criteria-columns" aria-hidden="true">
       <span></span>

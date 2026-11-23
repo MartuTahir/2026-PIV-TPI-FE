@@ -12429,6 +12429,7 @@
       "fieldHint": "The AI applies it when it suggests a grade. It is separate from the rubric, which whoever grades reads. The student never sees it.",
       "fieldPlaceholder": "What a good answer has to say and how the grade is split",
       "improve": "Improve with AI",
+      "improveHelp": "You can start from a predefined rubric and ask for «Improve with AI»: nothing changes until you accept the proposal.",
       "suggesting": "Asking the assistant for a proposal...",
       "suggestingWait": "It can take around 15 seconds.",
       "cancel": "Cancel",
@@ -12449,6 +12450,7 @@
       "catalogFailedBody": "You can write the criterion by hand and save the question anyway.",
       "status": {
         "title": "What the AI looks at",
+        "help": "It is the instruction the AI follows to suggest a grade for each answer to this question.",
         "criteria": "{{ count }} criteria · {{ sum }} %",
         "criteriaOne": "{{ count }} criterion · {{ sum }} %",
         "predefined": "Predefined",
@@ -12457,6 +12459,7 @@
       },
       "criteria": {
         "add": "Add criteria",
+        "optionalNote": "Criteria are optional, but we suggest adding them: they give the AI more context to grade.",
         "addRow": "Add criterion",
         "legend": "Weighted criteria",
         "intro": "Split the grade into criteria. The AI scores each one by its weight. The student never sees them.",
@@ -12482,6 +12485,7 @@
       },
       "penalties": {
         "add": "Add penalties",
+        "optionalNote": "Penalties are optional, but we suggest adding them: they tell the AI what to take off when the answer breaks a rule.",
         "addRow": "Add penalty",
         "legend": "Penalties",
         "intro": "Rules the answer has to keep. When the AI finds one broken, it takes up to its share off the question's grade, never below 0. The student never sees them.",
@@ -29153,6 +29157,9 @@
     "promptPlaceholder": "E.g.: «Explain it with your own example»",
     "rubricLabel": "Model answer (optional)",
     "rubricPlaceholder": "A correct, complete answer. It is used to suggest the grade when the AI does not correct; the student does not see it.",
+    "rubricLexicalNote": "This model answer is used by the lexical corrector.",
+    "lexicalCorrectorTitle": "Lexical corrector",
+    "lexicalCorrectorHelp": "The lexical corrector suggests a grade without AI: it takes the key terms of this model answer and compares them with the student's answer.",
     "clozeTitle": "Text with blanks",
     "clozeHelp": "Write _ (a lone underscore with a space around it; you can type more to show the space) where each blank goes. Each blank has its own answer type and points; the points of all the blanks must add up to {{ total }}.",
     "clozePlaceholder": "For example: Java runs on the ___ and was created by ___.",

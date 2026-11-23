@@ -46,6 +46,15 @@ describe('QuizAddPanelComponent', () => {
     expect(button('Añadir al desafío (2)')?.disabled).toBe(true);
   });
 
+  it('keeps «Añadir al desafío» off while the question being written has steps ahead', () => {
+    set('written', 1);
+    set('confirmBlocked', true);
+    expect(button('Añadir al desafío (1)')?.disabled).toBe(true);
+
+    set('confirmBlocked', false);
+    expect(button('Añadir al desafío (1)')?.disabled).toBe(false);
+  });
+
   it('is a subscreen in place, not a drawer, with the way back at the top left', () => {
     expect(root().querySelector('generic-drawer')).toBeNull();
     const back = root().querySelector<HTMLButtonElement>('.add-back')!;

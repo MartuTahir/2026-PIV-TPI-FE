@@ -152,7 +152,7 @@ const ADD_PANEL_TABS: readonly AddPanelTab[] = ['write', 'bank', 'ai'];
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="count() === 0 || adding()"
+          [disabled]="count() === 0 || adding() || confirmBlocked()"
           (click)="confirm.emit()"
         >
           {{ 'myQuiz.wizard.panel.confirm' | t: { count: count() } }}
@@ -180,6 +180,8 @@ export class QuizAddPanelComponent {
   readonly written = input(0);
   /** The picked questions are being added: nothing else can be done meanwhile. */
   readonly adding = input(false);
+  /** The question in «Escribir» still has steps ahead: «Añadir al desafío» waits for the last one. */
+  readonly confirmBlocked = input(false);
   /** What «Añadir al desafío» counts: the picks plus the written questions. */
   protected readonly count = computed(() => this.picked().length + this.written());
 

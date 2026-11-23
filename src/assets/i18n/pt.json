@@ -12429,6 +12429,7 @@
       "fieldHint": "É aplicado pela IA ao sugerir uma nota. É à parte da rubrica, que quem corrige lê. O aluno nunca o vê.",
       "fieldPlaceholder": "O que uma boa resposta precisa dizer e como a nota é distribuída",
       "improve": "Melhorar com IA",
+      "improveHelp": "Você pode partir de uma rubrica predefinida e pedir «Melhorar com IA»: nada muda até você aceitar a proposta.",
       "suggesting": "Pedindo uma proposta ao assistente...",
       "suggestingWait": "Pode demorar cerca de 15 segundos.",
       "cancel": "Cancelar",
@@ -12449,6 +12450,7 @@
       "catalogFailedBody": "Você pode escrever o critério à mão e salvar a pergunta mesmo assim.",
       "status": {
         "title": "O que a IA considera",
+        "help": "É a instrução que a IA segue para sugerir uma nota em cada resposta a esta pergunta.",
         "criteria": "{{ count }} critérios · {{ sum }} %",
         "criteriaOne": "{{ count }} critério · {{ sum }} %",
         "predefined": "Predefinida",
@@ -12457,6 +12459,7 @@
       },
       "criteria": {
         "add": "Adicionar critérios",
+        "optionalNote": "Os critérios são opcionais, mas sugerimos adicioná-los: eles dão mais contexto à IA para corrigir.",
         "addRow": "Adicionar critério",
         "legend": "Critérios com peso",
         "intro": "Divida a nota em critérios. A IA pontua cada um segundo seu peso. O aluno nunca os vê.",
@@ -12482,6 +12485,7 @@
       },
       "penalties": {
         "add": "Adicionar penalidades",
+        "optionalNote": "As penalidades são opcionais, mas sugerimos adicioná-las: elas indicam à IA o que descontar quando a resposta não cumpre uma regra.",
         "addRow": "Adicionar penalidade",
         "legend": "Penalidades",
         "intro": "Regras que a resposta tem que cumprir. Se a IA vê que uma não se cumpre, desconta até a sua porcentagem da nota da questão, nunca abaixo de 0. O aluno nunca as vê.",
@@ -29152,6 +29156,9 @@
     "promptPlaceholder": "Ex.: «Explique com um exemplo seu»",
     "rubricLabel": "Resposta modelo (opcional)",
     "rubricPlaceholder": "Uma resposta correta e completa. É usada para sugerir a correção quando a IA não corrige; o aluno não a vê.",
+    "rubricLexicalNote": "Esta resposta modelo será usada pelo corretor léxico.",
+    "lexicalCorrectorTitle": "Corretor léxico",
+    "lexicalCorrectorHelp": "O corretor léxico sugere uma correção sem usar IA: pega os termos-chave desta resposta modelo e os compara com a resposta do aluno.",
     "clozeTitle": "Texto com lacunas",
     "clozeHelp": "Escreva _ (um sublinhado solto, com espaço ao redor; pode colocar mais para que o espaço se veja) onde vai cada lacuna. Cada lacuna tem seu próprio tipo de resposta e seus pontos; os pontos de todas as lacunas devem somar {{ total }}.",
     "clozePlaceholder": "Por exemplo: Java roda sobre a ___ e foi criado por ___.",

@@ -1306,6 +1306,16 @@ export class ComposeQuizPageComponent {
     return type ? (this.stepsByType()[type] ?? null) : null;
   });
 
+  /**
+   * Whether «Escribir» holds a question written in steps (an open question the AI corrects) that is
+   * not on its last step yet: «Añadir al desafío» waits until the professor has gone through them all.
+   */
+  readonly writtenBeforeLastStep = computed(() => {
+    const steps = this.editorSteps();
+    const form = this.editor()?.staged ? this.editorForm() : undefined;
+    return !!form?.dirty() && steps !== null && steps.index < steps.count - 1;
+  });
+
   protected recordEditorSteps(type: TheoryItemType, steps: FormSteps): void {
     this.stepsByType.update(all => ({ ...all, [type]: steps }));
   }
