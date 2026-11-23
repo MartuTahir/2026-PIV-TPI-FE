@@ -76,7 +76,10 @@ describe('CohortContextFacade', () => {
   let coursesService: CoursesServiceStub;
   let cohortFacade: CohortFacadeStub;
   let authStub: AuthServiceStub;
-  let grantedCapabilities: Set<Capability>;
+  let grantedCapabilities: WritableSignal<ReadonlySet<Capability>>;
+  /** Grants a capability through a signal, so computed permissions read it again. */
+  const grant = (capability: Capability): void =>
+    grantedCapabilities.update(granted => new Set([...granted, capability]));
 
   const mockCohort: CourseCohortDetail = {
     id: 'cohort-100',
@@ -93,7 +96,7 @@ describe('CohortContextFacade', () => {
     coursesService = new CoursesServiceStub();
     cohortFacade = new CohortFacadeStub();
     authStub = new AuthServiceStub();
-    grantedCapabilities = new Set<Capability>();
+    grantedCapabilities = signal<ReadonlySet<Capability>>(new Set<Capability>());
 
     TestBed.configureTestingModule({
       providers: [
@@ -105,7 +108,7 @@ describe('CohortContextFacade', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: Capability): boolean => grantedCapabilities.has(capability),
+            can: (capability: Capability): boolean => grantedCapabilities().has(capability),
           },
         },
       ],
@@ -309,7 +312,7 @@ describe('CohortContextFacade', () => {
     });
 
     expect(facade.canWrite()).toBe(false);
-    grantedCapabilities.add('writeAnyCohortContent');
+    grant('writeAnyCohortContent');
     expect(facade.canWrite()).toBe(true);
     expect(facade.canManageGroups()).toBe(false);
   });
@@ -327,11 +330,37 @@ describe('CohortContextFacade', () => {
     expect(facade.canWriteSectionSettings()).toBe(false);
     expect(facade.canWriteContentRepository()).toBe(false);
 
-    grantedCapabilities.add('writeSectionSettings');
-    grantedCapabilities.add('writeContentRepository');
+    grant('writeSectionSettings');
+    grant('writeContentRepository');
 
     expect(facade.canWriteSectionSettings()).toBe(true);
     expect(facade.canWriteContentRepository()).toBe(true);
+  });
+
+  it('keeps a read-only professor read-only although its pack holds the operation codes', () => {
+    authStub.currentUser.set({
+      id: 'prof-ro',
+      email: 'prof@utn.edu.ar',
+      firstName: 'Read',
+      lastName: 'Only',
+      role: 'PROFESSOR' as unknown as 'student',
+    });
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: 'cohort-100',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    });
+    grant('writeCourseAttendance');
+    grant('configureCohortParameters');
+    grant('writeSectionSettings');
+    grant('writeContentRepository');
+
+    expect(facade.canWriteAttendance()).toBe(false);
+    expect(facade.canConfigureCohort()).toBe(false);
+    expect(facade.canWriteSectionSettings()).toBe(false);
+    expect(facade.canWriteContentRepository()).toBe(false);
   });
 
   describe('canViewDashboard', () => {

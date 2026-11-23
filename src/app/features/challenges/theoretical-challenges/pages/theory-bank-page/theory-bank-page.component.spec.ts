@@ -611,6 +611,7 @@ describe('TheoryBankPageComponent', () => {
 
   it('keeps the bank readable but hides and blocks item mutations without item.write', () => {
     mayWriteBank.set(false);
+    value.set(bankPage([question(42)]));
     const router = TestBed.inject(Router);
     const navigateSpy = vi
       .spyOn(router, 'navigate')

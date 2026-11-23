@@ -65,12 +65,15 @@ describe('CohortFacade', () => {
   let facade: CohortFacade;
   let serviceMock: MockCoursesService;
   let authMock: MockAuthService;
-  let grantedCapabilities: Set<Capability>;
+  let grantedCapabilities: WritableSignal<ReadonlySet<Capability>>;
+  /** Grants a capability through a signal, so computed permissions read it again. */
+  const grant = (capability: Capability): void =>
+    grantedCapabilities.update(granted => new Set([...granted, capability]));
 
   beforeEach(() => {
     serviceMock = new MockCoursesService();
     authMock = new MockAuthService();
-    grantedCapabilities = new Set<Capability>();
+    grantedCapabilities = signal<ReadonlySet<Capability>>(new Set<Capability>());
 
     TestBed.configureTestingModule({
       providers: [
@@ -81,7 +84,7 @@ describe('CohortFacade', () => {
         {
           provide: PermissionsService,
           useValue: {
-            can: (capability: Capability): boolean => grantedCapabilities.has(capability),
+            can: (capability: Capability): boolean => grantedCapabilities().has(capability),
           },
         },
       ],
@@ -439,9 +442,9 @@ describe('CohortFacade', () => {
       expect(facade.canManageRoster()).toBe(false);
       expect(facade.canCreateCourseBase()).toBe(false);
 
-      grantedCapabilities.add('createSubject');
+      grant('createSubject');
       expect(facade.canCreateCourseBase()).toBe(true);
-      grantedCapabilities.add('manageAnyCohortParticipants');
+      grant('manageAnyCohortParticipants');
       expect(facade.canManageRoster()).toBe(true);
     });
 

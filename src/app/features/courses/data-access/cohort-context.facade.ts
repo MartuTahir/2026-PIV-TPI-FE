@@ -3,7 +3,7 @@ import { Subscription, catchError, finalize, of, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { I18nPort } from '../../../core/i18n';
-import { PermissionsService } from '../../../core/services/permissions.service';
+import { Capability, PermissionsService } from '../../../core/services/permissions.service';
 
 import { canViewCohortDashboard } from './cohort-dashboard-access';
 import { CohortMembershipResponse, CourseCohortDetail } from './cohort-detail.models';
@@ -138,6 +138,21 @@ export class CohortContextFacade {
   /** Whether this person has the separate global roster and group management scope. */
   readonly canManageAnyCohort = computed<boolean>(() => this.permissions.can('manageAnyCohort'));
 
+  /**
+   * An operation code only opens an unassigned cohort to an ADMIN, whose capability also demands
+   * the cohort scope. PROFESSOR and STUDENT packs carry these codes too, so for them the cohort
+   * assignment decides: Courses rejects a read-only professor or a student with a 403.
+   *
+   * @param capability the operation capability the ADMIN must hold
+   * @returns whether the signed-in ADMIN holds the capability
+   */
+  private canAsAdmin(capability: Capability): boolean {
+    return (
+      this.authService.currentUser()?.role?.toUpperCase() === 'ADMIN' &&
+      this.permissions.can(capability)
+    );
+  }
+
   /** Whether the current course can be edited using its content-specific scope. */
   readonly canWriteCourseContent = computed<boolean>(
     () =>
@@ -157,7 +172,7 @@ export class CohortContextFacade {
       !this.error() &&
       !this.isArchived() &&
       (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
-        this.permissions.can('configureCohortParameters')),
+        this.canAsAdmin('configureCohortParameters')),
   );
 
   /** Whether the current course can be managed in attendance using its own operation permission. */
@@ -168,7 +183,7 @@ export class CohortContextFacade {
       !this.error() &&
       !this.isArchived() &&
       (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
-        this.permissions.can('writeCourseAttendance')),
+        this.canAsAdmin('writeCourseAttendance')),
   );
 
   /** Whether section settings can be changed by assignment or the operation-specific grant. */
@@ -179,7 +194,7 @@ export class CohortContextFacade {
       !this.error() &&
       !this.isArchived() &&
       (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
-        this.permissions.can('writeSectionSettings')),
+        this.canAsAdmin('writeSectionSettings')),
   );
 
   /** Whether repository selection and refresh are allowed by assignment or their grant. */
@@ -190,7 +205,7 @@ export class CohortContextFacade {
       !this.error() &&
       !this.isArchived() &&
       (hasCohortWriteRole(this.membership(), this.cohort(), this.authService.currentUser()?.role) ||
-        this.permissions.can('writeContentRepository')),
+        this.canAsAdmin('writeContentRepository')),
   );
 
   /** Whether the current course can be activated or deactivated. */

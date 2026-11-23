@@ -122,7 +122,7 @@ describe('RepositoryViewerPageComponent', () => {
         { provide: CourseContentService, useValue: service },
         {
           provide: CohortContextFacade,
-          useValue: { cohort: signal({ id: 'cohort-1' }), canWrite },
+          useValue: { cohort: signal({ id: 'cohort-1' }), canWriteContentRepository: canWrite },
         },
       ],
     }).compileComponents();
