@@ -44,6 +44,7 @@ const PHASES: Readonly<Record<string, TransactionPhase>> = {
   ACQUIRED: 'order',
   // The closure of a Motor attempt: coins, the life lost or won back, the charges spent.
   CHALLENGE_CREDIT: 'attempt',
+  CHALLENGE_BONUS_CREDIT: 'attempt',
   CHALLENGE_DEDUCT: 'attempt',
   CHALLENGE_RECOVERY_CREDIT: 'attempt',
   RESOLVED: 'attempt',

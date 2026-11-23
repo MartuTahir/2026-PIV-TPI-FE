@@ -21680,6 +21680,7 @@
       "withChallenge": {
         "gradeCorrection": "Grade correction - {{ challenge }}",
         "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
+        "CHALLENGE_BONUS_CREDIT": "Challenge bonus - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}",
         "xp": {
@@ -21696,6 +21697,7 @@
         "otherLives": "Other lives movement",
         "coins": {
           "CHALLENGE_CREDIT": "Challenge completed",
+          "CHALLENGE_BONUS_CREDIT": "Challenge bonus",
           "DIRECT_PURCHASE_DEBIT": "Purchase in the shop",
           "AUCTION_WIN_DEBIT": "Auction won in the shop",
           "AUCTION_LOSING_BID_DEBIT": "Losing bid charged in an auction",
