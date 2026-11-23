@@ -1879,6 +1879,33 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       return row;
     }
 
+    it('keeps one node per link when two links share the same address', () => {
+      const first: SectionResource = { ...LINK, id: 'link-a', title: 'yt1' };
+      const second: SectionResource = { ...LINK, id: 'link-b', title: 'yt2' };
+      const section = store().sections()[0];
+      for (const resource of [first, second]) {
+        store().addActivityAfterPrevious(section.id, {
+          name: resource.title,
+          type: 'theory',
+          isMandatory: true,
+          resourceUrl: resource.url ?? undefined,
+          contentId: resource.id,
+        });
+      }
+      const { fixture } = mountWith([first, second]);
+
+      const rows = fixture.componentInstance.rows();
+
+      expect(rows.filter(row => row.kind === 'resource')).toEqual([]);
+      const linked = rows.flatMap(row =>
+        row.kind === 'node' && row.resource ? [[row.node.contentId, row.resource.id]] : [],
+      );
+      expect(linked).toEqual([
+        ['link-a', 'link-a'],
+        ['link-b', 'link-b'],
+      ]);
+    });
+
     it('opens the wizard of a file in edit mode, with the resource and no node yet', () => {
       const { fixture } = mountWith([FILE]);
       const component = fixture.componentInstance;

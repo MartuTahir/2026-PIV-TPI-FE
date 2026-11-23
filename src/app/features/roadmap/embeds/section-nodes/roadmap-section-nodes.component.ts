@@ -542,8 +542,19 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     const nodes = (unit?.activities ?? []).filter(isEditableActivity);
     const used = new Set<string>();
+    // By content id first, for every node: two links to the same address are two resources, and a
+    // node must keep its own. Only a node with no content id falls back to the address, and only
+    // onto a resource that no other node already reads.
+    const byId = new Map(
+      nodes.map(node => [node.id, resources.find(r => node.contentId === r.id)] as const),
+    );
+    byId.forEach(resource => resource && used.add(resource.id));
     const rows: NodeRow[] = nodes.map(node => {
-      const resource = resources.find(r => readsResource(node, r));
+      const resource =
+        byId.get(node.id) ??
+        (node.contentId
+          ? undefined
+          : resources.find(r => !used.has(r.id) && readsResource(node, r)));
       if (resource) used.add(resource.id);
       return resource ? { kind: 'node', node, resource } : { kind: 'node', node };
     });
@@ -1756,7 +1767,7 @@ export class RoadmapSectionNodesComponent {
     this.store.addActivityAfterPrevious(unit.id, readingNodeOf(resource), () => {
       const created = this.store
         .sectionById(unit.id)
-        ?.activities.find(node => readsResource(node, resource));
+        ?.activities.find(node => node.contentId === resource.id);
       if (created) this.openRules(created.id);
     });
   }
