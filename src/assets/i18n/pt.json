@@ -18576,7 +18576,11 @@
           "cancelConfirmTitle": "Cancelar a mudança programada?",
           "cancelConfirmBody": "A função continua como está. A mudança fica no histórico como cancelada.",
           "cancelled": "A mudança programada foi cancelada",
-          "none": "Não há mudança programada para cancelar."
+          "none": "Não há mudança programada para cancelar.",
+          "fallbackOn": "Com a reserva da organização, sem limite.",
+          "fallbackCapped": "Com a reserva da organização, até {{ amount }} USD {{ period }}.",
+          "fallbackOff": "Sem a reserva da organização.",
+          "replacedOnSave": "Se você salvar outra alteração, ela substitui esta."
         },
         "fallback": {
           "title": "Reserva com a API key da organização",
@@ -18757,7 +18761,7 @@
         "fallbackDialog": {
           "title": "Reserva da organização",
           "hint": "Se a key do docente estiver ausente, falhar ou ficar sem saldo, usa-se a da organização, que paga esse uso.",
-          "hintReadOnly": "Para alterar a reserva, aplique a alteração «Agora».",
+          "hintScheduled": "Com uma data, a reserva e o seu limite mudam junto com a credencial, nessa data.",
           "switch": "Usar a key da organização como reserva",
           "capLabel": "Limite por curso",
           "capPlaceholder": "Sem limite",
