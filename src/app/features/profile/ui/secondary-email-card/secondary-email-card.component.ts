@@ -1,7 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   effect,
+  ElementRef,
+  inject,
+  Injector,
   input,
   output,
   signal,
@@ -68,6 +72,12 @@ export class SecondaryEmailCardComponent {
    * toast would sit under the open drawer, where nobody sees it.
    */
   readonly error = input<string | null>(null);
+  /**
+   * The code step failed because of the address itself (for example, it was taken meanwhile): the
+   * drawer opens again with that address, so the person can fix it. A new object each time, so the
+   * same address can be sent back twice.
+   */
+  readonly retryEmail = input<{ email: string } | null>(null);
   readonly emailSubmit = output<string>();
   /** The address, once the person accepted that saving it unlinks Google. */
   readonly unlinkAccepted = output<string>();
@@ -90,6 +100,8 @@ export class SecondaryEmailCardComponent {
   /** "Confirm" was pressed with a code that is not 6 characters long. */
   protected readonly codeInvalid = signal(false);
   private pendingEmail = '';
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   constructor() {
     effect(() => {
@@ -106,7 +118,21 @@ export class SecondaryEmailCardComponent {
           this.code.set('');
           this.codeInvalid.set(false);
         });
+        // The drawer's opener is gone once the row swaps to the code step: focus the code field.
+        afterNextRender(
+          () => this.host.nativeElement.querySelector<HTMLInputElement>('.srow input')?.focus(),
+          { injector: this.injector },
+        );
       }
+    });
+    effect(() => {
+      const retry = this.retryEmail();
+      if (!retry) return;
+      untracked(() => {
+        this.draft.set(retry.email);
+        this.emailMissing.set(false);
+        this.formOpen.set(true);
+      });
     });
     effect(() => {
       if (this.unlinkRequired()) this.openUnlinkNotice(untracked(() => this.draft().trim()));

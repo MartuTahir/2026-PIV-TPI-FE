@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -182,7 +182,7 @@ describe('SecondaryEmailPanelComponent', () => {
     expect(text()).not.toContain('Ese correo ya está usado');
   });
 
-  it('asks for the code in the row and says it went to the institutional mailbox', () => {
+  it('asks for the code in the row and says it went to the main mailbox', () => {
     clickLabel('Agregar correo');
     fixture.componentInstance.request('ada@gmail.com');
     fixture.detectChanges();
@@ -191,7 +191,7 @@ describe('SecondaryEmailPanelComponent', () => {
     expect(host.querySelector('generic-drawer [role="dialog"]')).toBeNull();
     expect(host.querySelector('.srow generic-input')).not.toBeNull();
     expect(text()).toContain('Código');
-    expect(text()).toContain('correo institucional');
+    expect(text()).toContain('correo principal de tu cuenta');
   });
 
   it('shows a wrong code on the code field in the row, not in a toast', () => {
@@ -206,6 +206,37 @@ describe('SecondaryEmailPanelComponent', () => {
     expect(toast.error).not.toHaveBeenCalled();
     expect(text()).toContain('El código no es válido');
     expect(text()).toContain('Código');
+  });
+
+  it('goes back to the address, filled in, when confirm fails because of the address', () => {
+    api.confirm.mockReturnValue(throwError(() => problem('secondary-email-taken')));
+    clickLabel('Agregar correo');
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.detectChanges();
+
+    fixture.componentInstance.confirm('123456');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(host.querySelector('generic-drawer [role="dialog"]')).not.toBeNull();
+    expect(text()).toContain('Correo de respaldo');
+    expect(text()).toContain('Ese correo ya está usado');
+    expect(host.querySelector<HTMLInputElement>('generic-drawer input')?.value).toBe(
+      'ada@gmail.com',
+    );
+  });
+
+  it('keeps the confirmed address in the row while the profile reloads', () => {
+    profile.me.mockReturnValue(NEVER);
+    clickLabel('Agregar correo');
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.componentInstance.confirm('123456');
+    fixture.detectChanges();
+
+    expect(text()).toContain('ada@gmail.com');
+    expect(text()).toContain('Pendiente');
+    expect(text()).not.toContain('Agregar correo');
   });
 
   it('cancelling the code step goes back to the card without calling the backend', () => {

@@ -6712,7 +6712,7 @@
       "modalTitle": "Backup email",
       "emailLabel": "Backup email",
       "codeLabel": "Code",
-      "codeSentHint": "We sent a 6-digit code to your institutional email to confirm it is you.",
+      "codeSentHint": "We sent a 6-digit code to your account's main email to confirm it is you.",
       "confirm": "Confirm",
       "cancel": "Cancel",
       "unchanged": "That email is already verified and nothing was sent.",

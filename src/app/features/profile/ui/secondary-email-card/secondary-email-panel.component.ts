@@ -22,6 +22,14 @@ const ERROR_KEYS: Record<string, string> = {
   'too-many-attempts': 'profile.secondaryEmail.errors.tooManyAttempts',
 };
 
+/** Failures at confirm that are about the address, not the code: the address has to change. */
+const ADDRESS_ERROR_SLUGS = new Set([
+  'secondary-email-taken',
+  'institutional-email',
+  'same-as-main-email',
+  'pending-mismatch',
+]);
+
 /**
  * Owns the backup-email requests. The profile page is not assembled here;
  * this panel is what gets mounted later, and it keeps the card free of HTTP.
@@ -44,6 +52,7 @@ const ERROR_KEYS: Record<string, string> = {
       [googleEmail]="state.googleEmail()"
       [unlinkRequired]="unlinkRequired()"
       [error]="errorKey()"
+      [retryEmail]="retryEmail()"
       (opened)="outcome.set(null); errorKey.set(null)"
       (edited)="errorKey.set(null)"
       (emailSubmit)="request($event)"
@@ -70,12 +79,15 @@ export class SecondaryEmailPanelComponent {
   protected readonly outcome = signal<SecondaryEmailOutcome | null>(null);
   /** A failure of the address or the code, shown on its field instead of in a toast. */
   protected readonly errorKey = signal<string | null>(null);
+  /** The code was refused because of the address: the card reopens the drawer with it. */
+  protected readonly retryEmail = signal<{ email: string } | null>(null);
   private pendingEmail = '';
 
   request(email: string, acceptGoogleUnlink = false): void {
     this.pendingEmail = email;
     this.unlinkRequired.set(false);
     this.errorKey.set(null);
+    this.retryEmail.set(null);
     this.busy.set(true);
     this.api.request(email, acceptGoogleUnlink).subscribe({
       next: response => {
@@ -121,15 +133,30 @@ export class SecondaryEmailPanelComponent {
     this.api.confirm(email, code).subscribe({
       next: () => {
         this.busy.set(false);
+        const proved = this.provedByGoogle(email);
+        // Show the saved address right away, so the row does not flash the empty state until the
+        // reload ends. The reload then brings the server's state.
+        this.state.secondaryEmail.set(email);
+        this.state.secondaryVerified.set(proved);
         this.outcome.set('confirmed');
-        if (this.provedByGoogle(email)) {
+        if (proved) {
           this.toast.success(this.i18n.t('profile.secondaryEmail.savedFromGoogle'));
         } else {
           this.showSentNotice(email);
         }
         this.reload();
       },
-      error: (error: unknown) => this.failOnField(error),
+      error: (error: unknown) => {
+        if (error instanceof ApiError && error.slug && ADDRESS_ERROR_SLUGS.has(error.slug)) {
+          // The address is what failed, not the code: go back to it, with the reason on its field.
+          this.busy.set(false);
+          this.outcome.set(null);
+          this.errorKey.set(this.errorKeyOf(error));
+          this.retryEmail.set({ email });
+          return;
+        }
+        this.failOnField(error);
+      },
     });
   }
 
