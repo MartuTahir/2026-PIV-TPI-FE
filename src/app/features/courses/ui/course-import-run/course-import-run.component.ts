@@ -606,6 +606,33 @@ export class CourseImportRunComponent implements OnInit {
     });
   });
 
+  /**
+   * What the recovery reconcile left: the sections that got a recovery node or job, and the ones
+   * still without it grouped by the reason, each with what the teacher can do. Null when it did
+   * not run; `warning` when it could not be done.
+   */
+  readonly recoveryReport = computed(() => {
+    this.i18n.lang();
+    const outcome = this.state().recovery;
+    if (!outcome) return null;
+    if (!outcome.ok)
+      return { warning: this.i18n.t(`${RUN_KEYS}.recovery.failed`), summary: '', missing: [] };
+    const reasons = new Map<string, number>();
+    for (const item of outcome.skipped) {
+      if (item.reason !== 'has-recovery')
+        reasons.set(item.reason, (reasons.get(item.reason) ?? 0) + 1);
+    }
+    const count = outcome.created + outcome.jobs;
+    return {
+      warning: '',
+      summary: this.i18n.t(`${RUN_KEYS}.recovery.summary`, { count }),
+      missing: [...reasons].map(([reason, total]) => ({
+        reason,
+        text: this.i18n.t(`${RUN_KEYS}.recovery.reasons.${reason}`, { count: total }),
+      })),
+    };
+  });
+
   readonly fatalMessage = computed(() => {
     this.i18n.lang();
     const code = this.state().fatalError?.code ?? '';

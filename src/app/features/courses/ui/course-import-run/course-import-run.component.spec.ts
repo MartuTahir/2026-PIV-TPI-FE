@@ -313,6 +313,45 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).not.toContain('courses.import.run.pendingTitle');
   });
 
+  it('reports the recovery the reconcile left and what each section still misses', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next({
+      ...stateOf('completed', ALL_DONE),
+      recovery: {
+        ok: true,
+        created: 2,
+        jobs: 1,
+        skipped: [
+          { sectionId: 'a', reason: 'has-recovery' },
+          { sectionId: 'b', reason: 'no-published-challenge' },
+          { sectionId: 'c', reason: 'courses-unavailable' },
+        ],
+      },
+    });
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    const text = textOf();
+    expect(text).toContain('courses.import.run.recovery.summary');
+    expect(text).toContain('courses.import.run.recovery.reasons.no-published-challenge');
+    expect(text).toContain('courses.import.run.recovery.reasons.courses-unavailable');
+    expect(text).not.toContain('reasons.has-recovery');
+  });
+
+  it('warns, without failing, when the recovery reconcile could not be done', () => {
+    render({ submission: SUBMISSION });
+
+    orchestrator.current.next({
+      ...stateOf('completed', ALL_DONE),
+      recovery: { ok: false, warningCode: 'COURSE_IMPORT_RECOVERY_RECONCILE_FAILED' },
+    });
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).toContain('courses.import.run.recovery.failed');
+  });
+
   it('shows the fatal error with Reintentar, and Reintentar resumes the same import when the answer was lost', () => {
     render({ submission: SUBMISSION });
     const importId = (orchestrator.start.mock.calls[0]?.[0] as { importId: string }).importId;

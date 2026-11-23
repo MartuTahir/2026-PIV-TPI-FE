@@ -80,6 +80,23 @@
           }
         </ul>
       </section>
+      @if (recoveryReport(); as recovery) {
+        <section class="summary" [attr.aria-label]="'courses.import.run.recovery.title' | t">
+          <generic-title [level]="3">{{ 'courses.import.run.recovery.title' | t }}</generic-title>
+          @if (recovery.warning; as warning) {
+            <generic-callout tone="warning">{{ warning }}</generic-callout>
+          } @else {
+            <p>{{ recovery.summary }}</p>
+            @if (recovery.missing.length > 0) {
+              <ul class="summary-list">
+                @for (item of recovery.missing; track item.reason) {
+                  <li>{{ item.text }}</li>
+                }
+              </ul>
+            }
+          }
+        </section>
+      }
     }
 
     @if (fileUpload(); as upload) {

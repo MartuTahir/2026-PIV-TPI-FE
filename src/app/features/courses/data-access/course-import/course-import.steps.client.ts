@@ -106,6 +106,23 @@ export interface CourseImportRoadmapEnvelope {
   readonly data: BackendRoadmapResponse;
 }
 
+/** Why a section was left without a recovery node by the reconcile (roadmap contract). */
+export type CourseImportRecoverySkipReason =
+  'has-recovery' | 'no-published-challenge' | 'section-hidden' | 'courses-unavailable';
+
+/** Answer of the recovery reconcile, after the case converter (sections keep their roadmap ids). */
+export interface CourseImportRecoveryReconcileResponse {
+  readonly created: number;
+  readonly jobs: number;
+  readonly skipped: readonly {
+    readonly sectionId: string;
+    readonly reason: CourseImportRecoverySkipReason;
+  }[];
+}
+
+/** Longest the best-effort reconcile is waited for. */
+const RECONCILE_TIMEOUT_MS = 60_000;
+
 /** Envelope of the asynchronous sync job. */
 export interface CourseImportSyncJobEnvelope {
   readonly data: BackendSyncJobResponse;
@@ -274,6 +291,21 @@ export class CourseImportStepsClient {
           ),
         ),
       );
+  }
+
+  /**
+   * Asks the roadmap to create the recovery nodes the asynchronous provisioning missed. Best effort:
+   * the caller treats any failure as a warning. No body, and re-running it is harmless.
+   * @param cohortId the course cohort
+   */
+  reconcileRecovery(cohortId: string): Observable<CourseImportRecoveryReconcileResponse> {
+    return this.httpService
+      .post<CourseImportRecoveryReconcileResponse, Record<string, never>>(
+        `${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}/recovery/reconcile`,
+        {},
+        { context: skipErrorToast() },
+      )
+      .pipe(timeout(RECONCILE_TIMEOUT_MS));
   }
 
   /** Waits for the sync job; a failed job becomes an error with its status and code. */
