@@ -7506,8 +7506,9 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.publishVisible.set(false);
   });
 
-  const examSwitch = (host: HTMLElement): (HTMLElement & { label?: string }) | undefined =>
-    Array.from(host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch')).find(
+  type SwitchElement = HTMLElement & { label?: string; hint?: string };
+  const examSwitch = (host: HTMLElement): SwitchElement | undefined =>
+    Array.from(host.querySelectorAll<SwitchElement>('generic-switch')).find(
       element => element.label === 'Modo examen',
     );
 
@@ -7546,6 +7547,20 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(page.livesShown()).toBe('NONE');
     expect(page.form.settings().itemsAllowed).toBe(false);
     expect(page.form.retries()).toBe('0');
+  });
+
+  it('says under the exam switch which settings the exam mode sets', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const hint = examSwitch(host)?.hint;
+    // No promise to restore the earlier values: a restored draft already holds the exam's ones.
+    expect(hint).toBe(
+      'Lo vuelve obligatorio y se rinde sin vidas, sin ítems y sin intentos de práctica. ' +
+        'Necesita un tiempo por intento.',
+    );
   });
 
   it('keeps an exam mandatory and its items off, whatever was chosen before', () => {

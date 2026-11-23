@@ -19,7 +19,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
   template: `
     <generic-content-card
       [headingLevel]="3"
-      [title]="course().subject"
+      [title]="course().name"
       [subtitle]="period()"
       [color]="(course().color | visionColor) ?? 'var(--tpi-primary)'"
       cover

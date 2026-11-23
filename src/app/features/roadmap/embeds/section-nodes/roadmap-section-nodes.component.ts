@@ -1,4 +1,4 @@
-import { DOCUMENT, formatDate, Location, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ApplicationRef,
@@ -123,7 +123,7 @@ import {
   type PendingLink,
 } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { PrerequisiteJumpService } from '../../ui/prerequisite-chips/prerequisite-jump.service';
-import { NODE_TYPE_LIST_ICON, NODE_TYPE_LABEL } from '../../ui/labels';
+import { NODE_TYPE_LABEL } from '../../ui/labels';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -134,16 +134,15 @@ import {
   RulesWizardComponent,
 } from '../../ui/rules-wizard/rules-wizard.component';
 import {
-  emptyAvailability,
-  emptyRequirement,
   resourceRowKey,
-  type ResourceKind,
   type WizardPanelRow,
 } from '../../ui/resource-wizard/resource-wizard.state';
 import {
-  availabilityOfWindow,
-  previousNodeIn,
-  requirementOfIds,
+  buildResourceEditTarget,
+  wizardAvailabilityText,
+  wizardNodeIconOf,
+  wizardPanelRowOf,
+  wizardRequirementText,
   type ResourceEditTarget,
 } from '../../ui/resource-wizard/resource-wizard.edit';
 import type { SectionResource } from './section-resource';
@@ -630,13 +629,22 @@ export class RoadmapSectionNodesComponent {
 
   /** The rows of the unit as the wizard's panel «Así queda» shows them. */
   readonly wizardPanelRows = computed<WizardPanelRow[]>(() =>
-    this.rows().map(row => ({
-      id: this.rowKey(row),
-      title: this.titleOf(row),
-      icon: this.iconOf(row),
-      availability: this.availabilityText(row),
-      requirement: this.requirementText(row),
-    })),
+    this.rows().map(row =>
+      wizardPanelRowOf({
+        id: this.rowKey(row),
+        title: this.titleOf(row),
+        icon: this.iconOf(row),
+        availableFrom: row.kind === 'node' ? row.node.availableFrom : undefined,
+        availableUntil: row.kind === 'node' ? row.node.availableUntil : undefined,
+        prerequisiteNames:
+          row.kind !== 'node'
+            ? []
+            : row.node.rule
+              ? null
+              : (this.prerequisiteChips().get(row.node.id)?.chips ?? []).map(chip => chip.name),
+        i18n: this.i18n,
+      }),
+    ),
   );
 
   /** Whether the node dialog, the assistant, the rules or a removal confirmation are open. */
@@ -804,10 +812,8 @@ export class RoadmapSectionNodesComponent {
   }
 
   iconOf(row: NodeRow): GenericIconName {
-    if (row.resource) return row.resource.icon;
-    if (row.kind !== 'node') return 'book';
-    // The recovery node gives lives back: the heart is the cue the student's map list uses.
-    return row.node.livesPolicy === 'RECOVERY' ? 'heart' : NODE_TYPE_LIST_ICON[row.node.type];
+    if (row.kind === 'node') return wizardNodeIconOf(row.node, row.resource?.icon);
+    return row.resource.icon;
   }
 
   /** Whether the row opens only in a window of dates; a row without node is always open. */
@@ -820,16 +826,7 @@ export class RoadmapSectionNodesComponent {
   availabilityText(row: NodeRow): string {
     const from = row.kind === 'node' ? row.node.availableFrom : undefined;
     const until = row.kind === 'node' ? row.node.availableUntil : undefined;
-    if (from && until) {
-      return this.i18n.t('roadmapNodes.availability.range', {
-        from: this.dateText(from),
-        to: this.dateText(until),
-      });
-    }
-    if (from) return this.i18n.t('roadmapNodes.availability.from', { date: this.dateText(from) });
-    if (until)
-      return this.i18n.t('roadmapNodes.availability.until', { date: this.dateText(until) });
-    return this.i18n.t('roadmapNodes.availability.always');
+    return wizardAvailabilityText(this.i18n, from, until);
   }
 
   /**
@@ -837,23 +834,18 @@ export class RoadmapSectionNodesComponent {
    * «Después de N recursos». Null when the requirement is a rule: the badges below tell those.
    */
   requirementText(row: NodeRow): string | null {
-    if (row.kind !== 'node') return this.i18n.t('roadmapNodes.requirement.none');
+    if (row.kind !== 'node') return wizardRequirementText(this.i18n, []);
     if (row.node.rule) return null;
     const chips = this.prerequisiteChips().get(row.node.id)?.chips ?? [];
-    if (chips.length === 0) return this.i18n.t('roadmapNodes.requirement.none');
-    return this.requirementWords(chips.map(chip => chip.name));
+    return wizardRequirementText(
+      this.i18n,
+      chips.map(chip => chip.name),
+    );
   }
 
   /** «Después de «X»» for one resource, «Después de N recursos» for several, as in the boceto. */
   requirementWords(names: readonly string[]): string {
-    if (names.length === 1) {
-      return this.i18n.t('roadmapNodes.requirement.after', { name: names[0] });
-    }
-    return this.i18n.t('roadmapNodes.requirement.afterMany', { count: names.length });
-  }
-
-  private dateText(value: string): string {
-    return formatDate(value, 'dd/MM/yyyy', this.i18n.locale());
+    return wizardRequirementText(this.i18n, names) ?? '';
   }
 
   /** Rows that are nodes, in order: the keyboard moves a node only among these. */
@@ -1695,25 +1687,22 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!resource || !unit) return;
     const node = row.kind === 'node' ? row.node : null;
-    const previous = node ? previousNodeIn(unit.activities, node.id, canBePrerequisite) : undefined;
-    this.goToResourceWizard(unit, {
-      rowKey: this.rowKey(row),
-      contentId: resource.id,
-      kind: wizardKindOf(resource),
-      title: resource.title,
-      // The description and the text are read from Courses when the wizard opens.
-      description: '',
-      url: resource.url ?? '',
-      textFormat: resource.richContentFormat ?? 'markdown',
-      node,
-      availability: node
-        ? availabilityOfWindow(node.availableFrom, node.availableUntil)
-        : emptyAvailability(),
-      requirement: node
-        ? requirementOfIds(this.savedPrerequisitesOf(node.id), previous?.id)
-        : emptyRequirement(),
-      indexingNotice: teacherNoticeOf(resource.indexing, resource),
-    });
+    this.goToResourceWizard(
+      unit,
+      buildResourceEditTarget({
+        rowKey: this.rowKey(row),
+        contentId: resource.id,
+        title: resource.title,
+        kind: resource.kind,
+        url: resource.url,
+        richContentFormat: resource.richContentFormat,
+        indexing: resource.indexing,
+        node,
+        unitActivities: unit.activities,
+        prerequisiteIds: node ? this.savedPrerequisitesOf(node.id) : [],
+        canPrecede: canBePrerequisite,
+      }),
+    );
   }
 
   /**
@@ -2364,13 +2353,6 @@ export class RoadmapSectionNodesComponent {
 }
 
 /** Whether a node is the reading node of a resource: by its content id, or a link by its URL. */
-/** The kind the resource wizard edits a resource of the list as: a text, a link, a video or a file. */
-function wizardKindOf(resource: SectionResource): ResourceKind {
-  if (resource.richContentFormat) return 'text';
-  if (resource.kind === 'LINK') return 'link';
-  return resource.kind === 'VIDEO' ? 'video' : 'file';
-}
-
 export function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
   // A node linked to a Courses content reads that one and no other, whatever the kind of resource
