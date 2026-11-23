@@ -53,7 +53,6 @@ import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-sho
 import { insignia3dImageOf } from '../../../roadmap/ui/badge-icons/insignia-3d';
 import { injectInsigniaThemeKey } from '../../../roadmap/ui/badge-icons/insignia-theme-key';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
-import { xpLevelPct } from './xp-bar';
 
 type DetailRow = RankingRow | RankingAnonRow;
 
@@ -315,7 +314,9 @@ export class RankingDetailComponent {
   });
 
   /** Share of the current level already earned (0..100), for the XP stat bar. */
-  protected readonly xpPct = computed(() => xpLevelPct(this.row().xpTotal));
+  protected readonly xpPct = computed(() =>
+    this.hidden('LEVEL') ? null : this.row().levelProgressPct,
+  );
 
   protected readonly resourceItems = computed<GenericDataItem[]>(() => {
     this.i18n.lang();

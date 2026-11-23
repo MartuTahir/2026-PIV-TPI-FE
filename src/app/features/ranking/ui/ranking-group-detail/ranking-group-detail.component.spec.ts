@@ -15,6 +15,7 @@ function member(position: number, over: Partial<RankingRow> = {}): RankingRow {
     fileNumber: '',
     avatar: {} as RankingRow['avatar'],
     xpTotal: 500 - position,
+    levelProgressPct: null,
     nodeLevel: 1,
     percentile: 0,
     zone: 'none',

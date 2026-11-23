@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 
 import { BehaviorSubject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -56,6 +56,7 @@ describe('RankingDetailComponent', () => {
     completedExercises: 10,
     lostLives: 0,
     percentile: 95,
+    levelProgressPct: null,
     nodeLevel: 10,
     zone: 'none',
     mandatoryPassedPct: 100,
@@ -125,6 +126,21 @@ describe('RankingDetailComponent', () => {
     fixture.detectChanges();
   });
 
+  it('uses the course level progress and omits the bar when unavailable', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    for (const pct of [20, 0, null]) {
+      fixture.componentRef.setInput('row', { ...MOCK_ROW, levelProgressPct: pct });
+      fixture.detectChanges();
+      const progress = el.querySelector('.rk-detail-xp generic-progress');
+      if (pct === null) {
+        expect(progress).toBeNull();
+      } else {
+        expect(progress).not.toBeNull();
+        expect(el.textContent).toContain(pct + '%');
+      }
+    }
+  });
+
   it('shows a cinematic character sheet without initials or unknown resource boxes', () => {
     fixture.componentRef.setInput('cinematic', true);
     fixture.componentRef.setInput('row', { ...MOCK_ROW, lives: null });
@@ -136,6 +152,26 @@ describe('RankingDetailComponent', () => {
     expect(el.querySelector('.champion-resources')).toBeNull();
     expect(el.textContent).toContain('Ana García');
     expect(el.querySelector('generic-badge-showcase')).not.toBeNull();
+  });
+
+  it.each([16, 21])('shows the official tie for staff at table position %i', displayPosition => {
+    currentUserSignal.set({ ...currentUserSignal()!, role: 'teacher' });
+    fixture.componentRef.setInput('row', {
+      ...MOCK_ROW,
+      position: 16,
+      displayPosition,
+      tiebreak: 'shared',
+    });
+    fixture.componentRef.setInput('total', 23);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const labels = Array.from(el.querySelectorAll('.rk-detail-position'), p =>
+      p.textContent.trim(),
+    );
+    expect(labels[0].replace(/\s+/g, ' ')).toContain(
+      'Posición en la tabla ' + displayPosition + ' / 23',
+    );
+    expect(labels[1]).toMatch(/Puesto oficial compartido\s+16/);
   });
 
   it('never fetches another student badge collection in the cinematic sheet', () => {
