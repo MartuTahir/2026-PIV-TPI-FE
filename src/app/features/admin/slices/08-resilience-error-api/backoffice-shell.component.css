@@ -43,5 +43,5 @@ generic-nav-tabs {
    the primary blue active indicator or the top section-header navigation bar. */
 :host ::ng-deep router-outlet ~ * generic-tabs,
 :host ::ng-deep router-outlet ~ * generic-nav-tabs {
-  --border-subtle: color-mix(in srgb, var(--text-muted) 18%, transparent);
+  --border-subtle: color-mix(in srgb, var(--text-secondary) 16%, transparent);
 }
