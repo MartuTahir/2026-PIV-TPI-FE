@@ -222,14 +222,22 @@ export class PersonalKeyUseComponent {
     () => this.capApplies() && this.hasKeys() && (this.showApply() || this.ownsActivation()),
   );
   /** The cap of the activation as the owner sees it today. */
-  readonly savedCap = computed<PersonalKeyStudentCap>(() => {
-    const activation = this.ownsActivation() ? this.row().activation : null;
-    const usd = activation?.studentCapUsd ?? null;
-    return {
-      studentCapUsd: usd,
-      studentCapPeriod: usd === null ? null : (activation?.studentCapPeriod ?? 'MONTH'),
-    };
-  });
+  readonly savedCap = computed<PersonalKeyStudentCap>(
+    () => {
+      const activation = this.ownsActivation() ? this.row().activation : null;
+      const usd = activation?.studentCapUsd ?? null;
+      return {
+        studentCapUsd: usd,
+        studentCapPeriod: usd === null ? null : (activation?.studentCapPeriod ?? 'MONTH'),
+      };
+    },
+    // Every reload of the activations builds the rows again: only a cap that really changed
+    // resets the amount and the period the teacher is typing.
+    {
+      equal: (a, b) =>
+        a.studentCapUsd === b.studentCapUsd && a.studentCapPeriod === b.studentCapPeriod,
+    },
+  );
   /** "Tope actual: USD 5 por mes", or "Sin tope propio". */
   readonly savedCapText = computed(() => {
     const { studentCapUsd, studentCapPeriod } = this.savedCap();

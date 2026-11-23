@@ -1,12 +1,15 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
+import { Observable, of, throwError } from 'rxjs';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AiEvaluationSummary } from '../../data-access/ai-grade-review.models';
+import { AiGradeReviewService } from '../../data-access/ai-grade-review.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CohortReviewQueuePageComponent } from './cohort-review-queue-page.component';
@@ -46,6 +49,7 @@ const board = (
 describe('CohortReviewQueuePageComponent', () => {
   let fixture: ComponentFixture<CohortReviewQueuePageComponent>;
   let http: HttpTestingController;
+  let held: () => Observable<AiEvaluationSummary[]>;
   const columns = signal<{ challengeId: string; title: string; contentType: string | null }[]>([]);
   const students = [
     { userId: 'ana', fullName: 'Ana Pérez' },
@@ -70,6 +74,7 @@ describe('CohortReviewQueuePageComponent', () => {
   };
 
   beforeEach(async () => {
+    held = () => of([]);
     columns.set([
       { challengeId: 'ch-1', title: 'Sums', contentType: 'PRACTICAL' },
       { challengeId: 'ch-2', title: 'Quiz', contentType: 'THEORETICAL' },
@@ -83,6 +88,7 @@ describe('CohortReviewQueuePageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'course-1' }) } },
+        { provide: AiGradeReviewService, useValue: { doubts: () => held() } },
         {
           provide: CohortGradesService,
           useValue: {
@@ -181,13 +187,14 @@ describe('CohortReviewQueuePageComponent', () => {
 
     expect(page.levelOptions().map(option => option.value)).toEqual([
       'review',
+      'doubt',
       'critical',
       'grave',
       'normal',
       'all',
     ]);
     // Each filter says how many attempts it holds.
-    expect(page.levelOptions().map(option => option.count)).toEqual([2, 1, 1, 1, 3]);
+    expect(page.levelOptions().map(option => option.count)).toEqual([2, 0, 1, 1, 1, 3]);
     expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-3', 'a-2']);
     page.setLevelFilter('critical');
     expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-3']);
@@ -378,5 +385,84 @@ describe('CohortReviewQueuePageComponent', () => {
     const page = fixture.componentInstance;
     expect(page.rows().map(item => item.attemptId)).toEqual(['a-2', 'a-1']);
     expect(page.tableRows().map(item => item['challenge'])).toEqual(['Lists', 'Sums']);
+  });
+  const heldGrade = (attemptId: string): AiEvaluationSummary => ({
+    attempt_id: attemptId,
+    learner_id: 'l',
+    state: 'PUBLISHED',
+    ai_doubt: {
+      state: 'UNDER_REVIEW',
+      repetitions: [],
+      disagreeing_dimensions: ['clarity'],
+      review_due_at: '2026-11-19T12:00:00Z',
+    },
+  });
+
+  it('marks the attempts whose AI grade is held, raises them to grave and counts them', async () => {
+    held = (): Observable<AiEvaluationSummary[]> =>
+      of([heldGrade('a-1'), { ...heldGrade('a-9'), ai_doubt: undefined }]);
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'zoe', 0, null), row('a-2', 'ana', 0, null)]));
+    await settle();
+
+    const page = fixture.componentInstance;
+    expect([...page.aiDoubts().keys()]).toEqual(['a-1']);
+    const counts = page.counts();
+    expect([counts.aiDoubt, counts.grave, counts.normal, counts.critical]).toEqual([1, 1, 1, 0]);
+    expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-1']);
+    expect(page.tableRows()[0]['aiDoubt']).toBe(true);
+    expect(page.levelOf(page.tableRows()[0]['level'])).toBe('grave');
+    expect(text()).toContain('La IA dudó con esta nota');
+  });
+
+  it('marks the grades given without a course calibration with a readable badge', async () => {
+    held = (): Observable<AiEvaluationSummary[]> =>
+      of([{ ...heldGrade('a-1'), uncalibrated: true }, heldGrade('a-2')]);
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'zoe', 0, null), row('a-2', 'ana', 0, null)]));
+    await settle();
+
+    const page = fixture.componentInstance;
+    expect([...page.uncalibrated()]).toEqual(['a-1']);
+    const marked = new Map<unknown, unknown>(
+      page.tableRows().map(item => [item['id'], item['uncalibrated']]),
+    );
+    expect([...marked.values()].sort()).toEqual([false, true]);
+    expect(marked.get('a-1')).toBe(true);
+    expect(text()).toContain('Sin calibrar');
+    expect(text()).not.toContain('uncalibrated');
+  });
+
+  it('lists the held grades first among the grave ones and filters by them', async () => {
+    held = () => of([heldGrade('a-2')]);
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'zoe', 1, null), row('a-2', 'ana', 0, null)]));
+    await settle();
+
+    const page = fixture.componentInstance;
+    expect(page.rows().map(item => item.attemptId)).toEqual(['a-2', 'a-1']);
+    page.setLevelFilter('doubt');
+    expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-2']);
+    expect(page.levelOptions().find(option => option.value === 'doubt')?.count).toBe(1);
+  });
+
+  it('keeps the list when the held grades cannot be read, and says so', async () => {
+    held = () => throwError(() => new Error('down'));
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'zoe', 1, null)]));
+    await settle();
+
+    const page = fixture.componentInstance;
+    expect(page.doubtsFailed()).toBe(true);
+    expect(page.rows().length).toBe(1);
+    expect(text()).toContain('No se pudo leer qué notas dudó la IA');
   });
 });

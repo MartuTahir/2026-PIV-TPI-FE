@@ -58,6 +58,7 @@ import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
 import { EvaluatorSlot } from '../../data-access/evaluator-slots';
 import {
   FunctionDraft,
+  CHAIN_FUNCTIONS,
   CourseFunctionPolicy,
   FunctionMode,
   FunctionPolicy,
@@ -136,6 +137,11 @@ export interface EvaluatorState {
   readonly candidateLabel: string | null;
 }
 
+/** Clones a draft so staged snapshots stay isolated from later slot edits. */
+function cloneDraft(draft: FunctionDraft): FunctionDraft {
+  return { principal: draft.principal, backups: [...draft.backups] };
+}
+
 /**
  * One AI function card: concise overview on the card, opening a GenericDrawer on click
  * where the user can pick models, test them, and manage backups.
@@ -189,13 +195,13 @@ export class LlmFunctionCardComponent {
   private readonly environment = inject(EnvironmentInjector);
   private readonly appRef = inject(ApplicationRef);
   private readonly dragHandles = viewChildren('dragHandle', { read: ElementRef });
+  /** Handles of the backups in the models drawer of the summary card (the principal has none). */
+  private readonly backupHandles = viewChildren('backupHandle', { read: ElementRef });
 
   readonly spec = input.required<FunctionSpec>();
   readonly scopeKind = input<'global' | 'course' | 'mine'>('global');
   /** Every model of the scope; the card keeps the ones of its kind. */
   readonly choices = input<readonly ModelChoice[]>([]);
-  /** Providers that already hold 3 registered models: their unregistered models are disabled. */
-  readonly fullProviders = input<readonly string[]>([]);
   /** What is saved today. */
   readonly saved = input<FunctionDraft>({ principal: null, backups: [] });
   readonly busy = input(false);
@@ -219,6 +225,8 @@ export class LlmFunctionCardComponent {
   readonly linkToFunctionPage = input(false);
   /** Render the model chain in the function page, keeping policy and exceptions in their tabs. */
   readonly inlineModelEditor = input(false);
+  /** Function page: show the principal and each backup as read-only lines with an 'Editar modelos' button that opens the drawer. */
+  readonly modelSummary = input(false);
   readonly navigatesToFunction = computed(
     () =>
       this.linkToFunctionPage() &&
@@ -452,6 +460,8 @@ export class LlmFunctionCardComponent {
   /** `saved` by value: a new object with the same models must not reset the draft. */
   private readonly savedValue = computed(() => this.saved(), { equal: sameDraft });
   readonly draft = linkedSignal<FunctionDraft>(() => this.savedValue());
+  /** Baseline draft when the summary drawer opened: `saved` until Aplicar stages a newer one. */
+  private readonly stagedDraft = linkedSignal<FunctionDraft>(() => this.savedValue());
   /** Course variant: the teacher opened the selectors of an inherited function. */
   readonly customizing = signal(false);
   readonly drawerOpen = signal(false);
@@ -486,7 +496,11 @@ export class LlmFunctionCardComponent {
 
   readonly key = computed(() => this.spec().key);
   /** Tutor and Code agent: principal plus failover backups. */
-  readonly hasChain = computed(() => this.key() === 'TUTOR' || this.key() === 'CODE_AGENT');
+  readonly hasChain = computed(() => CHAIN_FUNCTIONS.includes(this.key()));
+  /** Summary card on the function page: Tutor and Code agent show principal + backups and open the drawer. */
+  readonly showModelSummary = computed(
+    () => this.modelSummary() && !this.inlineModelEditor() && this.hasChain(),
+  );
   readonly isEvaluator = computed(() => this.key() === 'EVALUATOR');
   readonly isEmbedding = computed(() => this.key() === 'EMBEDDING');
   readonly isCourse = computed(() => this.scopeKind() === 'course');
@@ -497,6 +511,11 @@ export class LlmFunctionCardComponent {
   readonly name = computed(() => this.i18n.t(`admin.llm.functions.${this.key()}.name`));
   readonly description = computed(() =>
     this.i18n.t(`admin.llm.functions.${this.key()}.description`),
+  );
+  readonly drawerSubtitle = computed(() =>
+    this.showModelSummary()
+      ? this.i18n.t('admin.llm.functionPage.modelsDrawer.subtitle')
+      : this.description(),
   );
 
   readonly helpTopic = computed<HelpTopic>(() => {
@@ -557,6 +576,8 @@ export class LlmFunctionCardComponent {
   });
 
   readonly dirty = computed(() => !sameDraft(this.draft(), this.savedValue()));
+  /** Whether the draft in the summary drawer changed since it opened. */
+  readonly drawerDraftChanged = computed(() => !sameDraft(this.draft(), this.stagedDraft()));
 
   /** The policy form has a change that is not stored yet. */
   readonly policyDirty = computed(() => this.policyForm()?.dirty() ?? false);
@@ -654,7 +675,6 @@ export class LlmFunctionCardComponent {
 
   readonly options = computed<GenericSelectOption[]>(() => {
     const kind = this.spec().kind;
-    const full = new Set(this.fullProviders());
     const fn = this.spec().key;
     const isRecommended = (choice: ModelChoice): number =>
       choice.recommendedFor.includes(fn) ? 0 : 1;
@@ -664,14 +684,11 @@ export class LlmFunctionCardComponent {
         // Recommended models first; the stable sort keeps the provider order inside each group.
         .sort((a, b) => isRecommended(a) - isRecommended(b))
         .map(choice => {
-          const blocked = choice.deploymentId === null && full.has(choice.credentialId);
           const recommended = this.i18n.t('admin.llm.functions.recommended');
           return {
             value: choice.ref,
-            label:
-              this.label(choice) +
-              (blocked ? ` ${this.i18n.t('admin.llm.functions.limitReached')}` : ''),
-            disabled: blocked,
+            label: this.label(choice),
+            disabled: false,
             // A text badge with its own accessible name, not only a color or the star.
             ...(isRecommended(choice) === 0
               ? {
@@ -960,9 +977,35 @@ export class LlmFunctionCardComponent {
     (this.dragHandles()[target]?.nativeElement as HTMLElement | undefined)?.focus();
   }
 
+  /** @param event a backup dropped among the backups of the models drawer (summary card) */
+  dropBackup(event: CdkDragDrop<unknown>): void {
+    this.reorder(event.previousIndex + 1, event.currentIndex + 1);
+  }
+
+  /**
+   * Keyboard alternative to dragging a backup of the models drawer: it never moves into the
+   * principal place.
+   *
+   * @param event the arrow key
+   * @param index its position in the chain now (1 = first backup)
+   * @param offset -1 to move it up, 1 down
+   */
+  moveBackupWithKeyboard(event: Event, index: number, offset: -1 | 1): void {
+    event.preventDefault();
+    const target = index + offset;
+    if (target < 1) {
+      return;
+    }
+    this.reorder(index, target);
+    (this.backupHandles()[target - 1]?.nativeElement as HTMLElement | undefined)?.focus();
+  }
+
   private chatTrigger: HTMLElement | null = null;
 
   openDrawer(): void {
+    if (this.showModelSummary()) {
+      this.stagedDraft.set(cloneDraft(this.draft()));
+    }
     this.drawerOpen.set(true);
   }
 
@@ -1001,7 +1044,8 @@ export class LlmFunctionCardComponent {
       }
       return;
     }
-    if (!this.busy() && !this.saving() && !this.policySaving() && this.hasChanges()) {
+    const dirtyInDrawer = this.showModelSummary() ? this.drawerDraftChanged() : this.hasChanges();
+    if (!this.busy() && !this.saving() && !this.policySaving() && dirtyInDrawer) {
       // The kit drawer closes itself on X, Esc and the backdrop: it stays for the question.
       this.drawerOpen.set(true);
       this.confirmingDiscard.set(true);
@@ -1035,7 +1079,12 @@ export class LlmFunctionCardComponent {
     this.endChat();
     // The drawer is going away: the trigger cannot take the focus back.
     this.chatTrigger = null;
-    this.discard();
+    if (this.showModelSummary()) {
+      this.draft.set(cloneDraft(this.stagedDraft()));
+      this.policyForm()?.resetForm();
+    } else {
+      this.discard();
+    }
     this.drawerOpen.set(false);
   }
 
@@ -1047,7 +1096,9 @@ export class LlmFunctionCardComponent {
   }
 
   discard(): void {
-    this.draft.set(this.savedValue());
+    const saved = this.savedValue();
+    this.draft.set(cloneDraft(saved));
+    this.stagedDraft.set(cloneDraft(saved));
     this.customizing.set(false);
     this.policyForm()?.resetForm();
   }
@@ -1056,18 +1107,19 @@ export class LlmFunctionCardComponent {
    * The drawer's one Save. A changed policy goes first: its impact dialog may refuse, and then the
    * model waits. The model is saved (`saveRequested`) once the policy is stored, if it changed too.
    */
-  save(): void {
+  save(): boolean {
     if (!this.canSave()) {
-      return;
+      return false;
     }
     const form = this.policyForm();
     if (this.policyDirty() && form) {
       this.policySaving.set(true);
       form.save();
-      return;
+      return true;
     }
     this.saving.set(true);
     this.saveRequested.emit(this.draft());
+    return true;
   }
 
   /**

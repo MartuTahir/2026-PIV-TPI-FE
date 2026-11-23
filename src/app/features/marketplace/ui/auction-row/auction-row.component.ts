@@ -9,6 +9,8 @@ import { statusView } from '../../../../core/ui/status/status-tone';
 import {
   AuctionAction,
   AuctionCardView,
+  auctionActionsFor,
+  auctionEditLink,
   auctionIsOver,
 } from '../../data-access/auction-manage-view';
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
@@ -70,7 +72,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
         </div>
         <!-- ui-review: a long name is cut to one line; the hover shows it whole and the heading keeps it for screen readers -->
         <h2 class="name tpi-offer-name" [attr.title]="auction().name">
-          <a class="name-link" [routerLink]="detailLink()">{{ auction().name }}</a>
+          <a class="name-link" [routerLink]="openLink()">{{ auction().name }}</a>
         </h2>
         @if (auction().description; as desc) {
           <p class="lot-desc" [attr.title]="desc">{{ desc }}</p>
@@ -154,6 +156,12 @@ export class AuctionRowComponent {
   /** Route of the auction detail. */
   readonly detailLink = input<readonly unknown[] | string>([]);
   readonly readOnly = input(false);
+  /** The row opens the editor in the side panel while the auction is an editable draft, its detail otherwise. */
+  protected readonly openLink = computed(() =>
+    auctionActionsFor(this.auction(), this.readOnly()).menu.includes('edit')
+      ? auctionEditLink(this.detailLink())
+      : this.detailLink(),
+  );
   /** An action on this auction is running: its buttons wait. */
   readonly busy = input(false);
   /**

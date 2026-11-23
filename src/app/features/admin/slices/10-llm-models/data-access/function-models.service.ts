@@ -364,6 +364,22 @@ export class FunctionModelsService {
   }
 
   /**
+   * How many courses have an active calibration that uses a model. A failed read only leaves the
+   * count out, so it raises no toast.
+   *
+   * @param deploymentId the model
+   * @returns the number of calibrated courses that use it
+   */
+  calibratedCourses(deploymentId: string): Observable<number> {
+    return this.http
+      .get<{ courses?: number }>(
+        `${EVALUATOR_MODELS_BASE}/${encodeURIComponent(deploymentId)}/calibrated-courses`,
+        { context: quiet() },
+      )
+      .pipe(map(answer => answer?.courses ?? 0));
+  }
+
+  /**
    * "Descartar candidato".
    *
    * @param deploymentId the candidate

@@ -64,6 +64,8 @@ export interface CourseCatalogEntry {
   id: string;
   /** Display name of the cohort; empty when T02 has none to give. */
   name: string;
+  /** Course base name (subject); empty when T02 sends none. */
+  subject?: string;
   status: CohortStatus;
   startDate: string;
   endDate: string;
@@ -100,6 +102,8 @@ export class AdminCourseCatalogService {
   private readonly explainers = signal(0);
   private readonly loadState = signal<CourseCatalogState>('idle');
   private readonly loaded = signal<readonly MyCohortSummary[]>([]);
+  /** The scope the courses on hand were read for; null while there are none. */
+  private loadedScope: string | null = null;
 
   /** Whoever the catalog belongs to; null for a role T02 does not list cohorts to, and signed out. */
   private readonly owner = computed(() =>
@@ -121,6 +125,7 @@ export class AdminCourseCatalogService {
           courseBaseName: cohort.courseBaseName ?? '',
           settings: cohort.settings,
         }).trim(),
+        subject: (cohort.courseBaseName ?? '').trim(),
         status: cohort.status,
         startDate: cohort.startDate,
         endDate: cohort.endDate,
@@ -146,16 +151,24 @@ export class AdminCourseCatalogService {
         untracked(() => this.reset());
         return;
       }
-      untracked(() => {
-        this.loaded.set([]);
-        this.loadState.set('loading');
-      });
+      // A read again of the same scope keeps the courses on screen until the new list arrives.
+      const refreshing = scope === this.loadedScope && untracked(this.loadState) === 'ready';
+      if (!refreshing) {
+        untracked(() => {
+          this.loaded.set([]);
+          this.loadState.set('loading');
+        });
+      }
       const subscription = this.fetchAll().subscribe({
         next: cohorts => {
           this.loaded.set(cohorts);
           this.loadState.set('ready');
+          this.loadedScope = scope;
         },
         error: () => {
+          // The courses already read are still good: a failed read again leaves them, quietly.
+          if (refreshing) return;
+          this.loadedScope = null;
           this.loaded.set([]);
           this.loadState.set('error');
           // Every course picker would read as 'no courses yet': say it failed, and what to do.
@@ -174,7 +187,10 @@ export class AdminCourseCatalogService {
     this.requested.set(true);
   }
 
-  /** Reads the courses again, e.g. from the retry of a screen whose read failed. */
+  /**
+   * Reads the courses again, e.g. from the retry of a screen whose read failed. With the courses
+   * already read, they stay on screen while the new list comes, and a failure leaves them.
+   */
   reload(): void {
     if (this.requested()) {
       this.attempt.update(attempt => attempt + 1);
@@ -195,6 +211,7 @@ export class AdminCourseCatalogService {
   private reset(): void {
     this.loaded.set([]);
     this.loadState.set('idle');
+    this.loadedScope = null;
   }
 
   /** Every course of the list, each with the settings that name it. */

@@ -49,6 +49,8 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { pollEvery } from '../../../../core/utils/poll-every';
+import { COURSES_POLL_SLOW_MS } from '../../data-access/courses-poll';
 import { CourseStudentStatsService } from '../../data-access/course-student-stats.service';
 import {
   getCourseAccessTimestamps,
@@ -115,6 +117,7 @@ import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadm
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { ItemCategoryService } from '../../../challenges/theoretical-challenges/data-access/item-category.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -178,7 +181,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
           </div>
         }
 
-        @if (isLoading()) {
+        @if (isFirstLoad()) {
           <div
             class="state-container"
             [attr.aria-label]="'courses.list.loadingAria' | t"
@@ -319,7 +322,7 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
         <!-- Cohorts Grid & UI States -->
         <main class="cohorts-section" aria-live="polite">
-          @if (isLoading()) {
+          @if (isFirstLoad()) {
             <div
               class="state-container"
               [attr.aria-label]="'courses.list.loadingAria' | t"
@@ -650,6 +653,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
   private readonly questionBank = inject(TheoryBankService);
+  private readonly questionCategories = inject(ItemCategoryService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
@@ -899,8 +903,24 @@ export class CourseListPageComponent implements LeaveConfirmable {
   readonly totalElements = this.facade.totalElements;
   readonly totalPages = this.facade.totalPages;
   readonly isLoading = this.facade.isLoading;
+  readonly isFirstLoad = this.facade.isFirstLoad;
   readonly error = this.facade.error;
   readonly emptyStateDescription = this.facade.emptyStateDescription;
+
+  /**
+   * Cohorts created, archived or assigned by other people show up without F5: the list is read
+   * again in the background, keeping the cards on screen, except while a form or an import is open.
+   */
+  private readonly keepFresh = pollEvery(() => this.facade.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () =>
+      this.isLoading() ||
+      this.isCreateModalOpen() ||
+      this.isCreateCohortModalOpen() ||
+      this.isSurveyModalOpen() ||
+      this.importSubmission() !== null ||
+      this.leaveImportConfirmOpen(),
+  });
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
   /**
@@ -1423,6 +1443,8 @@ export class CourseListPageComponent implements LeaveConfirmable {
                       switchMap(questions =>
                         cloneSelectedCourseQuestions(
                           this.questionBank,
+                          this.questionCategories,
+                          event.originCohortId,
                           questions,
                           new Set(questionIds),
                           cloned.id,

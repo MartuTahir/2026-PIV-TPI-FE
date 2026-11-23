@@ -13,6 +13,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpResourceRef } from '@angular/common/http';
 
@@ -111,6 +112,7 @@ type SectionTab = 'general' | 'rules' | 'content';
     GenericInput,
     GenericSelect,
     GenericTabs,
+    NgTemplateOutlet,
     OverlayFocusDirective,
     PrerequisitePickerComponent,
     RequirementsRulePanelComponent,
@@ -131,6 +133,8 @@ export class SectionEditorDrawerComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly section = input.required<SectionResponse>();
+  /** `inline` leaves the form in a page that draws the steps and the buttons and calls `save`. */
+  readonly presentation = input<'drawer' | 'inline'>('drawer');
   /** Every subsection inside the section, at any depth, as the page listed them. */
   readonly subsections = input<readonly SectionResponse[]>([]);
   readonly roadmapGroupIds = input<readonly string[]>([]);

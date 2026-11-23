@@ -53,19 +53,32 @@ describe('challenge page errors', () => {
     [504, 'unavailable'],
   ])('classifies load status %i for both error representations', (status, reason) => {
     for (const failure of [new HttpErrorResponse({ status }), problem(status, 'unknown')]) {
-      expect(challengeLoadErrorKey(failure, 'teacherCatalog')).toBe(
-        `teacherCatalog.errors.${reason}`,
-      );
+      expect(challengeLoadErrorKey(failure, 'myQuizzes')).toBe(`myQuizzes.errors.${reason}`);
     }
   });
 
   it('distinguishes an offline response from an unknown failure', () => {
-    expect(challengeLoadErrorKey(new HttpErrorResponse({ status: 0 }), 'challengeLibrary')).toBe(
-      'challengeLibrary.errors.network',
+    expect(challengeLoadErrorKey(new HttpErrorResponse({ status: 0 }), 'myQuizzes')).toBe(
+      'myQuizzes.errors.network',
     );
-    expect(challengeLoadErrorKey(new Error('Unknown failure'), 'challengeLibrary')).toBe(
-      'challengeLibrary.errors.generic',
+    expect(challengeLoadErrorKey(new Error('Unknown failure'), 'myQuizzes')).toBe(
+      'myQuizzes.errors.generic',
     );
+  });
+
+  it('tells an archived challenge apart from a stale edit, which share the 409 edit-conflict', () => {
+    expect(
+      challengeMutationErrorKey(
+        problem(409, 'edit-conflict', 'ENGINE_CHALLENGE_ARCHIVED'),
+        'teacherCatalog.saveError',
+      ),
+    ).toBe('challengeForm.errors.archived');
+    expect(
+      challengeMutationErrorKey(
+        problem(409, 'edit-conflict', 'ENGINE_CHALLENGE_STALE_VERSION'),
+        'teacherCatalog.saveError',
+      ),
+    ).toBe('challengeForm.errors.conflict');
   });
 
   it('does not describe a creation refusal as an editing conflict', () => {
@@ -89,6 +102,26 @@ describe('challenge page errors', () => {
         }),
       ),
     ).toBe('teacherCatalog.publication.incomplete');
+  });
+
+  it('names the grading plan that blocks a publication instead of every conflict alike', () => {
+    const refusal = problem(409, 'grading-plan-mode-conflict', 'ENGINE_GRADING_PLAN_MODE_CONFLICT');
+    expect(challengePublicationErrorKey(refusal)).toBe(
+      'teacherCatalog.publication.gradingPlanModeConflict',
+    );
+    // The raw problem body the engine answers over HTTP, without the ApiError wrapper.
+    expect(
+      challengePublicationErrorKey(
+        new HttpErrorResponse({
+          status: 409,
+          error: { status: 409, code: 'ENGINE_GRADING_PLAN_MODE_CONFLICT' },
+        }),
+      ),
+    ).toBe('teacherCatalog.publication.gradingPlanModeConflict');
+    // Any other conflict keeps the generic text.
+    expect(challengePublicationErrorKey(problem(409, 'conflict'))).toBe(
+      'teacherCatalog.publication.invalidState',
+    );
   });
 
   it.each([500, 502, 503, 504])('does not blame connectivity for publication status %i', status => {

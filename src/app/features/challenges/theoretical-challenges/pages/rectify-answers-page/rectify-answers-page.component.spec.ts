@@ -20,6 +20,7 @@ import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { CohortGradesService } from '../../../../courses/data-access/cohort-grades.service';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
 import {
@@ -87,6 +88,15 @@ const suggestion = (suggestedPoints: number | null): CorrectionSuggestion => ({
   justification: 'Cumple la rúbrica',
 });
 
+/** The selectors in order: the challenge picker, then the filter row (four for the settled answers and the status one). */
+const FILTER_LABELS = [
+  'Desafío teórico',
+  'Versión',
+  'Pregunta',
+  'Resultado',
+  'Quién puso la nota',
+  'Estado',
+];
 describe('RectifyAnswersPageComponent', () => {
   const routeParams = new Subject<ParamMap>();
   const queryParams = new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-1' }));
@@ -109,6 +119,27 @@ describe('RectifyAnswersPageComponent', () => {
     error: contentError,
     reload: contentReload,
   };
+  const challengeList = [
+    {
+      challengeId: 'challenge-1',
+      title: 'Parcial de herencia',
+      sectionId: 's1',
+      sectionName: 'Unidad 1',
+      mandatory: true,
+      approvalThreshold: null,
+      contentType: 'THEORETICAL',
+    },
+    {
+      challengeId: 'challenge-2',
+      title: 'Parcial de tipos',
+      sectionId: 's1',
+      sectionName: 'Unidad 1',
+      mandatory: false,
+      approvalThreshold: null,
+      contentType: 'THEORETICAL',
+    },
+  ];
+  const gradebook = { theoreticalChallenges: vi.fn((_cohortId: string) => of(challengeList)) };
   const reload = vi.fn();
   const historyReload = vi.fn();
   const service = {
@@ -140,6 +171,7 @@ describe('RectifyAnswersPageComponent', () => {
     ]);
     contentLoading.set(false);
     contentError.set(undefined);
+    gradebook.theoreticalChallenges.mockImplementation(() => of(challengeList));
     value.set([answer()]);
     loading.set(false);
     error.set(undefined);
@@ -170,6 +202,7 @@ describe('RectifyAnswersPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: SettledCorrectionsService, useValue: service },
+        { provide: CohortGradesService, useValue: gradebook },
         { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
         providePermissionsFromAuthRole(),
         {
@@ -200,6 +233,67 @@ describe('RectifyAnswersPageComponent', () => {
     return fixture;
   }
 
+  it('titula la página con el desafío y deja su nombre elegido en el selector', () => {
+    const fixture = render();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const picker = fixture.debugElement.query(By.css('.challenge-picker'))
+      .componentInstance as GenericSelect;
+
+    expect(host.querySelector('app-page generic-title')?.textContent).toContain(
+      'Parcial de herencia',
+    );
+    expect(host.textContent).toContain('Rectificar respuestas');
+    expect(picker.value()).toBe('challenge-1');
+    expect(picker.options().map(option => option.label)).toEqual([
+      'Parcial de herencia',
+      'Parcial de tipos',
+    ]);
+    expect(gradebook.theoreticalChallenges).toHaveBeenCalledWith('cohort-1');
+  });
+
+  it('pasar a otro desafío navega a su página con el curso y sin filtros de versión', () => {
+    const fixture = render();
+    fixture.detectChanges();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const picker = fixture.debugElement.query(By.css('.challenge-picker'))
+      .componentInstance as GenericSelect;
+
+    picker.value.set('challenge-2');
+
+    expect(navigate).toHaveBeenCalledWith(
+      ['/challenges/theoretical', 'challenge-2', 'rectify'],
+      expect.objectContaining({
+        queryParams: { version: null, question: null, result: null, graded_by: null },
+        queryParamsHandling: 'merge',
+      }),
+    );
+  });
+
+  it('sin curso en el enlace dice que falta el curso y no muestra el selector', () => {
+    queryParams.next(convertToParamMap({}));
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).toContain('Falta el curso: entrá desde Seguimiento de entregas');
+    expect(host.querySelector('.challenge-picker')).toBeNull();
+    expect(host.textContent).not.toContain('no tiene intentos realizados');
+  });
+
+  it('si la lista de desafíos no carga muestra el error con Reintentar', () => {
+    gradebook.theoreticalChallenges.mockReturnValueOnce(throwError(() => new Error('red')));
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.challenge-picker')).toBeNull();
+    const callout = host.querySelector('generic-callout');
+    expect(callout?.textContent).toContain('No pudimos cargar los desafíos');
+    callout?.querySelector<HTMLButtonElement>('button')?.click();
+    fixture.detectChanges();
+
+    expect(gradebook.theoreticalChallenges).toHaveBeenCalledTimes(2);
+  });
+
   it('oculta las acciones de rectificación al GESTOR', () => {
     TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
     const fixture = render();
@@ -224,7 +318,14 @@ describe('RectifyAnswersPageComponent', () => {
       answer({ correctionId: 'other-source', gradedBy: 'TEACHER' }),
       answer({ correctionId: 'a' }),
     ]);
-    queryParams.next(convertToParamMap({ question: '7', result: 'partial', graded_by: 'AI' }));
+    queryParams.next(
+      convertToParamMap({
+        cohortId: 'cohort-1',
+        question: '7',
+        result: 'partial',
+        graded_by: 'AI',
+      }),
+    );
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).not.toContain('manualCorrection.');
@@ -241,19 +342,20 @@ describe('RectifyAnswersPageComponent', () => {
       .queryAll(By.directive(GenericSelect))
       .filter(element => !(element.nativeElement as HTMLElement).closest('generic-pagination'))
       .map(element => element.componentInstance as GenericSelect);
-    expect(selects.map(select => select.label())).toEqual([
-      'Versión',
-      'Pregunta',
-      'Resultado',
-      'Quién puso la nota',
-      'Estado',
+    expect(selects.map(select => select.label())).toEqual(FILTER_LABELS);
+    expect(selects.map(select => select.value())).toEqual([
+      'challenge-1',
+      'content-1',
+      '7',
+      'partial',
+      'AI',
+      '',
     ]);
-    expect(selects.map(select => select.value())).toEqual(['content-1', '7', 'partial', 'AI', '']);
-    expect(selects[4].options().map(option => option.label)).toEqual([
+    expect(selects[5].options().map(option => option.label)).toEqual([
       'Sin apelación',
       'Con apelación',
     ]);
-    expect(selects[1].options().map(option => option.label)).toEqual([
+    expect(selects[2].options().map(option => option.label)).toEqual([
       'Todas las preguntas',
       'Pregunta 3: Explique herencia (4)',
       'Pregunta 2: Explique herencia (1)',
@@ -290,17 +392,60 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.querySelector('[data-correction]')).not.toBeNull();
   });
 
+  it('esconde «Más filtros» cerrado, cuenta sus filtros activos y limpia sin tocar la pregunta', () => {
+    queryParams.next(
+      convertToParamMap({
+        cohortId: 'cohort-1',
+        question: '7',
+        result: 'partial',
+        graded_by: 'AI',
+      }),
+    );
+    const fixture = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const host = fixture.nativeElement as HTMLElement;
+    const more = [...host.querySelectorAll('generic-button')].find(node =>
+      node.textContent?.includes('Más filtros'),
+    ) as HTMLElement;
+    const panel = host.querySelector<HTMLElement>('#rectify-more-filters');
+    expect(panel?.hidden).toBe(true);
+    expect(more.textContent).toContain('2');
+    expect(more.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+
+    more.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    expect(panel?.hidden).toBe(false);
+    expect(more.querySelector('button')?.getAttribute('aria-expanded')).toBe('true');
+
+    const clear = [...host.querySelectorAll('generic-button')].find(node =>
+      node.textContent?.includes('Limpiar filtros'),
+    );
+    clear?.dispatchEvent(new Event('click'));
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      relativeTo: TestBed.inject(ActivatedRoute),
+      queryParams: { question: null, result: null, graded_by: null },
+      queryParamsHandling: 'merge',
+    });
+  });
+
   it('escribe cada selector en la URL conservando los demás filtros', () => {
-    queryParams.next(convertToParamMap({ question: '7', result: 'partial', graded_by: 'AI' }));
+    queryParams.next(
+      convertToParamMap({
+        cohortId: 'cohort-1',
+        question: '7',
+        result: 'partial',
+        graded_by: 'AI',
+      }),
+    );
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const selects = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
       .map(element => element.componentInstance as GenericSelect);
     for (const [index, next, expected] of [
-      [1, '', { question: null, result: 'partial', graded_by: 'AI' }],
-      [2, 'failed', { question: '7', result: 'failed', graded_by: 'AI' }],
-      [3, 'TEACHER', { question: '7', result: 'partial', graded_by: 'TEACHER' }],
+      [2, '', { question: null, result: 'partial', graded_by: 'AI' }],
+      [3, 'failed', { question: '7', result: 'failed', graded_by: 'AI' }],
+      [4, 'TEACHER', { question: '7', result: 'partial', graded_by: 'TEACHER' }],
     ] as const) {
       selects[index].value.set(next);
       expect(navigate).toHaveBeenLastCalledWith([], {
@@ -312,12 +457,19 @@ describe('RectifyAnswersPageComponent', () => {
   });
 
   it('cambia a "Con apelación" limpiando los filtros de respuestas corregidas', () => {
-    queryParams.next(convertToParamMap({ question: '7', result: 'partial', graded_by: 'AI' }));
+    queryParams.next(
+      convertToParamMap({
+        cohortId: 'cohort-1',
+        question: '7',
+        result: 'partial',
+        graded_by: 'AI',
+      }),
+    );
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const status = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
-      .map(element => element.componentInstance as GenericSelect)[4];
+      .map(element => element.componentInstance as GenericSelect)[5];
 
     status.value.set('appealed');
 
@@ -347,10 +499,19 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.querySelectorAll('[data-appeal]').length).toBe(1);
     expect(host.querySelector('[data-appeal="ap-here"]')).not.toBeNull();
     expect(host.querySelector('[data-correction]')).toBeNull();
-    const labels = fixture.debugElement
+    // Every filter stays in the row; only the status one applies to the appeals.
+    const filters = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
-      .map(element => (element.componentInstance as GenericSelect).label());
-    expect(labels).toEqual(['Estado']);
+      .map(element => element.componentInstance as GenericSelect);
+    expect(filters.map(select => select.label())).toEqual(FILTER_LABELS);
+    expect(filters.map(select => select.disabled())).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
     expect(pendingOf.mock.calls[0]?.[0]()).toBe('challenge-1');
   });
 
@@ -375,33 +536,46 @@ describe('RectifyAnswersPageComponent', () => {
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.textContent).toContain(
-      'Ninguna versión del cuestionario tiene intentos en este curso.',
+      'Este desafío no tiene respuestas abiertas o cortas para rectificar',
     );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const selects = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
       .map(element => element.componentInstance as GenericSelect);
-    expect(selects.map(select => select.label())).toEqual(['Estado']);
+    expect(selects.map(select => select.label())).toEqual(FILTER_LABELS);
+    expect(selects.map(select => select.disabled())).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
 
-    selects[0].value.set('appealed');
+    selects[5].value.set('appealed');
     expect(navigate.mock.lastCall?.[1]?.queryParams).toMatchObject({ status: 'appealed' });
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1', status: 'appealed' }));
     fixture.detectChanges();
 
     expect(host.querySelector('[data-appeal="ap-old"]')).not.toBeNull();
     expect(host.textContent).not.toContain(
-      'Ninguna versión del cuestionario tiene intentos en este curso.',
+      'Este desafío no tiene respuestas abiertas o cortas para rectificar',
     );
   });
 
   it('ignora parámetros inválidos y reacciona al historial de navegación', () => {
     queryParams.next(
-      convertToParamMap({ question: '999', result: 'invalid', graded_by: 'STUDENT' }),
+      convertToParamMap({
+        cohortId: 'cohort-1',
+        question: '999',
+        result: 'invalid',
+        graded_by: 'STUDENT',
+      }),
     );
     const fixture = render();
     expect(fixture.componentInstance.filteredItems()).toHaveLength(1);
     expect(fixture.componentInstance.filters()).toEqual({ question: '', result: '', gradedBy: '' });
-    queryParams.next(convertToParamMap({ result: 'failed' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', result: 'failed' }));
     fixture.detectChanges();
     expect(fixture.componentInstance.filteredItems()).toHaveLength(0);
     queryParams.next(convertToParamMap({}));
@@ -410,7 +584,14 @@ describe('RectifyAnswersPageComponent', () => {
   });
 
   it('conserva filtros al rectificar y vuelve a filtrar la lista recargada', () => {
-    queryParams.next(convertToParamMap({ question: '7', result: 'partial', graded_by: 'AI' }));
+    queryParams.next(
+      convertToParamMap({
+        cohortId: 'cohort-1',
+        question: '7',
+        result: 'partial',
+        graded_by: 'AI',
+      }),
+    );
     const fixture = render();
     const page = fixture.componentInstance;
     page.type('random-z', '25');
@@ -450,7 +631,10 @@ describe('RectifyAnswersPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.contentId()).toBeUndefined();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Ninguna versión del cuestionario tiene intentos en este curso.',
+      'todavía no tiene intentos realizados en este curso',
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Este desafío no tiene respuestas abiertas o cortas para rectificar',
     );
   });
 
@@ -477,37 +661,20 @@ describe('RectifyAnswersPageComponent', () => {
     versionsValue.set(undefined);
     contentLoading.set(true);
     const host = render().nativeElement as HTMLElement;
-    expect(host.querySelectorAll('.filters generic-select')).toHaveLength(5);
+    // The five answer filters; the challenge picker above them is not one of them.
+    expect(
+      host.querySelectorAll('.filters-main generic-select, .filters-more generic-select'),
+    ).toHaveLength(5);
     expect(host.querySelector('.loading generic-skeleton')).not.toBeNull();
     contentLoading.set(false);
   });
 
-  it('recarga al volver a la pestaña, sin temporizador, salvo cargando o rectificando una', () => {
-    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
-    try {
-      const fixture = render();
-      const back = (): void => {
-        document.dispatchEvent(new Event('visibilitychange'));
-      };
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Actualizar estado');
-      reload.mockClear();
-      back();
-      expect(reload).toHaveBeenCalledTimes(1);
-      hidden.mockReturnValue(true);
-      back();
-      expect(reload).toHaveBeenCalledTimes(1);
-      hidden.mockReturnValue(false);
-      loading.set(true);
-      back();
-      expect(reload).toHaveBeenCalledTimes(1);
-      loading.set(false);
-      fixture.componentInstance.selected.set(answer());
-      back();
-      expect(reload).toHaveBeenCalledTimes(1);
-    } finally {
-      loading.set(false);
-      vi.restoreAllMocks();
-    }
+  it('solo lee las respuestas al abrirse: sin botón de actualizar ni recarga al volver a la pestaña', () => {
+    const fixture = render();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Actualizar estado');
+    reload.mockClear();
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('muestra carga y error del contenido con un reintento propio', () => {
@@ -569,6 +736,25 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.textContent).toContain('Respuesta corta');
     expect(host.innerHTML).not.toContain('private-student');
     expect(host.innerHTML).not.toContain('Persona secreta');
+  });
+
+  it('muestra el contexto de cada respuesta sin identidad: aviso, pregunta, versión y referencia corta', () => {
+    value.set([
+      answer({ correctionId: 'a1b2c3d4-e5f6', questionNumber: 4, gradedBy: 'AI' }),
+      answer({ correctionId: 'z9y8x7w6-v5u4', questionNumber: undefined, gradedBy: 'TEACHER' }),
+    ]);
+    const host = render().nativeElement as HTMLElement;
+    expect(host.textContent).toContain(
+      'Las respuestas se muestran sin nombre del alumno para que la corrección sea imparcial.',
+    );
+    const [first, second] = [...host.querySelectorAll<HTMLElement>('.grading-context')];
+    expect(first.textContent).toContain('Pregunta 4');
+    expect(first.textContent).toContain('Versión 2 del contenido');
+    expect(first.textContent).toContain('Respuesta #a1b2c3');
+    expect(first.textContent).toContain('Nota asentada por: IA');
+    expect(second.textContent).not.toContain('Pregunta 4');
+    expect(second.textContent).toContain('Respuesta #z9y8x7');
+    expect(host.innerHTML).not.toContain('private-student');
   });
 
   it('valida nota y motivo con foco en el primer error, y bloquea envíos simultáneos', async () => {
@@ -720,7 +906,7 @@ describe('RectifyAnswersPageComponent', () => {
     fixture.detectChanges();
     expect(shown()).toEqual(['c-10', 'c-11']);
 
-    queryParams.next(convertToParamMap({ result: 'partial' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', result: 'partial' }));
     fixture.detectChanges();
     expect(shown()[0]).toBe('c-0');
   });
@@ -742,7 +928,9 @@ describe('RectifyAnswersPageComponent', () => {
     loading.set(false);
     value.set([]);
     fixture.detectChanges();
-    expect(host.textContent).toContain('Sin respuestas para rectificar');
+    expect(host.textContent).toContain(
+      'Este desafío no tiene respuestas abiertas o cortas para rectificar',
+    );
     error.set(new Error('Error de red'));
     fixture.detectChanges();
     expect(host.querySelector('generic-callout')).not.toBeNull();
@@ -806,7 +994,7 @@ describe('RectifyAnswersPageComponent', () => {
       answer({ correctionId: 'c1', questionId: 7, currentScore: 20, points: 25 }),
       answer({ correctionId: 'c2', questionId: 8, currentScore: 20, points: 25 }),
     ]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
     const bulkButton = [...host.querySelectorAll('generic-button')].find(btn =>
@@ -817,7 +1005,7 @@ describe('RectifyAnswersPageComponent', () => {
     expect(bulkButton?.getAttribute('disabled')).toBeNull();
 
     // Sin pregunta elegida: queda deshabilitado y muestra ayuda visible
-    queryParams.next(convertToParamMap({}));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1' }));
     fixture.detectChanges();
     const noQuestionBtn = [...host.querySelectorAll('generic-button')].find(btn =>
       btn.textContent?.includes('Rectificar las'),
@@ -828,7 +1016,7 @@ describe('RectifyAnswersPageComponent', () => {
     );
 
     // Con pregunta elegida pero 0 respuestas
-    queryParams.next(convertToParamMap({ question: '7', result: 'failed' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7', result: 'failed' }));
     fixture.detectChanges();
     const disabledButton = [...host.querySelectorAll('generic-button')].find(btn =>
       btn.textContent?.includes('Rectificar las'),
@@ -842,7 +1030,7 @@ describe('RectifyAnswersPageComponent', () => {
       answer({ correctionId: 'c1', questionId: 7, currentScore: 10, points: 25 }),
       answer({ correctionId: 'c2', questionId: 7, currentScore: 25, points: 25 }),
     ]);
-    queryParams.next(convertToParamMap({ question: '7', result: 'partial' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7', result: 'partial' }));
     const fixture = render();
     const page = fixture.componentInstance;
     expect(page.bulkDrawerOpen()).toBe(false);
@@ -888,7 +1076,7 @@ describe('RectifyAnswersPageComponent', () => {
 
   it('no envía con N=0 ni con motivo corto, e informa el error', () => {
     value.set([answer({ questionId: 7 })]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
     page.openBulkDrawer();
@@ -932,7 +1120,7 @@ describe('RectifyAnswersPageComponent', () => {
       answer({ correctionId: 'c1', questionId: 7, points: 20 }),
       answer({ correctionId: 'c2', questionId: 7, points: 25 }),
     ]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
     expect(page.hasDivergentMax()).toBe(true);
@@ -951,7 +1139,7 @@ describe('RectifyAnswersPageComponent', () => {
       answer({ correctionId: 'c2', questionId: 8 }),
       answer({ correctionId: 'c3', questionId: 7 }),
     ]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
     expect(page.filteredItems().map(i => i.correctionId)).toEqual(['c1', 'c3']);
@@ -1015,7 +1203,7 @@ describe('RectifyAnswersPageComponent', () => {
       answer({ correctionId: 'c1', questionId: 7 }),
       answer({ correctionId: 'c2', questionId: 7 }),
     ]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
 
@@ -1094,7 +1282,7 @@ describe('RectifyAnswersPageComponent', () => {
       answer({ correctionId: 'corr-uuid-1', questionId: 7 }),
       answer({ correctionId: 'corr-uuid-2', questionId: 7 }),
     ]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
 
@@ -1157,7 +1345,7 @@ describe('RectifyAnswersPageComponent', () => {
     ],
   ])('explica %s sin decir siempre que la tanda es grande', (_name, body, expected) => {
     value.set([answer({ correctionId: 'c1', questionId: 7 })]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
     page.openBulkDrawer();
@@ -1180,7 +1368,7 @@ describe('RectifyAnswersPageComponent', () => {
 
   it('no bloquea el formulario si falla la primera tanda y no se aplicó nada', () => {
     value.set([answer({ correctionId: 'c1', questionId: 7 })]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
     page.openBulkDrawer();
@@ -1208,7 +1396,7 @@ describe('RectifyAnswersPageComponent', () => {
 
   it('pide confirmar antes de rectificar en masa y no envía si el docente cancela', () => {
     value.set([answer({ correctionId: 'c1', questionId: 7 })]);
-    queryParams.next(convertToParamMap({ question: '7' }));
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7' }));
     const fixture = render();
     const page = fixture.componentInstance;
     page.openBulkDrawer();

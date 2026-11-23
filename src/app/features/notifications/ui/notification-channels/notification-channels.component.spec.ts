@@ -3,9 +3,10 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { type Observable, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { NotificationSoundEngineService } from '../../../../core/services/notification-sound-engine.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ALL_NOTIFICATION_CATEGORIES,
@@ -15,7 +16,10 @@ import {
 } from '../../data-access/models/personal-preferences.model';
 import { NotificationPreferencesService } from '../../data-access/services/notification-preferences.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
-import { NotificationChannelsComponent } from './notification-channels.component';
+import {
+  NotificationChannelsComponent,
+  VOLUME_PREVIEW_DELAY_MS,
+} from './notification-channels.component';
 
 const LINKED: UserExternalAccountView = {
   user_id: 'user-123',
@@ -68,6 +72,12 @@ describe('NotificationChannelsComponent', () => {
     unlinkTelegram: vi.fn((): Observable<void> => of(undefined)),
   };
   const toast = { info: vi.fn(), success: vi.fn(), error: vi.fn() };
+  const volume = signal(100);
+  const soundEngine = {
+    volume: volume.asReadonly(),
+    setVolume: vi.fn((value: number) => volume.set(value)),
+    previewVolume: vi.fn(() => true),
+  };
   let mockWebPreferences: {
     loadPreferences: ReturnType<typeof vi.fn>;
     updatePreferences: ReturnType<typeof vi.fn>;
@@ -93,6 +103,9 @@ describe('NotificationChannelsComponent', () => {
     toast.info.mockClear();
     toast.success.mockClear();
     toast.error.mockClear();
+    volume.set(100);
+    soundEngine.setVolume.mockClear();
+    soundEngine.previewVolume.mockClear();
 
     mockWebPreferences = {
       loadPreferences: vi.fn().mockReturnValue(of({})),
@@ -114,6 +127,7 @@ describe('NotificationChannelsComponent', () => {
         { provide: PersonalPreferencesService, useValue: service },
         { provide: NotificationPreferencesService, useValue: mockWebPreferences },
         { provide: ToastService, useValue: toast },
+        { provide: NotificationSoundEngineService, useValue: soundEngine },
       ],
     });
 
@@ -301,6 +315,55 @@ describe('NotificationChannelsComponent', () => {
         { quiet: true },
       );
       expect(toast.success).toHaveBeenCalled();
+    });
+
+    describe('the volume slider', () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      const slider = (): HTMLInputElement | null =>
+        host().querySelector('.sound-control generic-slider input');
+
+      it('shows the volume of this device as a percentage', () => {
+        volume.set(40);
+        fixture.detectChanges();
+
+        expect(slider()?.value).toBe('40');
+        expect(host().querySelector('.sound-control generic-slider')?.textContent).toContain(
+          '40 %',
+        );
+        expect(host().querySelector('.sound-volume-hint')?.textContent).toContain(
+          'solo en este dispositivo',
+        );
+      });
+
+      it('applies the volume at once and plays one sample after the slider rests', () => {
+        vi.useFakeTimers();
+
+        component.setVolume(60);
+        component.setVolume(55);
+        expect(soundEngine.setVolume).toHaveBeenLastCalledWith(55);
+        expect(soundEngine.previewVolume).not.toHaveBeenCalled();
+
+        vi.advanceTimersByTime(VOLUME_PREVIEW_DELAY_MS);
+        expect(soundEngine.previewVolume).toHaveBeenCalledTimes(1);
+      });
+
+      it('leaves the account preferences alone: the volume is not sent to the server', () => {
+        component.setVolume(30);
+        expect(mockWebPreferences.updatePreferences).not.toHaveBeenCalled();
+      });
+
+      it('drops a pending sample when the screen closes', () => {
+        vi.useFakeTimers();
+
+        component.setVolume(70);
+        fixture.destroy();
+        vi.advanceTimersByTime(VOLUME_PREVIEW_DELAY_MS);
+
+        expect(soundEngine.previewVolume).not.toHaveBeenCalled();
+      });
     });
 
     it('reverts sound toggle and shows error toast when API fails (CA6 / BR-01)', () => {

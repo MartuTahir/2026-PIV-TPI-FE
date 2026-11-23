@@ -98,6 +98,21 @@ app-challenge-node-create-page {
     gap: var(--space-2);
   }
 
+  /* The bug-fixing tutor warning: under the modality, as wide as its column, never the whole row. */
+  .cn-tutor-warning {
+    display: block;
+    max-inline-size: 40rem;
+    margin-top: var(--space-2);
+  }
+
+  /* Its three choices on one row under the text, wrapping only when the column is narrow. */
+  .cn-tutor-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
+
   /* The wizard (Figma 2.10a–c): the technologies as cards that fill the row, wrapping when narrow. */
   .cn-tech-cards {
     display: flex;
@@ -486,7 +501,8 @@ app-challenge-node-create-page {
    * whole window. Its score bar stays at the window's foot, right over the wizard bar.
    */
   .cn-quiz .quiz-list-frame {
-    flex: none;
+    /* It grows but never shrinks: the score and «Cómo se responde» close the card at its foot. */
+    flex: 1 0 auto;
     overflow-y: visible;
   }
 

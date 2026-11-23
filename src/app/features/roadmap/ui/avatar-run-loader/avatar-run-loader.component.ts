@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -111,6 +112,7 @@ function loadRunClips(): Promise<THREE.AnimationClip[]> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[attr.data-accent]': 'accent()',
+    '[class.is-bare]': 'bare()',
     'aria-busy': 'true',
   },
 })
@@ -120,6 +122,13 @@ export class AvatarRunLoaderComponent {
 
   /** Translation key of the text for the screen that opens, instead of the world's own. */
   readonly label = input<string | undefined>(undefined);
+
+  /**
+   * Drops the card around the stage, for screens where the loader floats over a scene of its own
+   * (the worlds map and the world of the roadmap). The biome accent still tints the meter and the
+   * badge.
+   */
+  readonly bare = input(false, { transform: booleanAttribute });
 
   /** Announced text. It is the only status of the screen: the canvas is decorative. */
   protected readonly message = computed(() =>

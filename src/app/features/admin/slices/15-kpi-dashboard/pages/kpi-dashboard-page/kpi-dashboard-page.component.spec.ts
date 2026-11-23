@@ -20,7 +20,12 @@ import {
 } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
-import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
+import { CsatKpiReadService } from '../../data-access/csat-kpi-read.service';
+import { CourseKpiPageQuery } from '../../data-access/kpi-dashboard.service';
+import {
+  FakeCourseKpiPageBackend,
+  fakeCourseKpiPageBackend,
+} from '../../testing/fake-course-kpi-page.testing';
 import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
 import { CourseKpiTableComponent } from '../../ui/course-kpi-table/course-kpi-table.component';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
@@ -57,6 +62,11 @@ const OTHER_COURSE_KPI: CsatKpi = {
   detractorPct: 0,
 };
 
+/** A course of the catalog, active during the first term of 2026. */
+function catalogEntry(id: string): CourseCatalogEntry {
+  return { id, name: '', status: 'ACTIVE', startDate: '2026-03-02', endDate: '2026-07-10' };
+}
+
 /** Names the lookup knows; any other course is shown as unnamed, never by its id. */
 const COURSE_NAMES = new Map([['C-101', 'Programación IV']]);
 
@@ -74,6 +84,18 @@ describe('KpiDashboardPageComponent', () => {
   let exportServiceMock: { saveBlob: ReturnType<typeof vi.fn> };
   let toastServiceMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let readComments: ReturnType<typeof vi.fn>;
+  let courseBackend: FakeCourseKpiPageBackend;
+
+  /** A read of the KPI service that answers `value`, sharing the loading and the failure on screen. */
+  function kpiResource(value: () => CsatKpi | undefined): HttpResourceRef<CsatKpi | undefined> {
+    return {
+      value,
+      hasValue: () => loadError() === undefined && value() !== undefined,
+      isLoading,
+      error: loadError,
+      reload: reloadMock,
+    } as unknown as HttpResourceRef<CsatKpi | undefined>;
+  }
 
   const validBlob = new Blob(['col1,col2\nval1,val2'], { type: 'text/csv' });
 
@@ -81,6 +103,7 @@ describe('KpiDashboardPageComponent', () => {
   async function setup(i18n: Provider, extra: Provider[] = []): Promise<void> {
     kpi = signal<CsatKpi | null>(PLATFORM_KPI);
     courseKpis = signal<CsatKpi[]>([COURSE_KPI]);
+    courseBackend = fakeCourseKpiPageBackend(() => courseKpis());
     catalogEntries = signal<CourseCatalogEntry[]>([
       {
         id: 'C-101',
@@ -108,16 +131,14 @@ describe('KpiDashboardPageComponent', () => {
         ...extra,
         { provide: HttpGenericService, useValue: { get: readComments } },
         {
-          provide: KpiDashboardService,
+          provide: CsatKpiReadService,
           useValue: {
-            kpi,
-            courseKpis,
-            platformKpis: {
-              value: signal([PLATFORM_KPI, COURSE_KPI]),
-              isLoading,
-              error: loadError,
-              reload: reloadMock,
-            } as unknown as HttpResourceRef<CsatKpi[] | undefined>,
+            coursePageResource: courseBackend.coursePageResource,
+            // The consolidated is `kpi`; a course picked is found among `courseKpis`.
+            consolidatedResource: (): ReturnType<typeof kpiResource> =>
+              kpiResource(() => kpi() ?? undefined),
+            courseResource: (courseId: () => string | undefined): ReturnType<typeof kpiResource> =>
+              kpiResource(() => courseKpis().find(entry => entry.courseId === courseId())),
             downloadKpisExport: downloadKpisExportMock,
           },
         },
@@ -632,11 +653,10 @@ describe('KpiDashboardPageComponent', () => {
         fixture.detectChanges();
       });
 
-      it('shows the empty state and no date toolbar, course picker or download menu', () => {
+      it('shows the empty state and no download menu, but keeps the picker to look at a course', () => {
         expect(host().textContent).toContain('Sin datos todavía');
-        expect(host().querySelector('.course-actions')).toBeNull();
-        expect(host().querySelector('app-course-picker')).toBeNull();
         expect(host().querySelector('app-kpi-export-menu')).toBeNull();
+        expect(host().querySelector('app-course-picker')).not.toBeNull();
       });
 
       it('tells in Cursos that no course has KPIs', () => {
@@ -841,11 +861,76 @@ describe('KpiDashboardPageComponent', () => {
       expect(host().textContent).toContain('76.7 %');
     });
 
-    it('offers no course filter while no course has KPIs', () => {
+    it('offers every course of the catalog: the page no longer reads which ones have KPIs', () => {
       courseKpis.set([]);
       fixture.detectChanges();
 
-      expect(host().querySelector('app-course-picker')).toBeNull();
+      const picker = fixture.debugElement.query(By.css('app-course-picker'));
+      expect(picker).not.toBeNull();
+      expect((picker.componentInstance as { restrictTo: () => unknown }).restrictTo()).toBeNull();
+    });
+
+    it('keeps the picker on screen while the course picked loads, so the focus stays in it', () => {
+      const picker = host().querySelector('app-course-picker');
+
+      component.pickCourse('C-404');
+      isLoading.set(true);
+      fixture.detectChanges();
+
+      expect(host().querySelector('[role="status"] generic-skeleton')).not.toBeNull();
+      expect(host().querySelector('app-course-picker')).toBe(picker);
+      expect(host().querySelector('app-kpi-export-menu')).toBeNull();
+    });
+
+    it('keeps the picker when the course picked fails, so the person can go back to the platform', () => {
+      component.pickCourse('C-404');
+      loadError.set(new Error('not found'));
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('Error al cargar KPIs');
+      expect(host().querySelector('app-course-picker')).not.toBeNull();
+
+      loadError.set(undefined);
+      component.pickCourse('');
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('76.7 %');
+    });
+
+    it('asks the consolidated again when the person comes back from a course', () => {
+      component.pickCourse('C-101');
+      fixture.detectChanges();
+      expect(reloadMock).not.toHaveBeenCalled();
+
+      component.pickCourse('');
+      fixture.detectChanges();
+
+      expect(reloadMock).toHaveBeenCalledOnce();
+      expect(component.course()).toBe('');
+    });
+
+    it('reads only the course picked and retries that read after a failure', () => {
+      component.course.set('C-101');
+      fixture.detectChanges();
+
+      expect(component.kpi()?.courseId).toBe('C-101');
+      expect(component.kpi()?.responses).toBe(COURSE_KPI.responses);
+
+      loadError.set(new Error('boom'));
+      fixture.detectChanges();
+      Array.from(host().querySelectorAll('button'))
+        .find(button => (button.textContent ?? '').includes('Reintentar'))
+        ?.click();
+
+      expect(reloadMock).toHaveBeenCalled();
+    });
+
+    it('shows the consolidated with no course id, though the Backoffice marks it as ALL', () => {
+      kpi.set({ ...PLATFORM_KPI, courseId: 'ALL' });
+      fixture.detectChanges();
+
+      expect(component.kpi()?.courseId).toBeNull();
+      expect(component.kpi()?.responses).toBe(PLATFORM_KPI.responses);
     });
   });
 
@@ -988,34 +1073,42 @@ describe('KpiDashboardPageComponent', () => {
         expect(host().querySelector('.course-cards')).toBeNull();
       });
 
-      it('keeps the skeleton while the KPIs load without data yet', () => {
+      it('is not hidden by the General tab still loading its consolidated', () => {
         openTab('Cursos');
 
         kpi.set(null);
         isLoading.set(true);
         fixture.detectChanges();
 
-        expect(host().querySelector('[role="status"] .tpi-sr-only')?.textContent).toContain(
-          'Cargando KPIs',
-        );
-        expect(host().querySelectorAll('[role="status"] generic-skeleton').length).toBe(4);
-        expect(courseCards().length).toBe(0);
+        expect(host().querySelectorAll('[role="status"] generic-skeleton').length).toBe(0);
+        expect(courseCards().length).toBe(2);
       });
 
-      it('keeps the load error and its retry', () => {
+      it('is not hidden by a failure of the General tab', () => {
         openTab('Cursos');
 
         kpi.set(null);
         loadError.set(new Error('boom'));
         fixture.detectChanges();
 
-        expect(host().textContent).toContain('Error al cargar KPIs');
-        const retry = Array.from(host().querySelectorAll('button')).find(button =>
-          (button.textContent ?? '').includes('Reintentar'),
-        );
-        expect(retry).toBeDefined();
-        retry?.click();
-        expect(reloadMock).toHaveBeenCalled();
+        expect(host().textContent).not.toContain('Error al cargar KPIs');
+        expect(courseCards().length).toBe(2);
+      });
+
+      it('keeps the toolbar while the page after a search that found nothing loads', () => {
+        // C-101 is in the catalog but has no KPIs: searching it comes back with no course.
+        courseKpis.set([OTHER_COURSE_KPI]);
+        openTab('Cursos');
+        component.courseSearch.set('programacion');
+        fixture.detectChanges();
+        expect(component.coursesTotal()).toBe(0);
+
+        courseBackend.loading.set(true);
+        component.courseSearch.set('');
+        fixture.detectChanges();
+
+        expect(host().querySelector('.courses-toolbar generic-search-field')).not.toBeNull();
+        expect(host().textContent).not.toContain('Sin cursos con KPIs');
       });
 
       it('keeps the insufficient-sample notice on the card of that course only', () => {
@@ -1030,6 +1123,125 @@ describe('KpiDashboardPageComponent', () => {
         expect(courseCards().length).toBe(2);
         expect(courseCards()[0].textContent).toContain('Muestra insuficiente');
         expect(courseCards()[1].textContent).not.toContain('Muestra insuficiente');
+      });
+    });
+
+    describe('page asked to the Backoffice', () => {
+      const lastQuery = (): CourseKpiPageQuery | undefined => courseBackend.queries.at(-1);
+
+      it('asks nothing while General is on screen', () => {
+        expect(courseBackend.queries).toEqual([]);
+      });
+
+      it('asks the first page of every course when Cursos opens, with no ids and no sort', () => {
+        openTab('Cursos');
+
+        expect(lastQuery()).toEqual({
+          courseIds: null,
+          sort: null,
+          page: 0,
+          size: component.coursesPageSize(),
+        });
+      });
+
+      it('sends a metric header as the column the Backoffice sorts by', () => {
+        openTab('Cursos');
+
+        component.coursesSort.set({ key: 'npsScore', direction: 'desc' });
+        fixture.detectChanges();
+
+        expect(lastQuery()?.sort).toEqual({ column: 'nps', direction: 'desc' });
+        expect(lastQuery()?.courseIds).toBeNull();
+        expect(lastQuery()?.page).toBe(0);
+      });
+
+      it('orders by name itself: it sends the ids sorted by name and no column', () => {
+        catalogEntries.update(entries => [...entries, catalogEntry('C-102')]);
+        courseNames.set(
+          new Map([
+            ['C-101', 'Programación IV'],
+            ['C-102', 'Matemática Discreta'],
+          ]),
+        );
+        openTab('Cursos');
+
+        component.coursesSort.set({ key: 'courseName', direction: 'asc' });
+        fixture.detectChanges();
+
+        expect(lastQuery()?.sort).toBeNull();
+        expect(lastQuery()?.courseIds).toEqual(['C-102', 'C-101']);
+        expect(
+          courseCards().map(card => card.querySelector('generic-title')?.textContent?.trim()),
+        ).toEqual(['Matemática Discreta', 'Programación IV']);
+
+        component.coursesSort.set({ key: 'courseName', direction: 'desc' });
+        fixture.detectChanges();
+
+        expect(lastQuery()?.courseIds).toEqual(['C-101', 'C-102']);
+      });
+
+      it('sends only the ids whose name matches the search, accents and case aside', () => {
+        openTab('Cursos');
+
+        component.courseSearch.set('programacion');
+        fixture.detectChanges();
+
+        expect(lastQuery()?.courseIds).toEqual(['C-101']);
+        expect(courseCards().length).toBe(1);
+      });
+
+      it('asks nothing and shows the filtered empty state when no course matches', () => {
+        openTab('Cursos');
+        const asked = courseBackend.queries.length;
+
+        component.courseSearch.set('zzz');
+        fixture.detectChanges();
+
+        expect(courseBackend.queries.length).toBe(asked);
+        expect(host().textContent).toContain('Limpiar filtros');
+        expect(courseCards().length).toBe(0);
+      });
+
+      it('leaves out the courses of the catalog outside the dates', () => {
+        catalogEntries.update(entries => [
+          ...entries,
+          { ...catalogEntry('C-102'), startDate: '2026-08-03', endDate: '2026-12-04' },
+        ]);
+        openTab('Cursos');
+
+        component.courseFromDate.set('2026-08-01');
+        fixture.detectChanges();
+
+        // C-101 ended on 2026-07-10, before the dates asked.
+        expect(lastQuery()?.courseIds).toEqual(['C-102']);
+      });
+
+      it('shows its own error and retry when the page cannot be read', () => {
+        openTab('Cursos');
+
+        courseBackend.error.set(new Error('boom'));
+        fixture.detectChanges();
+
+        expect(host().querySelector('.courses-results')?.textContent).toContain(
+          'Error al cargar KPIs',
+        );
+        const retry = Array.from(
+          host().querySelectorAll<HTMLButtonElement>('.courses-results button'),
+        ).find(button => (button.textContent ?? '').includes('Reintentar'));
+        retry?.click();
+
+        expect(courseBackend.reload).toHaveBeenCalled();
+      });
+
+      it('shows a skeleton while the first page is on its way', () => {
+        courseBackend.loading.set(true);
+
+        openTab('Cursos');
+
+        expect(
+          host().querySelector('.courses-results [role="status"] generic-skeleton'),
+        ).not.toBeNull();
+        expect(courseCards().length).toBe(0);
       });
     });
 
@@ -1117,6 +1329,8 @@ describe('KpiDashboardPageComponent', () => {
           ),
         );
         courseKpis.set(items);
+        // The order by name is resolved over the catalog, the place the names come from.
+        catalogEntries.set(items.map(entry => catalogEntry(entry.courseId)));
         openTab('Cursos');
         viewButton('Lista')?.click();
         fixture.detectChanges();

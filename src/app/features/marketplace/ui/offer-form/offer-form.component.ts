@@ -102,6 +102,7 @@ import {
 import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { OfferPreviewComponent } from '../offer-preview/offer-preview.component';
+import { StrictIntField } from './strict-int-field';
 import {
   TemplateCard,
   TemplatePickerComponent,
@@ -315,7 +316,9 @@ let nextLegendGroup = 0;
                   <app-help-hint [topic]="helpTopics.offerGeneral" />
                 </legend>
                 <!-- Always rendered so the notice is announced when it fills in. -->
-                <p class="sr-only" role="status" aria-live="polite">{{ nameLimitNotice() }}</p>
+                <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
+                  {{ nameLimitNotice() }}
+                </p>
                 <div class="tpi-form-grid">
                   <div class="name-field-row tpi-full">
                     <generic-input
@@ -366,13 +369,13 @@ let nextLegendGroup = 0;
                       [value]="coinPrice()"
                       [placeholder]="pricePlaceholder()"
                       [hint]="coinPriceError() ? '' : ('marketplace.offerForm.priceHelp' | t)"
-                      (keydown)="onCoinPriceKeydown($event)"
-                      (paste)="onCoinPricePaste($event)"
-                      (beforeinput)="onCoinPriceBeforeInput($event)"
-                      (input)="onCoinPriceInput($event)"
+                      (keydown)="coinPriceField.onKeydown($event)"
+                      (paste)="coinPriceField.onPaste($event)"
+                      (beforeinput)="coinPriceField.onBeforeInput($event)"
+                      (input)="coinPriceField.onInput($event)"
                       [error]="coinPriceError()"
                     />
-                    <p class="sr-only" role="status" aria-live="polite">
+                    <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
                       {{ coinPriceRejection() }}
                     </p>
                     <p class="note" role="status" aria-live="polite">
@@ -382,18 +385,24 @@ let nextLegendGroup = 0;
                   @if (aiCreditsCreate()) {
                     <!-- No stock of its own: LLM reserves these packages, and Mercado sells them. -->
                     <generic-input
+                      #packagesInput
                       [label]="'marketplace.offerForm.packagesLabel' | t"
                       type="text"
                       inputmode="numeric"
                       class="tpi-num"
-                      [appCodeField]="digitChar"
                       [maxlength]="packagesMaxDigits"
                       [required]="true"
                       [hint]="'marketplace.offerForm.packagesHint' | t: { max: maxPackagesText }"
                       [value]="packages()"
-                      (valueChange)="onIntFieldChange('packages', packages, $event)"
-                      [error]="visibleError('packages', packagesRawError())"
+                      (keydown)="packagesField.onKeydown($event)"
+                      (paste)="packagesField.onPaste($event)"
+                      (beforeinput)="packagesField.onBeforeInput($event)"
+                      (input)="packagesField.onInput($event)"
+                      [error]="packagesError()"
                     />
+                    <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
+                      {{ packagesRejection() }}
+                    </p>
                   } @else if (!(isEdit() && itemType() === 'AI_CREDITS')) {
                     <generic-input
                       [label]="'marketplace.offerForm.unitsLabel' | t"
@@ -563,20 +572,24 @@ let nextLegendGroup = 0;
                       }
                       @case ('AI_CREDITS') {
                         <generic-input
+                          #creditsQuantityInput
                           [label]="'marketplace.offerForm.aiCreditsTerm' | t"
                           type="text"
                           inputmode="numeric"
                           class="tpi-num"
-                          [appCodeField]="digitChar"
                           [maxlength]="fieldLength.aiCredits"
                           [hint]="aiCreditsHint()"
                           [required]="true"
                           [value]="creditsQuantity()"
-                          (valueChange)="
-                            onIntFieldChange('creditsQuantity', creditsQuantity, $event)
-                          "
-                          [error]="visibleError('creditsQuantity', creditsQuantityRawError())"
+                          (keydown)="creditsQuantityField.onKeydown($event)"
+                          (paste)="creditsQuantityField.onPaste($event)"
+                          (beforeinput)="creditsQuantityField.onBeforeInput($event)"
+                          (input)="creditsQuantityField.onInput($event)"
+                          [error]="creditsQuantityError()"
                         />
+                        <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
+                          {{ creditsQuantityRejection() }}
+                        </p>
                         @if (aiCreditsSimulated()) {
                           <generic-callout
                             tone="info"
@@ -823,6 +836,7 @@ let nextLegendGroup = 0;
         [rows]="4"
         [maxLength]="500"
         [showCount]="true"
+        [countLabel]="'marketplace.offerForm.descriptionCount' | t"
         [value]="customDescription()"
         (valueChange)="onFieldChange('customDescription', customDescription, $event)"
         [error]="visibleError('customDescription', customDescriptionRawError())"
@@ -1210,30 +1224,29 @@ export class OfferFormComponent {
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
   private readonly coinPriceInput = viewChild<GenericInput>('coinPriceInput');
-  readonly coinPriceRejectionCause = linkedSignal({
-    source: this.coinPrice,
-    computation: (): 'priceSpecialCharacters' | 'priceOverLimit' | null => null,
+  readonly coinPriceField = new StrictIntField({
+    value: this.coinPrice,
+    inputRef: this.coinPriceInput,
+    maxDigits: 6,
+    fieldName: 'coinPrice',
+    rawError: (): string => this.coinPriceRawError(),
+    touch: (field: string): void => this.touch(field),
+    visibleError: (field: string, raw: string): string => this.visibleError(field, raw),
+    i18n: this.i18n,
+    isAllowedSpecial: (value: string): boolean =>
+      this.isEdit() &&
+      isLegacyOfferPrice(this.initialValue()?.coinPrice) &&
+      value === String(this.initialValue()?.coinPrice),
+    extraGuidance: (rejection: string): string =>
+      rejection ? this.i18n.t('marketplace.offerForm.error.priceRange') : '',
   });
+  readonly coinPriceRejectionCause = this.coinPriceField.rejectionCause;
   readonly legacyCoinPriceIntact = computed(() => {
     const original = this.initialValue()?.coinPrice;
     return this.isEdit() && isLegacyOfferPrice(original) && this.coinPrice() === String(original);
   });
-  readonly coinPriceRejection = computed(() => {
-    this.i18n.lang();
-    const cause = this.coinPriceRejectionCause();
-    return cause ? this.i18n.t(`marketplace.offerForm.error.${cause}`) : '';
-  });
-  readonly coinPriceError = computed(() => {
-    this.i18n.lang();
-    const fieldError =
-      this.visibleError('coinPrice', this.coinPriceRawError()) ||
-      (this.coinPrice() ? this.coinPriceRawError() : '');
-    const rejection = this.coinPriceRejection();
-    // One message for a refused price: what the insertion did wrong and the range the field takes.
-    const guidance =
-      fieldError || (rejection ? this.i18n.t('marketplace.offerForm.error.priceRange') : '');
-    return [guidance, rejection].filter(Boolean).join(' ');
-  });
+  readonly coinPriceRejection = this.coinPriceField.rejection;
+  readonly coinPriceError = this.coinPriceField.error;
   readonly coinPriceFeedback = computed(() => {
     this.i18n.lang();
     if (this.coinPriceRejectionCause()) return '';
@@ -1244,6 +1257,22 @@ export class OfferFormComponent {
   readonly totalStock = signal('');
   /** AI credits only: packages LLM reserves for the offer. Never sent to Mercado as stock. */
   readonly packages = signal('');
+  private readonly packagesInput = viewChild<GenericInput>('packagesInput');
+  readonly packagesField = new StrictIntField({
+    value: this.packages,
+    inputRef: this.packagesInput,
+    maxDigits: (): number => this.packagesMaxDigits,
+    fieldName: 'packages',
+    rawError: (): string => this.packagesRawError(),
+    touch: (field: string): void => this.touch(field),
+    visibleError: (field: string, raw: string): string => this.visibleError(field, raw),
+    i18n: this.i18n,
+    overLimitMessage: (): string =>
+      this.i18n.t('marketplace.offerForm.error.valueOverLimit', { max: this.maxPackagesText }),
+  });
+  readonly packagesRejectionCause = this.packagesField.rejectionCause;
+  readonly packagesRejection = this.packagesField.rejection;
+  readonly packagesError = this.packagesField.error;
   /** Why the last keystroke or paste into the stock was refused; cleared on the next value. */
   readonly stockNotice = signal('');
   /** Keyboard duration fields retain the exact accepted text. */
@@ -1412,6 +1441,24 @@ export class OfferFormComponent {
   readonly consumptionRule = signal('');
   readonly livesGranted = signal('');
   readonly creditsQuantity = signal('');
+  private readonly creditsQuantityInput = viewChild<GenericInput>('creditsQuantityInput');
+  readonly creditsQuantityField = new StrictIntField({
+    value: this.creditsQuantity,
+    inputRef: this.creditsQuantityInput,
+    maxDigits: (): number => this.fieldLength.aiCredits,
+    fieldName: 'creditsQuantity',
+    rawError: (): string => this.creditsQuantityRawError(),
+    touch: (field: string): void => this.touch(field),
+    visibleError: (field: string, raw: string): string => this.visibleError(field, raw),
+    i18n: this.i18n,
+    overLimitMessage: (): string =>
+      this.i18n.t('marketplace.offerForm.error.valueOverLimit', {
+        max: this.format.number(MAX_AI_CREDITS_PACKAGE),
+      }),
+  });
+  readonly creditsQuantityRejectionCause = this.creditsQuantityField.rejectionCause;
+  readonly creditsQuantityRejection = this.creditsQuantityField.rejection;
+  readonly creditsQuantityError = this.creditsQuantityField.error;
 
   readonly touchedFields = signal<ReadonlySet<string>>(new Set());
   readonly submitAttempted = signal(false);
@@ -1558,7 +1605,9 @@ export class OfferFormComponent {
         totalStock,
         unitsSold,
         availableStock: totalStock === undefined ? undefined : Math.max(0, totalStock - unitsSold),
-        packagesAvailable: aiPackages ? (this.packagesCount() ?? undefined) : undefined,
+        packagesAvailable: aiPackages
+          ? (this.packagesCount() ?? undefined)
+          : offer?.packagesAvailable,
         active: true,
         configuration: this.buildConfiguration(),
         icon: { shape: this.iconShape(), variant: this.iconVariant() },
@@ -1823,6 +1872,8 @@ export class OfferFormComponent {
     if (this.isEdit() || this.itemType() !== 'AI_CREDITS') return '';
     const raw = this.creditsQuantity().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.aiCreditsRequired');
+    if (/[^0-9]/.test(raw))
+      return this.i18n.t('marketplace.offerForm.error.priceSpecialCharacters');
     return aiCreditsPackageOf(raw) !== null
       ? ''
       : this.i18n.t('marketplace.offerForm.error.aiCreditsInvalid', {
@@ -1843,6 +1894,8 @@ export class OfferFormComponent {
     if (!this.aiCreditsCreate()) return '';
     const raw = this.packages().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.packagesRequired');
+    if (/[^0-9]/.test(raw))
+      return this.i18n.t('marketplace.offerForm.error.priceSpecialCharacters');
     return this.packagesCount() !== null
       ? ''
       : this.i18n.t('marketplace.offerForm.error.packagesInvalid', {
@@ -2118,27 +2171,6 @@ export class OfferFormComponent {
     target.set(withOneDecimal(target()));
   }
 
-  /** Keep the previous text when a whole insertion is rejected; never coerce it into another price. */
-  onCoinPriceInput(event: Event): void {
-    if (!(event.target instanceof HTMLInputElement)) return;
-    const value = event.target.value;
-    const deleting = event instanceof InputEvent && event.inputType.startsWith('delete');
-    this.touch('coinPrice');
-    if (
-      this.canInsertCoinPrice(value) ||
-      (deleting && /^[0-9]*$/.test(value) && value.length < this.coinPrice().length)
-    ) {
-      this.coinPrice.set(value);
-      this.coinPriceRejectionCause.set(null);
-    } else {
-      this.setCoinPriceRejection(value);
-    }
-    // GenericInput owns a model too: restore both it and the native input after a rejected input
-    // event (autofill, IME, drop, or browsers without cancelable beforeinput).
-    this.coinPriceInput()?.value.set(this.coinPrice());
-    event.target.value = this.coinPrice();
-  }
-
   durationField(unit: 'days' | 'hours' | 'minutes'): WritableSignal<string> {
     return unit === 'days'
       ? this.publicationDays
@@ -2264,53 +2296,6 @@ export class OfferFormComponent {
           date: this.expiryAfter(this.publicationDuration()),
         })
       : this.i18n.t('marketplace.offerForm.duration.fromActivation');
-  }
-
-  onCoinPriceKeydown(event: KeyboardEvent): void {
-    if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return;
-    this.rejectCoinPriceInsertion(event, event.key);
-  }
-
-  onCoinPricePaste(event: ClipboardEvent): void {
-    this.rejectCoinPriceInsertion(event, event.clipboardData?.getData('text') ?? '');
-  }
-
-  onCoinPriceBeforeInput(event: Event): void {
-    if (
-      !(event instanceof InputEvent) ||
-      !event.inputType.startsWith('insert') ||
-      event.data === null
-    )
-      return;
-    this.rejectCoinPriceInsertion(event, event.data);
-  }
-
-  private setCoinPriceRejection(value: string): void {
-    this.coinPriceRejectionCause.set(
-      /[^0-9]/.test(value) ? 'priceSpecialCharacters' : 'priceOverLimit',
-    );
-  }
-
-  private canInsertCoinPrice(value: string): boolean {
-    return (
-      /^[0-9]{0,6}$/.test(value) ||
-      (this.isEdit() &&
-        isLegacyOfferPrice(this.initialValue()?.coinPrice) &&
-        value === String(this.initialValue()?.coinPrice))
-    );
-  }
-
-  private rejectCoinPriceInsertion(event: Event, inserted: string): void {
-    const target = event.target;
-    const value = target instanceof HTMLInputElement ? target.value : this.coinPrice();
-    const start =
-      target instanceof HTMLInputElement ? (target.selectionStart ?? value.length) : value.length;
-    const end = target instanceof HTMLInputElement ? (target.selectionEnd ?? start) : start;
-    const next = value.slice(0, start) + inserted + value.slice(end);
-    if (!this.canInsertCoinPrice(next)) {
-      event.preventDefault();
-      this.setCoinPriceRejection(next);
-    }
   }
 
   /** Stores the stock exactly as written: a bad value is flagged by validation, never rewritten. */
@@ -2522,8 +2507,9 @@ export class OfferFormComponent {
     }
     this.durationSubmitError.set(false);
     const step = this.activeStepId();
-    // A refused keystroke left the field with a value the professor did not type: moving on
-    // would carry that silent replacement into the offer, so say what was rejected first.
+    // A refused coin price keystroke can leave a legacy price the professor did not type: moving
+    // on would carry it into the offer, so say what was rejected first. Packages and credits
+    // have no such gate: `invalidFields` already validates their value.
     if ((step === 'pricing' || this.single()) && this.coinPriceRejectionCause()) {
       this.reveal(this.single() ? 'pricing' : step);
       return;
@@ -2587,6 +2573,9 @@ export class OfferFormComponent {
       this.livesGranted.set(String(config.livesGranted));
     } else if (config.itemType === 'AI_CREDITS') {
       this.creditsQuantity.set(String(config.creditsQuantity));
+    } else if (config.itemType === 'ROBOT_SKIN') {
+      // A skin has no parameters: the form does not edit it.
+      return;
     } else {
       this.multiplier.set(withOneDecimal(String(config.multiplier)));
       this.boostMode.set(config.boostMode);
@@ -2615,6 +2604,8 @@ export class OfferFormComponent {
         return { itemType, livesGranted: Number(this.livesGranted()) };
       case 'AI_CREDITS':
         return { itemType, creditsQuantity: Number(this.creditsQuantity()) };
+      case 'ROBOT_SKIN':
+        return { itemType };
       case 'BOOST_XP':
       case 'BOOST_COINS': {
         const mode = this.boostMode() as BoostConfiguration['boostMode'];

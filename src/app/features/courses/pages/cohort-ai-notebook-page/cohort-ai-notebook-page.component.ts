@@ -37,6 +37,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiUnsavedChangesRegistry } from '../../data-access/course-ai-unsaved-changes.guard';
 import {
   NotebookAnswerKey,
+  NotebookCoursePdfSettings,
   NotebookCourseSettings,
   NotebookResetPeriod,
 } from '../../data-access/notebook-course-settings.models';
@@ -53,8 +54,18 @@ import {
   changeOf,
   draftOf,
   firstDayOf,
+  hasOwnCap,
   invalidFields,
 } from './notebook-course-draft';
+import {
+  NotebookPdfDraft,
+  NotebookPdfDraftField,
+  pdfCeilingOf,
+  pdfChangeOf,
+  pdfDraftOf,
+  pdfInvalidFields,
+  pdfSwitchLocked,
+} from './notebook-pdf-draft';
 
 type Status = 'loading' | 'ready' | 'error';
 const PERIODS: readonly NotebookResetPeriod[] = ['DAILY', 'WEEKLY', 'MONTHLY'];
@@ -118,6 +129,27 @@ export class CohortAiNotebookPageComponent {
   protected readonly confirmLeave = signal(false);
   private leaveDecision: ((allow: boolean) => void) | null = null;
 
+  // "Resúmenes en PDF" (SDD 22, D14): editable with any key of the course, saved on its own.
+  protected readonly pdfSettings = signal<NotebookCoursePdfSettings | null>(null);
+  protected readonly pdfDraft = signal<NotebookPdfDraft | null>(null);
+  protected readonly pdfStatus = signal<Status>('loading');
+  protected readonly pdfSaving = signal(false);
+  protected readonly pdfError = signal<string | null>(null);
+  protected readonly pdfInvalid = computed<readonly NotebookPdfDraftField[]>(() => {
+    const settings = this.pdfSettings();
+    const draft = this.pdfDraft();
+    return settings && draft ? pdfInvalidFields(settings, draft) : [];
+  });
+  protected readonly pdfDirty = computed(() => {
+    const settings = this.pdfSettings();
+    const draft = this.pdfDraft();
+    return !!settings && !!draft && JSON.stringify(pdfDraftOf(settings)) !== JSON.stringify(draft);
+  });
+  protected readonly pdfLocked = computed(() => {
+    const settings = this.pdfSettings();
+    return settings ? pdfSwitchLocked(settings) : true;
+  });
+
   protected readonly keyOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'INSTITUTION', label: this.i18n.t('courseNotebookSettings.key.institution') },
     { value: 'TEACHER', label: this.i18n.t('courseNotebookSettings.key.own') },
@@ -165,7 +197,11 @@ export class CohortAiNotebookPageComponent {
   constructor() {
     effect(() => {
       const id = this.cohortId();
-      if (id) untracked(() => this.load(id));
+      if (id)
+        untracked(() => {
+          this.load(id);
+          this.loadPdf(id);
+        });
     });
     this.leaveRegistry.register(this);
     this.destroyRef.onDestroy(() => {
@@ -186,6 +222,105 @@ export class CohortAiNotebookPageComponent {
           this.status.set('error');
         },
       });
+  }
+
+  protected loadPdf(id: string): void {
+    this.pdfStatus.set('loading');
+    this.api
+      .getPdf(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: settings => this.showPdf(settings),
+        error: (err: unknown) => {
+          this.pdfError.set(userErrorMessage(err, this.i18n));
+          this.pdfStatus.set('error');
+        },
+      });
+  }
+
+  private showPdf(settings: NotebookCoursePdfSettings): void {
+    this.pdfSettings.set(settings);
+    this.pdfDraft.set(pdfDraftOf(settings));
+    this.pdfError.set(null);
+    this.pdfStatus.set('ready');
+  }
+
+  protected updatePdf<K extends keyof NotebookPdfDraft>(key: K, value: NotebookPdfDraft[K]): void {
+    this.pdfDraft.update(draft => (draft ? { ...draft, [key]: value } : draft));
+  }
+
+  protected savePdf(): void {
+    const id = this.cohortId();
+    const settings = this.pdfSettings();
+    const draft = this.pdfDraft();
+    if (!id || !settings || !draft || this.pdfInvalid().length > 0) return;
+    this.pdfSaving.set(true);
+    this.pdfError.set(null);
+    this.api
+      .savePdf(id, pdfChangeOf(settings, draft))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: saved => {
+          this.pdfSaving.set(false);
+          this.showPdf(saved);
+          // The files limit is shared with "Archivos": read it again so both show the same.
+          this.refreshSharedFiles(id);
+          this.toast.success(this.i18n.t('courseNotebookSettings.pdf.saved'));
+        },
+        error: (err: unknown) => {
+          this.pdfSaving.set(false);
+          this.pdfError.set(userErrorMessage(err, this.i18n));
+        },
+      });
+  }
+
+  /**
+   * Reads the settings again after saving the PDF limits without losing unsaved edits of the main
+   * form: only its files limit follows the saved value, unless the teacher was editing it too.
+   */
+  private refreshSharedFiles(id: string): void {
+    if (!this.dirty()) {
+      this.load(id);
+      return;
+    }
+    const before = this.settings();
+    this.api
+      .get(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: settings => {
+          const kept = this.draft();
+          const filesEdited = !!before && !!kept && kept.files !== draftOf(before).files;
+          this.settings.set(settings);
+          if (kept && !filesEdited) this.draft.set({ ...kept, files: draftOf(settings).files });
+        },
+        // The unsaved edits stay: the failure shows above the form, not as the error state.
+        error: (err: unknown) => this.error.set(userErrorMessage(err, this.i18n)),
+      });
+  }
+
+  protected discardPdf(): void {
+    const settings = this.pdfSettings();
+    if (settings) this.pdfDraft.set(pdfDraftOf(settings));
+  }
+
+  /** "Máximo de la institución: 10" with the institution key; the free choice otherwise. */
+  protected pdfHint(field: NotebookPdfDraftField): string {
+    const settings = this.pdfSettings();
+    if (!settings) return '';
+    const max = pdfCeilingOf(settings, field);
+    return max === null
+      ? this.i18n.t('courseNotebookSettings.pdf.hintOwnKey')
+      : this.i18n.t('courseNotebookSettings.pdf.hintCeiling', { max });
+  }
+
+  protected pdfFieldError(field: NotebookPdfDraftField): string {
+    if (!this.pdfInvalid().includes(field)) return '';
+    const settings = this.pdfSettings();
+    const max = settings ? pdfCeilingOf(settings, field) : null;
+    return max === null
+      ? this.i18n.t('courseNotebookSettings.pdf.errors.min')
+      : this.i18n.t('courseNotebookSettings.errors.range', { max });
   }
 
   private show(settings: NotebookCourseSettings): void {
@@ -292,7 +427,29 @@ export class CohortAiNotebookPageComponent {
   }
 
   /** Ceiling shown next to a field, or null without one. */
-  protected ceiling(field: 'limit' | 'files' | 'mb'): number | null {
+  /** The backend has the daily cap of the own key: its row shows. */
+  protected readonly showsOwnCap = computed(() => {
+    const settings = this.settings();
+    return !!settings && hasOwnCap(settings);
+  });
+
+  /** "Propio del curso" on the daily cap of the own key, when the course set its own. */
+  protected readonly ownCapIsOwn = computed(() => {
+    const value = this.settings()?.studentKeyDailyLimit;
+    return value !== null && value !== undefined;
+  });
+
+  /** "Referencia de la institución: 300 · máximo 300": the institution's cap is also the top. */
+  protected readonly ownCapHint = computed(() => {
+    const settings = this.settings();
+    const base = this.i18n.t('courseNotebookSettings.questions.ownKeyCapHint');
+    const value = settings?.defaults.studentKeyDailyLimit;
+    if (!settings?.editable || typeof value !== 'number') return base;
+    const reference = this.i18n.t('courseNotebookSettings.hintReference', { value, max: value });
+    return `${base} ${reference}`;
+  });
+
+  protected ceiling(field: 'limit' | 'files' | 'mb' | 'ownCap'): number | null {
     const settings = this.settings();
     return settings ? ceilingOf(settings, field) : null;
   }
@@ -309,7 +466,9 @@ export class CohortAiNotebookPageComponent {
   protected fieldError(field: NotebookDraftField): string {
     if (!this.invalid().includes(field)) return '';
     const top =
-      field === 'limit' || field === 'files' || field === 'mb' ? this.ceiling(field) : null;
+      field === 'limit' || field === 'files' || field === 'mb' || field === 'ownCap'
+        ? this.ceiling(field)
+        : null;
     return top === null
       ? this.i18n.t('courseNotebookSettings.errors.' + field)
       : this.i18n.t('courseNotebookSettings.errors.range', { max: top });
@@ -338,19 +497,25 @@ export class CohortAiNotebookPageComponent {
     return this.i18n.t('courseNotebookSettings.hintReference', { value, max });
   }
 
-  /** "lunes 08:30", "mañana 08:30", "el día 15 a las 08:30". */
+  /**
+   * When the questions renew, in one short shape for the three periods: "Todos los días · 00:00
+   * hs", "Cada lunes · 00:00 hs", "Cada día 15 · 00:00 hs" or "Cada fin de mes · 00:00 hs".
+   */
   protected nextReset(): string {
     const draft = this.draft();
     if (!draft) return '';
     const time = `${draft.hour.padStart(2, '0')}:${draft.minute.padStart(2, '0')}`;
-    if (draft.period === 'DAILY')
-      return this.i18n.t('courseNotebookSettings.preview.daily', { time });
-    const day = this.dayOptions().find(option => option.value === draft.day)?.label ?? '';
-    return this.i18n.t('courseNotebookSettings.preview.onDay', { day, time });
+    const every = 'courseNotebookSettings.preview.every';
+    let when: string;
+    if (draft.period === 'DAILY') when = this.i18n.t(`${every}.daily`);
+    else if (draft.period === 'WEEKLY') when = this.i18n.t(`${every}.week.${draft.day}`);
+    else if (draft.day === '0') when = this.i18n.t(`${every}.lastDay`);
+    else when = this.i18n.t(`${every}.monthDay`, { day: draft.day });
+    return this.i18n.t('courseNotebookSettings.preview.renewsAt', { when, time });
   }
 
   canLeave(): boolean | Promise<boolean> {
-    if (!this.dirty()) return true;
+    if (!this.dirty() && !this.pdfDirty()) return true;
     this.confirmLeave.set(true);
     return new Promise<boolean>(resolve => (this.leaveDecision = resolve));
   }

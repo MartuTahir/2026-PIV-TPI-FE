@@ -10,7 +10,6 @@ import {
   isChestEditorXpPrize,
 } from './chest-editor-form';
 import { chestPrizeLabel } from './chest-prize-display';
-import { ChestPrizeBlock, savedChestPrizeBlock } from './chest-prize-offers';
 import { ChestPrizeResponse, ChestRarity, isItemPrize } from './chest.models';
 import { ItemIcon, itemIconOf } from './item-icon';
 
@@ -34,17 +33,14 @@ export interface ChestEditorPrizeItem {
   readonly kind: ItemKind;
   readonly icon: ItemIcon;
   readonly rarity: ChestRarity;
-  /** Why the prize cannot stay in the chest; `null` when it can. */
-  readonly blockedReason: ChestPrizeBlock | null;
 }
 
 /**
  * The editor prizes, in their order, with the name and icon to show. A prize of the saved chest is
- * shown, and judged, by its frozen copy: tpi-market keeps it while the offer is sent again
+ * shown by its frozen copy: tpi-market keeps it while the offer is sent again
  * (`ChestPrizeMerger`, DEC-032), so a paused, edited or deleted offer does not matter. Any other
  * prize is shown by the offer as it was when it was picked. A coins prize is the coin and an XP
- * prize the XP sprite, both named by their amount (DEC-035 H6, DEC-033), and never blocked: they
- * have no offer.
+ * prize the XP sprite, both named by their amount (DEC-035 H6, DEC-033): they have no offer.
  * @param prizes the editor prizes
  * @param savedPrizes prizes of the chest being edited; empty when creating
  * @param offers the course offers the editor knows: the picked ones and the visible page
@@ -71,7 +67,6 @@ export function chestEditorPrizeItems(
         kind: 'coin',
         icon: itemIconOf(undefined, null),
         rarity: prize.rarity,
-        blockedReason: null,
       };
     }
     if (isChestEditorXpPrize(prize)) {
@@ -82,7 +77,6 @@ export function chestEditorPrizeItems(
         kind: 'xp',
         icon: itemIconOf(undefined, null),
         rarity: prize.rarity,
-        blockedReason: null,
       };
     }
     const offerId = prize.sourceOfferId;
@@ -95,7 +89,6 @@ export function chestEditorPrizeItems(
         kind: auctionItemKind(copy.itemType ?? undefined),
         icon: itemIconOf(copy.itemType, copy, copy),
         rarity: prize.rarity,
-        blockedReason: savedChestPrizeBlock(copy),
       };
     }
     const offer = offerId == null ? undefined : current.get(offerId);
@@ -106,8 +99,6 @@ export function chestEditorPrizeItems(
       kind: auctionItemKind(offer?.itemType),
       icon: offer?.icon ?? itemIconOf(undefined, null),
       rarity: prize.rarity,
-      // The server only lists offers that can be a prize, so a newly picked one never is blocked.
-      blockedReason: null,
     };
   });
 }

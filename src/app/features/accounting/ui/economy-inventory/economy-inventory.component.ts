@@ -9,6 +9,7 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
@@ -30,6 +31,7 @@ import type {
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -38,6 +40,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption, ItemSlotState } from '@2026-p4-fe/ui';
 
+import { isNotActivatedTtl } from '../../data-access/item-ttl';
 import { sectionOfRow, sectionOfScope } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
@@ -52,13 +55,13 @@ import {
   backpackItems,
   buildLayout,
   canEquipIn,
-  firstFreeSlot,
   freeSlotFrom,
   layoutIds,
   isOverflowing,
   layoutSelection,
   placeUnit,
   removeUnit,
+  rowsOf,
   slotOf,
   unitIds,
 } from '../../data-access/equip-layout';
@@ -77,7 +80,7 @@ import {
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { tileScope } from '../../data-access/item-art';
-import type { ItemLedgerEntry } from '../../data-access/item-ledger';
+import type { WalletMovement } from '../../data-access/accounting-movements';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { InventoryFiltersComponent } from '../inventory-filters/inventory-filters.component';
 import type { FilterMenu } from '../inventory-filters/inventory-filters.component';
@@ -158,6 +161,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     CdkDropListGroup,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericDrawer,
@@ -193,7 +197,7 @@ export class EconomyInventoryComponent {
   readonly preferredRow = input<BagRow | null>(null);
 
   /** Item movements of the ledger beside the list; the map menu does not show it. */
-  readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
+  readonly ledgerEntries = input<readonly WalletMovement[]>([]);
   readonly ledgerLoading = input(false);
   readonly ledgerError = input(false);
   /** The drawer with the item movements is open; the page header opens it. */
@@ -220,6 +224,9 @@ export class EconomyInventoryComponent {
     // Checked after rendering, once the tiles of the new page are there.
     afterRenderEffect(() => {
       if (this.picked() && !this.popupAnchor()) untracked(() => this.picked.set(null));
+    });
+    effect(() => {
+      if (this.saveError()) untracked(() => this.stashMove.set(null));
     });
     // The menu of items hangs from the chosen slot, which the suitcase draws: found after rendering.
     afterRenderEffect(() => {
@@ -320,6 +327,42 @@ export class EconomyInventoryComponent {
     above: false,
     align: 'center',
   });
+
+  /** Pending TTL item to equip after the student confirms the start of its countdown. */
+  protected readonly pendingTtlEquip = signal<{
+    itemId: string;
+    slot: BagSlot;
+    item: AccountingItem;
+  } | null>(null);
+  protected readonly confirmTtlOpen = signal(false);
+  protected readonly confirmTtlTitle = computed(() => {
+    const pending = this.pendingTtlEquip();
+    return pending
+      ? this.i18n.t('accounting.inventory.ttlConfirm.title', { name: pending.item.name })
+      : '';
+  });
+  protected readonly confirmTtlMessage = computed(() => {
+    const pending = this.pendingTtlEquip();
+    return pending
+      ? this.i18n.t('accounting.inventory.ttlConfirm.message', {
+          n: pending.item.durationMinutes ?? 0,
+        })
+      : '';
+  });
+
+  protected confirmTtlEquip(): void {
+    const pending = this.pendingTtlEquip();
+    this.confirmTtlOpen.set(false);
+    this.pendingTtlEquip.set(null);
+    if (pending) {
+      this.equipInto(pending.itemId, pending.slot, true);
+    }
+  }
+
+  protected cancelTtlEquip(): void {
+    this.confirmTtlOpen.set(false);
+    this.pendingTtlEquip.set(null);
+  }
 
   /** Last unit equipped or removed, by any means; the 3D backpack takes it in or gives it back. */
   protected readonly stashMove = signal<StashMove | null>(null);
@@ -478,11 +521,7 @@ export class EconomyInventoryComponent {
     if (target && this.menuLayout()) {
       return this.i18n.t('accounting.inventory.targetHint', { scope: target.scope });
     }
-    return isOverflowing(this.layout())
-      ? this.i18n.t('accounting.inventory.overflow')
-      : this.menuLayout()
-        ? null
-        : this.i18n.t('accounting.inventory.slotHint');
+    return isOverflowing(this.layout()) ? this.i18n.t('accounting.inventory.overflow') : null;
   });
 
   /** Items with units outside the backpack, the ones the list can show. */
@@ -505,12 +544,31 @@ export class EconomyInventoryComponent {
   );
 
   /**
-   * True when a slot is chosen and the item cannot go in its row, so the list fades it and the
-   * ones that can stand out.
+   * Whether a row already holds an item with the given effect (tpi-accounting#390).
+   * A challenge takes at most one item of each effect per row.
+   */
+  protected rowHasEffect(
+    row: BagRow,
+    effect: string | undefined,
+    ignoreInstanceId?: string,
+  ): boolean {
+    if (!effect) return false;
+    const items = this.unitItems();
+    return this.layout()[row].some(
+      id => id !== null && id !== ignoreInstanceId && items.get(id)?.effect === effect,
+    );
+  }
+
+  /**
+   * True when a slot is chosen and the item cannot go in its row (either wrong scope or duplicate effect),
+   * so the list fades it and the ones that can stand out.
    */
   protected isOffTarget(item: ItemFit): boolean {
     const target = this.targetInfo();
-    return target !== null && !canEquipIn(item, target.row);
+    return (
+      target !== null &&
+      (!canEquipIn(item, target.row) || this.rowHasEffect(target.row, item.effect))
+    );
   }
 
   /** The chosen slot as drawn, which the menu of items hangs from; `null` with no slot chosen. */
@@ -529,7 +587,10 @@ export class EconomyInventoryComponent {
   protected readonly slotChoices = computed((): SlotChoice[] => {
     const target = this.targetInfo();
     if (!target) return [];
-    const fitting = this.available().filter(entry => canEquipIn(entry.item, target.row));
+    const fitting = this.available().filter(
+      entry =>
+        canEquipIn(entry.item, target.row) && !this.rowHasEffect(target.row, entry.item.effect),
+    );
     return sortInventory(fitting, 'name', this.i18n.locale()).map(entry => ({
       item: entry.item,
       free: entry.free.length,
@@ -594,7 +655,7 @@ export class EconomyInventoryComponent {
     if (!target || this.saving()) return;
     const anchor = this.slotAnchor();
     // A unit that was taken in the meantime (a challenge spent it) leaves nothing to place: say so.
-    if (!this.equipInto(itemId, target))
+    if (!this.equipInto(itemId, target) && !this.confirmTtlOpen())
       this.notice.set(this.i18n.t('accounting.inventory.noFreeSlot'));
     this.target.set(null);
     afterNextRender(() => anchor?.querySelector<HTMLElement>('button')?.focus(), {
@@ -778,7 +839,7 @@ export class EconomyInventoryComponent {
   protected slotState(row: BagRow, index: number): ItemSlotState {
     const incoming = this.incoming();
     if (!incoming) return this.isTarget(row, index) ? 'ready' : 'empty';
-    return canEquipIn(incoming, row) ? 'ready' : 'off';
+    return canEquipIn(incoming, row) && !this.rowHasEffect(row, incoming.effect) ? 'ready' : 'off';
   }
 
   protected isTarget(row: BagRow, index: number): boolean {
@@ -813,15 +874,23 @@ export class EconomyInventoryComponent {
     }
   }
 
-  /** Why an item has no slot to go to now: the chosen row is another one, or none is free. */
+  /** Why an item has no slot to go to now: the chosen row is another one, none is free, or duplicate effect. */
   protected noSlotReason(item: AccountingItem): string {
     this.i18n.lang();
     const target = this.targetInfo();
-    if (target && !canEquipIn(item, target.row)) {
-      return this.i18n.t('accounting.inventory.doesNotFitTarget', {
-        item: item.name,
-        scope: target.scope,
-      });
+    if (target) {
+      if (!canEquipIn(item, target.row)) {
+        return this.i18n.t('accounting.inventory.doesNotFitTarget', {
+          item: item.name,
+          scope: target.scope,
+        });
+      }
+      if (this.rowHasEffect(target.row, item.effect)) {
+        return this.i18n.t('accounting.inventory.rejected.ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW');
+      }
+    }
+    if (item.effect && rowsOf(item).every(row => this.rowHasEffect(row, item.effect))) {
+      return this.i18n.t('accounting.inventory.rejected.ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW');
     }
     return this.i18n.t('accounting.inventory.noFreeSlot');
   }
@@ -861,7 +930,9 @@ export class EconomyInventoryComponent {
     const selected = this.selected();
     if (selected?.from !== 'pool' || !selected.slot) return;
     this.equipInto(selected.item.id, selected.slot);
-    this.focusPopup();
+    if (!this.confirmTtlOpen()) {
+      this.focusPopup();
+    }
   }
 
   /**
@@ -903,19 +974,24 @@ export class EconomyInventoryComponent {
   protected remove(instanceId: string): void {
     if (this.reservedUnits().has(instanceId) || !slotOf(this.layout(), instanceId)) return;
     if (this.isPicked({ from: 'slot', instanceId })) this.picked.set(null);
-    this.stashMove.set({ direction: 'out' });
+    const item = this.unitItems().get(instanceId);
+    this.stashMove.set({ direction: 'out', art: item?.art });
     this.commit(removeUnit(this.layout(), instanceId));
   }
 
   protected dragStarted(item: ItemFit): void {
-    this.dragging.set({ scope: item.scope, usableInExams: item.usableInExams });
+    this.dragging.set({
+      scope: item.scope,
+      usableInExams: item.usableInExams,
+      effect: item.effect,
+    });
   }
 
   protected dragEnded(): void {
     this.dragging.set(null);
   }
 
-  /** Only free slots of a row the dragged item fits take it. */
+  /** Only free slots of a row the dragged item fits and that does not already have its effect take it. */
   protected readonly canEnterSlot = (
     drag: CdkDrag<SuitcaseDragData>,
     drop: CdkDropList<BagSlot>,
@@ -923,10 +999,10 @@ export class EconomyInventoryComponent {
     const { row, index } = drop.data;
     const current = this.layout()[row][index];
     const data = drag.data;
-    return (
-      canEquipIn(data, row) &&
-      (current === null || (data.from === 'slot' && current === data.instanceId))
-    );
+    if (!canEquipIn(data, row)) return false;
+    if (current !== null && (data.from !== 'slot' || current !== data.instanceId)) return false;
+    const ignoreId = data.from === 'slot' ? data.instanceId : undefined;
+    return !this.rowHasEffect(row, data.effect, ignoreId);
   };
 
   /** The stock only takes units that come from a slot. */
@@ -938,6 +1014,13 @@ export class EconomyInventoryComponent {
     const slot = event.container.data;
     if (data.from === 'pool') {
       this.equipInto(data.itemId, slot);
+      return;
+    }
+    const item = this.unitItems().get(data.instanceId);
+    if (item && this.rowHasEffect(slot.row, item.effect, data.instanceId)) {
+      this.notice.set(
+        this.i18n.t('accounting.inventory.rejected.ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW'),
+      );
       return;
     }
     const next = placeUnit(this.layout(), data.instanceId, data, slot);
@@ -1017,18 +1100,24 @@ export class EconomyInventoryComponent {
 
   /**
    * Keeps a page as large as the list: the columns its grid draws times the rows of tiles that fit
-   * its height. Stacked on a small screen the list grows with its page, so the page stays fixed.
+   * its height. Stacked on a small screen, or in the menu strip, the list grows with its page, so
+   * the page stays fixed.
    */
   private fitPageToList(): void {
     const list = this.results()?.nativeElement;
     if (!list || typeof ResizeObserver === 'undefined') return;
     const fit = (): void => {
+      const style = getComputedStyle(list);
+      const columns = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+      // The menu strip has no height of its own: it grows with its page, so a page is a few rows.
+      if (this.menuLayout()) {
+        this.pageSize.set(columns * MIN_POOL_ROWS);
+        return;
+      }
       if (window.matchMedia(STACKED_LAYOUT).matches) {
         this.pageSize.set(POOL_PAGE_SIZE);
         return;
       }
-      const style = getComputedStyle(list);
-      const columns = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1;
       const gap = parseFloat(style.rowGap) || 0;
       const room =
         list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
@@ -1045,18 +1134,44 @@ export class EconomyInventoryComponent {
   }
 
   /** Where an item goes now: the chosen slot (or the next free one of its row) when there is one,
-   * else the first free slot it fits, in the preferred row first; `null` when it does not fit. */
+   * else the first free slot it fits, in the preferred row first; `null` when it does not fit or duplicates an effect. */
   private slotFor(item: ItemFit): BagSlot | null {
     const target = this.targetInfo();
-    if (!target) return firstFreeSlot(this.layout(), item, this.preferredRow());
-    return canEquipIn(item, target.row) ? freeSlotFrom(this.layout(), target) : null;
+    if (target) {
+      if (!canEquipIn(item, target.row)) return null;
+      if (this.rowHasEffect(target.row, item.effect)) return null;
+      return freeSlotFrom(this.layout(), target);
+    }
+    const rows = rowsOf(item);
+    const preferred = this.preferredRow();
+    const serves = (row: BagRow): boolean => row === preferred || row === 'ALL_CHALLENGES';
+    const ordered = preferred
+      ? [...rows.filter(serves), ...rows.filter(row => !serves(row))]
+      : rows;
+    for (const row of ordered) {
+      if (this.rowHasEffect(row, item.effect)) continue;
+      const index = this.layout()[row].indexOf(null);
+      if (index >= 0) return { row, index };
+    }
+    return null;
   }
 
   /** Puts a free unit of the item in the slot; `false` when there is none to place. */
-  private equipInto(itemId: string, slot: BagSlot): boolean {
+  private equipInto(itemId: string, slot: BagSlot, confirmed = false): boolean {
     const entry = this.stock().get(itemId);
     const unit = entry?.free[0];
     if (!entry || !unit) return false;
+    if (this.rowHasEffect(slot.row, entry.item.effect, unit)) {
+      this.notice.set(
+        this.i18n.t('accounting.inventory.rejected.ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW'),
+      );
+      return false;
+    }
+    if (!confirmed && isNotActivatedTtl(entry.item)) {
+      this.pendingTtlEquip.set({ itemId, slot, item: entry.item });
+      this.confirmTtlOpen.set(true);
+      return false;
+    }
     const next = placeUnit(this.layout(), unit, entry.item, slot);
     if (!next) return false;
     if (entry.free.length === 1 && this.isPicked({ from: 'pool', itemId })) {
@@ -1067,7 +1182,7 @@ export class EconomyInventoryComponent {
     if (target?.row === slot.row && target.index === slot.index) {
       this.target.set(freeSlotFrom(next, slot));
     }
-    this.stashMove.set({ direction: 'in' });
+    this.stashMove.set({ direction: 'in', art: entry.item.art });
     this.commit(next);
     return true;
   }

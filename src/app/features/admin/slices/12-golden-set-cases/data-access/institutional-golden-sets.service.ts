@@ -29,7 +29,7 @@ const WIRE = { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) };
 /**
  * Data-access of the institutional golden set (S12 cases): the golden set the institutional
  * calibration profile calibrates with and the one every course can copy as its base. Same shape
- * and rules as a course golden set (3 to 5 cases, scores from 0 to 100), with one more: every case
+ * and rules as a course golden set (3 to 12 cases, scores from 0 to 100), with one more: every case
  * scores exactly the five institutional dimensions.
  */
 @Injectable({ providedIn: 'root' })
@@ -97,7 +97,7 @@ export class InstitutionalGoldenSetsService {
     return this.http.delete<void>(this.caseUrl(versionId, caseId), WIRE);
   }
 
-  /** @param versionId a draft with 3 to 5 cases @returns completes when published */
+  /** @param versionId a draft with 3 to 12 cases @returns completes when published */
   publish(versionId: string): Observable<void> {
     return this.http.post<void, void>(`${this.versionUrl(versionId)}/publish`, undefined, WIRE);
   }

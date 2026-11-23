@@ -46,6 +46,51 @@ export class ItemCategoryService {
     this.course.set(cohortId);
   }
 
+  /** Lists one course's categories without changing the course currently selected by the UI. */
+  listForCourse(cohortId: string): Observable<ItemCategory[]> {
+    return this.httpService.get<ItemCategory[]>(ITEM_CATEGORIES_PATH, {
+      params: { [COHORT_PARAM]: cohortId },
+      context: skipErrorToast(),
+    });
+  }
+
+  /**
+   * Creates a course category or subcategory and reuses a matching sibling after a concurrent
+   * creation wins the unique-name race.
+   * @param cohortId the course that owns the category
+   * @param name the category name
+   * @param parentId the destination parent category; omitted for a first-level category
+   * @returns the created or already-existing category
+   */
+  createForCourse(cohortId: string, name: string, parentId?: number): Observable<ItemCategory> {
+    const params: Record<string, string> = { [COHORT_PARAM]: cohortId };
+    if (parentId !== undefined) {
+      params['parentId'] = String(parentId);
+    }
+    const normalizedName = name.trim().toLowerCase();
+    return this.httpService
+      .post<ItemCategory>(ITEM_CATEGORIES_PATH, { name }, { params, context: skipErrorToast() })
+      .pipe(
+        catchError((error: unknown) =>
+          errorStatus(error) === 409
+            ? this.listForCourse(cohortId).pipe(
+                map(categories =>
+                  categories.find(
+                    category =>
+                      (category.parentId ?? undefined) === parentId &&
+                      category.name.trim().toLowerCase() === normalizedName,
+                  ),
+                ),
+                switchMap(category => (category ? of(category) : throwError(() => error))),
+              )
+            : throwError(() => error),
+        ),
+        tap(() => {
+          if (this.course() === cohortId) this.reload();
+        }),
+      );
+  }
+
   /**
    * Creates a category in the course in use, or a subcategory of one. A repeated name among its
    * siblings answers 409 with `name: item.category.name_taken`; past the limit, 422; a parent that

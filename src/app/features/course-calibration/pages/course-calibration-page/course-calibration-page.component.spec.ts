@@ -52,7 +52,6 @@ describe('CourseCalibrationPageComponent', () => {
         {
           provide: CourseCalibrationRunsService,
           useValue: {
-            groupsResource: list,
             activeResource: (): FakeResource<undefined> => fakeResource(undefined),
           },
         },
@@ -62,7 +61,7 @@ describe('CourseCalibrationPageComponent', () => {
         },
         {
           provide: CourseGoldenSetsService,
-          useValue: { goldenSetsResource: list, baseVersionsResource: list },
+          useValue: { goldenSetsResource: list },
         },
         { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
         {

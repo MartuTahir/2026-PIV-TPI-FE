@@ -1,13 +1,47 @@
 import {
+  MOVEMENT_FILTERS,
   applyFilter,
+  staffMovementParts,
   type FilteredMovement,
   type MovementFilter,
+  type MovementFilterParams,
   type StaffMovement,
 } from './staff-economy';
 
+/** Query params of the types picked: with several, a movement of any of them matches. */
+export function typeParams(types: readonly MovementFilter[]): Record<string, string | string[]> {
+  const filters = types.map((type): MovementFilterParams => MOVEMENT_FILTERS[type]);
+  const resources = new Set(filters.flatMap(filter => filter.resource ?? []));
+  const movementTypes = new Set(filters.flatMap(filter => filter.movement_type ?? []));
+  return {
+    ...(resources.size ? { resource: [...resources] } : {}),
+    ...(movementTypes.size ? { movement_type: [...movementTypes] } : {}),
+    ...(types.length > 1 ? { match: 'any' } : {}),
+  };
+}
+
+/**
+ * Whether only Mercado's sales can tell what these types show: a chest is paid as a purchase.
+ * Both of them at once, or every movement of coins, take the two alike: Accounting answers alone.
+ */
+export function needsSalesToFilter(types: readonly MovementFilter[]): boolean {
+  return !types.includes('coins') && types.includes('purchase') !== types.includes('chest');
+}
+
+/** Whether the server lists the transaction for this type alone. */
+function matchesType(movement: StaffMovement, type: MovementFilter): boolean {
+  const { resource, movement_type }: MovementFilterParams = MOVEMENT_FILTERS[type];
+  return staffMovementParts(movement).some(
+    part =>
+      resource?.includes(part.resource.toUpperCase()) === true ||
+      movement_type?.includes(part.movementType) === true,
+  );
+}
+
 /**
  * The transactions of any of several types, in the order of the list. None picked is every type.
- * A transaction two types take shows once.
+ * A transaction two types take shows once. The server answers the union of the types, so each
+ * one only takes its own here: "Vidas" never lets a chest in beside "Compras".
  */
 export function applyTypes(
   transactions: readonly StaffMovement[],
@@ -17,7 +51,8 @@ export function applyTypes(
   if (types.length <= 1) return applyFilter(transactions, types[0] ?? 'all', chestOrders);
   const shown = new Map<string, FilteredMovement>();
   for (const type of types) {
-    for (const item of applyFilter(transactions, type, chestOrders)) {
+    const own = transactions.filter(movement => matchesType(movement, type));
+    for (const item of applyFilter(own, type, chestOrders)) {
       if (!shown.has(item.movement.id)) shown.set(item.movement.id, item);
     }
   }
@@ -45,26 +80,22 @@ export function coinsAmountOf(item: FilteredMovement): number | null {
   return item.amounts.find(part => part.resource === 'coins')?.amount ?? null;
 }
 
+/** Most coins an entry holds (DECIMAL(12,2) in Accounting): a larger bound is a 400. */
+const LARGEST_AMOUNT = 9_999_999_999.99;
+
 /**
- * Keeps the transactions of one direction and inside the range: a credit adds coins (> 0), a debit
- * takes them (< 0), and the range compares the absolute amount. A reversal reads by its own sign.
- * A transaction with no coins part (only items or lives) is kept only when no direction and no
- * range is set: it has no amount to compare.
+ * Query params of the direction and the range. Accounting compares them with the net coins of the
+ * transaction, and a transaction without coins passes neither.
  */
-export function applyDirectionAndAmount(
-  items: readonly FilteredMovement[],
+export function coinsParams(
   direction: MovementDirection,
-  range: AmountRange,
-): FilteredMovement[] {
-  if (direction === 'all' && range.min === null && range.max === null) return [...items];
-  return items.filter(item => {
-    const amount = coinsAmountOf(item);
-    if (amount === null) return false;
-    if (direction === 'credit' && amount <= 0) return false;
-    if (direction === 'debit' && amount >= 0) return false;
-    const size = Math.abs(amount);
-    return (range.min === null || size >= range.min) && (range.max === null || size <= range.max);
-  });
+  { min, max }: AmountRange,
+): Record<string, string | number> {
+  return {
+    ...(direction === 'all' ? {} : { direction }),
+    ...(min === null ? {} : { min_amount: Math.min(min, LARGEST_AMOUNT) }),
+    ...(max === null ? {} : { max_amount: Math.min(max, LARGEST_AMOUNT) }),
+  };
 }
 
 /** A number of coins as typed: digits of a whole amount. */
@@ -94,28 +125,4 @@ export function amountRangeProblem(min: string, max: string): null | 'invalid' |
 export function amountRangeOf(min: string, max: string): AmountRange {
   if (amountRangeProblem(min, max)) return OPEN_AMOUNT_RANGE;
   return { min: parseAmountBound(min) ?? null, max: parseAmountBound(max) ?? null };
-}
-
-/** What the list filters on screen, taken at once so a read and its export agree. */
-export interface ListFilters {
-  types: readonly MovementFilter[];
-  direction: MovementDirection;
-  range: AmountRange;
-}
-
-/**
- * The transactions the filters show, with the amounts each one shows: the type first (it decides
- * which parts the amount column shows), then the direction and the amount of the coins. The list
- * and its export go through here, so the file always has the rows the list would.
- */
-export function applyListFilters(
-  transactions: readonly StaffMovement[],
-  filters: ListFilters,
-  chestOrders: ReadonlySet<string>,
-): FilteredMovement[] {
-  return applyDirectionAndAmount(
-    applyTypes(transactions, filters.types, chestOrders),
-    filters.direction,
-    filters.range,
-  );
 }

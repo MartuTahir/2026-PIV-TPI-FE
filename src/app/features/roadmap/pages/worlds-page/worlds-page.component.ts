@@ -372,7 +372,7 @@ function supportsWebgl(): boolean {
         <!-- Loading overlay: keeps the loading screen visible until 3D engine, textures, and models are fully loaded and rendered -->
         @if (webgl && !engineReady()) {
           <div class="worlds-loading-overlay" aria-live="polite">
-            <app-avatar-run-loader [label]="'worldsPage.loading'" />
+            <app-avatar-run-loader bare [label]="'worldsPage.loading'" />
           </div>
         }
       </div>
@@ -405,6 +405,30 @@ function supportsWebgl(): boolean {
           {{ 'worldsPage.backToClasses' | t }}
         </a>
       </generic-empty-state>
+    } @else if (store.roadmapStatus() === 'error' && store.roadmapDenied()) {
+      <!--
+        403: a retry never opens it, so the way out is the course list, not «check the connection».
+        Only ROADMAP_STUDENT_NOT_ENROLLED is named as «not enrolled»; any other refusal (a
+        commission that is not the student's, for instance) gets the general text.
+      -->
+      <generic-empty-state
+        [title]="
+          (store.roadmapDenied() === 'not-enrolled'
+            ? 'worldsPage.deniedTitle'
+            : 'worldsPage.forbiddenTitle'
+          ) | t
+        "
+        [description]="
+          (store.roadmapDenied() === 'not-enrolled'
+            ? 'worldsPage.deniedBody'
+            : 'worldsPage.forbiddenBody'
+          ) | t
+        "
+      >
+        <a action genericButton variant="primary" size="sm" routerLink="/courses">
+          {{ 'worldsPage.backToClasses' | t }}
+        </a>
+      </generic-empty-state>
     } @else if (store.roadmapStatus() === 'error') {
       <generic-empty-state
         [title]="'worldsPage.loadError' | t"
@@ -416,7 +440,7 @@ function supportsWebgl(): boolean {
       </generic-empty-state>
     } @else {
       <div class="worlds-loading-page">
-        <app-avatar-run-loader [label]="'worldsPage.loading'" />
+        <app-avatar-run-loader bare [label]="'worldsPage.loading'" />
       </div>
     }
     @if (settingsOpen()) {
@@ -499,7 +523,7 @@ export class WorldsPageComponent implements OnDestroy {
           id: roadmap.courseCohortId,
           name: roadmap.name,
           // Each unit, then a small island per zone next to it, reached through a portal (HU-58)
-          sections: archipelagoSectionsOf(roadmap.sections),
+          sections: archipelagoSectionsOf(roadmap.sections, { hideUnavailable: this.student() }),
         }
       : null;
   });

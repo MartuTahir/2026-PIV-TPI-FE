@@ -1,10 +1,10 @@
 @if (canManage()) {
-  <section class="policy" [class.policy-side]="layout() === 'side'">
+  <section class="policy">
     @if (pendingMode(); as pending) {
       <generic-callout
         tone="warning"
-        [density]="layout() === 'side' ? 'compact' : 'comfortable'"
-        [title]="layout() === 'side' ? undefined : ('admin.llm.policy.pending.title' | t)"
+        density="comfortable"
+        [title]="'admin.llm.policy.pending.title' | t"
       >
         <p class="pending-body">
           {{
@@ -32,153 +32,19 @@
     }
 
     <section class="policy-section">
-      @if (layout() === 'side') {
-        <generic-segmented
-          [label]="'admin.llm.policy.who.title' | t"
-          [options]="modeSegmentOptions()"
-          [value]="mode()"
-          (valueChange)="onMode($event)"
-        />
-        <p class="policy-help mode-description">
-          {{ describeMode(mode()) }}
-        </p>
-      } @else {
-        <generic-option-cards
-          [name]="'policy-mode-' + fn()"
-          [label]="'admin.llm.policy.who.title' | t"
-          density="compact"
-          [options]="modeOptions()"
-          [value]="mode()"
-          (valueChange)="onMode($event)"
-        />
-      }
+      <h3 class="policy-label" aria-hidden="true">{{ 'admin.llm.policy.who.title' | t }}</h3>
+      <generic-option-cards
+        [name]="'policy-mode-' + fn()"
+        [label]="'admin.llm.policy.who.title' | t"
+        density="compact"
+        [options]="modeOptions()"
+        [value]="mode()"
+        (valueChange)="onMode($event)"
+      />
     </section>
 
-    @if (layout() !== 'side') {
-      @if (holdApplies() && mode() !== 'ORGANIZATION') {
-        <div class="setting-row">
-          <generic-icon class="setting-icon" name="clock" [size]="20" />
-          <div class="setting-text">
-            <span class="setting-title" [id]="'policy-hold-' + fn()">
-              {{ 'admin.llm.policy.hold.title' | t }}
-            </span>
-            <p class="policy-help">{{ 'admin.llm.policy.hold.subtitle' | t }}</p>
-          </div>
-          <div class="setting-control">
-            <generic-input
-              class="hold-input"
-              type="number"
-              inputmode="numeric"
-              min="1"
-              unit="h"
-              [max]="maxHold"
-              [ariaLabel]="'admin.llm.policy.hold.label' | t"
-              [error]="submitted() ? errors().hold : ''"
-              [(value)]="holdHours"
-            />
-          </div>
-        </div>
-      }
-
-      @if (fallbackEditable()) {
-        <section class="policy-section" [attr.aria-labelledby]="'policy-fallback-' + fn()">
-          <div class="policy-header">
-            <span class="icon-tile"><generic-icon name="key" [size]="20" /></span>
-            <div class="setting-text">
-              <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
-                {{ 'admin.llm.policy.fallback.title' | t }}
-              </h3>
-              <p class="policy-help">{{ 'admin.llm.policy.fallback.subtitle' | t }}</p>
-            </div>
-          </div>
-          @if (fallbackReadOnly()) {
-            <p class="policy-help">{{ 'admin.llm.policy.fallback.scheduledReadOnly' | t }}</p>
-          }
-          <div class="switch-row">
-            <generic-switch
-              [label]="'admin.llm.policy.fallback.label' | t"
-              [hint]="
-                fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''
-              "
-              [disabled]="fallbackBlocked() || fallbackReadOnly()"
-              [checked]="fallbackOn()"
-              (checkedChange)="onFallback($event)"
-            />
-            <generic-popover
-              [triggerLabel]="'admin.llm.policy.fallback.infoLabel' | t"
-              [panelLabel]="'admin.llm.policy.fallback.infoLabel' | t"
-              placement="bottom"
-              alignment="end"
-              [width]="320"
-              [(open)]="fallbackHelpOpen"
-            >
-              <span popoverTrigger class="glyph">
-                <generic-status-icon tone="info" [size]="16" />
-              </span>
-              <div class="hint-popover-content">
-                <p class="hint-text">{{ 'admin.llm.policy.fallback.info' | t }}</p>
-              </div>
-            </generic-popover>
-          </div>
-          @if (fallbackOn()) {
-            <div
-              class="setting-row setting-row-stacked"
-              role="group"
-              [attr.aria-labelledby]="'policy-cap-' + fn()"
-            >
-              <generic-icon class="setting-icon" name="coin" [size]="20" />
-              <div class="setting-text">
-                <span class="setting-title" [id]="'policy-cap-' + fn()">
-                  {{ 'admin.llm.policy.cap.row' | t }}
-                </span>
-                <p class="policy-help">{{ 'admin.llm.policy.cap.help' | t }}</p>
-              </div>
-              <div class="setting-control cap-row">
-                <generic-input
-                  class="cap-amount"
-                  type="number"
-                  inputmode="decimal"
-                  min="0"
-                  unit="USD"
-                  [ariaLabel]="'admin.llm.policy.cap.amount' | t"
-                  [placeholder]="'admin.llm.policy.cap.none' | t"
-                  [error]="submitted() ? errors().cap : ''"
-                  [disabled]="fallbackReadOnly()"
-                  [value]="fallbackReadOnly() ? stored().cap : capAmount()"
-                  (valueChange)="capAmount.set($event)"
-                />
-                <generic-select
-                  [ariaLabel]="'admin.llm.policy.cap.period' | t"
-                  [options]="periodOptions()"
-                  [disabled]="fallbackReadOnly()"
-                  [value]="fallbackReadOnly() ? stored().capPeriod : capPeriod()"
-                  (valueChange)="capPeriod.set($event)"
-                />
-              </div>
-            </div>
-          }
-        </section>
-      }
-    }
-
-    @if (isEmbedding()) {
-      <generic-callout tone="info" density="compact">
-        {{ 'admin.llm.policy.notes.embedding' | t }}
-      </generic-callout>
-    }
-    @if (isEvaluator() && mode() === 'TEACHER_KEY_ONLY') {
-      <generic-callout tone="info" density="compact">
-        {{ 'admin.llm.policy.notes.evaluator' | t }}
-      </generic-callout>
-    }
-    @if (isGenerator()) {
-      <generic-callout tone="info" density="compact">
-        {{ 'admin.llm.policy.notes.generator' | t }}
-      </generic-callout>
-    }
-
-    @if (dirty() && !deferConfirm()) {
-      <section class="policy-section confirm-block">
+    @if (dirty() || dialogMode()) {
+      <section class="policy-section">
         @if (scheduledMode()) {
           <div
             class="confirm-group"
@@ -187,7 +53,7 @@
           >
             <h3 class="confirm-heading" [id]="'policy-effective-' + fn()">
               <generic-icon name="calendar" [size]="18" />
-              {{ 'admin.llm.policy.effectiveAt.label' | t }}
+              {{ 'admin.llm.functionPage.customizeDrawer.effectiveTitle' | t }}
             </h3>
             <generic-segmented
               fullWidth
@@ -206,10 +72,112 @@
             }
           </div>
         }
+        @if (effectiveLine()) {
+          <p class="info-row effective-line">
+            <generic-status-icon tone="info" [size]="16" />
+            <span>{{ effectiveLine() }}</span>
+          </p>
+        }
+      </section>
+    }
+
+    @if (holdApplies() && mode() !== 'ORGANIZATION') {
+      <div class="setting-row">
+        <generic-icon class="setting-icon" name="clock" [size]="20" />
+        <div class="setting-text">
+          <span class="setting-title" [id]="'policy-hold-' + fn()">
+            {{ 'admin.llm.policy.hold.title' | t }}
+          </span>
+          <p class="policy-help">{{ 'admin.llm.policy.hold.subtitle' | t }}</p>
+        </div>
+        <div class="setting-control">
+          <generic-input
+            class="hold-input"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            unit="h"
+            [stepper]="false"
+            [max]="maxHold"
+            [ariaLabel]="'admin.llm.policy.hold.label' | t"
+            [error]="submitted() ? errors().hold : ''"
+            [(value)]="holdHours"
+          />
+        </div>
+      </div>
+    }
+
+    @if (fallbackEditable()) {
+      <section class="policy-section" [attr.aria-labelledby]="'policy-fallback-' + fn()">
+        <h3 class="policy-heading" [id]="'policy-fallback-' + fn()">
+          {{ 'admin.llm.policy.fallbackDialog.title' | t }}
+        </h3>
+        <generic-switch
+          class="fallback-switch"
+          [label]="'admin.llm.policy.fallbackDialog.switch' | t"
+          [hint]="fallbackHint()"
+          [disabled]="fallbackBlocked() || fallbackReadOnly()"
+          [checked]="fallbackOn()"
+          (checkedChange)="onFallback($event)"
+        />
+        @if (fallbackOn()) {
+          <div class="cap-group" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
+            <span class="setting-title" [id]="'policy-cap-' + fn()">
+              {{ 'admin.llm.policy.fallbackDialog.capLabel' | t }}
+            </span>
+            <div class="setting-control cap-row">
+              <generic-input
+                class="cap-amount"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                unit="USD"
+                [stepper]="false"
+                [ariaLabel]="'admin.llm.policy.cap.amount' | t"
+                [placeholder]="'admin.llm.policy.fallbackDialog.capPlaceholder' | t"
+                [error]="submitted() ? errors().cap : ''"
+                [disabled]="fallbackReadOnly()"
+                [value]="fallbackReadOnly() ? stored().cap : capAmount()"
+                (valueChange)="capAmount.set($event)"
+              />
+              <generic-select
+                [ariaLabel]="'admin.llm.policy.cap.period' | t"
+                [options]="periodOptions()"
+                [disabled]="fallbackReadOnly()"
+                [value]="fallbackReadOnly() ? stored().capPeriod : capPeriod()"
+                (valueChange)="capPeriod.set($event)"
+              />
+            </div>
+            <p class="policy-help">{{ 'admin.llm.policy.fallbackDialog.capHelp' | t }}</p>
+          </div>
+        }
+      </section>
+    }
+
+    @if (isEmbedding()) {
+      <generic-callout tone="info" density="compact">
+        {{ 'admin.llm.policy.notes.embedding' | t }}
+      </generic-callout>
+    }
+    @if (isEvaluator() && mode() === 'TEACHER_KEY_ONLY') {
+      <generic-callout tone="info" density="compact">
+        {{ 'admin.llm.policy.notes.evaluator' | t }}
+      </generic-callout>
+    }
+    @if (isGenerator()) {
+      <generic-callout tone="info" density="compact">
+        {{ 'admin.llm.policy.notes.generator' | t }}
+      </generic-callout>
+    }
+
+    <ng-content select="[policyImpact]" />
+
+    @if (dirty() || dialogMode()) {
+      <section class="policy-section confirm-block">
         <!-- The textarea's own label names it: a heading next to it would leave the field unnamed. -->
         <div class="confirm-group">
           <generic-textarea
-            [label]="'admin.llm.policy.reason.label' | t"
+            [label]="'admin.llm.functionPage.customizeDrawer.reason' | t"
             [required]="true"
             [rows]="2"
             [showCount]="true"
@@ -219,12 +187,6 @@
             [(value)]="reason"
           />
         </div>
-        @if (effectiveLine()) {
-          <p class="info-row effective-line">
-            <generic-status-icon tone="info" [size]="16" />
-            <span>{{ effectiveLine() }}</span>
-          </p>
-        }
       </section>
     }
 
@@ -253,7 +215,9 @@
               <li class="history-item">
                 <div class="history-head">
                   <generic-badge tone="neutral">
-                    {{ 'admin.llm.policy.history.action.' + entry.action | t }}
+                    {{
+                      'admin.llm.policy.history.action.' + entry.action | tOr: 'common.unknownValue'
+                    }}
                   </generic-badge>
                   @if (entry.mode) {
                     <strong>{{ modeName(entry.mode) }}</strong>
@@ -291,92 +255,3 @@
     (confirmed)="cancelPending()"
   />
 }
-
-<!-- The side layout: the screen renders these limits in the credential card, below the selector. -->
-<ng-template #sideLimits>
-  @if (sideLimitsVisible()) {
-    <section class="side-limits">
-      <p class="policy-help">{{ 'admin.llm.policy.limits.' + mode() + '.description' | t }}</p>
-      @if (fallbackEditable() && mode() === 'TEACHER_KEY_ONLY') {
-        @if (fallbackReadOnly()) {
-          <p class="policy-help">{{ 'admin.llm.policy.fallback.scheduledReadOnly' | t }}</p>
-        }
-        <div class="side-row side-switch-row">
-          <generic-switch
-            [label]="'admin.llm.policy.fallback.useOrganization' | t"
-            [hint]="fallbackBlocked() ? ('admin.llm.policy.fallback.noOrganizationModel' | t) : ''"
-            [disabled]="fallbackBlocked() || fallbackReadOnly()"
-            [checked]="fallbackOn()"
-            (checkedChange)="onFallback($event)"
-          />
-          <generic-popover
-            [triggerLabel]="'admin.llm.policy.fallback.infoLabel' | t"
-            [panelLabel]="'admin.llm.policy.fallback.infoLabel' | t"
-            placement="bottom"
-            alignment="end"
-            [width]="320"
-            [(open)]="fallbackHelpOpen"
-          >
-            <span popoverTrigger class="glyph">
-              <generic-status-icon tone="info" [size]="16" />
-            </span>
-            <div class="hint-popover-content">
-              <p class="hint-text">{{ 'admin.llm.policy.fallback.info' | t }}</p>
-            </div>
-          </generic-popover>
-        </div>
-        @if (fallbackOn()) {
-          <div class="side-row" role="group" [attr.aria-labelledby]="'policy-cap-' + fn()">
-            <span class="side-label" [id]="'policy-cap-' + fn()">
-              {{ 'admin.llm.policy.cap.organizationTitle' | t }}
-              <span class="policy-help">{{ 'admin.llm.policy.cap.help' | t }}</span>
-            </span>
-            <div class="side-control cap-row">
-              <generic-input
-                class="cap-amount"
-                type="number"
-                inputmode="decimal"
-                min="0"
-                unit="USD"
-                [ariaLabel]="'admin.llm.policy.cap.amount' | t"
-                [placeholder]="'admin.llm.policy.cap.none' | t"
-                [error]="submitted() ? errors().cap : ''"
-                [disabled]="fallbackReadOnly()"
-                [value]="fallbackReadOnly() ? stored().cap : capAmount()"
-                (valueChange)="capAmount.set($event)"
-              />
-              <generic-select
-                [ariaLabel]="'admin.llm.policy.cap.period' | t"
-                [options]="periodOptions()"
-                [disabled]="fallbackReadOnly()"
-                [value]="fallbackReadOnly() ? stored().capPeriod : capPeriod()"
-                (valueChange)="capPeriod.set($event)"
-              />
-            </div>
-          </div>
-        }
-      }
-      @if (holdApplies() && mode() !== 'ORGANIZATION') {
-        <div class="side-row">
-          <span class="side-label" [id]="'policy-hold-' + fn()">
-            {{ 'admin.llm.policy.hold.title' | t }}
-          </span>
-          <generic-input
-            class="side-control hold-input"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            unit="h"
-            [max]="maxHold"
-            [ariaLabel]="'admin.llm.policy.hold.label' | t"
-            [error]="submitted() ? errors().hold : ''"
-            [(value)]="holdHours"
-          />
-          @if (mode() === 'TEACHER_KEY_ONLY') {
-            <p class="policy-help">{{ 'admin.llm.policy.hold.subtitle' | t }}</p>
-          }
-        </div>
-      }
-    </section>
-  }
-</ng-template>

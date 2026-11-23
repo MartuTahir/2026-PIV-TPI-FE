@@ -41,10 +41,9 @@
   gap: var(--space-2);
 }
 
-/* The interactions left, the credits and the own key: one line under the title and the actions. */
+/* The interactions left, the credits and the own key: in the row of the actions, before them. */
 .usage {
   display: flex;
-  flex-basis: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
@@ -193,6 +192,22 @@
   justify-content: flex-end;
   gap: var(--space-2);
   margin-block-start: var(--space-2);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+/* "/pdf" typed in the composer: the command it runs, offered above the box. */
+.command-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-4);
+  background: var(--tpi-surface);
+  border-block-start: 1px solid var(--tpi-border);
+}
+
+.command-hint-text {
   color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }

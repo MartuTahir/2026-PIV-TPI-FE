@@ -194,7 +194,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
               [isArchived]="isArchived()"
               [canViewDashboard]="canViewDashboard()"
               [canViewTeacherPanel]="canViewTeacherPanel()"
-              [canViewAttemptEvidence]="canViewAttemptEvidence()"
+              [canAuthorChallenges]="canAuthorChallenges()"
             />
           }
         }
@@ -400,8 +400,8 @@ export class CohortLayoutPageComponent {
   readonly canViewDashboard = this.facade.canViewDashboard;
   /** The teacher panel tab: course staff holding the panel code; the route asks the membership. */
   readonly canViewTeacherPanel = computed(() => this.permissions.can('viewCourseTeacherPanel'));
-  /** The review queue tab: the same capability the route asks for. */
-  readonly canViewAttemptEvidence = computed(() => this.permissions.can('viewAttemptEvidence'));
+  /** The submissions tab: the same capability the route asks for. */
+  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** #204: the bank entry uses the same capability as its route. */
   readonly canOpenQuestionBank = computed(() => this.permissions.can('readTheoreticalBank'));
   readonly isStudent = this.facade.isStudent;
@@ -486,11 +486,8 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (
-      !this.permissions.can('configureCohortParameters') ||
-      this.isStudent() ||
-      !this.facade.hasWriteRole()
-    ) {
+    // A read-only professor also sees the parameters: the page shows them without editing.
+    if (!this.permissions.can('configureCohortParameters') || this.isStudent()) {
       hidden.push('parameters');
     }
     // The sections the shell sidebar already offers for the role (it links straight to this

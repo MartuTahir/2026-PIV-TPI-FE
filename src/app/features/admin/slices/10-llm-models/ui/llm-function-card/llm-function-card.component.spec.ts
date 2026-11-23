@@ -2,9 +2,9 @@ import { ApplicationRef, Component, signal, TemplateRef, viewChild } from '@angu
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { EMPTY, of, throwError } from 'rxjs';
+import { EMPTY, type Observable, of, throwError } from 'rxjs';
 
-import { GenericChatMessage, GenericSelectOption } from '@2026-p4-fe/ui';
+import { GenericChatMessage, GenericDrawer, GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { expect, type Mock, vi } from 'vitest';
 
@@ -75,12 +75,12 @@ describe('LlmFunctionCardComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: PermissionsService, useValue: { can: () => true } },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: AdminCourseCatalogService,
           useValue: {
-            entries: () => testData.catalogEntries,
-            state: () => 'ready',
+            entries: (): readonly { id: string; name: string }[] => testData.catalogEntries,
+            state: (): string => 'ready',
             ensureLoaded: vi.fn(),
           },
         },
@@ -88,17 +88,29 @@ describe('LlmFunctionCardComponent', () => {
           provide: FunctionModelsService,
           useValue: {
             removeCoursePolicy,
-            coursePoliciesResource: () => ({
-              value: () => testData.courseExceptions,
-              hasValue: () => true,
-              error: () => undefined,
-              isLoading: () => false,
+            calibratedCourses: (): Observable<number> => of(0),
+            coursePoliciesResource: (): {
+              value: () => readonly CourseFunctionPolicy[];
+              hasValue: () => boolean;
+              error: () => undefined;
+              isLoading: () => boolean;
+              reload: Mock;
+            } => ({
+              value: (): readonly CourseFunctionPolicy[] => testData.courseExceptions,
+              hasValue: (): boolean => true,
+              error: (): undefined => undefined,
+              isLoading: (): boolean => false,
               reload: vi.fn(),
             }),
-            policyHistoryResource: () => ({
-              value: () => [],
-              error: () => undefined,
-              isLoading: () => false,
+            policyHistoryResource: (): {
+              value: () => never[];
+              error: () => undefined;
+              isLoading: () => boolean;
+              reload: Mock;
+            } => ({
+              value: (): never[] => [],
+              error: (): undefined => undefined,
+              isLoading: (): boolean => false,
               reload: vi.fn(),
             }),
           },
@@ -568,13 +580,12 @@ describe('LlmFunctionCardComponent', () => {
     expect(closed).toBe(1);
   });
 
-  it('aFullProviderDisablesItsUnregisteredModels', () => {
-    render('TUTOR', { fullProviders: ['p1'] });
+  it('offers discovered models that are not registered yet', () => {
+    render('TUTOR');
 
     const instant = card.options().find(option => option.value === 'p1|llama-3.1-8b-instant');
     const registered = card.options().find(option => option.value === 'p1|llama-3.3-70b-versatile');
-    expect(instant?.disabled).toBe(true);
-    expect(instant?.label).toContain('(límite de 3 del proveedor)');
+    expect(instant?.disabled).toBe(false);
     expect(registered?.disabled).toBe(false);
   });
 
@@ -1041,12 +1052,11 @@ describe('LlmFunctionCardComponent', () => {
       expect(option('p1|openai/gpt-oss-120b')?.badge).toBeDefined();
     });
 
-    it('aRecommendedModelBlockedByTheLimitKeepsItsSuffixAndStaysDisabled', () => {
-      render('TUTOR', { choices: RECOMMENDED, fullProviders: ['p1'] });
+    it('aDiscoveredRecommendedModelStaysAvailable', () => {
+      render('TUTOR', { choices: RECOMMENDED });
 
       const blocked = option('p1|openai/gpt-oss-120b');
-      expect(blocked?.disabled).toBe(true);
-      expect(blocked?.label).toContain('(límite de 3 del proveedor)');
+      expect(blocked?.disabled).toBe(false);
       expect(blocked?.badge?.ariaLabel).toBe('Recomendado');
     });
   });
@@ -1211,7 +1221,7 @@ describe('LlmFunctionCardComponent', () => {
           },
           {
             provide: AdminCourseCatalogService,
-            useValue: { entries: () => [], ensureLoaded: vi.fn() },
+            useValue: { entries: (): never[] => [], ensureLoaded: vi.fn() },
           },
           { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
         ],
@@ -1527,6 +1537,480 @@ describe('LlmFunctionCardComponent', () => {
       const host = render('TUTOR', { scopeKind: 'global', inlineModelEditor: true });
 
       expect(text(host)).not.toContain('Buscar más modelos en una credencial');
+    });
+  });
+
+  describe('modelSummary', () => {
+    const NON_QUIET_POLICY = {
+      function: 'TUTOR' as const,
+      mode: 'TEACHER_KEY_ONLY' as const,
+      fallbackToOrganization: false,
+      aiHoldHours: 72,
+      version: 1,
+      updatedAt: '2026-11-13T12:00:00Z',
+      isDefault: false,
+      courseExceptions: 2,
+    };
+
+    const DRAWER_SUBTITLE =
+      'El principal se usa primero; si falla o agota cuota, se prueba el siguiente.';
+
+    it('rendersTutorSummaryWithPrincipalAndBackupsAndOpensDrawerWithModelsSubtitle', () => {
+      const host = render('TUTOR', {
+        modelSummary: true,
+        saved: {
+          principal: 'p1|llama-3.3-70b-versatile',
+          backups: ['p2|claude-haiku-5-5', 'p1|llama-3.1-8b-instant'],
+        },
+        policy: NON_QUIET_POLICY,
+        overrides: 2,
+      });
+
+      expect(host.querySelector('.summary-flat')).not.toBeNull();
+      expect(host.querySelector('generic-card')).toBeNull();
+      expect(host.querySelector('a.title-btn, button.title-btn')).toBeNull();
+      expect(host.querySelector('generic-popover')).toBeNull();
+      expect(host.querySelector('generic-badge')).toBeNull();
+      expect(host.querySelector('h3')?.textContent?.trim()).toBe('Modelo');
+      expect(host.querySelector('.summary-principal')?.textContent?.trim()).toBe(
+        'Groq · llama-3.3-70b-versatile',
+      );
+
+      const backupLines = Array.from(host.querySelectorAll('.summary-backup-line'));
+      expect(backupLines.map(line => line.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        '↳ Anthropic · claude-haiku-5-5',
+        '↳ Groq · llama-3.1-8b-instant',
+      ]);
+      for (const line of backupLines) {
+        const arrow = line.querySelector('span[aria-hidden="true"]');
+        expect(arrow?.textContent?.trim()).toBe('↳');
+      }
+
+      expect(text(host)).not.toContain('respaldo');
+      expect(host.querySelector('.policy-line')).toBeNull();
+      expect(host.querySelector('.course-exception-count')).toBeNull();
+
+      const editBtn = host.querySelector<HTMLButtonElement>('.summary-edit-btn button');
+      expect(editBtn?.textContent?.trim()).toBe('Editar modelos');
+      editBtn?.click();
+      fixture.detectChanges();
+
+      const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+        .componentInstance as GenericDrawer;
+      expect(card.drawerOpen()).toBe(true);
+      expect(drawer.open()).toBe(true);
+      expect(drawer.title()).toBe('Tutor');
+      expect(drawer.subtitle()).toBe(DRAWER_SUBTITLE);
+      expect(document.body.textContent).toContain(DRAWER_SUBTITLE);
+    });
+
+    it('saysTheBackupsAreUnassignedWhenOnlyThePrincipalIsSet', () => {
+      const host = render('CODE_AGENT', {
+        modelSummary: true,
+        saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      });
+
+      expect(host.querySelectorAll('.summary-backup-line').length).toBe(0);
+      expect(host.querySelector('.summary-no-backups')?.textContent?.trim()).toBe(
+        'Sin respaldos asignados (0 de 2)',
+      );
+    });
+
+    it('rendersCodeAgentSummaryAndOpensDrawerWithModelsSubtitle', () => {
+      const host = render('CODE_AGENT', {
+        modelSummary: true,
+        saved: {
+          principal: 'p1|llama-3.3-70b-versatile',
+          backups: ['p2|claude-haiku-5-5', null],
+        },
+      });
+
+      expect(host.querySelector('.summary-principal')?.textContent?.trim()).toBe(
+        'Groq · llama-3.3-70b-versatile',
+      );
+      const backupLines = Array.from(host.querySelectorAll('.summary-backup-line'));
+      expect(backupLines.map(line => line.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        '↳ Anthropic · claude-haiku-5-5',
+      ]);
+
+      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
+      fixture.detectChanges();
+
+      const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+        .componentInstance as GenericDrawer;
+      expect(card.drawerOpen()).toBe(true);
+      expect(drawer.open()).toBe(true);
+      expect(drawer.title()).toBe('Agente de código');
+      expect(drawer.subtitle()).toBe(DRAWER_SUBTITLE);
+    });
+
+    it('hidesBackupsListWhenTutorSummaryHasNoBackups', () => {
+      const host = render('TUTOR', {
+        modelSummary: true,
+        saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      });
+
+      expect(host.querySelector('.summary-edit-btn')).not.toBeNull();
+      expect(host.querySelector('.summary-backups')).toBeNull();
+    });
+
+    it('rendersNothingNewForSingleModelFunctionWhenModelSummaryIsTrue', () => {
+      const host = render('AGENT', {
+        modelSummary: true,
+        saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+        policy: { ...NON_QUIET_POLICY, function: 'AGENT' },
+      });
+
+      expect(host.querySelector('.summary-flat')).toBeNull();
+      expect(host.querySelector('.summary-edit-btn')).toBeNull();
+      expect(host.querySelector('.summary-backups')).toBeNull();
+      expect(host.querySelector('button.title-btn')).not.toBeNull();
+      expect(host.querySelector('.policy-line')).not.toBeNull();
+
+      host.querySelector<HTMLButtonElement>('button.title-btn')?.click();
+      fixture.detectChanges();
+
+      const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+        .componentInstance as GenericDrawer;
+      expect(drawer.open()).toBe(true);
+      expect(drawer.subtitle()).toBe(card.description());
+    });
+
+    it('matchesExistingDomWhenModelSummaryIsFalse', () => {
+      const host = render('TUTOR', {
+        modelSummary: false,
+        saved: {
+          principal: 'p1|llama-3.3-70b-versatile',
+          backups: ['p2|claude-haiku-5-5'],
+        },
+        policy: NON_QUIET_POLICY,
+      });
+
+      expect(host.querySelector('.summary-flat')).toBeNull();
+      expect(host.querySelector('.summary-edit-btn')).toBeNull();
+      expect(host.querySelector('.summary-backups')).toBeNull();
+      expect(host.querySelector('button.title-btn')).not.toBeNull();
+      expect(
+        host.querySelector('.meta-row .meta-backup')?.textContent?.replace(/\s+/g, ' ').trim(),
+      ).toBe('↳ 1 respaldo');
+      expect(host.querySelector('.policy-line')).not.toBeNull();
+      expect(host.querySelector('.course-exception-count')).not.toBeNull();
+
+      card.openDrawer();
+      fixture.detectChanges();
+      const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+        .componentInstance as GenericDrawer;
+      expect(drawer.subtitle()).toBe(card.description());
+    });
+
+    it('leavesEvaluatorUnaffectedWhenModelSummaryIsTrue', () => {
+      const places = [
+        {
+          id: 'a',
+          label: 'Groq · m-a',
+          role: 'inUse' as const,
+          slot: 1,
+          chatVerified: true,
+          chosen: false,
+        },
+      ];
+      const host = render('EVALUATOR', {
+        modelSummary: true,
+        evaluator: {
+          activeLabel: 'Groq · llama-3.3-70b-versatile',
+          activeModel: 'llama-3.3-70b-versatile',
+          activeProvider: 'Groq',
+          candidateId: 'c1',
+          candidateLabel: 'Anthropic · claude-haiku-5-5',
+        },
+        places,
+      });
+
+      expect(host.querySelector('.summary-flat')).toBeNull();
+      expect(host.querySelector('.summary-edit-btn')).toBeNull();
+      expect(host.querySelector('.summary-backups')).toBeNull();
+      expect(host.querySelector('.model-row .model-name')?.textContent?.trim()).toBe(
+        'llama-3.3-70b-versatile',
+      );
+      expect(text(host)).toContain('Candidato pendiente');
+
+      card.openDrawer();
+      fixture.detectChanges();
+      const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+        .componentInstance as GenericDrawer;
+      expect(drawer.subtitle()).toBe(card.description());
+    });
+
+    const footerButton = (host: HTMLElement, label: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('.drawer-actions button')).find(
+        button => button.textContent?.trim() === label,
+      );
+
+    const confirmDialogButton = (host: HTMLElement, label: string): HTMLButtonElement | undefined =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button')).find(
+        button => button.textContent?.trim() === label,
+      );
+
+    const savedModel = {
+      principal: 'p1|llama-3.3-70b-versatile',
+      backups: ['p2|claude-haiku-5-5'],
+    };
+    const editedDraft = { principal: 'p2|claude-haiku-5-5', backups: ['p1|llama-3.1-8b-instant'] };
+
+    const editInDrawer = (host: HTMLElement): void => {
+      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
+      fixture.detectChanges();
+      card.pick(1, 'p1|llama-3.1-8b-instant');
+      card.pick(0, 'p2|claude-haiku-5-5');
+      fixture.detectChanges();
+    };
+
+    it('aplicarSavesFromTheDrawer_showsSavingAndStaysDisabled', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+      const requested: FunctionDraft[] = [];
+      card.saveRequested.subscribe(draft => {
+        requested.push(draft);
+        fixture.componentRef.setInput('busy', true);
+      });
+
+      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
+      fixture.detectChanges();
+      expect(footerButton(host, 'Guardar')).toBeUndefined();
+      expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
+
+      // Invalid chain keeps Aplicar disabled.
+      card.pick(1, 'p1|llama-3.1-8b-instant');
+      fixture.detectChanges();
+      expect(card.problem()).toBe('sameProvider');
+      expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
+
+      card.pick(0, 'p2|claude-haiku-5-5');
+      fixture.detectChanges();
+      expect(card.problem()).toBeNull();
+      expect(footerButton(host, 'Aplicar')?.disabled).toBe(false);
+      footerButton(host, 'Aplicar')?.click();
+      fixture.detectChanges();
+
+      expect(requested).toEqual([editedDraft]);
+      expect(card.drawerOpen()).toBe(true);
+      expect(footerButton(host, 'Guardando…')?.disabled).toBe(true);
+    });
+
+    it('closesTheDrawerAndShowsTheSavedModelWhenTheSavedInputMatches', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+      const results: boolean[] = [];
+      card.modelSaved.subscribe(ok => results.push(ok));
+      card.saveRequested.subscribe(() => fixture.componentRef.setInput('busy', true));
+      editInDrawer(host);
+      footerButton(host, 'Aplicar')?.click();
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('saved', editedDraft);
+      fixture.detectChanges();
+
+      expect(results).toEqual([true]);
+      expect(card.drawerOpen()).toBe(false);
+      expect(card.dirty()).toBe(false);
+      expect(host.querySelector('.summary-principal')?.textContent?.trim()).toBe(
+        'Anthropic · claude-haiku-5-5',
+      );
+      expect(
+        Array.from(host.querySelectorAll('.summary-backup-line')).map(line =>
+          line.textContent?.replace(/\s+/g, ' ').trim(),
+        ),
+      ).toEqual(['↳ Groq · llama-3.1-8b-instant']);
+    });
+
+    it('keepsTheDrawerOpenWhenTheSaveFails', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+      const results: boolean[] = [];
+      card.modelSaved.subscribe(ok => results.push(ok));
+      card.saveRequested.subscribe(() => fixture.componentRef.setInput('busy', true));
+      editInDrawer(host);
+
+      footerButton(host, 'Aplicar')?.click();
+      fixture.detectChanges();
+      fixture.componentRef.setInput('busy', false);
+      fixture.detectChanges();
+
+      expect(results).toEqual([false]);
+      expect(card.drawerOpen()).toBe(true);
+      expect(card.draft()).toEqual(editedDraft);
+    });
+
+    it('cancelWithChangesAsksToDiscard_andConfirmingRestoresTheSavedModel', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+      editInDrawer(host);
+
+      footerButton(host, 'Cancelar')?.click();
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(true);
+      expect(card.drawerOpen()).toBe(true);
+
+      confirmDialogButton(host, 'Seguir editando')?.click();
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(false);
+      expect(card.draft()).toEqual(editedDraft);
+
+      footerButton(host, 'Cancelar')?.click();
+      fixture.detectChanges();
+      confirmDialogButton(host, 'Descartar')?.click();
+      fixture.detectChanges();
+      expect(card.drawerOpen()).toBe(false);
+      expect(card.draft()).toEqual(savedModel);
+      expect(card.dirty()).toBe(false);
+      expect(host.querySelector('.summary-principal')?.textContent?.trim()).toBe(
+        'Groq · llama-3.3-70b-versatile',
+      );
+    });
+
+    it('closesAtOnceOnCancelAndEscapeWithoutChanges_andAsksOnXAndEscapeWithChanges', () => {
+      const host = render('TUTOR', { modelSummary: true, saved: savedModel });
+
+      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
+      fixture.detectChanges();
+      footerButton(host, 'Cancelar')?.click();
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(false);
+      expect(card.drawerOpen()).toBe(false);
+
+      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
+      fixture.detectChanges();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(false);
+      expect(card.drawerOpen()).toBe(false);
+
+      editInDrawer(host);
+      host.querySelector<HTMLButtonElement>('generic-drawer button[aria-label="Cerrar"]')?.click();
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(true);
+      confirmDialogButton(host, 'Descartar')?.click();
+      fixture.detectChanges();
+      expect(card.drawerOpen()).toBe(false);
+      expect(card.draft()).toEqual(savedModel);
+
+      editInDrawer(host);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(true);
+      confirmDialogButton(host, 'Descartar')?.click();
+      fixture.detectChanges();
+      expect(card.drawerOpen()).toBe(false);
+      expect(card.draft()).toEqual(savedModel);
+    });
+
+    it('keepsOverviewDrawerSavingDirectlyWhenModelSummaryIsFalse', () => {
+      const host = render('TUTOR', {
+        modelSummary: false,
+        saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      });
+      const saved: FunctionDraft[] = [];
+      card.saveRequested.subscribe(draft => saved.push(draft));
+
+      card.openDrawer();
+      card.pick(0, 'p2|claude-haiku-5-5');
+      fixture.detectChanges();
+
+      expect(footerButton(host, 'Aplicar')).toBeUndefined();
+      const saveBtn = footerButton(host, 'Guardar');
+      expect(saveBtn?.disabled).toBe(false);
+      saveBtn?.click();
+
+      expect(saved).toEqual([{ principal: 'p2|claude-haiku-5-5', backups: [] }]);
+    });
+
+    it('rendersFlatSummaryWithModeloHeadingButtonPrincipalAndBackupLinesAndNoCard', () => {
+      const host = render('TUTOR', {
+        modelSummary: true,
+        saved: {
+          principal: 'p1|llama-3.3-70b-versatile',
+          backups: ['p2|claude-haiku-5-5'],
+        },
+      });
+
+      expect(host.querySelector('generic-card')).toBeNull();
+      expect(host.querySelector('.summary-head h3')?.textContent?.trim()).toBe('Modelo');
+      expect(host.querySelector('.summary-edit-btn button')?.textContent?.trim()).toBe(
+        'Editar modelos',
+      );
+      expect(host.querySelector('.summary-principal')?.textContent?.trim()).toBe(
+        'Groq · llama-3.3-70b-versatile',
+      );
+      expect(host.querySelectorAll('.summary-backup-line').length).toBe(1);
+    });
+
+    it('rendersModelsDrawerLikeFigmaForSummary_withoutConnectorChips', () => {
+      const host = render('TUTOR', {
+        modelSummary: true,
+        saved: {
+          principal: 'p1|llama-3.3-70b-versatile',
+          backups: ['p2|claude-haiku-5-5', null],
+        },
+      });
+
+      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
+      fixture.detectChanges();
+
+      const drawerText = host.querySelector('.summary-drawer')?.textContent ?? '';
+      expect(drawerText).toContain('Modelo principal');
+      expect(drawerText).toContain('Respaldos');
+      expect(drawerText).toContain('Primer respaldo');
+      expect(drawerText).toContain('Segundo respaldo');
+      expect(host.querySelectorAll('.summary-drawer .backup-card').length).toBe(2);
+      expect(host.querySelectorAll('.summary-drawer .backup-handle').length).toBe(2);
+      expect(host.querySelectorAll('.summary-drawer .tier-remove-btn').length).toBe(2);
+      expect(host.querySelector('.summary-drawer .tier-add-btn')).toBeNull();
+      expect(host.querySelector('.tier-connector')).toBeNull();
+      expect(host.querySelector('.connector-badge')).toBeNull();
+      expect(host.querySelector('.pipeline-title')).toBeNull();
+    });
+
+    it('putsTestChatAndRemoveOnOneInlineRowForSingleModelEditor', () => {
+      const host = render('AGENT', {
+        scopeKind: 'global',
+        inlineModelEditor: true,
+        saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+      });
+
+      const row = host.querySelector('.inline-actions');
+      expect(row).not.toBeNull();
+      expect(row?.querySelector('.tier-test-btn')).not.toBeNull();
+      expect(host.querySelectorAll('.slot-actions').length).toBe(0);
+    });
+
+    it('keepsOverviewDrawerPipelineWithConnectorsWhenModelSummaryIsFalse', () => {
+      const host = render('TUTOR', {
+        modelSummary: false,
+        saved: {
+          principal: 'p1|llama-3.3-70b-versatile',
+          backups: ['p2|claude-haiku-5-5'],
+        },
+      });
+
+      card.openDrawer();
+      fixture.detectChanges();
+
+      expect(host.querySelector('.summary-drawer')).toBeNull();
+      expect(host.querySelector('.pipeline-title')).not.toBeNull();
+      expect(host.querySelector('.tier-connector')).not.toBeNull();
+      expect(host.querySelector('.backup-card')).toBeNull();
+    });
+
+    it('hidesPolicySectionInSummaryDrawerEvenWhenPolicyIsProvided', () => {
+      const host = render('TUTOR', {
+        modelSummary: true,
+        saved: { principal: 'p1|llama-3.3-70b-versatile', backups: [] },
+        policy: NON_QUIET_POLICY,
+      });
+
+      host.querySelector<HTMLButtonElement>('.summary-edit-btn button')?.click();
+      fixture.detectChanges();
+
+      expect(card.drawerOpen()).toBe(true);
+      expect(host.querySelector('app-llm-function-policy')).toBeNull();
+      expect(host.querySelector('.course-exceptions')).toBeNull();
+      expect(host.querySelector('.history-btn')).toBeNull();
     });
   });
 });

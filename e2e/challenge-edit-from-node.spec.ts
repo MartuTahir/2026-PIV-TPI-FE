@@ -35,7 +35,8 @@ const SETTINGS = {
   quality_variation_enabled: true,
   ai_adjustment_enabled: true,
   items_allowed: true,
-  allowed_item_effects: [],
+  // Items need at least one allowed effect: the form refuses to save `items_allowed` with none.
+  allowed_item_effects: ['SHIELD', 'BOOST_XP', 'BOOST_COINS'],
   max_items_per_attempt: null,
   llm_allowed: false,
   results_visibility: 'ON_CORRECTION',
@@ -83,6 +84,47 @@ const PRACTICAL = {
   repository_url: 'local://e2e',
   version_commit_sha: 'a'.repeat(40),
   course_cohort_id: COHORT_ID,
+};
+
+/**
+ * Practical's technology catalog (`GET /technology-catalog`), only Java with the challenge's
+ * modality: the form resolves the challenge's language against it before it saves.
+ */
+const TECHNOLOGY_CATALOG = {
+  catalog_version: 1,
+  technologies: [
+    {
+      id: 'java',
+      version: '1',
+      technology: 'java',
+      framework: null,
+      runtime: 'jvm',
+      supported_roles: ['PROFESSOR', 'STUDENT'],
+      execution_roles: ['BACKEND'],
+      capabilities: ['ALGORITHMS_WITH_AUTOMATIC_TESTS'],
+      available: true,
+      availability_reason: null,
+      language: 'JAVA',
+      display_name: 'Java',
+      extensions: ['java'],
+      default_file: 'Main.java',
+      available_frontend_kinds: ['none'],
+      evaluation: {
+        applicable_dimensions: [],
+        available_style_checks: [],
+        default_style_checks: [],
+      },
+      challenge_types: [
+        {
+          challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+          frontend_kind: 'none',
+          persistence_kind: 'none',
+          available: true,
+          availability_reason: null,
+        },
+      ],
+    },
+  ],
 };
 
 /** What the screens under test read; anything else under `/api/` (except the auth mock) is a 404. */
@@ -134,6 +176,9 @@ async function installBackend(page: Page, courseAi: boolean): Promise<{ updates:
       return route.fulfill(json([]));
     }
     if (pathname === '/api/practical-challenge/languages') return route.fulfill(json([]));
+    if (pathname === '/api/practical-challenge/technology-catalog') {
+      return route.fulfill(json(TECHNOLOGY_CATALOG));
+    }
     if (pathname === `/api/course/course-cohorts/${COHORT_ID}`) {
       return route.fulfill(json({ id: COHORT_ID, status: 'ACTIVE', ai_enabled: courseAi }));
     }
@@ -234,7 +279,9 @@ test.describe('editing a challenge from its roadmap node', () => {
     await expect(chips.last()).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('keeps the plain save to the list when it does not come from a node', async ({ page }) => {
+  test('keeps the plain save, which opens the challenge, when it does not come from a node', async ({
+    page,
+  }) => {
     const { updates } = await installBackend(page, true);
     await page.goto(`/challenges/${CHALLENGE_ID}/edit`, { waitUntil: 'domcontentloaded' });
 
@@ -243,6 +290,9 @@ test.describe('editing a challenge from its roadmap node', () => {
 
     await page.getByTestId('submit-challenge').click();
     await expect.poll(() => updates.length, { timeout: 30_000 }).toBe(1);
-    await page.waitForURL(url => url.pathname === '/challenges', { timeout: 30_000 });
+    // With no node nor course to go back to, the saved challenge opens.
+    await page.waitForURL(url => url.pathname === `/challenges/${CHALLENGE_ID}`, {
+      timeout: 30_000,
+    });
   });
 });

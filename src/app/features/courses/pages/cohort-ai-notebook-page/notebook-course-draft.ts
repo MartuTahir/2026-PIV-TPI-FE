@@ -15,12 +15,20 @@ export interface NotebookCourseDraft {
   readonly files: string;
   readonly mb: string;
   readonly links: string;
+  /** Daily cap of the own key; '' when the backend does not send it. */
+  readonly ownCap: string;
   readonly notebookEnabled: boolean;
   readonly studentKeyEnabled: boolean;
 }
 
 /** Field of the draft with an invalid value. */
-export type NotebookDraftField = 'day' | 'hour' | 'minute' | 'limit' | 'files' | 'mb' | 'links';
+export type NotebookDraftField =
+  'day' | 'hour' | 'minute' | 'limit' | 'files' | 'mb' | 'links' | 'ownCap';
+
+/** Whether the backend has the daily cap of the own key: the institution always sets it. */
+export function hasOwnCap(settings: NotebookCourseSettings): boolean {
+  return typeof settings.defaults.studentKeyDailyLimit === 'number';
+}
 
 /** Whole number of the field, or null when it is not one. */
 export function wholeNumber(text: string): number | null {
@@ -44,6 +52,7 @@ export function draftOf(settings: NotebookCourseSettings): NotebookCourseDraft {
     files: String(rules.maxFiles ?? ''),
     mb: String(rules.maxFileMb ?? ''),
     links: String(rules.maxLinksAndNotes ?? ''),
+    ownCap: String(rules.studentKeyDailyLimit ?? settings.defaults.studentKeyDailyLimit ?? ''),
     notebookEnabled: rules.notebookEnabled ?? true,
     studentKeyEnabled: rules.studentKeyEnabled ?? false,
   };
@@ -56,13 +65,16 @@ export function firstDayOf(period: NotebookResetPeriod): string {
 
 /**
  * Most the teacher can set for a field; `null` when there is no cap. The teacher only edits with
- * their own key, where the upload limit is the only cap.
+ * their own key, where the upload limit and the daily cap of the own key (never above the
+ * institution's) are the only caps.
  */
 export function ceilingOf(
   settings: NotebookCourseSettings,
-  field: 'limit' | 'files' | 'mb' | 'links',
+  field: 'limit' | 'files' | 'mb' | 'links' | 'ownCap',
 ): number | null {
-  return field === 'mb' ? settings.uploadLimitMb : null;
+  if (field === 'mb') return settings.uploadLimitMb;
+  if (field === 'ownCap') return settings.defaults.studentKeyDailyLimit ?? null;
+  return null;
 }
 
 /** Fields of the draft that the server would refuse, so the screen says it before saving. */
@@ -80,6 +92,11 @@ export function invalidFields(
     const value = wholeNumber(draft[field]);
     const top = ceilingOf(settings, field);
     if (value === null || value < 1 || (top !== null && value > top)) wrong.push(field);
+  }
+  if (hasOwnCap(settings)) {
+    const value = wholeNumber(draft.ownCap);
+    const top = ceilingOf(settings, 'ownCap');
+    if (value === null || value < 1 || (top !== null && value > top)) wrong.push('ownCap');
   }
   return wrong;
 }
@@ -113,5 +130,8 @@ export function changeOf(
     maxLinksAndNotes: own(Number(draft.links), inst.maxLinksAndNotes),
     notebookEnabled: draft.notebookEnabled ? null : false,
     studentKeyEnabled: draft.studentKeyEnabled === inst.studentKeyEnabled ? null : false,
+    ...(hasOwnCap(settings)
+      ? { studentKeyDailyLimit: own(Number(draft.ownCap), inst.studentKeyDailyLimit ?? null) }
+      : {}),
   };
 }

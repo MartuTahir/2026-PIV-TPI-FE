@@ -12,6 +12,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 
 import { EvidenceEntryLinkComponent } from '../../../challenges/practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { GradeVerdict } from '../../data-access/cohort-grades.models';
@@ -32,6 +33,7 @@ type BadgeTone = 'success' | 'danger' | 'gold' | 'neutral';
 @Component({
   selector: 'app-student-staff-practical',
   imports: [
+    ErrorStateComponent,
     EvidenceEntryLinkComponent,
     GenericBadge,
     GenericButton,

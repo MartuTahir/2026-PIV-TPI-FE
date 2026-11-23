@@ -7,14 +7,13 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 import { DashboardAccessibleChartComponent } from '../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { CourseGradesSummaryView } from '../../data-access/cohort-grades-summary.models';
-import { GRADES_SUMMARY_LOCAL_STUDENT_LIMIT } from '../../data-access/cohort-grades-summary.view';
 import { CohortGradesSummaryComponent } from './cohort-grades-summary.component';
 
 const summary = (overrides: Partial<CourseGradesSummaryView> = {}): CourseGradesSummaryView => ({
   courseId: 'cohort-1',
   generatedAt: '2026-10-31T12:00:00Z',
   status: 'AVAILABLE',
-  source: 'local',
+  source: 'engine',
   rule: 'AVERAGE_MANDATORY',
   approvalThreshold: 60,
   students: {
@@ -163,29 +162,13 @@ describe('CohortGradesSummaryComponent', () => {
     expect(summaryLine()).toBe('Sin notas todavía');
   });
 
-  it('ready_namesTheSourceOfTheNumbersWhenTheBrowserComputedThem', () => {
-    show({ state: 'ready', summary: summary({ source: 'local' }) });
+  it('ready_namesTheEngineAsTheSource', () => {
+    show({ state: 'ready', summary: summary({ source: 'engine' }) });
 
-    expect(root().textContent).toContain('Calculado en el navegador');
-  });
-
-  it('ready_warnsOnlyWhenTheCohortIsAboveTheLocalLimit', () => {
-    const students = summary().students;
-    show({
-      state: 'ready',
-      summary: summary({
-        students: { ...students, total: GRADES_SUMMARY_LOCAL_STUDENT_LIMIT },
-      }),
-    });
+    // Motor adds the cohort up, so nothing says the browser did it nor warns about a large cohort.
+    expect(root().textContent).not.toContain('Calculado en el navegador');
     expect(root().querySelector('generic-callout')).toBeNull();
-
-    show({
-      state: 'ready',
-      summary: summary({
-        students: { ...students, total: GRADES_SUMMARY_LOCAL_STUDENT_LIMIT + 1 },
-      }),
-    });
-    expect(root().querySelector('generic-callout')?.textContent).toContain('200');
+    expect(root().textContent).toContain('Datos al');
   });
 
   it('challenges_listEachOneInRoadmapOrderWithTheirFigures', () => {
@@ -203,6 +186,9 @@ describe('CohortGradesSummaryComponent', () => {
             lateSubmissions: null,
             pendingCorrection: 2,
             annulledAttempts: null,
+            submitted: 0,
+            passed: 0,
+            failed: 0,
           },
           {
             challengeId: 'c1',
@@ -214,6 +200,9 @@ describe('CohortGradesSummaryComponent', () => {
             lateSubmissions: null,
             pendingCorrection: 0,
             annulledAttempts: null,
+            submitted: 0,
+            passed: 0,
+            failed: 0,
           },
         ],
       }),
@@ -228,6 +217,30 @@ describe('CohortGradesSummaryComponent', () => {
     expect(rows[1]).toContain('Quiz 1');
     // Nobody has a verdict on Quiz 1: it says so, it does not draw 0 %.
     expect(rows[1]).toContain('Sin datos');
+  });
+
+  it('challenges_showTenPerPageSoTheSectionKeepsItsHeight', () => {
+    const challenges = Array.from({ length: 23 }, (_, index) => ({
+      challengeId: `c${index + 1}`,
+      title: `Challenge ${index + 1}`,
+      mandatory: false,
+      approvalRatePct: 50,
+      averageAttempts: 1,
+      avgResolutionSeconds: null,
+      lateSubmissions: null,
+      pendingCorrection: 0,
+      annulledAttempts: null,
+      submitted: 0,
+      passed: 0,
+      failed: 0,
+    }));
+    show({ state: 'ready', summary: summary({ challenges }) });
+
+    const table = root().querySelector('.challenges');
+    const rows = Array.from(table?.querySelectorAll('tbody tr') ?? []);
+    expect(rows.length).toBe(10);
+    expect(rows[0].textContent).toContain('Challenge 1');
+    expect(table?.querySelector('generic-pagination, nav')).not.toBeNull();
   });
 
   it('challenges_withoutAnyChallenge_drawsNoDifficultyTable', () => {

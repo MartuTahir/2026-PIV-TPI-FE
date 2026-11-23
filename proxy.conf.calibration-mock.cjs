@@ -14,6 +14,9 @@ const { '/api': fallback, ...routes } = base;
 const mock = { target: 'http://localhost:8001', secure: false, changeOrigin: true };
 
 module.exports = {
+  // Roadmap names the challenges of the course in the "Desafíos del curso" section; the rest of
+  // /api/roadmap keeps the routing of proxy.conf.json. First key wins, so this one goes first.
+  '^/api/roadmap/courses/[^/]+/challenges$': mock,
   ...routes,
   '/api/users': mock,
   '/api/course': mock,

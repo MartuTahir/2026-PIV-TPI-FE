@@ -51,6 +51,13 @@ You will create a JSON file that describes a complete course for the TPI platfor
      - A `frontend` other than `none` only with `JAVA` or `CSHARP`.
    - The C# stacks exist: `aspnet-core` and `aspnet-core-efcore-sqlite`, with `language` `CSHARP` and the technology `csharp`.
    - Practical challenges are only created if the course has its GitHub organization linked, which is done from the course settings after the course is created; otherwise they stay pending until it is linked and the import is retried.
+   - `template`, optional: the code and tests the practical challenge starts with. It is only accepted with `language` `JAVA`, `practicalType` `ALGORITHMS_WITH_AUTOMATIC_TESTS`, without `stack`, and with `frontend` and `persistence` `none` (or without those keys). It has three lists of files `{path, content}`:
+     - `starterFiles`: 1 to 20 files under `src/main/java/ar/edu/utn/`. A skeleton with the signatures and a `// TODO` where the solution goes. It must COMPILE but must NOT solve the statement (for example, return `0`).
+     - `visibleTests`: 0 to 10 files under `src/test/java/ar/edu/utn/visible/`. The examples the student sees.
+     - `hiddenTests`: 1 to 10 files under `tests/src/test/java/ar/edu/utn/hidden/`. They decide the grade, so they cover edge cases: zero, negative numbers, empty inputs and large values, not only the happy path.
+     - The tests use JUnit 5 and `@Test`, and only the public API of the starter code: they do not depend on internal details, so any correct solution passes.
+     - Each file declares the package of its folder (`package ar.edu.utn.hidden;`). A hidden test's class has the same name as its file (`GcdHiddenTest.java` declares `class GcdHiddenTest`). No path contains `..`, `\` or `//`.
+     - No more than 5 files per practical challenge. The difficulty (`BASIC`, `MEDIUM` or `ADVANCED`) must match the real exercise.
 9. **Challenge values**: `difficulty` is `BASIC`, `MEDIUM` or `ADVANCED`. `retries` is an integer at least 0. `approvalThreshold` is between 0 and 100.
 10. **Cohort**: `visibility` is `PUBLIC` or `PRIVATE`. `modality` is `PRESENTIAL`, `VIRTUAL` or `HYBRID`. `color` has the form `#RRGGBB`. `professors` are email addresses. `aiEnabled` is `true` or `false`. `biomes` is optional: a list, with no repeats and not empty, of the biomes available to the cohort. Valid values: `MEADOW`, `DESERT`, `SNOW`, `LAVA`, `SPACE`, `JAPAN`, `ZOMBIE`, `CYBERPUNK`, `CEMETERY`, `PIRATE_ISLAND`. If you leave `biomes` out, all of them are available.
 11. **No HTML**: no text contains tags or a `<` character. Write plain text.
@@ -60,7 +67,7 @@ You will create a JSON file that describes a complete course for the TPI platfor
 15. **Unit, section, and challenge names**: at least 3 characters.
 16. **Quiz questions** (`options`): between 2 and 10 options, at least one with `"correct": true`. The same applies to `MULTIPLE_CHOICE` in theoretical challenges.
 17. **Maximum counts**: 30 units, 100 sections, 500 materials, 100 challenges and 1000 questions in total. The file does not exceed 512 KB.
-18. **Publication and life recovery**: on import, the challenges are published and become available to students automatically (the teacher can turn that off on the review screen). A practical challenge is only published once its content is complete (template and tests); the teacher completes that in the editor, so the challenge stays unpublished until then. That is not an error in the JSON. Do not generate challenges or nodes with `livesPolicy: "RECOVERY"`: the platform creates and manages life recovery automatically.
+18. **Publication and life recovery**: on import, the challenges are published and become available to students automatically (the teacher can turn that off on the review screen). A practical challenge without `template` stays unpublished until the teacher completes its content in the editor; that is not an error in the JSON. A practical challenge with a valid `template` is published on import. Do not generate challenges or nodes with `livesPolicy: "RECOVERY"`: the platform creates and manages life recovery automatically.
 19. **Before answering with the JSON**, check every rule in this list against your draft. If something does not comply, fix it or ask the teacher.
 
 ## Course description

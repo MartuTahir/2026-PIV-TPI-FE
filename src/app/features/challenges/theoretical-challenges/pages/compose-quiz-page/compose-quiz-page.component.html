@@ -1,4 +1,9 @@
-<section class="quiz-page" [class.is-embedded]="embedded()" [attr.aria-busy]="submitting()">
+<section
+  class="quiz-page"
+  [class.is-embedded]="embedded()"
+  [class.is-adding]="wizard() && addOpen()"
+  [attr.aria-busy]="submitting()"
+>
   <!-- Embedded, the page that holds the composer has the heading, the steps and the review. -->
   @if (!embedded()) {
     <header class="page-header">
@@ -83,7 +88,7 @@
             {{ 'myQuiz.edit.forbiddenView' | t }}
           </generic-button>
           <generic-button variant="ghost" size="sm" (click)="leaveEdit()">
-            {{ 'myQuiz.edit.backToCatalog' | t }}
+            {{ 'challengeForm.backToCourse' | t }}
           </generic-button>
         </generic-callout>
       }
@@ -94,14 +99,19 @@
             {{ 'myQuiz.edit.retry' | t }}
           </generic-button>
           <generic-button variant="ghost" size="sm" (click)="leaveEdit()">
-            {{ 'myQuiz.edit.backToChallenge' | t }}
+            {{ 'challengeForm.backToCourse' | t }}
           </generic-button>
         </generic-callout>
       }
     }
   }
 
-  @if (!canWriteQuiz() && courseContextReady() && (!isEditing() || editLoad() === 'ready')) {
+  @if (
+    !readOnly() &&
+    !canWriteQuiz() &&
+    courseContextReady() &&
+    (!isEditing() || editLoad() === 'ready')
+  ) {
     <generic-callout tone="info" [title]="'myQuiz.readOnly.title' | t">
       <p>{{ 'myQuiz.readOnly.description' | t }}</p>
       @if (currentContentId(); as contentId) {
@@ -135,7 +145,7 @@
         }
       } @else {
         <generic-button variant="secondary" (click)="leaveEdit()">
-          {{ 'myQuiz.edit.backToChallenge' | t }}
+          {{ 'challengeForm.backToCourse' | t }}
         </generic-button>
       }
     </generic-callout>
@@ -226,12 +236,13 @@
       <ng-template #scoreFooter>
         <app-quiz-score-footer
           [wizard]="wizard()"
+          [readOnly]="readOnly()"
           [totalCents]="totalCents()"
           [fullScore]="fullScore()"
           [withinTolerance]="sumWithinTolerance()"
           [totalLabel]="totalLabel()"
           [fullScoreLabel]="fullScoreLabel()"
-          [canSplit]="selected().length > 0"
+          [hasQuestions]="selected().length > 0"
           [navigationOptions]="navigationOptions()"
           [navigation]="navigation()"
           [randomOrder]="randomOrder()"
@@ -252,7 +263,6 @@
           [submitError]="submitError()"
           [reviewHidden]="embedded()"
           [exitHidden]="embedded()"
-          (split)="splitPointsEvenly()"
           (drawModeChange)="onRandomDrawChange($event)"
           (navigationChange)="onNavigationChange($event)"
           (randomOrderChange)="onRandomOrderChange($event)"
@@ -291,7 +301,9 @@
                     [listLabel]="'myQuiz.composer.view.list' | t"
                     [listTitle]="'myQuiz.composer.view.listTitle' | t"
                   />
-                  <ng-container [ngTemplateOutlet]="addMenu" />
+                  @if (!readOnly()) {
+                    <ng-container [ngTemplateOutlet]="addMenu" />
+                  }
                 </div>
               }
             } @else {
@@ -348,29 +360,6 @@
               </div>
             }
           </header>
-          @if (drawExcluded().length > 0) {
-            <generic-callout tone="warning" class="draw-open-notice">
-              <p>
-                {{ 'myQuiz.draw.openNotice' | t: { count: drawExcluded().length } }}
-                <generic-tooltip [text]="'myQuiz.draw.openHelp' | t" position="bottom">
-                  <button
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    iconOnly
-                    type="button"
-                    class="help-dot"
-                    [attr.aria-label]="'myQuiz.draw.helpLabel' | t"
-                  >
-                    ?
-                  </button>
-                </generic-tooltip>
-              </p>
-              <generic-button variant="ghost" size="sm" (click)="removeOpenQuestions()">
-                {{ 'myQuiz.draw.removeOpen' | t }}
-              </generic-button>
-            </generic-callout>
-          }
           <div class="quiz-list-frame">
             <!-- In the wizard the AI drafts are reviewed in the «Agregar preguntas» panel. -->
             @if (selected().length === 0 && (wizard() || !aiDraft())) {
@@ -378,18 +367,24 @@
                 <!-- Figma 2.8a, and in red once «Siguiente» needs a question (2.8d). -->
                 <generic-empty-state
                   class="wizard-empty"
-                  [class.is-missing]="contentMissing()"
-                  [tone]="contentMissing() ? 'error' : 'neutral'"
+                  [class.is-missing]="!readOnly() && contentMissing()"
+                  [tone]="!readOnly() && contentMissing() ? 'error' : 'neutral'"
                   [title]="'myQuiz.wizard.emptyTitle' | t"
                   [description]="
-                    (contentMissing() ? 'myQuiz.wizard.emptyMissing' : 'myQuiz.wizard.emptyHint')
-                      | t
+                    readOnly()
+                      ? ''
+                      : ((contentMissing()
+                          ? 'myQuiz.wizard.emptyMissing'
+                          : 'myQuiz.wizard.emptyHint'
+                        ) | t)
                   "
                 >
                   <generic-icon icon name="quiz" [size]="32" />
-                  <div action>
-                    <ng-container [ngTemplateOutlet]="addMenu" />
-                  </div>
+                  @if (!readOnly()) {
+                    <div action>
+                      <ng-container [ngTemplateOutlet]="addMenu" />
+                    </div>
+                  }
                 </generic-empty-state>
               } @else {
                 <generic-empty-state [title]="'myQuiz.empty.title' | t">
@@ -410,16 +405,13 @@
                     [class.is-compact]="listView() === 'cards'"
                     app-quiz-question-row
                     cdkDrag
-                    [cdkDragDisabled]="wizard()"
+                    [cdkDragDisabled]="wizard() || readOnly()"
                     [attr.data-question-position]="row.position"
                     [row]="row"
                     [menuLayout]="wizard()"
+                    [readOnly]="readOnly()"
                     [last]="row.position === selected().length"
                     (move)="moveQuestion(index, $event)"
-                    [pointsOptions]="pointsLimits().get(row.key)?.options ?? []"
-                    [pointsMaxCents]="pointsLimits().get(row.key)?.maxCents"
-                    (pointsChange)="setSelectionPoints(row.key, $event)"
-                    (lockToggle)="toggleLock(row.key)"
                     (edit)="editQuestion(row.key)"
                     (remove)="removeSelection(row.key)"
                   >
@@ -475,7 +467,7 @@
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [disabled]="drawLess() === null"
+                      [disabled]="readOnly() || drawLess() === null"
                       [ariaLabel]="'myQuiz.draw.fewer' | t"
                       (click)="onDrawStep(-1)"
                     >
@@ -485,7 +477,7 @@
                     <generic-button
                       variant="secondary"
                       size="sm"
-                      [disabled]="drawMore() === null"
+                      [disabled]="readOnly() || drawMore() === null"
                       [ariaLabel]="'myQuiz.draw.more' | t"
                       (click)="onDrawStep(1)"
                     >
@@ -498,6 +490,10 @@
                     {{ 'myQuiz.draw.share' | t: { points: drawShareLabel() } }}
                   </span>
                 </span>
+                @if (drawsAll()) {
+                  <!-- Inline, not a modal: with K = total the draw changes only the order. -->
+                  <p class="draw-all-notice" role="note">{{ 'myQuiz.draw.helpAll' | t }}</p>
+                }
               </div>
             }
           </ng-template>
@@ -521,11 +517,13 @@
         </generic-callout>
       } @else {
         @if (audienceCohortId(); as cohortId) {
-          <app-challenge-audience-picker
-            [courseCohortId]="cohortId"
-            [initial]="audienceSelection()"
-            (changed)="onAudienceChange($event)"
-          />
+          @if (audienceReady()) {
+            <app-challenge-audience-picker
+              [courseCohortId]="cohortId"
+              [initial]="audienceSelection()"
+              (changed)="onAudienceChange($event)"
+            />
+          }
         }
         <app-quiz-review-step
           [rows]="questionRows()"
@@ -558,7 +556,7 @@
   </generic-button>
 </ng-template>
 
-@if (wizard() && addOpen()) {
+@if (wizard() && !readOnly() && addOpen()) {
   <app-quiz-add-panel
     [tab]="addTab()"
     (tabChange)="onAddTab($event)"
@@ -584,6 +582,16 @@
                 [value]="stagedCategory()"
                 (valueChange)="setStagedCategory($event)"
               />
+              <!-- The subcategories of the category chosen, beside it; only when it has some. -->
+              @if (stagedSubcategoryOptions().length > 0) {
+                <generic-select
+                  class="add-category-select"
+                  [label]="'myQuiz.wizard.panel.subcategory' | t"
+                  [options]="stagedSubcategoryOptions()"
+                  [value]="stagedSubcategory()"
+                  (valueChange)="setStagedSubcategory($event)"
+                />
+              }
               <generic-button variant="secondary" size="sm" (click)="categoriesOpen.set(true)">
                 {{ 'myQuiz.bank.createCategory' | t }}
               </generic-button>
@@ -833,7 +841,9 @@
           [fieldErrors]="type === state.type ? state.fieldErrors : {}"
           [key]="'editor-' + session + '-' + type"
           [courseHasAi]="courseHasAi()"
+          [courseAiUnconfirmed]="editorCourseAiUnconfirmed()"
           (stepsChange)="recordEditorSteps(type, $event)"
+          (courseAiRetry)="retryEditorCourseAi()"
         />
       </div>
     }
@@ -976,6 +986,19 @@
     [cancelLabel]="'myQuiz.composer.discardEdit.stay' | t"
     (confirmed)="discardEditor()"
     (cancelled)="keepEditing()"
+  />
+}
+
+@if (drawAllHeld()) {
+  <!-- With K = total the draw changes only the order: asked before saving, saved with no draw rules if continued. -->
+  <generic-confirm-modal
+    [open]="true"
+    [title]="'myQuiz.draw.allTitle' | t"
+    [message]="'myQuiz.draw.allMessage' | t"
+    [confirmLabel]="'myQuiz.draw.allContinue' | t"
+    [cancelLabel]="'myQuiz.draw.allBack' | t"
+    (confirmed)="saveWithoutDraw()"
+    (cancelled)="cancelDrawAll()"
   />
 }
 

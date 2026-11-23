@@ -511,6 +511,18 @@ export const CASES = {
     ledger: { ms: 2000, coins: 20 },
     inventoryError: SERVER_ERROR,
   },
+  30: {
+    title: 'Abierto en arcade: se entrega en la página y muestra el recap del boost de XP',
+    total: 4,
+    correct: 3,
+    status: 'GRADED',
+    verdict: 'PASSED',
+    attemptNumber: 1,
+    openUntilSubmit: true,
+    motor: { ms: 2000, experience: 120, xpBonus: 20 },
+    items: [consumed(xpBoost)],
+    ledger: { ms: 3000, coins: 50 },
+  },
 };
 
 /** Problem+json like the real services: the type names the kind, `code` the cause. */
@@ -572,6 +584,9 @@ function createClock(now) {
     elapsed(attemptId) {
       return now() - start(attemptId);
     },
+    restart(attemptId) {
+      firstAsk.set(attemptId, now());
+    },
     reset() {
       firstAsk.clear();
     },
@@ -588,6 +603,41 @@ const reservedOf = spec =>
 
 export function registerTheoryAttemptResultMock(app, { requireSession, now = Date.now }) {
   const clock = createClock(now);
+  /** Attempts of `openUntilSubmit` cases the student already handed in on the page. */
+  const handedIn = new Set();
+  /** Whether the case's attempt is still open: only `openUntilSubmit` ones before their submit. */
+  const isOpen = (spec, attemptId) => !!spec.openUntilSubmit && !handedIn.has(attemptId);
+
+  /** The result of the case as `/result` and `/submit` give it. */
+  const resultOf = (spec, attemptId) => {
+    if (isOpen(spec, attemptId)) {
+      return {
+        attempt_id: attemptId,
+        status: 'OPEN',
+        submitted: false,
+        correction: null,
+        grade: null,
+        grade_scale: 100,
+        submitted_at: null,
+        manually_adjusted: false,
+        items: [],
+      };
+    }
+    const underReview = spec.status === 'UNDER_REVIEW';
+    return {
+      attempt_id: attemptId,
+      status: spec.status,
+      submitted: true,
+      correction: underReview ? 'DEFERRED' : 'IMMEDIATE',
+      grade: underReview ? null : gradeOf(spec),
+      grade_scale: 100,
+      submitted_at: spec.openUntilSubmit
+        ? new Date(clock.start(attemptId)).toISOString()
+        : SUBMITTED_AT,
+      manually_adjusted: false,
+      items: itemsOf(spec),
+    };
+  };
 
   /** Whether Accounting already wrote one part (`coins`, `lives`, `items`) of the case. */
   const writtenIn = (spec, attemptId, kind) =>
@@ -642,7 +692,7 @@ export function registerTheoryAttemptResultMock(app, { requireSession, now = Dat
     res.json({
       content_id: CONTENT_ID,
       challenge_id: challengeIdOf(nn),
-      presentation_mode: 'CLASSIC',
+      presentation_mode: spec.openUntilSubmit ? 'ARCADE' : 'CLASSIC',
       navigation: 'FREE',
       questions: itemsOf(spec).map((item, index) => ({
         item_version_id: item.item_version_id,
@@ -661,22 +711,41 @@ export function registerTheoryAttemptResultMock(app, { requireSession, now = Dat
     if (!requireSession(req, res)) return;
     const spec = CASES[nn];
     if (spec.resultError) return sendProblem(res, spec.resultError);
-    const underReview = spec.status === 'UNDER_REVIEW';
-    res.json({
-      attempt_id: req.params.attemptId,
-      status: spec.status,
-      submitted: true,
-      correction: underReview ? 'DEFERRED' : 'IMMEDIATE',
-      grade: underReview ? null : gradeOf(spec),
-      grade_scale: 100,
-      submitted_at: SUBMITTED_AT,
-      manually_adjusted: false,
-      items: itemsOf(spec),
-    });
+    res.json(resultOf(spec, req.params.attemptId));
+  });
+
+  // An `openUntilSubmit` case takes its draft, telemetry and delivery like Tema 04; the case's
+  // clock starts at the delivery, so Motor and Accounting settle it seconds after the student
+  // hands it in and the page shows the items recap.
+  app.put(`${THEORY}/:attemptId/draft`, (req, res, next) => {
+    const nn = caseOfAttempt(req.params.attemptId);
+    if (nn === null || !CASES[nn].openUntilSubmit) return next();
+    if (!requireSession(req, res)) return;
+    res.json({ saved_at: new Date(now()).toISOString() });
+  });
+
+  app.post(`${THEORY}/:attemptId/telemetry`, (req, res, next) => {
+    const nn = caseOfAttempt(req.params.attemptId);
+    if (nn === null) return next();
+    if (!requireSession(req, res)) return;
+    res.json({ accepted: Array.isArray(req.body?.events) ? req.body.events.length : 0 });
+  });
+
+  app.post(`${THEORY}/:attemptId/submit`, (req, res, next) => {
+    const nn = caseOfAttempt(req.params.attemptId);
+    if (nn === null || !CASES[nn].openUntilSubmit) return next();
+    if (!requireSession(req, res)) return;
+    const { attemptId } = req.params;
+    if (!handedIn.has(attemptId)) {
+      handedIn.add(attemptId);
+      clock.restart(attemptId);
+    }
+    res.json(resultOf(CASES[nn], attemptId));
   });
 
   app.post(`${THEORY}/__mock/reset`, (_req, res) => {
     clock.reset();
+    handedIn.clear();
     res.status(204).end();
   });
 
@@ -738,6 +807,25 @@ export function registerTheoryAttemptResultMock(app, { requireSession, now = Dat
         coins: done ? (spec.motor.coins ?? spec.ledger.coins ?? 0) : null,
         experience_breakdown: done ? experienceBreakdownOf(spec, attemptId) : null,
       },
+    });
+  });
+
+  // Motor's authoritative lives state: pending until Accounting writes the lives of the case.
+  app.get(`${ENGINE}/attempts/:attemptId/life-outcome`, (req, res, next) => {
+    const nn = caseOfAttempt(req.params.attemptId);
+    if (nn === null) return next();
+    if (!requireSession(req, res)) return;
+    const spec = CASES[nn];
+    const { attemptId } = req.params;
+    clock.start(attemptId);
+    const confirmed = corrected(spec, attemptId) && writtenIn(spec, attemptId, 'lives');
+    const lifeLost = !!spec.ledger.lifeLost;
+    res.json({
+      attempt_id: attemptId,
+      status: confirmed ? (lifeLost ? 'CONFIRMED_LOSS' : 'CONFIRMED_NO_LOSS') : 'PENDING',
+      life_delta: confirmed ? (lifeLost ? -1 : 0) : null,
+      result_revision: null,
+      confirmed_at: confirmed ? new Date(now()).toISOString() : null,
     });
   });
 
@@ -857,6 +945,8 @@ export function registerTheoryAttemptResultMock(app, { requireSession, now = Dat
           applicable_challenge_scope: 'ALL',
           max_charges: item.max,
           remaining_uses: remaining,
+          duration_minutes: item.duration_minutes ?? null,
+          expires_at: item.expires_at ?? null,
           equipped_row: null,
           icon_shape: item.shape,
           icon_variant: item.variant,
@@ -877,6 +967,8 @@ export function registerTheoryAttemptResultMock(app, { requireSession, now = Dat
           applicable_challenge_scope: 'ALL',
           max_charges: 1,
           remaining_uses: 1,
+          duration_minutes: null,
+          expires_at: null,
           equipped_row: null,
           icon_shape: null,
           icon_variant: null,

@@ -60,6 +60,7 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
               genericButton
               variant="link"
               [routerLink]="['/challenges', 'practical', 'retest', challengeId()]"
+              queryParamsHandling="preserve"
             >
               {{ 'challengeRetest.published.detail' | t }}
             </a>
@@ -165,6 +166,7 @@ export class RevisionPublishedNoticeComponent implements OnInit {
         next: batch => {
           void this.router.navigate(['/challenges', 'practical', 'retest', this.challengeId()], {
             queryParams: { batch: batch.batchId },
+            queryParamsHandling: 'merge',
           });
         },
         error: () => {

@@ -79,7 +79,7 @@ describe('QuizScoreFooterComponent', () => {
     expect(scoreTone(9999, 10000, true)).toBe('success');
   });
 
-  it('lays the controls out in one row: exit, navigation, draw, switches, score, split, save', () => {
+  it('lays the controls out in one row: exit, navigation, draw, switches, score, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
       child.tagName === 'GENERIC-SEGMENTED' || child.classList.contains('footer-control-with-help')
@@ -93,7 +93,6 @@ describe('QuizScoreFooterComponent', () => {
       'draw-field',
       'switch-group',
       'score-meter',
-      'split-tool',
       'save-button',
     ]);
     // The challenge settings decide the correction: the bar only has the order switch.
@@ -156,7 +155,7 @@ describe('QuizScoreFooterComponent', () => {
   describe('in the new challenge wizard (Figma 2.8b–f)', () => {
     beforeEach(() => {
       set('wizard', true);
-      set('canSplit', true);
+      set('hasQuestions', true);
     });
 
     it('lays «Cómo se responde» out as four selects with the hint of each value', () => {
@@ -201,7 +200,7 @@ describe('QuizScoreFooterComponent', () => {
     });
 
     it('leaves the score out while there are no questions (Figma 2.8a)', () => {
-      set('canSplit', false);
+      set('hasQuestions', false);
 
       expect(element.querySelector('.score-row')).toBeNull();
       expect(element.querySelector('.answer-grid')).not.toBeNull();

@@ -31,6 +31,7 @@ import {
   goalActionsFor,
   goalClosingDate,
 } from '../../data-access/goal-manage-display';
+import { goalBenefitArt } from '../../data-access/goal-benefit-art';
 import { goalRemainingTimeText } from '../../data-access/goal-remaining-time';
 import { itemIconOf } from '../../data-access/item-icon';
 import { resolveGoalBenefit } from '../../data-access/market-benefit';
@@ -109,7 +110,7 @@ const NEAR_DEADLINE_MS = 3 * 24 * 60 * 60 * 1000;
             }
           </div>
 
-          <a class="goal-title-link" [routerLink]="link(courseId(), 'goals', goal().goalId)">
+          <a class="goal-title-link" [routerLink]="openLink()">
             @if (rewardKind(); as kind) {
               <app-item-art
                 class="goal-icon"
@@ -242,8 +243,8 @@ export class GoalCardComponent {
   );
 
   readonly rewardKind = computed<ItemKind | null>(() => {
-    // Same art as the list view (GOAL_BENEFIT_ART): an external benefit is a trophy, not a chest.
-    if (this.goal().benefitType !== 'ITEM') return 'trophy';
+    // Same art as the list view (goalBenefitArt): an external benefit draws its icon, not a chest.
+    if (this.goal().benefitType !== 'ITEM') return goalBenefitArt(this.goal()).kind;
     const type = this.rewardItem()?.itemType;
     switch (type) {
       case 'SHIELD':
@@ -297,6 +298,13 @@ export class GoalCardComponent {
   readonly displayPercent = computed(() => this.overTargetPercent() ?? this.goal().progressPercent);
 
   readonly actions = computed(() => goalActionsFor(this.goal().status, this.readOnly()));
+
+  /** The card opens the editor in the side panel when the goal can be edited, its detail otherwise. */
+  protected readonly openLink = computed(() =>
+    this.actions().includes('edit')
+      ? this.link(this.courseId(), 'goals', this.goal().goalId, 'edit')
+      : this.link(this.courseId(), 'goals', this.goal().goalId),
+  );
 
   /** Only non-destructive primary actions stay as buttons (publishing a draft). */
   protected readonly visibleActions = computed(() =>

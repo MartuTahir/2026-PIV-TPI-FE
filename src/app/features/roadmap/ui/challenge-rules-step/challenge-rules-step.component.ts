@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   inject,
   input,
@@ -70,6 +71,7 @@ export class ChallengeRulesStepComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly type = input<RulesChallengeType>('THEORETICAL');
+  readonly headingLevel = input<2 | 3 | 4 | 5 | 6>(3);
   readonly difficulty = model<ChallengeDifficulty>('MEDIUM');
   /** XP each difficulty gives in this course; null hides the number for that difficulty. */
   readonly xpByDifficulty = input<Readonly<Record<ChallengeDifficulty, number | null>>>({
@@ -88,9 +90,30 @@ export class ChallengeRulesStepComponent {
   readonly timeLimitMax = input<number | null>(null);
   /** The lives option the page shows, for the attempts summary. */
   readonly livesLabel = input('');
+  readonly showLives = input(true);
+  /** False with «no consume vida»: there is no attempt to take without losing a life. */
+  readonly retriesShown = input(true);
+  /** An exam allows no items: the select stays on «No permitir». */
+  readonly itemsLocked = input(false);
   /** Whether the course has AI; without it the «Inteligencia artificial» section is not shown. */
   readonly aiShown = input(true);
   readonly disabled = input(false);
+  readonly readOnly = input(false, { transform: booleanAttribute });
+  /** Node-only scope when editing: disables challenge-owned fields while keeping node overrides editable. */
+  readonly nodeScope = input(false, { transform: booleanAttribute });
+  /** Overrides `settings().itemsAllowed` when the node scope controls its own item toggle. */
+  readonly itemsAllowed = input<boolean | null>(null);
+  /** Overrides the allowed-items disclosure summary (e.g. node override count and inheritance). */
+  readonly itemsSummaryText = input('');
+  /** Overrides the headerEnd reset action i18n key (e.g. inherit all node rules). */
+  readonly resetLabel = input('');
+  /** Disables the headerEnd reset action independently of the step's controls. */
+  readonly resetDisabled = input(false);
+  readonly controlsDisabled = computed(() => this.disabled() || this.readOnly());
+  readonly challengeControlsDisabled = computed(() => this.controlsDisabled() || this.nodeScope());
+  readonly effectiveItemsAllowed = computed(
+    () => this.itemsAllowed() ?? this.settings().itemsAllowed,
+  );
 
   /** «Permitir» or «No permitir» store items: the page keeps the effects chosen before. */
   readonly itemsAllowedChange = output<boolean>();
@@ -199,9 +222,11 @@ export class ChallengeRulesStepComponent {
     const minutes = this.timeLimit();
     return [
       this.livesLabel(),
-      retries > 0
-        ? this.i18n.t('challengeNodeCreate.rulesStep.summary.retries', { count: retries })
-        : this.i18n.t('challengeNodeCreate.rulesStep.summary.noRetries'),
+      !this.retriesShown()
+        ? ''
+        : retries > 0
+          ? this.i18n.t('challengeNodeCreate.rulesStep.summary.retries', { count: retries })
+          : this.i18n.t('challengeNodeCreate.rulesStep.summary.noRetries'),
       minutes === null
         ? this.i18n.t('challengeNodeCreate.rulesStep.summary.noTime')
         : this.i18n.t('challengeNodeCreate.rulesStep.summary.time', {
@@ -239,6 +264,7 @@ export class ChallengeRulesStepComponent {
   setRetries(value: string): void {
     if (!/^\d+$/.test(value)) return;
     this.retries.set(value);
+    if (this.nodeScope()) return;
     // With no free attempt left, the retry penalties lose their meaning, as on the rules card.
     if (Number(value) === 0) {
       this.patch({ cooldownMinutes: 0, retryPenaltyPercent: 0, countedAttempt: 'BEST' });
@@ -247,16 +273,24 @@ export class ChallengeRulesStepComponent {
 
   setTime(value: string): void {
     if (value === NO_TIME) {
-      this.patch({ timeLimitMinutes: null, onTimeLimit: null });
+      this.patch(
+        this.nodeScope()
+          ? { timeLimitMinutes: null }
+          : { timeLimitMinutes: null, onTimeLimit: null },
+      );
       return;
     }
     const minutes = Number(value);
     if (!Number.isInteger(minutes) || minutes <= 0) return;
-    this.settings.update(current => ({
-      ...current,
-      timeLimitMinutes: minutes,
-      onTimeLimit: current.onTimeLimit ?? this.defaultTimeAction(),
-    }));
+    this.settings.update(current =>
+      this.nodeScope()
+        ? { ...current, timeLimitMinutes: minutes }
+        : {
+            ...current,
+            timeLimitMinutes: minutes,
+            onTimeLimit: current.onTimeLimit ?? this.defaultTimeAction(),
+          },
+    );
   }
 
   setTimeAction(value: string): void {

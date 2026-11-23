@@ -93,13 +93,13 @@ import {
   FUNCTIONS,
   FunctionPolicy,
   FunctionSpec,
+  hasSameFamilyWarning,
   LlmFunction,
-  MAX_MODELS_PER_PROVIDER,
   ModelChoice,
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
-import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
+import { EvaluationTeamSectionComponent } from '../evaluation-team-section/evaluation-team-section.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
@@ -187,7 +187,7 @@ interface OpenFunctionChat {
     GenericStatusIcon,
     GenericTitle,
     GenericViewToggle,
-    PracticalGraderModelsSectionComponent,
+    EvaluationTeamSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
@@ -216,6 +216,8 @@ export class LlmFunctionsPanelComponent {
   readonly scope = input.required<LlmScope>();
   readonly functionFilter = input<LlmFunction | null>(null);
   readonly inlineModelEditor = input(false);
+  /** Forwarded to chain cards on the function page to render the summary + drawer flow. */
+  readonly modelSummary = input(false);
   /**
    * The mode policies when the host screen already read them (the function screen does): the panel
    * then reads none. `undefined` means nobody hands them over and the panel reads its own.
@@ -228,6 +230,7 @@ export class LlmFunctionsPanelComponent {
 
   /** The card of the function screen, whose model editor the page saves with its own bar. */
   private readonly inlineCard = viewChild(LlmFunctionCardComponent);
+  /** Reads its own catalog: a model registered here must show up in its list too. */
   /** The saved principal model, as the card names it. */
   readonly principalLabel = computed(() => this.inlineCard()?.activeModelLabel() ?? '');
   readonly modelDirty = computed(() => this.inlineCard()?.dirty() ?? false);
@@ -240,9 +243,12 @@ export class LlmFunctionsPanelComponent {
   discardModel(): void {
     this.inlineCard()?.discard();
   }
-  /** Saves the model; the end comes through `modelSaved`. Nothing happens when it is not dirty. */
-  saveModel(): void {
-    this.inlineCard()?.save();
+  /**
+   * Saves the model; the end comes through `modelSaved`. Returns `false` when the save did not
+   * start (nothing to save, busy or blocked): then `modelSaved` never comes.
+   */
+  saveModel(): boolean {
+    return this.inlineCard()?.save() ?? false;
   }
 
   private readonly courseId = computed(() => {
@@ -308,8 +314,8 @@ export class LlmFunctionsPanelComponent {
     };
   /** The overview only: a function screen shows neither the chat moderator nor the override counts. */
   private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
-  /** The models admitted for practical grading are chosen on the general global page only. */
-  readonly showsPracticalGraderModels = computed(() => this.isOverview());
+  /** The team of the organization is only edited from the platform overview. */
+  readonly showsEvaluationTeam = computed(() => this.isOverview());
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
 
@@ -467,12 +473,6 @@ export class LlmFunctionsPanelComponent {
     this.isCourse()
       ? courseChoicesOf(this.cardList(), this.discovered(), this.deploymentList())
       : choicesOf(this.cardList(), this.discovered(), 'platform'),
-  );
-
-  readonly fullProviders = computed(() =>
-    this.cardList()
-      .filter(card => card.models.length >= MAX_MODELS_PER_PROVIDER)
-      .map(card => card.id),
   );
 
   readonly loading = computed(() =>
@@ -1063,10 +1063,16 @@ export class LlmFunctionsPanelComponent {
           switchMap(([principal, ...backups]) => this.persist(fn, principal, backups)),
         );
     saved.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: result => {
         this.localSavedDrafts.update(current => ({ ...current, [fn]: draft }));
         this.setBusy(fn, false);
         this.toast.success(this.savedTitle(fn), this.savedBody(fn));
+        if (hasSameFamilyWarning(result)) {
+          this.toast.warning(
+            this.i18n.t('admin.llm.functions.toast.sameFamilyTitle'),
+            this.i18n.t('admin.llm.functions.toast.sameFamilyBody'),
+          );
+        }
         this.reload(fn);
       },
       error: (failure: unknown) => {
@@ -1127,9 +1133,7 @@ export class LlmFunctionsPanelComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.localSavedDrafts.update(current =>
-            Object.fromEntries(Object.entries(current).filter(([key]) => key !== 'AGENT')),
-          );
+          this.forgetLocalDraft('AGENT');
           this.setBusy('AGENT', false);
           this.toast.success(this.i18n.t('admin.llm.functions.toast.agentRemoved'));
           this.agent.reload();
@@ -1151,6 +1155,8 @@ export class LlmFunctionsPanelComponent {
         next: () => {
           this.setBusy('EVALUATOR', false);
           this.slotHolders.set([]);
+          // A candidate saved in this visit is gone: the card reads the candidate again.
+          this.forgetLocalDraft('EVALUATOR');
           this.toast.success(this.i18n.t('admin.llm.functions.toast.candidateDropped'));
           this.evaluatorCandidate.reload();
           this.evaluatorPlaces.reload();
@@ -1190,10 +1196,18 @@ export class LlmFunctionsPanelComponent {
           : 'admin.llm.functions.errors.evaluatorChanged',
       ),
     );
+    this.forgetLocalDraft('EVALUATOR');
     this.activeEvaluator.reload();
     this.evaluatorCandidate.reload();
     this.cards.reload();
     return true;
+  }
+
+  /** @param fn function whose card shows again what the server says is saved */
+  private forgetLocalDraft(fn: LlmFunction): void {
+    this.localSavedDrafts.update(current =>
+      Object.fromEntries(Object.entries(current).filter(([key]) => key !== fn)),
+    );
   }
 
   /** @param mode cards or list */
@@ -1488,6 +1502,8 @@ export class LlmFunctionsPanelComponent {
         return;
       default:
         this.evaluatorCandidate.reload();
+        // A candidate on a model with no place yet takes one: "N de 3" counts it.
+        this.evaluatorPlaces.reload();
     }
   }
 

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { MarketBenefit } from '../../data-access/market-benefit';
 import { ItemArtComponent } from '../item-art/item-art.component';
@@ -12,7 +12,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
  */
 @Component({
   selector: 'app-market-benefit',
-  imports: [GenericBadge, GenericItemIcon, ItemArtComponent, ItemIcon3dComponent],
+  imports: [GenericBadge, ItemArtComponent, ItemIcon3dComponent],
   template: `
     @if (benefit(); as b) {
       <div class="benefit" [class]="'is-' + layout()">
@@ -61,7 +61,7 @@ import { ItemIcon3dComponent } from '../item-icon-3d/item-icon-3d.component';
           <div class="external-benefit">
             @if (showArt() && layout() !== 'inline') {
               <div class="art" aria-hidden="true">
-                <generic-item-icon kind="trophy" [size]="computedIconSize()" />
+                <app-item-art [kind]="b.icon" [size]="computedIconSize()" />
               </div>
             }
             <div class="info" [attr.title]="inlineTitle()">

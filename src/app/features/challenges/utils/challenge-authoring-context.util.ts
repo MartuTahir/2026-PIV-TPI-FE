@@ -39,9 +39,10 @@ export interface ChallengeAuthoringContext {
   readonly copilotInstruction?: string;
   /**
    * The course page that opened the editor waits for it on a step of its own: `content` is the
-   * «Contenido» step of the page that adds a challenge to a section. The way back names it.
+   * «Contenido» step of the page that adds a challenge to a section. The way back names it. `grades`:
+   * the course grades page opened the recalculation page, which goes straight back to it.
    */
-  readonly returnTo?: 'content';
+  readonly returnTo?: 'content' | 'grades';
 }
 
 /** Canonical UUID form: eight-four-four-four-twelve hexadecimal digits. */
@@ -111,8 +112,22 @@ export function readChallengeAuthoringContext(
       ? { copilotInstruction }
       : {}),
     // Only with a way back: the step it names is on the return page.
-    ...(returnTo === 'content' && returnUrl ? { returnTo } : {}),
+    ...((returnTo === 'content' || returnTo === 'grades') && returnUrl ? { returnTo } : {}),
   };
+}
+
+/**
+ * The query params that bring a side page of the editor (recalculation, retest) back to the editor
+ * with its way back intact. It leaves out what only seeds a new challenge (title, language,
+ * copilot instruction), which must not reapply when the editor is reopened.
+ */
+export function authoringReturnQueryParams(
+  params: Pick<ParamMap, 'get'> | null,
+): Record<string, string | boolean> {
+  const seeds = new Set(['title', 'language', 'copilotInstruction']);
+  return Object.fromEntries(
+    Object.entries(readChallengeAuthoringContext(params)).filter(([key]) => !seeds.has(key)),
+  );
 }
 
 /**

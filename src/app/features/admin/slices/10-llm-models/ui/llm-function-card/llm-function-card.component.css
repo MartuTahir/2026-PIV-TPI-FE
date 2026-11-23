@@ -642,3 +642,135 @@ generic-select {
 .model-select {
   flex: 1 1 14rem;
 }
+
+/* Function page summary (Tutor / Code agent): flat, no card; heading + edit button, then the
+   principal and the backups as plain lines. */
+.summary-flat {
+  height: auto;
+  gap: var(--space-2);
+}
+
+.summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.summary-head h3 {
+  margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.summary-edit-btn {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.summary-principal {
+  margin: 0;
+  font-weight: 600;
+  color: var(--tpi-text);
+  overflow-wrap: anywhere;
+}
+
+/* Models drawer of that summary: the principal box, then the backups as cards. */
+.summary-drawer {
+  gap: var(--space-5);
+}
+
+.summary-section {
+  height: auto;
+  gap: var(--space-3);
+}
+
+.summary-section-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.summary-section-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--tpi-text);
+}
+
+.summary-help {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.principal-box,
+.backup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--bg-surface-alt);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.backup-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.backup-list.cdk-drop-list-dragging .backup-card:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}
+
+.backup-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.backup-title {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.backup-head .tier-remove-btn {
+  margin-inline-start: auto;
+}
+
+/* The handle of a backup is always visible and sits on the left of its title. */
+.backup-handle {
+  color: var(--tpi-text-secondary);
+  cursor: grab;
+  touch-action: none;
+}
+
+.backup-handle:active {
+  cursor: grabbing;
+}
+
+/* "Probar" and "Probar en chat" under a select, left-aligned. */
+.left-actions,
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+
+.summary-backups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-backup-line {
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

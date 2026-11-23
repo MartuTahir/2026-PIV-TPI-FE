@@ -91,6 +91,11 @@ export class CohortFacade {
     return this.cohortsResource.isLoading();
   });
 
+  /** Nothing to show yet: a background read keeps the cohorts on screen instead. */
+  readonly isFirstLoad = computed<boolean>(
+    () => this.cohortsResource.isLoading() && !this.cohortsResource.hasValue(),
+  );
+
   /** Error state if the cohort request fails. */
   readonly error = computed<unknown>(() => {
     return this.cohortsResource.error();

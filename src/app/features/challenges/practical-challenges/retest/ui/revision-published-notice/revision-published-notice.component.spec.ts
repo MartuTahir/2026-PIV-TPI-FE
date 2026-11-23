@@ -98,6 +98,7 @@ describe('RevisionPublishedNoticeComponent', () => {
     expect(key).toMatch(/[0-9a-f-]{36}/);
     expect(navigate).toHaveBeenCalledWith(['/challenges', 'practical', 'retest', 'challenge-1'], {
       queryParams: { batch: 'batch-9' },
+      queryParamsHandling: 'merge',
     });
   });
 

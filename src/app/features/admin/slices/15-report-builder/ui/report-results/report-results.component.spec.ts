@@ -11,7 +11,11 @@ import { provideSwitchableI18n } from '../../../../../../core/i18n/i18n-testing'
 import { HELP_MASCOT_SOURCE } from '../../../../../../core/ui/help-hint/help-hint.models';
 
 import { ReportRow, ReportRunResponse } from '../../../../data-access/reports.models';
-import { MISSING_VALUE, ReportResultsComponent } from './report-results.component';
+import {
+  MISSING_VALUE,
+  ReportResultsComponent,
+  ReportResultsQuery,
+} from './report-results.component';
 
 const response = (overrides: Partial<ReportRunResponse> = {}): ReportRunResponse => ({
   metrics: ['APPROVAL_RATE', 'ACTIVE_STUDENTS'],
@@ -37,9 +41,19 @@ const weeks = (count: number): ReportRunResponse => {
   return response({ metrics: ['APPROVAL_RATE'], rows, totalElements: count });
 };
 
+/** A page of the Backoffice: the rows of `value` out of `total` rows of the whole report. */
+const page = (value: ReportRunResponse, total: number): ReportRunResponse => ({
+  ...value,
+  totalElements: total,
+});
+
 describe('ReportResultsComponent', () => {
   let fixture: ComponentFixture<ReportResultsComponent>;
   let component: ReportResultsComponent;
+  let queries: ReportResultsQuery[];
+
+  /** What the table asked the Backoffice for last. */
+  const lastQuery = (): ReportResultsQuery => queries[queries.length - 1];
 
   async function render(value: ReportRunResponse): Promise<void> {
     await TestBed.configureTestingModule({
@@ -57,6 +71,8 @@ describe('ReportResultsComponent', () => {
     const i18n = TestBed.inject(I18nPort);
     vi.spyOn(i18n, 'has').mockImplementation((key: string): boolean => i18n.t(key) !== key);
     component = fixture.componentInstance;
+    queries = [];
+    component.queryChange.subscribe(query => queries.push(query));
     fixture.componentRef.setInput('response', value);
     fixture.detectChanges();
   }
@@ -90,8 +106,6 @@ describe('ReportResultsComponent', () => {
   const pager = (): GenericPagination =>
     fixture.debugElement.query(By.directive(GenericPagination))
       .componentInstance as GenericPagination;
-
-  const firstColumn = (): unknown[] => component.rows().map(row => Object.values(row)[0]);
 
   it('language_changed_translatesHeadersRiskAndCoursePlaceholders', async () => {
     // GIVEN
@@ -369,26 +383,24 @@ describe('ReportResultsComponent', () => {
   });
 
   describe('paging', () => {
-    it('rows_moreThanAPage_showsTheFirstTwentyAndTheOthersOnTheNextPages', async () => {
-      // GIVEN / WHEN
-      await render(weeks(45));
+    it('pageChange_asksTheBackofficeForThatPageOfTheSameSize', async () => {
+      // GIVEN: the first 20 of 45 weeks
+      await render(page(weeks(20), 45));
+      expect(lastQuery()).toEqual({ page: 0, size: 20 });
 
-      // THEN
-      expect(component.rows()).toHaveLength(20);
-      expect(firstColumn()[0]).toBe('2026-W01');
-
-      // AND the pager moves on to the next rows
+      // WHEN
       fixture.debugElement
         .query(By.directive(GenericPagination))
         .triggerEventHandler('pageChange', 1);
       fixture.detectChanges();
-      expect(firstColumn()[0]).toBe('2026-W21');
-      expect(firstColumn()).toHaveLength(20);
+
+      // THEN
+      expect(lastQuery()).toEqual({ page: 1, size: 20 });
     });
 
     it('pager_sitsUnderTheTableAndOutsideOfIt', async () => {
       // GIVEN / WHEN
-      await render(weeks(45));
+      await render(page(weeks(20), 45));
 
       // THEN
       const table = host().querySelector('generic-table')!;
@@ -398,19 +410,20 @@ describe('ReportResultsComponent', () => {
       expect(pagination.parentElement?.classList.contains('pager-row')).toBe(true);
     });
 
-    it('pager_offersTheLimitsOfTheRowsPerPage', async () => {
+    it('pager_offersTheLimitsOfTheRowsPerPageAndTheTotalOfTheReport', async () => {
       // GIVEN / WHEN
-      await render(weeks(45));
+      await render(page(weeks(20), 45));
 
       // THEN: twenty by default; the backend's cap of 100 is the largest option
       expect(pager().pageSizeOptions()).toEqual([20, 50, 100]);
       expect(pager().pageSize()).toBe(20);
       expect(pager().total()).toBe(45);
+      expect(component.rows()).toHaveLength(20);
     });
 
-    it('pageSize_changed_showsThatManyRowsFromTheFirstPage', async () => {
+    it('pageSize_changed_asksTheFirstPageOfThatSize', async () => {
       // GIVEN: on the last page
-      await render(weeks(45));
+      await render(page(weeks(20), 45));
       const pagination = fixture.debugElement.query(By.directive(GenericPagination));
       pagination.triggerEventHandler('pageChange', 2);
       fixture.detectChanges();
@@ -420,20 +433,19 @@ describe('ReportResultsComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(component.rows()).toHaveLength(45);
-      expect(firstColumn()[0]).toBe('2026-W01');
+      expect(lastQuery()).toEqual({ page: 0, size: 50 });
     });
 
     it('pageSize_notOffered_isIgnored', async () => {
       // GIVEN / WHEN
-      await render(weeks(45));
+      await render(page(weeks(20), 45));
       fixture.debugElement
         .query(By.directive(GenericPagination))
         .triggerEventHandler('pageSizeChange', 500);
       fixture.detectChanges();
 
       // THEN
-      expect(component.rows()).toHaveLength(20);
+      expect(lastQuery()).toEqual({ page: 0, size: 20 });
     });
 
     it('pager_everythingFitsInTheSmallestPage_isHidden', async () => {
@@ -458,65 +470,126 @@ describe('ReportResultsComponent', () => {
         totalElements: 3,
       });
 
-    const withNames = (): void => {
-      fixture.componentRef.setInput(
-        'courseNames',
-        new Map([
-          ['c-1', 'Programación I'],
-          ['c-2', 'Bases de Datos'],
-          ['c-3', 'Programación II'],
-        ]),
-      );
+    const withCourseOptions = (): void => {
+      fixture.componentRef.setInput('dimensionOptions', {
+        COURSE: [
+          { value: 'c-1', label: 'Programación I' },
+          { value: 'c-2', label: 'Bases de Datos' },
+          { value: 'c-3', label: 'Programación II' },
+        ],
+      });
       fixture.detectChanges();
     };
 
-    it('search_byTheNameOfACourse_ignoresCaseAndAccents', async () => {
+    it('search_byTheNameOfACourse_sendsTheMatchingCoursesIgnoringCaseAndAccents', async () => {
       // GIVEN
       await render(courses());
-      withNames();
+      withCourseOptions();
 
       // WHEN
       search('PROGRAMACION');
 
-      // THEN
-      expect(firstColumn()).toEqual(['Programación I', 'Programación II']);
-      expect(text()).toContain('2 resultados');
+      // THEN: the Backoffice keeps the rows of any of them, over the whole report
+      expect(lastQuery()).toEqual({
+        page: 0,
+        size: 20,
+        includeAny: [{ dimension: 'COURSE', values: ['c-1', 'c-3'] }],
+      });
     });
 
-    it('search_overTheWholeReport_notOnlyTheRowsOfThePageOnScreen', async () => {
-      // GIVEN: the last of 45 weeks is on page 5
-      await render(weeks(45));
+    it('search_overSeveralDimensions_sendsTheMatchesOfEachOne', async () => {
+      // GIVEN: a report by week and course
+      await render(response({ groupBy: ['WEEK', 'COURSE'] }));
+      fixture.componentRef.setInput('dimensionOptions', {
+        WEEK: [
+          { value: '2026-W01', label: '2026-W01' },
+          { value: '2026-W10', label: '2026-W10' },
+        ],
+        COURSE: [{ value: 'c-1', label: 'Semana de Bases' }],
+      });
+      fixture.detectChanges();
 
       // WHEN
-      search('w45');
+      search('semana');
 
-      // THEN
-      expect(firstColumn()).toEqual(['2026-W45']);
-      expect(host().querySelector('generic-pagination')).toBeNull();
+      // THEN: a dimension that matches nothing goes empty; a row stays when one matches
+      expect(lastQuery().includeAny).toEqual([
+        { dimension: 'WEEK', values: [] },
+        { dimension: 'COURSE', values: ['c-1'] },
+      ]);
+    });
+
+    it('search_withADimensionWhoseValuesAreUnknown_leavesItOutAndSaysWhy', async () => {
+      // GIVEN: the weeks are known, the courses are still on their way
+      await render(response({ groupBy: ['WEEK', 'COURSE'] }));
+      fixture.componentRef.setInput('dimensionOptions', {
+        WEEK: [{ value: '2026-W01', label: '2026-W01' }],
+      });
+      fixture.componentRef.setInput('optionsState', 'loading');
+      fixture.detectChanges();
+
+      // WHEN
+      search('2026');
+
+      // THEN: only the weeks are searched, and the page says the rest is loading
+      expect(lastQuery().includeAny).toEqual([{ dimension: 'WEEK', values: ['2026-W01'] }]);
+      expect(text()).toContain('Cargando los valores para buscar');
+    });
+
+    it('search_withNoValueKnown_sendsNoFilterAndOffersARetryWhenTheyFailed', async () => {
+      // GIVEN: the values of the only dimension could not be read
+      await render(courses());
+      fixture.componentRef.setInput('dimensionOptions', {});
+      fixture.componentRef.setInput('optionsState', 'error');
+      fixture.detectChanges();
+      const retried = vi.fn();
+      fixture.componentInstance.retryOptions.subscribe(retried);
+
+      // WHEN
+      search('programacion');
+
+      // THEN: no empty filter that would read as "no match", and a way to try again
+      expect(lastQuery().includeAny).toBeUndefined();
+      expect(text()).toContain('No se pudieron cargar los valores de algunas columnas');
+      const retry = Array.from(host().querySelectorAll('generic-callout generic-button')).find(
+        button => button.textContent?.includes('Reintentar'),
+      );
+      retry?.querySelector('button')?.click();
+      expect(retried).toHaveBeenCalledTimes(1);
+    });
+
+    it('search_withEveryValueKnown_saysNothingAboutThem', async () => {
+      // GIVEN
+      await render(courses());
+      withCourseOptions();
+      fixture.componentRef.setInput('optionsState', 'error');
+      fixture.detectChanges();
+
+      // WHEN
+      search('programacion');
+
+      // THEN: the only dimension is searchable, so nothing is left out
+      expect(text()).not.toContain('No se pudieron cargar los valores');
     });
 
     it('search_afterMovingToAnotherPage_startsAgainFromTheFirst', async () => {
       // GIVEN
-      await render(weeks(45));
+      await render(page(weeks(20), 45));
       fixture.debugElement
         .query(By.directive(GenericPagination))
-        .triggerEventHandler('pageChange', 3);
+        .triggerEventHandler('pageChange', 2);
       fixture.detectChanges();
 
       // WHEN
       search('2026-W1');
 
-      // THEN: W10 to W19, from the first of them
-      expect(component.rows()).toHaveLength(10);
-      expect(firstColumn()[0]).toBe('2026-W10');
+      // THEN
+      expect(lastQuery().page).toBe(0);
     });
 
     it('search_withoutMatches_showsTheFilteredEmptyStateWithAWayToClear', async () => {
-      // GIVEN
-      await render(courses());
-      withNames();
-
-      // WHEN
+      // GIVEN: the Backoffice computed three rows and none passed the filters
+      await render(response({ rows: [], totalElements: 0, unfilteredElements: 3 }));
       search('zzz');
 
       // THEN
@@ -524,13 +597,13 @@ describe('ReportResultsComponent', () => {
       expect(host().querySelector('generic-table')).toBeNull();
       expect(text()).toContain('Limpiar filtros');
 
-      // AND clearing brings every row back
+      // AND clearing asks for every row again
       const clear = Array.from(host().querySelectorAll('generic-empty-state generic-button')).find(
         button => button.textContent?.includes('Limpiar filtros'),
       );
       clear?.querySelector('button')?.click();
       fixture.detectChanges();
-      expect(component.rows()).toHaveLength(3);
+      expect(lastQuery()).toEqual({ page: 0, size: 20 });
     });
   });
 
@@ -547,9 +620,24 @@ describe('ReportResultsComponent', () => {
         totalElements: 3,
       });
 
-    it('render_oneSelectPerDimensionWithTheValuesOfTheRows', async () => {
+    const withOptions = (): void => {
+      fixture.componentRef.setInput('dimensionOptions', {
+        WEEK: [
+          { value: 'W1', label: 'W1' },
+          { value: 'W2', label: 'W2' },
+        ],
+        COURSE: [
+          { value: 'c-1', label: 'Programación I' },
+          { value: 'c-2', label: 'Bases de Datos' },
+        ],
+      });
+      fixture.detectChanges();
+    };
+
+    it('render_oneSelectPerDimensionWithTheValuesTheReportTakes', async () => {
       // GIVEN / WHEN
       await render(twoCourses());
+      withOptions();
 
       // THEN
       expect(
@@ -557,41 +645,45 @@ describe('ReportResultsComponent', () => {
           .options()
           .map(option => option.label),
       ).toEqual(['Todos', 'W1', 'W2']);
-      expect(filterSelect('Curso')).toBeDefined();
+      expect(
+        filterSelect('Curso')
+          .options()
+          .map(option => option.value),
+      ).toEqual(['', 'c-1', 'c-2']);
     });
 
-    it('dimension_chosen_keepsOnlyTheRowsWithThatValue', async () => {
+    it('dimension_chosen_asksOnlyTheRowsWithThatValue', async () => {
       // GIVEN
       await render(twoCourses());
+      withOptions();
 
       // WHEN
       choose('Semana', 'W2');
 
       // THEN
-      expect(component.rows()).toHaveLength(1);
-      expect(text()).toContain('1 resultado');
+      expect(lastQuery().include).toEqual([{ dimension: 'WEEK', values: ['W2'] }]);
 
       // AND choosing "all" again lifts it
       choose('Semana', '');
-      expect(component.rows()).toHaveLength(3);
+      expect(lastQuery().include).toBeUndefined();
     });
 
-    it('metricRange_minimum_keepsTheRowsAtOrAboveAndDropsThoseWithoutValue', async () => {
+    it('metricRange_bounds_areSentAsNumbersAndAnEmptyOneIsNot', async () => {
       // GIVEN
       await render(twoCourses());
 
       // WHEN
-      component.onBoundChange('APPROVAL_RATE', 'min', '70');
+      component.onBoundChange('APPROVAL_RATE', 'min', '70,5');
       fixture.detectChanges();
 
       // THEN
-      expect(component.rows().map(row => row['APPROVAL_RATE'])).toEqual([90]);
+      expect(lastQuery().ranges).toEqual([{ metric: 'APPROVAL_RATE', min: 70.5 }]);
 
-      // AND a maximum narrows the other side
+      // AND a maximum replaces it once the minimum is cleared
       component.onBoundChange('APPROVAL_RATE', 'min', '');
       component.onBoundChange('APPROVAL_RATE', 'max', '60');
       fixture.detectChanges();
-      expect(component.rows().map(row => row['APPROVAL_RATE'])).toEqual([60]);
+      expect(lastQuery().ranges).toEqual([{ metric: 'APPROVAL_RATE', max: 60 }]);
     });
 
     it('render_metricBoundsLiveInTheDisclosureOfTheBar', async () => {
@@ -604,11 +696,12 @@ describe('ReportResultsComponent', () => {
       expect(bar.textContent).toContain('Filtrar por valores de las métricas');
     });
 
-    it('clearFilters_afterSearchAndSelect_countsThemAndBringsEveryRowBack', async () => {
+    it('clearFilters_afterSearchAndSelect_countsThemAndAsksEveryRowAgain', async () => {
       // GIVEN
       await render(twoCourses());
+      withOptions();
       search('w1');
-      choose('Curso', 'Curso sin nombre');
+      choose('Curso', 'c-2');
       expect(host().textContent).toContain('Limpiar filtros (2)');
 
       // WHEN
@@ -617,26 +710,33 @@ describe('ReportResultsComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(component.rows()).toHaveLength(3);
+      expect(lastQuery()).toEqual({ page: 0, size: 20 });
       expect(host().textContent).not.toContain('Limpiar filtros (');
     });
   });
 
-  describe('a report cut at the cap of the builder', () => {
-    it('render_moreRowsInTheBackendThanLoaded_warnsHowManyAreShown', async () => {
-      // GIVEN / WHEN
-      await render(response({ totalElements: 5000 }));
+  describe('a new run', () => {
+    it('runId_changed_clearsTheFiltersAndGoesBackToTheFirstPage', async () => {
+      // GIVEN: a search on the third page
+      await render(page(weeks(20), 45));
+      fixture.debugElement
+        .query(By.directive(GenericPagination))
+        .triggerEventHandler('pageChange', 2);
+      search('w1');
+
+      // WHEN
+      fixture.componentRef.setInput('runId', 1);
+      fixture.detectChanges();
 
       // THEN
-      expect(text()).toContain('Se muestran las primeras 2 filas de 5000');
-      expect(text()).toContain('El archivo exportado sí trae todas las filas');
+      expect(lastQuery()).toEqual({ page: 0, size: 20 });
     });
 
-    it('render_everyRowLoaded_showsNoWarning', async () => {
+    it('render_everyRowOnOnePage_showsNoWarning', async () => {
       // GIVEN / WHEN
       await render(response());
 
-      // THEN
+      // THEN: the page is the Backoffice's, so the old "first rows only" warning is gone
       expect(text()).not.toContain('Se muestran las primeras');
     });
   });

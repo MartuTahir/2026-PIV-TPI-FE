@@ -965,7 +965,7 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
       expect(root().textContent).toContain('Intentos que no consumen vidas');
       expect(root().textContent).toContain('Tu próximo intento arriesga una vida');
-      expect(fact('attempts')).toBe('0');
+      expect(fact('attempts')).toBe('Ya los usaste');
       startButton().click();
       expect(open).toHaveBeenCalledTimes(1);
     });

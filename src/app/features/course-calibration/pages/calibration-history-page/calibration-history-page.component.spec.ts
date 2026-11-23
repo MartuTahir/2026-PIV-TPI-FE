@@ -83,7 +83,14 @@ describe('CalibrationHistoryPageComponent', () => {
     TestBed.configureTestingModule({
       imports: [CalibrationHistoryPageComponent],
       providers: [
-        provideFakeI18n(),
+        provideFakeI18n(
+          Object.fromEntries(
+            ['QUEUED', 'RUNNING', 'PASSED', 'FAILED', 'CANCELLED', 'EXPIRED'].map(state => [
+              `courses.calibration.run.state.${state}`,
+              `courses.calibration.run.state.${state}`,
+            ]),
+          ),
+        ),
         provideRouter([]),
         {
           provide: CourseCalibrationRunsService,
@@ -235,6 +242,12 @@ describe('CalibrationHistoryPageComponent', () => {
     expect(page.stateText(page.rows()[1])).toContain('courses.calibration.run.fail');
     expect(page.stateText(page.rows()[2])).toBe('courses.calibration.run.state.RUNNING');
     expect(page.stateTone(page.rows()[1])).toBe('danger');
+  });
+
+  it('reads a state it does not know as unspecified, never as the raw value', () => {
+    render(PAGE);
+
+    expect(page.stateText({ state: 'SOMETHING_NEW' })).toBe('common.unknownValue');
   });
 
   it('filters the history by state while it fits on one page, and ignores unknown filters', () => {

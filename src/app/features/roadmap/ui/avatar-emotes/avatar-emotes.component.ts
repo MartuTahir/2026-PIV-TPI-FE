@@ -39,6 +39,13 @@ const SLICES_PER_PAGE = 8;
 const HOLD_KEY = 'b';
 /** A turn of the mouse wheel moves one page; a gesture fires many events. */
 const SPIN_GAP_MS = 140;
+/** Less than this between press and release is a click on the button, not a drag. */
+const DRAG_THRESHOLD_PX = 8;
+
+/** A right or middle mouse button; touch and pen have no such thing. */
+function isSecondaryButton(event: PointerEvent): boolean {
+  return event.pointerType === 'mouse' && event.button !== 0;
+}
 const BLOCKING_TARGETS =
   'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 const OVERLAYS = '[role="dialog"], [aria-modal="true"]';
@@ -49,7 +56,7 @@ const EMOTE_ICONS: Record<AvatarDanceId, string> = {
   'six-seven': '🤷',
   samba: '💃',
   thriller: '🧟',
-  twerk: '🍑',
+  twerk: '🕺',
   breakdance: '🤸',
   'thriller-3': '🧟‍♂️',
   'thriller-4': '👻',
@@ -75,8 +82,8 @@ const EMOTE_ICONS: Record<AvatarDanceId, string> = {
  * emote wheel: hold `B` and a wheel opens above the character's head; the direction of the mouse
  * from its centre picks a slice and releasing `B` on a slice plays that emote. Releasing at the
  * centre or pressing Escape cancels. The "Dances" button does the same by holding the pointer down
- * and dragging (touch, mouse only), and by keyboard it opens a wheel that stays: arrows or the
- * number keys pick, Enter plays. `Q`/`E` or the mouse wheel turn the pages of the catalog.
+ * and dragging. A plain click or the keyboard opens a wheel that stays: a click on a slice plays
+ * it, or arrows or the number keys pick and Enter plays. `Q`/`E` or the mouse wheel turn the pages.
  *
  * While it is open the island gets no keys and the character stands still (`holding`).
  */
@@ -108,10 +115,12 @@ export class AvatarEmotesComponent {
   protected readonly failed = signal(false);
   protected readonly pages = Math.ceil(AVATAR_DANCES.length / SLICES_PER_PAGE);
 
-  /** The wheel stays open until Enter or Escape (keyboard button) instead of until release. */
-  private sticky = false;
+  /** The wheel stays open until a pick or Escape (a click or the keyboard) instead of a release. */
+  protected readonly sticky = signal(false);
   /** Opened by pressing the button: its release is the pointer's. */
   private pointerHold = false;
+  /** Where the button was pressed, until the pointer really drags away from it. */
+  private pressPoint: ScreenPoint | null = null;
   private request = 0;
   private lastSpin = 0;
   private frame = 0;
@@ -140,11 +149,13 @@ export class AvatarEmotesComponent {
     const keydown = (event: KeyboardEvent): void => this.onKeyDown(event);
     const keyup = (event: KeyboardEvent): void => this.onKeyUp(event);
     const move = (event: PointerEvent): void => this.onPointerMove(event);
-    const up = (): void => this.onPointerUp();
+    const press = (event: PointerEvent): void => this.onPointerDown(event);
+    const up = (event: PointerEvent): void => this.onPointerUp(event);
     const wheel = (event: WheelEvent): void => this.onWheel(event);
     const blur = (): void => this.onBlur();
     window.addEventListener('keydown', keydown, true);
     window.addEventListener('keyup', keyup, true);
+    window.addEventListener('pointerdown', press, true);
     window.addEventListener('pointermove', move, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('pointercancel', blur, true);
@@ -153,6 +164,7 @@ export class AvatarEmotesComponent {
     inject(DestroyRef).onDestroy(() => {
       window.removeEventListener('keydown', keydown, true);
       window.removeEventListener('keyup', keyup, true);
+      window.removeEventListener('pointerdown', press, true);
       window.removeEventListener('pointermove', move, true);
       window.removeEventListener('pointerup', up, true);
       window.removeEventListener('pointercancel', blur, true);
@@ -162,10 +174,12 @@ export class AvatarEmotesComponent {
     });
   }
 
-  protected pressToggle(): void {
-    if (this.open()) return;
-    this.pointerHold = true;
+  protected pressToggle(event: PointerEvent): void {
+    if (this.open() || isSecondaryButton(event)) return;
     this.show(false);
+    if (!this.open()) return;
+    this.pointerHold = true;
+    this.pressPoint = { x: event.clientX, y: event.clientY };
   }
 
   /** A click with no pointer (Enter or Space on the button) opens the wheel that stays. */
@@ -177,7 +191,7 @@ export class AvatarEmotesComponent {
 
   private show(sticky: boolean): void {
     if (this.open() || this.suspended() || document.querySelector(OVERLAYS)) return;
-    this.sticky = sticky;
+    this.sticky.set(sticky);
     this.failed.set(false);
     this.selected.set(null);
     this.open.set(true);
@@ -199,8 +213,9 @@ export class AvatarEmotesComponent {
   private hide(): void {
     if (!this.open()) return;
     this.open.set(false);
-    this.sticky = false;
+    this.sticky.set(false);
     this.pointerHold = false;
+    this.pressPoint = null;
     this.selected.set(null);
     this.stopFollowing();
     this.holding.emit(false);
@@ -270,7 +285,7 @@ export class AvatarEmotesComponent {
     if (event.key === 'Escape') {
       event.preventDefault();
       this.cancel();
-    } else if (this.sticky && (event.key === 'Enter' || (key === HOLD_KEY && !event.repeat))) {
+    } else if (this.sticky() && (event.key === 'Enter' || (key === HOLD_KEY && !event.repeat))) {
       event.preventDefault();
       this.release();
     } else if (digit) {
@@ -294,11 +309,46 @@ export class AvatarEmotesComponent {
   private onKeyUp(event: KeyboardEvent): void {
     if (!this.open()) return;
     event.stopPropagation();
-    if (event.key.toLowerCase() === HOLD_KEY && !this.sticky && !this.pointerHold) this.release();
+    if (event.key.toLowerCase() === HOLD_KEY && !this.sticky() && !this.pointerHold) this.release();
+  }
+
+  /** While the wheel stays open, a press belongs to it and never reaches the island. */
+  private onPointerDown(event: PointerEvent): void {
+    if (!this.open() || !this.sticky()) return;
+    if (this.blockedByOverlay()) {
+      // The island got busy or a dialog opened: this press is theirs.
+      this.cancel();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  private blockedByOverlay(): boolean {
+    return this.suspended() || document.querySelector(OVERLAYS) !== null;
+  }
+
+  private isInsideWheel(event: PointerEvent): boolean {
+    const wheel = this.host.nativeElement.querySelector<HTMLElement>('.wheel');
+    if (!wheel) return false;
+    const box = wheel.getBoundingClientRect();
+    const radius = box.width / 2;
+    return (
+      Math.hypot(event.clientX - (box.left + radius), event.clientY - (box.top + radius)) <= radius
+    );
   }
 
   private onPointerMove(event: PointerEvent): void {
     if (!this.open()) return;
+    if (this.pressPoint) {
+      // A hand never clicks perfectly still: only a real drag picks from the wheel.
+      const moved = Math.hypot(
+        event.clientX - this.pressPoint.x,
+        event.clientY - this.pressPoint.y,
+      );
+      if (moved < DRAG_THRESHOLD_PX) return;
+      this.pressPoint = null;
+    }
     const hub = this.host.nativeElement.querySelector<HTMLElement>('.wheel-hub');
     const count = this.slots().length;
     if (!hub || !count) return;
@@ -316,12 +366,38 @@ export class AvatarEmotesComponent {
     this.select(Math.floor((degrees % 360) / slice));
   }
 
-  private onPointerUp(): void {
-    if (this.open() && this.pointerHold) this.release();
+  private onPointerUp(event: PointerEvent): void {
+    if (!this.open()) return;
+    if (this.pointerHold) {
+      if (this.pressPoint) {
+        // A plain click on the button: the wheel stays so the dance can be picked with the mouse.
+        this.pressPoint = null;
+        this.pointerHold = false;
+        this.sticky.set(true);
+      } else {
+        this.release();
+      }
+      return;
+    }
+    if (!this.sticky()) return;
+    if (this.blockedByOverlay()) {
+      this.cancel();
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    // Only a primary click inside the wheel picks; anything else just closes it.
+    if (isSecondaryButton(event) || !this.isInsideWheel(event)) {
+      this.cancel();
+      return;
+    }
+    // Read again here: a touch has no pointer moving before it lifts.
+    this.onPointerMove(event);
+    this.release();
   }
 
   private onBlur(): void {
-    if (this.open() && !this.sticky) this.cancel();
+    if (this.open() && !this.sticky()) this.cancel();
   }
 
   private onWheel(event: WheelEvent): void {

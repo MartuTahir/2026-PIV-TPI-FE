@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -94,20 +95,23 @@ import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite
             {{ 'entityEditor.prerequisites.clearFilters' | t }}
           </generic-button>
         }
-      } @else {
-        <!-- Sections and subsections are picked as elements of their own, besides the nodes. -->
-        <div class="tree">
-          <app-prerequisite-picker
-            [label]="'entityEditor.rulesPicker.unitsLabel' | t"
-            [layout]="layout()"
-            [sections]="filtered()"
-            [selected]="selected()"
-            [selecting]="true"
-            [startCollapsed]="true"
-            (toggled)="toggled.emit($event)"
-          />
-        </div>
       }
+      <!--
+        Sections and subsections are picked as elements of their own, besides the nodes. The
+        picker stays mounted while a search matches nothing, so the sections the teacher opened
+        are still open when the filter is cleared.
+      -->
+      <div class="tree" [hidden]="visibleCount() === 0">
+        <app-prerequisite-picker
+          [label]="'entityEditor.rulesPicker.unitsLabel' | t"
+          [layout]="layout()"
+          [sections]="filtered()"
+          [selected]="selected()"
+          [selecting]="!readOnly()"
+          [startCollapsed]="true"
+          (toggled)="!readOnly() && toggled.emit($event)"
+        />
+      </div>
     </div>
   `,
   styleUrl: './prerequisite-finder.component.css',
@@ -124,6 +128,8 @@ export class PrerequisiteFinderComponent {
   readonly toggled = output<string>();
   /** `cards`: the new challenge wizard (Figma 2.7b–d); search and filters in one row. */
   readonly layout = input<'tree' | 'cards'>('tree');
+  /** Read-only inspection: search, filters and expand/collapse work while selection cannot change. */
+  readonly readOnly = input(false, { transform: booleanAttribute });
   protected readonly cards = computed(() => this.layout() === 'cards');
 
   protected readonly search = signal('');

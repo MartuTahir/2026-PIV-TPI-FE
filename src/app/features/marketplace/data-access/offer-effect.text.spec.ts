@@ -91,7 +91,7 @@ describe('offer effect texts', () => {
 
       expect(values(boost)).toEqual([
         'Multiplica por 2 la XP que ganás',
-        'Durante 60 minutos desde que lo activás',
+        'Durante 60 minutos desde que lo equipás',
       ]);
     });
 
@@ -101,7 +101,7 @@ describe('offer effect texts', () => {
         configuration: { boostMode: 'TTL', durationMinutes: 1 },
       });
 
-      expect(values(boost)).toEqual(['Durante 1 minuto desde que lo activás']);
+      expect(values(boost)).toEqual(['Durante 1 minuto desde que lo equipás']);
     });
 
     it('explains an attempt-bound coins boost with a decimal multiplier', () => {
@@ -249,6 +249,24 @@ describe('offer effect texts', () => {
       expect(describeStock(i18n, offer({ totalStock: 5, availableStock: 0 }))).toBe(
         'Quedan 0 de 5',
       );
+    });
+
+    it('uses the LLM package quota for AI credits instead of Mercado stock', () => {
+      const credits = (packagesAvailable: number | null | undefined) =>
+        offer({
+          itemType: 'AI_CREDITS',
+          limitedStock: true,
+          totalStock: 1,
+          availableStock: 0,
+          configuration: { creditsQuantity: 50, packagesAvailable },
+        });
+
+      expect(describeStock(i18n, credits(5))).toBe('Quedan 5 paquetes');
+      expect(describeStock(i18n, credits(1500))).toBe('Quedan 1.500 paquetes');
+      expect(describeStock(i18n, credits(1))).toBe('Queda 1 paquete');
+      expect(describeStock(i18n, credits(0))).toBe('Agotado');
+      expect(describeStock(i18n, credits(undefined))).toBe('Cupo de paquetes sin informar');
+      expect(describeStock(i18n, credits(null))).toBe('Cupo de paquetes sin informar');
     });
   });
 

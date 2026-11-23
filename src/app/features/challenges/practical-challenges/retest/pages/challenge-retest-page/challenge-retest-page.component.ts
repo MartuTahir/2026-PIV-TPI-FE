@@ -17,7 +17,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, rxResource } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
 import {
   EMPTY,
@@ -48,6 +48,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { CohortRosterService } from '../../../../../courses/data-access/cohort-roster.service';
+import { authoringReturnQueryParams } from '../../../../utils/challenge-authoring-context.util';
 
 import {
   CreateRetestRequest,
@@ -137,7 +138,7 @@ type FailureKey =
     <app-page
       [title]="'challengeRetest.title' | t"
       [subtitle]="'challengeRetest.subtitle' | t"
-      [backLink]="['/challenges', 'practical', 'edit', challengeId()]"
+      [backLink]="backLink()"
       [backLabel]="'challengeRetest.back' | t"
       [focusTitle]="true"
     >
@@ -293,6 +294,13 @@ export class ChallengeRetestPageComponent {
 
   /** The challenge, from the route. */
   readonly challengeId = input.required<string>();
+
+  /** The editor of the challenge, with the way back it was opened with so leaving it still reaches the course. */
+  protected readonly backLink = computed<UrlTree>(() =>
+    this.router.createUrlTree(['/challenges', 'practical', 'edit', this.challengeId()], {
+      queryParams: authoringReturnQueryParams(this.route.snapshot.queryParamMap),
+    }),
+  );
 
   /** Batch heading, focused after a batch replaces or follows an action. */
   private readonly batchHeading = viewChild<ElementRef<HTMLElement>>('batchHeading');

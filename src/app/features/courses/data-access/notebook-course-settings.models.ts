@@ -23,6 +23,11 @@ export interface NotebookCourseValues {
   readonly resetMinute: number | null;
   readonly notebookEnabled: boolean | null;
   readonly studentKeyEnabled: boolean | null;
+  /**
+   * Questions a day of a student who answers with their own key. The course value only counts with
+   * the teacher key and never above the institution's. A backend before it leaves it out.
+   */
+  readonly studentKeyDailyLimit?: number | null;
 }
 
 /** What the ADMIN caps: a reference for the teacher, who only edits with their own key. */
@@ -56,3 +61,32 @@ export interface NotebookCourseSettings extends NotebookCourseValues {
 
 /** PUT body: a field left out keeps what was set, a `null` goes back to the institution. */
 export type NotebookCourseSettingsChange = Partial<NotebookCourseValues>;
+
+/** What a course may set of the PDF summaries (SDD 22, D14); `null` takes the organization. */
+export interface NotebookCoursePdfValues {
+  readonly pdfEnabled: boolean | null;
+  readonly pdfMaxPages: number | null;
+  readonly maxFiles: number | null;
+}
+
+/**
+ * `GET /courses/{courseId}/agent/notebook/settings/pdf` (4.127.0): the PDF limits of the course.
+ * Editable with any key of the course; with the institution key only to restrict (`restrictOnly`).
+ */
+export interface NotebookCoursePdfSettings {
+  /** What the teacher saved. */
+  readonly stored: NotebookCoursePdfValues;
+  /** What rules now. */
+  readonly effective: NotebookCoursePdfValues;
+  /** What the organization sets: the ceiling while the institution key answers. */
+  readonly organization: {
+    readonly pdfEnabled: boolean;
+    readonly pdfMaxPages: number;
+    readonly maxFiles: number;
+  };
+  /** `CUT`: the course has no AI policy, so nothing can be set. */
+  readonly answersWith: NotebookAnswerKey | 'CUT';
+  readonly editable: boolean;
+  /** With the institution key the teacher can only lower the limits. */
+  readonly restrictOnly: boolean;
+}

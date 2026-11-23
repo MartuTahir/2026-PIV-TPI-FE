@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -16,19 +15,21 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, fromEvent, of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 import {
   BreadcrumbService,
   PageCrumb,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { CohortGradesService } from '../../../../courses/data-access/cohort-grades.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { finalize } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCard,
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
@@ -91,6 +92,7 @@ import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCard,
     GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
@@ -122,12 +124,12 @@ export class RectifyAnswersPageComponent {
   });
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly courses = inject(CoursesService);
+  private readonly gradebook = inject(CohortGradesService);
 
   readonly courseCohortId = computed(() => this.query().get('cohortId'));
 
@@ -169,6 +171,27 @@ export class RectifyAnswersPageComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
   readonly challengeId = computed(() => this.params().get('challengeId')?.trim() ?? undefined);
+  /** The theoretical challenges of the course: the options of the selector and the name of this one. */
+  readonly courseChallenges = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) => this.gradebook.theoreticalChallenges(params),
+  });
+  readonly challengeList = computed(
+    () => (this.courseChallenges.hasValue() ? this.courseChallenges.value() : undefined) ?? [],
+  );
+  readonly challengeName = computed(
+    () => this.challengeList().find(item => item.challengeId === this.challengeId())?.title ?? '',
+  );
+  readonly challengeOptions = computed<GenericSelectOption[]>(() =>
+    this.challengeList().map(item => ({ value: item.challengeId, label: item.title })),
+  );
+  /** The name of the challenge is the title; the rectification is its subtitle, once the name is known. */
+  readonly pageTitle = computed(() => this.challengeName() || this.i18n.t('rectifyAnswers.title'));
+  readonly pageSubtitle = computed(() =>
+    this.challengeName() ? this.i18n.t('rectifyAnswers.title') : undefined,
+  );
+  /** Without the course in the link there is no list of challenges and nothing to rectify against it. */
+  readonly missingCourse = computed(() => !this.courseCohortId());
   /** The versions of the quiz with attempts in this course, from the quiz service: the engine does not know them. */
   readonly versions = this.service.versions(this.challengeId, () => this.cohortId);
   /** The version in the link if it is one of them, else the newest. */
@@ -178,6 +201,8 @@ export class RectifyAnswersPageComponent {
     return versions.find(version => version.contentId === wanted) ?? versions[0];
   });
   readonly contentId = computed(() => this.selectedVersion()?.contentId);
+  /** The number of the version being rectified, shown on each answer as context without any student identity. */
+  readonly versionNumber = computed(() => this.selectedVersion()?.versionNumber);
   readonly versionOptions = computed<GenericSelectOption[]>(() =>
     (this.versions.value() ?? []).map(version => ({
       value: version.contentId,
@@ -210,6 +235,17 @@ export class RectifyAnswersPageComponent {
     ),
   );
   readonly filteredItems = computed(() => filterSettledCorrections(this.items(), this.filters()));
+  /** The filters the professor can reach from the card: question is always on screen, so it is not counted. */
+  readonly hasActiveFilters = computed(() => {
+    const f = this.filters();
+    return !!(f.question || f.result || f.gradedBy);
+  });
+  /** The active filters behind «More filters»: the result and who graded, shown as a count on the button. */
+  readonly moreActiveCount = computed(
+    () => (this.filters().result ? 1 : 0) + (this.filters().gradedBy ? 1 : 0),
+  );
+  /** Whether the less used filters are shown; they stay in the DOM either way. */
+  readonly moreOpen = signal(false);
   /** The answers go by pages: a version with many attempts would otherwise be one endless column. */
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly pageSize = signal(PAGE_SIZE_OPTIONS.list[0]);
@@ -249,16 +285,17 @@ export class RectifyAnswersPageComponent {
   /** Something the answers depend on is still being read: the filters wait, but stay in place. */
   readonly answersLoading = computed(() => this.versions.isLoading() || this.resource.isLoading());
   /**
-   * The answer filters belong to the settled answers of the current quiz. They are on screen while
-   * those load too (disabled, see `answersLoading`), so the row does not change shape when they land;
-   * they go away only when there is no quiz to filter or the read failed.
+   * The answer filters belong to the settled answers of the current quiz. They stay on screen next to
+   * the status one, so the row never changes shape, and are disabled while those answers load, when
+   * the appeals are shown, when there is no quiz to filter or when the read failed.
    */
-  readonly showsAnswerFilters = computed(
+  readonly answerFiltersDisabled = computed(
     () =>
-      this.status() !== 'appealed' &&
-      !this.resource.error() &&
-      !this.versions.error() &&
-      (!!this.contentId() || this.versions.isLoading()),
+      this.answersLoading() ||
+      this.status() === 'appealed' ||
+      !!this.resource.error() ||
+      !!this.versions.error() ||
+      !this.contentId(),
   );
   readonly statusOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('rectifyAnswers.filters.statusOptions.none') },
@@ -418,22 +455,19 @@ export class RectifyAnswersPageComponent {
       this.bulkBatchError.set(null);
       this.bulkRemainingIds.set(null);
     });
-    // No timer: the answers reload when the professor comes back to the tab (the refresh button covers the rest).
-    fromEvent(this.document, 'visibilitychange')
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => this.refreshWhenIdle());
-  }
-
-  /** Quiet reload on returning to the tab: skipped while hidden, loading, or the professor is typing a rectification. */
-  private refreshWhenIdle(): void {
-    if (this.document.hidden || !this.contentId() || this.status() === 'appealed') return;
-    if (this.answersLoading() || this.selected() !== null) return;
-    if (this.bulkDrawerOpen() || this.bulkConfirmOpen()) return;
-    this.resource.reload();
   }
 
   reloadContent(): void {
     this.versions.reload();
+  }
+
+  /** Moves to another theoretical challenge of the course: its versions and answer filters start again. */
+  setChallenge(challengeId: string): void {
+    if (!challengeId || challengeId === this.challengeId()) return;
+    void this.router.navigate(['/challenges/theoretical', challengeId, 'rectify'], {
+      queryParams: { version: null, question: null, result: null, graded_by: null },
+      queryParamsHandling: 'merge',
+    });
   }
 
   /** Each version has its own questions, so the answer filters go with the switch. */
@@ -463,6 +497,10 @@ export class RectifyAnswersPageComponent {
     });
   }
 
+  toggleMore(): void {
+    this.moreOpen.update(open => !open);
+  }
+
   clearFilters(): void {
     this.navigateFilters({ question: '', result: '', gradedBy: '' });
   }
@@ -486,6 +524,11 @@ export class RectifyAnswersPageComponent {
   suggestionOf(item: SettledCorrectionAnswer): string | null {
     const points = item.suggestion?.suggestedPoints;
     return points == null ? null : this.score(points, item);
+  }
+
+  /** A short reference to the answer, to tell cards apart: the answers are anonymous, so no student is named. */
+  answerRef(item: SettledCorrectionAnswer): string {
+    return item.correctionId.slice(0, 6);
   }
 
   type(id: string, value: string): void {

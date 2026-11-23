@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -10,8 +11,7 @@ import {
   linkedSignal,
   output,
   signal,
-  TemplateRef,
-  viewChild,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
@@ -28,7 +28,6 @@ import {
   GenericInput,
   GenericOptionCard,
   GenericOptionCards,
-  GenericPopover,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -43,7 +42,7 @@ import {
   errorStatus,
   userErrorMessage,
 } from '../../../../../../core/http/user-error-message';
-import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TOrPipe, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import {
   DEFAULT_AI_HOLD_HOURS,
@@ -78,6 +77,18 @@ const MAX_HOLD_HOURS = 8760;
 const MAX_REASON_LENGTH = 500;
 type EffectiveChoice = 'default' | 'now' | 'scheduled';
 
+/** What the person has typed in the form, kept across a read that brings a newer policy. */
+interface PolicyDraft {
+  readonly mode: FunctionMode;
+  readonly effectiveChoice: EffectiveChoice;
+  readonly scheduledAt: string;
+  readonly fallback: string;
+  readonly capAmount: string;
+  readonly capPeriod: string;
+  readonly holdHours: string;
+  readonly reason: string;
+}
+
 const MODE_ICONS: Record<FunctionMode, GenericIconName> = {
   ORGANIZATION: 'users',
   TEACHER_KEY_ONLY: 'key',
@@ -106,12 +117,12 @@ function localInputValue(date: Date): string {
     GenericIcon,
     GenericInput,
     GenericOptionCards,
-    GenericPopover,
     GenericSegmented,
     GenericSelect,
     GenericStatusIcon,
     GenericSwitch,
     GenericTextarea,
+    TOrPipe,
     TPipe,
   ],
   templateUrl: './llm-function-policy.component.html',
@@ -135,18 +146,15 @@ export class LlmFunctionPolicyComponent {
   readonly versions = input<Readonly<Record<string, number>>>({});
   /** Shows the whole form (reason and date) at once, as in a dialog that only edits a rule. */
   readonly dialogMode = input(false);
-  /**
-   * `cards` (drawer, bulk dialog): one card per credential. `side` (the summary column of the
-   * function screen): a compact segmented control with one line under it, and the limits left to
-   * the screen, which renders them in the same card.
-   */
-  readonly layout = input<'cards' | 'side'>('cards');
-  /** Hides the reason and the date: the screen asks for them in its own review dialog. */
-  readonly deferConfirm = input(false);
   /** Words for a failed save; `null` falls back to the generic message. */
   readonly errorText = input<((error: unknown) => string | null) | null>(null);
   /** The policy as the panel read it; null while it is not loaded. */
   readonly policy = input<FunctionPolicy | null>(null);
+  /**
+   * Policy to compare against in dialog mode when `policy` is null (e.g. the general rule for a
+   * course without an exception or a bulk selection).
+   */
+  readonly baseline = input<FunctionPolicy | null>(null);
   /**
    * The organization has a saved, enabled model for this function. Without it the fallback has
    * nothing to fall back to: the switch stays off and disabled, and the change sends it off.
@@ -159,6 +167,12 @@ export class LlmFunctionPolicyComponent {
   /** The policy after a save or a cancelled change, so the panel keeps it. */
   readonly policyChanged = output<FunctionPolicy>();
   /**
+   * The policy on screen is old: a save was refused with a 409 (another version was saved), or
+   * cancelling the scheduled change failed, most likely because it already applied. The panel
+   * reads the policy again; after a 409 the form keeps what the person typed.
+   */
+  readonly policyStale = output<void>();
+  /**
    * The end of a `save()` asked by the drawer: `true` when the policy is stored, `false` when it
    * was not (invalid, refused in the impact dialog or failed). The drawer saves the model next.
    */
@@ -170,13 +184,19 @@ export class LlmFunctionPolicyComponent {
   readonly isGenerator = computed(() => this.fn() === 'GENERATOR');
   /** `ai_hold_hours` only acts in the two grading functions (tpi-llm: EvaluatorPolicyHold, PracticalGraderRoutes). */
   readonly holdApplies = computed(() => this.isEvaluator() || this.fn() === 'PRACTICAL_GRADER');
-  readonly fallbackHelpOpen = signal(false);
 
   /** The policy in force: the input until a save or a cancellation returns a newer one. */
   readonly current = linkedSignal<FunctionPolicy | null>(() => this.policy());
+  /**
+   * Effective policy used as the baseline in dialog mode: the target's own policy when present,
+   * otherwise `baseline` (e.g. the general rule for a course without an exception or bulk).
+   */
+  private readonly effectiveBaseline = computed(
+    () => this.current() ?? (this.dialogMode() ? this.baseline() : null),
+  );
   /** What is stored, as form values: the form compares against it to know what changed. */
   readonly stored = computed(() => {
-    const policy = this.current();
+    const policy = this.effectiveBaseline();
     return {
       mode: policy?.mode ?? 'ORGANIZATION',
       fallback: (policy?.fallbackToOrganization ?? true) ? 'yes' : 'no',
@@ -215,6 +235,28 @@ export class LlmFunctionPolicyComponent {
   readonly failure = signal<string | null>(null);
   /** What the last successful action did, for the live region. */
   readonly notice = signal<string | null>(null);
+  /**
+   * The form of a save refused with a 409: someone else changed the policy. The panel reads it
+   * again, which resets every field to the new policy; this puts back what the person typed, so
+   * they only have to look at the failure and save again. It belongs to the function and the
+   * courses it was typed for: a draft of another one is dropped, never shown.
+   */
+  private keptDraft: { readonly target: string; readonly draft: PolicyDraft } | null = null;
+  /** What the form edits: the function, and the course or courses of an exception. */
+  private readonly target = computed(() =>
+    JSON.stringify([this.fn(), this.courseId(), this.courseIds()]),
+  );
+
+  constructor() {
+    effect(() => {
+      this.current();
+      const target = this.target();
+      const kept = this.keptDraft;
+      if (!kept) return;
+      this.keptDraft = null;
+      if (kept.target === target) untracked(() => this.restore(kept.draft));
+    });
+  }
 
   readonly history = this.models.policyHistoryResource(
     () => this.fn(),
@@ -226,15 +268,6 @@ export class LlmFunctionPolicyComponent {
   readonly fallbackApplies = computed(() => this.mode() !== 'OFF');
   /** The fallback and its cap are edited only in teacher-key mode; elsewhere they keep what is stored. */
   readonly fallbackEditable = computed(() => this.mode() === 'TEACHER_KEY_ONLY');
-  /** The side layout leaves these limits to the screen, which shows them in a card of their own. */
-  readonly sideLimits = viewChild.required<TemplateRef<unknown>>('sideLimits');
-  /** The limits of the side layout apply: the teacher key's fallback, or the hold hours. */
-  readonly sideLimitsVisible = computed(
-    () =>
-      this.canManage() &&
-      ((this.fallbackEditable() && this.mode() === 'TEACHER_KEY_ONLY') ||
-        (this.holdApplies() && this.mode() !== 'ORGANIZATION')),
-  );
   readonly fallbackReadOnly = computed(
     () => this.scheduledMode() && this.effectiveChoice() !== 'now',
   );
@@ -260,12 +293,21 @@ export class LlmFunctionPolicyComponent {
   /** Whether the form holds a change that is not stored yet: the drawer's Save depends on it. */
   readonly dirty = computed(() => {
     const stored = this.stored();
+    if (this.dialogMode()) {
+      return (
+        (this.current() === null && (!!this.courseId() || (this.courseIds()?.length ?? 0) > 0)) ||
+        this.mode() !== stored.mode ||
+        this.limitDirty() ||
+        (this.holdApplies() &&
+          this.mode() !== 'ORGANIZATION' &&
+          this.holdHours().trim() !== stored.hold)
+      );
+    }
     return (
       this.mode() !== stored.mode ||
       this.limitDirty() ||
       this.holdHours().trim() !== stored.hold ||
-      (!!this.courseId() && this.policy() === null) ||
-      this.dialogMode()
+      (!!this.courseId() && this.policy() === null)
     );
   });
 
@@ -345,17 +387,9 @@ export class LlmFunctionPolicyComponent {
   readonly modeOptions = computed<GenericOptionCard[]>(() =>
     this.availableModes().map(value => ({
       value,
-      title: this.i18n.t(`admin.llm.policy.who.${value}.label`),
+      title: this.i18n.t(`admin.llm.policy.segment.${value}`),
       description: this.describeMode(value),
       icon: MODE_ICONS[value],
-    })),
-  );
-
-  /** The credential as short labels: the line under the segmented control says the rest. */
-  readonly modeSegmentOptions = computed<GenericSegmentedOption[]>(() =>
-    this.availableModes().map(value => ({
-      value,
-      label: this.i18n.t(`admin.llm.policy.segment.${value}`),
     })),
   );
 
@@ -367,15 +401,16 @@ export class LlmFunctionPolicyComponent {
   ]);
 
   /**
-   * The line next to the reason: when the change takes effect. Going back to the organization is
-   * immediate; the other modes take effect on the date chosen, and the teachers get a notice.
+   * The line next to the date control: when the change takes effect. Going back to the
+   * organization is immediate; "now" takes effect when applied; the rest, on the date chosen.
+   * The notice to the teachers is said by the impact callout, not here.
    */
   readonly effectiveLine = computed(() => {
     if (this.mode() === 'ORGANIZATION') {
       return this.i18n.t('admin.llm.policy.effectiveLine.immediate');
     }
     if (this.scheduledMode() && this.effectiveChoice() === 'now') {
-      return this.i18n.t('admin.llm.policy.effectiveLine.immediateNotice');
+      return this.i18n.t('admin.llm.policy.effectiveLine.onApply');
     }
     const at =
       this.effectiveChoice() === 'scheduled'
@@ -384,7 +419,18 @@ export class LlmFunctionPolicyComponent {
     if (Number.isNaN(at.getTime())) {
       return '';
     }
-    return this.i18n.t('admin.llm.policy.effectiveLine.on', { date: this.formatDate(at) });
+    return this.i18n.t('admin.llm.policy.effectiveLine.onDate', { date: this.formatDate(at) });
+  });
+
+  /** The single explanation of the fallback; read only, it adds how to change it. */
+  readonly fallbackHint = computed(() => {
+    if (this.fallbackBlocked()) {
+      return this.i18n.t('admin.llm.policy.fallback.noOrganizationModel');
+    }
+    const hint = this.i18n.t('admin.llm.policy.fallbackDialog.hint');
+    return this.fallbackReadOnly()
+      ? `${hint} ${this.i18n.t('admin.llm.policy.fallbackDialog.hintReadOnly')}`
+      : hint;
   });
 
   readonly periodOptions = computed<GenericSelectOption[]>(() =>
@@ -554,6 +600,7 @@ export class LlmFunctionPolicyComponent {
     this.saving.set(true);
     this.failure.set(null);
     this.notice.set(null);
+    this.keptDraft = null;
     const fn = this.fn();
     this.confirmChange()(
       fn,
@@ -631,7 +678,14 @@ export class LlmFunctionPolicyComponent {
         },
         error: (error: unknown) => {
           this.saving.set(false);
+          if (errorStatus(error) === 409) {
+            // Taken before the error text, which may already ask the panel for the new policy.
+            this.keptDraft = { target: this.target(), draft: this.draft() };
+            // The next attempt goes against the new version: it is another request, not a replay.
+            this.lastSubmission = null;
+          }
           this.failure.set(this.errorText()?.(error) ?? this.failureText(error));
+          if (errorStatus(error) === 409) this.policyStale.emit();
           this.saveDone.emit(false);
         },
       });
@@ -665,6 +719,7 @@ export class LlmFunctionPolicyComponent {
         error: (error: unknown) => {
           this.cancelling.set(false);
           this.failure.set(this.errorText()?.(error) ?? this.failureText(error));
+          this.policyStale.emit();
         },
       });
   }
@@ -686,6 +741,30 @@ export class LlmFunctionPolicyComponent {
       },
       { injector: this.injector },
     );
+  }
+
+  private draft(): PolicyDraft {
+    return {
+      mode: this.mode(),
+      effectiveChoice: this.effectiveChoice(),
+      scheduledAt: this.scheduledAt(),
+      fallback: this.fallback(),
+      capAmount: this.capAmount(),
+      capPeriod: this.capPeriod(),
+      holdHours: this.holdHours(),
+      reason: this.reason(),
+    };
+  }
+
+  private restore(draft: PolicyDraft): void {
+    this.mode.set(draft.mode);
+    this.effectiveChoice.set(draft.effectiveChoice);
+    this.scheduledAt.set(draft.scheduledAt);
+    this.fallback.set(draft.fallback);
+    this.capAmount.set(draft.capAmount);
+    this.capPeriod.set(draft.capPeriod);
+    this.holdHours.set(draft.holdHours);
+    this.reason.set(draft.reason);
   }
 
   private refreshHistory(): void {

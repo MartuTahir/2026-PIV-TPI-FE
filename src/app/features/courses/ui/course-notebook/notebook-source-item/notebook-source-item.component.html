@@ -23,7 +23,12 @@
     @if (processing()) {
       <generic-badge tone="gold" appearance="outline" size="sm">
         <generic-spinner size="sm" />
-        {{ 'courses.notebook.sources.state.' + source().state | t }}
+        {{
+          (source().kind === 'pdf'
+            ? 'courses.notebook.sources.generatingPdf'
+            : 'courses.notebook.sources.state.' + source().state
+          ) | t
+        }}
       </generic-badge>
     } @else if (source().state === 'failed') {
       <generic-badge tone="danger" appearance="outline" size="sm">
@@ -41,7 +46,18 @@
     <span>{{ 'courses.notebook.sources.course' | t }}</span>
   }
   <span>· {{ 'courses.notebook.sources.kind.' + source().kind | t }}</span>
+  @if (source().pageCount; as pages) {
+    <span>· {{ 'courses.notebook.sources.pages' | t: { count: pages } }}</span>
+  }
 </p>
+
+@if (own() && source().kind === 'pdf' && source().state === 'ready') {
+  <div class="pdf-actions">
+    <generic-button variant="secondary" size="sm" icon="download" (click)="action.emit('download')">
+      {{ 'courses.notebook.sources.download' | t }}
+    </generic-button>
+  </div>
+}
 
 @if (processing()) {
   <p class="hint">{{ 'courses.notebook.sources.notReady' | t }}</p>

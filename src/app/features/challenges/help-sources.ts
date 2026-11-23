@@ -16,12 +16,6 @@ const OWNER = 'defined by Nicolás Castelli (Group 9, Challenges), 2026-10-17';
 export const CHALLENGES_HELP_SOURCES: Readonly<
   Record<keyof typeof CHALLENGES_HELP_TOPICS, HelpSources>
 > = {
-  catalog: [
-    `${REPO}/pages/challenge-list-page/challenge-list-page.component.ts (L400-408, L709-757, L835-847, L927-959)`,
-    `${REPO}/ui/teacher-catalog-table/teacher-catalog-table.component.ts (L112-166)`,
-    `${REPO}/types/challenge-marketplace.ts (L100-112)`,
-    OWNER,
-  ],
   challengeForm: [
     `${REPO}/pages/challenge-create-page/challenge-create-page.component.ts (L159-165, L238-244, L695-740)`,
     OWNER,
@@ -35,24 +29,6 @@ export const CHALLENGES_HELP_SOURCES: Readonly<
   advancedSettings: [
     `${REPO}/pages/challenge-create-page/challenge-create-page.component.html (L198-265, L293-310)`,
     `${REPO}/types/challenge-settings.ts (L45-120)`,
-    OWNER,
-  ],
-  myAttempts: [
-    `${REPO}/pages/my-attempts-page/my-attempts-page.component.ts (L133-180)`,
-    `${REPO}/data-access/my-attempts.models.ts (L45-66)`,
-    `${REPO}/data-access/submission-tracking.models.ts (L30-36, L73-101)`,
-    OWNER,
-  ],
-  marketplace: [
-    `${REPO}/pages/challenge-marketplace-page/challenge-marketplace-page.component.ts (L88-97, L315-386)`,
-    `${REPO}/ui/challenge-marketplace-card/challenge-marketplace-card.component.ts (L53-57)`,
-    `${REPO}/types/challenge-marketplace.ts (L7-22, L53-72)`,
-    `${REPO}/types/challenge-marketplace-copy.ts (L10-22)`,
-    OWNER,
-  ],
-  marketplacePreviewQuestions: [
-    `${REPO}/types/challenge-marketplace.ts (L42-50, L61-62)`,
-    `${REPO}/ui/challenge-marketplace-preview/challenge-marketplace-preview.component.html (L30-33, L68-110)`,
     OWNER,
   ],
 };

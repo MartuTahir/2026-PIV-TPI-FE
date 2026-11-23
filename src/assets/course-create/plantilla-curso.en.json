@@ -225,6 +225,39 @@
           "stack": "spring-boot-jpa-h2",
           "frontend": "none",
           "persistence": "h2"
+        },
+        {
+          "ref": "d3",
+          "type": "PRACTICAL",
+          "title": "Máximo común divisor",
+          "description": "Cálculo del máximo común divisor de dos enteros a partir de un código base.",
+          "difficulty": "BASIC",
+          "retries": 2,
+          "approvalThreshold": 70,
+          "statement": "Implementá el método Gcd.gcd(int a, int b), que devuelve el máximo común divisor de a y b. Si ambos son cero, devuelve 0. Podés usar el algoritmo de Euclides.",
+          "language": "JAVA",
+          "technologies": ["java"],
+          "practicalType": "ALGORITHMS_WITH_AUTOMATIC_TESTS",
+          "template": {
+            "starterFiles": [
+              {
+                "path": "src/main/java/ar/edu/utn/Gcd.java",
+                "content": "package ar.edu.utn;\n\npublic class Gcd {\n\n    /**\n     * Devuelve el máximo común divisor de a y b. Si ambos son cero, devuelve 0.\n     */\n    public static int gcd(int a, int b) {\n        // TODO: implementar el cálculo del máximo común divisor\n        return 0;\n    }\n}\n"
+              }
+            ],
+            "visibleTests": [
+              {
+                "path": "src/test/java/ar/edu/utn/visible/GcdVisibleTest.java",
+                "content": "package ar.edu.utn.visible;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport ar.edu.utn.Gcd;\nimport org.junit.jupiter.api.Test;\n\nclass GcdVisibleTest {\n\n    @Test\n    void gcdOfTwoSimpleNumbers() {\n        assertEquals(6, Gcd.gcd(12, 18));\n    }\n}\n"
+              }
+            ],
+            "hiddenTests": [
+              {
+                "path": "tests/src/test/java/ar/edu/utn/hidden/GcdHiddenTest.java",
+                "content": "package ar.edu.utn.hidden;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\nimport ar.edu.utn.Gcd;\nimport org.junit.jupiter.api.Test;\n\nclass GcdHiddenTest {\n\n    @Test\n    void gcdWithZeroReturnsTheOtherNumber() {\n        assertEquals(7, Gcd.gcd(0, 7));\n        assertEquals(7, Gcd.gcd(7, 0));\n    }\n\n    @Test\n    void gcdOfTwoZerosIsZero() {\n        assertEquals(0, Gcd.gcd(0, 0));\n    }\n\n    @Test\n    void gcdWhenOneDividesTheOther() {\n        assertEquals(5, Gcd.gcd(20, 5));\n    }\n\n    @Test\n    void gcdOfLargeCoprimeNumbers() {\n        assertEquals(1, Gcd.gcd(1_000_000_007, 998_244_353));\n    }\n}\n"
+              }
+            ]
+          }
         }
       ]
     }

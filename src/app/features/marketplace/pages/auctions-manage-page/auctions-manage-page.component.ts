@@ -76,7 +76,7 @@ import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manag
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
-const VIEW_KEY = 'tpi.view.marketplace.auctions';
+const VIEW_KEY = 'tpi.view.marketplace';
 /** Minutes between the time options of the schedule dialog. */
 const SCHEDULE_MINUTE_STEP = 5;
 /**
@@ -295,7 +295,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
               </ul>
             }
 
-            @if (total() > pageSizeOptions()[0]) {
+            @if (total() > 0) {
               <div class="pager">
                 <generic-pagination
                   appAnnouncePagination
