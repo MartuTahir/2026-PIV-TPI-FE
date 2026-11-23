@@ -315,7 +315,7 @@ export class RankingDetailComponent {
 
   /** Share of the current level already earned (0..100), for the XP stat bar. */
   protected readonly xpPct = computed(() =>
-    this.hidden('LEVEL') ? null : (this.row().levelProgressPct ?? null),
+    this.hidden('LEVEL') ? null : this.row().levelProgressPct,
   );
 
   protected readonly resourceItems = computed<GenericDataItem[]>(() => {

@@ -117,6 +117,7 @@ function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
     fileNumber: '1',
     avatar: {} as RankingRow['avatar'],
     xpTotal: 1000 - position,
+    levelProgressPct: null,
     nodeLevel: 2,
     percentile: 50,
     zone: 'none',

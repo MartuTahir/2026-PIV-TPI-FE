@@ -5,7 +5,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 
 import { BehaviorSubject, of, throwError } from 'rxjs';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -56,6 +56,7 @@ describe('RankingDetailComponent', () => {
     completedExercises: 10,
     lostLives: 0,
     percentile: 95,
+    levelProgressPct: null,
     nodeLevel: 10,
     zone: 'none',
     mandatoryPassedPct: 100,
@@ -153,12 +154,12 @@ describe('RankingDetailComponent', () => {
     expect(el.querySelector('generic-badge-showcase')).not.toBeNull();
   });
 
-  it('distinguishes the table position from the official shared rank for staff', () => {
+  it.each([16, 21])('shows the official tie for staff at table position %i', displayPosition => {
     currentUserSignal.set({ ...currentUserSignal()!, role: 'teacher' });
     fixture.componentRef.setInput('row', {
       ...MOCK_ROW,
       position: 16,
-      displayPosition: 21,
+      displayPosition,
       tiebreak: 'shared',
     });
     fixture.componentRef.setInput('total', 23);
@@ -167,7 +168,9 @@ describe('RankingDetailComponent', () => {
     const labels = Array.from(el.querySelectorAll('.rk-detail-position'), p =>
       p.textContent.trim(),
     );
-    expect(labels[0]).toMatch(/Posición en la tabla\s+21\s*\/\s*23/);
+    expect(labels[0].replace(/\s+/g, ' ')).toContain(
+      'Posición en la tabla ' + displayPosition + ' / 23',
+    );
     expect(labels[1]).toMatch(/Puesto oficial compartido\s+16/);
   });
 
