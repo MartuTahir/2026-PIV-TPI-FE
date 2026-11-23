@@ -18541,6 +18541,8 @@
         "actions": "Actions",
         "applyTitleOne": "Customize {{ course }}",
         "applyTitleMany": "Customize {{ count }} courses",
+        "applySubtitleMore": "and {{ count }} more",
+        "dateRequired": "Choose a valid scheduled date.",
         "applyConfirm": "Apply",
         "removeConfirm": "Back to general",
         "sections": {

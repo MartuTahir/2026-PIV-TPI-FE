@@ -11,9 +11,7 @@ import {
   linkedSignal,
   output,
   signal,
-  TemplateRef,
   untracked,
-  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
@@ -30,7 +28,6 @@ import {
   GenericInput,
   GenericOptionCard,
   GenericOptionCards,
-  GenericPopover,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -120,7 +117,6 @@ function localInputValue(date: Date): string {
     GenericIcon,
     GenericInput,
     GenericOptionCards,
-    GenericPopover,
     GenericSegmented,
     GenericSelect,
     GenericStatusIcon,
@@ -150,14 +146,6 @@ export class LlmFunctionPolicyComponent {
   readonly versions = input<Readonly<Record<string, number>>>({});
   /** Shows the whole form (reason and date) at once, as in a dialog that only edits a rule. */
   readonly dialogMode = input(false);
-  /**
-   * `cards` (drawer, bulk dialog): one card per credential with inline limits. `side` (the summary
-   * column of the function screen): the same compact option cards, with the limits left to the
-   * screen, which renders them in the same card.
-   */
-  readonly layout = input<'cards' | 'side'>('cards');
-  /** Hides the reason and the date: the screen asks for them in its own review dialog. */
-  readonly deferConfirm = input(false);
   /** Words for a failed save; `null` falls back to the generic message. */
   readonly errorText = input<((error: unknown) => string | null) | null>(null);
   /** The policy as the panel read it; null while it is not loaded. */
@@ -196,7 +184,6 @@ export class LlmFunctionPolicyComponent {
   readonly isGenerator = computed(() => this.fn() === 'GENERATOR');
   /** `ai_hold_hours` only acts in the two grading functions (tpi-llm: EvaluatorPolicyHold, PracticalGraderRoutes). */
   readonly holdApplies = computed(() => this.isEvaluator() || this.fn() === 'PRACTICAL_GRADER');
-  readonly fallbackHelpOpen = signal(false);
 
   /** The policy in force: the input until a save or a cancellation returns a newer one. */
   readonly current = linkedSignal<FunctionPolicy | null>(() => this.policy());
@@ -281,15 +268,6 @@ export class LlmFunctionPolicyComponent {
   readonly fallbackApplies = computed(() => this.mode() !== 'OFF');
   /** The fallback and its cap are edited only in teacher-key mode; elsewhere they keep what is stored. */
   readonly fallbackEditable = computed(() => this.mode() === 'TEACHER_KEY_ONLY');
-  /** The side layout leaves these limits to the screen, which shows them in a card of their own. */
-  readonly sideLimits = viewChild.required<TemplateRef<unknown>>('sideLimits');
-  /** The limits of the side layout apply: the teacher key's fallback, or the hold hours. */
-  readonly sideLimitsVisible = computed(
-    () =>
-      this.canManage() &&
-      ((this.fallbackEditable() && this.mode() === 'TEACHER_KEY_ONLY') ||
-        (this.holdApplies() && this.mode() !== 'ORGANIZATION')),
-  );
   readonly fallbackReadOnly = computed(
     () => this.scheduledMode() && this.effectiveChoice() !== 'now',
   );

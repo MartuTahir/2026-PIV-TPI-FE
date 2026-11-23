@@ -134,7 +134,7 @@
               (pageSizeChange)="setPageSize($event)"
               (queryChange)="setQuery($event)"
               (filterChange)="setCourseFilter($event)"
-              (rowAction)="onRowAction($event.id, $event.action === 'remove' ? 'remove' : 'edit')"
+              (rowAction)="onRowAction($event.id, $event.action)"
               (bulkAction)="onBulkAction($event)"
               (emptyAction)="clearCourseFilters()"
             />

@@ -243,9 +243,12 @@ export class LlmFunctionsPanelComponent {
   discardModel(): void {
     this.inlineCard()?.discard();
   }
-  /** Saves the model; the end comes through `modelSaved`. Nothing happens when it is not dirty. */
-  saveModel(): void {
-    this.inlineCard()?.save();
+  /**
+   * Saves the model; the end comes through `modelSaved`. Returns `false` when the save did not
+   * start (nothing to save, busy or blocked): then `modelSaved` never comes.
+   */
+  saveModel(): boolean {
+    return this.inlineCard()?.save() ?? false;
   }
 
   private readonly courseId = computed(() => {

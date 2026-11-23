@@ -9,13 +9,6 @@
   padding-block: var(--space-4) 0;
 }
 
-/* Inside the summary the card already frames it: no extra rule, tighter rhythm. */
-.policy-side {
-  gap: var(--space-3);
-  padding-block: 0;
-  border-top: 0;
-}
-
 .policy-section {
   display: grid;
   gap: var(--space-2);
@@ -202,79 +195,4 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-/* Same popover body as the drawer title's (i): padded, readable, below the trigger. */
-.glyph {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.5rem;
-  min-height: 1.5rem;
-  color: var(--tpi-text-secondary);
-  cursor: help;
-}
-
-.hint-popover-content {
-  padding: var(--space-3) var(--space-4);
-}
-
-.hint-text {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--fs-ui);
-  line-height: 1.5;
-  color: var(--tpi-text-secondary);
-}
-
-/* Side layout: the radios live in the summary; these limits go in a card of their own beside it,
-   wide enough for one row per setting: the label on the left, the control on the right. */
-.side-limits {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.side-row {
-  display: grid;
-  grid-template-columns: minmax(10rem, 14rem) minmax(0, 22rem);
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.side-switch-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.side-label {
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.side-control {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.side-control.hold-input {
-  width: 12rem;
-}
-
-.side-control.cap-row .cap-amount,
-.side-control.cap-row generic-select {
-  flex: 1 1 6rem;
-  min-width: 0;
-}
-
-.policy-side .pending-body {
-  margin: 0 0 var(--space-2);
-}
-
-@media (width <= 600px) {
-  .side-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-  }
 }

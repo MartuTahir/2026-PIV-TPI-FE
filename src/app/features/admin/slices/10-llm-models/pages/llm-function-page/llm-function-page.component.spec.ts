@@ -63,7 +63,10 @@ class FunctionsPanelStub {
     this.modelDirty.set(false);
     this.modelChanges.set([]);
   });
-  readonly saveModel = vi.fn(() => this.calls.push('model'));
+  readonly saveModel = vi.fn((): boolean => {
+    this.calls.push('model');
+    return true;
+  });
 }
 
 interface FakeResource<T> {
@@ -1302,6 +1305,50 @@ describe('LlmFunctionPageComponent', () => {
     expect(page.reviewOpen()).toBe(false);
     expect(page.reviewSaving()).toBe(false);
     expect(page.notice()).toContain('savedSettings');
+  });
+  it('leavesSavingAndCanCloseTheReviewWhenTheModelSaveDoesNotStart', async () => {
+    const { harness, page, stub } = await settings();
+    stub.modelDirty.set(true);
+    stub.saveModel.mockReturnValueOnce(false);
+    page.openReview();
+    harness.detectChanges();
+    page.confirmReview();
+    expect(page.reviewSaving()).toBe(false);
+    page.closeReview();
+    expect(page.reviewOpen()).toBe(false);
+  });
+  it('namesOnlyTheFirstThreeCoursesInTheBulkSubtitleAndCountsTheRest', async () => {
+    const { page } = await settings();
+    page.openApply(['c1', 'c2', 'c3', 'c4', 'c5']);
+    const subtitle = page.applySubtitle();
+    expect(subtitle).toContain('Algebra');
+    expect(subtitle).toContain('Programming');
+    expect(subtitle).toContain('Databases');
+    expect(subtitle).toContain('admin.llm.functionPage.applySubtitleMore');
+    expect(subtitle).not.toContain('c4');
+  });
+  it('namesEveryCourseInTheBulkSubtitleWhenThereAreThreeOrFewer', async () => {
+    const { page } = await settings();
+    page.openApply(['c1', 'c2', 'c3']);
+    const subtitle = page.applySubtitle();
+    expect(subtitle).toContain('Algebra');
+    expect(subtitle).toContain('Databases');
+    expect(subtitle).not.toContain('applySubtitleMore');
+  });
+  it('saysTheDateIsMissingOrInvalidWhenAScheduledRemovalHasNoValidDate', async () => {
+    models.policiesResource.mockReturnValueOnce(
+      resource([{ function: 'TUTOR', mode: 'TEACHER_KEY_ONLY', version: 1 }]),
+    );
+    const { page } = await settings();
+    page.onRowAction('c1', 'remove');
+    page.reason.set('Back to org');
+    page.setRemovalChoice('scheduled');
+    page.confirmRemoval();
+    expect(page.error()).toContain('dateRequired');
+    page.removalEffectiveAt.set('not-a-date');
+    page.confirmRemoval();
+    expect(page.error()).toContain('dateRequired');
+    expect(models.removeCoursePolicy).not.toHaveBeenCalled();
   });
   it('askedBeforeLeavingWithUnsavedChanges', async () => {
     const { page, stub } = await settings();

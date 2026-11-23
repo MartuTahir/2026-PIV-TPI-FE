@@ -58,6 +58,7 @@ import { LLM_MODELS_HELP_TOPICS } from '../../help-topics';
 import { EvaluatorSlot } from '../../data-access/evaluator-slots';
 import {
   FunctionDraft,
+  CHAIN_FUNCTIONS,
   CourseFunctionPolicy,
   FunctionMode,
   FunctionPolicy,
@@ -495,7 +496,7 @@ export class LlmFunctionCardComponent {
 
   readonly key = computed(() => this.spec().key);
   /** Tutor and Code agent: principal plus failover backups. */
-  readonly hasChain = computed(() => this.key() === 'TUTOR' || this.key() === 'CODE_AGENT');
+  readonly hasChain = computed(() => CHAIN_FUNCTIONS.includes(this.key()));
   /** Summary card on the function page: Tutor and Code agent show principal + backups and open the drawer. */
   readonly showModelSummary = computed(
     () => this.modelSummary() && !this.inlineModelEditor() && this.hasChain(),
@@ -1106,18 +1107,19 @@ export class LlmFunctionCardComponent {
    * The drawer's one Save. A changed policy goes first: its impact dialog may refuse, and then the
    * model waits. The model is saved (`saveRequested`) once the policy is stored, if it changed too.
    */
-  save(): void {
+  save(): boolean {
     if (!this.canSave()) {
-      return;
+      return false;
     }
     const form = this.policyForm();
     if (this.policyDirty() && form) {
       this.policySaving.set(true);
       form.save();
-      return;
+      return true;
     }
     this.saving.set(true);
     this.saveRequested.emit(this.draft());
+    return true;
   }
 
   /**

@@ -18541,6 +18541,8 @@
         "actions": "Acciones",
         "applyTitleOne": "Personalizar {{ course }}",
         "applyTitleMany": "Personalizar {{ count }} cursos",
+        "applySubtitleMore": "y {{ count }} más",
+        "dateRequired": "Elegí una fecha programada válida.",
         "applyConfirm": "Aplicar",
         "removeConfirm": "Volver a la general",
         "sections": {

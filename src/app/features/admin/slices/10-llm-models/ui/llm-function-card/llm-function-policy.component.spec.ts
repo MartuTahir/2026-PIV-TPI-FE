@@ -1,12 +1,6 @@
-import {
-  GenericInput,
-  GenericOptionCards,
-  GenericSelect,
-  GenericSwitch,
-  GenericTextarea,
-} from '@2026-p4-fe/ui';
+import { GenericInput, GenericSelect, GenericSwitch, GenericTextarea } from '@2026-p4-fe/ui';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
@@ -272,79 +266,6 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(text(host)).toContain('Otra persona cambió esta personalización');
   });
 
-  it('sideLayoutRendersCompactOptionCardsInsteadOfASegmentedControl', () => {
-    const host = render('TUTOR');
-    expect(host.querySelector('generic-option-cards')).not.toBeNull();
-    expect(host.querySelector('generic-segmented')).toBeNull();
-    fixture.componentRef.setInput('layout', 'side');
-    fixture.detectChanges();
-
-    const optionCards = fixture.debugElement.query(By.css('generic-option-cards'))
-      .componentInstance as GenericOptionCards;
-    const expectedModes = cmp.modeOptions().map(option => option.value);
-    const radios = Array.from(
-      host.querySelectorAll<HTMLInputElement>('generic-option-cards input[type="radio"]'),
-    );
-
-    expect(optionCards.density()).toBe('compact');
-    expect(optionCards.options().map(option => option.value)).toEqual(expectedModes);
-    expect(radios.map(radio => radio.value)).toEqual(expectedModes);
-    expect(host.querySelector('generic-option-cards generic-segmented')).toBeNull();
-    expect(host.querySelector('generic-segmented')).toBeNull();
-    expect(host.querySelector('.mode-description')).toBeNull();
-    expect(text(host)).toContain('Usa la key de la organización, o la del docente si tiene.');
-    expect(text(host)).toContain('Solo con la key del docente.');
-    expect(text(host)).toContain('Sin IA, aunque el docente tenga key.');
-
-    const onModeSpy = vi.spyOn(cmp, 'onMode');
-    radios[2].click();
-    fixture.detectChanges();
-
-    expect(onModeSpy).toHaveBeenCalledWith('OFF');
-    expect(cmp.mode()).toBe('OFF');
-    expect(cmp.dirty()).toBe(true);
-    expect(host.querySelector('generic-option-cards generic-segmented')).toBeNull();
-  });
-
-  it('explains the per-course fallback cap beside its side-layout controls', () => {
-    const host = render('TUTOR');
-    fixture.componentRef.setInput('layout', 'side');
-    cmp.onMode('TEACHER_KEY_ONLY');
-    cmp.fallback.set('yes');
-    fixture.detectChanges();
-    const view = cmp.sideLimits().createEmbeddedView(null);
-    view.detectChanges();
-    for (const node of view.rootNodes as Node[]) host.appendChild(node);
-    expect(text(host)).toContain('L\u00edmite del respaldo por curso');
-    expect(text(host)).toContain('Por curso. Solo cuenta lo que gasta el respaldo.');
-    expect(host.querySelector('.side-control.cap-row .cap-amount .stepper')).toBeNull();
-    expect(host.querySelector('.side-control.cap-row .cap-amount')).toBeTruthy();
-    expect(host.querySelector('.side-control.cap-row generic-select')).toBeTruthy();
-    view.destroy();
-  });
-
-  it('sideLayoutLeavesTheLimitsToTheScreenAndFlagsWhenTheyApply', () => {
-    const host = render('EVALUATOR');
-    fixture.componentRef.setInput('layout', 'side');
-    fixture.detectChanges();
-    expect(cmp.sideLimitsVisible()).toBe(false);
-    cmp.onMode('TEACHER_KEY_ONLY');
-    fixture.detectChanges();
-    expect(cmp.sideLimitsVisible()).toBe(true);
-    expect(cmp.sideLimits()).toBeTruthy();
-    // The component renders the selector only: the screen places the limits in the same card.
-    expect(host.querySelector('.side-limits')).toBeNull();
-    expect(host.querySelector('generic-switch')).toBeNull();
-    expect(cmp.dirty()).toBe(true);
-    // Off: the grading hold still applies.
-    cmp.onMode('OFF');
-    fixture.detectChanges();
-    expect(cmp.sideLimitsVisible()).toBe(true);
-    cmp.onMode('ORGANIZATION');
-    fixture.detectChanges();
-    expect(cmp.sideLimitsVisible()).toBe(false);
-  });
-
   it('theFallbackSubsectionAppearsOnlyInTeacherMode', () => {
     const host = render('TUTOR');
     expect(text(host)).not.toContain('Respaldo de la organización');
@@ -471,25 +392,19 @@ describe('LlmFunctionPolicyComponent', () => {
     }
   });
 
-  it('projects policyImpact between the fallback block and the reason in dialog layout only', () => {
+  it('projects policyImpact between the fallback block and the reason in dialog layout', () => {
     @Component({
       standalone: true,
       imports: [LlmFunctionPolicyComponent],
       changeDetection: ChangeDetectionStrategy.OnPush,
       template: `
-        <app-llm-function-policy
-          [fn]="'TUTOR'"
-          [policy]="current"
-          [dialogMode]="true"
-          [layout]="layout()"
-        >
+        <app-llm-function-policy [fn]="'TUTOR'" [policy]="current" [dialogMode]="true">
           <div policyImpact class="projected-impact">Impact summary</div>
         </app-llm-function-policy>
       `,
     })
     class HostComponent {
       readonly current = policy({ function: 'TUTOR' });
-      readonly layout = signal<'cards' | 'side'>('cards');
     }
 
     TestBed.configureTestingModule({
@@ -520,10 +435,6 @@ describe('LlmFunctionPolicyComponent', () => {
     expect(
       projected!.compareDocumentPosition(reasonTextarea!) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-
-    hostFixture.componentInstance.layout.set('side');
-    hostFixture.detectChanges();
-    expect(hostEl.querySelector('[policyImpact]')).toBeNull();
   });
 
   it('renders the reason textarea in 2 rows while keeping maxLength, counter and validation', () => {

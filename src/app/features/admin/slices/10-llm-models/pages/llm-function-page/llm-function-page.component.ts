@@ -97,6 +97,7 @@ import { needsDependentsAcknowledge } from '../../ui/function-policy-impact/func
 import { openFunctionPolicyImpactDialog } from '../../ui/function-policy-impact-dialog/function-policy-impact-dialog.component';
 import { LlmFunctionsPanelComponent } from '../llm-functions-panel/llm-functions-panel.component';
 import { NotebookSettingsPanelComponent } from '../notebook-settings-panel/notebook-settings-panel.component';
+import type { CoursePolicyRowAction } from '../../ui/course-policy-table/course-policy-table.models';
 import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 
 /** What the policy drawer edits: the general credential, or the own rule of some courses. */
@@ -107,6 +108,9 @@ const MAX_BULK_COURSES = 200;
 const PAGE_SIZE = 10;
 /** Anchor of the exceptions section: the old courses URLs scroll to it. */
 export const COURSE_EXCEPTIONS_ID = 'course-exceptions';
+
+/** Course names listed in the bulk drawer subtitle before "and N more". */
+const MAX_SUBTITLE_NAMES = 3;
 
 @Component({
   selector: 'app-llm-function-page',
@@ -528,7 +532,14 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     if (this.generalEditOpen()) return this.functionName();
     const ids = this.applyIds() ?? [];
     if (ids.length > 1) {
-      const names = ids.map(id => this.courseName(id));
+      const names = ids.slice(0, MAX_SUBTITLE_NAMES).map(id => this.courseName(id));
+      if (ids.length > MAX_SUBTITLE_NAMES) {
+        names.push(
+          this.i18n.t('admin.llm.functionPage.applySubtitleMore', {
+            count: ids.length - MAX_SUBTITLE_NAMES,
+          }),
+        );
+      }
       return new Intl.ListFormat(this.i18n.lang(), { style: 'long', type: 'conjunction' }).format(
         names,
       );
@@ -802,9 +813,16 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     if (!targets.length) return;
     this.openRemoval(targets);
   }
-  onRowAction(id: string, action: 'edit' | 'remove'): void {
-    if (action === 'remove') this.openRemoval([id]);
-    else this.openApply([id]);
+  onRowAction(id: string, action: CoursePolicyRowAction): void {
+    switch (action) {
+      case 'remove':
+        this.openRemoval([id]);
+        return;
+      case 'edit':
+      case 'customize':
+        this.openApply([id]);
+        return;
+    }
   }
   /** "Descartar": the model editor goes back to what is stored. */
   discardSettings(): void {
@@ -827,7 +845,10 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     this.reviewError.set('');
     this.reviewSaving.set(true);
     this.awaitingModelSave = true;
-    this.modelPanel()?.saveModel();
+    if (this.modelPanel()?.saveModel()) return;
+    // The save did not start, so no `modelSaved` will come: the dialog must not stay saving.
+    this.awaitingModelSave = false;
+    this.reviewSaving.set(false);
   }
   onModelSaved(saved: boolean): void {
     if (!this.awaitingModelSave) {
@@ -958,7 +979,6 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
     this.selected.set([]);
     this.notice.set(this.i18n.t('admin.llm.functionPage.saved'));
     this.exceptions.reload();
-    this.clampPage();
   }
   /** Opens the removal dialog: the selected courses go back to the general configuration. */
   openRemoval(ids: string[]): void {
@@ -989,13 +1009,16 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       return;
     }
     const reason = this.reason().trim();
-    if (
-      !reason ||
-      (this.removalNeedsDate() &&
-        this.removalChoice() === 'scheduled' &&
-        !this.removalEffectiveAt())
-    ) {
+    if (!reason) {
       this.error.set(this.i18n.t('admin.llm.functionPage.reasonRequired'));
+      return;
+    }
+    if (
+      this.removalNeedsDate() &&
+      this.removalChoice() === 'scheduled' &&
+      !this.removalEffectiveAt()
+    ) {
+      this.error.set(this.i18n.t('admin.llm.functionPage.dateRequired'));
       return;
     }
     let effectiveAt: string | undefined;
@@ -1005,7 +1028,7 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
       } else if (this.removalChoice() === 'scheduled') {
         const scheduledAt = new Date(this.removalEffectiveAt());
         if (Number.isNaN(scheduledAt.getTime())) {
-          this.error.set(this.i18n.t('admin.llm.functionPage.reasonRequired'));
+          this.error.set(this.i18n.t('admin.llm.functionPage.dateRequired'));
           return;
         }
         effectiveAt = scheduledAt.toISOString();
@@ -1050,7 +1073,6 @@ export class LlmFunctionPageComponent implements LeaveConfirmable {
           this.selected.update(ids => ids.filter(id => !removed.has(id)));
           this.notice.set(this.i18n.t('admin.llm.functionPage.removed'));
           this.exceptions.reload();
-          this.clampPage();
         }),
         catchError(error => {
           this.error.set(this.requestErrorText(error));
