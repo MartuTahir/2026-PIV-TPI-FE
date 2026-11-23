@@ -66,7 +66,7 @@ describe('AttemptDeadlineClosureComponent', () => {
     const retry = vi.fn();
     fixture.componentInstance.retry.subscribe(retry);
 
-    expect(title()).toBe('Todavía estamos confirmando el cierre de tu intento.');
+    expect(title()).toBe('Confirmando el cierre');
     const button = buttonLabelled('Volver a consultar');
     expect(button).toBeDefined();
     button?.click();

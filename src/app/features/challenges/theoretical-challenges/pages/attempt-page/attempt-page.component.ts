@@ -3292,24 +3292,6 @@ export class AttemptPageComponent {
   }
 
   /**
-   * HU102: whether a result is the closure of an attempt the deadline closed: the engine closed it
-   * without a submission, or it was delivered after the deadline.
-   * @param closesAt the deadline of the attempt
-   * @param result   the result read
-   */
-  private closedAtDeadline(closesAt: string | null | undefined, result: AttemptResult): boolean {
-    if (result.status === 'CLOSED_BY_ENGINE') return true;
-    const deadline = closesAt ? Date.parse(closesAt) : Number.NaN;
-    const delivered = result.submittedAt ? Date.parse(result.submittedAt) : Number.NaN;
-    return (
-      result.submitted &&
-      !Number.isNaN(deadline) &&
-      !Number.isNaN(delivered) &&
-      delivered >= deadline
-    );
-  }
-
-  /**
    * HU102: whether a failed delivery under SUBMIT or CLOSE is read from the engine's closure instead of
    * shown: the deadline refused it, or it went unanswered once the deadline passed. It is never sent again.
    * @param error the failed delivery
@@ -3322,7 +3304,7 @@ export class AttemptPageComponent {
   }
 
   /**
-   * A late answer never rebases a final state: once the attempt is delivered or closed, it stays so.
+   * A late answer never rebases a final state: once the engine closed the attempt without a submission, it stays so.
    * @param result the answer that came
    */
   private applyResult(result: AttemptResult): void {
@@ -3550,12 +3532,14 @@ export class AttemptPageComponent {
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
           this.showDetail.set(result.submitted && !this.arcade());
           this.loading.set(false);
-          // HU102: opened in the seconds between the deadline and the engine's closure, or already closed
-          // by the engine: the closing screen says so, and only the first one waits for the engine.
+          // HU102: opened in the seconds between the deadline and the engine's closure, the closing
+          // screen waits for it. An attempt the engine closed without a submission has no review to
+          // show, so it keeps the closing screen. One that was delivered (even late) opens on its
+          // detail and its navigation between attempts, as always.
           if (engineClosesAtTimeUp(view.onTimeLimit)) {
             if (result.status === 'DEADLINE_PASSED') {
               this.awaitEngineClosure();
-            } else if (this.closedAtDeadline(view.closesAt, result)) {
+            } else if (result.status === 'CLOSED_BY_ENGINE') {
               this.lockForDeadline(view.onTimeLimit === 'CLOSE' ? 'CLOSE' : 'SUBMIT');
             }
           }

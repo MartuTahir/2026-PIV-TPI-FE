@@ -2350,7 +2350,7 @@ describe('AttemptPageComponent', () => {
       ).toBeNull();
     });
 
-    it('reloaded after a SUBMIT delivered past the deadline, shows the graded closure', () => {
+    it('reloaded after a SUBMIT delivered past the deadline, shows its review as always', () => {
       service.view.mockReturnValue(
         of({
           ...view,
@@ -2363,7 +2363,9 @@ describe('AttemptPageComponent', () => {
       const page = render();
       fixture.detectChanges();
 
-      expect(page.deadlineClosure()).toBe('graded');
+      expect(page.deadlineClosure()).toBeNull();
+      expect(page.deadlineLocked()).toBe(false);
+      expect(page.showDetail()).toBe(true);
       expect(service.awaitEngineClosure).not.toHaveBeenCalled();
     });
 

@@ -106,13 +106,19 @@ const COPY: Readonly<Record<DeadlineClosurePhase, { title: string; message: stri
           </generic-button>
         }
         @if (courseLink(); as link) {
-          <a genericButton variant="primary" [routerLink]="link">
+          <a
+            genericButton
+            [variant]="phase() === 'confirming' || canViewResult() ? 'secondary' : 'primary'"
+            [routerLink]="link"
+          >
             {{ 'theoretical.attempt.deadlineClosure.backCourse' | t }}
           </a>
         }
         <a
           genericButton
-          [variant]="courseLink() ? 'secondary' : 'primary'"
+          [variant]="
+            courseLink() || phase() === 'confirming' || canViewResult() ? 'secondary' : 'primary'
+          "
           [routerLink]="attemptsLink()"
           [queryParams]="attemptsQuery()"
         >
@@ -125,11 +131,11 @@ const COPY: Readonly<Record<DeadlineClosurePhase, { title: string; message: stri
     `
       .closure {
         display: grid;
-        gap: 1rem;
+        gap: var(--space-4);
         justify-items: start;
         max-width: 40rem;
-        margin: 2rem auto;
-        padding: 0 1rem;
+        margin: var(--space-6) auto;
+        padding: 0 var(--space-4);
       }
       .closure-title:focus {
         outline: none;
