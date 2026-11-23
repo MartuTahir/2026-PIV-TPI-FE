@@ -54,8 +54,10 @@ import { ChallengeDescriptionComponent } from '../../../ui/challenge-description
 import { AttemptLaunchBriefComponent } from '../attempt-launch-brief/attempt-launch-brief.component';
 import { IntroFact } from '../../../../courses/data-access/challenge-intro-facts';
 import { LaunchBriefChip, LaunchShellOption } from '../../data-access/launch-brief';
+import { LaunchConnectedComponent } from '../launch-connected/launch-connected.component';
 import { LaunchHelpComponent } from '../launch-help/launch-help.component';
 import { LaunchPixelsComponent } from '../launch-pixels/launch-pixels.component';
+import { LaunchStepperComponent } from '../launch-stepper/launch-stepper.component';
 import { BugGuardComponent } from '../bug-guard/bug-guard.component';
 import { LaunchOs } from '../launch-short-command/launch-short-command.component';
 
@@ -94,8 +96,10 @@ const COPY_FEEDBACK_MS = 1_500;
     GenericSegmented,
     GenericSkeleton,
     GenericSpinner,
+    LaunchConnectedComponent,
     LaunchHelpComponent,
     LaunchPixelsComponent,
+    LaunchStepperComponent,
     OverlayFocusDirective,
     TPipe,
   ],
@@ -181,48 +185,12 @@ const COPY_FEEDBACK_MS = 1_500;
 
       <generic-card class="wz-main" padding="none" fill>
         <div class="wz-inner">
-          <nav class="wz-steps" [attr.aria-label]="'attemptLaunch.wizard.levels' | t">
-            @for (level of levels; track level) {
-              <!-- ui-kit#341: wizard hex step indicator -->
-              <button
-                type="button"
-                class="ws"
-                [class.cur]="level === stage()"
-                [class.done]="level < stage()"
-                [class.spin]="level === spinning()"
-                [attr.aria-current]="level === stage() ? 'step' : null"
-                [attr.title]="'attemptLaunch.wizard.levelHint.' + level | t"
-                (click)="goTo(level)"
-                [attr.data-testid]="'level-' + level"
-              >
-                <span class="hexw" aria-hidden="true">
-                  <span class="hex">
-                    <span class="num">
-                      @if (level < stage()) {
-                        <svg viewBox="0 0 8 8" class="star">
-                          <path
-                            d="M0 4h1v1H0zM1 5h1v1H1zM2 6h1v1H2zM3 5h1v1H3zM4 4h1v1H4zM5 3h1v1H5zM6 2h1v1H6zM7 1h1v1H7zM1 4h1v1H1zM2 5h1v1H2zM3 4h1v1H3zM4 3h1v1H4zM5 2h1v1H5zM6 1h1v1H6z"
-                          />
-                        </svg>
-                      } @else {
-                        {{ level }}
-                      }
-                    </span>
-                  </span>
-                </span>
-                <span class="wt">
-                  <small class="lv">{{ 'attemptLaunch.wizard.level' | t: { n: level } }}</small>
-                  <span class="nm">{{ 'attemptLaunch.wizard.stages.' + level | t }}</span>
-                  <span class="st">
-                    {{ 'attemptLaunch.wizard.levelState.' + levelState(level) | t }}
-                  </span>
-                </span>
-                @if (level < levels.length) {
-                  <span class="ws-seg" aria-hidden="true"><i class="ws-seg-fill"></i></span>
-                }
-              </button>
-            }
-          </nav>
+          <app-launch-stepper
+            [stage]="stage()"
+            [levels]="levels"
+            [spinning]="spinning()"
+            (levelPick)="goTo($event)"
+          />
           @if (forgeVisible()) {
             <generic-progress
               class="forge"
@@ -325,60 +293,11 @@ const COPY_FEEDBACK_MS = 1_500;
                     <p>{{ 'attemptLaunch.closedBody' | t }}</p>
                   </generic-callout>
                 } @else if (state() === 'connected') {
-                  <div class="conn-view" data-testid="app-linked">
-                    <div class="conn-hero" role="status">
-                      <div class="conn-hero-left">
-                        <span class="conn-check" aria-hidden="true">
-                          <generic-icon name="check" [size]="18" />
-                        </span>
-                        <div>
-                          <h3 class="conn-title">
-                            {{ 'attemptLaunch.wizard.link.connectedTitle' | t }}
-                          </h3>
-                          <p class="small">
-                            {{ 'attemptLaunch.wizard.link.linkedBody' | t }}
-                          </p>
-                        </div>
-                      </div>
-                      <generic-badge tone="success">
-                        {{ 'attemptLaunch.wizard.link.linkedBadge' | t }}
-                      </generic-badge>
-                    </div>
-
-                    <ol class="next-3">
-                      @for (index of [0, 1, 2]; track index) {
-                        <li class="next-card">
-                          <div class="next-card-top">
-                            <span class="n" aria-hidden="true">{{ index + 1 }}</span>
-                            <b>
-                              {{ 'attemptLaunch.wizard.link.next.' + index + '.title' | t }}
-                            </b>
-                          </div>
-                          <small>
-                            {{ 'attemptLaunch.wizard.link.next.' + index + '.body' | t }}
-                          </small>
-                        </li>
-                      }
-                    </ol>
-
-                    <div class="conn-recover">
-                      <div>
-                        <strong class="conn-recover-title">
-                          {{ 'attemptLaunch.wizard.link.recoverTitle' | t }}
-                        </strong>
-                        <p class="small">{{ 'attemptLaunch.wizard.link.reopen' | t }}</p>
-                      </div>
-                      <generic-button
-                        variant="ghost"
-                        size="sm"
-                        [disabled]="!canRequest()"
-                        (click)="request()"
-                        data-testid="request-command"
-                      >
-                        {{ 'attemptLaunch.wizard.link.closedApp' | t }}
-                      </generic-button>
-                    </div>
-                  </div>
+                  <app-launch-connected
+                    data-testid="app-linked"
+                    [canRequest]="canRequest()"
+                    (requestAnother)="request()"
+                  />
                 } @else {
                   <!-- Band 1: Full-width single-line command strip (fixed height across OSes) -->
                   <div class="cmd-band">
@@ -1158,13 +1077,6 @@ export class LaunchWizardComponent {
 
   protected osText(part: string): string {
     return this.i18n.t(`attemptLaunch.wizard.os.${this.os()}.${part}`);
-  }
-
-  protected levelState(level: number): 'done' | 'current' | 'pending' {
-    if (level < this.stage()) {
-      return 'done';
-    }
-    return level === this.stage() ? 'current' : 'pending';
   }
 
   protected goTo(index: number): void {
