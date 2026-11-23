@@ -28,6 +28,8 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
 import {
   AuctionFormValue,
+  AuctionOfferOption,
+  auctionOfferOptions,
   formFromAuction,
   toAuctionPatch,
   toLaunchRequest,
@@ -144,6 +146,10 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
           <app-auction-form
             [layout]="embedded() ? 'single' : 'steps'"
             [templates]="templateOptions()"
+            [offers]="offerOptions()"
+            [offersLoading]="shopOffers.isLoading()"
+            [offersFailed]="!!shopOffers.error()"
+            (offersRetry)="shopOffers.reload()"
             [initial]="initial()"
             [editing]="editing()"
             [saving]="saving()"
@@ -229,6 +235,16 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
   readonly templates = this.catalog.templatesResource(() => this.canEdit());
+  /**
+   * The course shop, to auction one of its offers as it is. The form shows its loading and its
+   * failure next to the list of offers, so the template path keeps working meanwhile.
+   */
+  readonly shopOffers = this.catalog.catalogResource(() =>
+    this.canEdit() ? this.courseId() : undefined,
+  );
+  readonly offerOptions = computed((): AuctionOfferOption[] =>
+    this.shopOffers.error() ? [] : auctionOfferOptions(this.shopOffers.value() ?? []),
+  );
   readonly saved = this.service.auction(
     () => (this.canEdit() ? this.courseId() : undefined),
     () => this.auctionId(),

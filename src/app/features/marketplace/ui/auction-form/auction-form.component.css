@@ -381,3 +381,26 @@
   padding: 0;
   margin-bottom: var(--space-1);
 }
+
+/* Template or shop offer: the choice sits above the list it opens. */
+.lot-source {
+  display: block;
+  margin-bottom: var(--space-3);
+}
+
+/* The shop offers scroll inside the panel, as the reward offers of the goal form do. */
+.is-single .offer-list {
+  display: block;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+/* The mechanics a shop offer brings, read before the note that they cannot change. */
+.offer-mechanics {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+.offer-mechanics-line {
+  font-weight: 600;
+}

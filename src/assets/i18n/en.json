@@ -11161,7 +11161,8 @@
             "increment": "Enter from 1 to 999,999 coins.",
             "finalPhase": "Enter the final phase minutes; it must be shorter than the duration.",
             "start": "Choose an opening in the future.",
-            "startClose": "With this opening the close is less than 1 hour or more than 14 days away. Move the opening or the close."
+            "startClose": "With this opening the close is less than 1 hour or more than 14 days away. Move the opening or the close.",
+            "offer": "Choose the shop offer you are going to auction."
           },
           "requiredNote": "Fields marked with * are required.",
           "timingGroup": "Duration and closing",
@@ -11183,7 +11184,26 @@
             "increment": "How much each bid has to beat the current best by. For example, with 10, if the best is 100 the next one has to be 110 or more. Empty: beating it by 1 coin is enough. Only for visible bidding."
           },
           "previewEmptyName": "Choose an item for the auction",
-          "previewEmptyMeta": "The type and mechanics appear once you choose a template."
+          "previewEmptyMeta": "The type and mechanics appear once you choose a template.",
+          "sourceLabel": "Item source",
+          "sourceTemplate": "Base template",
+          "sourceOffer": "Shop offer",
+          "offerLabel": "Shop offer to auction",
+          "offerSearchLabel": "Search offer",
+          "offerSearchPlaceholder": "Search by name or description",
+          "offerSearchClear": "Clear search",
+          "offersLoading": "Loading the shop offers…",
+          "offersFailed": "We could not load the shop offers.",
+          "noOffers": "The shop has no offers to auction",
+          "noOffersBody": "Only shields and boosters can be auctioned. Publish one in the shop or use a base template.",
+          "offerNoMatch": "No offer matches the search.",
+          "offerMissing": "No longer in the shop",
+          "offerState": {
+            "INACTIVE": "paused in the shop",
+            "EXPIRED": "expired in the shop"
+          },
+          "offerMechanicsTitle": "Offer mechanics",
+          "offerMechanicsBody": "It is auctioned as it is in the shop: you can only change the name and the description of the lot."
         },
         "viewLabel": "Auctions view",
         "bids": {

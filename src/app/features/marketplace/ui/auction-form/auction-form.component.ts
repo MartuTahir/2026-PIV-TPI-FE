@@ -4,6 +4,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  TemplateRef,
   afterNextRender,
   computed,
   inject,
@@ -11,6 +12,7 @@ import {
   linkedSignal,
   output,
   signal,
+  viewChildren,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 
@@ -25,6 +27,7 @@ import {
   GenericOptionCards,
   GenericRadioGroup,
   GenericRadioOption,
+  GenericSearchField,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSelect,
@@ -34,6 +37,7 @@ import {
   GenericSwitch,
   GenericTextarea,
   GenericTimeField,
+  type ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
@@ -49,15 +53,18 @@ import {
   AUCTION_FORM_STEPS,
   AuctionFormErrors,
   AuctionFormValue,
+  AuctionOfferOption,
   auctionFormErrors,
   durationOf,
   emptyAuctionForm,
   localDateTimeValue,
   toLaunchRequest,
 } from '../../data-access/auction-form';
+import { AuctionLotConfiguration } from '../../data-access/auction-manage.models';
 import {
   AUCTION_OPEN_NOW_AVAILABLE,
   auctionItemKind,
+  auctionLotSummary,
   formatAuctionDuration,
   toAuctionCardView,
 } from '../../data-access/auction-manage-view';
@@ -69,13 +76,14 @@ import {
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { AuctionCardComponent } from '../auction-card/auction-card.component';
+import { ItemArtComponent } from '../item-art/item-art.component';
 import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import {
   TemplateCard,
   TemplatePickerComponent,
 } from '../template-picker/template-picker.component';
 import { TYPE_TONES } from '../catalog-offer/catalog-offer-view';
-import { describeItemType } from '../../data-access/offer-effect.text';
+import { describeItemType, describePrice } from '../../data-access/offer-effect.text';
 
 /** A base template the professor can auction (lives are left out by the page). */
 export interface AuctionTemplateOption {
@@ -89,6 +97,14 @@ export interface AuctionTemplateOption {
   readonly defaultUsableInExams?: boolean | null;
   /** Credits the template's AI credits package starts from. */
   readonly defaultCreditsQuantity?: number | null;
+}
+
+/** Shop offers a list shows before the search earns its row. */
+const OFFER_SEARCH_FROM = 5;
+
+/** Lower case without accents, so "imán" matches "iman". */
+function searchable(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
 const AI_CREDITS_LIMITS = { step: AI_CREDITS_STEP, max: MAX_AI_CREDITS_PACKAGE };
@@ -120,6 +136,7 @@ let nextLegendGroup = 0;
     FieldTipComponent,
     HelpHintComponent,
     AuctionCardComponent,
+    ItemArtComponent,
     ItemIconPickerComponent,
     GenericButton,
     GenericCallout,
@@ -129,6 +146,7 @@ let nextLegendGroup = 0;
     GenericInput,
     GenericOptionCards,
     GenericRadioGroup,
+    GenericSearchField,
     GenericSegmented,
     GenericSelect,
     GenericStepper,
@@ -183,21 +201,26 @@ let nextLegendGroup = 0;
                     <span [id]="legendId('1')">{{ t('typeTitle') }}</span>
                     <app-help-hint [topic]="helpTopics.auctionType" />
                   </legend>
-                  <!-- TODO(ui-kit#pending): GenericOptionCards has no disabled option, so the life
-                     template is left out instead of shown as "No disponible". -->
-                  <generic-option-cards
-                    name="auction-template"
-                    [density]="single() ? 'compact' : 'comfortable'"
-                    [infoLabel]="single() ? ('marketplace.offerForm.typeInfo' | t) : ''"
-                    [label]="t('templateLabel')"
-                    [options]="templateOptions()"
-                    [value]="value().templateId || undefined"
-                    (valueChange)="pickTemplate($event)"
-                  />
-                  <!-- TODO(ui-kit#pending): GenericOptionCards has no error input; the message is a
-                     local alert line under the cards. -->
-                  @if (errors().templateId) {
-                    <p class="error" role="alert">{{ error('templateId') }}</p>
+                  <ng-container [ngTemplateOutlet]="lotSource" />
+                  @if (value().source === 'OFFER') {
+                    <ng-container [ngTemplateOutlet]="offerPicker" />
+                  } @else {
+                    <!-- TODO(ui-kit#pending): GenericOptionCards has no disabled option, so the life
+                       template is left out instead of shown as "No disponible". -->
+                    <generic-option-cards
+                      name="auction-template"
+                      [density]="single() ? 'compact' : 'comfortable'"
+                      [infoLabel]="single() ? ('marketplace.offerForm.typeInfo' | t) : ''"
+                      [label]="t('templateLabel')"
+                      [options]="templateOptions()"
+                      [value]="value().templateId || undefined"
+                      (valueChange)="pickTemplate($event)"
+                    />
+                    <!-- TODO(ui-kit#pending): GenericOptionCards has no error input; the message is a
+                       local alert line under the cards. -->
+                    @if (errors().templateId) {
+                      <p class="error" role="alert">{{ error('templateId') }}</p>
+                    }
                   }
                 </fieldset>
               }
@@ -213,8 +236,12 @@ let nextLegendGroup = 0;
                     <app-help-hint [topic]="helpTopics.auctionInfo" />
                   </legend>
                   <p class="pane-sub">{{ t('requiredNote') }}</p>
-                  <!-- The icon tile sits in the pane's top corner, beside the title (as in the offer form). -->
-                  @if (iconChoice && value().itemType; as itemType) {
+                  <!-- The icon tile sits in the pane's top corner, beside the title (as in the offer form).
+                     A lot from a shop offer keeps the offer's icon. -->
+                  @if (
+                    iconChoice && value().source === 'TEMPLATE' && value().itemType;
+                    as itemType
+                  ) {
                     <app-item-icon-picker
                       class="pane-aside"
                       [kind]="itemKind()"
@@ -303,7 +330,7 @@ let nextLegendGroup = 0;
             {{ t(single() || step() === 0 ? 'cancel' : 'back') }}
           </generic-button>
           @if (single()) {
-            @if (value().templateId) {
+            @if (hasLot()) {
               <generic-button variant="secondary" [disabled]="saving()" (click)="submitAs('DRAFT')">
                 {{ saving() ? t('saving') : draftLabel() }}
               </generic-button>
@@ -482,6 +509,92 @@ let nextLegendGroup = 0;
     </ng-template>
 
     <ng-template #mechanicsGroup>
+      @if (value().source === 'OFFER') {
+        <!-- tpi-market copies the offer as it is: its mechanics are shown, never edited here. -->
+        <generic-callout
+          class="offer-mechanics"
+          tone="info"
+          [live]="false"
+          [title]="t('offerMechanicsTitle')"
+        >
+          @if (offerMechanics(); as mechanics) {
+            <p class="offer-mechanics-line">{{ mechanics }}</p>
+          }
+          <p>{{ t('offerMechanicsBody') }}</p>
+        </generic-callout>
+      } @else {
+        <ng-container [ngTemplateOutlet]="mechanicsFields" />
+      }
+    </ng-template>
+
+    <!-- The art of each listed shop offer, in its shape and its shop colour. The kit option card
+       draws an \`item\` without its colour (it has no variant or tint), so every card takes its own
+       art; each template keeps the offer of its loop turn. -->
+    @for (offer of matchingOffers(); track offer.id) {
+      <ng-template #offerArt>
+        <app-item-art
+          [kind]="itemKindOf(offer.itemType)"
+          [tier]="offer.iconShape"
+          [color]="offer.iconVariant"
+          [size]="28"
+        />
+      </ng-template>
+    }
+
+    <!-- The source of the lot: a base template, or an offer of the course shop as it is. -->
+    <ng-template #lotSource>
+      <generic-segmented
+        class="lot-source"
+        [fullWidth]="single()"
+        [label]="t('sourceLabel')"
+        [options]="sourceSegments()"
+        [value]="value().source"
+        (valueChange)="pickSource($event)"
+      />
+    </ng-template>
+
+    <ng-template #offerPicker>
+      @if (offersFailed()) {
+        <generic-callout tone="danger" [live]="true" [title]="t('offersFailed')">
+          <generic-button variant="ghost" size="sm" (click)="offersRetry.emit()">
+            {{ 'marketplace.manage.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (offersLoading() && offers().length === 0) {
+        <p class="hint" role="status">{{ t('offersLoading') }}</p>
+      } @else if (offerCards().length === 0 && !offerTerm()) {
+        <generic-callout tone="warning" [live]="false" [title]="t('noOffers')">
+          <p>{{ t('noOffersBody') }}</p>
+        </generic-callout>
+      } @else {
+        @if (offers().length >= offerSearchFrom) {
+          <generic-search-field
+            [label]="t('offerSearchLabel')"
+            [placeholder]="t('offerSearchPlaceholder')"
+            [clearLabel]="t('offerSearchClear')"
+            [value]="offerTerm()"
+            (valueChange)="offerTerm.set($event)"
+          />
+        }
+        <generic-option-cards
+          class="offer-list"
+          name="auction-offer"
+          [density]="single() ? 'compact' : 'comfortable'"
+          [label]="t('offerLabel')"
+          [options]="offerCards()"
+          [value]="selectedOfferValue()"
+          (valueChange)="pickOffer($event)"
+        />
+        @if (offerNoMatch()) {
+          <p class="hint" role="status">{{ t('offerNoMatch') }}</p>
+        }
+      }
+      @if (errors().offerId) {
+        <p class="error" role="alert">{{ error('offerId') }}</p>
+      }
+    </ng-template>
+
+    <ng-template #mechanicsFields>
       <fieldset class="group mechanics-group">
         <legend class="group-title">{{ t('mechanicsGroup') }}</legend>
         <div class="grid group-body">
@@ -601,7 +714,7 @@ let nextLegendGroup = 0;
       <generic-input
         class="full"
         [label]="t('name')"
-        [placeholder]="t('namePlaceholder', { name: templateName() })"
+        [placeholder]="t('namePlaceholder', { name: sourceName() })"
         [hint]="single() ? '' : t('nameHint')"
         [maxlength]="150"
         [error]="error('name')"
@@ -616,21 +729,26 @@ let nextLegendGroup = 0;
           <span [id]="legendId('1')">{{ t('typeTitle') }}</span>
           <app-help-hint [topic]="helpTopics.auctionType" />
         </legend>
-        <app-template-picker
-          [compact]="true"
-          [cards]="pickerCards()"
-          [selectedId]="value().templateId"
-          (templateSelect)="pickTemplate($event)"
-        />
-        @if (errors().templateId) {
-          <p class="error" role="alert">{{ error('templateId') }}</p>
+        <ng-container [ngTemplateOutlet]="lotSource" />
+        @if (value().source === 'OFFER') {
+          <ng-container [ngTemplateOutlet]="offerPicker" />
+        } @else {
+          <app-template-picker
+            [compact]="true"
+            [cards]="pickerCards()"
+            [selectedId]="value().templateId"
+            (templateSelect)="pickTemplate($event)"
+          />
+          @if (errors().templateId) {
+            <p class="error" role="alert">{{ error('templateId') }}</p>
+          }
         }
       </fieldset>
 
-      @if (value().templateId) {
+      @if (hasLot()) {
         <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('2')">
           <legend class="tpi-sr-only">{{ t('infoTitle') }}</legend>
-          @if (iconChoice && value().itemType; as itemType) {
+          @if (iconChoice && value().source === 'TEMPLATE' && value().itemType; as itemType) {
             <app-item-icon-picker
               class="pane-aside"
               [kind]="itemKind()"
@@ -740,6 +858,14 @@ export class AuctionFormComponent {
 
   /** Templates that can be auctioned (shields and boosters). */
   readonly templates = input<readonly AuctionTemplateOption[]>([]);
+  /** Shop offers of the course that can be auctioned as they are (shields and boosters). */
+  readonly offers = input<readonly AuctionOfferOption[]>([]);
+  /** The shop offers are still on their way. */
+  readonly offersLoading = input(false);
+  /** The shop offers could not be read; the form offers a retry next to the list. */
+  readonly offersFailed = input(false);
+  /** Asks the page to read the shop offers again. */
+  readonly offersRetry = output<void>();
   /** Saved values when editing a draft or a scheduled auction. */
   readonly initial = input<AuctionFormValue | null>(null);
   /** Editing an existing auction: the last step saves instead of creating. */
@@ -799,10 +925,16 @@ export class AuctionFormComponent {
     this.submit();
   }
 
+  /** The lot is chosen: a template, or a shop offer. The rest of the single layout waits for it. */
+  protected readonly hasLot = computed(() => {
+    const value = this.value();
+    return value.source === 'OFFER' ? value.offerId !== null : !!value.templateId;
+  });
+
   /** The sections on screen: the active step, or in the single layout all of them in order. */
   protected readonly shownSteps = computed((): readonly number[] => {
     if (!this.single()) return [this.step()];
-    return this.value().templateId ? AUCTION_FORM_STEPS.map((_, index) => index) : [0];
+    return this.hasLot() ? AUCTION_FORM_STEPS.map((_, index) => index) : [0];
   });
   /** Errors of the step the professor tried to leave; cleared when it passes. */
   readonly errors = signal<AuctionFormErrors>({});
@@ -911,11 +1043,109 @@ export class AuctionFormComponent {
     return pickableIconVariants(itemType);
   }
 
-  protected readonly templateName = computed(
-    () =>
-      this.templates().find(template => template.templateId === this.value().templateId)?.name ??
-      '',
+  /** Name the lot takes when the professor types none: the template's, or the shop offer's. */
+  protected readonly sourceName = computed(() =>
+    this.value().source === 'OFFER'
+      ? (this.selectedOffer()?.name ?? this.value().name)
+      : (this.templates().find(template => template.templateId === this.value().templateId)?.name ??
+        ''),
   );
+
+  protected readonly offerSearchFrom = OFFER_SEARCH_FROM;
+
+  protected readonly sourceSegments = computed((): GenericSegmentedOption[] => [
+    { value: 'TEMPLATE', label: this.t('sourceTemplate') },
+    { value: 'OFFER', label: this.t('sourceOffer') },
+  ]);
+
+  /** What the professor typed in the search of the shop offers. */
+  protected readonly offerTerm = signal('');
+
+  /** The picked shop offer, while the page lists it. */
+  protected readonly selectedOffer = computed(() => {
+    const id = this.value().offerId;
+    return id === null ? undefined : this.offers().find(offer => offer.id === id);
+  });
+
+  protected readonly selectedOfferValue = computed(() => {
+    const id = this.value().offerId;
+    return id === null ? undefined : String(id);
+  });
+
+  /** Art of each card of {@link matchingOffers}, in the same order. */
+  private readonly offerArts = viewChildren('offerArt', { read: TemplateRef });
+
+  protected itemKindOf(itemType: ItemType): ItemKind {
+    return auctionItemKind(itemType);
+  }
+
+  /** The shop offers the search matches by name or description; the picked one always stays. */
+  protected readonly matchingOffers = computed(() => {
+    const term = searchable(this.offerTerm().trim());
+    const picked = this.value().offerId;
+    if (!term) return this.offers();
+    return this.offers().filter(
+      offer =>
+        offer.id === picked ||
+        searchable(`${offer.name} ${offer.description ?? ''}`).includes(term),
+    );
+  });
+
+  /** A search that matches no offer: said under the list, which keeps the picked one. */
+  protected readonly offerNoMatch = computed(
+    () => !!this.offerTerm().trim() && this.matchingOffers().length === 0,
+  );
+
+  /** The shop offers as compact cards: art, name and type · price, and the state when not on sale. */
+  protected readonly offerCards = computed((): GenericOptionCard[] => {
+    this.i18n.lang();
+    const arts = this.offerArts();
+    const cards: GenericOptionCard[] = this.matchingOffers().map((offer, index) => ({
+      value: String(offer.id),
+      title: offer.name,
+      description: [
+        describeItemType(this.i18n, offer.itemType),
+        describePrice(this.i18n, offer.coinPrice),
+        ...(offer.state === 'ACTIVE' ? [] : [this.t(`offerState.${offer.state}`)]),
+      ].join(' · '),
+      // The kit sprite until the coloured art is rendered, then the art in the shop colour.
+      ...(arts[index] ? { art: arts[index] } : { item: auctionItemKind(offer.itemType) }),
+      itemTier: offer.iconShape,
+    }));
+    // A saved draft whose offer the page no longer lists still shows what it auctions.
+    const picked = this.value().offerId;
+    if (picked !== null && !this.offersLoading() && !this.selectedOffer()) {
+      cards.unshift({
+        value: String(picked),
+        title: this.value().name || `#${picked}`,
+        description: this.t('offerMissing'),
+        item: auctionItemKind(this.value().itemType || undefined),
+      });
+    }
+    return cards;
+  });
+
+  /**
+   * Mechanics of the lot of a shop offer: the offer's, or, while the page does not list it, the
+   * ones the saved draft froze.
+   */
+  private readonly offerConfiguration = computed((): AuctionLotConfiguration | undefined => {
+    const value = this.value();
+    if (value.source !== 'OFFER') return undefined;
+    return (
+      this.selectedOffer()?.configuration ??
+      toLaunchRequest({ ...value, source: 'TEMPLATE' }).lot.configuration
+    );
+  });
+
+  /** One line with the mechanics the lot copies from the shop offer. */
+  protected readonly offerMechanics = computed(() => {
+    this.i18n.lang();
+    const itemType = this.value().itemType;
+    return itemType
+      ? auctionLotSummary(this.i18n, { itemType, configuration: this.offerConfiguration() })
+      : '';
+  });
 
   protected readonly appliesOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
@@ -994,6 +1224,9 @@ export class AuctionFormComponent {
     const value = this.value();
     const request = toLaunchRequest(value);
     const hasItem = !!value.itemType;
+    // A lot from a shop offer shows the offer's mechanics and icon, as tpi-market will copy them.
+    const offer = this.selectedOffer();
+    const configuration = this.offerConfiguration() ?? request.lot.configuration;
     return toAuctionCardView(this.i18n, this.format, {
       id: 'preview',
       status: 'OPEN',
@@ -1001,10 +1234,10 @@ export class AuctionFormComponent {
       lot: {
         templateId: value.templateId,
         itemType: value.itemType || undefined,
-        name: hasItem ? value.name.trim() || this.templateName() : this.t('previewEmptyName'),
-        configuration: hasItem ? request.lot.configuration : {},
-        iconShape: value.iconShape,
-        iconVariant: value.iconVariant,
+        name: hasItem ? value.name.trim() || this.sourceName() : this.t('previewEmptyName'),
+        configuration: hasItem ? configuration : {},
+        iconShape: offer?.iconShape ?? value.iconShape,
+        iconVariant: offer?.iconVariant ?? value.iconVariant,
       },
       baseAmount: request.baseAmount ?? null,
       minIncrement: request.minIncrement ?? null,
@@ -1033,6 +1266,25 @@ export class AuctionFormComponent {
     this.value.update(current => ({ ...current, ...changes }));
     if (Object.keys(this.errors()).length > 0) {
       this.errors.set(auctionFormErrors(this.value(), this.step()));
+    }
+  }
+
+  /**
+   * Switches between a template and a shop offer. The item picked from the other source belongs to
+   * it, so it is cleared; the name, the description and the rules typed so far stay.
+   */
+  protected pickSource(source: string | undefined): void {
+    if (source !== 'TEMPLATE' && source !== 'OFFER') return;
+    if (source === this.value().source) return;
+    this.offerTerm.set('');
+    this.patch({ source, offerId: null, templateId: '', itemType: '' });
+  }
+
+  /** Picks a shop offer: the lot takes its item type, mechanics and icon as they are. */
+  protected pickOffer(value: string | undefined): void {
+    const offer = this.offers().find(candidate => String(candidate.id) === value);
+    if (offer) {
+      this.patch({ source: 'OFFER', offerId: offer.id, itemType: offer.itemType });
     }
   }
 

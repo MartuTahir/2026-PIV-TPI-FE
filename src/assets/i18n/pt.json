@@ -11161,7 +11161,8 @@
             "increment": "Digite de 1 a 999.999 moedas.",
             "finalPhase": "Insira os minutos da fase final; Tem que ser menor que a duração.",
             "start": "Escolha uma abertura no futuro.",
-            "startClose": "Com esta abertura, o encerramento fica a menos de 1 hora ou a mais de 14 dias. Mude a abertura ou o encerramento."
+            "startClose": "Com esta abertura, o encerramento fica a menos de 1 hora ou a mais de 14 dias. Mude a abertura ou o encerramento.",
+            "offer": "Escolha a oferta da loja que você vai leiloar."
           },
           "requiredNote": "Os campos com * são obrigatórios.",
           "timingGroup": "Duração e encerramento",
@@ -11183,7 +11184,26 @@
             "increment": "Quanto cada lance precisa superar o melhor do momento. Por exemplo, com 10, se o melhor é 100 o próximo precisa ser 110 ou mais. Vazio: basta superar por 1 moeda. Só existe no lance visível."
           },
           "previewEmptyName": "Escolha um item para o leilão",
-          "previewEmptyMeta": "O tipo e a mecânica aparecem ao escolher o template."
+          "previewEmptyMeta": "O tipo e a mecânica aparecem ao escolher o template.",
+          "sourceLabel": "Origem do item",
+          "sourceTemplate": "Template base",
+          "sourceOffer": "Oferta da loja",
+          "offerLabel": "Oferta da loja para leiloar",
+          "offerSearchLabel": "Buscar oferta",
+          "offerSearchPlaceholder": "Busque por nome ou descrição",
+          "offerSearchClear": "Limpar busca",
+          "offersLoading": "Carregando as ofertas da loja…",
+          "offersFailed": "Não conseguimos carregar as ofertas da loja.",
+          "noOffers": "A loja não tem ofertas para leiloar",
+          "noOffersBody": "Só é possível leiloar escudos e potencializadores. Publique um na loja ou use um template base.",
+          "offerNoMatch": "Nenhuma oferta corresponde à busca.",
+          "offerMissing": "Não está mais na loja",
+          "offerState": {
+            "INACTIVE": "pausada na loja",
+            "EXPIRED": "vencida na loja"
+          },
+          "offerMechanicsTitle": "Mecânica da oferta",
+          "offerMechanicsBody": "É leiloada como está na loja: você só pode mudar o nome e a descrição do lote."
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {
