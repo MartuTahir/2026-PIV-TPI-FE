@@ -74,12 +74,15 @@ import {
   type RuleGroup,
   type RuleNode,
   type Section,
+  type BoundaryText,
+  type NodeBoundary,
 } from '../../data-access/roadmap/roadmap.models';
 import {
   activitiesOf,
   isEditableActivity,
   prerequisiteModeOf,
   sectionPath,
+  unitBoundariesOf,
   withSubsections,
   BASE_DIFFICULTIES,
 } from '../../data-access/roadmap/roadmap.models';
@@ -112,6 +115,7 @@ import type { RecoveryJob } from '../../data-access/recovery/recovery.models';
 import { RecoveryStore } from '../../data-access/recovery/recovery.store';
 import { ExistingChallengeDrawerComponent } from '../../ui/existing-challenge-drawer/existing-challenge-drawer.component';
 import { RecoveryDrawerComponent } from '../../ui/recovery-drawer/recovery-drawer.component';
+import { BoundaryNodeCardComponent } from '../../ui/boundary-node-card/boundary-node-card.component';
 import type { Biome as EditorBiome } from '../../domain/world-gen/world-types';
 import {
   ContentIndexingNoticeComponent,
@@ -271,6 +275,7 @@ export type ResourceTarget = 'file' | 'html' | 'repository';
   selector: 'app-roadmap-section-nodes',
   standalone: true,
   imports: [
+    BoundaryNodeCardComponent,
     ContentIndexingNoticeComponent,
     OverlayFocusDirective,
     PrerequisiteChipsComponent,
@@ -409,6 +414,113 @@ export class RoadmapSectionNodesComponent {
     if (this.roadmapOnly()) return unitId ? this.store.sectionById(unitId) : undefined;
     return this.store.unitOfCourseSection(this.sectionTitle(), this.courseSectionId());
   });
+
+  /**
+   * Start and end nodes of the unit (HU-64): the list shows them above and below its nodes, with
+   * their text or a guide on how to add nodes. A zone has none of its own.
+   */
+  protected readonly boundaries = computed(() => {
+    const unit = this.unit();
+    return unit ? unitBoundariesOf(unit) : {};
+  });
+  /**
+   * What the unit lacks of its start and end, if the teacher deleted them: the list then offers to
+   * restore it. A zone uses its unit's, so it never lacks them.
+   */
+  protected readonly missingBoundaries = computed<'start' | 'end' | 'both' | null>(() => {
+    const unit = this.unit();
+    if (!unit || unit.parentSectionId) return null;
+    const { start, end } = this.boundaries();
+    if (!start && !end) return 'both';
+    if (!start) return 'start';
+    return end ? null : 'end';
+  });
+  /** A restore of the start and end is in flight. */
+  protected readonly boundariesRestoring = signal(false);
+  /** The start or end being deleted. */
+  protected readonly boundaryRemoving = signal<NodeBoundary | null>(null);
+  /** The start or end whose text is being saved. */
+  protected readonly boundarySaving = signal<NodeBoundary | null>(null);
+  /** Why the last save of a start or end failed, by boundary; shown next to its form. */
+  protected readonly boundaryError = signal<Partial<Record<NodeBoundary, string>>>({});
+  /**
+   * Where the focus goes once the roadmap reloads after a delete or a restore: the control that was
+   * clicked goes away with it, so keyboard users land on the restore button or the restored card.
+   */
+  private readonly pendingBoundaryFocus = signal<'restore' | NodeBoundary | null>(null);
+  private readonly startCard = viewChild<BoundaryNodeCardComponent>('startCard');
+  private readonly endCard = viewChild<BoundaryNodeCardComponent>('endCard');
+
+  /** Deletes the start or end node; the list then offers to restore it. */
+  protected removeBoundary(boundary: NodeBoundary, node: Activity): void {
+    const unit = this.unit();
+    if (!unit || this.boundaryRemoving()) return;
+    this.boundaryRemoving.set(boundary);
+    this.store.removeActivity(
+      unit.id,
+      node.id,
+      () => {
+        this.boundaryRemoving.set(null);
+        this.pendingBoundaryFocus.set('restore');
+      },
+      () => this.boundaryRemoving.set(null),
+    );
+  }
+
+  /** Creates again whatever the unit lacks of its start and end. */
+  protected restoreBoundaries(): void {
+    const unit = this.unit();
+    if (!unit || this.boundariesRestoring()) return;
+    this.boundariesRestoring.set(true);
+    // With both missing, the start card is the first of the list.
+    const focusOn: NodeBoundary = this.missingBoundaries() === 'end' ? 'end' : 'start';
+    this.store.restoreBoundaries(
+      unit.id,
+      () => {
+        this.boundariesRestoring.set(false);
+        this.pendingBoundaryFocus.set(focusOn);
+      },
+      () => this.boundariesRestoring.set(false),
+    );
+  }
+
+  private focusBoundaryTarget(target: 'restore' | NodeBoundary): void {
+    if (target === 'restore') {
+      this.host.nativeElement.querySelector<HTMLElement>('.boundary-restore button')?.focus();
+      return;
+    }
+    (target === 'start' ? this.startCard() : this.endCard())?.focusEdit();
+  }
+
+  /** Saves the name and text of the start or end node; the card closes its form once saved. */
+  protected saveBoundary(
+    boundary: NodeBoundary,
+    node: Activity,
+    text: BoundaryText,
+    card: BoundaryNodeCardComponent,
+  ): void {
+    const unit = this.unit();
+    if (!unit || this.boundarySaving()) return;
+    this.boundarySaving.set(boundary);
+    this.boundaryError.update(errors => ({ ...errors, [boundary]: '' }));
+    this.store.editBoundaryText(
+      unit.id,
+      node.id,
+      text,
+      () => {
+        this.boundarySaving.set(null);
+        card.close();
+      },
+      err => {
+        this.boundarySaving.set(null);
+        this.boundaryError.update(errors => ({
+          ...errors,
+          [boundary]: this.store.failureMessage(err, this.i18n.t('roadmapStore.nodeSaveFailed')),
+        }));
+      },
+      { inlineError: true },
+    );
+  }
 
   /** Name of each node type, written under the node's name in its row. */
   protected readonly nodeTypeLabel = NODE_TYPE_LABEL;
@@ -678,6 +790,15 @@ export class RoadmapSectionNodesComponent {
   private dialogOutlet: DomPortalOutlet | null = null;
 
   constructor() {
+    // The focus waits until the reloaded roadmap shows the restore button or the restored card.
+    effect(() => {
+      const target = this.pendingBoundaryFocus();
+      if (!target) return;
+      const shown = target === 'restore' ? !!this.missingBoundaries() : !!this.boundaries()[target];
+      if (!shown) return;
+      untracked(() => this.pendingBoundaryFocus.set(null));
+      afterNextRender(() => this.focusBoundaryTarget(target), { injector: this.injector });
+    });
     effect(() => {
       const open = this.dialogOpen();
       untracked(() => this.attachDialogs(open));

@@ -462,10 +462,13 @@ export class ChallengeIntroPageComponent {
   /** Whether the last delivery still waits for a correction, so a new attempt cannot open. */
   readonly awaitingCorrection = computed(() => awaitingCorrectionOf(this.ownChallenge()));
 
-  /** Free attempts: the node override, or the challenge's own value when it sets none. */
+  /** Free attempts: the gate budget, the node override, or the challenge's own value when none is set. */
   readonly effectiveRetries = computed<number | null>(() => {
+    const gateRetries = countOrNull(
+      this.gate.hasValue() ? this.gate.value()?.allowedRetries : null,
+    );
     const override = countOrNull(this.nodeAllowedRetries());
-    return override ?? this.data()?.retries ?? null;
+    return gateRetries ?? override ?? this.data()?.retries ?? null;
   });
 
   /**
@@ -874,8 +877,11 @@ export class ChallengeIntroPageComponent {
   }
 }
 
-/** A query-param count: blank or missing means no override, and zero is a real value. */
-function countOrNull(value: string | undefined): number | null {
+/** A query-param or gate count: blank or missing means no override, and zero is a real value. */
+function countOrNull(value: string | number | null | undefined): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
   const trimmed = value?.trim();
   if (!trimmed) return null;
   const parsed = Number(trimmed);

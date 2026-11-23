@@ -85,6 +85,7 @@ import {
   AttemptLifeOutcomeState,
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
+  lifeOutcomePendingTitleKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
@@ -1228,6 +1229,14 @@ export class PracticalReviewPageComponent {
     return value;
   });
   readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
+  readonly lifePendingTitleKey = computed(() =>
+    lifeOutcomePendingTitleKey(
+      this.economicBreakdownResource.isLoading() ||
+        (this.isLegacyEconomicFallback() && this.lifeOutcomeResource.isLoading())
+        ? null
+        : this.lifeOutcomeState(),
+    ),
+  );
   readonly lifePendingBodyKey = computed(() =>
     lifeOutcomePendingBodyKey(
       this.economicBreakdownResource.isLoading() ||
@@ -1576,6 +1585,10 @@ export class PracticalReviewPageComponent {
     const error = this.aiUsageFeedback.error();
     return error ? readFailure(error) : null;
   });
+  /** The student's feedback is on its way: the card holds its place with a skeleton meanwhile. */
+  readonly aiUsageFeedbackPending = computed(
+    () => !this.isTeacher && this.aiUsageFeedback.isLoading(),
+  );
   /** Whether the section is shown: the feedback, or a failure worth a retry (not a 404). */
   readonly aiUsageFeedbackShown = computed(() => {
     if (this.isTeacher || this.aiUsageFeedback.isLoading()) return false;

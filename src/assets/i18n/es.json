@@ -534,7 +534,7 @@
       "ROADMAP_DATE_RESTRICTED": "El contenido está fuera del período habilitado. Revisá las fechas de la unidad o consultá al profesor.",
       "ROADMAP_GROUP_RESTRICTED": "Este contenido está reservado para otra comisión. Revisá la comisión seleccionada o consultá al profesor.",
       "ROADMAP_AVAILABILITY_WINDOW_INVALID": "La fecha de apertura debe ser anterior a la de cierre. Corregí las fechas y guardá de nuevo.",
-      "ROADMAP_NODE_BOUNDARY_REQUIRED": "Los nodos de inicio y fin son necesarios y no se pueden eliminar. Elegí otro nodo para quitar.",
+      "ROADMAP_NODE_BOUNDARY_REQUIRED": "El servidor todavía no permite borrar el inicio o el fin de una unidad. Volvé a intentarlo cuando esté actualizado.",
       "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "No se puede borrar: {{ nodes }} lo exige y quedaría sin camino desde el inicio. Cambiá primero sus requisitos.",
       "ROADMAP_NODE_PREREQUISITE_DUPLICATE": "Hay una condición repetida. Quitá la repetición y guardá las reglas de nuevo.",
       "ROADMAP_SECTION_PREREQUISITE_INVALID": "Una unidad requisito no es válida: no puede ser la misma unidad ni pertenecer a otro roadmap. Corregí la selección y guardá.",
@@ -2500,7 +2500,8 @@
         "ANSWERS_NOT_USED": "{{ count }} respuestas de la IA no se usaron después en tu trabajo. Si una respuesta no te sirvió, vale la pena preguntar qué le faltaba.",
         "HIT_LIMITS": "Tropezaste {{ count }} veces con los límites del asistente. Revisá qué permite este ejercicio para sacarle más provecho.",
         "NO_AI_USED": "No usaste el asistente en este intento."
-      }
+      },
+      "loading": "Cargando cómo usaste la IA…"
     },
     "package": {
       "title": "Paquete de entrega",
@@ -5628,7 +5629,7 @@
     "maxItemsPerAttempt": "Qué hace: cuántos ítems puede reservar el alumno por intento (0 a 3). Cuándo: para acotar el impacto de los ítems. Vacío = sin tope propio. Ojo: 0 equivale, en la práctica, a no permitir ítems.",
     "llmAllowed": "Tutor: la IA acompaña al alumno durante el intento. Apagado, no hay IA en ningún lado: ni en práctica ni en examen.\nTipo de tutor: el que usa el desafío y heredan sus nodos. Mientras ningún alumno haya empezado un intento en un nodo, podés cambiarle el tipo a ese nodo, apagarle la IA o volver a heredar el del desafío.\nTutor socrático: solo preguntas y pistas, nunca código resuelto.\nAsistido: responde consultas y muestra código, sin tocar archivos.\nAgéntico: además edita los archivos del alumno, solo si el nodo lo habilita.\nEvaluador: la IA arma el plan de corrección asistida del práctico.",
     "resultsVisibility": "Qué hace: los alumnos ven su nota y su veredicto apenas se corrige el intento (Al corregir). Cuándo: siempre; es la única opción que acepta el motor. Ojo: un desafío guardado con «Después de la fecha límite» muestra un aviso y pasa a «Al corregir» en el próximo guardado.",
-    "correctionRelease": "Decide cuándo el alumno ve, en cada pregunta del cuestionario, la respuesta correcta y si acertó.\nSolo en los intentos que aprueba: un intento desaprobado nunca la muestra, aunque después apruebe otro.\nEn todos, cuando cierra el nodo: pasada la fecha de cierre del nodo en el roadmap, la ve en todos sus intentos, aprobados o no. Si el nodo no tiene fecha de cierre, no la ve nunca.\nNunca: solo ve la nota.\nMientras no la ve, el alumno puede repasar las opciones que eligió, sin saber cuáles eran correctas."
+    "correctionRelease": "Decide cuándo el alumno ve, en cada pregunta del cuestionario, la respuesta correcta y si acertó.\nSolo en los intentos que aprueba: un intento desaprobado nunca la muestra, aunque después apruebe otro.\nEn todos, cuando cierra el nodo: pasada la fecha de cierre del nodo en el roadmap, la ve en todos sus intentos, aprobados o no. Si el nodo no tiene fecha de cierre, no la ve nunca.\nNunca: no ve las respuestas correctas.\nMientras no la ve, el alumno puede repasar las opciones que eligió, sin saber cuáles eran correctas.\nEsta opción no cambia la nota: en un examen la nota se publica recién cuando cierra el intento."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -6200,9 +6201,7 @@
     },
     "sidebar": {
       "collapse": "Contraer el menú",
-      "expand": "Expandir el menú",
-      "terms": "Términos y condiciones",
-      "termsPlaceholder": "Aquí irían los términos y condiciones."
+      "expand": "Expandir el menú"
     },
     "mainNav": "Navegación principal",
     "more": "Más",
@@ -29145,7 +29144,7 @@
     "language": "Lenguaje",
     "removeCode": "Quitar código",
     "codePlaceholder": "Pegá el código que el alumno tiene que leer",
-    "addCode": "+ Agregar código",
+    "addCode": "Agregar bloque de código",
     "mcLegend": "Opciones y clave de corrección",
     "howGraded": "Cómo se corrige",
     "weightsRange": "Cada peso tiene que ser un número de -100 a 100 %, con hasta 5 decimales",
@@ -30537,7 +30536,11 @@
     "reservedLifeOne": "Tenés 1 vida reservada en «{{ title }}». Terminá ese intento para poder usarla.",
     "reservedLifeMany": "Tenés {{ count }} vidas reservadas en «{{ title }}». Terminá esos intentos para poder usarlas.",
     "reservedLifeUnknownOne": "Tenés 1 vida reservada por un intento abierto. Terminá ese intento para poder usarla.",
-    "reservedLifeUnknownMany": "Tenés {{ count }} vidas reservadas por intentos abiertos. Terminá esos intentos para poder usarlas."
+    "reservedLifeUnknownMany": "Tenés {{ count }} vidas reservadas por intentos abiertos. Terminá esos intentos para poder usarlas.",
+    "boundary": {
+      "startFallback": "Este es el comienzo de la unidad. Seguí el camino para descubrir sus contenidos y desafíos.",
+      "endFallback": "Llegaste al final del camino de esta unidad."
+    }
   },
   "roadmapLabels": {
     "biome": {
@@ -30628,7 +30631,8 @@
     "passedWithGrade": "Aprobado · {{ score }}/{{ max }}",
     "toGrade": "Para corregir",
     "pendingReading": "Pendiente de lectura",
-    "read": "Leído"
+    "read": "Leído",
+    "resultPending": "Resultado al cierre"
   },
   "nodeDetail": {
     "read": "Leído",
@@ -31928,6 +31932,33 @@
         "embeddingUnavailable": "Hubo un problema del sistema.",
         "unknown": "No se pudo preparar este material."
       }
+    },
+    "boundary": {
+      "startKind": "Inicio",
+      "endKind": "Fin",
+      "startAria": "Inicio: {{ name }}",
+      "endAria": "Fin: {{ name }}",
+      "startGuide": "Así empieza la sección. Para sumar nodos usá «+ Añadir a la sección» y elegí un recurso, un repositorio de GitHub, un desafío o una subsección. Cada nodo que agregues aparece en esta lista, entre el inicio y el fin, y podés arrastrarlo para cambiar su orden.",
+      "endGuide": "Así termina la sección. Los nodos que sumes con «+ Añadir a la sección» quedan antes de este cierre. Podés cambiar este texto por un mensaje para tus alumnos.",
+      "edit": "Editar",
+      "editAria": "Editar «{{ name }}»",
+      "nameLabel": "Nombre",
+      "nameRange": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
+      "textLabel": "Texto",
+      "textHint": "Si lo dejás vacío se muestra la guía para sumar nodos.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "remove": "Borrar",
+      "removeAria": "Borrar «{{ name }}»",
+      "removeTitle": "¿Borrar «{{ name }}»?",
+      "removeLead": "Se quita de la sección y deja de verse en el modo aventura. Después podés restaurarlo, pero vuelve con su nombre y texto por defecto.",
+      "removeConfirm": "Borrar",
+      "restore": {
+        "start": "Restaurar inicio",
+        "end": "Restaurar fin",
+        "both": "Restaurar inicio y fin"
+      }
     }
   },
   "islandCard": {
@@ -32139,7 +32170,9 @@
     "lastRecoveryNode": "El curso necesita al menos un nodo de recuperación: no podés cambiarle el perfil ni eliminar su unidad.",
     "recoveryRulesFailed": "El nodo quedó como recuperación, pero no pudimos quitar sus prerrequisitos. Revisá las reglas de la unidad y volvé a intentar.",
     "templateOk": "Roadmap creado a partir de la plantilla",
-    "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo."
+    "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo.",
+    "boundariesRestored": "Se restauraron el inicio y el fin de la sección.",
+    "boundariesRestoreFailed": "No se pudieron restaurar el inicio y el fin. Probá de nuevo en un momento."
   },
   "rulesWizard": {
     "discard": {
@@ -33600,6 +33633,7 @@
     "unsupportedType": "Tipo de pregunta no disponible"
   },
   "attemptResult": {
+    "refreshResult": "Actualizar resultado",
     "summary": {
       "ofLimit": "de {{ limit }}"
     },
@@ -35067,6 +35101,7 @@
         "multiServiceUnavailable": "Esta composición ya tiene el máximo de servicios HTTP, y el componente que querés agregar también lo sería. Quitá uno de esos servicios o cambiá su función, y volvé a intentar.",
         "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
         "rootMoved": "El proyecto original se movió a su propia carpeta para que el nuevo componente quede a su lado. Revisá los archivos movidos y guardá para aplicar el cambio.",
+        "weightsShared": "Se repartieron los pesos de los tests para que sumen 100 %.",
         "rootMoveUnsaved": "Algunos archivos del proyecto original todavía no tienen contenido guardado, así que no se puede mover el proyecto. Guardá tu borrador primero y volvé a agregar el componente.",
         "rootPathConflict": "El proyecto original no se puede mover a su propia carpeta porque esa carpeta ya existe. Renombrala o quitala y probá de nuevo.",
         "gradingStackRequired": "Un componente seleccionado para corregir no tiene stack y ejecutaría otro lenguaje distinto al del desafío. Tu borrador no cambió; elegí un stack para ese componente e intentá de nuevo.",
@@ -37406,6 +37441,7 @@
       "yamlInvalid": "El archivo YAML no es válido.",
       "needsProfile": "Elegí un perfil de ejecución.",
       "cardErrors": "Corregí los errores marcados en las pruebas.",
+      "invalidLimits": "Corregí el límite personalizado de tiempo o memoria.",
       "sandboxInvalid": "El Sandbox encontró errores en la configuración. Revisá las pruebas marcadas.",
       "sandboxValidating": "Validando la configuración en el Sandbox…"
     },
@@ -39330,6 +39366,7 @@
     "errors": {
       "YAML_SYNTAX": "El archivo grading.yml no es un YAML válido. Corregilo en la pestaña Contenido.",
       "REQUIRED": "Este campo es obligatorio.",
+      "SUITES_REQUIRED": "Agregá al menos una prueba.",
       "INVALID_FORMAT": "El valor no tiene el formato esperado.",
       "TOO_LONG": "Supera el máximo de {{ max }}.",
       "UNKNOWN_KEY": "El Sandbox no reconoce esta clave.",
@@ -41363,7 +41400,7 @@
       "correctionRelease": {
         "ON_PASS": "Solo en los intentos que aprueba",
         "AFTER_NODE_CLOSE": "En todos, cuando cierra el nodo",
-        "NEVER": "Nunca, solo ve la nota"
+        "NEVER": "Nunca, no ve las respuestas correctas"
       }
     },
     "ui": {
@@ -46211,6 +46248,7 @@
       "missing": {
         "threshold": "Revisá la nota para aprobar.",
         "items": "Elegí al menos un ítem permitido.",
+        "examTime": "Definí el tiempo por intento en Intentos y tiempo.",
         "other": "Revisá las reglas."
       }
     }
@@ -47732,7 +47770,7 @@
       },
       "account": {
         "title": "Tu cuenta",
-        "body": "Tu perfil, tu personaje, tus ítems y cómo se ve la plataforma."
+        "body": "Tocá tu avatar para abrir tu perfil, tu personaje y las opciones de la plataforma."
       },
       "courses": {
         "title": "Entremos a un curso",
@@ -47740,7 +47778,7 @@
       },
       "noCourses": {
         "title": "Tus cursos",
-        "body": "Cuando te sumen a un curso, va a aparecer acá. Mientras, armá tu personaje desde tu cuenta."
+        "body": "Cuando tengas un curso disponible, vas a poder entrar desde su tarjeta. Mientras, armá tu personaje desde tu cuenta."
       },
       "hud": {
         "title": "Tus recursos",

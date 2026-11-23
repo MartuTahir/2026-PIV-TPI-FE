@@ -18,6 +18,18 @@
   font-size: var(--fs-small);
 }
 
+/* The start and end of the section frame the list of nodes. */
+.boundary-node {
+  margin: var(--space-2) 0;
+}
+
+/* Where a deleted start or end would be, the way to bring it back. */
+.boundary-restore {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-2) 0;
+}
+
 .nodes-hint {
   margin: 0 0 var(--space-2);
   color: var(--tpi-text-secondary);

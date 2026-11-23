@@ -534,7 +534,7 @@
       "ROADMAP_DATE_RESTRICTED": "This content is outside its availability period. Check the unit dates or contact the teacher.",
       "ROADMAP_GROUP_RESTRICTED": "This content is restricted to another group. Check the selected group or contact the teacher.",
       "ROADMAP_AVAILABILITY_WINDOW_INVALID": "The opening date must be before the closing date. Correct the dates and save again.",
-      "ROADMAP_NODE_BOUNDARY_REQUIRED": "Start and end nodes are required and cannot be deleted. Select another node to remove.",
+      "ROADMAP_NODE_BOUNDARY_REQUIRED": "The server does not allow deleting the start or end of a unit yet. Try again once it is updated.",
       "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "It cannot be deleted: {{ nodes }} requires it and would be left with no path from the start. Change its requirements first.",
       "ROADMAP_NODE_PREREQUISITE_DUPLICATE": "A condition is repeated. Remove the duplicate and save the rules again.",
       "ROADMAP_SECTION_PREREQUISITE_INVALID": "A prerequisite unit is invalid: it cannot be the same unit or belong to another roadmap. Correct the selection and save.",
@@ -2500,7 +2500,8 @@
         "ANSWERS_NOT_USED": "{{ count }} AI answers were not used in your work afterwards. If an answer did not help, it is worth asking what was missing.",
         "HIT_LIMITS": "You ran into the assistant limits {{ count }} times. Check what this exercise allows to get more out of it.",
         "NO_AI_USED": "You did not use the assistant in this attempt."
-      }
+      },
+      "loading": "Loading how you used the AI…"
     },
     "package": {
       "title": "Delivery package",
@@ -5628,7 +5629,7 @@
     "maxItemsPerAttempt": "What it does: how many items a student may reserve per attempt (0 to 3). When: to bound the impact of items. Empty = no cap of its own. Watch out: 0 amounts to not allowing items.",
     "llmAllowed": "Tutor: the AI accompanies the student during the attempt. Off, there is no AI anywhere: neither in practice nor in an exam.\nTutor type: the one the challenge uses and its nodes inherit. While no student has started an attempt on a node, you can change that node's type, turn its AI off or go back to inheriting the challenge's.\nSocratic tutor: only questions and hints, never solved code.\nAssisted: answers questions and shows code, without touching files.\nAgentic: also edits the student's files, only if the node enables it.\nEvaluator: the AI builds the assisted correction plan of the practical.",
     "resultsVisibility": "What it does: students see their score and verdict as soon as the attempt is corrected (On correction). When: always; it is the only option the engine accepts. Watch out: a challenge saved with “After the due date” shows a notice and switches to “On correction” on the next save.",
-    "correctionRelease": "Decides when the student sees, on each quiz question, the correct answer and whether they got it right.\nOnly on the attempts they pass: a failed attempt never shows it, even if they pass another one later.\nOn all, when the node closes: once the node's close date on the roadmap has passed, they see it on all their attempts, passed or not. If the node has no close date, they never see it.\nNever: they only see the grade.\nWhile it is hidden, the student can review the options they picked, without knowing which were correct."
+    "correctionRelease": "Decides when the student sees, on each quiz question, the correct answer and whether they got it right.\nOnly on the attempts they pass: a failed attempt never shows it, even if they pass another one later.\nOn all, when the node closes: once the node's close date on the roadmap has passed, they see it on all their attempts, passed or not. If the node has no close date, they never see it.\nNever: they do not see the correct answers.\nWhile it is hidden, the student can review the options they picked, without knowing which were correct.\nThis option does not change the grade: in an exam the grade is published only when the attempt closes."
   },
   "challengeSettings": {
     "singleAttempt": {
@@ -6200,9 +6201,7 @@
     },
     "sidebar": {
       "collapse": "Collapse the menu",
-      "expand": "Expand the menu",
-      "terms": "Terms and conditions",
-      "termsPlaceholder": "The terms and conditions would go here."
+      "expand": "Expand the menu"
     },
     "mainNav": "Main navigation",
     "more": "More",
@@ -29145,7 +29144,7 @@
     "language": "Language",
     "removeCode": "Remove code",
     "codePlaceholder": "Paste the code the student has to read",
-    "addCode": "+ Add code",
+    "addCode": "Add code block",
     "mcLegend": "Options and answer key",
     "howGraded": "How it is graded",
     "weightsRange": "Each weight must be a number from -100 to 100 %, with up to 5 decimals",
@@ -30537,7 +30536,11 @@
     "reservedLifeOne": "1 life is held by «{{ title }}». Finish that attempt to use it.",
     "reservedLifeMany": "{{ count }} lives are held by «{{ title }}». Finish those attempts to use them.",
     "reservedLifeUnknownOne": "1 life is held by an open attempt. Finish it to use it.",
-    "reservedLifeUnknownMany": "{{ count }} lives are held by open attempts. Finish them to use them."
+    "reservedLifeUnknownMany": "{{ count }} lives are held by open attempts. Finish them to use them.",
+    "boundary": {
+      "startFallback": "This is the start of the unit. Follow the path to discover its contents and challenges.",
+      "endFallback": "You reached the end of this unit's path."
+    }
   },
   "roadmapLabels": {
     "biome": {
@@ -30628,7 +30631,8 @@
     "passedWithGrade": "Passed · {{ score }}/{{ max }}",
     "toGrade": "To be graded",
     "pendingReading": "Pending reading",
-    "read": "Read"
+    "read": "Read",
+    "resultPending": "Result after close"
   },
   "nodeDetail": {
     "read": "Read",
@@ -31928,6 +31932,33 @@
         "embeddingUnavailable": "There was a system problem.",
         "unknown": "This material could not be prepared."
       }
+    },
+    "boundary": {
+      "startKind": "Start",
+      "endKind": "End",
+      "startAria": "Start: {{ name }}",
+      "endAria": "End: {{ name }}",
+      "startGuide": "This is how the section begins. To add nodes, use «+ Add to the section» and pick a resource, a GitHub repository, a challenge or a subsection. Every node you add shows up in this list, between the start and the end, and you can drag it to change its order.",
+      "endGuide": "This is how the section ends. The nodes you add with «+ Add to the section» go before this closing. You can replace this text with a message for your students.",
+      "edit": "Edit",
+      "editAria": "Edit «{{ name }}»",
+      "nameLabel": "Name",
+      "nameRange": "The name must be between {{ min }} and {{ max }} characters.",
+      "textLabel": "Text",
+      "textHint": "If you leave it empty, the guide to add nodes is shown.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "remove": "Delete",
+      "removeAria": "Delete «{{ name }}»",
+      "removeTitle": "Delete «{{ name }}»?",
+      "removeLead": "It is removed from the section and no longer shows in adventure mode. You can restore it later, but it comes back with its default name and text.",
+      "removeConfirm": "Delete",
+      "restore": {
+        "start": "Restore start",
+        "end": "Restore end",
+        "both": "Restore start and end"
+      }
     }
   },
   "islandCard": {
@@ -32139,7 +32170,9 @@
     "lastRecoveryNode": "The course needs at least one recovery node: you cannot change its profile or delete its unit.",
     "recoveryRulesFailed": "The node is now a recovery one, but its prerequisites could not be removed. Check the unit rules and try again.",
     "templateOk": "Roadmap created from the template",
-    "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again."
+    "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again.",
+    "boundariesRestored": "The start and end of the section were restored.",
+    "boundariesRestoreFailed": "The start and end could not be restored. Try again in a moment."
   },
   "rulesWizard": {
     "discard": {
@@ -33600,6 +33633,7 @@
     "unsupportedType": "Unavailable question type"
   },
   "attemptResult": {
+    "refreshResult": "Refresh result",
     "summary": {
       "ofLimit": "of {{ limit }}"
     },
@@ -35067,6 +35101,7 @@
         "multiServiceUnavailable": "This composition already has the maximum of HTTP services, and the component you are adding would be one too. Remove one of those services or change its function, then try again.",
         "initialPathExists": "The first composition would replace files your draft already has with other content. Nothing was changed: rename or remove those files and try again.",
         "rootMoved": "The original project was moved to its own folder so the new component can sit next to it. Review the moved files and save to apply the change.",
+        "weightsShared": "The test weights were shared so they add up to 100 %.",
         "rootMoveUnsaved": "Some files of the original project have no saved content yet, so the project cannot be moved. Save your draft first and add the component again.",
         "rootPathConflict": "The original project cannot move to its own folder because that folder already exists. Rename or remove it and try again.",
         "gradingStackRequired": "A component selected for grading has no stack, so it would run a different language than the challenge. Your draft was not changed; choose a stack for that component and try again.",
@@ -37406,6 +37441,7 @@
       "yamlInvalid": "The YAML file is not valid.",
       "needsProfile": "Choose an execution profile.",
       "cardErrors": "Fix the errors marked in the tests.",
+      "invalidLimits": "Fix the custom time or memory limit.",
       "sandboxInvalid": "The Sandbox found errors in the configuration. Check the marked tests.",
       "sandboxValidating": "Validating configuration against Sandbox…"
     },
@@ -39330,6 +39366,7 @@
     "errors": {
       "YAML_SYNTAX": "The grading.yml file is not valid YAML. Fix it in the Content tab.",
       "REQUIRED": "This field is required.",
+      "SUITES_REQUIRED": "Add at least one test.",
       "INVALID_FORMAT": "The value does not have the expected format.",
       "TOO_LONG": "It exceeds the maximum of {{ max }}.",
       "UNKNOWN_KEY": "The Sandbox does not recognize this key.",
@@ -41363,7 +41400,7 @@
       "correctionRelease": {
         "ON_PASS": "Only on the attempts they pass",
         "AFTER_NODE_CLOSE": "On all, when the node closes",
-        "NEVER": "Never, they only see the grade"
+        "NEVER": "Never, they do not see the correct answers"
       }
     },
     "ui": {
@@ -46211,6 +46248,7 @@
       "missing": {
         "threshold": "Check the pass mark.",
         "items": "Choose at least one allowed item.",
+        "examTime": "Set the time per attempt in Attempts and time.",
         "other": "Check the rules."
       }
     }
@@ -47732,7 +47770,7 @@
       },
       "account": {
         "title": "Your account",
-        "body": "Your profile, your character, your items and how the platform looks."
+        "body": "Open your avatar to find your profile, character, and platform settings."
       },
       "courses": {
         "title": "Let's open a course",
@@ -47740,7 +47778,7 @@
       },
       "noCourses": {
         "title": "Your courses",
-        "body": "When you join a course, it will show up here. Meanwhile, set up your character from your account."
+        "body": "When a course is available, you can open it from its card. Meanwhile, set up your character from your account."
       },
       "hud": {
         "title": "Your resources",
