@@ -1,4 +1,6 @@
-import { Document, isMap, isScalar, isSeq, parseDocument, Scalar } from 'yaml';
+import { Document, isMap, isScalar, isSeq, parseDocument, Scalar, YAMLMap } from 'yaml';
+
+import { splitEvenly, WEIGHT_DECIMALS, WEIGHT_TOTAL } from './totals/grading-totals';
 
 /**
  * `grading.yml` could not be read. `message` is the parser's English text, for diagnostics only:
@@ -264,4 +266,88 @@ export function patchGradingRetiredIds(text: string, retiredYaml: string): strin
  */
 export function patchGradingSuiteToComponent(text: string, mapYaml: string): string {
   return patchTopLevelBlock(text, 'suite_to_component', mapYaml);
+}
+
+/**
+ * Rewrites the weights of a proposed `grading.yml` so they add up to 100 once the proposal's new suites
+ * are in. A suite is new when its id is not in the current draft's file.
+ * @param currentText `grading.yml` of the draft before the proposal, or null when it has none
+ * @param proposedText `grading.yml` the proposal brings
+ * @returns the proposed text with balanced weights; the same text when nothing is new or it cannot be read
+ */
+export function rebalanceProposedWeights(currentText: string | null, proposedText: string): string {
+  let doc: Document;
+  try {
+    doc = parseOrThrow(proposedText);
+  } catch {
+    return proposedText;
+  }
+  const seq = doc.get('suites');
+  if (!isSeq(seq)) return proposedText;
+  const suites = seq.items.filter((item): item is YAMLMap => isMap(item));
+  const known = suiteIdsOf(currentText);
+  const isNew = (suite: YAMLMap): boolean => {
+    const id = suite.get('id');
+    return typeof id !== 'string' || !known.has(id);
+  };
+  const added = suites.filter(isNew);
+  const equal = splitEvenly(suites.length);
+  if (added.length === 0 || equal === null) return proposedText;
+
+  const existing = suites.filter(suite => !isNew(suite));
+  const existingSum = existing.reduce((sum, suite) => sum + weightOf(suite), 0);
+  const weights = new Map<YAMLMap, number>();
+  if (existing.length === 0 || existingSum <= 0) {
+    const last = suites[suites.length - 1];
+    let given = 0;
+    for (const suite of suites) {
+      if (suite === last) continue;
+      weights.set(suite, equal[0]);
+      given += equal[0];
+    }
+    weights.set(last, roundWeight(WEIGHT_TOTAL - given));
+  } else {
+    const rest = roundWeight(WEIGHT_TOTAL - added.length * equal[0]);
+    let given = 0;
+    existing.forEach((suite, index) => {
+      const weight =
+        index === existing.length - 1
+          ? roundWeight(rest - given)
+          : roundWeight((weightOf(suite) * rest) / existingSum);
+      weights.set(suite, weight);
+      given += weight;
+    });
+    for (const suite of added) weights.set(suite, equal[0]);
+  }
+  for (const [suite, weight] of weights) suite.set('points', weight);
+  return toYamlString(doc);
+}
+
+/** Rounds a weight to {@link WEIGHT_DECIMALS} decimals. */
+function roundWeight(value: number): number {
+  const factor = 10 ** WEIGHT_DECIMALS;
+  return Math.round(value * factor) / factor;
+}
+
+/** Weight of a suite node; a missing or non-numeric `points` counts 0. */
+function weightOf(suite: YAMLMap): number {
+  const raw = suite.get('points');
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : 0;
+}
+
+/** The ids of the suites a `grading.yml` text declares; empty when it has none or cannot be read. */
+function suiteIdsOf(text: string | null): Set<string> {
+  if (text === null || text.trim() === '') return new Set();
+  try {
+    const suites = parseOrThrow(text).get('suites');
+    if (!isSeq(suites)) return new Set();
+    return new Set(
+      suites.items.flatMap(item => {
+        const id = isMap(item) ? item.get('id') : undefined;
+        return typeof id === 'string' ? [id] : [];
+      }),
+    );
+  } catch {
+    return new Set();
+  }
 }
