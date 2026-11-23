@@ -888,6 +888,7 @@
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "El repositorio del práctico no se pudo generar. Escribí sus tests y su starter en el editor de plantillas.",
       "COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE": "El contenido del práctico todavía no está completo en su repositorio. Lo que falta aparece abajo: completalo en el editor del desafío y tocá «Reintentar».",
       "COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED": "El motor no aceptó el código o los tests del práctico. El detalle que devolvió aparece abajo; corregí el JSON y volvé a importar.",
+      "COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE": "La plantilla del práctico cambió en su repositorio mientras se cargaba. Reintentá la importación para cargarla de nuevo.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "El repositorio del desafío práctico todavía se está preparando. Tocá «Reintentar» en unos minutos para publicarlo y habilitar su nodo.",
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "El desafío todavía se está preparando; probá publicarlo de nuevo en unos minutos.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "No se pudo crear el repositorio del desafío práctico. Reintentá; si sigue fallando, revisalo desde el editor del desafío.",
@@ -22493,6 +22494,10 @@
         },
         "blockedMessage": "No se creó porque depende de un elemento que falló o quedó pendiente.",
         "githubRateLimited": "GitHub limitó las solicitudes, así que el repositorio todavía no se creó.",
+        "skipped": "{{ count }} pasos quedaron omitidos a propósito, por ejemplo los desafíos que no se publicaron porque la publicación estaba apagada.",
+        "skippedOne": "1 paso quedó omitido a propósito, por ejemplo un desafío que no se publicó porque la publicación estaba apagada.",
+        "visibilityFailed": "No se pudo aplicar la visibilidad de {{ count }} unidades o secciones. Ajustala desde el curso.",
+        "visibilityFailedOne": "No se pudo aplicar la visibilidad de 1 unidad o sección. Ajustala desde el curso.",
         "unknownError": "Pasó algo que no esperábamos. Reintentá o revisá el elemento en el curso.",
         "detailLabel": "Detalle del servidor",
         "codeLabel": "Código",
@@ -22533,6 +22538,13 @@
         },
         "routeLeaveMessage": "Hay una importación en curso. Si salís ahora, queda incompleta y podés retomarla después desde el curso.",
         "routeLeaveConfirm": "Salir igual"
+      },
+      "agent": {
+        "title": "El asistente preparó este curso",
+        "body": "Lo creó el asistente con el documento que pediste. Las unidades y secciones quedan ocultas hasta que completes la importación; al completarla se muestran según el documento.",
+        "summary": "Unidades: {{ units }} · Secciones: {{ sections }} · Desafíos teóricos: {{ theoretical }} · Desafíos prácticos: {{ practical }}.",
+        "complete": "Completar y publicar desafíos",
+        "completeNoPublish": "Completar importación"
       },
       "banner": {
         "title": "Importación incompleta",
