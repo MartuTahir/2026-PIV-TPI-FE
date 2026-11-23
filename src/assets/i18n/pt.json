@@ -39446,13 +39446,15 @@
         "oldestAppealToday": "a mais antiga é de hoje"
       },
       "allCourses": "Todos os cursos",
+      "allCorrections": {
+        "title": "Para corrigir",
+        "subtitle": "Todos os desafios com entregas para corrigir, por curso.",
+        "submissions": "Ver entregas",
+        "dueOn": "a IA corrige em {{ date }}"
+      },
       "chooser": {
-        "correctionsTitle": "Entregas por curso",
-        "correctionsSubtitle": "Escolha o curso para corrigir suas entregas.",
         "correctionsOne": "{{ count }} entrega",
         "correctionsMany": "{{ count }} entregas",
-        "inOneChallenge": "em 1 desafio",
-        "inChallenges": "em {{ count }} desafios",
         "appealsTitle": "Recursos por curso",
         "appealsSubtitle": "Escolha o curso para resolver seus recursos.",
         "enrollmentsTitle": "Inscrições por curso",

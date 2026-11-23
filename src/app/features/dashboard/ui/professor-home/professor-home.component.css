@@ -83,3 +83,21 @@
   flex-wrap: wrap;
   gap: var(--space-4);
 }
+
+/* The full list of challenges to grade: one block per course. */
+.correction-groups {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.correction-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.correction-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}

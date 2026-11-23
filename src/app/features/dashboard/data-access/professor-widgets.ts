@@ -148,8 +148,6 @@ export interface CourseToResolve {
   readonly course: string;
   readonly count: number;
   readonly oldestAt: Date | null;
-  /** Challenges behind the count, when the count spans several (the corrections). */
-  readonly challenges?: number;
 }
 
 /** Oldest first; a course whose oldest date is unknown goes last. */
@@ -176,37 +174,31 @@ export function appealCourses(overview: readonly ProfessorCourseOverview[]): Cou
     .sort(oldestFirst);
 }
 
+/** The challenges to grade of one course, for the home's full list. */
+export interface CourseCorrections {
+  readonly courseId: string;
+  readonly course: string;
+  readonly items: GenericPendingCorrection[];
+}
+
 /**
- * The courses with submissions to grade: the attempts and the challenges behind them, the course
- * whose correction is due first on top (as the widget orders its rows).
+ * Every challenge to grade, grouped by course: the widget shows two, this list shows them all. The
+ * course whose correction is due first goes on top, and each course keeps the widget's order.
  */
-export function correctionCourses(overview: readonly ProfessorCourseOverview[]): CourseToResolve[] {
+export function correctionsByCourse(
+  overview: readonly ProfessorCourseOverview[],
+  names: ReadonlyMap<string, string>,
+  untitled: string,
+): CourseCorrections[] {
+  const due = (group: CourseCorrections): number => group.items[0].aiDueAt?.getTime() ?? Infinity;
   return overview
-    .flatMap(course => {
-      const items = (course.pendingByContent ?? []).filter(item => item.pending > 0);
-      if (!items.length) return [];
-      const dues = items
-        .map(item => item.nextTeacherDueAt ?? item.nextDueAt)
-        .filter((due): due is string => !!due)
-        .map(due => new Date(due).getTime());
-      return [
-        {
-          entry: {
-            courseId: course.id,
-            course: course.name,
-            count: items.reduce(
-              (sum, item) => sum + (course.pendingAttempts?.get(item.contentId) ?? item.pending),
-              0,
-            ),
-            oldestAt: null,
-            challenges: items.length,
-          },
-          due: dues.length ? Math.min(...dues) : Infinity,
-        },
-      ];
-    })
-    .sort((a, b) => a.due - b.due)
-    .map(({ entry }) => entry);
+    .map(course => ({
+      courseId: course.id,
+      course: course.name,
+      items: pendingCorrections([course], names, untitled),
+    }))
+    .filter(group => group.items.length > 0)
+    .sort((a, b) => due(a) - due(b));
 }
 
 /** The courses with enrollment requests, oldest request first. */

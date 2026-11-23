@@ -33,6 +33,7 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { parseWidgetLayout } from '../../data-access/home-widgets';
@@ -43,7 +44,7 @@ import {
   challengeNames,
   mostAtRisk,
   closingThisWeek,
-  correctionCourses,
+  correctionsByCourse,
   enrollmentCourses,
   pendingAppeals,
   pendingCorrections,
@@ -67,7 +68,7 @@ import {
 } from '../../../../core/layout/home-course-filter.service';
 
 /** What the course chooser of the home picks a course for. */
-type ChooserKind = 'appeals' | 'corrections' | 'enrollments';
+type ChooserKind = 'appeals' | 'enrollments';
 
 /** Today as `YYYY-MM-DD` in the professor's time zone. */
 function localDay(date: Date): string {
@@ -121,6 +122,7 @@ const LAYOUT_KEY = 'widgets';
 export class ProfessorHomeComponent {
   private readonly i18n = inject(I18nPort);
   private readonly permissions = inject(PermissionsService);
+  private readonly format = inject(RegionalFormatService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly storage = inject(OrganizationScopedStorageService);
@@ -315,6 +317,40 @@ export class ProfessorHomeComponent {
     ),
   );
   /**
+   * "Ir a corregir": every challenge to grade, by course. The widget shows two rows (ui-kit#629), so
+   * this list is where the rest are; each course also leads to its Entregas.
+   */
+  protected readonly allCorrections = signal(false);
+  protected readonly correctionGroups = computed(() => {
+    this.i18n.lang();
+    if (!this.allCorrections()) return [];
+    const t = (key: string, params?: I18nParams): string =>
+      this.i18n.t(`homeSummary.professor.${key}`, params);
+    return correctionsByCourse(
+      this.scopedCourses(),
+      challengeNames(this.scopedRoadmaps()),
+      t('widgets.to-grade.untitled'),
+    ).map(group => ({
+      ...group,
+      items: group.items.map(item => {
+        const count = t(`chooser.corrections${item.count === 1 ? 'One' : 'Many'}`, {
+          count: item.count,
+        });
+        const due = item.aiDueAt
+          ? t('allCorrections.dueOn', { date: this.format.date(item.aiDueAt) })
+          : '';
+        return { ...item, meta: due ? `${count} · ${due}` : count };
+      }),
+    }));
+  });
+
+  /** A challenge picked in the full list: its correction. */
+  protected correctFromList(contentId: string): void {
+    this.allCorrections.set(false);
+    this.openCorrection(contentId);
+  }
+
+  /**
    * "Todos" with appeals or enrollment requests in several courses: the pages behind them are per
    * course, so "Resolver" and "Revisar" first ask which course.
    */
@@ -326,9 +362,7 @@ export class ProfessorHomeComponent {
     const courses =
       kind === 'appeals'
         ? appealCourses(this.scopedCourses())
-        : kind === 'corrections'
-          ? correctionCourses(this.scopedCourses())
-          : enrollmentCourses(this.enrollments());
+        : enrollmentCourses(this.enrollments());
     return courses.map(entry => ({ ...entry, meta: this.chooserMeta(kind, entry) }));
   });
 
@@ -337,10 +371,6 @@ export class ProfessorHomeComponent {
     const t = (key: string, params?: I18nParams): string =>
       this.i18n.t(`homeSummary.professor.chooser.${key}`, params);
     const count = t(`${kind}${entry.count === 1 ? 'One' : 'Many'}`, { count: entry.count });
-    if (entry.challenges !== undefined) {
-      const challenges = entry.challenges;
-      return `${count} ${t(challenges === 1 ? 'inOneChallenge' : 'inChallenges', { count: challenges })}`;
-    }
     if (!entry.oldestAt) return count;
     const days = Math.max(0, Math.floor((this.now.getTime() - entry.oldestAt.getTime()) / DAY_MS));
     const oldest = t(days === 0 ? 'oldestToday' : days === 1 ? 'oldestOneDay' : 'oldestDays', {
@@ -557,27 +587,14 @@ export class ProfessorHomeComponent {
     this.chooser.set(null);
     if (kind === 'appeals') {
       this.openAppealsOf(courseId);
-    } else if (kind === 'corrections') {
-      this.openCourse(courseId, ['submissions']);
     } else {
       this.openCourse(courseId, ['pending-requests']);
     }
   }
 
-  /**
-   * "Ir a corregir": Entregas of the chosen course, where the challenges with pending corrections
-   * come first. With every course, the one of the most urgent correction (the list comes closest
-   * deadline first). Nothing to grade anywhere: the courses.
-   */
+  /** "Ir a corregir": the full list of challenges to grade. */
   protected openPendingCorrections(): void {
-    const courses = correctionCourses(this.scopedCourses());
-    if (courses.length > 1) {
-      this.chooser.set('corrections');
-    } else if (courses.length) {
-      this.openCourse(courses[0].courseId, ['submissions']);
-    } else {
-      this.openCourses();
-    }
+    this.allCorrections.set(true);
   }
 
   /** The widget passes the course when only one has requests, and null when several do. */

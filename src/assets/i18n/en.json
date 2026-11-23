@@ -39328,13 +39328,15 @@
         "oldestAppealToday": "the oldest is from today"
       },
       "allCourses": "All courses",
+      "allCorrections": {
+        "title": "To grade",
+        "subtitle": "Every challenge with submissions to grade, by course.",
+        "submissions": "Open submissions",
+        "dueOn": "the AI grades on {{ date }}"
+      },
       "chooser": {
-        "correctionsTitle": "Submissions by course",
-        "correctionsSubtitle": "Choose the course to grade its submissions.",
         "correctionsOne": "{{ count }} submission",
         "correctionsMany": "{{ count }} submissions",
-        "inOneChallenge": "in 1 challenge",
-        "inChallenges": "in {{ count }} challenges",
         "appealsTitle": "Appeals by course",
         "appealsSubtitle": "Choose the course to resolve its appeals.",
         "enrollmentsTitle": "Enrollments by course",

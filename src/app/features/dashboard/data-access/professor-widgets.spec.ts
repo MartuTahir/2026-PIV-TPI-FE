@@ -8,7 +8,7 @@ import {
   atRiskStudents,
   challengeNames,
   closingThisWeek,
-  correctionCourses,
+  correctionsByCourse,
   enrollmentCourses,
   mostAtRisk,
   pendingAppeals,
@@ -205,25 +205,33 @@ describe('professor widgets', () => {
     expect(courses[0].oldestAt?.toISOString()).toBe('2026-11-16T00:00:00.000Z');
   });
 
-  it('lists the courses with submissions to grade, the one due first on top', () => {
+  it('groups every challenge to grade by course, the course due first on top', () => {
     const item = (contentId: string, pending: number, nextDueAt: string | null): never =>
       ({ contentId, challengeId: contentId, pending, nextDueAt }) as never;
-    const courses = correctionCourses([
-      course('c1', {
-        pendingByContent: [item('q1', 4, '2026-11-28T00:00:00Z'), item('q2', 0, null)],
-        // Four answers of one student: one attempt.
-        pendingAttempts: new Map([['q1', 1]]),
-      }),
-      course('c2'),
-      course('c3', {
-        pendingByContent: [item('q3', 1, '2026-11-25T00:00:00Z'), item('q4', 2, null)],
-      }),
-    ]);
+    const groups = correctionsByCourse(
+      [
+        course('c1', {
+          pendingByContent: [item('q1', 4, '2026-11-28T00:00:00Z'), item('q2', 0, null)],
+          // Four answers of one student: one attempt.
+          pendingAttempts: new Map([['q1', 1]]),
+        }),
+        course('c2'),
+        course('c3', {
+          pendingByContent: [
+            item('q3', 1, '2026-11-25T00:00:00Z'),
+            item('q4', 2, null),
+            item('q5', 1, '2026-11-26T00:00:00Z'),
+          ],
+        }),
+      ],
+      new Map(),
+      'Sin nombre',
+    );
 
-    expect(courses.map(entry => [entry.courseId, entry.count, entry.challenges])).toEqual([
-      ['c3', 3, 2],
-      ['c1', 1, 1],
-    ]);
+    expect(groups.map(group => group.courseId)).toEqual(['c3', 'c1']);
+    // Every challenge, not the two the widget shows.
+    expect(groups[0].items.map(entry => entry.challengeId)).toEqual(['q3', 'q5', 'q4']);
+    expect(groups[1].items.map(entry => [entry.challengeId, entry.count])).toEqual([['q1', 1]]);
   });
 
   it('lists the courses with enrollment requests, oldest request first', () => {
