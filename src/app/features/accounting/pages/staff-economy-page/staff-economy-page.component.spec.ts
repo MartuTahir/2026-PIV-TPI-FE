@@ -466,6 +466,33 @@ describe('StaffEconomyPageComponent', () => {
     await settle();
   }
 
+  it('reads the open history again on a push without blocking it, and keeps it when that fails', async () => {
+    await openHistory();
+    await answer(backend);
+    const drawer = (): Element | null => host().querySelector('generic-drawer');
+    const historyRows = (): number =>
+      drawer()?.querySelectorAll('app-staff-movements-table tbody tr').length ?? 0;
+    const before = historyRows();
+    expect(before).toBeGreaterThan(0);
+
+    watched?.onChange();
+    await settle();
+    const studentReads = http.match(
+      request => request.params.get('student_id') === 's1' || request.url.includes('/students/s1/'),
+    );
+    expect(studentReads.length).toBeGreaterThan(0);
+    expect(drawer()?.querySelector('.history')?.getAttribute('aria-busy')).toBe('false');
+    expect(drawer()?.querySelector('app-staff-movements-table')?.hasAttribute('inert')).toBe(false);
+
+    for (const request of studentReads) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await answer(backend);
+    expect(drawer()?.querySelector('app-error-state')).toBeNull();
+    expect(drawer()?.querySelector('.history-totals generic-callout')).toBeNull();
+    expect(historyRows()).toBe(before);
+  });
+
   it('reads the history of a student one page at a time, counted by the server', async () => {
     await openHistory();
     const reads = (): TestRequest[] =>
@@ -669,11 +696,47 @@ describe('StaffEconomyPageComponent', () => {
 
     watched?.onChange();
     await settle();
-    const urls = http.match(() => true).map(request => request.request.url);
+    const pending = http.match(() => true);
+    const urls = pending.map(request => request.request.url);
     expect(urls.some(url => url.endsWith('/economy/movements'))).toBe(true);
     expect(urls.some(url => url.endsWith('/economy/summary'))).toBe(true);
-    // The rows stay on screen while the new read is out: no blank table, no spinner instead.
+    // Nobody asked for this read: the rows stay, reachable, with no spinner and nothing announced.
     expect(host().querySelectorAll('app-staff-movements-table tbody tr').length).toBe(rowsBefore);
+    expect(host().querySelector('app-staff-movements-table')?.hasAttribute('inert')).toBe(false);
+    expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('false');
+    expect(host().querySelector('.list .busy')).toBeNull();
+    expect(host().querySelector('.list [role="status"]')?.textContent?.trim()).toBe('');
+
+    // It fails: the rows and the totals stay as they were, with no error state instead.
+    for (const request of pending) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+    expect(host().querySelector('app-error-state')).toBeNull();
+    expect(host().querySelectorAll('app-staff-movements-table tbody tr').length).toBe(rowsBefore);
+    expect(totals()?.querySelector('generic-callout')).toBeNull();
+    expect(totalsText()).toContain(String(SUMMARY.coins.earned));
+  });
+
+  it('marks busy and tells the failure of a read the teacher asks for, as before', async () => {
+    await answer(backend);
+    watched?.onChange();
+    await settle();
+    for (const request of http.match(() => true)) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+
+    // The teacher reads the list again (another page, a filter, a retry): that read is theirs, so
+    // its spinner and its error show again.
+    (fixture.componentInstance as unknown as { movements: { reload(): void } }).movements.reload();
+    await settle();
+    expect(host().querySelector('.list')?.getAttribute('aria-busy')).toBe('true');
+    for (const request of http.match(r => r.url.endsWith('/economy/movements'))) {
+      request.flush({}, { status: 503, statusText: 'Unavailable' });
+    }
+    await settle();
+    expect(host().querySelector('app-error-state')).not.toBeNull();
   });
 
   describe('filters', () => {
