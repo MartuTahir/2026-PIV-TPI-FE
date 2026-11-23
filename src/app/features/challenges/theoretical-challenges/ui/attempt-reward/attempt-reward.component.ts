@@ -306,7 +306,7 @@ interface RewardView {
                 <p class="status">{{ 'attemptResult.reward.items.unavailable' | t }}</p>
               } @else if (itemRows().length === 0) {
                 <p class="status items-none">
-                  {{ pendingNote() ?? 'attemptResult.reward.items.none' | t }}
+                  {{ pendingNote() ?? 'attemptResult.reward.items.noneEntered' | t }}
                 </p>
               } @else {
                 <ul class="lines items">

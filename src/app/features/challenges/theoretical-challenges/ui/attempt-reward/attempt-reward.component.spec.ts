@@ -455,11 +455,12 @@ describe('AttemptRewardComponent', () => {
       );
     });
 
-    it('says the life could not be confirmed and that no item was consumed', () => {
+    it('says the life could not be confirmed and that the student entered without items', () => {
       const el = show(failed({ lifeOutcome: 'unknown' }));
 
       expect(text(el)).toContain(i18n.t('attemptResult.reward.lives.unknown'));
-      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.none'));
+      expect(text(el)).toContain(i18n.t('attemptResult.reward.items.noneEntered'));
+      expect(text(el)).not.toContain(i18n.t('attemptResult.reward.items.unavailable'));
     });
 
     it('does not guess the items when their summary could not be read', () => {

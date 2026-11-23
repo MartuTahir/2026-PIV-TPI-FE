@@ -200,6 +200,30 @@ export class ArcadeFinishSignComponent {
     return itemRowsOf(consumed, shielded);
   });
 
+  /** Motor's settlement could not tell which items were used: the sign says so, not "unavailable". */
+  protected readonly itemsUnverifiable = computed(() => {
+    const step = this.reward();
+    return (
+      (step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout') &&
+      step.itemsStatus === 'UNKNOWN'
+    );
+  });
+
+  /**
+   * The items are known to be none: the sign says only that the student entered without items, with
+   * no list title above it. Anything unknown, loading or pending keeps the title and its note.
+   */
+  protected readonly itemsKnownEmpty = computed(() => {
+    const items = this.items();
+    return (
+      items !== null &&
+      !items.pending &&
+      !this.itemsLoading() &&
+      !this.itemsUnverifiable() &&
+      this.itemRows().length === 0
+    );
+  });
+
   constructor() {
     effect(onCleanup => {
       const target = this.coinsWon();
