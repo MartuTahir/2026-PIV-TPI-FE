@@ -783,14 +783,14 @@ describe('TheoryItemFormComponent', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('.statement-code')).toBeNull();
 
-      buttons(el, 'Bloque de código')[0].click();
+      buttons(el, 'Agregar bloque de código')[0].click();
       fixture.detectChanges();
 
       expect(component.hasCode()).toBe(true);
       expect(el.querySelector('.statement-code textarea')).not.toBeNull();
       expect(el.querySelector('.statement-code generic-select')).not.toBeNull();
       // The block replaces its button until it is removed.
-      expect(buttons(el, 'Bloque de código')).toEqual([]);
+      expect(buttons(el, 'Agregar bloque de código')).toEqual([]);
     });
 
     it('sends the code inside the statement, as a fence the backend stores as text', () => {
@@ -827,6 +827,42 @@ describe('TheoryItemFormComponent', () => {
       expect(component.hasCode()).toBe(false);
       expect(el.querySelector('.statement-code')).toBeNull();
       expect(component.buildRequest().statement).toBe('¿Qué imprime?');
+      // The button that adds it comes back in its place.
+      expect(buttons(el, 'Agregar bloque de código').length).toBe(1);
+    });
+
+    it('keeps the focus on the form when the block opens and when it is removed', async () => {
+      const { fixture } = render('SHORT_ANSWER');
+      const el = fixture.nativeElement as HTMLElement;
+      // Focus needs the form in the document.
+      document.body.appendChild(el);
+
+      buttons(el, 'Agregar bloque de código')[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(el.querySelector('.statement-code textarea'));
+
+      buttons(el, 'Quitar código')[0].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(el.querySelector('.add-code button'));
+      el.remove();
+    });
+
+    it('counts an open block as a change only once it has code', () => {
+      const { fixture, component } = render('NUMERIC', {
+        ...codeItem,
+        statement: '¿Qué imprime?',
+      });
+      expect(component.dirty()).toBe(false);
+
+      component.addCode();
+      fixture.detectChanges();
+      // Left blank it is not saved, so the question is still the saved one.
+      expect(component.dirty()).toBe(false);
+
+      component.codeSource.set('print(1)');
+      expect(component.dirty()).toBe(true);
     });
 
     it('keeps the code with the statement, in the left column of the editor', () => {

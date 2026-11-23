@@ -29025,7 +29025,7 @@
     "language": "Language",
     "removeCode": "Remove code",
     "codePlaceholder": "Paste the code the student has to read",
-    "addCode": "Code block",
+    "addCode": "Add code block",
     "mcLegend": "Options and answer key",
     "howGraded": "How it is graded",
     "weightsRange": "Each weight must be a number from -100 to 100 %, with up to 5 decimals",

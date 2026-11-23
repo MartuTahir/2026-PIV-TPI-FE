@@ -34,7 +34,8 @@
   <!-- Code the student reads to answer: it travels inside the statement as a fence, never run. -->
   @if (hasCode()) {
     <fieldset class="form-section statement-code">
-      <legend class="section-legend">{{ 'theoryForm.code' | t }}</legend>
+      <!-- Read by screen readers only: it names the group; on screen the language and source say it. -->
+      <legend class="tpi-sr-only">{{ 'theoryForm.code' | t }}</legend>
       <div class="code-toolbar">
         <generic-select
           [label]="'theoryForm.language' | t"
@@ -55,8 +56,7 @@
       />
     </fieldset>
   } @else {
-    <generic-button class="add-code" variant="ghost" size="sm" (click)="addCode()">
-      <generic-icon name="plus" [size]="14" aria-hidden="true" />
+    <generic-button class="add-code" variant="ghost" size="sm" icon="plus" (click)="addCode()">
       {{ 'theoryForm.addCode' | t }}
     </generic-button>
   }

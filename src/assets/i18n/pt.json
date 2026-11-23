@@ -29025,7 +29025,7 @@
     "language": "Linguagem",
     "removeCode": "Remover código",
     "codePlaceholder": "Cole o código que o aluno deve ler",
-    "addCode": "Bloco de código",
+    "addCode": "Adicionar bloco de código",
     "mcLegend": "Opções e chave de correção",
     "howGraded": "Como é corrigido",
     "weightsRange": "Cada peso deve ser um número inteiro de -100 a 100%",
