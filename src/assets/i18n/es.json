@@ -11343,7 +11343,7 @@
             "title": "Premios del cofre",
             "step1": "Son las ofertas del curso que pueden salir al abrir el cofre; podés agregar hasta 100.",
             "step2": "El cofre guarda una copia de cada oferta: si después la editás o la pausás, el cofre no cambia.",
-            "step3": "Cualquier ítem del curso puede ser premio, también los boosts por tiempo."
+            "step3": "Cualquier ítem del curso puede ser premio; los boosts por tiempo también, cuando están habilitados."
           },
           "rarities": {
             "title": "Rarezas y pesos",

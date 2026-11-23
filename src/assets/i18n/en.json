@@ -11343,7 +11343,7 @@
             "title": "Chest prizes",
             "step1": "They are the course offers a student can get when opening the chest; you can add up to 100.",
             "step2": "The chest keeps a copy of each offer: if you edit or pause it later, the chest does not change.",
-            "step3": "Any course item can be a prize, time-based boosts included."
+            "step3": "Any course item can be a prize; time-based boosts too, when they are enabled."
           },
           "rarities": {
             "title": "Rarities and weights",

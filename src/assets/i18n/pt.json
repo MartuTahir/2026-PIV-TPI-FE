@@ -11343,7 +11343,7 @@
             "title": "Prêmios do baú",
             "step1": "São as ofertas do curso que podem sair ao abrir o baú; você pode adicionar até 100.",
             "step2": "O baú guarda uma cópia de cada oferta: se depois você editá-la ou pausá-la, o baú não muda.",
-            "step3": "Qualquer item do curso pode ser prêmio, inclusive os boosts por tempo."
+            "step3": "Qualquer item do curso pode ser prêmio; os boosts por tempo também, quando estão habilitados."
           },
           "rarities": {
             "title": "Raridades e pesos",

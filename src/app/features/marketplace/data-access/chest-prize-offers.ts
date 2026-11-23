@@ -1,11 +1,6 @@
 import { ItemType } from './catalog-manage.models';
 import { OfferPublicationState, publicationState } from './offer-publication';
 
-/*
- * Which course offers can be a chest prize is decided by tpi-market (`purpose=CHEST_PRIZE`,
- * tpi-market#353), so the browser keeps no copy of that rule: timed boosts included.
- */
-
 /** What the prize picker reads from a course offer of the manage listing. */
 export interface ChestPrizeOfferSource {
   readonly id: number;
@@ -33,7 +28,9 @@ export interface ChestOfferOption {
 
 /**
  * One course offer of the prize picker, as the server sent it with `purpose=CHEST_PRIZE`: every
- * offer it answers can be a prize, in its order (active offers first).
+ * offer it answers can be a prize, in its order (active offers first). Which offers qualify is
+ * decided by tpi-market (`purpose=CHEST_PRIZE`, tpi-market#353), so the browser keeps no copy of
+ * that rule: timed boosts included.
  * @param offer the offer of the manage listing
  * @param now when the publication state is judged
  * @returns the option

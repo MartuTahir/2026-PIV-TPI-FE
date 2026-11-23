@@ -322,7 +322,8 @@ describe('ChestEditorComponent', () => {
       fixture.detectChanges();
 
       expect(component.step()).toBe(2);
-      expect(text()).not.toContain('no pueden ser premio');
+      expect(component.value().prizes.map(p => p.sourceOfferId)).toEqual([3]);
+      expect(component.fieldErrors()).toEqual({});
     });
 
     it('changes nothing in a published chest', () => {

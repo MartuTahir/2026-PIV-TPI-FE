@@ -19,7 +19,7 @@ export const CHEST_EDITOR_HELP_SOURCES: Readonly<
   ],
   prizes: [
     '2026-PIV-TPI-FE:src/app/features/marketplace/data-access/chest-editor-form.ts (MAX_CHEST_PRIZES)',
-    '2026-PIV-TPI-FE:src/app/features/marketplace/data-access/chest-prize-offers.ts (boost by duration is blocked)',
+    '2026-PIV-TPI-FE:src/app/features/marketplace/data-access/chest-prize-offers.ts (the server decides which offers can be a prize, timed boosts included while enabled)',
     'tpi-market-vault: DEC-032 (the chest keeps a copy of each prize)',
     DEFINED,
   ],
