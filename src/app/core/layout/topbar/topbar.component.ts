@@ -40,6 +40,7 @@ import { AccountPreferencesComponent } from '../account-preferences/account-pref
 import { CharacterModalComponent } from '../character-modal/character-modal.component';
 import { CoursePillMenuComponent } from '../course-pill-menu/course-pill-menu.component';
 import { CoursePickerComponent } from '../../../features/admin/ui/course-picker/course-picker.component';
+import { CourseLookupService } from '../../../features/admin/data-access/course-lookup.service';
 import { AdminHomeCourseScopeService } from './admin-home-course-scope.service';
 import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { coursePlaceOf } from './student-course-pill/student-course-place';
@@ -83,6 +84,7 @@ export interface TopbarUser {
     StudentCoursePillComponent,
     TPipe,
   ],
+  providers: [CourseLookupService],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './topbar.component.html',
   styleUrl: './topbar.component.css',
