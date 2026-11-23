@@ -148,10 +148,16 @@ export const BACK_OPTIONS: AvatarOption[] = [
   },
 ];
 
+export const BODY_AURA_OPTIONS: AvatarOption[] = [
+  { value: 'none', key: 'courses.harbor.hud.bodyAura.none' },
+  { value: 'ssj2_aura', key: 'courses.harbor.hud.bodyAura.ssj2Aura' },
+  { value: 'fire_aura', key: 'courses.harbor.hud.bodyAura.fireAura' },
+];
+
 export const HEAD_ITEM_OPTIONS: AvatarOption[] = [
   { value: 'none', key: 'courses.harbor.hud.headItem.none' },
   { value: 'headphones', key: 'courses.harbor.hud.headItem.headphones' },
-  { value: 'propeller_hat', key: 'courses.harbor.hud.headItem.propellerHat' },
+  { value: 'halo', key: 'courses.harbor.hud.headItem.halo' },
   { value: 'saiyan_scouter', key: 'courses.harbor.hud.headItem.saiyanScouter' },
   { value: 'gamer_glasses', key: 'courses.harbor.hud.headItem.gamerGlasses' },
   { value: 'bear_hat', key: 'courses.harbor.hud.headItem.bearHat' },

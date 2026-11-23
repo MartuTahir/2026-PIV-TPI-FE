@@ -85,14 +85,28 @@ describe('avatar accessory surface clearance', () => {
     expect(quiver.visible).toBe(true);
   });
 
-  it('places every part of the cape behind a bulky torso instead of through its surface', async () => {
+  it('places the cape cloth behind a bulky torso without floating the shoulder brooches away', async () => {
     const { service, model, chest } = fixture();
     await service.applyCosmetics(model, sanitizeModularConfig({ backItem: 'cape' }), new Set());
     model.updateMatrixWorld(true);
-    const cape = chest.getObjectByName('custom_back_item');
+    const cape = chest.getObjectByName('custom_back_item')!;
     expect(cape).toBeDefined();
-    const bounds = new THREE.Box3().setFromObject(cape!);
-    expect(bounds.max.z).toBeLessThanOrEqual(-0.47);
+    const cloth = cape.children[0];
+    expect(new THREE.Box3().setFromObject(cloth).max.z).toBeLessThanOrEqual(-0.44);
+    expect(cape.position.z).toBeGreaterThan(-0.55);
+  });
+
+  it('seats the backpack body flush against the torso so shoulder straps do not float behind the back', async () => {
+    const { service, model, chest } = fixture();
+    await service.applyCosmetics(model, sanitizeModularConfig({ backItem: 'backpack' }), new Set());
+    model.updateMatrixWorld(true);
+    const backpack = chest.getObjectByName('custom_back_item')!;
+    expect(backpack).toBeDefined();
+    // Main pack body front face (local z=0.05 * scale 1.45) should sit near torso min.z (-0.45),
+    // not pushed backward by the forward-looping shoulder straps (local z=0.13).
+    const bodyFrontZ = backpack.position.z + 0.05 * backpack.scale.z;
+    expect(bodyFrontZ).toBeLessThanOrEqual(-0.43);
+    expect(bodyFrontZ).toBeGreaterThan(-0.52);
   });
 
   it('keeps the glasses bridge in front of the face even with a smaller Mannequin accessory scale', async () => {
@@ -108,19 +122,60 @@ describe('avatar accessory surface clearance', () => {
     expect(new THREE.Box3().setFromObject(bridge).min.z).toBeGreaterThan(0.5);
   });
 
-  it('fits the propeller dome outside the upper head rather than hiding its panels inside it', async () => {
+  it('does not push gamer_glasses forward when a hairstyle protrudes past the forehead', async () => {
+    const { service, model, head } = fixture();
+    const pompadour = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.3));
+    pompadour.name = 'modular_hair_front';
+    pompadour.position.set(0, 0.85, 0.72);
+    head.add(pompadour);
+
+    await service.applyCosmetics(
+      model,
+      sanitizeModularConfig({ headStyle: 'Ranger', headItem: 'gamer_glasses' }),
+      new Set(),
+    );
+    const glasses = head.getObjectByName('custom_head_item')!;
+    expect(glasses.position.z).toBeLessThan(0.08);
+  });
+
+  it('floats the halo cleanly above the crown and respects custom haloColor', async () => {
     const { service, model, head } = fixture();
     await service.applyCosmetics(
       model,
-      sanitizeModularConfig({ headItem: 'propeller_hat' }),
+      sanitizeModularConfig({ headItem: 'halo', haloColor: '#38bdf8' }),
       new Set(),
     );
-    const hat = head.getObjectByName('custom_head_item')!;
+    const halo = head.getObjectByName('custom_head_item')!;
+    expect(halo).toBeDefined();
     model.updateMatrixWorld(true);
-    const ray = new THREE.Raycaster(new THREE.Vector3(0, 0.95, 2), new THREE.Vector3(0, 0, -1));
-    const domeHits = ray.intersectObjects(hat.children.slice(0, 4), true);
-    expect(domeHits.length).toBeGreaterThan(0);
-    // A radius-0.5 skull centred at y=0.5 reaches z=0.218 here.
-    expect(domeHits[0].point.z).toBeGreaterThan(0.24);
+    const bounds = new THREE.Box3().setFromObject(halo);
+    expect(bounds.min.y).toBeGreaterThan(1.0);
+  });
+
+  it('mounts SSJ2 and fire body auras independently of headItem and removes them on unequip', async () => {
+    const { service, model, head } = fixture();
+    const rgb = new Set<THREE.Object3D>();
+    await service.applyCosmetics(
+      model,
+      sanitizeModularConfig({ bodyAura: 'ssj2_aura', headItem: 'halo' }),
+      rgb,
+    );
+    const ssj2 = model.getObjectByName('custom_body_aura');
+    expect(ssj2).toBeDefined();
+    expect(rgb.has(ssj2!)).toBe(true);
+    expect(head.getObjectByName('custom_head_item')).toBeDefined();
+
+    await service.applyCosmetics(
+      model,
+      sanitizeModularConfig({ bodyAura: 'fire_aura', headItem: 'halo' }),
+      rgb,
+    );
+    const fire = model.getObjectByName('custom_body_aura');
+    expect(fire).toBeDefined();
+    expect(fire).not.toBe(ssj2);
+    expect(rgb.has(fire!)).toBe(true);
+
+    await service.applyCosmetics(model, sanitizeModularConfig({ bodyAura: 'none' }), rgb);
+    expect(model.getObjectByName('custom_body_aura')).toBeUndefined();
   });
 });

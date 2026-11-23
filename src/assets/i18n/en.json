@@ -25465,6 +25465,7 @@
           "topStyle": "Torso / Armor",
           "pantsStyle": "Pants",
           "shoesStyle": "Footwear",
+          "bodyAura": "Aura",
           "backItem": "Back",
           "rightHandItem": "Right hand",
           "leftHandItem": "Left hand",
@@ -25548,10 +25549,16 @@
           "skeletonShieldSmallA": "Small shield A",
           "skeletonShieldSmallB": "Small shield B"
         },
+        "bodyAura": {
+          "none": "None",
+          "ssj2Aura": "Super Saiyan 2 aura",
+          "fireAura": "Fire aura"
+        },
         "headItem": {
           "none": "None",
           "headphones": "Gamer headphones",
-          "propellerHat": "Propeller hat",
+          "halo": "Halo",
+          "ssj2Aura": "Super Saiyan 2 aura",
           "saiyanScouter": "Saiyan scouter",
           "gamerGlasses": "Gamer glasses",
           "bearHat": "Bear hat",
@@ -29655,6 +29662,8 @@
       "HEAD_ITEM_OPTIONS": {
         "none": "None",
         "headphones": "Gamer Headphones",
+        "halo": "Halo",
+        "ssj2_aura": "Super Saiyan 2 Aura",
         "propeller_hat": "Propeller Cap",
         "saiyan_scouter": "Saiyan Scouter",
         "gamer_glasses": "Gamer Glasses",

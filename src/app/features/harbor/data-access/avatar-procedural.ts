@@ -444,74 +444,663 @@ export function createGamerHeadphones(): THREE.Group {
   return group;
 }
 
-export function createPropellerHat(): THREE.Group {
+export function createHalo(color = '#facc15'): THREE.Group {
   const group = new THREE.Group();
-  group.name = 'propeller_hat';
-  const redMat = std(0xef4444);
-  const blueMat = std(0x2563eb);
-  const yellowMat = std(0xfacc15, 0.4);
-  const greenMat = std(0x16a34a);
-  const metalMat = std(0xe2e8f0, 0.2, 0.8);
-  const orangeMat = std(0xf97316, 0.4);
+  group.name = 'halo';
+  const baseColor = new THREE.Color(hex(color, 0xfacc15));
+  const glowColor = baseColor.clone().lerp(new THREE.Color(0xffffff), 0.35);
 
-  const capRadius = 0.57;
-  const capY = 0.49;
-  const capZ = 0.01;
-  const quarters = [
-    { mat: redMat, start: 0 },
-    { mat: blueMat, start: Math.PI * 0.5 },
-    { mat: yellowMat, start: Math.PI },
-    { mat: greenMat, start: Math.PI * 1.5 },
-  ];
-  for (const q of quarters) {
-    const segMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(capRadius, 18, 14, q.start, Math.PI * 0.5, 0, Math.PI * 0.54),
-      q.mat,
-    );
-    segMesh.position.set(0, capY, capZ);
-    group.add(segMesh);
-  }
+  const ringGroup = new THREE.Group();
+  ringGroup.position.set(0, 1.12, 0);
 
-  const baseGrommet = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.04, 16), metalMat);
-  baseGrommet.position.set(0, capY + capRadius - 0.01, capZ);
-  group.add(baseGrommet);
+  const coreMat = new THREE.MeshStandardMaterial({
+    color: baseColor,
+    emissive: baseColor,
+    emissiveIntensity: 1.15,
+    roughness: 0.18,
+    metalness: 0.35,
+  });
+  const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.044, 16, 44), coreMat);
+  coreRing.rotation.x = Math.PI / 2;
+  ringGroup.add(coreRing);
 
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 12), metalMat);
-  shaft.position.set(0, capY + capRadius + 0.08, capZ);
-  group.add(shaft);
+  const glowMat = new THREE.MeshBasicMaterial({
+    color: glowColor,
+    transparent: true,
+    opacity: 0.26,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.078, 12, 36), glowMat);
+  glowRing.rotation.x = Math.PI / 2;
+  ringGroup.add(glowRing);
 
-  const propGroup = new THREE.Group();
-  propGroup.position.set(0, capY + capRadius + 0.16, capZ);
-  propGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.03, 14), yellowMat));
-  const topBead = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 12), orangeMat);
-  topBead.position.set(0, 0.025, 0);
-  propGroup.add(topBead);
-
-  const bladeGeom = new THREE.BoxGeometry(0.28, 0.012, 0.065);
-  const bladeMat = std(0xfacc15, 0.3);
-  const tipMat = std(0xef4444, 0.4);
-  const blade1 = new THREE.Mesh(bladeGeom, bladeMat);
-  blade1.position.set(0.16, 0, 0);
-  blade1.rotation.x = 0.18;
-  propGroup.add(blade1);
-  const tip1 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.014, 0.065), tipMat);
-  tip1.position.set(0.28, 0, 0);
-  tip1.rotation.x = 0.18;
-  propGroup.add(tip1);
-  const blade2 = new THREE.Mesh(bladeGeom, bladeMat);
-  blade2.position.set(-0.16, 0, 0);
-  blade2.rotation.x = -0.18;
-  propGroup.add(blade2);
-  const tip2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.014, 0.065), tipMat);
-  tip2.position.set(-0.28, 0, 0);
-  tip2.rotation.x = -0.18;
-  propGroup.add(tip2);
-  group.add(propGroup);
+  group.add(ringGroup);
 
   group.userData['updateRGB'] = ((time: number): void => {
-    propGroup.rotation.y = time * 24;
+    ringGroup.position.y = 1.12 + Math.sin(time * 2.4) * 0.03;
+    ringGroup.rotation.z = Math.sin(time * 1.3) * 0.06;
+    ringGroup.rotation.x = Math.cos(time * 1.1) * 0.04;
   }) satisfies RgbTick;
-  group.scale.set(0.8, 0.56, 0.8);
+  return group;
+}
+
+function createSsj2BillboardMaterial(opts: {
+  blending: THREE.Blending;
+  intensity: number;
+  hot: number;
+  mid: number;
+  edge: number;
+  zBias: number;
+}): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    blending: opts.blending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uIntensity: { value: opts.intensity },
+      uColorHot: { value: new THREE.Color(opts.hot) },
+      uColorMid: { value: new THREE.Color(opts.mid) },
+      uColorEdge: { value: new THREE.Color(opts.edge) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        // Cylindrical Y-axis billboard: always faces the camera horizontally
+        vec4 mvCenter = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        mvCenter.z += ${opts.zBias.toFixed(3)};
+        vec3 scale = vec3(
+          length(modelMatrix[0].xyz),
+          length(modelMatrix[1].xyz),
+          1.0
+        );
+        mvCenter.xy += position.xy * scale.xy;
+        gl_Position = projectionMatrix * mvCenter;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform vec3 uColorHot;
+      uniform vec3 uColorMid;
+      uniform vec3 uColorEdge;
+      varying vec2 vUv;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      void main() {
+        // Coordinates: x in [-1.8, 1.8], y in [0, 1.55]
+        vec2 p = vec2((vUv.x - 0.5) * 3.6, vUv.y * 1.55);
+        float ax = abs(p.x);
+
+        // Flare rays outward near boots and straight upward above the waist
+        float radialAngle = atan(p.x, max(0.05, p.y + 0.12));
+        float streakCoord = mix(radialAngle * 2.2, p.x * 1.65, smoothstep(0.08, 0.62, p.y));
+
+        // Macro jagged flame peaks around shoulders and above head
+        float macro1 = noise(vec2(streakCoord * 3.8 + 1.3, p.y * 1.15 - uTime * 2.6));
+        float macro2 = noise(vec2(streakCoord * 6.5 - 2.1, p.y * 1.9 - uTime * 3.8));
+        float macroSpikes = pow(clamp(macro1 * 0.62 + macro2 * 0.45, 0.0, 1.0), 1.3);
+
+        // Dense needle-sharp anime energy striations
+        float fine1 = noise(vec2(streakCoord * 18.0, p.y * 1.8 - uTime * 4.5));
+        float fine2 = noise(vec2(streakCoord * 34.0 + 4.7, p.y * 3.1 - uTime * 6.2));
+        float needles = pow(clamp(fine1 * 0.6 + fine2 * 0.45, 0.0, 1.0), 1.35);
+
+        // Iconic SSJ2 envelope: wide foot flare + broad torso/head halo + towering spikes
+        float footFlare = 1.62 * exp(-pow(max(0.0, p.y - 0.04) * 3.0, 1.3));
+        float upperBody = mix(1.18, 0.72, smoothstep(0.1, 1.15, p.y));
+        float envWidth = max(upperBody, footFlare);
+
+        float normX = ax / max(0.1, envWidth);
+        float reach = 0.62 + macroSpikes * 0.42 + needles * 0.34;
+        float horizMask = smoothstep(reach, 0.22, normX);
+
+        float centerDome = 1.0 - pow(ax / 1.45, 1.6) * 0.52;
+        float topEdge = (0.88 + macroSpikes * 0.48 + needles * 0.28) * clamp(centerDome, 0.35, 1.05);
+        float topMask = smoothstep(topEdge, topEdge - 0.34, p.y);
+        float botMask = smoothstep(0.0, 0.07, p.y);
+
+        float fibers = 0.48 + 0.78 * needles;
+        float bodyGlow = exp(-pow(normX * 1.35, 2.0)) * smoothstep(1.18, 0.12, p.y) * 0.48;
+
+        float energy = horizMask * topMask * botMask * fibers + bodyGlow * botMask * topMask;
+        float alpha = clamp(energy * uIntensity, 0.0, 0.96);
+        if (alpha < 0.02) discard;
+
+        vec3 col = mix(uColorEdge, uColorMid, smoothstep(0.1, 0.48, energy));
+        col = mix(col, uColorHot, smoothstep(0.55, 1.02, energy + bodyGlow * 0.5));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+function buildTaperedBolt(
+  points: THREE.Vector3[],
+  coreR: number,
+  glowR: number,
+  coreMat: THREE.Material,
+  glowMat: THREE.Material,
+  outerGlowMat: THREE.Material,
+): THREE.Group {
+  const bolt = new THREE.Group();
+  const up = new THREE.Vector3(0, 1, 0);
+  const dir = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+  const n = points.length - 1;
+  for (let i = 0; i < n; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    dir.subVectors(b, a);
+    const len = dir.length();
+    if (len < 0.001) continue;
+    const t0 = i / n;
+    const t1 = (i + 1) / n;
+    const w0 = Math.pow(Math.sin(t0 * Math.PI), 0.72);
+    const w1 = Math.pow(Math.sin(t1 * Math.PI), 0.72);
+    mid.addVectors(a, b).multiplyScalar(0.5);
+    quat.setFromUnitVectors(up, dir.normalize());
+    const layers: [number, THREE.Material][] = [
+      [glowR * 2.2, outerGlowMat],
+      [glowR, glowMat],
+      [coreR, coreMat],
+    ];
+    for (const [r, mat] of layers) {
+      const seg = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * w1, r * w0, len * 1.03, 6, 1),
+        mat,
+      );
+      seg.position.copy(mid);
+      seg.quaternion.copy(quat);
+      bolt.add(seg);
+    }
+  }
+  return bolt;
+}
+
+export function createSsj2Aura(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'ssj2_aura';
+
+  // 1. Spiky DBZ golden ki billboard behind the silhouette (NormalBlending stays vivid in daylight)
+  const backMat = createSsj2BillboardMaterial({
+    blending: THREE.NormalBlending,
+    intensity: 0.96,
+    hot: 0xfffef0,
+    mid: 0xfde047,
+    edge: 0xd97706,
+    zBias: -0.22,
+  });
+  const backPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.3), backMat);
+  backPlane.position.y = 2.02;
+  backPlane.renderOrder = 1;
+  group.add(backPlane);
+
+  // Additive bright core bloom layered just in front of the main billboard
+  const glowMat = createSsj2BillboardMaterial({
+    blending: THREE.AdditiveBlending,
+    intensity: 0.5,
+    hot: 0xffffff,
+    mid: 0xfef08a,
+    edge: 0xfacc15,
+    zBias: -0.16,
+  });
+  const glowPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 3.9), glowMat);
+  glowPlane.position.y = 1.88;
+  glowPlane.renderOrder = 2;
+  group.add(glowPlane);
+
+  // 2. Ground radial spiky ki burst under the boots
+  const groundMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float a = atan(p.y, p.x);
+        float spikes = 0.52 + 0.48 * pow(abs(sin(a * 15.0 + uTime * 3.0) * sin(a * 9.0 - uTime * 2.1)), 0.72);
+        float mask = smoothstep(spikes * 0.98, 0.18, r) * smoothstep(0.08, 0.34, r);
+        float alpha = mask * 0.62;
+        if (alpha < 0.02) discard;
+        vec3 col = mix(vec3(0.92, 0.68, 0.08), vec3(1.0, 0.97, 0.65), smoothstep(0.75, 0.25, r));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+  const groundBurst = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), groundMat);
+  groundBurst.rotation.x = -Math.PI / 2;
+  groundBurst.position.y = 0.025;
+  group.add(groundBurst);
+
+  // 3. Tapered neon electric-blue Super Saiyan 2 bio-lightning arcs crackling around the character
+  const boltCoreMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    opacity: 1.0,
+    depthWrite: false,
+  });
+  const boltGlowMat = new THREE.MeshBasicMaterial({
+    color: 0x38bdf8,
+    transparent: true,
+    opacity: 0.62,
+    depthWrite: false,
+  });
+  const boltOuterMat = new THREE.MeshBasicMaterial({
+    color: 0x2563eb,
+    transparent: true,
+    opacity: 0.26,
+    depthWrite: false,
+  });
+
+  const boltSpecs: {
+    pts: THREE.Vector3[];
+    coreR: number;
+    glowR: number;
+    phase: number;
+    speed: number;
+    threshold: number;
+  }[] = [
+    {
+      // Hero chest/neck V-lightning arc
+      pts: [
+        new THREE.Vector3(-0.74, 1.38, 0.2),
+        new THREE.Vector3(-0.48, 1.24, 0.52),
+        new THREE.Vector3(-0.14, 1.04, 0.62),
+        new THREE.Vector3(0.08, 1.12, 0.62),
+        new THREE.Vector3(0.36, 1.32, 0.5),
+        new THREE.Vector3(0.66, 1.38, 0.25),
+        new THREE.Vector3(0.86, 1.44, 0.05),
+      ],
+      coreR: 0.014,
+      glowR: 0.032,
+      phase: 0.2,
+      speed: 13,
+      threshold: -0.1,
+    },
+    {
+      // Lower torso/leg crackling zigzag arc
+      pts: [
+        new THREE.Vector3(-0.46, 0.92, 0.42),
+        new THREE.Vector3(-0.24, 0.78, 0.54),
+        new THREE.Vector3(-0.34, 0.54, 0.52),
+        new THREE.Vector3(-0.04, 0.44, 0.56),
+        new THREE.Vector3(0.24, 0.68, 0.5),
+        new THREE.Vector3(0.46, 0.74, 0.36),
+        new THREE.Vector3(0.56, 0.56, 0.22),
+      ],
+      coreR: 0.01,
+      glowR: 0.024,
+      phase: 2.1,
+      speed: 16,
+      threshold: 0.05,
+    },
+    {
+      // Crown/hair crisp organic electric spark
+      pts: [
+        new THREE.Vector3(-0.36, 2.02, 0.14),
+        new THREE.Vector3(-0.22, 2.24, 0.22),
+        new THREE.Vector3(-0.08, 2.18, 0.24),
+        new THREE.Vector3(0.06, 2.46, 0.18),
+        new THREE.Vector3(0.18, 2.22, 0.22),
+        new THREE.Vector3(0.38, 2.12, 0.12),
+      ],
+      coreR: 0.0085,
+      glowR: 0.02,
+      phase: 4.3,
+      speed: 19,
+      threshold: 0.1,
+    },
+    {
+      // Side/back diagonal crackling arc (rotates around body when flashing)
+      pts: [
+        new THREE.Vector3(0.58, 1.72, -0.18),
+        new THREE.Vector3(0.68, 1.46, 0.12),
+        new THREE.Vector3(0.52, 1.18, 0.34),
+        new THREE.Vector3(0.66, 0.92, 0.22),
+        new THREE.Vector3(0.48, 0.64, -0.1),
+      ],
+      coreR: 0.0095,
+      glowR: 0.022,
+      phase: 1.4,
+      speed: 21,
+      threshold: 0.2,
+    },
+  ];
+
+  const bolts = boltSpecs.map(spec => {
+    const holder = buildTaperedBolt(
+      spec.pts,
+      spec.coreR,
+      spec.glowR,
+      boltCoreMat,
+      boltGlowMat,
+      boltOuterMat,
+    );
+    holder.renderOrder = 6;
+    group.add(holder);
+    return { holder, ...spec };
+  });
+
+  group.userData['updateRGB'] = ((time: number): void => {
+    backMat.uniforms['uTime'].value = time;
+    glowMat.uniforms['uTime'].value = time;
+    groundMat.uniforms['uTime'].value = time;
+
+    for (let i = 0; i < bolts.length; i++) {
+      const b = bolts[i];
+      const pulse = Math.sin(time * b.speed + b.phase);
+      b.holder.visible = pulse > b.threshold;
+      if (b.holder.visible) {
+        const snap = Math.floor(time * 8 + i * 1.9);
+        // Mirror horizontally and shift slightly on each crackle so arcs feel alive without spinning wildly
+        b.holder.scale.x = snap % 2 === 0 ? 1 : -1;
+        b.holder.rotation.y = ((snap % 5) - 2) * 0.28;
+      }
+    }
+  }) satisfies RgbTick;
+
+  return group;
+}
+
+function createFireAuraShellGeometry(
+  baseRadius: number,
+  topRadius: number,
+  height: number,
+  radialSegments = 36,
+  heightSegments = 24,
+): THREE.BufferGeometry {
+  const geom = new THREE.CylinderGeometry(
+    topRadius,
+    baseRadius,
+    height,
+    radialSegments,
+    heightSegments,
+    true,
+  );
+  const pos = geom.attributes['position'] as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i) + height * 0.5;
+    const z = pos.getZ(i);
+    const t = y / height;
+    const bulge = 1 + 0.16 * Math.sin(t * Math.PI) - 0.34 * Math.pow(t, 2.2);
+    pos.setXYZ(i, x * bulge, y, z * bulge);
+  }
+  pos.needsUpdate = true;
+  geom.computeVertexNormals();
+  return geom;
+}
+
+function createFireShellMaterial(opts: {
+  outerColor: number;
+  innerColor: number;
+  fresnelPower: number;
+  speed: number;
+  intensity: number;
+  wobble: number;
+  blending: THREE.Blending;
+}): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: opts.blending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uOuterColor: { value: new THREE.Color(opts.outerColor) },
+      uInnerColor: { value: new THREE.Color(opts.innerColor) },
+      uFresnelPower: { value: opts.fresnelPower },
+      uSpeed: { value: opts.speed },
+      uIntensity: { value: opts.intensity },
+      uWobble: { value: opts.wobble },
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform float uSpeed;
+      uniform float uWobble;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        float angle = atan(p.z, p.x);
+        float wave1 = sin(angle * 6.0 + p.y * 4.5 - uTime * uSpeed * 3.8);
+        float wave2 = sin(angle * 11.0 - p.y * 7.0 - uTime * uSpeed * 5.6) * 0.45;
+        float disp = (wave1 + wave2) * uWobble * smoothstep(0.0, 0.25, uv.y) * (1.0 - uv.y * 0.35);
+        p += normal * disp;
+
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        vViewPos = -mvPosition.xyz;
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uOuterColor;
+      uniform vec3 uInnerColor;
+      uniform float uFresnelPower;
+      uniform float uSpeed;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+
+      float hash(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+      }
+
+      float noise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      float fbm(vec2 p) {
+        float v = 0.0;
+        float amp = 0.55;
+        for (int i = 0; i < 3; i++) {
+          v += amp * noise(p);
+          p *= 2.05;
+          amp *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 n = normalize(vNormalView);
+        vec3 v = normalize(vViewPos);
+        float ndotv = abs(dot(n, v));
+        float fresnel = pow(clamp(1.0 - ndotv, 0.0, 1.0), uFresnelPower);
+
+        float angleU = vUv.x * 6.2831853;
+        vec2 flameCoord = vec2(sin(angleU) * 2.2 + cos(angleU) * 1.4, vUv.y * 3.6 - uTime * uSpeed);
+        float n1 = fbm(flameCoord);
+        float n2 = fbm(vec2(cos(angleU) * 3.4 - sin(angleU) * 2.0, vUv.y * 6.2 - uTime * uSpeed * 1.45));
+        float tongues = smoothstep(0.28, 0.85, n1 * 0.65 + n2 * 0.55);
+
+        float bottomFade = smoothstep(0.0, 0.16, vUv.y);
+        float topCut = smoothstep(1.0, 0.42, vUv.y + (1.0 - tongues) * 0.38);
+
+        float alpha = fresnel * bottomFade * topCut * (0.45 + 0.75 * tongues) * uIntensity;
+        if (alpha < 0.015) discard;
+
+        vec3 col = mix(uOuterColor, uInnerColor, smoothstep(0.35, 0.9, fresnel * tongues * 1.35));
+        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.95));
+      }
+    `,
+  });
+}
+
+export function createFireAura(): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'fire_aura';
+
+  // 1. Volumetric Fresnel rising flame shells (pure fire, no electric bolts)
+  const outerMat = createFireShellMaterial({
+    outerColor: 0xea580c,
+    innerColor: 0xfacc15,
+    fresnelPower: 1.55,
+    speed: 2.2,
+    intensity: 1.15,
+    wobble: 0.065,
+    blending: THREE.NormalBlending,
+  });
+  const outerShell = new THREE.Mesh(createFireAuraShellGeometry(0.76, 0.5, 2.85), outerMat);
+  outerShell.position.y = 0.02;
+  outerShell.renderOrder = 2;
+  group.add(outerShell);
+
+  const innerMat = createFireShellMaterial({
+    outerColor: 0xf97316,
+    innerColor: 0xfef08a,
+    fresnelPower: 2.35,
+    speed: 3.0,
+    intensity: 0.9,
+    wobble: 0.036,
+    blending: THREE.AdditiveBlending,
+  });
+  const innerShell = new THREE.Mesh(createFireAuraShellGeometry(0.58, 0.38, 2.55), innerMat);
+  innerShell.position.y = 0.05;
+  innerShell.renderOrder = 3;
+  group.add(innerShell);
+
+  // 2. Soft radial ground fire glow
+  const groundMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    side: THREE.DoubleSide,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float angle = atan(p.y, p.x);
+        float rays = 0.72 + 0.28 * sin(angle * 12.0 + uTime * 5.0) * sin(angle * 7.0 - uTime * 3.5);
+        float ring = smoothstep(1.0, 0.42, r) * smoothstep(0.16, 0.48, r);
+        float pulse = 0.85 + 0.15 * sin(uTime * 7.5);
+        float alpha = ring * rays * pulse * 0.55;
+        if (alpha < 0.01) discard;
+        vec3 col = mix(vec3(0.92, 0.34, 0.05), vec3(1.0, 0.9, 0.45), smoothstep(0.75, 0.35, r));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+  const groundGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.2), groundMat);
+  groundGlow.rotation.x = -Math.PI / 2;
+  groundGlow.position.y = 0.03;
+  group.add(groundGlow);
+
+  // 3. Rising glowing fire embers around the perimeter
+  const sparkCount = 28;
+  const sparkData: { angle: number; radius: number; speed: number; offset: number }[] = [];
+  const sparkPositions = new Float32Array(sparkCount * 3);
+  for (let i = 0; i < sparkCount; i++) {
+    const angle = (i / sparkCount) * Math.PI * 2 + (i % 3) * 0.37;
+    const radius = 0.56 + (i % 5) * 0.065;
+    const speed = 0.95 + (i % 4) * 0.28;
+    const offset = (i / sparkCount) * 2.4;
+    sparkData.push({ angle, radius, speed, offset });
+    sparkPositions[i * 3] = Math.cos(angle) * radius;
+    sparkPositions[i * 3 + 1] = offset;
+    sparkPositions[i * 3 + 2] = Math.sin(angle) * radius;
+  }
+  const sparkGeom = new THREE.BufferGeometry();
+  sparkGeom.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
+  const sparkMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      varying float vHeight;
+      void main() {
+        vHeight = position.y;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(26.0 / -mvPosition.z, 3.0, 12.0);
+        gl_Position = projectionMatrix * mvPosition;
+      }
+    `,
+    fragmentShader: `
+      varying float vHeight;
+      void main() {
+        float d = length(gl_PointCoord - vec2(0.5));
+        float glow = smoothstep(0.5, 0.05, d);
+        float fade = smoothstep(0.05, 0.4, vHeight) * smoothstep(2.45, 1.75, vHeight);
+        float a = glow * fade * 0.92;
+        if (a < 0.02) discard;
+        gl_FragColor = vec4(mix(vec3(0.98, 0.45, 0.09), vec3(1.0, 0.96, 0.65), glow), a);
+      }
+    `,
+  });
+  const sparks = new THREE.Points(sparkGeom, sparkMat);
+  sparks.renderOrder = 4;
+  group.add(sparks);
+
+  group.userData['updateRGB'] = ((time: number): void => {
+    outerMat.uniforms['uTime'].value = time;
+    innerMat.uniforms['uTime'].value = time;
+    groundMat.uniforms['uTime'].value = time;
+
+    const posAttr = sparkGeom.attributes['position'] as THREE.BufferAttribute;
+    for (let i = 0; i < sparkCount; i++) {
+      const s = sparkData[i];
+      const y = (s.offset + time * s.speed) % 2.4;
+      const swirl = s.angle + time * 0.65;
+      const r = s.radius * (1 - y * 0.12);
+      posAttr.setXYZ(i, Math.cos(swirl) * r, y, Math.sin(swirl) * r);
+    }
+    posAttr.needsUpdate = true;
+  }) satisfies RgbTick;
+
   return group;
 }
 

@@ -38,11 +38,13 @@ export interface AvatarModularConfig {
   pantsStyle: string;
   shoesStyle: string;
   shoesColor: string;
+  bodyAura: string;
   showCape: boolean;
   backItem: string;
   backpackColor: string;
   guitarColor: string;
   headItem: string;
+  haloColor: string;
   starOrbitColor: string;
   chickenVariant: string;
   robotVariant: string;
@@ -68,11 +70,13 @@ const DEFAULTS: AvatarModularConfig = {
   pantsStyle: 'Knight',
   shoesStyle: 'Knight',
   shoesColor: '#ffffff',
+  bodyAura: 'none',
   showCape: true,
   backItem: 'backpack',
   backpackColor: '#2563eb',
   guitarColor: 'A',
   headItem: 'headphones',
+  haloColor: '#facc15',
   starOrbitColor: 'yellow',
   chickenVariant: 'A',
   robotVariant: 'A',
@@ -135,8 +139,14 @@ export function sanitizeModularConfig(
     c.headItem = 'star_orbit';
     c.starOrbitColor = legacy[1];
   }
+  if (!c.haloColor) c.haloColor = '#facc15';
   if (!['yellow', 'blue', 'green', 'red'].includes(c.starOrbitColor)) c.starOrbitColor = 'yellow';
-  if (c.headItem === 'mining_helmet') c.headItem = 'none';
+  if (c.headItem === 'ssj2_aura') {
+    c.bodyAura = 'ssj2_aura';
+    c.headItem = 'none';
+  }
+  if (!['none', 'ssj2_aura', 'fire_aura'].includes(c.bodyAura)) c.bodyAura = 'none';
+  if (c.headItem === 'mining_helmet' || c.headItem === 'propeller_hat') c.headItem = 'none';
   if (c.backItem === 'laptop_bag') c.backItem = 'backpack';
   if (['frog', 'dragonfly', 'salamander', 'dog', 'bull'].includes(c.pet)) c.pet = 'none';
   if (!c.pet) c.pet = 'drone';

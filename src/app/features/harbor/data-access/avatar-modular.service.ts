@@ -17,7 +17,12 @@ import {
   sanitizeModularConfig,
 } from './avatar-config';
 import { PET_GLB, FLIGHT_PROFILES, pickAnimationClip } from './pet-catalog';
-import { accessorySurfaceBounds, clearBackSurface, fitHeadAccessory } from './avatar-accessory-fit';
+import {
+  accessorySurfaceBounds,
+  clearBackSurface,
+  fitHeadAccessory,
+  upperBackSurfaceBounds,
+} from './avatar-accessory-fit';
 import {
   applyShoesTint,
   LoadClassFn,
@@ -32,6 +37,7 @@ import {
   LoadSceneFn,
   createBackpack,
   createCape,
+  createFireAura,
   createFlowerAntennae,
   createFlyingOwl,
   createGamerGlasses,
@@ -43,10 +49,11 @@ import {
   createKeyboardBack,
   createMate,
   createPokeball,
-  createPropellerHat,
+  createHalo,
   createRedBullCan,
   createRubberDuck,
   createSaiyanScouter,
+  createSsj2Aura,
   createStarOrbit,
   RgbTick,
 } from './avatar-procedural';
@@ -1471,10 +1478,12 @@ export class AvatarModularService {
 
         const cosmeticsChanged =
           modularChanged ||
+          prev.bodyAura !== next.bodyAura ||
           prev.headItem !== next.headItem ||
           prev.backItem !== next.backItem ||
           prev.backpackColor !== next.backpackColor ||
           prev.guitarColor !== next.guitarColor ||
+          prev.haloColor !== next.haloColor ||
           prev.starOrbitColor !== next.starOrbitColor;
 
         const handsChanged =
@@ -1621,11 +1630,14 @@ export class AvatarModularService {
     }
 
     const hasCustomHairColor = (config.hairColor || '#ffffff').toLowerCase() !== '#ffffff';
+    const preserveRangerHair =
+      hairType === 'default' && headClass === 'Ranger' && effectiveHeadClass !== 'Ranger';
     const shouldTintDefaultHair =
       hairType === 'default' &&
       hasCustomHairColor &&
-      ['Knight', 'Mage', 'Ranger', 'Rogue'].includes(effectiveHeadClass);
-    const effectiveHairType = shouldTintDefaultHair ? effectiveHeadClass.toLowerCase() : hairType;
+      ['Knight', 'Mage', 'Ranger', 'Rogue'].includes(headClass);
+    const effectiveHairType =
+      preserveRangerHair || shouldTintDefaultHair ? headClass.toLowerCase() : hairType;
 
     const hairedStyles = ['mage', 'ranger', 'knight', 'rogue'];
     const trimBangs =
@@ -1929,7 +1941,7 @@ export class AvatarModularService {
 
     const chestBone = model.getObjectByName('chest');
     if (chestBone) {
-      const backSurface = accessorySurfaceBounds(model, chestBone, name => name.endsWith('_Body'));
+      const backSurface = upperBackSurfaceBounds(model, chestBone);
       const oldBacks = chestBone.children.filter(
         c => c.name === 'custom_back_item' || c.name.startsWith('guitar_'),
       );
@@ -1964,7 +1976,7 @@ export class AvatarModularService {
             );
             curBacks.forEach(c => curChest.remove(c));
             curChest.add(bObj);
-            clearBackSurface(bObj, curChest, backSurface);
+            clearBackSurface(bObj, curChest, backSurface, reqBack);
           }
         }
       } else if (config.backItem === 'guitar') {
@@ -1985,16 +1997,26 @@ export class AvatarModularService {
             );
             curBacks.forEach(c => curChest.remove(c));
             curChest.add(g);
-            clearBackSurface(g, curChest, backSurface);
+            clearBackSurface(g, curChest, backSurface, 'guitar');
           }
         }
       }
       if (backObj) {
         backObj.name = 'custom_back_item';
         chestBone.add(backObj);
-        clearBackSurface(backObj, chestBone, backSurface);
+        clearBackSurface(backObj, chestBone, backSurface, config.backItem);
         if (backObj.userData['updateRGB']) rgb.add(backObj);
       }
+    }
+
+    const oldAura =
+      model.getObjectByName('custom_body_aura') ?? model.getObjectByName('custom_ssj2_aura');
+    if (oldAura) model.remove(oldAura);
+    if (config.bodyAura === 'ssj2_aura' || config.bodyAura === 'fire_aura') {
+      const aura = config.bodyAura === 'fire_aura' ? createFireAura() : createSsj2Aura();
+      aura.name = 'custom_body_aura';
+      model.add(aura);
+      if (aura.userData['updateRGB']) rgb.add(aura);
     }
 
     const headBone = model.getObjectByName('head');
@@ -2009,10 +2031,9 @@ export class AvatarModularService {
       if (config.headItem === 'headphones') {
         headObj = createGamerHeadphones();
         headObj.position.set(0, 0, 0);
-      } else if (config.headItem === 'propeller_hat') {
-        headObj = createPropellerHat();
-        // +0.10 offset to compensate for vertical flattening (pivots at the origin).
-        headObj.position.set(0, 0.4, 0);
+      } else if (config.headItem === 'halo') {
+        headObj = createHalo(config.haloColor || '#facc15');
+        headObj.position.set(0, 0, 0);
       } else if (config.headItem === 'saiyan_scouter') {
         headObj = createSaiyanScouter();
         headObj.position.set(0, 0, 0);
@@ -2069,7 +2090,13 @@ export class AvatarModularService {
             name.startsWith('modular_head_part_') ||
             name.startsWith('modular_hair'),
         );
-        fitHeadAccessory(headObj, config.headItem, headSurface);
+        const faceSurface = accessorySurfaceBounds(
+          model,
+          headBone,
+          name => name === 'modular_head' || name.startsWith('modular_head_part_'),
+          p => p.y >= 0.34 && p.y <= 0.44 && Math.abs(p.x) >= 0.1 && Math.abs(p.x) <= 0.3,
+        );
+        fitHeadAccessory(headObj, config.headItem, headSurface, faceSurface);
         headBone.add(headObj);
         if (headObj.userData['updateRGB']) rgb.add(headObj);
       }
@@ -2208,15 +2235,14 @@ export class AvatarModularService {
       // Crossbow barrel is along +Z and top sight is +Y; align barrel forward (+Y) and sight upward.
       item.rotation.set(-Math.PI / 2, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
     } else if (fileName === 'bow_withString.gltf') {
-      // Bow riser faces +X and limbs span Z; align riser forward (+Y) and limbs vertically (+-X).
-      item.rotation.set(
-        side === 'r' ? -Math.PI / 2 : Math.PI / 2,
-        side === 'r' ? -Math.PI / 2 : Math.PI / 2,
-        0,
-      );
+      // Bow riser faces +X and limbs span Z; point riser downward (world -Y)
+      // with limbs horizontal (forward/backward) so the bow does not clip the head or floor.
+      item.rotation.set(side === 'r' ? -Math.PI / 2 : Math.PI / 2, 0, side === 'r' ? 0 : Math.PI);
     } else if (fileName === 'mug_full.gltf' || fileName === 'mug_empty.gltf') {
-      // Mug top is +Y and handle is +X; align top upward and mug body (-X) forward.
+      // Mug top is +Y and handle is +X (centered around x=0.29); align top upward,
+      // mug body (-X) forward, and shift forward so the fist grips the handle instead of the cup.
       item.rotation.set(side === 'r' ? Math.PI : 0, 0, side === 'r' ? Math.PI / 2 : -Math.PI / 2);
+      item.position.set(0, 0.29, 0);
     } else if (
       fileName === 'smokebomb.gltf' ||
       fileName === 'mate_argentino' ||

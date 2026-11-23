@@ -7,6 +7,7 @@ export function accessorySurfaceBounds(
   model: THREE.Object3D,
   frame: THREE.Object3D,
   include: (name: string) => boolean,
+  filter?: (point: THREE.Vector3) => boolean,
 ): THREE.Box3 {
   model.updateWorldMatrix(true, false);
   // SkinnedMesh updates bindMatrixInverse in updateMatrixWorld, not in the
@@ -26,10 +27,29 @@ export function accessorySurfaceBounds(
     const count = indices?.count ?? positions.count;
     for (let index = 0; index < count; index++) {
       object.getVertexPosition(indices ? indices.getX(index) : index, vertex);
-      bounds.expandByPoint(vertex.applyMatrix4(transform));
+      vertex.applyMatrix4(transform);
+      if (!filter || filter(vertex)) {
+        bounds.expandByPoint(vertex);
+      }
     }
   });
   return bounds;
+}
+
+/** Measure the upper/mid-back torso surface in chest-bone space, ignoring hip/tunic flare. */
+export function upperBackSurfaceBounds(
+  model: THREE.Object3D,
+  chestBone: THREE.Object3D,
+): THREE.Box3 {
+  const band = accessorySurfaceBounds(
+    model,
+    chestBone,
+    name => name.endsWith('_Body'),
+    p => p.y >= -0.1 && p.y <= 0.28 && Math.abs(p.x) <= 0.26,
+  );
+  return band.isEmpty()
+    ? accessorySurfaceBounds(model, chestBone, name => name.endsWith('_Body'))
+    : band;
 }
 
 /** Move towards the back only, keeping the authored height, rotation and grip. */
@@ -37,32 +57,64 @@ export function clearBackSurface(
   item: THREE.Object3D,
   frame: THREE.Object3D,
   surface: THREE.Box3,
+  type?: string,
 ): void {
   if (surface.isEmpty()) return;
-  const front = accessorySurfaceBounds(item, frame, () => true).max.z;
-  item.position.z -= Math.max(0, front - surface.min.z + 0.025);
+  if (type === 'backpack') {
+    // Backpack straps loop forward to wrap over the shoulders; only seat the main
+    // pack body (authored front face z=0.05) flush against the upper back.
+    const packBodyFront = item.position.z + 0.05 * item.scale.z;
+    item.position.z -= Math.max(0, packBodyFront - (surface.min.z + 0.01));
+    return;
+  }
+  if (type === 'cape') {
+    // Keep the shoulder brooches seated on the upper back while clearing the cloth
+    // (authored top cloth edge is at local z=0) behind the torso surface.
+    const clothFront = item.position.z;
+    item.position.z -= Math.max(0, clothFront - (surface.min.z - 0.015));
+    return;
+  }
+  const contact = accessorySurfaceBounds(
+    item,
+    frame,
+    () => true,
+    p => p.y >= -0.25 && p.y <= 0.35 && Math.abs(p.x) <= 0.3,
+  );
+  const front = (
+    contact.isEmpty() ? accessorySurfaceBounds(item, frame, () => true) : contact
+  ).max.z;
+  item.position.z -= Math.max(0, front - surface.min.z + 0.008);
 }
 
 /** Fit procedural head items to the equipped head, independently of the torso archetype. */
-export function fitHeadAccessory(item: THREE.Object3D, type: string, surface: THREE.Box3): void {
+export function fitHeadAccessory(
+  item: THREE.Object3D,
+  type: string,
+  surface: THREE.Box3,
+  faceSurface?: THREE.Box3,
+): void {
   if (surface.isEmpty()) return;
   const size = surface.getSize(new THREE.Vector3());
   const center = surface.getCenter(new THREE.Vector3());
-  if (type === 'propeller_hat') {
-    // A snug dome clears the crown even when the mannequin has a nearly flat top,
-    // without over-widening on classes with flowing shoulder-length hair.
-    const crownX = Math.min(size.x, 1.04);
-    const crownZ = Math.min(size.z, 1.04);
-    const domeHeight = size.y * 0.36;
-    item.scale.set((crownX * 0.59) / 0.57, domeHeight / 0.57, (crownZ * 0.59) / 0.57);
-    item.position.set(center.x, surface.max.y + 0.075 - 1.06 * item.scale.y, center.z);
+  if (type === 'halo') {
+    // Float the halo cleanly above the crown/hair with a subtle gap.
+    item.position.set(center.x, surface.max.y + 0.16 - 1.12 * item.scale.y, center.z);
   } else if (type === 'gamer_glasses') {
-    // The bridge's rear face is z=0.465 in authored geometry. Scaling about the
-    // neck alone pulls it inside the Mannequin's much flatter face.
-    item.position.z = Math.max(item.position.z, surface.max.z + 0.025 - 0.465 * item.scale.z);
+    // The bridge's rear face is z=0.465 in authored geometry. Fit against the eye-level
+    // lens band (excluding hair/pompadours and the nose tip) so glasses rest snugly on the face.
+    const face = faceSurface && !faceSurface.isEmpty() ? faceSurface : surface;
+    item.position.z = Math.max(-0.03, face.max.z + 0.015 - 0.465 * item.scale.z);
   } else if (type === 'headphones') {
     item.scale.x = Math.max(item.scale.x, size.x / 1.02);
-    item.position.y = Math.max(item.position.y, surface.max.y + 0.035 - 0.965 * item.scale.y);
+    // Keep earcups aligned with the ears and the mic near the mouth; elongate only
+    // the headband arch (children 0 & 1, anchored at local y=0.40) to clear tall hair.
+    if (size.x > 0.95) {
+      item.position.y = -0.05;
+    }
+    const neededArchHeight = (surface.max.y + 0.035 - item.position.y) / item.scale.y - 0.4;
+    const archScaleY = Math.max(1, neededArchHeight / 0.565);
+    if (item.children[0]) item.children[0].scale.y = archScaleY;
+    if (item.children[1]) item.children[1].scale.y = archScaleY;
   } else if (type === 'star_orbit' || type.startsWith('star_orbit_')) {
     // Covers the star's lower point and the orbit's vertical bob, for the whole turn.
     item.position.y = Math.max(item.position.y, surface.max.y + 0.22 - 1.05 * item.scale.y);

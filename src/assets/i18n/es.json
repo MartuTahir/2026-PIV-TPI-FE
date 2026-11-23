@@ -25465,6 +25465,7 @@
           "topStyle": "Torso / Armadura",
           "pantsStyle": "Pantalón",
           "shoesStyle": "Calzado",
+          "bodyAura": "Aura",
           "backItem": "Espalda",
           "rightHandItem": "Mano derecha",
           "leftHandItem": "Mano izquierda",
@@ -25548,10 +25549,16 @@
           "skeletonShieldSmallA": "Escudo pequeño A",
           "skeletonShieldSmallB": "Escudo pequeño B"
         },
+        "bodyAura": {
+          "none": "Ninguna",
+          "ssj2Aura": "Aura Saiyajin 2",
+          "fireAura": "Aura fuego"
+        },
         "headItem": {
           "none": "Ninguno",
           "headphones": "Auriculares gamer",
-          "propellerHat": "Gorro cóptero",
+          "halo": "Aureola",
+          "ssj2Aura": "Aura Saiyajin 2",
           "saiyanScouter": "Visor saiyajin",
           "gamerGlasses": "Anteojos gamer",
           "bearHat": "Gorro de oso",
@@ -29655,6 +29662,8 @@
       "HEAD_ITEM_OPTIONS": {
         "none": "Ninguno",
         "headphones": "Auriculares Gamer",
+        "halo": "Aureola",
+        "ssj2_aura": "Aura Saiyajin 2",
         "propeller_hat": "Gorro Cóptero",
         "saiyan_scouter": "Visor Saiyajin",
         "gamer_glasses": "Anteojos Gamer",

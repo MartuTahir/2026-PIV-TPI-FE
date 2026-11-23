@@ -23,6 +23,7 @@ import {
   BACKPACK_COLORS,
   BACK_OPTIONS,
   BEARD_OPTIONS,
+  BODY_AURA_OPTIONS,
   HAIR_COLORS,
   HAIR_OPTIONS,
   HAND_LEFT_OPTIONS,
@@ -103,6 +104,7 @@ const HUD_SUBTABS: Record<Exclude<EditorCategory, 'dialogue'>, SubtabDef[]> = {
     { key: 'topStyle', labelKey: 'courses.harbor.hud.subtab.topStyle' },
     { key: 'pantsStyle', labelKey: 'courses.harbor.hud.subtab.pantsStyle' },
     { key: 'shoesStyle', labelKey: 'courses.harbor.hud.subtab.shoesStyle' },
+    { key: 'bodyAura', labelKey: 'courses.harbor.hud.subtab.bodyAura' },
   ],
   back: [{ key: 'backItem', labelKey: 'courses.harbor.hud.subtab.backItem' }],
   hands: [
@@ -651,6 +653,8 @@ export class HarborAvatarHudComponent {
         return PANTS_OPTIONS;
       case 'shoesStyle':
         return SHOES_OPTIONS;
+      case 'bodyAura':
+        return BODY_AURA_OPTIONS;
       case 'backItem':
         return BACK_OPTIONS;
       case 'rightHandItem':
@@ -688,6 +692,13 @@ export class HarborAvatarHudComponent {
         prop: 'shoesColor',
         current: cfg.shoesColor || '#ffffff',
         swatches: toSwatches(SHOES_COLORS),
+      };
+    }
+    if (sub === 'headItem' && cfg.headItem === 'halo') {
+      return {
+        prop: 'haloColor',
+        current: cfg.haloColor || '#facc15',
+        swatches: toSwatches(BACKPACK_COLORS),
       };
     }
     if (sub === 'backItem' && cfg.backItem === 'backpack') {
