@@ -625,10 +625,7 @@ function buildTaperedBolt(
       [coreR, coreMat],
     ];
     for (const [r, mat] of layers) {
-      const seg = new THREE.Mesh(
-        new THREE.CylinderGeometry(r * w1, r * w0, len * 1.03, 6, 1),
-        mat,
-      );
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(r * w1, r * w0, len * 1.03, 6, 1), mat);
       seg.position.copy(mid);
       seg.quaternion.copy(quat);
       bolt.add(seg);

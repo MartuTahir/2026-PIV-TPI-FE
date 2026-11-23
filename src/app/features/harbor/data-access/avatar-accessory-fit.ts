@@ -80,9 +80,8 @@ export function clearBackSurface(
     () => true,
     p => p.y >= -0.25 && p.y <= 0.35 && Math.abs(p.x) <= 0.3,
   );
-  const front = (
-    contact.isEmpty() ? accessorySurfaceBounds(item, frame, () => true) : contact
-  ).max.z;
+  const front = (contact.isEmpty() ? accessorySurfaceBounds(item, frame, () => true) : contact).max
+    .z;
   item.position.z -= Math.max(0, front - surface.min.z + 0.008);
 }
 

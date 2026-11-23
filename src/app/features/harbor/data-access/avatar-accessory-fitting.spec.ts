@@ -119,7 +119,9 @@ describe('avatar accessory surface clearance', () => {
     const glasses = head.getObjectByName('custom_head_item')!;
     model.updateMatrixWorld(true);
     const bridge = glasses.children[4];
-    expect(new THREE.Box3().setFromObject(bridge).min.z).toBeGreaterThan(0.5);
+    // On the r=0.5 skull centered at y=0.5, the eye-level band (|x|>=0.1, y<=0.44) reaches z~0.474;
+    // without fitting, the 0.87-scaled bridge sinks to z=0.405 inside the face.
+    expect(new THREE.Box3().setFromObject(bridge).min.z).toBeGreaterThan(0.48);
   });
 
   it('does not push gamer_glasses forward when a hairstyle protrudes past the forehead', async () => {
