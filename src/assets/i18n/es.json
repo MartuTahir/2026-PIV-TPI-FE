@@ -4928,6 +4928,335 @@
           "reverted": "Revertidos"
         }
       }
+    },
+    "explorer": {
+      "stats": {
+        "filterLabel": "Filtrar por este tema",
+        "session": {
+          "hint": "{{ from }} → {{ to }} · {{ sessions }}"
+        },
+        "away": {
+          "label": "Fuera de la aplicación",
+          "ofOne": "en 1 salida",
+          "ofMany": "en {{ count }} salidas",
+          "hint": "{{ percent }} % de la duración de la sesión"
+        },
+        "ai": {
+          "label": "Asistente IA",
+          "ofOne": "pedido",
+          "ofMany": "pedidos",
+          "stepsOne": "1 paso",
+          "stepsMany": "{{ count }} pasos",
+          "failedOne": "1 con error",
+          "failedMany": "{{ count }} con error"
+        },
+        "code": {
+          "label": "Código entregado",
+          "none": "Sin entrega",
+          "acceptedOne": "1 cambio del agente aceptado",
+          "acceptedMany": "{{ count }} cambios del agente aceptados",
+          "ownLinesOne": "1 línea propia",
+          "ownLinesMany": "{{ count }} líneas propias"
+        },
+        "runs": {
+          "label": "Ejecuciones",
+          "byAgentOne": "1 lanzada por el agente",
+          "byAgentMany": "{{ count }} lanzadas por el agente",
+          "buildOne": "1 compilación",
+          "buildMany": "{{ count }} compilaciones",
+          "test": "{{ count }} de pruebas",
+          "server": "{{ count }} de servidor"
+        }
+      },
+      "signals": {
+        "titleOne": "1 señal para revisar",
+        "titleMany": "{{ count }} señales para revisar",
+        "helpLabel": "Qué son las señales",
+        "helpTitle": "Qué son las señales",
+        "range": "{{ from }}–{{ to }} de {{ total }}",
+        "previous": "Señales anteriores",
+        "next": "Señales siguientes",
+        "limit": "Qué no prueba: {{ limit }}",
+        "view": "Ver en el recorrido",
+        "viewShort": "Ver",
+        "viewNote": "Ver en el recorrido: {{ name }}"
+      },
+      "lanes": {
+        "title": "Recorrido del alumno",
+        "ariaLabel": "Recorrido en carriles. Con las flechas izquierda y derecha pasás al momento anterior o siguiente; el detalle se abre en el panel. La lista de abajo tiene el mismo contenido en texto.",
+        "range": "{{ date }} · {{ from }} → {{ to }}",
+        "presetsLabel": "Tramo visible",
+        "presets": {
+          "all": "Todo el intento",
+          "ia": "Trabajo con la IA",
+          "end": "Entrega"
+        },
+        "zoomIn": "Acercar",
+        "zoomOut": "Alejar",
+        "shortcuts": {
+          "label": "Atajos de teclado",
+          "title": "Atajos",
+          "step": "Momento anterior / siguiente",
+          "zoom": "Acercar / alejar el recorrido",
+          "all": "Ver todo el intento",
+          "pointer": "En el recorrido también podés arrastrar para desplazarte y usar Ctrl + rueda para la escala."
+        },
+        "lanes": {
+          "focus": "Foco de la app",
+          "ai": "Asistente IA",
+          "files": "Archivos",
+          "terminal": "Terminal",
+          "session": "Sesión y entrega",
+          "team": "Señal del equipo"
+        },
+        "kinds": {
+          "turn": "Pedido a la IA",
+          "aiEvent": "Evento del asistente",
+          "agentReads": "Lecturas del agente",
+          "agentEdit": "Edición del agente",
+          "fileChange": "Cambio de archivo",
+          "editorInput": "Entrada en el editor",
+          "starterLoad": "Carga del código inicial",
+          "fileSnapshot": "Copia de archivo",
+          "command": "Comando",
+          "preview": "Vista previa",
+          "focusAway": "Foco de la app",
+          "focusEvent": "Evento de foco",
+          "push": "Entrega",
+          "gap": "Continuidad de la evidencia",
+          "heartbeats": "Señal del equipo",
+          "session": "Sesión"
+        },
+        "turn": "Pedido {{ number }}",
+        "turnError": "Pedido {{ number }} · error",
+        "away": "fuera · {{ duration }}",
+        "awayFor": "Fuera de la aplicación · {{ duration }}",
+        "gapFor": "Sin señal · {{ duration }}",
+        "noSignal": "sin señal"
+      },
+      "filters": {
+        "label": "Filtrar el recorrido",
+        "searchLabel": "Buscar en el recorrido",
+        "searchPlaceholder": "Buscar archivo, comando o pedido…",
+        "clear": "Borrar la búsqueda",
+        "chipsLabel": "Filtrar por tipo de momento",
+        "chips": {
+          "all": "Todo",
+          "ai": "Asistente IA",
+          "files": "Archivos",
+          "terminal": "Terminal",
+          "focus": "Foco de la app",
+          "session": "Sesión y entrega"
+        },
+        "signalsOnly": "Solo señales",
+        "technical": "Eventos técnicos",
+        "technicalHidden": "{{ count }} eventos técnicos ocultos",
+        "technicalShown": "{{ count }} eventos técnicos visibles"
+      },
+      "list": {
+        "label": "Momentos del recorrido",
+        "phases": {
+          "start": "Inicio de la sesión",
+          "beforeAi": "Antes del primer pedido a la IA",
+          "turn": "Pedido {{ n }} al agente",
+          "afterAi": "Después del último pedido",
+          "work": "Trabajo",
+          "delivery": "Entrega"
+        },
+        "desc": {
+          "start": "Consentimiento, sesión y carga del código inicial.",
+          "delivery": "Envío del código, cierre del intento y fin de sesión.",
+          "idle": "{{ duration }} sin ediciones ni ejecuciones registradas",
+          "active": "{{ duration }}",
+          "away": "salidas de la app por {{ duration }}",
+          "editsOne": "1 edición aceptada",
+          "editsMany": "{{ count }} ediciones aceptadas",
+          "runsOne": "1 ejecución",
+          "runsMany": "{{ count }} ejecuciones",
+          "readOnlyOne": "Solo lectura: 1 archivo",
+          "readOnlyMany": "Solo lectura: {{ count }} archivos",
+          "noActions": "Sin ediciones ni ejecuciones registradas",
+          "ended": "completado",
+          "endedError": "terminó con error",
+          "endedCap": "llegó al límite",
+          "endedCancelled": "se canceló"
+        },
+        "actors": {
+          "student": "Alumno",
+          "agent": "Agente IA",
+          "server": "Servidor",
+          "system": "Sistema"
+        },
+        "kinds": {
+          "turn": "Pedido {{ n }} al agente",
+          "aiEvent": "Evento del asistente",
+          "agentReads": "Lectura del agente",
+          "agentEdit": "Edición del agente",
+          "fileChange": "Cambio en un archivo",
+          "editorInput": "Entrada en el editor",
+          "starterLoad": "Código inicial",
+          "fileSnapshot": "Copia de archivo",
+          "commandAgent": "Comando del agente",
+          "commandStudent": "Comando del alumno",
+          "runByAgent": "{{ run }} lanzada por el agente",
+          "runByStudent": "{{ run }} lanzada por el alumno",
+          "preview": "Vista previa",
+          "focusAway": "Foco de la app",
+          "focusEvent": "Foco de la app",
+          "push": "Entrega de código",
+          "gap": "Continuidad de la evidencia",
+          "heartbeats": "Señal del equipo",
+          "session": "Sesión"
+        },
+        "titles": {
+          "agentReadsOne": "El agente leyó 1 archivo",
+          "agentReadsMany": "El agente leyó {{ count }} archivos",
+          "starterLoad": "Carga del código inicial",
+          "focusBrief": "Cambio de ventana momentáneo",
+          "focusAway": "Fuera de la aplicación · {{ duration }}",
+          "gap": "Sin señal del equipo · {{ duration }}",
+          "heartbeats": "Señales de que el equipo seguía conectado"
+        },
+        "meta": {
+          "stepsOne": "1 paso",
+          "stepsMany": "{{ count }} pasos",
+          "actionsOne": "1 acción",
+          "actionsMany": "{{ count }} acciones",
+          "readsOnly": "Sin cambios en el código",
+          "range": "{{ from }} → {{ to }}",
+          "recordsOne": "1 registro",
+          "recordsMany": "{{ count }} registros"
+        },
+        "badges": {
+          "accepted": "Aceptada",
+          "rejected": "Rechazada",
+          "modified": "Modificada",
+          "completed": "Completado",
+          "error": "Terminó con error",
+          "cap": "Llegó al límite",
+          "cancelled": "Cancelado",
+          "finished": "Terminó",
+          "finishedIn": "Terminó · {{ duration }}",
+          "unfinished": "Sin cierre registrado",
+          "signalOne": "1 señal",
+          "signalMany": "{{ count }} señales"
+        },
+        "row": {
+          "signalsAriaOne": "1 señal para revisar",
+          "signalsAriaMany": "{{ count }} señales para revisar",
+          "cited": "Citado en una marca"
+        },
+        "duration": {
+          "underSecond": "menos de 1 s"
+        },
+        "footer": {
+          "summaryOne": "1 momento · resumen de {{ events }} de {{ total }} registros",
+          "summaryMany": "{{ count }} momentos · resumen de {{ events }} de {{ total }} registros",
+          "order": "Orden cronológico"
+        },
+        "empty": {
+          "title": "Ningún momento coincide",
+          "description": "Probá con otra búsqueda o quitá filtros.",
+          "clear": "Limpiar filtros"
+        },
+        "loading": "Cargando los momentos del recorrido",
+        "failed": {
+          "title": "No se pudo cargar el recorrido",
+          "detail": "Los registros siguen guardados. Probá de nuevo en unos segundos."
+        }
+      },
+      "inspector": {
+        "label": "Evidencia del momento seleccionado",
+        "summary": {
+          "title": "Resumen del recorrido",
+          "heading": "Qué pasó en este intento, tramo por tramo",
+          "hint": "Elegí un tramo, un momento de la lista o una marca de los carriles para ver su evidencia.",
+          "viewPhase": "Ver este tramo",
+          "viewPhaseAria": "Ver el tramo: {{ title }}"
+        },
+        "cite": "Citar en una marca",
+        "cited": "Citado",
+        "close": "Cerrar el detalle",
+        "why": {
+          "title": "Por qué se marcó este momento",
+          "limit": "Qué no prueba: {{ text }}"
+        },
+        "turn": {
+          "asked": "Lo que pidió el alumno",
+          "did": "Qué hizo el agente",
+          "readOnly": "En este pedido el agente no editó archivos ni ejecutó comandos. Lecturas registradas: {{ count }}.",
+          "noActions": "En este pedido no hay otras acciones registradas.",
+          "view": "Ver el pedido {{ n }}"
+        },
+        "command": {
+          "title": "Comando"
+        },
+        "focusHint": "La aplicación informó que dejó de tener el foco. No identifica otra aplicación ni demuestra una conducta indebida.",
+        "meanwhile": {
+          "title": "Qué se registró mientras tanto",
+          "none": "No hay otra actividad registrada durante este intervalo.",
+          "onlySession": "Solo eventos de sesión.",
+          "turnsOne": "1 pedido al agente",
+          "turnsMany": "{{ count }} pedidos al agente",
+          "editsOne": "1 edición del agente",
+          "editsMany": "{{ count }} ediciones del agente",
+          "runsOne": "1 ejecución",
+          "runsMany": "{{ count }} ejecuciones"
+        },
+        "origin": "Origen del registro",
+        "evidence": {
+          "title": "Evidencia registrada",
+          "more": "y {{ count }} registros más del mismo tipo."
+        },
+        "position": "{{ position }} de {{ total }} momentos",
+        "outOfFilter": "Fuera del filtro actual",
+        "facts": {
+          "wentAway": "Se fue",
+          "cameBack": "Volvió",
+          "timeAway": "Tiempo fuera",
+          "lastBeat": "Último latido",
+          "signalBack": "Vuelve la señal",
+          "noSignal": "Sin señal",
+          "status": "Estado",
+          "proposedChange": "Cambio propuesto",
+          "lines": "Líneas",
+          "decision": "Decisión",
+          "operation": "Operación",
+          "runKind": "Tipo",
+          "launchedBy": "Lanzada por",
+          "outcome": "Resultado",
+          "duration": "Duración",
+          "steps": "Pasos",
+          "actions": "Acciones",
+          "edits": "Ediciones",
+          "commands": "Comandos",
+          "reads": "Lecturas",
+          "count": "Cantidad"
+        }
+      },
+      "marks": {
+        "trayLabel": "Momentos citados para una marca",
+        "citedOne": "{{ count }} momento citado",
+        "citedMany": "{{ count }} momentos citados",
+        "clear": "Quitar",
+        "create": "Crear marca",
+        "rationaleHint": "Entre 20 y 2000 caracteres.",
+        "citedTitle": "Hechos citados",
+        "tooLong": "El fundamento admite hasta {{ max }} caracteres.",
+        "tooMany": "Una marca puede citar hasta {{ max }} hechos. Quitá algunos y volvé a guardar."
+      },
+      "shell": {
+        "loading": {
+          "title": "Reuniendo el recorrido del intento",
+          "description": "Estamos leyendo los registros; en un momento los ves ordenados."
+        },
+        "error": {
+          "title": "No pudimos cargar el recorrido",
+          "description": "La evidencia del intento no terminó de llegar. Probá de nuevo en unos segundos."
+        },
+        "visibleOne": "1 momento visible",
+        "visibleMany": "{{ count }} momentos visibles"
+      }
     }
   },
   "teacherCatalog": {
