@@ -3,11 +3,12 @@ import {
   Component,
   computed,
   inject,
+  input,
   linkedSignal,
   signal,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { catchError, of } from 'rxjs';
 
@@ -61,6 +62,11 @@ type SubmissionsView = 'challenges' | 'appeals' | 'integrity';
 
 /** The views that narrow the challenges to those with something of one kind. */
 type NarrowView = 'appeals' | 'integrity';
+
+/** The view a `?show=` of the URL asks for; anything else lists every challenge. */
+function viewFromQuery(value: string | undefined): SubmissionsView {
+  return value === 'appeals' || value === 'integrity' ? value : 'challenges';
+}
 
 /**
  * Most challenges a page of each summary may carry, the backends' maximum.
@@ -122,11 +128,7 @@ const VIEW_KEYS = {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-page
-      [title]="'courses.submissions.title' | t"
-      [subtitle]="'courses.submissions.description' | t"
-      backHidden
-    >
+    <app-page [title]="heading().title | t" [subtitle]="heading().subtitle | t" backHidden>
       <!-- Wrapped: app-page projects anything matching [actions] into its header, and the table binds [actions]. -->
       <div class="submissions">
         @switch (state()) {
@@ -308,13 +310,28 @@ export class CohortSubmissionsPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly permissions = inject(PermissionsService);
   private readonly http = inject(HttpGenericService);
 
   readonly cohortId = computed(() => this.facade.cohort()?.id);
 
+  /**
+   * `?show=appeals` or `?show=integrity` of the URL: a link (the appeals of the professor home)
+   * opens the page already narrowed, and a reload keeps the filter.
+   */
+  readonly show = input<string | undefined>();
+
   /** Which list the table shows: the challenges, or the submissions of one kind in place of them. */
-  readonly view = signal<SubmissionsView>('challenges');
+  readonly view = linkedSignal<SubmissionsView>(() => viewFromQuery(this.show()));
+
+  /** Title and subtitle of the page: a narrowing view says what it lists and what to do with it. */
+  readonly heading = computed(() => {
+    const view = this.view();
+    return view === 'challenges'
+      ? { title: 'courses.submissions.title', subtitle: 'courses.submissions.description' }
+      : { title: `${VIEW_KEYS[view]}.title`, subtitle: `${VIEW_KEYS[view]}.description` };
+  });
 
   /** The course, while the account may read the theoretical summary (`correction.read`). */
   private readonly theoryCohort = computed(() =>
@@ -550,6 +567,8 @@ export class CohortSubmissionsPageComponent {
         id: challenge.challengeId,
         challenge: challenge.title,
         type: this.i18n.t(`courses.submissions.types.${challenge.contentType ?? 'unknown'}`),
+        // Not a column: where its button leads depends on it (see `open`).
+        contentType: challenge.contentType ?? null,
         submitted: challenge.submitted,
         passed: challenge.passed,
         pending: challenge.pendingCorrection,
@@ -676,6 +695,13 @@ export class CohortSubmissionsPageComponent {
     this.search.set('');
     const next = this.view() === view ? 'challenges' : view;
     this.view.set(next);
+    // The URL carries the filter, so a reload or a shared link opens the same list.
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { show: next === 'challenges' ? null : next },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
     // Narrowing reads the summaries again, so a button pressed later still filters by fresh counts.
     if (next === 'appeals' || next === 'integrity') {
       if (this.theoryCohort()) this.theorySummary.reload();
@@ -683,12 +709,24 @@ export class CohortSubmissionsPageComponent {
     }
   }
 
+  /**
+   * Opens what a challenge has to look at: its tracking, except under the alerts of a theoretical
+   * one, where it opens its integrity review, as the "Revisión de integridad" button of the
+   * tracking does. Practical challenges have no review of their own: their tracking shows the
+   * evidence of each attempt.
+   */
   open(row: GenericTableRow): void {
     const cohortId = this.cohortId();
-    if (cohortId) {
-      void this.router.navigate(['/challenges', String(row['id']), 'tracking'], {
-        queryParams: { cohortId },
+    if (!cohortId) return;
+    const challengeId = String(row['id']);
+    if (this.view() === 'integrity' && row['contentType'] === 'THEORETICAL') {
+      void this.router.navigate(['/challenges/theoretical/integrity'], {
+        queryParams: { cohortId, challengeId },
       });
+      return;
     }
+    void this.router.navigate(['/challenges', challengeId, 'tracking'], {
+      queryParams: { cohortId },
+    });
   }
 }
