@@ -417,13 +417,15 @@ function pathOf(url: string): string {
       }
 
       /* Avoid duplicate back links when the active page already renders its own: app-page and
-         the standalone links draw a back-link element, generic-page-header draws an anchor, and
-         the attempt review screens (practical and theoretical) draw an arrow of their own. */
+         the standalone links draw a back-link element, generic-page-header draws an anchor, the
+         attempt review screens (practical and theoretical) draw an arrow of their own, and a page
+         with its own way back in a toolbar marks it with data-own-back. */
       .content:has(
           router-outlet ~ * app-back-link,
           router-outlet ~ * generic-back-link,
           router-outlet ~ * generic-page-header a.back,
-          router-outlet ~ * a[data-testid='review-back']
+          router-outlet ~ * a[data-testid='review-back'],
+          router-outlet ~ * a[data-own-back]
         )
         .shell-back-link {
         display: none;

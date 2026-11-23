@@ -30,7 +30,6 @@ import {
   GenericIcon,
   GenericDrawer,
   GenericSearchField,
-  GenericProgress,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
@@ -213,7 +212,6 @@ interface GroupDeadline {
     GenericIcon,
     GenericDrawer,
     GenericSearchField,
-    GenericProgress,
     GenericSegmented,
     GenericSkeleton,
     GenericSpinner,
@@ -234,6 +232,7 @@ interface GroupDeadline {
             genericButton
             variant="ghost"
             size="sm"
+            data-own-back
             [routerLink]="back().commands"
             [queryParams]="back().queryParams"
           >
@@ -291,6 +290,7 @@ interface GroupDeadline {
                   genericButton
                   variant="quiet"
                   size="sm"
+                  data-own-back
                   [routerLink]="back().commands"
                   [queryParams]="back().queryParams"
                 >
@@ -301,23 +301,9 @@ interface GroupDeadline {
               <h2 id="focus-title" class="bar-title">
                 {{ 'manualCorrection.focus.barTitle' | t: { title: titleOf(group) } }}
               </h2>
-              @if (teacherDueOf(group) || dueOf(group)) {
+              @if (dueOf(group)) {
                 <p class="bar-meta">
-                  <!-- Only how much time is left; the exact dates live in each badge's tooltip. -->
-                  @if (teacherDueOf(group); as teacher) {
-                    <generic-badge
-                      tone="gold"
-                      appearance="soft"
-                      size="sm"
-                      [explanation]="
-                        'manualCorrection.focus.teacherDueExplanation' | t: { when: teacher.when }
-                      "
-                    >
-                      {{
-                        'manualCorrection.focus.teacherDueBadge' | t: { timeLeft: teacher.timeLeft }
-                      }}
-                    </generic-badge>
-                  }
+                  <!-- Only how much time is left; the exact date lives in the badge's tooltip. -->
                   @if (dueOf(group); as due) {
                     <generic-badge
                       tone="neutral"
@@ -348,90 +334,18 @@ interface GroupDeadline {
               </generic-button>
             </div>
 
+            <!-- The question being graded and the rubric at hand; the answers are picked in the rail. -->
             <div class="bar-main">
-              <button
-                genericButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-answer-prev
-                [disabled]="!previousId()"
-                [attr.aria-label]="'manualCorrection.focus.previousLabel' | t"
-                (click)="select(previousId())"
-              >
-                <generic-icon name="arrow-left" [size]="14" label="" />
-                {{ 'manualCorrection.focus.previous' | t }}
-              </button>
               @if (questions()[0]; as question) {
                 <div class="bar-question">
-                  <span class="bar-eyebrow">
-                    {{
-                      'manualCorrection.focus.questionEyebrow'
-                        | t: { position: activeQuestionPosition() || 1 }
-                    }}
-                  </span>
                   <p
                     class="statement-text is-clamped"
                     [id]="'statement-' + question.first.correctionId"
                   >
                     {{ question.first.statement | statementText }}
                   </p>
-                  <generic-badge tone="neutral" appearance="soft" size="sm">
-                    {{
-                      'manualCorrection.focus.maxPoints'
-                        | t: { max: maxOf(question.first), scale: question.first.gradeScale }
-                    }}
-                  </generic-badge>
                 </div>
               }
-              <!-- The one counter of the page: what is done, and what still needs a second look. -->
-              <div class="bar-progress">
-                <generic-progress
-                  class="group-progress"
-                  tone="success"
-                  size="sm"
-                  [value]="group.gradedCount"
-                  [max]="group.answers.length"
-                  [ariaLabel]="'manualCorrection.group.progressLabel' | t"
-                  [valueText]="
-                    'manualCorrection.group.progress'
-                      | t: { done: group.gradedCount, total: group.answers.length }
-                  "
-                  [showValue]="false"
-                />
-                <p class="status-line">
-                  {{
-                    'manualCorrection.focus.gradedCount'
-                      | t: { done: group.gradedCount, total: group.answers.length }
-                  }}
-                  @if (flaggedCount() > 0) {
-                    <span class="status-flagged">
-                      · {{ 'manualCorrection.focus.flaggedCount' | t: { count: flaggedCount() } }}
-                    </span>
-                  }
-                </p>
-              </div>
-              @if (activePosition() > 0) {
-                <p class="answer-position">
-                  {{
-                    'manualCorrection.focus.position'
-                      | t: { position: activePosition(), total: group.answers.length }
-                  }}
-                </p>
-              }
-              <button
-                genericButton
-                type="button"
-                variant="secondary"
-                size="sm"
-                data-answer-next
-                [disabled]="!nextId()"
-                [attr.aria-label]="'manualCorrection.focus.nextLabel' | t"
-                (click)="select(nextId())"
-              >
-                {{ 'manualCorrection.focus.next' | t }}
-                <generic-icon name="arrow-right" [size]="14" label="" />
-              </button>
               @if (questions()[0]) {
                 <button
                   genericButton
@@ -1060,8 +974,8 @@ interface GroupDeadline {
         min-width: 0;
       }
 
-      /* The sticky bar: a slim line with the way back and the deadlines, then where the professor
-         is (the question, the progress, the answer) between Previous and Next, and the rubric. */
+      /* The sticky bar: a slim line with the way back and the deadline, then the question and the
+         rubric. The answers are picked in the rail. */
       .focus-bar {
         position: sticky;
         top: var(--bar-top);
@@ -1117,22 +1031,13 @@ interface GroupDeadline {
         gap: var(--space-2) var(--space-4);
       }
 
-      /* The question on one line: its number, its statement cut with an ellipsis, and its worth. */
+      /* The question on one line, its statement cut with an ellipsis. */
       .bar-question {
         display: flex;
         flex: 1 1 18rem;
         align-items: center;
         gap: var(--space-3);
         min-width: 0;
-      }
-
-      .bar-eyebrow {
-        flex: none;
-        font-size: var(--fs-small);
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--tpi-text-secondary);
       }
 
       .bar-question .statement-text {
@@ -1147,35 +1052,6 @@ interface GroupDeadline {
       .bar-question .statement-text.is-clamped {
         -webkit-line-clamp: 1;
         line-clamp: 1;
-      }
-
-      .bar-question generic-badge {
-        flex: none;
-      }
-
-      /* Where you are: the one counter and its bar. */
-      .bar-progress {
-        display: flex;
-        flex: 1 1 14rem;
-        align-items: center;
-        gap: var(--space-3);
-        min-width: 10rem;
-      }
-
-      .bar-progress .group-progress {
-        flex: 1 1 auto;
-      }
-
-      .status-line {
-        flex: none;
-        margin: 0;
-        font-size: var(--fs-small);
-        font-variant-numeric: tabular-nums;
-        color: var(--tpi-text-secondary);
-      }
-
-      .status-flagged {
-        color: var(--tpi-warning);
       }
 
       /* 20rem: the filter (Todas · Pendientes · Corregidas, with three-digit counts) fits the rail
@@ -1355,14 +1231,6 @@ interface GroupDeadline {
         align-content: start;
         gap: var(--space-4);
         min-width: 0;
-      }
-
-      .answer-position {
-        flex: none;
-        margin: 0;
-        font-size: var(--fs-small);
-        font-variant-numeric: tabular-nums;
-        color: var(--tpi-text-secondary);
       }
 
       .statement-text {
@@ -1915,26 +1783,6 @@ export class ManualCorrectionPageComponent {
     return group.answers.find(answer => answer.item.correctionId === id) ?? null;
   });
 
-  /** Place of the answer on screen in its challenge, 1-based; 0 when every answer is graded. */
-  protected readonly activePosition = computed(() => {
-    const active = this.activeAnswer();
-    const answers = this.selectedGroup()?.answers ?? [];
-    return active
-      ? answers.findIndex(answer => answer.item.correctionId === active.item.correctionId) + 1
-      : 0;
-  });
-
-  /** The answer before and after the one on screen, pending or graded; null at either end. */
-  private neighbourId(step: -1 | 1): string | null {
-    const answers = this.selectedGroup()?.answers ?? [];
-    // With nothing on screen (all graded) "previous" is the last answer.
-    const position = this.activeAnswer() ? this.activePosition() - 1 : answers.length;
-    return answers[position + step]?.item.correctionId ?? null;
-  }
-
-  protected readonly previousId = computed(() => this.neighbourId(-1));
-  protected readonly nextId = computed(() => this.neighbourId(1));
-
   /** The whole statement and the rubric, opened from the bar's "Rúbrica"; closed to start. */
   protected readonly rubricShown = signal(false);
 
@@ -1980,11 +1828,6 @@ export class ManualCorrectionPageComponent {
       },
     ];
   });
-
-  /** How many answers still to grade need a second look: a suspect answer or an open integrity alert. */
-  protected readonly flaggedCount = computed(
-    () => (this.selectedGroup()?.pending ?? []).filter(item => this.isFlagged(item)).length,
-  );
 
   /**
    * The rows of the rail: every answer of the challenge in its fixed place, with who wrote it and its
@@ -2102,15 +1945,6 @@ export class ManualCorrectionPageComponent {
       block.answers.some(answer => answer.item.correctionId === active.item.correctionId),
     );
     return question ? [{ ...question, answers: [active] }] : [];
-  });
-
-  protected readonly activeQuestionPosition = computed(() => {
-    const active = this.activeAnswer();
-    return (
-      this.allQuestions().findIndex(block =>
-        block.answers.some(answer => answer.item.correctionId === active?.item.correctionId),
-      ) + 1
-    );
   });
 
   /**
@@ -2265,19 +2099,6 @@ export class ManualCorrectionPageComponent {
    */
   protected dueOf(group: QueueGroup): GroupDeadline | null {
     return group.dueAt ? this.deadlineAt(group.dueAt) : null;
-  }
-
-  /**
-   * HU96: the professor's own deadline of a group, only while it is ahead. After
-   * it the answers go to the AI and only the cutoff of {@link dueOf} is left.
-   * @param group the group
-   * @returns the deadline, how long is left and the local date, or null
-   */
-  protected teacherDueOf(group: QueueGroup): GroupDeadline | null {
-    if (!group.teacherDueAt || new Date(group.teacherDueAt).getTime() <= this.now()) {
-      return null;
-    }
-    return this.deadlineAt(group.teacherDueAt);
   }
 
   /**

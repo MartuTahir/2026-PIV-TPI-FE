@@ -200,6 +200,10 @@ describe('ManualCorrectionPageComponent', () => {
     fixture.detectChanges();
   };
 
+  /** What the grade form on screen says, with its maximum. */
+  const gradeFormText = (fixture: ComponentFixture<ManualCorrectionPageComponent>): string =>
+    host(fixture).querySelector('app-correction-grade-form')?.textContent ?? '';
+
   /** The rows of the answer rail, in the order of the challenge. */
   const rows = (fixture: ComponentFixture<ManualCorrectionPageComponent>): HTMLButtonElement[] => [
     ...host(fixture).querySelectorAll<HTMLButtonElement>('.answer-rail [data-answer-row]'),
@@ -523,8 +527,8 @@ describe('ManualCorrectionPageComponent', () => {
     const fixture = render('content-1');
 
     expect(host(fixture).querySelectorAll('[data-correction]').length).toBe(1);
-    expect(text(fixture)).toContain('Respuesta 1 de 2');
-    expect(text(fixture)).not.toContain('Respuesta 2 de 2');
+    expect(rows(fixture)[0].getAttribute('aria-current')).toBe('true');
+    expect(rows(fixture)[1].getAttribute('aria-current')).toBeNull();
     expect(text(fixture)).toContain('Explique la herencia');
     openRubric(fixture);
     expect(text(fixture)).toContain('Maximo 10 lineas');
@@ -603,7 +607,7 @@ describe('ManualCorrectionPageComponent', () => {
     expect(service.settle).toHaveBeenCalledWith('corr-1', 17.5, null, undefined);
     expect(service.reload).toHaveBeenCalled();
     expect(text(fixture)).toContain('la nota del desafío ya quedó calculada');
-    expect(text(fixture)).toContain('Respuesta 2 de 2');
+    expect(rows(fixture)[1].getAttribute('aria-current')).toBe('true');
     expect(text(fixture)).toContain('Defina interfaz');
   });
 
@@ -663,7 +667,7 @@ describe('ManualCorrectionPageComponent', () => {
     );
 
     const fixture = render('content-1');
-    expect(text(fixture)).toContain('Máx. 2,50 pts');
+    expect(gradeFormText(fixture)).toContain('2,50');
     typeGrade(fixture, '2,25');
     click(fixture, 'Guardar');
 
@@ -677,7 +681,7 @@ describe('ManualCorrectionPageComponent', () => {
     );
 
     const fixture = render('content-1');
-    expect(text(fixture)).toContain('Máx. 3,33 pts');
+    expect(gradeFormText(fixture)).toContain('3,33');
     typeGrade(fixture, '3,33');
     click(fixture, 'Guardar');
 
@@ -789,14 +793,13 @@ describe('ManualCorrectionPageComponent', () => {
       }
     };
 
-    it('shows the professor deadline and the real cutoff, not the HU82 deadline', () => {
+    it('shows only the real cutoff in the bar, not the professor deadline nor the HU82 one', () => {
       atNoon(() => {
         pendingValue.set([answer()]);
         countValue.set(counts('2026-10-11T17:00:00Z'));
 
         const focus = text(render('content-1'));
-        expect(focus).toContain('Tu plazo vence en 5 h');
-        expect(focus).toContain('después corrige la IA');
+        expect(focus).not.toContain('Tu plazo vence');
         expect(focus).toContain('Cierra en 46 h');
       });
     });
@@ -970,12 +973,10 @@ describe('ManualCorrectionPageComponent', () => {
         countValue.set(counts('2026-10-11T17:00:00Z'));
 
         const fixture = render('content-1');
-        expect(text(fixture)).toContain('Tu plazo vence en menos de 1 h');
 
         vi.advanceTimersByTime(60_000);
         fixture.detectChanges();
         expect(service.reload).toHaveBeenCalledTimes(1);
-        expect(text(fixture)).not.toContain('Tu plazo vence');
 
         // Once more after the service's sweep surely marked the handoff.
         vi.advanceTimersByTime(120_000);
@@ -1255,7 +1256,6 @@ describe('ManualCorrectionPageComponent', () => {
       const rows = [...host(fixture).querySelectorAll('[data-correction]')];
 
       expect(rows.map(row => row.getAttribute('data-correction'))).toEqual(['a']);
-      expect(text(fixture)).toContain('Respuesta 1 de 3');
       expect(text(fixture)).not.toContain('Segunda');
       expect(host(fixture).querySelectorAll('app-correction-grade-form').length).toBe(1);
       expect(text(fixture)).toContain('Guardar y continuar');
@@ -1372,9 +1372,6 @@ describe('ManualCorrectionPageComponent', () => {
       answer({ correctionId: 'c', statement: 'Primera' }),
     ];
 
-    const statusText = (fixture: ComponentFixture<ManualCorrectionPageComponent>): string =>
-      host(fixture).querySelector('.status-line')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
-
     it('draws one rail row per answer, with the score of the graded ones and a state that is not only color', () => {
       pendingValue.set(mixed());
 
@@ -1428,24 +1425,7 @@ describe('ManualCorrectionPageComponent', () => {
       expect(rows(fixture)[0].getAttribute('aria-current')).toBe('true');
     });
 
-    it('shows the progress in the bar and the position next to Anterior and Siguiente', () => {
-      pendingValue.set(mixed());
-
-      const fixture = render('content-1');
-      const position = (): string =>
-        host(fixture).querySelector('.answer-position')?.textContent?.replace(/\s+/g, ' ').trim() ??
-        '';
-
-      expect(statusText(fixture)).toBe('1/3 corregidas');
-      expect(position()).toBe('Respuesta 2 de 3');
-      press(fixture, rows(fixture)[2]);
-      expect(statusText(fixture)).toBe('1/3 corregidas');
-      expect(position()).toBe('Respuesta 3 de 3');
-      // The old duplicates of the counters are gone.
-      expect(host(fixture).querySelector('.progress-label, .answer-title')).toBeNull();
-    });
-
-    it('counts the pending answers to review in the bar', () => {
+    it('leaves the counters, the position and Anterior / Siguiente out of the bar: the rail has them', () => {
       pendingValue.set([
         answer({ correctionId: 'a', suggestion: suggestion({ suspectAnswer: true }) }),
         answer({ correctionId: 'b' }),
@@ -1453,7 +1433,20 @@ describe('ManualCorrectionPageComponent', () => {
 
       const bar = host(render('content-1')).querySelector('.focus-bar')!;
 
-      expect(bar.textContent).toContain('1 para revisar');
+      expect(bar.textContent).not.toContain('corregidas');
+      expect(bar.textContent).not.toContain('para revisar');
+      expect(bar.textContent).not.toContain('Respuesta 1 de 2');
+      expect(
+        bar.querySelector('generic-progress, [data-answer-prev], [data-answer-next]'),
+      ).toBeNull();
+    });
+
+    it('marks its own way back, so the shell does not draw a second one above the bar', () => {
+      pendingValue.set(mixed());
+
+      const back = host(render('content-1')).querySelectorAll('.focus-bar a[data-own-back]');
+
+      expect(back.length).toBe(1);
     });
 
     it('centres the filter over the rail', () => {
@@ -1473,24 +1466,6 @@ describe('ManualCorrectionPageComponent', () => {
       expect(shown(fixture)).toBe('c');
       expect(rows(fixture)[2].getAttribute('aria-current')).toBe('true');
       expect(rows(fixture)[1].getAttribute('aria-current')).toBeNull();
-    });
-
-    it('moves through every answer with Anterior and Siguiente, pending or graded', () => {
-      pendingValue.set(mixed());
-
-      const fixture = render('content-1');
-      const prev = (): HTMLButtonElement =>
-        host(fixture).querySelector<HTMLButtonElement>('[data-answer-prev]')!;
-      const next = (): HTMLButtonElement =>
-        host(fixture).querySelector<HTMLButtonElement>('[data-answer-next]')!;
-
-      press(fixture, next());
-      expect(shown(fixture)).toBe('c');
-      expect(next().disabled).toBe(true);
-      press(fixture, prev());
-      press(fixture, prev());
-      expect(shown(fixture)).toBe('a');
-      expect(prev().disabled).toBe(true);
     });
 
     it('re-opens a graded answer with its grade and feedback, asking for the reason to change it', () => {
@@ -1587,7 +1562,7 @@ describe('ManualCorrectionPageComponent', () => {
       expect(root.querySelector('.rubric-panel')).toBeNull();
     });
 
-    it('names the question in the bar: its number, its statement on one line and its worth', () => {
+    it('names the question in the bar with its statement on one line, without number or worth', () => {
       pendingValue.set([
         answer({ correctionId: 'a' }),
         answer({ correctionId: 'b', statement: 'Otra pregunta' }),
@@ -1596,17 +1571,16 @@ describe('ManualCorrectionPageComponent', () => {
       const fixture = render('content-1');
       const question = host(fixture).querySelector('.bar-question')!;
 
-      expect(question.querySelector('.bar-eyebrow')?.textContent).toContain('Pregunta 1');
+      expect(question.textContent).not.toContain('Pregunta 1');
       expect(question.querySelector('.statement-text')?.textContent).toContain(
         'Explique la herencia',
       );
       expect(question.querySelector('.statement-text')?.classList.contains('is-clamped')).toBe(
         true,
       );
-      expect(question.textContent).toContain('Máx. 25,00 pts');
+      expect(question.textContent).not.toContain('Máx.');
 
       press(fixture, rows(fixture)[1]);
-      expect(question.querySelector('.bar-eyebrow')?.textContent).toContain('Pregunta 2');
       expect(question.textContent).toContain('Otra pregunta');
     });
 
