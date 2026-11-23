@@ -39,7 +39,7 @@
       <generic-segmented
         size="sm"
         [label]="'courses.notebook.summary.levelLabel' | t"
-        [options]="levelOptions"
+        [options]="levelOptions()"
         [value]="p.level"
         [disabled]="saving()"
         (valueChange)="onLevelChange($event)"

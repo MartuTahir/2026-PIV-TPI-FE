@@ -1,9 +1,16 @@
+import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { SummaryPlan } from '../../../data-access/notebook.models';
 import { NotebookPdfModalComponent, pdfCost } from './notebook-pdf-modal.component';
+
+/** The protected form signals the spec drives. */
+interface ModalForm {
+  name: WritableSignal<string>;
+  fontSize: WritableSignal<'normal' | 'large'>;
+}
 
 const mockPlan: SummaryPlan = {
   title: 'Microservicios con Kafka',
@@ -63,6 +70,8 @@ describe('NotebookPdfModalComponent', () => {
     component = fixture.componentInstance;
   });
 
+  const form = (): ModalForm => component as unknown as ModalForm;
+
   function open(inputs: Record<string, unknown> = {}): void {
     fixture.componentRef.setInput('plan', mockPlan);
     fixture.componentRef.setInput('version', 2);
@@ -116,5 +125,28 @@ describe('NotebookPdfModalComponent', () => {
   it('tells the failure the page passes', () => {
     open({ failure: 'courses.notebook.pdfModal.errors.pages', failureMax: 6 });
     expect(text()).toContain('Se pueden pedir hasta 6 hojas.');
+  });
+
+  it('keeps what the student chose when the plan changes while it is open', () => {
+    open();
+    form().name.set('Mi resumen');
+    form().fontSize.set('large');
+    fixture.componentRef.setInput('plan', { ...mockPlan, title: 'Otro título' });
+    fixture.detectChanges();
+
+    let submitted: { name?: string; fontSize?: string } | null = null;
+    component.submitPdf.subscribe(value => (submitted = value));
+    submitButton()?.click();
+    expect(submitted).toMatchObject({ name: 'Mi resumen', fontSize: 'large' });
+  });
+
+  it('starts again from the plan when it is opened again', () => {
+    open();
+    form().name.set('Mi resumen');
+    fixture.componentRef.setInput('open', false);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    expect(form().name()).toBe('Microservicios con Kafka');
   });
 });

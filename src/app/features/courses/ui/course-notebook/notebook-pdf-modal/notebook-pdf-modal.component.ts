@@ -113,15 +113,15 @@ export class NotebookPdfModalComponent {
   protected readonly sourcesList = signal(true);
   protected readonly labelIds = signal<ReadonlySet<string>>(new Set());
 
-  protected readonly pageSizeOptions: GenericSegmentedOption[] = [
+  protected readonly pageSizeOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'a4', label: this.i18n.t('courses.notebook.pdfModal.sizes.a4') },
     { value: 'letter', label: this.i18n.t('courses.notebook.pdfModal.sizes.letter') },
-  ];
+  ]);
 
-  protected readonly fontSizeOptions: GenericSegmentedOption[] = [
+  protected readonly fontSizeOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'normal', label: this.i18n.t('courses.notebook.pdfModal.fonts.normal') },
     { value: 'large', label: this.i18n.t('courses.notebook.pdfModal.fonts.large') },
-  ];
+  ]);
 
   /** The pages typed, or `NaN` when they are not a whole number. */
   protected readonly pages = computed(() => {
@@ -239,11 +239,13 @@ export class NotebookPdfModalComponent {
   });
 
   constructor() {
-    // Every opening starts from the plan on screen: its title and the pages that fit.
+    // Every opening starts from the plan on screen: its title and the pages that fit. A new plan
+    // value while it is open does not wipe what the student already chose.
+    let wasOpen = false;
     effect(() => {
-      if (!this.open()) return;
-      const plan = this.plan();
-      untracked(() => this.resetForm(plan));
+      const isOpen = this.open();
+      if (isOpen && !wasOpen) untracked(() => this.resetForm(this.plan()));
+      wasOpen = isOpen;
     });
   }
 

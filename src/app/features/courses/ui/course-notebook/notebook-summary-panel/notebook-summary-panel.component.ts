@@ -110,10 +110,12 @@ export class NotebookSummaryPanelComponent {
   protected readonly titleMax = SUMMARY_SECTION_TITLE_MAX;
   protected readonly maxTags = SUMMARY_PLAN_MAX_TAGS;
 
-  protected readonly levelOptions: GenericSegmentedOption[] = LEVELS.map(level => ({
-    value: level,
-    label: this.i18n.t(`courses.notebook.summary.levels.${level}`),
-  }));
+  protected readonly levelOptions = computed<GenericSegmentedOption[]>(() =>
+    LEVELS.map(level => ({
+      value: level,
+      label: this.i18n.t(`courses.notebook.summary.levels.${level}`),
+    })),
+  );
 
   /** The section being renamed and the title typed so far. */
   protected readonly renamingId = signal<string | null>(null);
