@@ -1,9 +1,10 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideSystemSettingsTesting } from '../../../../../core/config/system-settings/system-settings.testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
 import { BehaviorSubject, NEVER, Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +37,7 @@ import {
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { AiGradeReviewService } from '../../../../courses/data-access/ai-grade-review.service';
+import { ITEM_RECAP_SEEN_STATE } from '../../../data-access/node-feedback.service';
 import { PracticalReviewPageComponent, authorFullName } from './practical-review-page.component';
 
 const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
@@ -276,6 +278,7 @@ describe('PracticalReviewPageComponent', () => {
     query: Record<string, string> = {},
     data: Record<string, unknown> = {},
     attemptId = 'a1',
+    beforeCreate?: () => void,
   ): Promise<void> => {
     attemptParam = new BehaviorSubject(convertToParamMap({ attemptId }));
     TestBed.configureTestingModule({
@@ -327,6 +330,7 @@ describe('PracticalReviewPageComponent', () => {
       ],
     });
     http = TestBed.inject(HttpTestingController);
+    beforeCreate?.();
     fixture = TestBed.createComponent(PracticalReviewPageComponent);
     await tick();
   };
@@ -380,6 +384,9 @@ describe('PracticalReviewPageComponent', () => {
       ?.click();
     await tick();
   };
+
+  // The attempts whose item recap was played are kept in the browser: every test starts without any.
+  beforeEach(() => localStorage.clear());
 
   afterEach(() => {
     vi.useRealTimers();
@@ -4680,6 +4687,19 @@ describe('PracticalReviewPageComponent', () => {
       // No Accounting read at all (movements, inventory or account), whatever its query string.
       http.expectNone(req => req.url.includes('/accounting/'));
 
+      // The first opening plays the recap of the items; "Ver resumen" goes on to the summary.
+      expect(fixture.componentInstance.showItemRecap()).toBe(true);
+      expect(fixture.componentInstance.itemRecapItems()).toEqual([
+        expect.objectContaining({
+          id: 'coin-1',
+          kind: 'coins-boost',
+          used: true,
+          remainingUses: 0,
+        }),
+      ]);
+      fixture.componentInstance.openSummaryFromRecap();
+      await tick();
+
       expect(fixture.componentInstance.view()).toBe('ready');
       expect(fixture.componentInstance.coins()).toBe(15);
       expect(fixture.componentInstance.earnedCoins()).toBe('+15');
@@ -4698,6 +4718,9 @@ describe('PracticalReviewPageComponent', () => {
       http
         .expectOne(PRACTICAL('a1', 'submission'))
         .flush({ attempt_id: 'a1', files_available: true });
+      await tick();
+      // The attempt used an item: its recap comes first.
+      fixture.componentInstance.openSummaryFromRecap();
       await tick();
 
       const coinsText = (): string =>
@@ -4799,6 +4822,9 @@ describe('PracticalReviewPageComponent', () => {
       }
 
       const page = fixture.componentInstance;
+      // The attempt used an item: its recap comes first.
+      page.openSummaryFromRecap();
+      await tick();
       expect(page.view()).toBe('ready');
       expect(page.lifeOutcomeState()?.kind).toBe('confirmed');
       expect(page.coinsStatus()).toBe('PENDING');
@@ -4818,6 +4844,98 @@ describe('PracticalReviewPageComponent', () => {
       http
         .match(PRACTICAL('a1', 'submission'))
         .forEach(req => req.flush({ attempt_id: 'a1', files_available: true }));
+    });
+
+    describe('item recap before the summary', () => {
+      const shieldBreakdown = (): Record<string, unknown> =>
+        accountingBreakdown({
+          items: {
+            status: 'CONFIRMED',
+            summary: [
+              {
+                item_instance_id: 'shield-1',
+                item_name: 'Escudo',
+                item_type: 'SHIELD',
+                item_effect: 'ABSORB_FAILURE',
+                icon_shape: null,
+                icon_variant: null,
+                net_charges_spent: 1,
+                remaining_uses_after: 1,
+                max_charges: 2,
+              },
+            ],
+            entries: [],
+          },
+        });
+      const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+      const openWithShield = async (): Promise<void> => {
+        economicBreakdownBody = shieldBreakdown();
+        await openReady([], review());
+        http
+          .match(PRACTICAL('a1', 'submission'))
+          .forEach(req => req.flush({ attempt_id: 'a1', files_available: true }));
+        await tick();
+      };
+
+      it('plays the recap on the first opening instead of the tabs, and "Ver resumen" opens them', async () => {
+        await openWithShield();
+
+        expect(host().querySelector('app-attempt-item-recap')).not.toBeNull();
+        expect(host().querySelector('generic-tabs')).toBeNull();
+        expect(text()).toContain('Escudo');
+
+        host().querySelector<HTMLButtonElement>('.item-recap-actions button')?.click();
+        await tick();
+
+        expect(host().querySelector('app-attempt-item-recap')).toBeNull();
+        expect(host().querySelector('generic-tabs')).not.toBeNull();
+        expect(host().querySelector('.summary-card')).not.toBeNull();
+      });
+
+      it('does not play it again once seen for the attempt', async () => {
+        await openWithShield();
+        expect(fixture.componentInstance.showItemRecap()).toBe(true);
+        TestBed.resetTestingModule();
+
+        await openWithShield();
+        expect(fixture.componentInstance.showItemRecap()).toBe(false);
+        expect(host().querySelector('.summary-card')).not.toBeNull();
+      });
+
+      it('skips it when the roadmap already played it', async () => {
+        economicBreakdownBody = shieldBreakdown();
+        await open({}, {}, 'a1', () => {
+          // The roadmap opens the review with this navigation state.
+          Object.defineProperty(TestBed.inject(Router), 'currentNavigation', {
+            value: signal({ extras: { state: { [ITEM_RECAP_SEEN_STATE]: true } } }),
+          });
+        });
+        http.expectOne(REVIEW('a1')).flush(review());
+        await answerList([]);
+        http
+          .match(PRACTICAL('a1', 'submission'))
+          .forEach(req => req.flush({ attempt_id: 'a1', files_available: true }));
+        await tick();
+
+        expect(fixture.componentInstance.view()).toBe('ready');
+        expect(fixture.componentInstance.itemRecapItems().length).toBe(1);
+        expect(fixture.componentInstance.showItemRecap()).toBe(false);
+        expect(host().querySelector('.summary-card')).not.toBeNull();
+      });
+
+      it('skips it when the attempt used no items', async () => {
+        economicBreakdownBody = accountingBreakdown({
+          items: { status: 'CONFIRMED', summary: [], entries: [] },
+        });
+        await openReady([], review());
+        http
+          .match(PRACTICAL('a1', 'submission'))
+          .forEach(req => req.flush({ attempt_id: 'a1', files_available: true }));
+        await tick();
+
+        expect(fixture.componentInstance.showItemRecap()).toBe(false);
+        expect(host().querySelector('.summary-card')).not.toBeNull();
+      });
     });
 
     it('never requests economic-breakdown in teacher mode', async () => {

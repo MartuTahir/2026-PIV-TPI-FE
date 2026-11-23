@@ -135,6 +135,7 @@ import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import {
   NodeFeedbackService,
+  ITEM_RECAP_SEEN_STATE,
   itemRecapItems,
   ITEM_RECAP_KINDS,
   type AttemptItemRecapItem,
@@ -3257,8 +3258,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const challengeId = this.activityOf(fb.tower.moduleId)?.challengeId;
     if (!challengeId) return;
     this.keepReturnPose();
+    // The roadmap already played the item recap of the attempt: the review goes to its summary.
     void this.router.navigate(['/attempts', attemptId, 'review'], {
       queryParams: { challengeId, courseId: this.aid() },
+      state: { [ITEM_RECAP_SEEN_STATE]: true },
     });
   }
 
