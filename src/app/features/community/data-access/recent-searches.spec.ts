@@ -28,6 +28,36 @@ describe('pushRecentSearch', () => {
     expect(next).not.toContain(`term ${MAX_RECENT_SEARCHES - 1}`);
   });
 
+  it('replaces the latest term when the new one extends it', () => {
+    expect(pushRecentSearch(['Pa'], 'Par')).toEqual(['Par']);
+    expect(pushRecentSearch(['Par'], 'Para')).toEqual(['Para']);
+  });
+
+  it('replaces the latest term when the new one is a shorter prefix of it', () => {
+    expect(pushRecentSearch(['Para'], 'Pa')).toEqual(['Pa']);
+  });
+
+  it('compares prefixes without regard to case or extra spaces', () => {
+    expect(pushRecentSearch(['  PARA  '], 'paradigma')).toEqual(['paradigma']);
+  });
+
+  it('keeps an older unrelated term when a prefix replaces the latest one', () => {
+    expect(pushRecentSearch(['java', 'javascript'], 'javas')).toEqual(['javas', 'javascript']);
+    expect(pushRecentSearch(['spring', 'javascript'], 'java')).toEqual([
+      'java',
+      'spring',
+      'javascript',
+    ]);
+  });
+
+  it('only compares against the most recent term', () => {
+    expect(pushRecentSearch(['spring', 'java'], 'javascript')).toEqual([
+      'javascript',
+      'spring',
+      'java',
+    ]);
+  });
+
   it('ignores terms that are too short or too long', () => {
     expect(pushRecentSearch(['jpa'], ' a ')).toEqual(['jpa']);
     expect(pushRecentSearch(['jpa'], 'x'.repeat(81))).toEqual(['jpa']);
