@@ -16,6 +16,7 @@
     },
     "eyebrow": "Unit · Resources",
     "title": "Add resources",
+    "newTitle": "New resource",
     "lead": "Create the content your students will see",
     "stepsLabel": "Steps",
     "stepOf": "Step {{ step }} of {{ total }}",
@@ -18580,7 +18581,11 @@
           "cancelConfirmTitle": "Cancel the scheduled change?",
           "cancelConfirmBody": "The function stays as it is. The change stays in the history as cancelled.",
           "cancelled": "The scheduled change was cancelled",
-          "none": "There is no scheduled change to cancel."
+          "none": "There is no scheduled change to cancel.",
+          "fallbackOn": "With the organization fallback, no limit.",
+          "fallbackCapped": "With the organization fallback, up to {{ amount }} USD {{ period }}.",
+          "fallbackOff": "Without the organization fallback.",
+          "replacedOnSave": "Saving another change replaces this one."
         },
         "fallback": {
           "title": "Backup with the organization API key",
@@ -18761,7 +18766,7 @@
         "fallbackDialog": {
           "title": "Organization fallback",
           "hint": "If the teacher's key is missing, fails or runs out of balance, the organization's key is used, and the organization pays for that use.",
-          "hintReadOnly": "To change the fallback, apply the change “Now”.",
+          "hintScheduled": "With a date, the fallback and its limit change together with the credential, on that date.",
           "switch": "Use the organization's key as a fallback",
           "capLabel": "Limit per course",
           "capPlaceholder": "No limit",
@@ -20647,8 +20652,9 @@
       "promotionGroup": "Promotion (P90)",
       "riskGroup": "At risk (P10)",
       "maxLostLives": "Maximum lives lost",
-      "promotionPct": "Minimum percentage of required challenges passed",
-      "riskPct": "At risk when the percentage passed is below",
+      "promotionPct": "Minimum share of required challenges passed for promotion candidacy",
+      "riskPct": "Required challenges passed threshold",
+      "riskScope": "This only applies to the bottom of the ranking. A student in that range is at risk if they passed less than this percentage.",
       "unconfirmed": "Roadmap returned different settings. Reload the page to see which values were saved.",
       "invalidThreshold": "Enter a whole number within the allowed range.",
       "fieldsDescription": "The compact view obscures classmates’ names and avatars. The full view displays them. Choose which other data appears in each view.",
@@ -20718,7 +20724,8 @@
       "lostLives": "Tie broken by lost lives",
       "completedExercises": "Tie broken by exercises",
       "reachedFirst": "Tie broken by reaching it first",
-      "shared": "Shared position"
+      "shared": "Shared position",
+      "sharedPosition": "Tied at position {{ position }}"
     },
     "podium3d": {
       "stageLabel": "3D ranking podium",
@@ -20874,9 +20881,6 @@
         "p90Position": "P90 · promotion candidates through position {{ position }} of {{ total }}",
         "p10Position": "P10 · first student at risk · position {{ position }} of {{ total }}"
       },
-      "requirements": {
-        "open": "View details and promotion requirements"
-      },
       "state": {
         "promo": "Candidate",
         "regular": "Not a candidate",
@@ -21021,11 +21025,11 @@
         "title": "Conditions for a P90 place",
         "lostLives": "Lives lost (maximum {{ max }})",
         "lostLivesValue": "{{ n }} lost",
-        "mandatory": "Mandatory challenges passed (minimum {{ min }}%)",
+        "mandatory": "Mandatory challenges passed (minimum\u00a0{{ min }}%)",
         "mandatoryEmpty": "There are no mandatory challenges in the course yet.",
         "mandatoryEmptyBadge": "No challenges",
-        "mandatoryValue": "{{ pct }} % of mandatory challenges passed",
-        "mandatoryCount": "{{ passed }} of {{ total }} mandatory challenges passed ({{ pct }} %)",
+        "mandatoryValue": "{{ pct }}\u00a0% of mandatory challenges passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory challenges passed ({{ pct }}\u00a0%)",
         "mandatoryNote": "The remaining challenges are not recorded as passed; some may not have been attempted.",
         "toComplete": "To complete",
         "ok": "Met",
@@ -26081,7 +26085,6 @@
         "sixSeven": "Six Seven",
         "samba": "Samba",
         "thriller": "Thriller",
-        "twerk": "Twerk",
         "breakdance": "Breakdance",
         "thriller3": "Thriller · Part 3",
         "thriller4": "Thriller · Part 4",
@@ -31389,6 +31392,8 @@
     "replaceResourceConfirmBody": "You are about to replace {{ name }}. When you publish the new one, the current one is removed from the course and cannot be recovered.",
     "replaceResourceConfirmLabel": "Choose replacement",
     "uploadedResourceStatus": "File published",
+    "pendingResourceStatus": "Published when the node is saved",
+    "publishOnSaveError": "We could not publish the resource, so the node was not saved. Check the connection and save again.",
     "resourcePublishedTitle": "Resource published successfully",
     "resourcePublishedBody": "The resource is linked to this reading. You can remove it and upload another before saving.",
     "removePublishedResourceAria": "Remove published resource {{ name }}",

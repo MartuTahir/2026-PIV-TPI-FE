@@ -16,6 +16,7 @@
     },
     "eyebrow": "Unidad · Recursos",
     "title": "Agregar recursos",
+    "newTitle": "Nuevo recurso",
     "lead": "Creá el contenido que verán tus estudiantes",
     "stepsLabel": "Pasos",
     "stepOf": "Paso {{ step }} de {{ total }}",
@@ -18580,7 +18581,11 @@
           "cancelConfirmTitle": "¿Cancelar el cambio programado?",
           "cancelConfirmBody": "La función sigue como está. El cambio queda en el historial como cancelado.",
           "cancelled": "Se canceló el cambio programado",
-          "none": "No hay un cambio programado para cancelar."
+          "none": "No hay un cambio programado para cancelar.",
+          "fallbackOn": "Con respaldo de la organización, sin límite.",
+          "fallbackCapped": "Con respaldo de la organización, hasta {{ amount }} USD {{ period }}.",
+          "fallbackOff": "Sin respaldo de la organización.",
+          "replacedOnSave": "Si guardás otro cambio, reemplaza a este."
         },
         "fallback": {
           "title": "Respaldo con la API key de la organización",
@@ -18761,7 +18766,7 @@
         "fallbackDialog": {
           "title": "Respaldo de la organización",
           "hint": "Si la key del docente falta, falla o se queda sin saldo, se usa la de la organización, que paga ese uso.",
-          "hintReadOnly": "Para cambiar el respaldo, aplicá el cambio «Ahora».",
+          "hintScheduled": "Con una fecha, el respaldo y su límite cambian junto con la credencial, en esa fecha.",
           "switch": "Usar la key de la organización como respaldo",
           "capLabel": "Límite por curso",
           "capPlaceholder": "Sin límite",
@@ -20647,8 +20652,9 @@
       "promotionGroup": "Promoción (P90)",
       "riskGroup": "Riesgo de regularidad (P10)",
       "maxLostLives": "Máximo de vidas perdidas",
-      "promotionPct": "Porcentaje mínimo de desafíos obligatorios aprobados",
-      "riskPct": "En riesgo si el porcentaje de obligatorios aprobados es menor que",
+      "promotionPct": "Mínimo de desafíos obligatorios aprobados para ser candidato",
+      "riskPct": "Umbral de desafíos obligatorios aprobados",
+      "riskScope": "Solo se aplica al tramo inferior del ranking. Queda en riesgo quien aprobó menos de este porcentaje.",
       "unconfirmed": "Roadmap devolvió una configuración distinta. Volvé a cargar la página para ver qué valores quedaron guardados.",
       "invalidThreshold": "Ingresá un número entero dentro del rango permitido.",
       "fieldsDescription": "En la vista compacta, el nombre y el avatar de los compañeros quedan difuminados. En la vista completa, se muestran. Elegí qué otros datos se ven en cada vista.",
@@ -20718,7 +20724,8 @@
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por ejercicios",
       "reachedFirst": "Desempate por llegar primero",
-      "shared": "Puesto compartido"
+      "shared": "Puesto compartido",
+      "sharedPosition": "Empate en el puesto {{ position }}"
     },
     "podium3d": {
       "stageLabel": "Podio 3D del ranking",
@@ -20874,9 +20881,6 @@
         "p90Position": "P90 · candidatos a promoción hasta el puesto {{ position }} de {{ total }}",
         "p10Position": "P10 · primer alumno en riesgo · puesto {{ position }} de {{ total }}"
       },
-      "requirements": {
-        "open": "Ver detalle y condiciones de promoción"
-      },
       "state": {
         "promo": "Candidato",
         "regular": "No candidato",
@@ -21021,11 +21025,11 @@
         "title": "Condiciones para habilitar P90",
         "lostLives": "Vidas perdidas (máximo {{ max }})",
         "lostLivesValue": "{{ n }} perdidas",
-        "mandatory": "Desafíos obligatorios superados (mínimo {{ min }} %)",
+        "mandatory": "Desafíos obligatorios superados (mínimo\u00a0{{ min }}\u00a0%)",
         "mandatoryEmpty": "Todavía no hay desafíos obligatorios en el curso.",
         "mandatoryEmptyBadge": "Sin desafíos",
-        "mandatoryValue": "{{ pct }} % de desafíos obligatorios superados",
-        "mandatoryCount": "{{ passed }} de {{ total }} desafíos obligatorios superados ({{ pct }} %)",
+        "mandatoryValue": "{{ pct }}\u00a0% de desafíos obligatorios superados",
+        "mandatoryCount": "{{ passed }} de {{ total }} desafíos obligatorios superados ({{ pct }}\u00a0%)",
         "mandatoryNote": "Los restantes aún no figuran como superados; pueden estar sin intentar.",
         "toComplete": "Por completar",
         "ok": "Cumplido",
@@ -26081,7 +26085,6 @@
         "sixSeven": "Six Seven",
         "samba": "Samba",
         "thriller": "Thriller",
-        "twerk": "Twerk",
         "breakdance": "Breakdance",
         "thriller3": "Thriller · Parte 3",
         "thriller4": "Thriller · Parte 4",
@@ -31389,6 +31392,8 @@
     "replaceResourceConfirmBody": "Vas a reemplazar {{ name }}. Cuando publiques el nuevo, el actual se elimina del curso y no se puede recuperar.",
     "replaceResourceConfirmLabel": "Elegir reemplazo",
     "uploadedResourceStatus": "Archivo publicado",
+    "pendingResourceStatus": "Se publica al guardar el nodo",
+    "publishOnSaveError": "No pudimos publicar el recurso, así que el nodo no se guardó. Revisá la conexión y volvé a guardar.",
     "resourcePublishedTitle": "Recurso publicado correctamente",
     "resourcePublishedBody": "El recurso quedó vinculado a esta lectura. Podés eliminarlo y subir otro antes de guardar.",
     "removePublishedResourceAria": "Eliminar recurso publicado {{ name }}",

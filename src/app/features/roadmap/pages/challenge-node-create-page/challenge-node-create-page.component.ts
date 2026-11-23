@@ -71,6 +71,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
+import { FormStepsSkeletonComponent } from '../../../../core/ui/form-skeleton/form-steps-skeleton.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
@@ -586,6 +587,7 @@ const NOTHING_SAVED: Progress = {
   standalone: true,
   imports: [
     FormSkeletonComponent,
+    FormStepsSkeletonComponent,
     StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
@@ -988,6 +990,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       (!this.node() || !isEditableActivity(this.node()!)),
   );
   readonly roadmapStatus = this.store.roadmapStatus;
+  /** The wizard is on screen, so the strip of steps beside the title is too. */
+  readonly showSteps = computed(
+    () =>
+      !this.loading() &&
+      !this.archivedView() &&
+      !this.readOnlyLoadFailed() &&
+      !(!this.isReadOnly() && !this.canWrite()) &&
+      !(!this.isReadOnly() && this.roadmapStatus() === 'error') &&
+      !this.nodeMissing() &&
+      !this.unitMissing(),
+  );
   readonly unitMissing = computed(
     () =>
       !this.isReadOnly() &&

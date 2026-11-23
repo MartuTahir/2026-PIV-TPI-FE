@@ -214,8 +214,14 @@ export function isYouTubeNoCookieEmbed(url: string | null): boolean {
   }
 }
 
-/** The issues that stop the content step, in the order the form shows them. */
-export function contentIssues(draft: ResourceDraft): readonly ContentIssue[] {
+/**
+ * The issues that stop the content step, in the order the form shows them.
+ * @param draft what the resource holds
+ * @param keepsFile the resource already has its file in Courses (an edit that does not replace it),
+ * so a draft without a file is complete
+ * @returns what is missing or wrong, empty when the step holds
+ */
+export function contentIssues(draft: ResourceDraft, keepsFile = false): readonly ContentIssue[] {
   const issues: ContentIssue[] = [];
   const title = draft.title.trim();
   if (!draft.kind) issues.push({ field: 'kind', reason: 'missing' });
@@ -228,8 +234,9 @@ export function contentIssues(draft: ResourceDraft): readonly ContentIssue[] {
   }
   switch (draft.kind) {
     case 'file':
-      if (!draft.file) issues.push({ field: 'file', reason: 'missing' });
-      else if (validateContentFile(draft.file)) issues.push({ field: 'file', reason: 'invalid' });
+      if (!draft.file) {
+        if (!keepsFile) issues.push({ field: 'file', reason: 'missing' });
+      } else if (validateContentFile(draft.file)) issues.push({ field: 'file', reason: 'invalid' });
       break;
     case 'link':
       if (!draft.linkUrl.trim()) issues.push({ field: 'link', reason: 'missing' });
@@ -427,7 +434,7 @@ export class ResourceWizardState {
 
   /** The content issues, plus a repeated title when the batch says the title is already taken. */
   readonly issues = computed<readonly ContentIssue[]>(() => {
-    const issues = contentIssues(this.draft());
+    const issues = contentIssues(this.draft(), this.keepsFile());
     if (issues.some(issue => issue.field === 'title') || !this.titleTaken()) return issues;
     const duplicate: ContentIssue = { field: 'title', reason: 'duplicate' };
     const index = issues.findIndex(issue => issue.field !== 'kind');
@@ -437,6 +444,8 @@ export class ResourceWizardState {
   });
   /** Whether the content step holds: this resource's own, or every resource of a batch. */
   readonly contentValid: Signal<boolean>;
+  /** Edit mode: the file is already in Courses, so the draft needs no new one to be complete. */
+  readonly keepsFile = signal(false);
   readonly availabilityProblem = computed(() => availabilityIssue(this.availability()));
   readonly requirementProblem = computed(() => requirementIssue(this.requirement()));
   readonly embedUrl = computed(() => youTubeEmbedUrl(this.draft().videoUrl));

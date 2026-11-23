@@ -1,11 +1,46 @@
 <!-- No back link: «Cancelar» leads out to where the teacher came from, and the breadcrumb stays
      the way up, so the step keeps that height for its work. -->
 <app-page [title]="pageTitle()" backHidden>
+  <!-- The steps sit beside the title, centered, like the other pages that create something: each
+       number is a button that goes to its step, and a step still out of reach is locked. -->
+  @if (showSteps()) {
+    <nav actions class="cn-steps" [attr.aria-label]="'challengeNodeCreate.steps.label' | t">
+      <ol>
+        @for (item of steps(); track item.id; let i = $index; let last = $last) {
+          <li
+            class="cn-step-item"
+            [class.is-active]="i === stepIndex()"
+            [class.is-done]="i < stepIndex()"
+          >
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              [iconOnly]="true"
+              [variant]="i === stepIndex() ? 'primary' : i < stepIndex() ? 'secondary' : 'ghost'"
+              [disabled]="item.locked || saving()"
+              [attr.aria-current]="i === stepIndex() ? 'step' : null"
+              [attr.aria-label]="
+                'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
+              "
+              (click)="goTo(i)"
+            >
+              {{ i + 1 }}
+            </button>
+            <span class="cn-step-label" aria-hidden="true">{{ item.label }}</span>
+          </li>
+          @if (!last) {
+            <li class="cn-step-line" aria-hidden="true"></li>
+          }
+        }
+      </ol>
+    </nav>
+  }
   <!-- While it loads, the placeholder draws the step strip and the two cards of the first step. -->
   @if (loading()) {
+    <app-form-steps-skeleton actions [count]="5" />
     <app-form-skeleton
       layout="split"
-      showSteps
       [steps]="5"
       showActions
       [label]="'challengeNodeCreate.loading' | t"
@@ -70,39 +105,6 @@
           {{ 'challengeNodeCreate.review.alreadyLinked' | t: { name: linked.name } }}
         </generic-callout>
       }
-      <!-- Full-width stepper bar: each number is a button that goes to its step; the name is its
-           caption. GenericStepper makes the whole step one button, number and name together. -->
-      <nav class="cn-steps" [attr.aria-label]="'challengeNodeCreate.steps.label' | t">
-        <ol>
-          @for (item of steps(); track item.id; let i = $index; let last = $last) {
-            <li
-              class="cn-step-item"
-              [class.is-active]="i === stepIndex()"
-              [class.is-done]="i < stepIndex()"
-            >
-              <button
-                type="button"
-                genericButton
-                size="sm"
-                [iconOnly]="true"
-                [variant]="i === stepIndex() ? 'primary' : i < stepIndex() ? 'secondary' : 'ghost'"
-                [disabled]="item.locked || saving()"
-                [attr.aria-current]="i === stepIndex() ? 'step' : null"
-                [attr.aria-label]="
-                  'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
-                "
-                (click)="goTo(i)"
-              >
-                {{ i + 1 }}
-              </button>
-              <span class="cn-step-label" aria-hidden="true">{{ item.label }}</span>
-            </li>
-            @if (!last) {
-              <li class="cn-step-line" aria-hidden="true"></li>
-            }
-          }
-        </ol>
-      </nav>
       <div #wizard class="cn-wizard" [style.min-height.px]="wizardHeight()">
         <!-- The wizard's review tells a failed save inside its own card (Figma 2.9d). -->
         @if (errorMessage() && !(wizardLayout() && step() === 'review')) {

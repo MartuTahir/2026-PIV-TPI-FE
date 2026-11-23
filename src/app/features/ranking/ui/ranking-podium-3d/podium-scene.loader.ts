@@ -1,5 +1,6 @@
 import { InjectionToken, Injector, inject } from '@angular/core';
 
+import { WorldAudioPreferences } from '../../../../core/services/world-audio-preferences.service';
 import type { PodiumAvatar } from './podium-scene/podium-avatar';
 import type { PodiumSceneContent } from './podium-scene/scene';
 import type { PodiumPresentationFrame } from './podium-scene/presentation';
@@ -59,11 +60,14 @@ export type PodiumSceneFactory = (
  */
 export const PODIUM_SCENE_FACTORY = new InjectionToken<PodiumSceneFactory>('PODIUM_SCENE_FACTORY', {
   providedIn: 'root',
-  factory: () => async (host, steps) => {
-    // No WebGL at all (old browsers, jsdom): do not even fetch the chunk.
-    if (typeof WebGLRenderingContext === 'undefined') throw new Error('WebGL is not available');
-    const { PodiumScene } = await import('./podium-scene/scene');
-    return new PodiumScene(host, steps);
+  factory: () => {
+    const preferences = inject(WorldAudioPreferences);
+    return async (host, steps): Promise<PodiumSceneHandle> => {
+      // No WebGL at all (old browsers, jsdom): do not even fetch the chunk.
+      if (typeof WebGLRenderingContext === 'undefined') throw new Error('WebGL is not available');
+      const { PodiumScene } = await import('./podium-scene/scene');
+      return new PodiumScene(host, steps, (): number => preferences.music() / 100);
+    };
   },
 });
 
