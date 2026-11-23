@@ -317,13 +317,14 @@ describe('ChallengeAudiencePickerComponent', () => {
     expect(pickerInstance.loadFailed()).toBe(true);
   });
 
-  it('warns and flags as not savable when "some" has nobody picked', () => {
+  it('shows no fixed notice and flags as not savable when "some" has nobody picked', () => {
     create();
     const pickerInstance = fixture.debugElement.children[0]
       .componentInstance as ChallengeAudiencePickerComponent;
     pickerInstance.setMode('RESTRICTED');
     fixture.detectChanges();
-    expect(picker().textContent).toContain('Elegí al menos un grupo o alumno');
+    // The page says it when the teacher tries to go on; the picker only reports the state.
+    expect(picker().textContent).not.toContain('No marcaste ningún grupo ni alumno');
     expect(host.valid).toBe(false);
   });
 

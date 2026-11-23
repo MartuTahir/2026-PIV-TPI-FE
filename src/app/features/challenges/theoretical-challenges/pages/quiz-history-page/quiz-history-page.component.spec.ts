@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -89,6 +89,7 @@ describe('QuizHistoryPageComponent', () => {
         },
       ],
     });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(QuizHistoryPageComponent);
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
@@ -99,7 +100,11 @@ describe('QuizHistoryPageComponent', () => {
     expect(fixture.componentInstance.canRestore()).toBe(true);
     fixture.componentInstance.restore(entry);
     expect(restore).toHaveBeenCalledWith('challenge-1', 'content-1', 1);
-    expect(reload).toHaveBeenCalled();
+    // The restored version is the challenge's content now: it goes back to the editor, not to the list.
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(String(navigate.mock.calls[0]?.[0])).toContain(
+      '/challenges/theoretical/authoring/challenge-1',
+    );
     context.canWrite.set(false);
     expect(fixture.componentInstance.canRestore()).toBe(false);
   });

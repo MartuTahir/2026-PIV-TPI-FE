@@ -625,7 +625,7 @@ describe('RectifyAnswersPageComponent', () => {
     expect(service.resource.mock.calls[0]?.[0]()).toBe('content-1');
     expect(fixture.componentInstance.versionOptions().map(option => option.label)).toEqual([
       'Versión 2 (3 intentos)',
-      'Versión 1 (1 intentos)',
+      'Versión 1 (1 intento)',
     ]);
     versionsValue.set([]);
     fixture.detectChanges();
@@ -1037,28 +1037,28 @@ describe('RectifyAnswersPageComponent', () => {
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
     const bulkButton = [...host.querySelectorAll('generic-button')].find(btn =>
-      btn.textContent?.includes('Rectificar las'),
+      btn.textContent?.includes('Rectificar la'),
     );
     expect(bulkButton).toBeDefined();
-    expect(bulkButton?.textContent).toContain('Rectificar las 1 respuestas');
+    expect(bulkButton?.textContent).toContain('Rectificar la respuesta');
     expect(bulkButton?.getAttribute('disabled')).toBeNull();
 
-    // Sin pregunta elegida: queda deshabilitado y muestra ayuda visible
+    // Sin pregunta elegida: queda deshabilitado
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1' }));
     fixture.detectChanges();
     const noQuestionBtn = [...host.querySelectorAll('generic-button')].find(btn =>
-      btn.textContent?.includes('Rectificar las'),
+      btn.textContent?.includes('Rectificar la'),
     );
     expect(noQuestionBtn?.querySelector('button')?.disabled).toBe(true);
-    expect(host.querySelector('.bulk-question-help')?.textContent).toContain(
-      'Elegí una pregunta para rectificar en masa',
-    );
+    // La explicación vive en el «?» junto al botón, no en un texto suelto debajo.
+    expect(host.querySelector('.bulk-question-help')).toBeNull();
+    expect(host.querySelector('.bulk-action-area app-field-help')).not.toBeNull();
 
     // Con pregunta elegida pero 0 respuestas
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7', result: 'failed' }));
     fixture.detectChanges();
     const disabledButton = [...host.querySelectorAll('generic-button')].find(btn =>
-      btn.textContent?.includes('Rectificar las'),
+      btn.textContent?.includes('Rectificar la'),
     );
     expect(disabledButton?.textContent).toContain('Rectificar las 0 respuestas');
     expect(disabledButton?.querySelector('button')?.disabled).toBe(true);
@@ -1105,7 +1105,7 @@ describe('RectifyAnswersPageComponent', () => {
     expect(drawer?.textContent).toContain('Es lo que suben o bajan, sumadas');
 
     // Botón de confirmación con N
-    expect(drawer?.textContent).toContain('Rectificar 1 respuestas');
+    expect(drawer?.textContent).toContain('Rectificar la respuesta');
 
     // Cerrar drawer
     page.closeBulkDrawer();

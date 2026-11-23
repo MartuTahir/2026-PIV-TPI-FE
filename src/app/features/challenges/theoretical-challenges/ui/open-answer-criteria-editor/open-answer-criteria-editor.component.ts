@@ -193,8 +193,17 @@ export class OpenAnswerCriteriaEditorComponent {
     () => this.sumHundredths() > FULL_WEIGHT_HUNDREDTHS && !addsUpToFull(this.sumHundredths()),
   );
 
-  /** The sum on screen, with the separators of the active language. */
-  protected readonly sumText = computed(() => this.format(this.sumHundredths()));
+  /**
+   * The sum on screen, with the separators of the active language. Criteria that add up to 100
+   * within the tolerance (three of 33,33) read 100, like the quiz total does, not 99,99.
+   */
+  protected readonly sumText = computed(() =>
+    this.format(
+      !this.isPenalties() && addsUpToFull(this.sumHundredths())
+        ? FULL_WEIGHT_HUNDREDTHS
+        : this.sumHundredths(),
+    ),
+  );
 
   /** How far the sum is from 100, in the same format. */
   protected readonly gapText = computed(() =>

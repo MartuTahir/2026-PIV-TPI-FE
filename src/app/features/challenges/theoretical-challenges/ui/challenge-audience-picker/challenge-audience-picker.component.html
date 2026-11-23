@@ -12,13 +12,16 @@
     }
   </header>
 
-  <generic-segmented
-    class="mode"
-    [label]="'challengeAudience.title' | t"
-    [options]="modeOptions()"
-    [value]="mode()"
-    (valueChange)="setMode($event)"
-  />
+  <div class="mode-row">
+    <generic-segmented
+      class="mode"
+      [label]="'challengeAudience.title' | t"
+      [options]="modeOptions()"
+      [value]="mode()"
+      (valueChange)="setMode($event)"
+    />
+    <app-field-help field="audience" placement="right" />
+  </div>
 
   @if (mode() === 'RESTRICTED') {
     @if (loadFailed()) {
@@ -109,10 +112,6 @@
           {{ 'challengeAudience.remove' | t }}
         </generic-button>
       </generic-callout>
-    }
-
-    @if (nobodyPicked()) {
-      <generic-callout tone="warning" [title]="'challengeAudience.nobodyPicked' | t" />
     }
   }
 </section>

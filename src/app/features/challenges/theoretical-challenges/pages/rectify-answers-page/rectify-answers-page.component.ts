@@ -80,6 +80,7 @@ import {
   BulkRectifyPartialFailure,
   SettledCorrectionsService,
 } from '../../data-access/settled-corrections.service';
+import { FieldHelpComponent } from '../../../ui/field-help/field-help.component';
 import { CorrectionCardComponent } from '../../ui/correction-card/correction-card.component';
 import { AppealQueuePageComponent } from '../appeal-queue-page/appeal-queue-page.component';
 
@@ -93,6 +94,7 @@ const SETTLED_FEEDBACK_MS = 6000;
     PageComponent,
     CorrectionCardComponent,
     ErrorStateComponent,
+    FieldHelpComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -211,10 +213,12 @@ export class RectifyAnswersPageComponent {
   readonly versionOptions = computed<GenericSelectOption[]>(() =>
     (this.versions.value() ?? []).map(version => ({
       value: version.contentId,
-      label: this.i18n.t('rectifyAnswers.filters.versionOption', {
-        number: version.versionNumber,
-        attempts: version.attempts,
-      }),
+      label: this.i18n.t(
+        version.attempts === 1
+          ? 'rectifyAnswers.filters.versionOptionOne'
+          : 'rectifyAnswers.filters.versionOption',
+        { number: version.versionNumber, attempts: version.attempts },
+      ),
     })),
   );
   readonly backTree = computed(() =>

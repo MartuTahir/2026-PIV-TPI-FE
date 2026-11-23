@@ -30,6 +30,7 @@ import { SubmissionTrackingService } from '../../../data-access/submission-track
 import { AppealsCountService } from '../../data-access/appeals-count.service';
 import { ChallengeAudience } from '../../data-access/challenge-audience.models';
 import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
+import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { PendingCorrection, SuggestionStatus } from '../../data-access/manual-correction.models';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
@@ -404,6 +405,10 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         { provide: ChallengesService, useValue: challengesServiceMock },
         { provide: ChallengeAudienceService, useValue: audienceServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
+        {
+          provide: ContentCatalogService,
+          useValue: { historyResource: () => ({ value: signal(undefined) }) },
+        },
         { provide: ManualCorrectionService, useValue: manualCorrectionMock },
         { provide: ToastService, useValue: { success } },
         { provide: StudentExceptionsService, useValue: exceptionsServiceMock },
