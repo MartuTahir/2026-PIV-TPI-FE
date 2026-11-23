@@ -302,6 +302,7 @@
                   <generic-switch
                     class="cn-exam-switch"
                     [label]="'challengeNodeCreate.course.examMode' | t"
+                    [hint]="'challengeNodeCreate.course.examModeHint' | t"
                     [checked]="examOn()"
                     [disabled]="isReadOnly() || saving()"
                     (checkedChange)="setExamMode($event)"
