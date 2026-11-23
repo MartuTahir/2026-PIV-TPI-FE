@@ -1,7 +1,11 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   effect,
+  ElementRef,
+  inject,
+  Injector,
   input,
   output,
   signal,
@@ -26,7 +30,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 
 /**
  * What the parent reports to the card: the server's answer to the address, or `confirmed` once the
- * code was accepted. The card closes its drawer on `verification_resent` and `confirmed`.
+ * code was accepted. The card closes its drawer on `code_required` (the code is asked for in the
+ * row, like the Google card), `verification_resent` and `confirmed`.
  */
 export type SecondaryEmailOutcome = SecondaryEmailResult | 'confirmed';
 
@@ -62,6 +67,17 @@ export class SecondaryEmailCardComponent {
   readonly googleEmail = input<string | null>(null);
   /** The backend asked for the unlink to be accepted first. */
   readonly unlinkRequired = input(false);
+  /**
+   * Dictionary key of a failure of the address or the code. It is shown on the field in use: a
+   * toast would sit under the open drawer, where nobody sees it.
+   */
+  readonly error = input<string | null>(null);
+  /**
+   * The code step failed because of the address itself (for example, it was taken meanwhile): the
+   * drawer opens again with that address, so the person can fix it. A new object each time, so the
+   * same address can be sent back twice.
+   */
+  readonly retryEmail = input<{ email: string } | null>(null);
   readonly emailSubmit = output<string>();
   /** The address, once the person accepted that saving it unlinks Google. */
   readonly unlinkAccepted = output<string>();
@@ -69,6 +85,10 @@ export class SecondaryEmailCardComponent {
   readonly resend = output<void>();
   readonly remove = output<void>();
   readonly opened = output<void>();
+  /** The person left the code step: the row goes back to the saved address. */
+  readonly codeCancel = output<void>();
+  /** The person typed again, so the failure shown on the field no longer applies. */
+  readonly edited = output<void>();
 
   protected readonly formOpen = signal(false);
   protected readonly confirmOpen = signal(false);
@@ -80,13 +100,39 @@ export class SecondaryEmailCardComponent {
   /** "Confirm" was pressed with a code that is not 6 characters long. */
   protected readonly codeInvalid = signal(false);
   private pendingEmail = '';
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   constructor() {
     effect(() => {
       const outcome = this.outcome();
-      if (outcome === 'verification_resent' || outcome === 'confirmed') {
+      if (
+        outcome === 'code_required' ||
+        outcome === 'verification_resent' ||
+        outcome === 'confirmed'
+      ) {
         this.formOpen.set(false);
       }
+      if (outcome === 'code_required') {
+        untracked(() => {
+          this.code.set('');
+          this.codeInvalid.set(false);
+        });
+        // The drawer's opener is gone once the row swaps to the code step: focus the code field.
+        afterNextRender(
+          () => this.host.nativeElement.querySelector<HTMLInputElement>('.srow input')?.focus(),
+          { injector: this.injector },
+        );
+      }
+    });
+    effect(() => {
+      const retry = this.retryEmail();
+      if (!retry) return;
+      untracked(() => {
+        this.draft.set(retry.email);
+        this.emailMissing.set(false);
+        this.formOpen.set(true);
+      });
     });
     effect(() => {
       if (this.unlinkRequired()) this.openUnlinkNotice(untracked(() => this.draft().trim()));
@@ -133,6 +179,18 @@ export class SecondaryEmailCardComponent {
     this.pendingEmail = email;
     this.formOpen.set(false);
     this.unlinkNoticeOpen.set(true);
+  }
+
+  protected editDraft(value: string): void {
+    this.draft.set(value);
+    this.emailMissing.set(false);
+    this.edited.emit();
+  }
+
+  protected editCode(value: string): void {
+    this.code.set(value);
+    this.codeInvalid.set(false);
+    this.edited.emit();
   }
 
   protected submitCode(): void {
