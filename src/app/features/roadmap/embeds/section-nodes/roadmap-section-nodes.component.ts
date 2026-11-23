@@ -2288,10 +2288,12 @@ function wizardKindOf(resource: SectionResource): ResourceKind {
   return resource.kind === 'VIDEO' ? 'video' : 'file';
 }
 
-function readsResource(node: Activity, resource: SectionResource): boolean {
+export function readsResource(node: Activity, resource: SectionResource): boolean {
   if (node.type !== 'theory') return false;
-  // A node linked to a Courses content points at its id, whatever the kind of resource is.
-  if (node.contentId === resource.id) return true;
+  // A node linked to a Courses content reads that one and no other, whatever the kind of resource
+  // is. Falling back to the address here paired two nodes with the same resource whenever two
+  // links shared an address, and left the other resource loose.
+  if (node.contentId) return node.contentId === resource.id;
   if (resource.kind === 'FILE') return false;
   return !!resource.url && node.resourceUrl === resource.url;
 }

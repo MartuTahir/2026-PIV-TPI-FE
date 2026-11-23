@@ -28,7 +28,7 @@ import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapUnitSettingsComponent } from '../unit-settings/roadmap-unit-settings.component';
-import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
+import { RoadmapSectionNodesComponent, readsResource } from './roadmap-section-nodes.component';
 import type { SectionResource } from './section-resource';
 
 describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', () => {
@@ -2759,5 +2759,42 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
 
       expect(component.resourceEdit()?.indexingNotice).toBeNull();
     });
+  });
+});
+
+describe('readsResource', () => {
+  const link = (id: string, url: string): SectionResource => ({
+    id,
+    title: id,
+    kind: 'LINK',
+    icon: 'link',
+    detail: 'Enlace externo',
+    url,
+  });
+  const reading = (fields: Partial<Activity>): Activity =>
+    ({ id: 'n', name: 'Nodo', type: 'theory', ...fields }) as Activity;
+
+  it('reads the content its node points at', () => {
+    expect(readsResource(reading({ contentId: 'a' }), link('a', 'https://x.org'))).toBe(true);
+  });
+
+  it('does not read another content that has the same address as its own', () => {
+    // Two links of one address: each node reads its own, so none is paired with the other's.
+    const node = reading({ contentId: 'b', resourceUrl: 'https://x.org' });
+
+    expect(readsResource(node, link('a', 'https://x.org'))).toBe(false);
+    expect(readsResource(node, link('b', 'https://x.org'))).toBe(true);
+  });
+
+  it('still reads a link by its address when the node has no content of its own', () => {
+    expect(
+      readsResource(reading({ resourceUrl: 'https://x.org' }), link('a', 'https://x.org')),
+    ).toBe(true);
+  });
+
+  it('is never read by a node that is not a reading', () => {
+    expect(
+      readsResource(reading({ type: 'quiz' as Activity['type'], contentId: 'a' }), link('a', 'u')),
+    ).toBe(false);
   });
 });
