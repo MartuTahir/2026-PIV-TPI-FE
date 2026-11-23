@@ -7,6 +7,8 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-23
+
 ### Added
 
 - Template authoring: the "add component" dialog of a challenge lets the teacher write an optional readable name (`display_name`, up to 60 characters, no control characters) that the student sees instead of the component id; it is trimmed, omitted when empty, and sent only to the scaffold preview, so a backend that does not know the field gets the same body as before. A rejection of that name is explained next to the field. The backend PR is #640.
