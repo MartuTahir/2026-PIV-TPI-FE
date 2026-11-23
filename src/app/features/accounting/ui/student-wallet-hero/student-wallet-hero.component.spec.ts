@@ -85,4 +85,33 @@ describe('StudentWalletHeroComponent', () => {
       'Tus monedas en el curso',
     );
   });
+
+  it('caps huge balances at "999.999+", with the whole figure for screen readers and on hover', () => {
+    show(1_000_000, 2_500_000);
+
+    const coins = host.querySelector('.available app-shown-figure');
+    expect(coins?.querySelector('[aria-hidden="true"]')?.textContent).toBe('999.999+');
+    expect(coins?.querySelector('.tpi-sr-only')?.textContent).toBe('1.000.000');
+    expect(coins?.getAttribute('title')).toBe('1.000.000');
+    const reserved = host.querySelector('.reserved-num app-shown-figure');
+    expect(reserved?.querySelector('[aria-hidden="true"]')?.textContent).toBe('999.999+');
+    expect(reserved?.querySelector('.tpi-sr-only')?.textContent).toBe('2.500.000');
+    expect(reserved?.getAttribute('title')).toBe('2.500.000');
+  });
+
+  it('caps a negative balance too, so it does not run out of the card', () => {
+    show(-12_000_000);
+
+    const coins = host.querySelector('.available app-shown-figure');
+    expect(coins?.querySelector('[aria-hidden="true"]')?.textContent).toBe('-999.999+');
+    expect(coins?.querySelector('.tpi-sr-only')?.textContent).toBe('-12.000.000');
+  });
+
+  it('writes the coins whole, with no title, under the cap', () => {
+    show(999_999);
+
+    const coins = host.querySelector('.available app-shown-figure');
+    expect(coins?.textContent?.trim()).toBe('999.999');
+    expect(coins?.hasAttribute('title')).toBe(false);
+  });
 });

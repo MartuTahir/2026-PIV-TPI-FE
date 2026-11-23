@@ -8,10 +8,7 @@
   flex: 1 1 auto;
   flex-direction: column;
   gap: var(--space-4);
-
-  /* Room for the assistant chat launcher, fixed in the bottom-right corner, so "Ver mochila" and
-     the last lines are not under it. */
-  padding-block-end: var(--assistant-chat-reserve);
+  min-height: 100%;
 }
 
 .muted {
@@ -92,8 +89,46 @@
 }
 
 .comp-label small {
-  color: var(--text-muted);
+  color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
+}
+
+/* The marker of the scope and the name of the row, as the rows of the backpack draw them. */
+.comp-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.comp-name {
+  margin: 0;
+  color: var(--tpi-text);
+  font-family: var(--font-display);
+  font-size: var(--fs-ui);
+  font-weight: 700;
+}
+
+/*
+ * The scope marker of the kit item tile (`.tpi-item-tile::before`): the kit `tpi-scope-*` class
+ * gives its colour and shape (square, circle or triangle).
+ * TODO(ui-kit): the kit has no standalone scope marker, only the one inside the item tile.
+ */
+.scope-mark {
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--scope-color);
+  clip-path: var(--scope-shape, none);
+}
+
+/* On an equipped slot it sits in the top-left corner, like on the tiles of the backpack. */
+.tile-mark {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  inset-inline-start: var(--space-1);
+  width: var(--space-2);
+  height: var(--space-2);
 }
 
 .bag-slots {
@@ -164,6 +199,9 @@
   display: flex;
   justify-content: center;
   pointer-events: none;
+
+  /* Over the frame of the slot, not under its border. */
+  z-index: 1;
 }
 
 /* Mercado on the left, Ver inventario on the right, at the bottom of the card. */

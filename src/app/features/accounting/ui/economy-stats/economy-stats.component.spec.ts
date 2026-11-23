@@ -60,7 +60,11 @@ describe('EconomyStatsComponent', () => {
     });
 
     it('add the AI credits of LLM last, with a link to their screen instead of a filter', () => {
-      fixture.componentRef.setInput('aiCredits', '37.400');
+      fixture.componentRef.setInput('aiCredits', {
+        shown: '37.400',
+        full: '37.400',
+        capped: false,
+      });
       fixture.componentRef.setInput('aiCreditsLink', ['/courses', 'c1', 'my-ai-credits']);
       fixture.detectChanges();
 
@@ -157,5 +161,40 @@ describe('EconomyStatsComponent', () => {
 
     expect(text()).not.toContain('poción');
     expect(text()).not.toContain('pociones');
+  });
+
+  describe('a figure past the cap', () => {
+    it('shows "999.999+" for the XP, and the whole total to screen readers and on hover', () => {
+      show({ ...course, totalXp: 12_345_678 });
+
+      const num = host.querySelector('.res.xp .res-num');
+      const figure = num?.querySelector('app-shown-figure');
+      expect(num?.querySelector('[aria-hidden="true"]')?.textContent).toBe('999.999+');
+      expect(num?.querySelector('.tpi-sr-only')?.textContent).toBe('12.345.678');
+      expect(figure?.getAttribute('title')).toBe('12.345.678');
+    });
+
+    it('writes the XP whole, with no title, under the cap', () => {
+      show({ ...course, totalXp: 999_999 });
+
+      const figure = host.querySelector('.res.xp app-shown-figure');
+      expect(figure?.textContent?.trim()).toBe('999.999');
+      expect(figure?.hasAttribute('title')).toBe(false);
+      expect(figure?.querySelector('.tpi-sr-only')).toBeNull();
+    });
+
+    it('shows the capped AI credits the same way', () => {
+      fixture.componentRef.setInput('aiCredits', {
+        shown: '999.999+',
+        full: '1.234.567',
+        capped: true,
+      });
+      fixture.detectChanges();
+
+      const figure = host.querySelector('.res.ai app-shown-figure');
+      expect(figure?.querySelector('[aria-hidden="true"]')?.textContent).toBe('999.999+');
+      expect(figure?.querySelector('.tpi-sr-only')?.textContent).toBe('1.234.567');
+      expect(figure?.getAttribute('title')).toBe('1.234.567');
+    });
   });
 });
