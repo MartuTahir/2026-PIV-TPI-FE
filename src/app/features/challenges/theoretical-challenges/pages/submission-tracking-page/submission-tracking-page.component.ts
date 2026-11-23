@@ -42,9 +42,11 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
+import { valueOr } from '../../../../../core/http/safe-resource';
 import { TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
+import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { StudentExceptionDrawerComponent } from '../../ui/student-exception-drawer/student-exception-drawer.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
@@ -174,6 +176,7 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   private readonly rectificationRouter = inject(Router);
   private readonly challenges = inject(ChallengesService);
   private readonly appealsService = inject(AppealsCountService);
+  private readonly contentCatalog = inject(ContentCatalogService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly studentNames = inject(MiniProfileService);
   private readonly correctionService = inject(ManualCorrectionService);
@@ -255,6 +258,19 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
     this.challengeId,
   );
   readonly hasQuiz = this.contentResources.hasQuiz;
+  private readonly quizHistory = this.contentCatalog.historyResource(() =>
+    this.hasQuiz() ? this.challengeId() : undefined,
+  );
+  /**
+   * The version of the quiz the students answer: the engine keeps its own number for the challenge
+   * (it only moves when the challenge is published again), while editing or restoring the quiz moves
+   * this one, the same number the rectification and the history show.
+   */
+  protected readonly quizVersion = computed(() => {
+    // A failed history read leaves the version unknown (the engine's number is shown): value() would throw.
+    const numbers = (valueOr(this.quizHistory, undefined) ?? []).map(entry => entry.versionNumber);
+    return numbers.length > 0 ? Math.max(...numbers) : undefined;
+  });
 
   /** The correction queue and its counts in the course of the URL, for who may correct. */
   private readonly courseCorrections = this.correctionService.courseCorrections(() =>

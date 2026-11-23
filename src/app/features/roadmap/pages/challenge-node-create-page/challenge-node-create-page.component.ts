@@ -173,6 +173,8 @@ import {
   ChallengeAudienceSelection,
   EVERYONE_AUDIENCE,
   audienceToSelection,
+  hasPicks,
+  isRestricted,
   sameAudience,
 } from '../../../challenges/theoretical-challenges/data-access/challenge-audience.models';
 import {
@@ -932,7 +934,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     // A ready proposal is saved before the modality changes; an empty one is just discarded.
-    if (this.contentStepValid()) {
+    if (this.contentQuizValid()) {
       this.openRecoveryChange();
       return;
     }
@@ -1885,7 +1887,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * Whether the node being saved is a theoretical one. An edited node has its own type; a new one
    * is the type the teacher picked. A theoretical node has no tutor, so no AI mode is ever sent.
    */
-  private nodeIsTheoretical(): boolean {
+  protected nodeIsTheoretical(): boolean {
     const node = this.node();
     return this.nodeId() && node
       ? node.type === 'theoretical-challenge'
@@ -2302,7 +2304,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * An authored quiz must be complete before going on, including when hidden in the course.
    * A practical challenge has to be generated and saved in its editor first.
    */
-  readonly contentStepValid = computed(() => {
+  readonly contentQuizValid = computed(() => {
     if (this.source() === 'existing') return true;
     // The recovery review never saves an empty proposal: the last step stays locked until the
     // generated content is added and valid.
@@ -2314,6 +2316,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     }
     return this.contentReady();
   });
+  /**
+   * «Solo algunos» with no group and no student picked: nobody in the course could start the
+   * challenge, and the audience service refuses it. It is said when the teacher tries to go on,
+   * not as a fixed notice beside the picker.
+   */
+  readonly audienceNobody = computed(() => {
+    const selection = this.audienceSelection();
+    return !this.isReadOnly() && isRestricted(selection) && !hasPicks(selection);
+  });
+  /** «Contenido» can go on: the content is done and the audience has somebody in it. */
+  readonly contentStepValid = computed(() => this.contentQuizValid() && !this.audienceNobody());
   /**
    * What the review says about the content: its state and the figures of a configured quiz. A quiz
    * that draws says how many each student gets, so the review does not read as a fixed quiz.
@@ -2883,6 +2896,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     if (this.step() !== 'content' || this.triedStep() !== 'content') return '';
     if (!this.wizardLayout() || !this.composesQuiz() || this.contentStepValid()) return '';
+    // The quiz is fine: what stops the teacher is an audience with nobody in it.
+    if (this.contentQuizValid()) return this.i18n.t('challengeAudience.nobodyPicked');
     if (this.contentState() === 'empty') {
       return this.i18n.t('challengeNodeCreate.content.missing.questions');
     }

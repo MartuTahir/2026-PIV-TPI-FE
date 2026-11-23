@@ -163,14 +163,22 @@
         </p>
         @if (canCorrect()) {
           <div class="bulk-action-area">
-            <generic-button
-              variant="primary"
-              [disabled]="bulkDisabled()"
-              [attr.aria-describedby]="!selectedQuestionId() ? 'bulk-question-help' : null"
-              (click)="openBulkDrawer()"
-            >
-              {{ 'rectifyAnswers.bulk.openButton' | t: { count: filteredItems().length } }}
-            </generic-button>
+            <div class="bulk-action-controls">
+              <app-field-help field="bulkRectify" placement="left" />
+              <generic-button
+                variant="primary"
+                [disabled]="bulkDisabled()"
+                [ariaDescribedBy]="!selectedQuestionId() ? 'bulk-question-help' : null"
+                (click)="openBulkDrawer()"
+              >
+                {{
+                  (filteredItems().length === 1
+                    ? 'rectifyAnswers.bulk.openButtonOne'
+                    : 'rectifyAnswers.bulk.openButton'
+                  ) | t: { count: filteredItems().length }
+                }}
+              </generic-button>
+            </div>
             @if (!selectedQuestionId()) {
               <p class="bulk-question-help" id="bulk-question-help">
                 {{ 'rectifyAnswers.bulk.selectQuestionHelp' | t }}
@@ -461,7 +469,12 @@
             [disabled]="bulkSubmitting() || bulkLocked() || filteredItems().length === 0"
             (click)="confirmBulk()"
           >
-            {{ 'rectifyAnswers.bulk.confirmButton' | t: { count: filteredItems().length } }}
+            {{
+              (filteredItems().length === 1
+                ? 'rectifyAnswers.bulk.confirmButtonOne'
+                : 'rectifyAnswers.bulk.confirmButton'
+              ) | t: { count: filteredItems().length }
+            }}
           </generic-button>
         }
       </div>
@@ -470,9 +483,24 @@
     <generic-confirm-modal
       destructive
       [open]="bulkConfirmOpen()"
-      [title]="'rectifyAnswers.bulk.confirmTitle' | t"
-      [message]="'rectifyAnswers.bulk.confirmMessage' | t: { count: bulkImpact().willChangeCount }"
-      [confirmLabel]="'rectifyAnswers.bulk.confirmButton' | t: { count: filteredItems().length }"
+      [title]="
+        (bulkImpact().willChangeCount === 1
+          ? 'rectifyAnswers.bulk.confirmTitleOne'
+          : 'rectifyAnswers.bulk.confirmTitle'
+        ) | t
+      "
+      [message]="
+        (bulkImpact().willChangeCount === 1
+          ? 'rectifyAnswers.bulk.confirmMessageOne'
+          : 'rectifyAnswers.bulk.confirmMessage'
+        ) | t: { count: bulkImpact().willChangeCount }
+      "
+      [confirmLabel]="
+        (filteredItems().length === 1
+          ? 'rectifyAnswers.bulk.confirmButtonOne'
+          : 'rectifyAnswers.bulk.confirmButton'
+        ) | t: { count: filteredItems().length }
+      "
       [cancelLabel]="'common.actions.cancel' | t"
       (confirmed)="submitBulk()"
       (cancelled)="bulkConfirmOpen.set(false)"

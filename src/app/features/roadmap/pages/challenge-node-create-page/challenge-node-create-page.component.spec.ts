@@ -3274,6 +3274,29 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(regenerateRecovery).toHaveBeenCalledWith('job-1', 'OTHER', false);
   });
 
+  it('preserves a ready recovery proposal when its audience is empty', () => {
+    const guided = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+    guided.componentRef.setInput('cohortId', COHORT_ID);
+    guided.componentRef.setInput('sectionId', SECTION_ID);
+    guided.componentRef.setInput('nodeUnitId', UNIT_ID);
+    guided.componentRef.setInput('returnUrl', RETURN_URL);
+    guided.componentRef.setInput('recoveryOnly', '1');
+    guided.componentRef.setInput('recoveryGenerate', '1');
+    guided.componentRef.setInput('recoveryType', 'PRACTICAL');
+    guided.componentRef.setInput('recoveryJobId', 'job-1');
+    guided.detectChanges();
+    const page = guided.componentInstance;
+    vi.spyOn(page, 'contentQuizValid').mockReturnValue(true);
+    page.audienceSelection.set({ mode: 'RESTRICTED', groups: [], students: [] });
+
+    expect(page.contentStepValid()).toBe(false);
+    page.setRecoveryType('THEORETICAL');
+
+    expect(page.recoveryChangeOpen()).toBe(true);
+    expect(regenerateRecovery).not.toHaveBeenCalled();
+    guided.destroy();
+  });
+
   it('suggests every ready non-repository content of the section', async () => {
     store.sections.set([
       { id: UNIT_ID, name: 'Unidad 1', activities: [], courseSectionId: COURSE_SECTION_ID },

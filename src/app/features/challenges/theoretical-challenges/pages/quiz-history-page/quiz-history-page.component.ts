@@ -105,10 +105,9 @@ function personName(person: CohortParticipant): string {
         <ol>
           @for (entry of history.value() ?? []; track entry.id) {
             <li>
-              <generic-disclosure [title]="title(entry)" [summary]="operation(entry.operation)">
+              <generic-disclosure [title]="title(entry)" [summary]="detail(entry)">
                 <p>{{ actorLine(entry) }}</p>
                 <p>{{ entry.occurredAt | appDateTime }}</p>
-                <p>{{ detail(entry) }}</p>
                 @for (line of pointLines(entry); track $index) {
                   <p class="point-change">{{ line }}</p>
                 }
@@ -323,7 +322,9 @@ export class QuizHistoryPageComponent implements OnInit {
     this.catalog.restore(this.challengeId(), entry.contentId, entry.id).subscribe({
       next: () => {
         this.restoring.set(false);
-        this.history.reload();
+        // The restored version is now the challenge's content: go where it can be seen, not
+        // back to a list that only grew by one row.
+        void this.router.navigateByUrl(this.backUrl());
       },
       error: () => {
         this.restoring.set(false);

@@ -25,6 +25,7 @@ import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
+import { FieldHelpComponent } from '../../../ui/field-help/field-help.component';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
 import { CohortParticipant } from '../../../../courses/data-access/cohort-groups.models';
@@ -77,6 +78,7 @@ interface PickerItem {
     GenericButton,
     GenericCallout,
     CohortGroupsPageComponent,
+    FieldHelpComponent,
     GenericCheckbox,
     GenericDrawer,
     GenericIcon,

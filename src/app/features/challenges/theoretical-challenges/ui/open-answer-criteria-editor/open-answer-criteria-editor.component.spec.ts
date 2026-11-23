@@ -112,6 +112,9 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
     expect(text(fixture)).toContain('Suma: 100 / 100');
     expect(text(fixture)).not.toContain('99,99');
     expect(text(fixture)).not.toContain('Los pesos tienen que sumar 100');
+    // Within the tolerance the label reads 100, not the raw 99,99.
+    expect(text(fixture)).toContain('Suma: 100 / 100');
+    expect(text(fixture)).not.toContain('99,99');
   });
 
   it('warns while the sum is 99,9', () => {

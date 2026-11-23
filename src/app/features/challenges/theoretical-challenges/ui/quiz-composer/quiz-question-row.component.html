@@ -41,6 +41,7 @@
     <span
       class="points-value"
       [class.is-error]="!!current.pointsError"
+      [class.is-changed]="pointsChanged()"
       [attr.title]="current.pointsError || null"
     >
       <span class="tpi-sr-only">{{ 'myQuiz.composer.pointsLabel' | t }}:</span>
