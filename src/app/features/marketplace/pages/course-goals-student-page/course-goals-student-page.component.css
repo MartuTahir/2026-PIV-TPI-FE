@@ -185,6 +185,14 @@
     overflow: hidden auto;
   }
 
+  /* The host clips: this room keeps the shadow of the right-most cards and of the last row visible.
+     The padding keeps it inside the clip, the negative margin leaves the page where it was (both
+     appearances, visually neutral). Declared after the reset above so it wins. */
+  :host-context(main.content) {
+    padding: 0 var(--space-2) var(--space-2);
+    margin: 0 calc(var(--space-2) * -1) calc(var(--space-2) * -1);
+  }
+
   /* As in the shop: the page is as tall as its area and the pager sits at its foot, so it stays
      at the same height whatever the goals on the page. */
   .goals-page {

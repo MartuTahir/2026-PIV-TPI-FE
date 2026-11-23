@@ -15,13 +15,18 @@
   box-sizing: border-box;
   height: 100%;
   padding: var(--space-3);
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--bg-surface);
+
+  /* Border, radius, fill, studs and the resting depth shadow come from the kit's
+     `tpi-card tpi-studs` classes on the article. */
   color: var(--text-primary);
   transition:
     border-color 0.15s,
     box-shadow 0.15s;
+}
+
+/* The sober appearance has no resting shadow: it only appears on hover (below). */
+:host-context([data-appearance='sober']) .shop-card {
+  box-shadow: none;
 }
 
 /* Paused or expired offer in the professor's catalog: everything in grey, as the other things that
@@ -30,7 +35,9 @@
    the shell itself is dimmed with colours, not a filter, for the same reason. */
 :host(.is-off) .shop-card {
   border-color: color-mix(in srgb, var(--border-subtle) 60%, transparent);
-  background: color-mix(in srgb, var(--bg-surface) 70%, var(--bg-surface-alt));
+
+  /* background-color, not the shorthand: the studs are a background-image of the same element. */
+  background-color: color-mix(in srgb, var(--bg-surface) 70%, var(--bg-surface-alt));
 }
 
 :host(.is-off) :is(.icon-box, .name, .badges, .effect, .notes, .price, .expiry) {
