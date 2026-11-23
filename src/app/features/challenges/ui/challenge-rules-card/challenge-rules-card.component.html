@@ -101,41 +101,43 @@
         }
       </div>
 
-      <div class="field field-retries">
-        @if (retryChoices()) {
-          <div class="lbl">
-            {{ 'challengeCreate.rules.retriesLabel' | t }}
-            <app-field-help placement="right" field="retries" />
-          </div>
-          <generic-select
-            [label]="'challengeCreate.rules.retriesLabel' | t"
-            [labelHidden]="true"
-            [options]="retryOptions()"
-            [value]="retries()"
-            [disabled]="fieldDisabled('retries')"
-            [error]="validationErrors()['retries'] || ''"
-            (valueChange)="setRetries($event)"
-          />
-        } @else {
-          <div class="lbl">
-            {{ 'challengeCreate.rules.retriesLabel' | t }}
-            <span class="req">*</span>
-            <app-field-help placement="right" field="retries" />
-          </div>
-          <app-number-stepper
-            kind="attempts"
-            [label]="'challengeCreate.rules.retriesLabel' | t"
-            [min]="0"
-            [max]="99"
-            [value]="retriesNumber()"
-            [disabled]="fieldDisabled('retries')"
-            (valueChange)="updateRetries($event)"
-          />
-          @if (validationErrors()['retries']) {
-            <p class="err" id="retriesError" role="alert">{{ validationErrors()['retries'] }}</p>
+      @if (retriesShown()) {
+        <div class="field field-retries">
+          @if (retryChoices()) {
+            <div class="lbl">
+              {{ 'challengeCreate.rules.retriesLabel' | t }}
+              <app-field-help placement="right" field="retries" />
+            </div>
+            <generic-select
+              [label]="'challengeCreate.rules.retriesLabel' | t"
+              [labelHidden]="true"
+              [options]="retryOptions()"
+              [value]="retries()"
+              [disabled]="fieldDisabled('retries')"
+              [error]="validationErrors()['retries'] || ''"
+              (valueChange)="setRetries($event)"
+            />
+          } @else {
+            <div class="lbl">
+              {{ 'challengeCreate.rules.retriesLabel' | t }}
+              <span class="req">*</span>
+              <app-field-help placement="right" field="retries" />
+            </div>
+            <app-number-stepper
+              kind="attempts"
+              [label]="'challengeCreate.rules.retriesLabel' | t"
+              [min]="0"
+              [max]="99"
+              [value]="retriesNumber()"
+              [disabled]="fieldDisabled('retries')"
+              (valueChange)="updateRetries($event)"
+            />
+            @if (validationErrors()['retries']) {
+              <p class="err" id="retriesError" role="alert">{{ validationErrors()['retries'] }}</p>
+            }
           }
-        }
-      </div>
+        </div>
+      }
 
       <div class="field field-time">
         @if (timeLimitMax()) {

@@ -11,6 +11,8 @@ import {
 import { GenericButtonStyle, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import type { AccountingItem } from '../../data-access/accounting.models';
+import { formatItemTtl } from '../../data-access/item-ttl';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /** One item the menu offers for the chosen slot, with the units of it that are free. */
@@ -35,6 +37,7 @@ export interface SlotChoice {
 })
 export class SlotItemMenuComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Name of the row of the slot, e.g. "Teóricos". */
@@ -51,16 +54,20 @@ export class SlotItemMenuComponent {
   /** The second line of each item: its uses left, or how many units are free when it has none. */
   protected readonly rows = computed(() => {
     this.i18n.lang();
-    return this.choices().map(({ item, free }) => ({
-      item,
-      uses:
-        item.maxCharges !== undefined && item.remainingUses !== undefined
-          ? this.i18n.t('accounting.slot.usesShort', {
-              left: item.remainingUses,
-              max: item.maxCharges,
-            })
-          : this.i18n.t('accounting.inventory.freeUnits', { count: free }),
-    }));
+    return this.choices().map(({ item, free }) => {
+      const ttl = formatItemTtl(item, this.i18n, this.regionalFormat);
+      return {
+        item,
+        uses:
+          ttl ??
+          (item.maxCharges !== undefined && item.remainingUses !== undefined
+            ? this.i18n.t('accounting.slot.usesShort', {
+                left: item.remainingUses,
+                max: item.maxCharges,
+              })
+            : this.i18n.t('accounting.inventory.freeUnits', { count: free })),
+      };
+    });
   });
 
   /** Puts the focus on the first item, which the inventory does when the menu opens. */

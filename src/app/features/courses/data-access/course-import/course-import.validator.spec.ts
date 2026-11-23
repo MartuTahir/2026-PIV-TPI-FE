@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { containsHtml, validateCourseImport } from './course-import.validator';
+import { containsHtml, stripJavaComments, validateCourseImport } from './course-import.validator';
 import {
   COURSE_IMPORT_TEXT_LIMITS,
   CourseImportDocument,
@@ -42,6 +42,8 @@ const VALID: CourseImportDocument = {
       name: 'Unidad uno',
       description: 'Fundamentos.',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       sections: [
         {
           ref: 'u1s1',
@@ -217,6 +219,8 @@ describe('validateCourseImport', () => {
         ref: `x${unitIndex}`,
         name: 'Unidad',
         isVisible: true,
+        materials: [],
+        pendingFiles: [],
         sections: Array.from({ length: 4 }, (_, sectionIndex) => ({
           ref: `x${unitIndex}s${sectionIndex}`,
           name: 'Seccion',
@@ -1087,5 +1091,447 @@ describe('validateCourseImport', () => {
         'REQUIRED',
       );
     });
+  });
+
+  describe('practical template', () => {
+    const challenge = 'units[0].challenges[1]';
+    const starterPath = 'src/main/java/ar/edu/utn/Sumar.java';
+    const visiblePath = 'src/test/java/ar/edu/utn/visible/SumarVisibleTest.java';
+    const hiddenPath = 'tests/src/test/java/ar/edu/utn/hidden/SumarHiddenTest.java';
+
+    const starterContent = [
+      'package ar.edu.utn;',
+      '',
+      'public class Sumar {',
+      '    // TODO: devolver la suma de a y b',
+      '    public static int sumar(int a, int b) {',
+      '        return 0;',
+      '    }',
+      '}',
+    ].join('\n');
+    const visibleContent = [
+      'package ar.edu.utn.visible;',
+      '',
+      'import static org.junit.jupiter.api.Assertions.assertEquals;',
+      '',
+      'import ar.edu.utn.Sumar;',
+      'import org.junit.jupiter.api.Test;',
+      '',
+      'class SumarVisibleTest {',
+      '    @Test',
+      '    void sumaDosPositivos() {',
+      '        assertEquals(5, Sumar.sumar(2, 3));',
+      '    }',
+      '}',
+    ].join('\n');
+    const hiddenContent = [
+      'package ar.edu.utn.hidden;',
+      '',
+      'import static org.junit.jupiter.api.Assertions.assertEquals;',
+      '',
+      'import ar.edu.utn.Sumar;',
+      'import org.junit.jupiter.api.Test;',
+      '',
+      'public class SumarHiddenTest {',
+      '    @Test',
+      '    void sumaConCero() {',
+      '        assertEquals(0, Sumar.sumar(0, 0));',
+      '    }',
+      '}',
+    ].join('\n');
+
+    /** A template that passes every rule; each test breaks one thing in a copy of it. */
+    const template = (): Record<string, unknown> => ({
+      starterFiles: [{ path: starterPath, content: starterContent }],
+      visibleTests: [{ path: visiblePath, content: visibleContent }],
+      hiddenTests: [{ path: hiddenPath, content: hiddenContent }],
+    });
+
+    /** Copy of VALID whose practical challenge is a Java algorithm with the given template. */
+    const withTemplate = (value: unknown): CourseImportIssue[] =>
+      edit(doc => {
+        const unit = (doc['units'] as Record<string, unknown>[])[0];
+        const item = (unit['challenges'] as Record<string, unknown>[])[1];
+        delete item['stack'];
+        delete item['persistence'];
+        item['frontend'] = 'NONE';
+        item['technologies'] = ['java'];
+        item['template'] = value;
+      });
+
+    /** The template of the practical challenge of VALID, with one change at a dotted path. */
+    const changeTemplate = (path: string, value: unknown): CourseImportIssue[] => {
+      const copy = template();
+      setAt(copy, path, value);
+      return withTemplate(copy);
+    };
+
+    it('accepts a complete template', () => {
+      expect(withTemplate(template())).toEqual([]);
+    });
+
+    it('accepts a template without visible tests', () => {
+      expect(changeTemplate('visibleTests', [])).toEqual([]);
+    });
+
+    it('accepts a template whose frontend and persistence are absent', () => {
+      const issues = edit(doc => {
+        const unit = (doc['units'] as Record<string, unknown>[])[0];
+        const item = (unit['challenges'] as Record<string, unknown>[])[1];
+        delete item['stack'];
+        delete item['persistence'];
+        delete item['frontend'];
+        item['template'] = template();
+      });
+      expect(issues).toEqual([]);
+    });
+
+    it.each([
+      ['a stack', { stack: 'spring-boot' }],
+      ['a language other than Java', { language: 'CSHARP', technologies: ['csharp'] }],
+      ['a practical modality other than algorithms', { practicalType: 'REFACTORING' }],
+      ['a frontend', { frontend: 'ANGULAR' }],
+      ['H2 persistence', { persistence: 'H2' }],
+    ])('refuses a template with %s', (_name, fields) => {
+      const issues = edit(doc => {
+        const unit = (doc['units'] as Record<string, unknown>[])[0];
+        const item = (unit['challenges'] as Record<string, unknown>[])[1];
+        delete item['stack'];
+        delete item['persistence'];
+        item['frontend'] = 'NONE';
+        item['technologies'] = ['java'];
+        Object.assign(item, fields, { template: template() });
+      });
+      expectIssue(issues, `${challenge}.template`, 'PRACTICAL_TEMPLATE_UNSUPPORTED_SETUP');
+    });
+
+    it('refuses a template that is not an object', () => {
+      expectIssue(withTemplate('plantilla'), `${challenge}.template`, 'INVALID_TYPE');
+    });
+
+    it('refuses a starter file outside the source folder', () => {
+      expectIssue(
+        changeTemplate('starterFiles[0].path', 'src/main/resources/Sumar.java'),
+        `${challenge}.template.starterFiles[0].path`,
+        'PRACTICAL_TEMPLATE_INVALID_PATH',
+      );
+    });
+
+    it('refuses a path with a double slash', () => {
+      expectIssue(
+        changeTemplate('starterFiles[0].path', 'src/main/java/ar/edu//utn/Sumar.java'),
+        `${challenge}.template.starterFiles[0].path`,
+        'PRACTICAL_TEMPLATE_INVALID_PATH',
+      );
+    });
+
+    it('refuses a hidden test outside the hidden folder', () => {
+      expectIssue(
+        changeTemplate(
+          'hiddenTests[0].path',
+          'tests/src/test/java/ar/edu/utn/SumarHiddenTest.java',
+        ),
+        `${challenge}.template.hiddenTests[0].path`,
+        'PRACTICAL_TEMPLATE_INVALID_PATH',
+      );
+    });
+
+    it('refuses a visible test outside the visible folder', () => {
+      expectIssue(
+        changeTemplate('visibleTests[0].path', 'src/test/java/ar/edu/utn/SumarVisibleTest.java'),
+        `${challenge}.template.visibleTests[0].path`,
+        'PRACTICAL_TEMPLATE_INVALID_PATH',
+      );
+    });
+
+    it('refuses two files with the same path, whatever the case', () => {
+      const copy = template();
+      copy['hiddenTests'] = [
+        { path: hiddenPath, content: hiddenContent },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/sumarhiddentest.java',
+          content: hiddenContent,
+        },
+      ];
+      expectIssue(
+        withTemplate(copy),
+        `${challenge}.template.hiddenTests[1].path`,
+        'PRACTICAL_TEMPLATE_DUPLICATE_PATH',
+      );
+    });
+
+    it('refuses a file over 65536 bytes', () => {
+      const content = `package ar.edu.utn;\n${'x'.repeat(65536)}`;
+      const issues = changeTemplate('starterFiles[0].content', content);
+      expect(issues).toEqual([
+        expect.objectContaining({
+          path: `${challenge}.template.starterFiles[0].content`,
+          code: 'PRACTICAL_TEMPLATE_FILE_TOO_LARGE',
+          params: { max: 65536, actual: 65536 + 'package ar.edu.utn;\n'.length },
+        }),
+      ]);
+    });
+
+    it('refuses a template over 524288 bytes in total, with each file under its limit', () => {
+      const copy = template();
+      copy['visibleTests'] = Array.from({ length: 10 }, (_, index) => ({
+        path: `src/test/java/ar/edu/utn/visible/Visible${index}Test.java`,
+        content: `package ar.edu.utn.visible;\n@Test\n${'x'.repeat(60000)}`,
+      }));
+      expectIssue(withTemplate(copy), `${challenge}.template`, 'PRACTICAL_TEMPLATE_TOO_LARGE');
+    });
+
+    it('refuses more starter files than the 20 allowed, with the count', () => {
+      const copy = template();
+      copy['starterFiles'] = Array.from({ length: 21 }, (_, index) => ({
+        path: `src/main/java/ar/edu/utn/Clase${index}.java`,
+        content: 'package ar.edu.utn;\n',
+      }));
+      const issues = withTemplate(copy);
+      expect(issues).toEqual([
+        expect.objectContaining({
+          path: `${challenge}.template.starterFiles`,
+          code: 'PRACTICAL_TEMPLATE_TOO_MANY_FILES',
+          params: { max: 20, actual: 21 },
+        }),
+      ]);
+    });
+
+    it('refuses a template without hidden tests, missing or empty', () => {
+      expectIssue(
+        changeTemplate('hiddenTests', []),
+        `${challenge}.template.hiddenTests`,
+        'PRACTICAL_TEMPLATE_HIDDEN_TESTS_REQUIRED',
+      );
+      expectIssue(
+        changeTemplate('hiddenTests', undefined),
+        `${challenge}.template.hiddenTests`,
+        'PRACTICAL_TEMPLATE_HIDDEN_TESTS_REQUIRED',
+      );
+    });
+
+    it('refuses a template without starter files', () => {
+      expectIssue(
+        changeTemplate('starterFiles', []),
+        `${challenge}.template.starterFiles`,
+        'REQUIRED',
+      );
+    });
+
+    it('refuses an empty file', () => {
+      expectIssue(
+        changeTemplate('visibleTests[0].content', '   '),
+        `${challenge}.template.visibleTests[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('refuses a file with a NUL character', () => {
+      expectIssue(
+        changeTemplate('starterFiles[0].content', `package ar.edu.utn;\u0000`),
+        `${challenge}.template.starterFiles[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('refuses a file whose package does not match its folder', () => {
+      expectIssue(
+        changeTemplate('starterFiles[0].content', starterContent.replace('ar.edu.utn;', 'otro;')),
+        `${challenge}.template.starterFiles[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('refuses a visible test without @Test', () => {
+      expectIssue(
+        changeTemplate('visibleTests[0].content', visibleContent.replace('@Test', '')),
+        `${challenge}.template.visibleTests[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('refuses a hidden test that does not declare a type with the name of its file', () => {
+      expectIssue(
+        changeTemplate(
+          'hiddenTests[0].content',
+          hiddenContent.replace('SumarHiddenTest {', 'Otra {'),
+        ),
+        `${challenge}.template.hiddenTests[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('refuses a template that is not a list of files', () => {
+      expectIssue(
+        changeTemplate('starterFiles', 'Sumar.java'),
+        `${challenge}.template.starterFiles`,
+        'INVALID_TYPE',
+      );
+    });
+
+    it('reads the package after a comment that declares another one', () => {
+      const content = ['/*', ' package old.pkg;', '*/', visibleContent].join('\n');
+      expect(changeTemplate('visibleTests[0].content', content)).toEqual([]);
+    });
+
+    it('refuses a visible test whose only @Test is in a line comment', () => {
+      expectIssue(
+        changeTemplate('visibleTests[0].content', visibleContent.replace('@Test', '// @Test')),
+        `${challenge}.template.visibleTests[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('refuses a visible test whose only @Test is in a block comment', () => {
+      expectIssue(
+        changeTemplate('visibleTests[0].content', visibleContent.replace('@Test', '/* @Test */')),
+        `${challenge}.template.visibleTests[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('does not read a "// x" literal as a comment', () => {
+      const content = visibleContent.replace(
+        'void sumaDosPositivos() {',
+        'void sumaDosPositivos() {\n        String texto = "// x";',
+      );
+      expect(changeTemplate('visibleTests[0].content', content)).toEqual([]);
+    });
+
+    it.each([
+      ['@ParameterizedTest', '@ParameterizedTest'],
+      ['@RepeatedTest', '@RepeatedTest(2)'],
+      ['@TestFactory', '@TestFactory'],
+      ['@TestTemplate', '@TestTemplate'],
+      ['@Test with the JUnit package', '@org.junit.jupiter.api.Test'],
+      ['@ParameterizedTest with the params package', '@org.junit.jupiter.params.ParameterizedTest'],
+    ])('accepts a visible test with %s', (_name, annotation) => {
+      const content = visibleContent.replace('@Test', annotation);
+      expect(changeTemplate('visibleTests[0].content', content)).toEqual([]);
+    });
+
+    it('refuses a visible test whose annotation is only a longer name', () => {
+      const content = visibleContent.replace('@Test', '@Testing');
+      expectIssue(
+        changeTemplate('visibleTests[0].content', content),
+        `${challenge}.template.visibleTests[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('refuses a hidden test whose class name is only in a comment', () => {
+      expectIssue(
+        changeTemplate(
+          'hiddenTests[0].content',
+          hiddenContent.replace(
+            'public class SumarHiddenTest {',
+            '// public class SumarHiddenTest {',
+          ),
+        ),
+        `${challenge}.template.hiddenTests[0].content`,
+        'PRACTICAL_TEMPLATE_INVALID_CONTENT',
+      );
+    });
+
+    it('refuses a starter file whose folder or class name starts with a digit', () => {
+      for (const path of [
+        'src/main/java/ar/edu/utn/1util/Main.java',
+        'src/main/java/ar/edu/utn/2Main.java',
+      ]) {
+        expectIssue(
+          changeTemplate('starterFiles[0].path', path),
+          `${challenge}.template.starterFiles[0].path`,
+          'PRACTICAL_TEMPLATE_INVALID_PATH',
+        );
+      }
+    });
+
+    it('reports only the size of a file over the limit, not its Java content', () => {
+      const content = `package otro.pkg;\n${'x'.repeat(65536)}`;
+      const issues = changeTemplate('starterFiles[0].content', content);
+      expect(issues).toEqual([
+        expect.objectContaining({
+          path: `${challenge}.template.starterFiles[0].content`,
+          code: 'PRACTICAL_TEMPLATE_FILE_TOO_LARGE',
+        }),
+      ]);
+    });
+  });
+
+  describe('stripJavaComments', () => {
+    it('removes a line comment and keeps its line break', () => {
+      expect(stripJavaComments('int a; // nota\nint b;')).toBe('int a; \nint b;');
+    });
+
+    it('removes a block comment and keeps its line breaks', () => {
+      expect(stripJavaComments('a /* uno\ndos */ b')).toBe('a \n b');
+    });
+
+    it('discards an unclosed block comment up to the end', () => {
+      expect(stripJavaComments('a\n/* sin cierre\nb')).toBe('a\n\n');
+    });
+
+    it('keeps comment markers inside string, character and text block literals', () => {
+      const source = [
+        'String a = "// x /* y */";',
+        'String b = "uno \\" // dos";',
+        "char c = '/';",
+        'String d = """',
+        '  // dentro del bloque',
+        '  """;',
+      ].join('\n');
+      expect(stripJavaComments(source)).toBe(source);
+    });
+
+    it('removes the comments around literals', () => {
+      expect(stripJavaComments('String a = "x"; // fin\n/* c */ b')).toBe('String a = "x"; \n b');
+    });
+
+    it('ends an unclosed string at its line break', () => {
+      expect(stripJavaComments('String a = "sin cierre\nint b; // c')).toBe(
+        'String a = "sin cierre\nint b; ',
+      );
+    });
+  });
+});
+
+describe('unit-level materials and pending files', () => {
+  it('accepts a valid material and pending file on the unit', () => {
+    const issues = edit(doc => {
+      const unit = (doc['units'] as Record<string, unknown>[])[0];
+      unit['materials'] = [
+        { ref: 'mu1', type: 'LINK', title: 'Programa', url: 'https://angular.dev' },
+      ];
+      unit['pendingFiles'] = [{ name: 'programa.pdf' }];
+    });
+    expect(issues).toEqual([]);
+  });
+
+  it('reports a unit material with a URL that has spaces at its path in the unit', () => {
+    const issues = edit(doc => {
+      const unit = (doc['units'] as Record<string, unknown>[])[0];
+      unit['materials'] = [
+        { ref: 'mu1', type: 'LINK', title: 'Programa', url: 'https://angular.dev/programa final' },
+      ];
+    });
+    expectIssue(issues, 'units[0].materials[0].url', 'INVALID_URL');
+  });
+
+  it('reports a unit pending file without name at its path in the unit', () => {
+    const issues = edit(doc => {
+      const unit = (doc['units'] as Record<string, unknown>[])[0];
+      unit['pendingFiles'] = [{ name: '   ' }];
+    });
+    expectIssue(issues, 'units[0].pendingFiles[0].name', 'BLANK');
+  });
+
+  it('refuses a ref of a unit material that repeats a ref of the document', () => {
+    const issues = edit(doc => {
+      const unit = (doc['units'] as Record<string, unknown>[])[0];
+      unit['materials'] = [
+        { ref: 'm1', type: 'LINK', title: 'Programa', url: 'https://angular.dev' },
+      ];
+    });
+    expect(issues.map(issue => issue.code)).toContain('DUPLICATE_REF');
   });
 });

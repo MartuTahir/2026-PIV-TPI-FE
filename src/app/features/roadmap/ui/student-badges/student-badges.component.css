@@ -90,10 +90,10 @@
   background: transparent;
 }
 
-/* The name is the way into the detail, so it must read as a link. */
+/* The name is the way into the detail; its colour says so, with no underline on hover. */
 .row-open:hover {
   color: var(--tpi-primary);
-  text-decoration: underline;
+  text-decoration: none;
   background: transparent;
 }
 

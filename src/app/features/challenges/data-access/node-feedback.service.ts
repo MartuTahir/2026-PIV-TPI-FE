@@ -19,6 +19,8 @@ export interface NodeCountedAttempt {
   maxScore?: number | null;
   verdict: string | null;
   attemptsLeft: number | null;
+  /** ISO instant when hidden results become visible (`results_visible_at`); set only for `RESULTS_HIDDEN`. */
+  resultsVisibleAt?: string | null;
 }
 
 /** One correction finding; wire keys are converted to camelCase by the shared interceptor. */
@@ -139,6 +141,11 @@ export interface AttemptItemRecapItem {
   bonusXp: number | null;
   /** The name of the item in the catalog, the one the entry dialog shows; null when the inventory does not say. */
   name: string | null;
+  /**
+   * A boost that went in but had nothing to multiply: the attempt earned no coins (or no XP), so
+   * the recap does not say the boost added to them. Absent when the gain is unknown.
+   */
+  noGain?: boolean;
 }
 
 /** The icon of each item effect; an effect without its own icon shows a chest. */
@@ -147,6 +154,12 @@ export const ITEM_RECAP_KINDS: Readonly<Record<string, AttemptItemRecapItem['kin
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
 };
+
+/**
+ * Navigation state the roadmap sets when it opens the practical review of an attempt whose item
+ * recap it already played, so the review does not play it again.
+ */
+export const ITEM_RECAP_SEEN_STATE = 'itemRecapSeen';
 
 /** The charges an item has left, as the student's inventory reads them. */
 export interface ItemCharges {

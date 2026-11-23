@@ -16,9 +16,9 @@ const COHORT_READERS: ReadonlySet<string> = new Set<string>([
  * answers ADMIN, GESTOR and the PROFESSOR with a write assignment, and rejects the read-only one;
  * Roadmap answers ADMIN, GESTOR and the owner of the cohort.
  *
- * It does not use `canWriteCohort`: that rule says ADMIN cannot edit and an archived cohort cannot
- * be edited, and neither stops anyone from reading the summary. The backend stays the authority;
- * this only decides what the navigation offers.
+ * It does not use the cohort's write capability: an archived cohort remains readable, and summary
+ * access is independent from the operation-specific permissions used for editing. The backend
+ * stays the authority; this only decides what the navigation offers.
  *
  * @param membership the user's membership in the cohort, or `null` when it is not known yet
  * @param authRole the platform role of the signed-in user

@@ -284,15 +284,6 @@
                   >
                     {{ 'graphEditor.canvas.showMore' | t: { n: hiddenCount(unit) } }}
                   </button>
-                } @else if (viewOf(unit) === 'expanded' && unit.nodes.length > summaryThreshold) {
-                  <button
-                    genericButton
-                    variant="quiet"
-                    size="sm"
-                    (click)="setView(unit, 'summary')"
-                  >
-                    {{ 'graphEditor.canvas.summarise' | t }}
-                  </button>
                 }
                 <div class="popover-actions">
                   <button

@@ -77,6 +77,24 @@ describe('CalibrationRunsService', () => {
     expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('requests only the selected institutional page', () => {
+    service.runsResource(() => ({ page: 2, size: 10 }));
+
+    const request = httpService.capturedRequestFns[0]() as HttpResourceRequest;
+    expect(request.params).toEqual({ limit: 10, offset: 20 });
+  });
+
+  it('keeps the global total and rejects missing or invalid totals', () => {
+    service.runsResource(() => ({ page: 2, size: 10 }));
+    const parse = httpService.capturedOptions[0]?.parse;
+    const items = [{ id: 'r21' }];
+
+    expect(parse?.({ items, total: 21 })).toEqual({ items, total: 21 });
+    for (const invalid of [{ items }, { items, total: '21' }, { items, total: -1 }]) {
+      expect(() => parse?.(invalid)).toThrow('Invalid institutional calibration page');
+    }
+  });
+
   it('createsAFreshContextForEachRunsQuery', () => {
     service.runsResource();
     service.runsResource();

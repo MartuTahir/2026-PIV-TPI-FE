@@ -26,7 +26,7 @@ import { StudentHomeComponent } from '../../ui/student-home/student-home.compone
   ],
   template: `
     <div class="home">
-      @if (role() !== 'STUDENT') {
+      @if (role() !== 'STUDENT' && role() !== 'PROFESSOR') {
         <header class="home-head">
           <div class="home-titles">
             <generic-title [level]="1">{{ greeting() }}</generic-title>

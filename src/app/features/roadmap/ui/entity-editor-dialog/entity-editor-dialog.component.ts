@@ -14,7 +14,16 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, firstValueFrom, map } from 'rxjs';
+import {
+  type Observable,
+  catchError,
+  finalize,
+  firstValueFrom,
+  map,
+  of,
+  tap,
+  throwError,
+} from 'rxjs';
 import { Marked } from 'marked';
 
 import {
@@ -392,6 +401,27 @@ interface PublishedResource {
   readonly richContentFormat?: RichContentFormat;
   readonly externalType?: ExternalResourceType;
   readonly externalUrl?: string;
+}
+
+/** Id of the card of a resource that is not published yet: it is created when the node is saved. */
+const PENDING_RESOURCE_ID = '__pending-resource__';
+
+/** What a resource still to be published holds: an address, a file, or a written page. */
+type PendingResourceSource =
+  | { readonly kind: 'external'; readonly type: ExternalResourceType; readonly url: string }
+  | { readonly kind: 'file'; readonly file: File }
+  | { readonly kind: 'rich'; readonly format: RichContentFormat; readonly source: string };
+
+/**
+ * A new resource the teacher added and that is not in Courses yet. Publishing it on the spot left it
+ * loose whenever the node was not saved after (the teacher left, a reload, the node failed), so it
+ * is kept here and published only when the node is saved.
+ */
+interface PendingResource {
+  readonly title: string;
+  readonly source: PendingResourceSource;
+  /** The published content this one takes the place of, removed once the new one exists. */
+  readonly replacesId?: string;
 }
 
 /** One clearly explained source from which a new reading can get its content. */
@@ -891,6 +921,24 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly uploadError = signal('');
   readonly resourceLimitError = signal('');
   readonly publishedResources = signal<readonly PublishedResource[]>([]);
+  /** The resource added and not published yet: it is created together with the node. */
+  readonly pendingResource = signal<PendingResource | null>(null);
+  /** Why publishing the pending resource failed when the node was saved. */
+  readonly commitError = signal('');
+  readonly pendingResourceId = PENDING_RESOURCE_ID;
+  /** The card the resource list shows for the pending resource. */
+  private readonly pendingCard = computed<PublishedResource | null>(() => {
+    const pending = this.pendingResource();
+    if (!pending) return null;
+    const { source } = pending;
+    return {
+      id: PENDING_RESOURCE_ID,
+      title: pending.title,
+      contentType: source.kind === 'external' ? source.type : 'FILE',
+      ...(source.kind === 'rich' ? { richContentFormat: source.format } : {}),
+      ...(source.kind === 'external' ? { externalType: source.type, externalUrl: source.url } : {}),
+    };
+  });
   readonly resourcePublishedNotice = signal(false);
   readonly resourceRemovalOpen = signal(false);
   readonly resourceToRemove = signal<PublishedResource | null>(null);
@@ -1030,6 +1078,9 @@ export class EntityEditorDialogComponent implements OnInit {
 
   readonly visibleResources = computed<readonly PublishedResource[]>(() => {
     this.i18n.lang();
+    const pending = this.pendingCard();
+    // A node has one resource: the one waiting to be published is the one it will have.
+    if (pending) return [pending];
     const resources = this.publishedResources();
     const current = this.currentLinkedResource();
     return current && !resources.some(resource => resource.id === current.id)
@@ -1039,7 +1090,10 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** A theoretical node can be associated with exactly one file or external resource. */
   readonly hasAssociatedResource = computed(
-    () => this.contentId() !== NO_MATERIAL || this.publishedResources().length > 0,
+    () =>
+      this.contentId() !== NO_MATERIAL ||
+      this.publishedResources().length > 0 ||
+      this.pendingResource() !== null,
   );
   /** Title of the resource linked on the way back, for the notice. */
   readonly linkedName = signal('');
@@ -1685,6 +1739,9 @@ export class EntityEditorDialogComponent implements OnInit {
     // empty one) is kept as it is.
     const initialEffects = this.initialItemEffects();
     this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
+    this.itemEffectsBeforeExam = null;
+    // A node that opens as an exam never keeps items, whatever it was saved with.
+    this.syncExamItems(false, this.isExam());
     if (this.isExam() && !this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
       this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
     }
@@ -1893,6 +1950,7 @@ export class EntityEditorDialogComponent implements OnInit {
    * written pages reopen their source editor, and links/videos reopen the URL form.
    */
   canEditResource(resource: PublishedResource): boolean {
+    if (resource.id === PENDING_RESOURCE_ID) return true;
     if (resource.id !== this.contentId()) return false;
     return (
       this.canReplaceResource(resource) ||
@@ -1935,6 +1993,10 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Reopens the flow of the chosen resource: the URL form, or the page editor. */
   editResource(resource: PublishedResource): void {
     if (!this.canEditResource(resource)) return;
+    if (resource.id === PENDING_RESOURCE_ID) {
+      this.editPendingResource();
+      return;
+    }
     if (this.canReplaceResource(resource)) {
       this.replaceResource(resource);
       return;
@@ -1957,6 +2019,35 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!format) return;
     this.editingResource.set(resource);
     this.openHtmlEditor(format, 'edit');
+  }
+
+  /** Reopens the flow of the resource waiting to be published: nothing is in Courses to change yet. */
+  private editPendingResource(): void {
+    const pending = this.pendingResource();
+    const card = this.pendingCard();
+    if (!pending || !card) return;
+    const { source } = pending;
+    this.editingResource.set(null);
+    this.replacingResource.set(null);
+    if (source.kind === 'file') {
+      this.replacingResource.set(card);
+      this.selectedUploadFiles.set([source.file]);
+      this.uploadError.set('');
+      this.uploadModalOpen.set(true);
+      return;
+    }
+    this.editingResource.set(card);
+    if (source.kind === 'external') {
+      this.autoSwitched = false;
+      this.externalResourceType.set(source.type);
+      this.externalUrl.set(source.url);
+      this.externalError.set('');
+      this.externalUrlNotice.set(null);
+      this.externalModalOpen.set(true);
+      this.onExternalUrlChange(source.url.trim());
+      return;
+    }
+    this.openHtmlEditor(source.format, 'edit');
   }
 
   /** Whether a resource is a link or an external video, and which, when the dialog knows it. */
@@ -1995,6 +2086,13 @@ export class EntityEditorDialogComponent implements OnInit {
       return;
     }
 
+    const pending = this.pendingResource();
+    if (this.editingResource()?.id === PENDING_RESOURCE_ID && pending?.source.kind === 'rich') {
+      // Not in Courses yet: the source is what the teacher wrote, there is nothing to load.
+      this.setRichContentSource(pending.source.source, format);
+      this.richContentBaseline.set({ ...this.richContentSources() });
+      return;
+    }
     this.richContentBaseline.set({ ...this.richContentSources() });
     const contentId = this.editingResource()?.id ?? this.contentId();
     const service = this.courseHtmlPageService;
@@ -2226,12 +2324,28 @@ export class EntityEditorDialogComponent implements OnInit {
     const title = this.title().trim();
     const source = this.richContentSource();
     const replaced = this.replacingResource();
+    const editingPending = this.editingResource()?.id === PENDING_RESOURCE_ID;
     const isEdit =
-      !replaced && (this.editingResource() !== null || this.openRichContentFormat() !== null);
+      !replaced &&
+      !editingPending &&
+      (this.editingResource() !== null || this.openRichContentFormat() !== null);
     const targetContentId = isEdit
       ? (this.editingResource()?.id ??
         (this.contentId() !== NO_MATERIAL ? this.contentId() : undefined))
       : undefined;
+    if (!targetContentId) {
+      // A new page is published with the node, not now: a page whose node is never saved would
+      // stay in the course with nothing reading it.
+      this.setPendingResource({
+        title,
+        source: { kind: 'rich', format: this.richContentFormat(), source },
+        replacesId: editingPending ? this.pendingResource()?.replacesId : replaced?.id,
+      });
+      this.richContentBaseline.set({ ...this.richContentSources() });
+      this.htmlSaving.set(false);
+      this.closeHtmlEditor();
+      return;
+    }
     const publication =
       this.richContentFormat() === 'markdown'
         ? targetContentId
@@ -2377,6 +2491,23 @@ export class EntityEditorDialogComponent implements OnInit {
         this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
         return;
       }
+      if (editingResource.id === PENDING_RESOURCE_ID) {
+        if (
+          this.externalResourceType() === 'VIDEO_EXTERNAL' &&
+          parseYouTubeUrl(edited).kind !== 'video'
+        ) {
+          this.externalError.set(this.i18n.t('entityEditor.externalVideoYouTubeError'));
+          return;
+        }
+        this.setPendingResource({
+          title: this.title().trim() || editingResource.title,
+          source: { kind: 'external', type: resolution.type, url: resolution.url },
+          replacesId: this.pendingResource()?.replacesId,
+        });
+        this.externalError.set('');
+        this.closeExternalModal();
+        return;
+      }
       if (editingResource.externalType) {
         const cohortId = this.courseCohortId();
         const sectionId = normalizeCourseSectionId(this.courseSectionId());
@@ -2429,7 +2560,6 @@ export class EntityEditorDialogComponent implements OnInit {
       return;
     }
     const cohortId = this.courseCohortId();
-    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const title = this.title().trim();
     const url = this.externalUrl().trim();
     const service = this.courseContentService;
@@ -2451,18 +2581,28 @@ export class EntityEditorDialogComponent implements OnInit {
     this.externalResourceType.set(resolution.type);
     this.externalUrl.set(resolution.url);
 
-    this.uploadingResource.set(true);
     this.externalError.set('');
     const replacing = this.replacingResource();
-    // Replacing with the same type keeps the content id; otherwise a new one is published.
-    const publication =
-      replacing && this.externalTypeOf(replacing) === resolution.type
-        ? service.replaceExternal(replacing.id, resolution.url, title || undefined)
-        : service.publish(
-            cohortId,
-            { type: resolution.type, title, url: resolution.url },
-            sectionId,
-          );
+    if (
+      !replacing ||
+      replacing.id === PENDING_RESOURCE_ID ||
+      this.externalTypeOf(replacing) !== resolution.type
+    ) {
+      // A new content is published with the node, not now.
+      this.setPendingResource({
+        title,
+        source: { kind: 'external', type: resolution.type, url: resolution.url },
+        replacesId: this.replacedIdOf(replacing),
+      });
+      this.replacingResource.set(null);
+      this.replaceChoiceOpen.set(false);
+      this.externalModalOpen.set(false);
+      this.autoSwitched = false;
+      return;
+    }
+    this.uploadingResource.set(true);
+    // Replacing with the same type keeps the content id.
+    const publication = service.replaceExternal(replacing.id, resolution.url, title || undefined);
     publication.pipe(finalize(() => this.uploadingResource.set(false))).subscribe({
       next: content => {
         const replaced = this.replacingResource();
@@ -2545,7 +2685,6 @@ export class EntityEditorDialogComponent implements OnInit {
   submitUpload(): void {
     const [file] = this.selectedUploadFiles();
     const cohortId = this.courseCohortId();
-    const sectionId = normalizeCourseSectionId(this.courseSectionId());
     const service = this.courseContentService;
     if (!file || !cohortId || !service || this.uploadingResource()) return;
 
@@ -2557,16 +2696,26 @@ export class EntityEditorDialogComponent implements OnInit {
       return;
     }
 
-    this.uploadingResource.set(true);
     this.uploadError.set('');
     const replacing = this.replacingResource();
     const title = this.title().trim() || file.name;
+    if (!replacing || !this.canReplaceResource(replacing)) {
+      // Anything but a file over a file is a new content: it is published with the node.
+      this.setPendingResource({
+        title,
+        source: { kind: 'file', file },
+        replacesId: this.replacedIdOf(replacing),
+      });
+      this.replacingResource.set(null);
+      this.replaceChoiceOpen.set(false);
+      this.uploadModalOpen.set(false);
+      this.selectedUploadFiles.set([]);
+      return;
+    }
+    this.uploadingResource.set(true);
     // A file over a file is a new version under the same id; the previous one stays readable
-    // until the new one is confirmed. Anything else is published as a new content.
-    const publication =
-      replacing && this.canReplaceResource(replacing)
-        ? service.replaceFile(replacing.id, file, title)
-        : service.publish(cohortId, { type: 'FILE', title, file }, sectionId);
+    // until the new one is confirmed.
+    const publication = service.replaceFile(replacing.id, file, title);
     publication.pipe(finalize(() => this.uploadingResource.set(false))).subscribe({
       next: content => {
         const replaced = this.replacingResource();
@@ -2627,6 +2776,7 @@ export class EntityEditorDialogComponent implements OnInit {
     content: CourseContent,
     previousContentId?: string,
     richContentFormat?: RichContentFormat,
+    announce = true,
   ): void {
     const resourceFormat =
       richContentFormat ??
@@ -2650,13 +2800,105 @@ export class EntityEditorDialogComponent implements OnInit {
         ...(content.externalUrl ? { externalUrl: content.externalUrl } : {}),
       },
     ]);
-    this.resourcePublishedNotice.set(true);
-    if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
-    this.resourcePublishedNoticeTimer = setTimeout(() => {
-      this.resourcePublishedNotice.set(false);
-      this.resourcePublishedNoticeTimer = null;
-    }, 3000);
+    if (announce) {
+      this.resourcePublishedNotice.set(true);
+      if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
+      this.resourcePublishedNoticeTimer = setTimeout(() => {
+        this.resourcePublishedNotice.set(false);
+        this.resourcePublishedNoticeTimer = null;
+      }, 3000);
+    }
     this.resourceUploaded.emit(content.title);
+  }
+
+  /** Keeps a new resource to publish with the node. */
+  private setPendingResource(pending: PendingResource): void {
+    this.pendingResource.set(pending);
+    this.commitError.set('');
+    this.clearMaterialSourceSelection();
+  }
+
+  /** The published content a new one takes the place of: what the card being replaced stands for. */
+  private replacedIdOf(replacing: PublishedResource | null): string | undefined {
+    if (!replacing) return undefined;
+    return replacing.id === PENDING_RESOURCE_ID ? this.pendingResource()?.replacesId : replacing.id;
+  }
+
+  /**
+   * Publishes the resource waiting for the node, when there is one, and links it. The node is
+   * saved only after this ends, so a resource never exists without the node that reads it. A failure
+   * leaves the resource pending and says so, so saving again tries once more.
+   * @returns an observable that ends when the resource is published, or errors when it was not
+   */
+  commitPendingResource(): Observable<void> {
+    const pending = this.pendingResource();
+    if (!pending) return of(undefined);
+    const cohortId = this.courseCohortId();
+    const sectionId = normalizeCourseSectionId(this.courseSectionId());
+    const contents = this.courseContentService;
+    const pages = this.courseHtmlPageService;
+    const { source, title } = pending;
+    let publication: Observable<CourseContent> | null = null;
+    if (cohortId && contents) {
+      if (source.kind === 'external') {
+        publication = contents.publish(
+          cohortId,
+          { type: source.type, title, url: source.url },
+          sectionId,
+        );
+      } else if (source.kind === 'file') {
+        publication = contents.publish(
+          cohortId,
+          { type: 'FILE', title, file: source.file },
+          sectionId,
+        );
+      } else if (source.format === 'markdown') {
+        publication = contents.publish(
+          cohortId,
+          {
+            type: 'FILE',
+            title,
+            file: new File([source.source], `${title}.md`, { type: 'text/markdown' }),
+          },
+          sectionId,
+        );
+      } else if (pages) {
+        publication = pages.publish(cohortId, sectionId, title, source.source);
+      }
+    }
+    const failure = (): Observable<never> => {
+      this.commitError.set(this.i18n.t('entityEditor.publishOnSaveError'));
+      this.submitted.set(true);
+      return throwError(() => new Error('The pending resource could not be published'));
+    };
+    if (!publication) return failure();
+    this.uploadingResource.set(true);
+    this.commitError.set('');
+    return publication.pipe(
+      tap(content => {
+        this.contentId.set(content.id);
+        this.url.set('');
+        this.recordPublishedResource(
+          content,
+          undefined,
+          source.kind === 'rich' ? source.format : undefined,
+          false,
+        );
+        this.pendingResource.set(null);
+        if (pending.replacesId && pending.replacesId !== content.id) {
+          const replacedId = pending.replacesId;
+          // Best effort: the node already reads the new one.
+          contents?.deleteContent(replacedId, { quiet: true }).subscribe({
+            next: () =>
+              this.publishedResources.update(list => list.filter(item => item.id !== replacedId)),
+            error: () => undefined,
+          });
+        }
+      }),
+      map(() => undefined),
+      catchError(() => failure()),
+      finalize(() => this.uploadingResource.set(false)),
+    );
   }
 
   askRemovePublishedResource(resource: PublishedResource): void {
@@ -2673,6 +2915,14 @@ export class EntityEditorDialogComponent implements OnInit {
 
   confirmRemovePublishedResource(): void {
     const resource = this.resourceToRemove();
+    if (resource?.id === PENDING_RESOURCE_ID) {
+      // Not in Courses: dropping it leaves nothing behind.
+      this.pendingResource.set(null);
+      this.commitError.set('');
+      this.resourceRemovalOpen.set(false);
+      this.resourceToRemove.set(null);
+      return;
+    }
     const service = this.courseContentService;
     if (!resource || !service || this.removingResourceId()) return;
     this.removingResourceId.set(resource.id);
@@ -2709,6 +2959,7 @@ export class EntityEditorDialogComponent implements OnInit {
    * teacher does not type it twice; a name already typed is kept.
    */
   pickMaterial(contentId: string): void {
+    this.pendingResource.set(null);
     this.contentId.set(contentId);
     if (this.title().trim()) return;
     const material = this.materials().materials.find(m => m.contentId === contentId);
@@ -2800,6 +3051,7 @@ export class EntityEditorDialogComponent implements OnInit {
    * it had, since nothing was chosen.
    */
   readonly hasMaterial = computed(() => {
+    if (this.pendingResource()) return true;
     if (this.url().trim()) return true;
     if (this.contentId() !== NO_MATERIAL) return true;
     // The unit files are listed and none is linked: the reading has no content yet.
@@ -2919,6 +3171,7 @@ export class EntityEditorDialogComponent implements OnInit {
    */
   readonly blockingError = computed(() => {
     this.i18n.lang();
+    if (this.commitError()) return this.commitError();
     if (!this.title().trim()) return this.i18n.t('entityEditor.titleRequired');
     if (this.titleError()) return this.titleError();
     if (this.descriptionError()) return this.descriptionError();
@@ -2949,7 +3202,9 @@ export class EntityEditorDialogComponent implements OnInit {
    * challenge; going back to the saved type restores the saved one.
    */
   changeNodeType(type: NodeType): void {
+    const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(type);
+    this.syncExamItems(wasExam, type === 'boss');
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
     if (type === 'boss') {
@@ -3022,7 +3277,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (hasMandatoryChoice(this.nodeType())) {
       parts.push(
         this.i18n.t(
-          this.isMandatory()
+          this.isMandatory() || this.isExam()
             ? 'entityEditor.nodeOptions.summaryMandatory'
             : 'entityEditor.nodeOptions.summaryOptional',
         ),
@@ -3238,12 +3493,33 @@ export class EntityEditorDialogComponent implements OnInit {
   setExam(isExam: boolean): void {
     const target: NodeType = isExam ? 'boss' : this.challengeModality();
     if (this.nodeType() === target) return;
+    const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(target);
+    this.syncExamItems(wasExam, isExam);
     if (isExam) {
       this.livesPolicy.set('STANDARD');
       if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
         this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
       }
+    }
+  }
+
+  /** The items the node allowed before it became an exam, for when it stops being one. */
+  private itemEffectsBeforeExam: ItemEffect[] | null = null;
+
+  /**
+   * An exam allows no items. Emptying the list (not just hiding the picker) is what keeps a node
+   * that inherited the whole catalogue from saving «no restriction». It runs wherever the type
+   * becomes or stops being an exam (the switch, the type selector, a node loaded as an exam), so
+   * no path leaves the items on; the earlier choice comes back when the type leaves the exam.
+   */
+  private syncExamItems(wasExam: boolean, isExam: boolean): void {
+    if (isExam && !wasExam) {
+      this.itemEffectsBeforeExam = this.itemEffects();
+      this.itemEffects.set([]);
+    } else if (!isExam && wasExam) {
+      if (this.itemEffectsBeforeExam) this.itemEffects.set(this.itemEffectsBeforeExam);
+      this.itemEffectsBeforeExam = null;
     }
   }
 
@@ -3366,6 +3642,8 @@ export class EntityEditorDialogComponent implements OnInit {
    * @param effects effects ticked in the picker
    */
   setItemEffects(effects: ItemEffect[]): void {
+    // An exam allows no items: it only takes the empty list.
+    if (this.isExam() && effects.length > 0) return;
     const inherited = this.inheritedItemEffects();
     const same =
       effects.length === inherited.length && inherited.every(effect => effects.includes(effect));
@@ -3380,7 +3658,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.retriesOrigin() === 'own') groups.push('retries');
     if (this.difficultyOrigin() === 'own') groups.push('difficulty');
     if (this.supportsAiConfig() && this.aiOrigin() === 'own') groups.push('ai');
-    if (!this.itemEffectsInherited()) groups.push('items');
+    if (!this.isExam() && !this.itemEffectsInherited()) groups.push('items');
     return groups;
   });
 
@@ -3586,7 +3864,7 @@ export class EntityEditorDialogComponent implements OnInit {
         this.setAiOrigin('inherit');
         break;
       case 'items':
-        this.itemEffects.set([...ITEM_EFFECTS]);
+        if (!this.isExam()) this.itemEffects.set([...ITEM_EFFECTS]);
         break;
       case 'lives':
         break;
@@ -3599,7 +3877,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.setRetriesOrigin('inherit');
     this.setDifficultyOrigin('inherit');
     this.setAiOrigin('inherit');
-    this.itemEffects.set([...ITEM_EFFECTS]);
+    if (!this.isExam()) this.itemEffects.set([...ITEM_EFFECTS]);
   }
 
   // ------------------------------------------------------------------ challenge selection
@@ -4537,6 +4815,14 @@ export class EntityEditorDialogComponent implements OnInit {
       }
       return;
     }
+    if (this.pendingResource()) {
+      // The resource is published first, so the node is saved already pointing at it.
+      this.commitPendingResource().subscribe({
+        next: () => this.saveResult.emit(this.snapshot()),
+        error: () => undefined,
+      });
+      return;
+    }
     this.saveResult.emit(this.snapshot());
   }
 
@@ -4567,7 +4853,12 @@ export class EntityEditorDialogComponent implements OnInit {
    * choice: the snapshot words it by the state of the materials list, which is not an edit.
    */
   private formFingerprint(): string {
-    return JSON.stringify({ ...this.snapshot(), contentId: this.contentId() });
+    const pending = this.pendingResource();
+    return JSON.stringify({
+      ...this.snapshot(),
+      contentId: this.contentId(),
+      pending: pending ? [pending.title, pending.source.kind] : null,
+    });
   }
 
   /** What the form holds right now, as the host saves it. */
@@ -4581,7 +4872,7 @@ export class EntityEditorDialogComponent implements OnInit {
       url: this.url(),
       nodeType: this.nodeType(),
       challengeId: this.challengeId(),
-      isMandatory: this.isMandatory(),
+      isMandatory: this.isMandatory() || this.isExam(),
       livesPolicy: this.livesPolicy(),
       available: this.available(),
       iconKey: this.iconKey(),

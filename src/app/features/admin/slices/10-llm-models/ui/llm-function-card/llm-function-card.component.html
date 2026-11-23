@@ -1,4 +1,44 @@
-@if (!inlineModelEditor()) {
+@if (showModelSummary()) {
+  <!-- Function page, Tutor and Code agent: flat, no card chrome; the page draws no heading of its own. -->
+  <section class="summary-flat" [attr.aria-labelledby]="'function-' + key()">
+    <div class="summary-head">
+      <h3 [id]="'function-' + key()">{{ 'admin.llm.functionPage.sections.model' | t }}</h3>
+      <generic-button
+        class="summary-edit-btn"
+        variant="secondary"
+        size="sm"
+        [ariaExpanded]="drawerOpen()"
+        (click)="openDrawer()"
+      >
+        {{ 'admin.llm.functionPage.modelCard.edit' | t }}
+      </generic-button>
+    </div>
+    @if (principalModelInfo()) {
+      <p class="summary-principal">{{ principalDisplayLabel() }}</p>
+    } @else if (!loading()) {
+      <p class="muted-empty">{{ unassignedKey() | t }}</p>
+    }
+    @if (chainDisabled()) {
+      <p class="muted">{{ 'admin.llm.functions.CODE_AGENT.disabled' | t }}</p>
+    }
+    @if (backupCount() > 0) {
+      <ul class="summary-backups">
+        @for (backup of draft().backups; track $index; let i = $index) {
+          @if (backup) {
+            <li class="muted meta-backup summary-backup-line">
+              <span aria-hidden="true">↳</span>
+              {{ backupDisplayLabel(i) }}
+            </li>
+          }
+        }
+      </ul>
+    } @else if (principalModelInfo()) {
+      <p class="muted summary-no-backups">
+        {{ 'admin.llm.functionPage.modelsDrawer.noBackups' | t: { max: maxBackups } }}
+      </p>
+    }
+  </section>
+} @else if (!inlineModelEditor()) {
   <generic-card
     class="function"
     [class.dirty]="dirty()"
@@ -9,9 +49,7 @@
       <div class="head">
         <div class="title-row">
           <h3 [id]="'function-' + key()">
-            @if (inlineModelEditor()) {
-              {{ name() }}
-            } @else if (navigatesToFunction()) {
+            @if (navigatesToFunction()) {
               <a
                 genericButton
                 variant="link"
@@ -682,7 +720,7 @@
                   [value]="selectValue() ?? ''"
                   (valueChange)="pick(0, $event)"
                 />
-                @if (selectValue(); as ref) {
+                @if (!inlineModelEditor() && selectValue(); as ref) {
                   <div class="slot-actions" aria-live="polite">
                     <generic-button
                       class="tier-test-btn"
@@ -712,6 +750,50 @@
                 }
               </div>
 
+              @if (
+                inlineModelEditor() && (selectValue() || (canRemoveAgentModel() && !readOnly()))
+              ) {
+                <!-- One row, left-aligned: test, test in chat and remove the model. -->
+                <div class="inline-actions" aria-live="polite">
+                  @if (selectValue(); as ref) {
+                    <generic-button
+                      class="tier-test-btn"
+                      [variant]="testButtonVariant(ref)"
+                      size="sm"
+                      [disabled]="testOf(ref)?.status === 'running'"
+                      [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: slots()[0].label }"
+                      (click)="testRequested.emit(ref)"
+                    >
+                      @if (testOf(ref); as result) {
+                        @if (result.status === 'running') {
+                          <span>{{ 'admin.llm.common.testing' | t }}</span>
+                        } @else if (result.status === 'ok') {
+                          <span>{{ testText(result) }}</span>
+                        } @else if (result.status === 'error') {
+                          <span>{{ testText(result) }}</span>
+                        }
+                      } @else {
+                        <span>{{ 'admin.llm.functions.test' | t }}</span>
+                      }
+                    </generic-button>
+                    <ng-container
+                      [ngTemplateOutlet]="chatButton"
+                      [ngTemplateOutletContext]="{ ref: ref, label: slots()[0].label }"
+                    />
+                  }
+                  @if (canRemoveAgentModel() && !readOnly()) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      [disabled]="busy() || saving() || policySaving()"
+                      (click)="resetRequested.emit()"
+                    >
+                      {{ 'admin.llm.functions.removeAgent' | t }}
+                    </generic-button>
+                  }
+                </div>
+              }
+
               @if (isEmbedding() && dirty()) {
                 <generic-callout tone="info" [title]="'admin.llm.functions.reindexTitle' | t">
                   {{ 'admin.llm.functions.reindexBody' | t }}
@@ -727,7 +809,7 @@
       }
     </div>
 
-    @if (!inlineModelEditor() && showPolicy()) {
+    @if (!inlineModelEditor() && showPolicy() && !showModelSummary()) {
       <app-llm-function-policy
         [fn]="key()"
         [policy]="policy()"
@@ -892,10 +974,172 @@
   </div>
 </ng-template>
 
+<!-- Models drawer of the function page summary (Tutor / Code agent): principal box, then one card per
+     backup. Same draft, handlers and probes as `editorBody`; only the layout differs. -->
+<ng-template #summaryBody>
+  <div class="drawer-body summary-drawer">
+    @if (showSelectors()) {
+      <section class="summary-section" [attr.aria-labelledby]="'principal-' + key()">
+        <h3 class="summary-section-title" [id]="'principal-' + key()">
+          {{ 'admin.llm.functionPage.summary.model' | t }}
+        </h3>
+        <div class="principal-box">
+          <generic-select
+            variant="listbox"
+            [ariaLabel]="slots()[0].label"
+            [placeholder]="'admin.llm.functions.pickModel' | t"
+            [options]="slots()[0].options"
+            [value]="slots()[0].ref ?? ''"
+            (valueChange)="pick(0, $event)"
+          />
+          @if (slots()[0].ref; as ref) {
+            <div class="left-actions" aria-live="polite">
+              <ng-container
+                [ngTemplateOutlet]="slotTests"
+                [ngTemplateOutletContext]="{ ref: ref, label: slots()[0].label }"
+              />
+            </div>
+          }
+        </div>
+      </section>
+
+      <section class="summary-section" [attr.aria-labelledby]="'backups-' + key()">
+        <div class="summary-section-head">
+          <h3 class="summary-section-title" [id]="'backups-' + key()">
+            {{ 'admin.llm.functionPage.modelsDrawer.backups' | t }}
+          </h3>
+          <p class="summary-help">{{ 'admin.llm.functionPage.modelsDrawer.backupsHelp' | t }}</p>
+        </div>
+
+        <div
+          class="backup-list"
+          cdkDropList
+          cdkDropListLockAxis="y"
+          [cdkDropListDisabled]="!canReorder()"
+          (cdkDropListDropped)="dropBackup($event)"
+        >
+          @for (slot of slots().slice(1); track slot.index) {
+            <div class="backup-card" cdkDrag cdkDragPreviewContainer="parent">
+              <div class="backup-head">
+                <button
+                  #backupHandle
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  iconOnly
+                  type="button"
+                  class="backup-handle"
+                  cdkDragHandle
+                  [attr.aria-label]="'admin.llm.functions.moveSlot' | t: { slot: slot.label }"
+                  (keydown.arrowup)="moveBackupWithKeyboard($event, slot.index, -1)"
+                  (keydown.arrowdown)="moveBackupWithKeyboard($event, slot.index, 1)"
+                >
+                  <span class="grip" aria-hidden="true"></span>
+                </button>
+                <span class="backup-title">
+                  {{
+                    (slot.index === 1
+                      ? 'admin.llm.functionPage.modelsDrawer.firstBackup'
+                      : 'admin.llm.functionPage.modelsDrawer.secondBackup'
+                    ) | t
+                  }}
+                </span>
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  class="tier-remove-btn"
+                  [ariaLabel]="'admin.llm.functions.removeBackup' | t: { n: slot.index }"
+                  (click)="removeBackup(slot.index)"
+                >
+                  {{ 'admin.llm.functions.remove' | t }}
+                </generic-button>
+              </div>
+              <generic-select
+                variant="listbox"
+                [ariaLabel]="slot.label"
+                [placeholder]="'admin.llm.functions.pickModel' | t"
+                [options]="slot.options"
+                [value]="slot.ref ?? ''"
+                (valueChange)="pick(slot.index, $event)"
+              />
+              @if (slot.ref; as ref) {
+                <div class="left-actions" aria-live="polite">
+                  <ng-container
+                    [ngTemplateOutlet]="slotTests"
+                    [ngTemplateOutletContext]="{ ref: ref, label: slot.label }"
+                  />
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        @if (draft().backups.length < maxBackups) {
+          <button
+            type="button"
+            genericButton
+            variant="ghost"
+            class="tier-add-btn"
+            (click)="addBackup()"
+          >
+            <span class="tier-add-icon" aria-hidden="true">+</span>
+            <span>
+              {{ 'admin.llm.functions.addBackup' | t }} ({{ draft().backups.length }} /
+              {{ maxBackups }})
+            </span>
+          </button>
+        }
+
+        @if (dirty() && problem() === 'sameProvider') {
+          <generic-callout tone="danger" [title]="'admin.llm.functions.cannotSave' | t">
+            {{ 'admin.llm.functions.sameProvider' | t }}
+          </generic-callout>
+        }
+      </section>
+    }
+
+    @if (chat(); as state) {
+      <app-llm-chat-probe
+        [chat]="state"
+        (send)="chatSent.emit($event)"
+        (closeRequested)="closeChat()"
+      />
+    }
+  </div>
+</ng-template>
+
+<!-- "Probar" and "Probar en chat" of one model, left-aligned. -->
+<ng-template #slotTests let-ref="ref" let-label="label">
+  <generic-button
+    class="tier-test-btn"
+    [variant]="testButtonVariant(ref)"
+    size="sm"
+    [disabled]="testOf(ref)?.status === 'running'"
+    [ariaLabel]="'admin.llm.functions.testSlot' | t: { slot: label }"
+    (click)="testRequested.emit(ref)"
+  >
+    @if (testOf(ref); as result) {
+      @if (result.status === 'running') {
+        <span>{{ 'admin.llm.common.testing' | t }}</span>
+      } @else if (result.status === 'ok') {
+        <span>{{ testText(result) }}</span>
+      } @else if (result.status === 'error') {
+        <span>{{ testText(result) }}</span>
+      }
+    } @else {
+      <span>{{ 'admin.llm.functions.test' | t }}</span>
+    }
+  </generic-button>
+  <ng-container
+    [ngTemplateOutlet]="chatButton"
+    [ngTemplateOutletContext]="{ ref: ref, label: label }"
+  />
+</ng-template>
+
 @if (inlineModelEditor()) {
   <section class="inline-model-editor" [attr.aria-labelledby]="'function-' + key()">
     <ng-container [ngTemplateOutlet]="editorBody" />
-    @if (canRemoveAgentModel() && !readOnly()) {
+    @if (hasChain() && canRemoveAgentModel() && !readOnly()) {
       <generic-button
         variant="ghost"
         size="sm"
@@ -911,12 +1155,12 @@
     [(open)]="drawerOpen"
     size="md"
     [title]="name()"
-    [subtitle]="description()"
+    [subtitle]="drawerSubtitle()"
     [closeLabel]="'admin.llm.common.close' | t"
     [ariaLabel]="name()"
     (closed)="requestClose()"
   >
-    <ng-container [ngTemplateOutlet]="editorBody" />
+    <ng-container [ngTemplateOutlet]="showModelSummary() ? summaryBody : editorBody" />
     <div footer class="drawer-actions">
       @if ((course()?.source === 'COURSE' || canRemoveAgentModel()) && !readOnly()) {
         <generic-button
@@ -942,9 +1186,15 @@
         {{ 'admin.llm.functions.cancel' | t }}
       </generic-button>
       @if (editable() && !readOnly()) {
-        <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
-          {{ saveLabel() }}
-        </generic-button>
+        @if (showModelSummary()) {
+          <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
+            {{ (saving() ? 'common.actions.saving' : 'admin.llm.functionPage.applyConfirm') | t }}
+          </generic-button>
+        } @else {
+          <generic-button variant="primary" size="sm" [disabled]="!canSave()" (click)="save()">
+            {{ saveLabel() }}
+          </generic-button>
+        }
       }
     </div>
   </generic-drawer>

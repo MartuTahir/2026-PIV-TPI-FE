@@ -76,7 +76,11 @@ type OwnedInstance = BackendEquipSummaryItem &
  */
 function groupKey(instance: BackendEquipSummaryItem): string {
   const catalog = instance.catalogItemId ?? `${instance.itemType}:${instance.itemName}`;
-  const base = `${catalog}:${instance.remainingUses ?? ''}`;
+  const ttlSuffix =
+    instance.durationMinutes != null || instance.expiresAt != null
+      ? `:ttl:${instance.durationMinutes ?? ''}:${instance.expiresAt ?? ''}`
+      : '';
+  const base = `${catalog}:${instance.remainingUses ?? ''}${ttlSuffix}`;
   const key = goesIntoExams(instance) ? base : `${base}:no-exams`;
   const { iconShape, iconVariant } = instance;
   return iconShape == null && iconVariant == null
@@ -124,6 +128,10 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
       quantity: 1,
       ...(instance.maxCharges !== undefined ? { maxCharges: instance.maxCharges } : {}),
       ...(instance.remainingUses !== undefined ? { remainingUses: instance.remainingUses } : {}),
+      ...(instance.durationMinutes !== undefined
+        ? { durationMinutes: instance.durationMinutes }
+        : {}),
+      ...(instance.expiresAt !== undefined ? { expiresAt: instance.expiresAt } : {}),
       instanceIds: [instance.itemInstanceId],
       ...(instance.createdDatetime
         ? { instanceCreated: { [instance.itemInstanceId]: instance.createdDatetime } }

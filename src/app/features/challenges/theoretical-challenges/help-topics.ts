@@ -46,8 +46,7 @@ export const THEORY_HELP_TOPICS: Readonly<
     | 'quizComposer'
     | 'quizBankPicker'
     | 'quizNavigationMode'
-    | 'quizRandomOrder'
-    | 'quizSplitPoints',
+    | 'quizRandomOrder',
     HelpTopic
   >
 > = {
@@ -121,12 +120,6 @@ export const THEORY_HELP_TOPICS: Readonly<
       'myQuiz.help.quizRandomOrder.step3',
     ],
     staffKey: 'myQuiz.help.quizRandomOrder.staff',
-  },
-  quizSplitPoints: {
-    id: 'quizSplitPoints',
-    titleKey: 'myQuiz.help.quizSplitPoints.title',
-    stepKeys: ['myQuiz.help.quizSplitPoints.step1', 'myQuiz.help.quizSplitPoints.step2'],
-    staffKey: 'myQuiz.help.quizSplitPoints.staff',
   },
   draftImport: {
     id: 'draftImport',

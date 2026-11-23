@@ -14,3 +14,12 @@
   flex: 1;
   min-height: 0;
 }
+
+/* On a page the wizard is one more block under the shell: the page sets the height it fits. */
+.layer.on-page {
+  position: static;
+  z-index: auto;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}

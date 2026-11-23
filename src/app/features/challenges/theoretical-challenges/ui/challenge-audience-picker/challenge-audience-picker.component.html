@@ -1,7 +1,15 @@
-<section class="audience" aria-labelledby="audience-title">
+<section class="audience" [class.is-everyone]="mode() === 'ALL'" aria-labelledby="audience-title">
   <header class="heading">
-    <span class="square" aria-hidden="true"></span>
-    <h3 id="audience-title" class="title">{{ 'challengeAudience.title' | t }}</h3>
+    <div class="heading-title">
+      <span class="square" aria-hidden="true"></span>
+      <h3 id="audience-title" class="title">{{ 'challengeAudience.title' | t }}</h3>
+    </div>
+    @if (mode() === 'RESTRICTED' && courseCohortId()) {
+      <generic-button variant="secondary" size="sm" class="manage-groups" (click)="openGroups()">
+        <generic-icon name="users" [size]="16" />
+        {{ 'challengeAudience.manageGroups' | t }}
+      </generic-button>
+    }
   </header>
 
   <generic-segmented
@@ -19,79 +27,88 @@
       </generic-callout>
     }
 
-    <generic-segmented
-      class="tabs"
-      [label]="'challengeAudience.title' | t"
-      [options]="tabOptions()"
-      [value]="tab()"
-      (valueChange)="setTab($event)"
-    />
-
-    @if (tab() === 'groups') {
-      <div class="list" role="group" [attr.aria-label]="'challengeAudience.tabGroups' | t">
-        @for (group of groups.value() ?? []; track group.id) {
-          <generic-checkbox
-            [label]="group.name"
-            [checked]="isGroupChosen(group.id)"
-            (checkedChange)="toggleGroup(group.id, $event)"
+    <div class="panel">
+      <div class="toolbar">
+        <generic-segmented
+          class="tabs"
+          [label]="'challengeAudience.title' | t"
+          [options]="tabOptions()"
+          [value]="tab()"
+          (valueChange)="setTab($event)"
+        />
+        @if (tab() === 'students') {
+          <generic-search-field
+            class="search"
+            [value]="search()"
+            (valueChange)="setSearch($event)"
+            [label]="'challengeAudience.search' | t"
+            [placeholder]="'challengeAudience.search' | t"
+            [clearLabel]="'challengeAudience.clearSearch' | t"
           />
-        } @empty {
-          <p class="muted">{{ 'challengeAudience.groupsEmpty' | t }}</p>
         }
       </div>
-    } @else {
-      <generic-search-field
-        class="search"
-        [(value)]="search"
-        [label]="'challengeAudience.search' | t"
-        [placeholder]="'challengeAudience.search' | t"
-        [clearLabel]="'challengeAudience.clearSearch' | t"
-      />
-      <div class="list" role="group" [attr.aria-label]="'challengeAudience.tabStudents' | t">
-        @for (student of matchingStudents(); track student.id) {
-          <generic-checkbox
-            [label]="student.label"
-            [checked]="isStudentChosen(student.id)"
-            (checkedChange)="toggleStudent(student.id, $event)"
-          />
-        } @empty {
-          <p class="muted">{{ 'challengeAudience.studentsEmpty' | t }}</p>
-        }
-      </div>
-    }
 
-    @if (chosenGroups().length > 0 || chosenStudents().length > 0) {
-      <div class="chosen">
-        <p class="chosen-title">{{ 'challengeAudience.chosen' | t }}</p>
-        <ul class="chips">
-          @for (group of chosenGroups(); track group.id) {
-            <li class="chip">
-              <span>{{ group.name }}</span>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [ariaLabel]="'challengeAudience.removeNamed' | t: { name: group.name }"
-                (click)="toggleGroup(group.id, false)"
-              >
-                {{ 'challengeAudience.remove' | t }}
-              </generic-button>
-            </li>
+      @if (pageItems().length > 0) {
+        <div
+          class="grid"
+          role="group"
+          [attr.aria-label]="
+            (tab() === 'groups' ? 'challengeAudience.tabGroups' : 'challengeAudience.tabStudents')
+              | t
+          "
+        >
+          @for (item of pageItems(); track item.id) {
+            <div class="cell" [class.is-chosen]="isChosen(item.id)">
+              <generic-checkbox
+                [label]="item.label"
+                [checked]="isChosen(item.id)"
+                (checkedChange)="toggleItem(item.id, $event)"
+              />
+            </div>
           }
-          @for (student of chosenStudents(); track student.id) {
-            <li class="chip">
-              <span>{{ student.label }}</span>
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [ariaLabel]="'challengeAudience.removeNamed' | t: { name: student.label }"
-                (click)="toggleStudent(student.id, false)"
-              >
-                {{ 'challengeAudience.remove' | t }}
-              </generic-button>
-            </li>
-          }
-        </ul>
-      </div>
+        </div>
+      } @else {
+        <p class="muted">
+          {{
+            (tab() === 'groups'
+              ? 'challengeAudience.groupsEmpty'
+              : 'challengeAudience.studentsEmpty'
+            ) | t
+          }}
+        </p>
+      }
+
+      @if (showPager()) {
+        <generic-pagination
+          appAnnouncePagination
+          class="pager"
+          [page]="currentPage()"
+          (pageChange)="goToPage($event)"
+          [pageSize]="pageSize()"
+          (pageSizeChange)="setPageSize($event)"
+          [pageSizeOptions]="pageSizeOptions"
+          [total]="totalItems()"
+          [noun]="pagerNoun()"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+        />
+      }
+    </div>
+
+    @if (stalePicks() > 0) {
+      <generic-callout
+        tone="warning"
+        [title]="'challengeAudience.staleNotice' | t: { count: stalePicks() }"
+      >
+        <generic-button action variant="secondary" size="sm" (click)="removeStalePicks()">
+          {{ 'challengeAudience.remove' | t }}
+        </generic-button>
+      </generic-callout>
     }
 
     @if (nobodyPicked()) {
@@ -99,3 +116,20 @@
     }
   }
 </section>
+
+@if (groupsOpen()) {
+  <generic-drawer
+    [open]="true"
+    side="right"
+    size="xl"
+    [title]="'challengeAudience.manageGroups' | t"
+    [closeLabel]="'common.actions.close' | t"
+    (closed)="closeGroups()"
+  >
+    <app-cohort-groups-page [cohortId]="courseCohortId()" />
+    <!-- Adding or removing members already saves; this closes the panel and reads the groups again. -->
+    <generic-button footer variant="primary" (click)="closeGroups()">
+      {{ 'common.actions.save' | t }}
+    </generic-button>
+  </generic-drawer>
+}

@@ -77,6 +77,9 @@
           {{ 'accounting.inventory.uses' | t: { left: count.left, max: count.max } }}
         </span>
       }
+      @if (ttlText(); as ttl) {
+        <span class="muted">{{ ttl }}</span>
+      }
       @if (noSlotReason(); as reason) {
         <span class="muted">{{ reason }}</span>
       }

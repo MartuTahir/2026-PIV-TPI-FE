@@ -256,4 +256,13 @@
       />
     }
   </ng-template>
+  <generic-confirm-modal
+    [(open)]="confirmTtlOpen"
+    [title]="confirmTtlTitle()"
+    [message]="confirmTtlMessage()"
+    [confirmLabel]="'accounting.inventory.equip' | t"
+    [cancelLabel]="'common.actions.cancel' | t"
+    (confirmed)="confirmTtlEquip()"
+    (cancelled)="cancelTtlEquip()"
+  />
 </div>

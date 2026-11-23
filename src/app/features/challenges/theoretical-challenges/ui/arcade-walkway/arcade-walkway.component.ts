@@ -746,6 +746,9 @@ export class ArcadeWalkwayComponent {
   /** The student pressed "Ver resultado" on the sign of a delivery that arrived. */
   readonly seeResult = output<void>();
 
+  /** The student pressed "Ver resumen" on the final sign: the page shows the summary below. */
+  readonly summary = output<void>();
+
   /** The step the delivery sign shows: the question at the door, then the page's delivery. */
   readonly deliveryPhase = computed<DeliveryPhase | null>(() => {
     if (this.rescueActive() || (this.art().key === 'LAVA' && this.tourDone())) return null;
@@ -1030,7 +1033,9 @@ export class ArcadeWalkwayComponent {
   readonly talkDistance = computed(() =>
     Math.max(
       TALK_RANGE * 0.75,
-      ((this.playerSize() + this.art().spriteSize) * this.viewportHeight()) / 200 + 12,
+      // The sprites are much narrower than tall, so half of both heights left a wide gap: this
+      // keeps them side by side, close, and still far from overlapping.
+      ((this.playerSize() + this.art().spriteSize) * this.viewportHeight()) / 260 + 12,
     ),
   );
 
@@ -3064,12 +3069,17 @@ export class ArcadeWalkwayComponent {
       if (unanswered !== -1) {
         this.goToQuestion(unanswered);
       } else {
-        // Nothing to go back to: the player walks to the station of the last question and waits
-        // there. No dialog opens and no answer is sent again; E walks to the door from there.
-        const last = this.questions().length - 1;
-        if (last >= 0) {
-          this.autoWalkTo(this.questionStandX(last, -1), () => this.standingAtLast.set(true));
+        // Everything is answered: the player still goes back to the last question it can reach and
+        // opens its dialog by itself, so "Seguir jugando" never leaves the student pressing E. Closing
+        // the dialog sends the player on to the door again, as after any other question.
+        let reachable = this.questions().length - 1;
+        while (reachable >= 0 && this.isLocked(reachable)) {
+          reachable--;
+        }
+        if (reachable !== -1) {
+          this.goToQuestion(reachable);
         } else {
+          // No question can be gone back to (they are all fixed): wait at the door.
           this.waitingAtDoor.set(true);
         }
       }
@@ -3802,7 +3812,11 @@ export class ArcadeWalkwayComponent {
     }
     this.autoWalkTo(
       this.questionStandX(index, -1),
-      () => this.openDialog(index),
+      () => {
+        // The walk may have come from the door, facing the start: it talks looking at the character.
+        this.facingLeft.set(this.playerX() > this.npcX(index));
+        this.openDialog(index);
+      },
       undefined,
       () => this.questionStandX(index, -1),
     );

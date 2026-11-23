@@ -81,6 +81,8 @@ export class ItemViewer3dComponent {
    * model shown, in place, so an animation running goes on; `null` keeps the model's own text.
    */
   readonly plateText = input<string | null>(null);
+  /** Turns the model around while true (e.g. while the pointer is over it); off with reduced motion. */
+  readonly spin = input(false);
 
   /** Whether the model is on the platform; the picture hides then. */
   protected readonly modelShown = signal(false);
@@ -122,6 +124,11 @@ export class ItemViewer3dComponent {
     effect(() => {
       if (this.open() && this.modelShown()) untracked(() => this.applyOpen());
     });
+
+    effect(() => {
+      const spin = this.spin();
+      untracked(() => this.stage?.setSpin(spin));
+    });
   }
 
   private start(): void {
@@ -162,6 +169,7 @@ export class ItemViewer3dComponent {
     }
 
     stage.setPlateText(this.plateText());
+    stage.setSpin(this.spin());
     this.show(this.modelUrl(), this.model());
   }
 

@@ -147,6 +147,7 @@ interface GateDecision {
   challengeId: string | null;
   attemptType: AttemptKind;
   aiAllowed: boolean | null;
+  customParameters?: { allowedRetries?: number | null } | null;
 }
 
 /** Closes the backend's `GateReason` vocabulary, mapping anything unknown to `unknown`. */
@@ -167,6 +168,41 @@ function isInsufficientLives(error: ApiError): boolean {
   );
 }
 
+/**
+ * Whether the Motor refused a new attempt because one of this challenge is still being corrected
+ * (`409 active-attempt-exists`, code `ENGINE_ACTIVE_ATTEMPT_EXISTS`: a SUBMITTED, EVALUATING or
+ * PENDING_MANUAL attempt of the same challenge and type). Waiting for the correction is the only
+ * way out, so neither a retry nor another challenge of the node can help.
+ */
+function isActiveAttemptConflict(error: ApiError): boolean {
+  return (
+    error.slug === 'active-attempt-exists' || error.problem.code === 'ENGINE_ACTIVE_ATTEMPT_EXISTS'
+  );
+}
+
+/**
+ * Whether a refusal is about the student or the request rather than about the challenge the gate
+ * named: the session, a permission, the request rate or its values, no free life, a running
+ * cooldown, an attempt still being corrected, or the gate itself. Another challenge of the node
+ * does not change any of them, so retrying with it only adds a second refusal or opens an attempt
+ * the student did not choose.
+ */
+function refusesTheStudent(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  const status = error.problem.status;
+  return (
+    status === 400 ||
+    status === 401 ||
+    status === 403 ||
+    status === 422 ||
+    status === 429 ||
+    isActiveAttemptConflict(error) ||
+    isInsufficientLives(error) ||
+    error.slug === 'attempt-cooldown-active' ||
+    error.slug === 'student-not-eligible'
+  );
+}
+
 /** Whether a second click names the very node whose attempt is still being created. */
 function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boolean {
   return (
@@ -182,6 +218,7 @@ function failureKey(
   error: ApiError,
 ):
   | 'exhausted'
+  | 'activeAttempt'
   | 'insufficientLives'
   | 'cooldown'
   | 'unavailable'
@@ -195,6 +232,7 @@ function failureKey(
   | 'preparing'
   | 'courseGitNotConfigured' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
+  if (isActiveAttemptConflict(error)) return 'activeAttempt';
   if (isInsufficientLives(error)) return 'insufficientLives';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
   if (error.problem.code === 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED') return 'courseGitNotConfigured';
@@ -560,9 +598,11 @@ export class ChallengeAttemptService {
           return this.createAttempt(this.request, command.courseId, retryFor).pipe(
             catchError((error: unknown) => {
               // Only a 4xx means the Motor refused the request: retrying after a 5xx or a timeout
-              // could create a second attempt on top of one that did exist.
+              // could create a second attempt on top of one that did exist. A refusal about the
+              // student, not the challenge, stands as it is (see `refusesTheStudent`).
               const status = httpStatusOf(error);
-              const refused = status !== null && status >= 400 && status < 500;
+              const refused =
+                status !== null && status >= 400 && status < 500 && !refusesTheStudent(error);
               const fallback = refused ? this.fallbackChallengeOf(command, challengeId) : null;
               if (!fallback) return throwError(() => error);
               // The Motor refused the challenge the gate named: the roadmap's own link is the way in.
@@ -1103,6 +1143,7 @@ export class ChallengeAttemptService {
           challengeId: response.data.challengeId ?? null,
           attemptType: response.data.attemptType,
           aiAllowed: response.data.aiAllowed === true,
+          allowedRetries: response.data.customParameters?.allowedRetries ?? null,
         })),
         catchError(() => of(null)),
       );

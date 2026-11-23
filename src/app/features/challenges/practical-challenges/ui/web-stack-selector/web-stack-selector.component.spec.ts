@@ -501,12 +501,14 @@ describe('WebStackSelectorComponent', () => {
     expect(chosen).toEqual([]);
   });
 
-  it('says a stack without a database contradicts the one already chosen', () => {
-    fixture.componentRef.setInput('reasons', { 'java-spring-boot-h2': 'PERSISTENCE_CONFLICT' });
+  it('says why the challenge type refuses a stack', () => {
+    fixture.componentRef.setInput('reasons', {
+      'java-spring-boot-h2': 'CHALLENGE_TYPE_UNSUPPORTED',
+    });
     fixture.detectChanges();
 
     expect(describedTextOf(radios()[1])).toContain(
-      'Este stack no incluye la base de datos que ya elegiste',
+      'Refactorización no admite un stack con H2 en memoria',
     );
   });
 

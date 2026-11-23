@@ -3,6 +3,7 @@ import { Observable, tap } from 'rxjs';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { PAGE_SIZE, persistedPageSize, readPersistedPageSize } from '../../../core/pagination';
+import { PermissionsService } from '../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 import {
   CloneCourseCohortRequest,
@@ -23,6 +24,7 @@ import { CoursesService } from './courses.service';
 export class CohortFacade {
   private readonly coursesService = inject(CoursesService);
   private readonly authService = inject(AuthService);
+  private readonly permissions = inject(PermissionsService);
   private readonly tokenStore = inject(TokenStoreService);
 
   /** Active lifecycle status filter tab. */
@@ -121,8 +123,7 @@ export class CohortFacade {
   });
 
   /**
-   * Whether the authenticated user is an administrator.
-   * Admins have read-only access to courses and cannot create or mutate anything.
+   * Whether the authenticated user is an administrator. Individual actions still use capabilities.
    */
   readonly isAdmin = computed<boolean>(() => {
     return (
@@ -158,7 +159,7 @@ export class CohortFacade {
    */
   readonly canManageRoster = computed<boolean>(() => {
     if (this.isAdmin()) {
-      return false;
+      return this.permissions.can('manageAnyCohortParticipants');
     }
     if (this.isGestor()) {
       return true;
@@ -237,9 +238,8 @@ export class CohortFacade {
   }
 
   /**
-   * Evaluates if a role or cohort item permits mutation actions (managing, editing).
-   * Professors and managers are granted mutation permissions; the read-only
-   * professor role is strictly query-only. Admins have strictly read-only access.
+   * Evaluates whether the cohort assignment grants the list-level mutation shortcut.
+   * ADMIN actions are checked by their operation-specific capability instead.
    */
   canMutate(roleOrCohort: CohortProfessorRole | CourseCohortItem): boolean {
     if (this.isAdmin()) {
@@ -252,11 +252,11 @@ export class CohortFacade {
 
   /**
    * Evaluates if the authenticated professor is authorized to create a Course Base.
-   * Business rule: Course Base creation is strictly restricted to Gestors (and never Admins).
+   * Course Base creation is permission based for ADMIN; assigned managers retain the role rule.
    */
   canCreateCourseBase(): boolean {
     if (this.isAdmin()) {
-      return false;
+      return this.permissions.can('createSubject');
     }
     return this.isGestor();
   }

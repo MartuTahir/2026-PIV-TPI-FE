@@ -526,11 +526,6 @@ export class LearningMapCanvasComponent {
   protected readonly metrics = MAP_METRICS;
   /** Space between an arrow tip and its card; the paths here use {@link ARROW_GAP} directly. */
   protected readonly arrowGap = ARROW_GAP;
-  /**
-   * {@link SUMMARY_THRESHOLD} for the template: an expanded region above it offers «Resumir», the
-   * same count that decides its default view.
-   */
-  protected readonly summaryThreshold = SUMMARY_THRESHOLD;
 
   /** Views the teacher chose; regions not listed use their default. Presentation only. */
   private readonly views = signal<ReadonlyMap<string, RegionView>>(new Map());
@@ -1738,7 +1733,7 @@ export class LearningMapCanvasComponent {
   }
 
   /**
-   * Applies a view chosen in the region header («+N más», «Resumir», the collapse toggle) and
+   * Applies a view chosen in the region header («+N más», the collapse toggle) and
    * announces it. Presentation only: nothing is saved.
    */
   protected setView(unit: LearningMapUnit, view: RegionView): void {
@@ -1927,6 +1922,11 @@ export class LearningMapCanvasComponent {
     if (this.fitted && old.width > 0 && old.height > 0 && width > 0 && height > 0) {
       this.setCamera(centreOn(camera, worldX, worldY, { width, height }));
     }
+  }
+
+  /** Moves keyboard focus back to the interactive map viewport (e.g. after clearing selection). */
+  focusViewport(): void {
+    this.viewport().nativeElement.focus();
   }
 
   /** Opens hidden ancestors, then focuses and centres an endpoint after its layout is rendered. */
@@ -2856,11 +2856,13 @@ export class LearningMapCanvasComponent {
     }
     if (event.key === 'Escape' && this.relationDrag()) {
       event.preventDefault();
+      event.stopPropagation();
       this.cancelRelationDrag();
       return;
     }
     if (event.key === 'Escape' && this.keyboardSource()) {
       event.preventDefault();
+      event.stopPropagation();
       const source = this.keyboardSource();
       this.keyboardSource.set(null);
       this.keyboardTarget.set(null);
@@ -2870,6 +2872,7 @@ export class LearningMapCanvasComponent {
     }
     if (event.key === 'Escape' && this.connectFrom()) {
       event.preventDefault();
+      event.stopPropagation();
       this.connectFrom.set(null);
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;

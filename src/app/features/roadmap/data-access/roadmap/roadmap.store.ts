@@ -17,6 +17,7 @@ import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
   Activity,
+  type BoundaryText,
   activitiesOf,
   CONTENT_LINK_FAILED,
   type CreatedActivity,
@@ -48,7 +49,6 @@ import {
   SectionSyncState,
   sortOrderOf,
   withSubsections,
-  zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
@@ -1030,36 +1030,6 @@ export class RoadmapStore {
     });
   }
 
-  /**
-   * Creates a zone (subsection) inside a unit, after its last zone (HU-58). Zones are made here,
-   * by hand: the Courses sync only brings units. The created zone goes to `onOk`.
-   */
-  addZone(
-    unitId: string,
-    name: string,
-    onOk: (zone: Section) => void = noop,
-    callbacks: { onCreated?: (zone: Section) => void; onError?: (error: unknown) => void } = {},
-  ): void {
-    const courseCohortId = this.courseCohortId();
-    const unit = this.sectionById(unitId);
-    if (!courseCohortId || !unit) return;
-    const zones = zonesOf(unit);
-    const sortOrder = zones.length ? zones[zones.length - 1].order + 1 : 1;
-    const dto = { name, xpThreshold: 0, parentSectionId: unitId };
-    this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
-      next: created => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.zoneAdded', { name: created.name }));
-        onOk(created);
-        callbacks.onCreated?.(created);
-      },
-      error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed')));
-        callbacks.onError?.(err);
-      },
-    });
-  }
-
   /** `sort_order` a new unit lands at, from the chosen position (`sort_order` may have gaps). */
   private sectionSortOrder(sections: Section[], position: string): number {
     const lastOrder = (): number =>
@@ -1513,6 +1483,8 @@ export class RoadmapStore {
     onError: (error: unknown) => void,
     options: {
       inlineError?: boolean;
+      /** The screen says the success itself, once its whole flow is saved. */
+      silent?: boolean;
       onInlineError?: (error: unknown) => void;
       onTurnOffError?: (error: unknown) => void;
     } = {},
@@ -1576,13 +1548,69 @@ export class RoadmapStore {
     // A recovery node's rules are cleared by editActivity itself, before the node is saved.
     this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
       inlineError: options.inlineError,
+      silent: options.silent,
+    });
+  }
+
+  /**
+   * Saves the name and the text of a unit's start or end node (HU-64). With `inlineError` a failure
+   * is left to the screen, which shows it next to its form.
+   */
+  editBoundaryText(
+    sectionId: string,
+    activityId: string,
+    text: BoundaryText,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    this.port.updateBoundaryText(courseCohortId, sectionId, activityId, text).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+        onOk();
+      },
+      error: err => {
+        this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
+        onError(err);
+      },
+    });
+  }
+
+  /** Creates again the start and the end the teacher deleted from a unit (HU-64). */
+  restoreBoundaries(
+    sectionId: string,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    this.port.restoreBoundaries(courseCohortId, sectionId).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.boundariesRestored'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.boundariesRestoreFailed')));
+        onError(err);
+      },
     });
   }
 
   /**
    * Saves the edit of a node. With `inlineError` a plain failure is left to the screen; a node
    * saved without its material, or a last recovery node that cannot stop being one, still says so
-   * in a toast, since neither is a failed save.
+   * in a toast, since neither is a failed save. With `silent` the success is not toasted: the screen
+   * says it once its whole flow is saved.
    */
   editActivity(
     sectionId: string,
@@ -1590,7 +1618,7 @@ export class RoadmapStore {
     dto: NewActivity,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
-    options: SaveFailureOptions = {},
+    options: SaveFailureOptions & { silent?: boolean } = {},
   ): void {
     // The last recovery node cannot stop being one: the course would lose its only way back.
     if (this.isLastRecoveryNode(activityId) && dto.livesPolicy !== 'RECOVERY') {
@@ -1624,7 +1652,7 @@ export class RoadmapStore {
             return;
           }
           this.reload();
-          this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+          if (!options.silent) this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
           onOk();
         },
         error: err => {

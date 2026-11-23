@@ -76,9 +76,26 @@
           (valueChange)="gradeChange.emit($event)"
           [error]="gradeError()"
         />
-        <generic-button variant="success" [disabled]="busy()" (click)="settleRequested.emit()">
+        <generic-button
+          variant="success"
+          [disabled]="busy() || locked()"
+          (click)="settleRequested.emit()"
+        >
           {{ (saving() ? 'manualCorrection.saving' : 'manualCorrection.settle') | t }}
         </generic-button>
+        <!-- The region is always there, so a screen reader announces the text when it appears. -->
+        <p class="confirmed" role="status">
+          @if (confirmed()) {
+            <generic-icon name="check" [size]="18" label="" />
+            {{ 'manualCorrection.settledInline' | t }}
+          }
+        </p>
+        @if (locked()) {
+          <p class="locked">
+            <generic-icon name="lock" [size]="16" label="" />
+            {{ 'manualCorrection.lockedInline' | t }}
+          </p>
+        }
       </div>
     }
   </article>

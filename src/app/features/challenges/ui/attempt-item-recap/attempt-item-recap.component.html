@@ -43,13 +43,18 @@
                 {{ 'challengeItemRecap.itemPending' | t }}
               } @else {
                 <span class="item-recap-mark" aria-hidden="true">
-                  <generic-status-icon [tone]="item.used ? 'success' : 'neutral'" [size]="16" />
+                  <generic-status-icon
+                    [tone]="item.used && !item.noGain ? 'success' : 'neutral'"
+                    [size]="16"
+                  />
                 </span>
-                {{ itemStatusKey(item.effect, item.used) | t }}
+                {{ itemStatusKey(item.effect, item.used, item.noGain) | t }}
               }
             </span>
             @if (item.pending) {
               <span>{{ 'challengeItemRecap.itemPendingHint' | t }}</span>
+            } @else if (item.noGain) {
+              <!-- A boost with nothing to multiply adds no line about what it added. -->
             } @else if (item.effect === 'BOOST_XP' && item.used && item.bonusXp !== null) {
               <span>{{ 'challengeItemRecap.xpBonus' | t: { xp: item.bonusXp } }}</span>
             } @else if (item.effect === 'BOOST_COINS' && item.used) {

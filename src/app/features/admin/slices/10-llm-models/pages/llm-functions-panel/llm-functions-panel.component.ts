@@ -27,7 +27,6 @@ import {
   of,
   Subscription,
   switchMap,
-  tap,
   throwError,
   toArray,
 } from 'rxjs';
@@ -61,6 +60,7 @@ import {
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   DiscoveredModel,
+  GLOBAL_SCOPE,
   LlmScope,
   ProviderProblem,
   ProviderCard,
@@ -100,11 +100,22 @@ import {
   NoFreeEvaluatorSlotError,
   SingleAssignment,
 } from '../../data-access/function-models.models';
-import { EvaluationTeamSectionComponent } from '../evaluation-team-section/evaluation-team-section.component';
-import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
+import {
+  ASSIGNABLE_TEAM_FUNCTIONS,
+  AssignableEvaluationTeamFunction,
+  EvaluationTeamMember,
+  SAME_FAMILY_WARNING,
+  evaluationTeamCardId,
+  memberOf,
+} from '../../data-access/evaluation-team.models';
+import { EvaluationTeamService } from '../../data-access/evaluation-team.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
+import {
+  EvaluationTeamCardComponent,
+  EvaluationTeamSelection,
+} from '../../ui/evaluation-team-card/evaluation-team-card.component';
 import { FunctionChatState } from '../../ui/llm-chat-probe/llm-chat-probe.component';
 import {
   CourseFunctionState,
@@ -119,11 +130,15 @@ const HELD_ELSEWHERE_CODE = 'CONFLICT';
 /** What "Probar" asks a model: short, so the answer costs a few tokens. */
 const MODEL_PROBE_PROMPT = 'Reply with the single word: OK';
 
-/** A card of the screen: a function, or the chat moderator (no spec). */
-interface PanelItem {
-  readonly id: string;
-  readonly spec: FunctionSpec | null;
-}
+/** A card of the screen: a function, an evaluation-team role, or the chat moderator. */
+type PanelItem =
+  | { readonly id: string; readonly kind: 'function'; readonly spec: FunctionSpec }
+  | { readonly id: typeof CHAT_MODERATION_ID; readonly kind: 'chatModeration' }
+  | {
+      readonly id: string;
+      readonly kind: 'evaluationTeam';
+      readonly teamFn: AssignableEvaluationTeamFunction;
+    };
 
 const orderKey = (scope: string): string => `tpi.order.admin.llmModels.${scope}`;
 
@@ -189,8 +204,7 @@ interface OpenFunctionChat {
     GenericStatusIcon,
     GenericTitle,
     GenericViewToggle,
-    EvaluationTeamSectionComponent,
-    PracticalGraderModelsSectionComponent,
+    EvaluationTeamCardComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
@@ -206,6 +220,7 @@ export class LlmFunctionsPanelComponent {
   private readonly providers = inject(LlmProvidersService);
   private readonly discovery = inject(ProviderModelDiscoveryService);
   private readonly models = inject(FunctionModelsService);
+  private readonly evaluationTeamApi = inject(EvaluationTeamService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly logger = inject(LoggerService);
@@ -219,6 +234,8 @@ export class LlmFunctionsPanelComponent {
   readonly scope = input.required<LlmScope>();
   readonly functionFilter = input<LlmFunction | null>(null);
   readonly inlineModelEditor = input(false);
+  /** Forwarded to chain cards on the function page to render the summary + drawer flow. */
+  readonly modelSummary = input(false);
   /**
    * The mode policies when the host screen already read them (the function screen does): the panel
    * then reads none. `undefined` means nobody hands them over and the panel reads its own.
@@ -232,7 +249,6 @@ export class LlmFunctionsPanelComponent {
   /** The card of the function screen, whose model editor the page saves with its own bar. */
   private readonly inlineCard = viewChild(LlmFunctionCardComponent);
   /** Reads its own catalog: a model registered here must show up in its list too. */
-  private readonly practicalGraderModels = viewChild(PracticalGraderModelsSectionComponent);
   /** The saved principal model, as the card names it. */
   readonly principalLabel = computed(() => this.inlineCard()?.activeModelLabel() ?? '');
   readonly modelDirty = computed(() => this.inlineCard()?.dirty() ?? false);
@@ -245,9 +261,12 @@ export class LlmFunctionsPanelComponent {
   discardModel(): void {
     this.inlineCard()?.discard();
   }
-  /** Saves the model; the end comes through `modelSaved`. Nothing happens when it is not dirty. */
-  saveModel(): void {
-    this.inlineCard()?.save();
+  /**
+   * Saves the model; the end comes through `modelSaved`. Returns `false` when the save did not
+   * start (nothing to save, busy or blocked): then `modelSaved` never comes.
+   */
+  saveModel(): boolean {
+    return this.inlineCard()?.save() ?? false;
   }
 
   private readonly courseId = computed(() => {
@@ -283,12 +302,18 @@ export class LlmFunctionsPanelComponent {
    */
   readonly items = computed<readonly PanelItem[]>(() => {
     const before = this.chatModerationBefore();
+    const includeTeam = this.showsEvaluationTeam();
     const defaults: PanelItem[] = [];
     for (const spec of this.functions()) {
       if (!this.isCourse() && !this.functionFilter() && spec.key === before) {
-        defaults.push({ id: CHAT_MODERATION_ID, spec: null });
+        defaults.push({ id: CHAT_MODERATION_ID, kind: 'chatModeration' });
       }
-      defaults.push({ id: spec.key, spec });
+      defaults.push({ id: spec.key, kind: 'function', spec });
+      if (includeTeam && spec.key === 'EVALUATOR') {
+        for (const teamFn of ASSIGNABLE_TEAM_FUNCTIONS) {
+          defaults.push({ id: evaluationTeamCardId(teamFn), kind: 'evaluationTeam', teamFn });
+        }
+      }
     }
     const order = this.order();
     const rank = (item: PanelItem): number => {
@@ -313,12 +338,35 @@ export class LlmFunctionsPanelComponent {
     };
   /** The overview only: a function screen shows neither the chat moderator nor the override counts. */
   private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
-  /** The models admitted for practical grading are chosen on the general global page only. */
-  readonly showsPracticalGraderModels = computed(() => this.isOverview());
   /** The team of the organization is only edited from the platform overview. */
   readonly showsEvaluationTeam = computed(() => this.isOverview());
+  /** Evaluation and calibration team (main evaluator, Model B, arbiter, copilot). */
+  readonly evaluationTeam = this.evaluationTeamApi.resource(this.isOverview);
+  readonly evaluationTeamBusy = signal<Partial<Record<AssignableEvaluationTeamFunction, boolean>>>(
+    {},
+  );
+  readonly canWriteEvaluationTeam = computed(() => this.permissions.can('manageAiModels'));
+  readonly evaluationTeamFailed = computed(
+    () => !!this.evaluationTeam.error() || !!this.cards.error(),
+  );
+  readonly evaluationTeamLoading = computed(
+    () =>
+      !this.evaluationTeamFailed() &&
+      ((this.evaluationTeam.isLoading() && this.evaluationTeam.value() === undefined) ||
+        (this.cards.isLoading() && this.cardList().length === 0)),
+  );
+  readonly principalEvaluatorModel = computed(
+    () =>
+      memberOf(valueOr(this.evaluationTeam, undefined), 'evaluator')?.modelId ??
+      this.evaluatorState().activeModel ??
+      null,
+  );
+  readonly evaluationTeamSameFamilyWarning = computed(
+    () => valueOr(this.evaluationTeam, undefined)?.warning?.code === SAME_FAMILY_WARNING,
+  );
   private readonly keys = computed<LlmScope>(() => this.scope());
   readonly cards = this.providers.cardsResource(() => this.keys());
+  readonly platformCards = computed(() => this.cardList());
 
   // Platform
   readonly tutor = this.models.tutorResource(this.reads('TUTOR'));
@@ -1394,10 +1442,7 @@ export class LlmFunctionsPanelComponent {
         }
         return this.providers
           .registerModel(this.keys(), choice.credentialId, choice.modelId, choice.kind ?? undefined)
-          .pipe(
-            tap(() => this.practicalGraderModels()?.reloadCards()),
-            map(model => model.id),
-          );
+          .pipe(map(model => model.id));
       }),
       toArray(),
     );
@@ -1509,6 +1554,69 @@ export class LlmFunctionsPanelComponent {
         // A candidate on a model with no place yet takes one: "N de 3" counts it.
         this.evaluatorPlaces.reload();
     }
+  }
+
+  /**
+   * @param fn a team role
+   * @returns the saved team member, if loaded
+   */
+  evaluationTeamMember(fn: AssignableEvaluationTeamFunction): EvaluationTeamMember | undefined {
+    return memberOf(valueOr(this.evaluationTeam, undefined), fn);
+  }
+
+  retryEvaluationTeam(): void {
+    this.evaluationTeam.reload();
+    this.cards.reload();
+  }
+
+  saveEvaluationTeamMember(
+    fn: AssignableEvaluationTeamFunction,
+    selection: EvaluationTeamSelection,
+  ): void {
+    if (this.evaluationTeamBusy()[fn] || !this.canWriteEvaluationTeam()) {
+      return;
+    }
+    const name = this.i18n.t(`admin.llm.team.members.${fn}.name`);
+    this.evaluationTeamBusy.update(current => ({ ...current, [fn]: true }));
+    const choice = this.choices().find(
+      item =>
+        item.credentialId === selection.credentialId &&
+        (item.ref === selection.deploymentId ||
+          item.deploymentIds.includes(selection.deploymentId)),
+    );
+    const registered =
+      choice && !choice.deploymentId
+        ? this.providers
+            .registerModel(GLOBAL_SCOPE, choice.credentialId, choice.modelId, 'chat')
+            .pipe(map(model => model.id))
+        : of(
+            choice?.ref === selection.deploymentId
+              ? (choice.deploymentId ?? selection.deploymentId)
+              : selection.deploymentId,
+          );
+    registered
+      .pipe(switchMap(id => this.evaluationTeamApi.assign(fn, id, crypto.randomUUID())))
+      .subscribe({
+        next: () => {
+          this.evaluationTeamBusy.update(current => ({ ...current, [fn]: false }));
+          this.evaluationTeam.reload();
+          this.cards.reload();
+          this.toast.success(this.i18n.t('admin.llm.team.saved', { name }));
+        },
+        error: (failure: unknown) => {
+          this.evaluationTeamBusy.update(current => ({ ...current, [fn]: false }));
+          const problem = toProviderProblem(failure);
+          this.toast.error(
+            this.i18n.t('admin.llm.team.saveFailed', { name }),
+            problem.error === 'model_limit'
+              ? this.i18n.t('admin.llm.functions.limitBody')
+              : problem.status === 429
+                ? this.i18n.t('admin.llm.common.rateLimited')
+                : this.i18n.t('admin.llm.common.unavailable'),
+          );
+          this.cards.reload();
+        },
+      });
   }
 
   private setBusy(fn: LlmFunction, value: boolean): void {

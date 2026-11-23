@@ -8,10 +8,11 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
-import { ReviewMark } from '../../data-access/review-marks.models';
+import { CreateReviewMark, ReviewMark } from '../../data-access/review-marks.models';
 import { ReviewMarksService } from '../../data-access/review-marks.service';
 import { TimelineItem } from '../../evidence-panel.models';
 import { EvidencePanelService } from '../../evidence-panel.service';
+import { EvidenceProcessExplorerComponent } from '../../ui/evidence-process-explorer/evidence-process-explorer.component';
 import { EvidenceReviewMarksComponent } from '../evidence-review-marks/evidence-review-marks.component';
 import { EvidenceTimelineSnapshot } from '../../data-access/evidence-timeline-snapshot';
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
@@ -390,28 +391,6 @@ describe('EvidencePanelPageComponent', () => {
     expect(nativeText()).toContain('Sin evidencia');
   });
 
-  it('keeps counting the duration of a session in progress while the page is open', () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    try {
-      vi.setSystemTime(new Date('2026-01-01T00:01:00Z'));
-      serviceStub.summaryValue = {
-        ...summary,
-        sessions: [{ ...summary.sessions[0], state: 'ACTIVE' }],
-      };
-      fixture.detectChanges();
-      const component = fixture.componentInstance;
-      expect(component.durationValue()).toBe('1 min 0 s');
-
-      vi.advanceTimersByTime(5000);
-
-      expect(component.durationValue()).toBe('1 min 5 s');
-      expect(component.durationHint()).toBe('Una sesión sigue en curso');
-    } finally {
-      fixture.destroy();
-      vi.useRealTimers();
-    }
-  });
-
   it('offers recovery for an unexpected summary error and reloads without stale timeline items', () => {
     serviceStub.summaryError = { status: 500 };
     fixture.detectChanges();
@@ -436,31 +415,112 @@ describe('EvidencePanelPageComponent', () => {
     expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
   });
 
-  it('locates telemetry references without eager payload reads, clearing filters for a fresh search', () => {
+  /** One recorded file change, enough for the explorer to build a moment from it. */
+  const fileChange = (eventId: string, serverTs: string): TimelineItem => ({
+    eventId,
+    sessionId: 's-1',
+    type: 'FILE_CHANGED',
+    serverTs,
+    clientTs: null,
+    confidence: 'ATTESTED',
+    confidenceExplanation: 'observed',
+    confidenceReferences: [],
+    source: 'SERVER',
+    summary: `event ${eventId}`,
+    payloadAvailable: true,
+    payloadErased: false,
+    flagCodes: [],
+  });
+  const explorer = (): EvidenceProcessExplorerComponent | null =>
+    (fixture.debugElement.query(By.directive(EvidenceProcessExplorerComponent))
+      ?.componentInstance as EvidenceProcessExplorerComponent | undefined) ?? null;
+  const REFERENCE_ID = '11111111-1111-4111-8111-111111111111';
+
+  it('mounts the process explorer with the whole snapshot, not the slice of the legacy list', () => {
+    serviceStub.summaryValue = summary;
+    const many = Array.from({ length: 130 }, (_, index) =>
+      fileChange(`evt-${index}`, new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString()),
+    );
+    // The first pass selects the attempt, which empties the snapshot stub: load it afterwards.
+    fixture.detectChanges();
+    snapshot.items.set(many);
+    snapshot.complete.set(true);
+    fixture.detectChanges();
+
+    const mounted = explorer();
+    expect(mounted).not.toBeNull();
+    expect(mounted?.items().length).toBe(130);
+    expect(mounted?.complete()).toBe(true);
+    expect(mounted?.sessions()).toEqual(summary.sessions);
+    expect(hostElement().querySelector('app-evidence-timeline')).toBeNull();
+    expect(hostElement().querySelector('app-evidence-flag-notice')).toBeNull();
+    expect(hostElement().querySelector('.stat-band')).toBeNull();
+    expect(fixture.componentInstance.legacyTrail()).toBe(false);
+  });
+
+  it('shows an event the explorer holds in the explorer, reading no content', () => {
+    serviceStub.summaryValue = summary;
+    // The first pass selects the attempt, which empties the snapshot stub: load it afterwards.
+    fixture.detectChanges();
+    snapshot.items.set([fileChange(REFERENCE_ID, '2026-01-01T00:00:10Z')]);
+    snapshot.complete.set(true);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.onTelemetryReference('../invalid');
+    expect(component.explorerReveal()).toBeNull();
+
+    component.onTelemetryReference(REFERENCE_ID);
+    expect(component.activeTab()).toBe('summary');
+    expect(component.explorerReveal()).toBe(REFERENCE_ID);
+    fixture.detectChanges();
+
+    // The explorer answered: the request is spent and the legacy chronology never took over.
+    expect(component.explorerReveal()).toBeNull();
+    expect(component.legacyTrail()).toBe(false);
+    expect(
+      explorer()
+        ?.selected()
+        ?.events.some(event => event.eventId === REFERENCE_ID),
+    ).toBe(true);
+    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the legacy chronology when no moment stands for the event', () => {
+    serviceStub.summaryValue = summary;
+    // The first pass selects the attempt, which empties the snapshot stub: load it afterwards.
+    fixture.detectChanges();
+    snapshot.items.set([fileChange('evt-1', '2026-01-01T00:00:10Z')]);
+    snapshot.complete.set(true);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.onTelemetryReference(REFERENCE_ID);
+    fixture.detectChanges();
+
+    expect(component.chartSelection()).toEqual({ type: null, eventId: REFERENCE_ID });
+    expect(component.legacyTrail()).toBe(true);
+    expect(component.highlightEventId()).toBe(REFERENCE_ID);
+    expect(component.selectionLabel()).toContain('Evento vinculado');
+    expect(hostElement().querySelector('app-evidence-timeline')).not.toBeNull();
+    expect(explorer()).toBeNull();
+    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
+  });
+
+  it('comes back to the explorer when the legacy selection is cleared', () => {
     serviceStub.summaryValue = summary;
     fixture.detectChanges();
-    const title = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      '#evidence-timeline-title',
-    )!;
-    title.scrollIntoView = vi.fn();
     const component = fixture.componentInstance;
-    component.onTelemetryReference('../invalid');
-    expect(component.highlightEventId()).toBeNull();
-    component.typeFilter.set('FILE_CHANGED');
-    component.confidenceFilter.set('ATTESTED');
-    const eventId = '11111111-1111-4111-8111-111111111111';
-    component.onTelemetryReference(eventId);
-    expect(component.highlightEventId()).toBe(eventId);
-    expect(component.typeFilter()).toBeNull();
-    expect(component.confidenceFilter()).toBeNull();
-    expect(component.chartSelection()).toEqual({ type: null, eventId });
-    expect(component.selectionLabel()).toContain('Evento vinculado');
+
+    component.onChartSelection({ type: 'FILE_CHANGED' });
     fixture.detectChanges();
-    expect(component.activeTab()).toBe('summary');
-    expect(title.scrollIntoView).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
-    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
-    component.onTelemetryReference(eventId);
-    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
+    expect(hostElement().querySelector('app-evidence-timeline')).not.toBeNull();
+    expect(explorer()).toBeNull();
+
+    component.clearChartSelection();
+    fixture.detectChanges();
+    expect(explorer()).not.toBeNull();
+    expect(hostElement().querySelector('app-evidence-timeline')).toBeNull();
   });
 
   it('keeps the full capture and mark components mounted while switching accessible panels', () => {
@@ -468,29 +528,18 @@ describe('EvidencePanelPageComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const component = fixture.componentInstance;
-    const timeline = root.querySelector('app-evidence-timeline');
+    const mounted = root.querySelector('app-evidence-process-explorer');
     const marks = root.querySelector('app-evidence-review-marks');
+    expect(mounted).not.toBeNull();
     expect(root.querySelectorAll('[role="tab"]').length).toBe(5);
     expect(root.querySelectorAll('[role="tabpanel"]:not([hidden])').length).toBe(1);
     const summaryPanel = root.querySelector('#professor-review-panel-summary');
     expect(summaryPanel?.querySelector('app-evidence-challenge-info')).toBeNull();
     expect(summaryPanel?.querySelector('generic-disclosure')).toBeNull();
-    // The step-by-step view drops the summary chart: the trail and Origen y proceso already tell it.
+    // The step-by-step view drops the summary chart: the explorer and Origen y proceso already tell it.
     expect(summaryPanel?.querySelector('app-evidence-telemetry')).toBeNull();
-    // The trail lives with the overview, so the professor reads the process in one place.
-    expect(summaryPanel?.querySelector('app-evidence-timeline')).toBe(timeline);
-    expect(
-      Array.from(summaryPanel?.querySelectorAll('.stat-band generic-stat') ?? []).map(stat =>
-        stat.querySelector('.tpi-k')?.textContent?.trim(),
-      ),
-    ).toEqual([
-      'Duración de sesión',
-      'Actividad capturada',
-      'Cambios de archivos',
-      'Para mirar en contexto',
-    ]);
-    expect(root.querySelector('.stat-band')?.textContent).toContain('1 sesión registrada');
-    expect(root.querySelector('.stat-band')?.textContent).toContain('Sin señales');
+    // The explorer lives with the overview, so the professor reads the process in one place.
+    expect(summaryPanel?.querySelector('app-evidence-process-explorer')).toBe(mounted);
     expect(
       Array.from(root.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim()),
     ).toEqual([
@@ -505,7 +554,7 @@ describe('EvidencePanelPageComponent', () => {
     expect(root.querySelector<HTMLElement>('#professor-review-panel-marks')?.hidden).toBe(true);
     component.openTab('marks');
     fixture.detectChanges();
-    expect(root.querySelector('app-evidence-timeline')).toBe(timeline);
+    expect(root.querySelector('app-evidence-process-explorer')).toBe(mounted);
     expect(root.querySelector('app-evidence-review-marks')).toBe(marks);
     for (const tab of root.querySelectorAll('[role="tab"]')) {
       const panel = root.querySelector('#' + tab.getAttribute('aria-controls'));
@@ -513,7 +562,7 @@ describe('EvidencePanelPageComponent', () => {
     }
     component.openTab('summary');
     fixture.detectChanges();
-    expect(root.querySelector('app-evidence-timeline')).toBe(timeline);
+    expect(root.querySelector('app-evidence-process-explorer')).toBe(mounted);
     expect(root.querySelector('app-evidence-review-marks')).toBe(marks);
     fixture.componentRef.setInput('intentoId', 'intento-2');
     fixture.detectChanges();
@@ -543,73 +592,13 @@ describe('EvidencePanelPageComponent', () => {
     ).not.toBeNull();
   });
 
-  it('does not count technical notes or evidence integrity as signals to review', () => {
-    serviceStub.summaryValue = {
-      ...summary,
-      flags: [
-        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-1'], detail: {} },
-        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-2'], detail: {} },
-        { code: 'EGRESS_BLOCKED', severity: 'REVIEW', evidenceEventIds: ['egress'], detail: {} },
-        { code: 'CHAIN_BREAK', severity: 'REVIEW', evidenceEventIds: ['break'], detail: {} },
-      ],
-    };
-    fixture.detectChanges();
-    const component = fixture.componentInstance;
-
-    expect(component.signals().count).toBe(0);
-    expect(component.signalTarget()?.kind).not.toBe('flag');
-  });
-
-  it('leads the signal figure to its event in the trail and back, reading no content', () => {
-    const eventId = '11111111-1111-4111-8111-111111111111';
-    serviceStub.summaryValue = {
-      ...summary,
-      flags: [
-        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-event'], detail: {} },
-        { code: 'SUDDEN_COMPLETION', severity: 'REVIEW', evidenceEventIds: [eventId], detail: {} },
-      ],
-    };
-    fixture.detectChanges();
-    const component = fixture.componentInstance;
-    expect(component.signalTarget()?.value).toBe('1 señal para revisar');
-    expect(component.signalTarget()?.action).toBe('Ir al evento en la secuencia');
-
-    component.onSignalStat();
-    expect(component.highlightEventId()).toBe(eventId);
-    expect(component.signalPressed()).toBe(true);
-    expect(component.activeTab()).toBe('summary');
-    component.onSignalStat();
-    expect(component.highlightEventId()).toBeNull();
-    expect(serviceStub.selectDetailEvent).not.toHaveBeenCalled();
-  });
-
-  it('points the signal figure at an unexplained interval when no signal was raised', () => {
-    serviceStub.summaryValue = {
-      ...summary,
-      gaps: [
-        {
-          kind: 'HEARTBEAT_GAP',
-          from: 0,
-          to: 0,
-          fromAt: '2026-01-01T00:10:00Z',
-          toAt: '2026-01-01T00:15:00Z',
-          status: 'UNEXPLAINED',
-        },
-      ],
-    };
-    fixture.detectChanges();
-    const component = fixture.componentInstance;
-    expect(component.signalTarget()?.value).toBe('Un intervalo sin evidencia');
-    component.onSignalStat();
-    expect(component.signalPressed()).toBe(true);
-    component.onRowSelected();
-    expect(component.signalPressed()).toBe(false);
-  });
-
   it('stores "Agregar marca" as an open observation citing the fact, without leaving the trail', () => {
     serviceStub.summaryValue = summary;
     fixture.detectChanges();
     const component = fixture.componentInstance;
+    // The quick mark of a row belongs to the legacy chronology.
+    component.onChartSelection({ type: null });
+    fixture.detectChanges();
     const marks = fixture.debugElement.query(By.directive(EvidenceReviewMarksComponent))
       .componentInstance as EvidenceReviewMarksComponent;
     const reload = vi.spyOn(marks, 'reload').mockImplementation(() => undefined);
@@ -686,6 +675,55 @@ describe('EvidencePanelPageComponent', () => {
     component.saveQuickMark('Pegó la respuesta del tutor sin adaptarla.');
     component.onMarkRequested(fact);
     expect(component.markDraft()).toBe('');
+  });
+
+  it('stores the mark composed in the explorer as it came, reloads the marks and tells the explorer', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const marks = fixture.debugElement.query(By.directive(EvidenceReviewMarksComponent))
+      .componentInstance as EvidenceReviewMarksComponent;
+    const reload = vi.spyOn(marks, 'reload').mockImplementation(() => undefined);
+    const create = vi
+      .spyOn(TestBed.inject(ReviewMarksService), 'create')
+      .mockReturnValue(of({} as ReviewMark));
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
+    const mark: CreateReviewMark = {
+      motive: 'EXTERNAL_COPY',
+      severity: 'SUSPICION',
+      rationale: 'Pegó un bloque entero que no escribió él ni salió del tutor.',
+      evidenceEventIds: ['evt-1', 'evt-2'],
+      confirm: false,
+    };
+
+    explorer()?.markSubmitted.emit(mark);
+
+    expect(create).toHaveBeenCalledWith('intento-1', mark, true);
+    expect(reload).toHaveBeenCalled();
+    expect(success).toHaveBeenCalledWith('Marca guardada', 'La encontrás en Mis marcas.');
+    expect(component.markSavedTick()).toBe(1);
+    expect(component.markSaving()).toBe(false);
+  });
+
+  it('keeps the explorer form open with its failure when the mark cannot be stored', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ReviewMarksService), 'create').mockReturnValue(
+      throwError(() => new Error('offline')),
+    );
+
+    component.saveMark({
+      motive: 'OTHER',
+      severity: 'OBSERVATION',
+      rationale: 'Una observación de más de veinte caracteres.',
+      evidenceEventIds: ['evt-1'],
+      confirm: false,
+    });
+
+    expect(component.markFailed()).toBe(true);
+    expect(component.markSaving()).toBe(false);
+    expect(component.markSavedTick()).toBe(0);
   });
 
   it('counts the marks on the "Mis marcas" tab', () => {

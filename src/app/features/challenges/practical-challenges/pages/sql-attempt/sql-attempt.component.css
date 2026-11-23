@@ -261,3 +261,8 @@ generic-disclosure {
     padding-inline: var(--space-4);
   }
 }
+
+.summary-action {
+  display: flex;
+  justify-content: flex-end;
+}

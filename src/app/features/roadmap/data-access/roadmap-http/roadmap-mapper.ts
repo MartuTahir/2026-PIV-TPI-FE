@@ -153,8 +153,8 @@ export function backendIconKeyToFront(iconKey: BackendIconKey | undefined): Icon
  * Backend node -> front activity. Editor fields (T-41.2) and the challenge parameters
  * (`allowed_retries`, `time_limit_minutes`) come from the backend.
  *
- * A `START`/`END` node (HU-64) becomes a boundary: it keeps its id, name and place, and carries no
- * `type`, no rules and no challenge, because it is not an activity of the catalog.
+ * A `START`/`END` node (HU-64) becomes a boundary: it keeps its id, name, text and place, and carries
+ * no `type`, no rules and no challenge, because it is not an activity of the catalog.
  */
 export function backendNodeToActivity(node: BackendNodeResponse): Activity {
   if (!isEditableBackendNodeType(node.type)) {
@@ -162,6 +162,8 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
       id: node.id,
       name: node.name,
       boundary: BACKEND_TO_BOUNDARY[node.type],
+      // Its only content: the text the student reads at the start or the end of the unit.
+      ...(node.description ? { description: node.description } : {}),
       isMandatory: node.mandatory,
       positionX: node.positionX ?? 0,
       positionY: node.positionY ?? 0,

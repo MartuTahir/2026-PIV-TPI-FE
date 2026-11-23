@@ -37,7 +37,7 @@ import {
 import { CoursesService } from '../../data-access/courses.service';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
-import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/enrollment.models';
+import { EnrollmentResponse } from '../../data-access/enrollment.models';
 import {
   ManualEnrollmentRequest,
   ManualEnrollmentResult,
@@ -55,7 +55,7 @@ interface FakeCohortContextFacade {
     invitationCode?: string;
   };
   membership: Signal<unknown>;
-  canWrite: Signal<boolean>;
+  canManageParticipants: Signal<boolean>;
   isStudent: WritableSignal<boolean>;
   isRegeneratingCode: Signal<boolean>;
   regenerateCodeError: Signal<string>;
@@ -107,48 +107,11 @@ class MockCohortGroupsService {
 }
 
 class MockCoursesService {
-  readonly enrollmentsData = signal<EnrollmentPageResponse>({
-    content: [
-      {
-        id: 'enr-1',
-        courseCohortId: 'cohort-100',
-        studentId: 'stud-1',
-        studentNumber: '12345',
-        status: 'PENDING',
-        enrollmentType: 'REGULAR',
-        active: true,
-        createdAt: '2026-03-01T10:00:00Z',
-      },
-    ],
-    page: 0,
-    size: 10,
-    totalElements: 1,
-    totalPages: 1,
-  });
-
-  readonly enrollmentsLoading = signal(false);
-  readonly enrollmentsError = signal<unknown>(null);
   exportCalled = false;
   lastApproved?: { id: string; reason: string };
   lastRejected?: { id: string; reason: string };
   lastWithdrawn?: { id: string; reason: string };
   failWithdraw = false;
-  reloaded = false;
-
-  getCohortEnrollmentsResource(): HttpResourceRef<EnrollmentPageResponse | undefined> {
-    return {
-      value: this.enrollmentsData,
-      hasValue: () => this.enrollmentsData() !== undefined,
-      isLoading: this.enrollmentsLoading,
-      error: this.enrollmentsError,
-      status: () =>
-        this.enrollmentsLoading() ? 'loading' : this.enrollmentsError() ? 'error' : 'resolved',
-      reload: () => {
-        this.reloaded = true;
-        return true;
-      },
-    } as unknown as HttpResourceRef<EnrollmentPageResponse | undefined>;
-  }
 
   withdrawEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
     this.lastWithdrawn = { id: enrollmentId, reason };
@@ -306,6 +269,7 @@ class MockCohortParticipantsService {
   });
 
   readonly loading = signal(false);
+  readonly hasValue = signal(true);
   readonly error = signal<unknown>(null);
   reloaded = false;
 
@@ -338,7 +302,7 @@ class MockCohortParticipantsService {
     this.request = { query, page, size };
     return {
       value: this.mockData,
-      hasValue: () => this.mockData() !== undefined,
+      hasValue: this.hasValue,
       isLoading: this.loading,
       error: this.error,
       status: () => (this.loading() ? 'loading' : this.error() ? 'error' : 'resolved'),
@@ -465,7 +429,7 @@ describe('CohortParticipantsPageComponent', () => {
         invitationCode: 'JOIN-2026',
       }),
       membership: signal(null),
-      canWrite: signal(true),
+      canManageParticipants: signal(true),
       isStudent: signal(false),
       isRegeneratingCode: signal(false),
       regenerateCodeError: signal(''),
@@ -577,7 +541,7 @@ describe('CohortParticipantsPageComponent', () => {
     });
 
     it('hides the code actions for a read-only member', () => {
-      (facadeStub.canWrite as WritableSignal<boolean>).set(false);
+      (facadeStub.canManageParticipants as WritableSignal<boolean>).set(false);
       fixture.detectChanges();
 
       const section = (fixture.nativeElement as HTMLElement).querySelector('.invitation-section');
@@ -913,20 +877,13 @@ describe('CohortParticipantsPageComponent', () => {
   });
 
   it('renders the loading skeleton when participantsResource is loading (CA-4)', () => {
-    participantsService.mockData.set({
-      content: [],
-      page: 0,
-      size: 10,
-      pageSize: 10,
-      total: 0,
-      totalElements: 0,
-      totalPages: 0,
-    });
+    participantsService.hasValue.set(false);
     participantsService.loading.set(true);
     fixture.detectChanges();
 
     const host = fixture.nativeElement as HTMLElement;
     const loading = host.querySelector<HTMLElement>('.loading-skeleton');
+    expect(loading).not.toBeNull();
     expect(loading?.querySelector('generic-skeleton')).not.toBeNull();
     expect(loading?.querySelector('[aria-busy]')).toBeNull();
     expect(host.querySelector('[role="status"].tpi-sr-only')?.textContent).toContain(
@@ -936,15 +893,7 @@ describe('CohortParticipantsPageComponent', () => {
 
   it('keeps the loading status region mounted, empties it once loaded, and stays silent on reload with visible rows (CA-4)', () => {
     const initialRows = participantsService.mockData();
-    participantsService.mockData.set({
-      content: [],
-      page: 0,
-      size: 10,
-      pageSize: 10,
-      total: 0,
-      totalElements: 0,
-      totalPages: 0,
-    });
+    participantsService.hasValue.set(false);
     participantsService.loading.set(true);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
@@ -952,6 +901,7 @@ describe('CohortParticipantsPageComponent', () => {
     expect(status?.textContent?.trim()).not.toBe('');
 
     participantsService.mockData.set(initialRows);
+    participantsService.hasValue.set(true);
     participantsService.loading.set(false);
     fixture.detectChanges();
 
