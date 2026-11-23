@@ -2051,7 +2051,8 @@
           "none": "O critério não é atendido ({{ score }} de 100).",
           "full": "O critério é atendido plenamente ({{ score }} de 100).",
           "partial": "O critério é atendido parcialmente ({{ score }} de 100)."
-        }
+        },
+        "scoreEstimate": "Desempenho estimado"
       },
       "sortBy": "Ordenar por {{ column }}",
       "hint": "Abra uma avaliação para ver o que a correção encontrou e como ela soma ao seu resultado.",
@@ -2157,7 +2158,8 @@
         "criteria": "Resultado da correção"
       },
       "originalScoreBefore": "Aproveitamento original {{ original }}, retificado para {{ current }}",
-      "originalContributionBefore": "Contribuição original {{ original }}, retificada para {{ current }}"
+      "originalContributionBefore": "Contribuição original {{ original }}, retificada para {{ current }}",
+      "addCodeComment": "Adicionar comentário no código"
     },
     "rectification": {
       "criteriaDisabled": {
@@ -18135,6 +18137,10 @@
           "saved": "Lista salva",
           "saveFailed": "Não foi possível salvar a lista"
         },
+        "chatModeration": {
+          "credential": "Sempre usa a key da organização.",
+          "noCourseOverrides": "Não é personalizado por curso: aplica-se igual em toda a plataforma."
+        },
         "CALIBRATION_COPILOT": {
           "name": "Copiloto de calibração",
           "description": "Assistente que guia o docente para montar a calibração do avaliador."
@@ -18408,8 +18414,8 @@
         },
         "effectiveLine": {
           "immediate": "Entra em vigor imediatamente.",
-          "immediateNotice": "Entra em vigor imediatamente. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso.",
-          "on": "Entra em vigor em {{ date }}. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso."
+          "onDate": "Entra em vigor em {{ date }}.",
+          "onApply": "Entra em vigor ao aplicar."
         },
         "courseExceptions": {
           "title": "Cursos personalizados",
@@ -18431,6 +18437,15 @@
           "removeError": "Não foi possível voltar à configuração geral. Verifique a versão e tente novamente.",
           "removeConfirmMessage": "A personalização deixará de valer na data escolhida. Escreva o motivo antes de confirmar.",
           "loading": "Carregando os cursos personalizados…"
+        },
+        "fallbackDialog": {
+          "title": "Reserva da organização",
+          "hint": "Se a key do docente estiver ausente, falhar ou ficar sem saldo, usa-se a da organização, que paga esse uso.",
+          "hintReadOnly": "Para alterar a reserva, aplique a alteração «Agora».",
+          "switch": "Usar a key da organização como reserva",
+          "capLabel": "Limite por curso",
+          "capPlaceholder": "Sem limite",
+          "capHelp": "Só conta o que é gasto com a key da organização."
         }
       },
       "functionPage": {
@@ -18440,7 +18455,8 @@
           "label": "Seções da função",
           "settings": "Configuração",
           "history": "Histórico",
-          "notebook": "Caderno"
+          "notebook": "Caderno",
+          "graderModels": "Modelos para corrigir"
         },
         "course": "Curso",
         "effectiveMode": "Credencial de API",
@@ -18467,7 +18483,9 @@
           "coursesMissing": "Não encontramos estes cursos: {{ courses }}. A lista foi recarregada.",
           "selectionLimit": "Selecione no máximo {{ count }} cursos por operação.",
           "modelFailed": "Não foi possível salvar o modelo. As credenciais e os limites não foram salvos.",
-          "policyAfterModel": "O modelo foi salvo, mas as credenciais e os limites não. Revise-os e tente novamente."
+          "modelCannotSave": "Não foi possível salvar o modelo no momento. Tente novamente.",
+          "policyAfterModel": "O modelo foi salvo, mas as credenciais e os limites não. Revise-os e tente novamente.",
+          "noTargets": "Esse curso não tem mais uma personalização. Atualizamos a lista."
         },
         "removalEffectiveAt": "Data e hora para voltar à configuração geral",
         "historyAllCourses": "Histórico da organização",
@@ -18493,13 +18511,14 @@
         "actions": "Ações",
         "applyTitleOne": "Personalizar {{ course }}",
         "applyTitleMany": "Personalizar {{ count }} cursos",
+        "applySubtitleMore": "e mais {{ count }}",
+        "dateRequired": "Escolha uma data programada válida.",
         "applyConfirm": "Aplicar",
-        "removeDialogTitle": "Voltar à configuração geral",
-        "removeDialogOne": "A personalização de {{ course }} é removida: o curso volta a usar a configuração geral.",
         "removeConfirm": "Voltar à geral",
         "sections": {
           "model": "Modelo",
-          "credential": "Credencial de API"
+          "credential": "Credencial de API",
+          "general": "Configuração geral"
         },
         "modelIdle": "Sem uso enquanto desativada",
         "summary": {
@@ -18535,8 +18554,6 @@
         "customize": {
           "open": "Personalizar"
         },
-        "affects": "Afeta {{ count }} cursos",
-        "affectsOne": "Afeta 1 curso",
         "courses": {
           "title": "Cursos"
         },
@@ -18552,6 +18569,132 @@
           "clear": "Limpar seleção"
         },
         "customizeOne": "Personalizar",
+        "generalSummary": {
+          "editBlocked": "Salve ou descarte as alterações do modelo para editar a credencial.",
+          "edit": "Editar",
+          "editLabel": "Editar credencial de API",
+          "fallback": {
+            "no": "Reserva da organização: Não",
+            "yesNoCap": "Reserva da organização: Sim · sem limite",
+            "yesCap": "Reserva da organização: Sim · limite {{ cap }} USD {{ period }}"
+          },
+          "pending": "Passa para {{ mode }} em {{ date }}"
+        },
+        "subtitle": {
+          "many": "{{ general }} cursos com a configuração geral · {{ custom }} personalizados",
+          "oneCustom": "{{ general }} cursos com a configuração geral · 1 personalizado"
+        },
+        "coursesCard": {
+          "searchPlaceholder": "Buscar curso"
+        },
+        "columns": {
+          "subject": "Disciplina",
+          "period": "Período",
+          "credential": "Configuração de credencial"
+        },
+        "credentialCell": {
+          "general": "geral",
+          "customized": "Personalizada"
+        },
+        "filterMenu": {
+          "label": "Filtrar por configuração de credencial",
+          "trigger": "Configuração: {{ label }} ({{ count }})",
+          "all": "Todas",
+          "own": "Personalizadas",
+          "option": "{{ label }} ({{ count }})"
+        },
+        "bulkActions": {
+          "remove": "Remover personalização ({{ count }})",
+          "customize": "Personalizar ({{ count }})"
+        },
+        "rowMenu": {
+          "label": "Ações: {{ course }}",
+          "edit": "Editar personalização",
+          "remove": "Remover personalização"
+        },
+        "perPage": "Por página:",
+        "showing": "Mostrando {{ from }}–{{ to }} de {{ total }} cursos",
+        "modelCard": {
+          "edit": "Editar modelos"
+        },
+        "modelsDrawer": {
+          "subtitle": "O principal é usado primeiro; se falhar ou esgotar a cota, o seguinte é tentado.",
+          "backups": "Reservas",
+          "backupsHelp": "São usados nesta ordem se o anterior falhar ou esgotar a cota.",
+          "firstBackup": "Primeira reserva",
+          "secondBackup": "Segunda reserva",
+          "noBackups": "Sem modelos de reserva atribuídos (0 de {{ max }})"
+        },
+        "customizeDrawer": {
+          "effectiveTitle": "Data de aplicação",
+          "schedule": "Programar data e hora",
+          "dateTime": "Data e hora",
+          "reason": "Motivo da mudança",
+          "reasonPlaceholder": "Escreva o motivo da mudança…",
+          "effectiveNow": "Entra em vigor ao aplicar. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso.",
+          "effectiveAt": "Entra em vigor {{ when }}. Apenas os docentes que ativaram sua chave no curso e na função recebem um aviso.",
+          "noChanges": "Escolha uma alteração para aplicar"
+        },
+        "impact": {
+          "noCoursesOff": "Nenhum curso fica sem {{ function }}",
+          "oneCourseOff": "{{ course }} fica sem {{ function }}",
+          "singleCourseOff": "1 curso fica sem {{ function }}",
+          "manyCoursesOff": "{{ count }} cursos ficam sem {{ function }}",
+          "summary": {
+            "coursesOne": "1 curso afetado",
+            "coursesMany": "{{ count }} cursos afetados",
+            "keysOne": "1 chave de docente",
+            "keysMany": "{{ count }} chaves de docentes",
+            "noticesNone": "Avisos: nenhum docente",
+            "noticesOne": "Avisos: 1 docente",
+            "noticesMany": "Avisos: {{ count }} docentes"
+          },
+          "noticeRule": "Apenas os docentes que ativaram sua chave no curso e na função são avisados.",
+          "acknowledge": "Entendo que {{ function }} deixa de responder em {{ count }} cursos.",
+          "acknowledgeUnknown": "Entendo que {{ function }} deixa de responder em todos os cursos que usam a configuração geral."
+        },
+        "removeDialog": {
+          "title": "Remover a personalização?",
+          "one": "{{ course }} vai usar a configuração geral ({{ mode }}). A configuração própria será perdida.",
+          "many": "{{ count }} cursos vão usar a configuração geral ({{ mode }}). A configuração própria será perdida.",
+          "confirm": "Remover personalização"
+        },
+        "historyTable": {
+          "searchPlaceholder": "Pesquisar um curso…",
+          "titleCourse": "Histórico de {{ course }}",
+          "columns": {
+            "date": "Data",
+            "change": "Alteração",
+            "detail": "Detalhe",
+            "scope": "Escopo",
+            "author": "Autor"
+          },
+          "system": "Sistema",
+          "unknownUser": "Usuário desconhecido",
+          "noun": "alterações",
+          "emptyTitle": "Ainda não há alterações",
+          "emptyDescription": "Aqui você verá cada alteração de credencial, com quem a fez e quando.",
+          "action": {
+            "general": {
+              "CHANGED": "Alterou a credencial",
+              "SCHEDULED": "Programou uma alteração de credencial",
+              "APPLIED": "A alteração programada foi aplicada",
+              "CANCELLED": "Cancelou a alteração programada"
+            },
+            "course": {
+              "CHANGED": "Personalizou a credencial",
+              "SCHEDULED": "Programou uma personalização",
+              "APPLIED": "A personalização programada foi aplicada",
+              "CANCELLED": "Cancelou a personalização programada",
+              "REMOVED": "Removeu a personalização"
+            }
+          },
+          "transition": "{{ before }} → {{ after }}",
+          "fallback": "reserva da organização (limite de {{ cap }} USD por {{ period }})",
+          "fallbackNoCap": "reserva da organização (sem limite)",
+          "clearCourse": "Remover o filtro de curso e ver o histórico da organização",
+          "reason": "Motivo: {{ reason }}"
+        },
         "unnamedCourse": "Curso sem nome"
       },
       "notebookSettings": {
