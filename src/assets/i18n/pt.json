@@ -6196,9 +6196,7 @@
     },
     "sidebar": {
       "collapse": "Recolher o menu",
-      "expand": "Expandir o menu",
-      "terms": "Termos e condições",
-      "termsPlaceholder": "Aqui ficariam os termos e condições."
+      "expand": "Expandir o menu"
     },
     "mainNav": "Navegação principal",
     "more": "Mais",
