@@ -2611,25 +2611,15 @@
     }
   },
   "challengeForm": {
-    "titleCheck": {
-      "loading": "Comprobando que el título no se repita…",
-      "failed": "No pudimos comprobar si el título ya existe."
-    },
     "practical": {
       "title": "Configuración del práctico",
-      "preparing": "Preparando contenido…",
-      "retry": "Continuar al contenido",
       "destinationRequired": "No encontramos ninguna comisión disponible a la que asociar el desafío práctico. Si ya tenés una comisión asignada, reintentá la consulta.",
-      "modalityUnavailable": "El lenguaje elegido no ofrece la modalidad seleccionada. Elegí otra modalidad o cambiá las tecnologías.",
       "bugFixingHint": "El código inicial tiene que traer el bug: al guardar el contenido, la plataforma corre los tests ocultos contra ese código y los que fallan son los que el alumno tiene que arreglar.",
       "refactoringHint": "El código inicial tiene que funcionar: al guardar el contenido, la plataforma corre los tests ocultos contra ese código, congela sus métricas y el alumno debe mejorar la mantenibilidad sin cambiar el comportamiento.",
       "sqlHint": "Se resuelve en el navegador: el servidor corre y corrige el script del alumno contra los datos que cargues. Los cargás en la pantalla siguiente.",
-      "contextUnavailable": "No pudimos verificar el contexto del curso. Reintentá la consulta o volvé al curso; no se asignará otro curso automáticamente.",
       "prepareFailed": "El desafío ya se creó, pero no pudimos preparar su contenido. Usá Continuar al contenido para reintentar sin crear otro desafío.",
-      "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar.",
-      "chooseCohort": "Elegí la comisión a la que asociar el desafío práctico."
+      "openFailed": "El desafío ya se creó, pero no pudimos abrir su contenido. Usá Continuar al contenido para reintentar."
     },
-    "createTitle": "Crear desafío",
     "createSubtitle": "Definí los parámetros académicos y de configuración para la consigna.",
     "inheritedTitleHint": "Viene del nombre del nodo. Si lo cambiás, el nodo toma este título al volver.",
     "editTitle": "Edición de desafío",
@@ -2641,47 +2631,20 @@
     "archivedTitle": "Este desafío fue dado de baja",
     "archivedDescription": "Ya no está disponible, así que sus datos no se muestran. Las entregas que tuvo se conservan.",
     "archivedBack": "Volver",
-    "editError": "No pudimos guardar los cambios del desafío",
     "definition": "Información del desafío",
     "settings": "Configuración",
     "basicInformation": "Datos básicos",
     "optionalDetails": "Descripción y fecha límite",
     "backToCourse": "Volver al curso",
     "backToNode": "Volver al nodo",
-    "cancelToNode": "Cancelar y volver al nodo",
     "courseCrumb": "Curso",
-    "backToList": "Volver a la lista",
     "close": "Cerrar",
-    "cancel": "Cancelar",
-    "creating": "Creando...",
-    "saving": "Guardando...",
-    "save": "Guardar cambios",
-    "saveAndContinue": "Guardar y continuar al contenido",
-    "saveAndReturn": "Guardar y volver al nodo",
-    "createError": "No se pudo crear el desafío",
     "saveError": "No se pudieron guardar los cambios",
     "saved": "Cambios guardados",
     "loading": "Cargando desafío...",
     "loadError": "No se pudo cargar el desafío",
     "loadErrorDescription": "Verificá el identificador o intentá nuevamente.",
-    "publishTitle": "Publicar desafío",
-    "publishTab": "Publicar",
-    "publishError": "No se pudo publicar el desafío",
     "published": "Desafío publicado",
-    "publishing": "Publicando...",
-    "publishDescription": "Publicá la definición guardada sin avisar a los alumnos. Guardá los cambios antes de publicar para no publicar una versión anterior.",
-    "publishNow": "Publicar y abrir ahora",
-    "publishKeepOpening": "Publicar y mantener la apertura el {{ date }}",
-    "publishScheduledHint": "Este desafío tiene una apertura programada. Elegí si se abre ahora o recién en esa fecha.",
-    "publishConfirm": {
-      "title": "¿Publicar «{{ title }}»?",
-      "message": "Los alumnos van a poder verlo y resolverlo. Un desafío publicado no vuelve a borrador: después solo se puede archivar.",
-      "messageScheduled": "Los alumnos van a poder verlo y resolverlo desde el {{ date }}. Un desafío publicado no vuelve a borrador: después solo se puede archivar.",
-      "confirm": "Publicar desafío"
-    },
-    "saveBlockedOpening": "No pudimos leer la fecha de apertura: recargá la página para poder guardar sin perderla.",
-    "openingLoading": "Estamos consultando la fecha de apertura para que puedas guardar sin perderla.",
-    "publishBlockedUnsaved": "Tenés cambios sin guardar: guardalos para poder publicar.",
     "fields": {
       "retriesHint": "Sugerido: 2. Es la cantidad de intentos que no consumen vidas.",
       "retriesSingleHint": "0 intentos que no consumen vidas.",
@@ -2719,7 +2682,6 @@
       "opensAfterDeadline": "La apertura tiene que ser anterior a la fecha límite.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
-      "titleDuplicate": "Ya existe un desafío con este título. Elegí otro.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
       "typeRequired": "Seleccioná un tipo de desafío válido.",
       "difficultyRequired": "Seleccioná una dificultad válida.",
@@ -2739,10 +2701,6 @@
       "retries": "Revisá la cantidad de intentos que no consumen vidas e introducí otro valor.",
       "approvalThreshold": "El puntaje de aprobación debe estar dentro de la escala de puntaje.",
       "dueDate": "La fecha límite ya pasó. Selecciona una fecha y hora posteriores."
-    },
-    "archived": {
-      "title": "Desafío archivado",
-      "description": "Podés consultar su definición, pero un desafío archivado ya no se puede editar."
     },
     "errors": {
       "invalidId": "Identificador de desafío no válido.",
@@ -2765,11 +2723,9 @@
     "unsavedLeave": {
       "title": "¿Salir sin guardar los cambios?",
       "description": "Los cambios que cargaste se perderán.",
-      "warning": "Todavía no fueron guardados.",
       "stay": "Seguir editando",
       "confirm": "Salir sin guardar"
     },
-    "publishSuccess": "Desafío publicado correctamente.",
     "delete": {
       "title": "¿Archivar «{{ title }}»?",
       "message": "El desafío pasa a Archivados: vas a poder consultar su definición y su historial, pero ya no se podrá editar, publicar ni compartir. La plataforma no permite desarchivarlo.",
@@ -5017,10 +4973,6 @@
       "forbidden": "No tienes permisos para publicar este desafío.",
       "incomplete": "Para publicar el desafío, completa la consigna y el contenido requerido.",
       "unavailable": "No pudimos publicar el desafío. Vuelve a intentarlo en unos momentos."
-    },
-    "quizEdit": {
-      "action": "Editar cuestionario",
-      "archived": "Este desafío está archivado: sus preguntas ya no se pueden editar."
     },
     "theoreticalBank": "Desafíos teóricos",
     "theoretical": "Teóricos",
@@ -8423,7 +8375,6 @@
       "failedTitle": "No pudimos cargar el cuestionario",
       "failed": "Reintentá en unos momentos. Si el problema sigue, volvé al listado.",
       "retry": "Reintentar",
-      "backToCatalog": "Volver al catálogo",
       "backToChallenge": "Volver a la edición del desafío",
       "submittedCount": "Este cuestionario tiene {{ count }} entregas.",
       "submittedCountOne": "Este cuestionario tiene 1 entrega.",
@@ -23228,8 +23179,7 @@
         "counter": "Desafío {{ index }} de {{ total }}",
         "previous": "Desafío anterior",
         "next": "Desafío siguiente"
-      },
-      "refresh": "Actualizar intentos"
+      }
     },
     "accessDenied": {
       "title": "Acceso denegado",
@@ -30325,7 +30275,6 @@
     },
     "newChallengeTitle": "El desafío nuevo se crea desde el catálogo",
     "newChallengeBody": "Te llevamos a crearlo con la configuración que ya elegiste en los paneles. Al guardarlo, vuelve asignado a este nodo.",
-    "challengeOpening": "Abriendo el editor de desafíos…",
     "challengeAuthoringUnavailable": "No podés crear desafíos con tu rol actual. Podés elegir uno existente.",
     "scopeTitle": "Alcance de estos cambios",
     "scopeBody": "Estos cambios se aplican solo a este nodo en este curso. No modifican la configuración general del desafío en el catálogo.",
@@ -30436,7 +30385,6 @@
     "challengePicker": {
       "confirmed": "Desafío confirmado en este nodo",
       "keptUntilConfirm": "Se mantiene hasta confirmar",
-      "createNew": "Crear desafío nuevo",
       "fullList": "Lista completa",
       "fullListCountOne": "{{ count }} desafío",
       "fullListCountMany": "{{ count }} desafíos",
@@ -30448,7 +30396,6 @@
       "selectionNotice": "La selección no cambia hasta que la confirmes.",
       "change": "Cambiar desafío",
       "openDetail": "Ver y publicar",
-      "editOriginal": "Editar desafío original",
       "confirmedShort": "Confirmado",
       "typeLabel": "Práctico",
       "noChallengeYet": "Este nodo todavía no tiene desafío.",
@@ -33024,8 +32971,6 @@
   },
   "myQuizzes": {
     "title": "Mis desafíos teóricos",
-    "searching": "Buscando tus desafíos teóricos...",
-    "loadFailedTitle": "No pudimos traer tus desafíos teóricos",
     "errors": {
       "sessionExpired": "Tu sesión venció. Iniciá sesión de nuevo para ver tus desafíos teóricos.",
       "forbidden": "No tenés permiso para ver estos desafíos teóricos. Si creés que es un error, consultalo con un administrador.",
@@ -33033,14 +32978,7 @@
       "unavailable": "El servicio de desafíos teóricos no está respondiendo. Volvé a intentar en unos minutos.",
       "network": "No pudimos conectarnos para traer tus desafíos teóricos. Revisá tu conexión y volvé a intentar.",
       "generic": "No pudimos traer tus desafíos teóricos. Volvé a intentar en unos momentos."
-    },
-    "retry": "Reintentar",
-    "emptyTitle": "Todavía no tenés desafíos teóricos",
-    "emptyDescription": "Creá un desafío teórico desde el catálogo para verlo acá.",
-    "open": "Abrir",
-    "openNamed": "Abrir {{ title }}",
-    "editQuiz": "Editar cuestionario",
-    "editQuizNamed": "Editar el cuestionario de {{ title }}"
+    }
   },
   "presentationMode": {
     "legend": "Modo de juego",
@@ -34087,6 +34025,7 @@
       "title": "Recalcular notas",
       "subtitle": "Desafío {{ title }}",
       "back": "Volver al desafío",
+      "backToGrades": "Volver a las calificaciones",
       "loading": "Cargando la recalculación…",
       "notAvailable": {
         "title": "Recalculación no disponible",
@@ -34794,8 +34733,6 @@
     "exitBlockedOpenBase": "Abrir el desafío base",
     "exitCourseHint": "Cierra la edición y vuelve al curso. Si hay cambios sin guardar, te pregunta antes.",
     "exitNodeHint": "Cierra la edición y vuelve al nodo del roadmap. Si hay cambios sin guardar, te pregunta antes.",
-    "exitChallenges": "Volver a la edición",
-    "exitChallengesHint": "Cierra el editor y vuelve a los datos básicos del desafío. Si hay cambios sin guardar, te pregunta antes.",
     "exitContent": "Volver a «Contenido»",
     "exitContentHint": "Cierra el editor y vuelve al paso «Contenido» del desafío nuevo. Si hay cambios sin guardar, te pregunta antes.",
     "previewErrors": {
@@ -36418,12 +36355,6 @@
         "step2": "Todos estos bloques son opcionales: mientras no los modifiques, el desafío aplica los valores estándar de la plataforma.",
         "step3": "Podés restablecer cualquier bloque a sus valores estándar de forma individual o desactivar el modo avanzado para volver todo al estándar.",
         "staff": "Personaliza tiempo por intento, calificación, recompensas, ítems, asistencia de IA y visibilidad. Es opcional: sin cambios, rige el estándar de la plataforma."
-      },
-      "myAttempts": {
-        "title": "Mis intentos",
-        "step1": "Mis intentos es el historial de las resoluciones que iniciaste en los desafíos teóricos y prácticos de tus cursos.",
-        "step2": "Cada intento muestra su estado y tanto la nota original como la nota efectiva, que es el puntaje que cuenta después de aplicar penalizaciones.",
-        "step3": "Podés continuar cualquier desafío teórico o práctico que siga abierto y, en los teóricos finalizados, revisar tus respuestas."
       }
     },
     "descriptionShownAsText": "El enunciado se muestra sin formato porque no pasó la verificación de seguridad. Avisale a tu docente."
@@ -38979,16 +38910,6 @@
     },
     "scope": "Aplica a los intentos que se abran después de guardar: los abiertos conservan el suyo. Consulta y Agente suman al mismo presupuesto; el tutor socrático y los pasos no cuentan."
   },
-  "challengeRubricPage": {
-    "title": "Rúbrica del corrector",
-    "subtitle": "Criterios con los que la IA corrige las entregas de este desafío.",
-    "leave": {
-      "title": "Cambios sin guardar",
-      "message": "Si salís ahora, se pierden los cambios de la rúbrica. ¿Querés salir igual?",
-      "confirm": "Salir sin guardar",
-      "stay": "Seguir editando"
-    }
-  },
   "llmGradingRubric": {
     "title": "Rúbrica del evaluador LLM",
     "intro": "Definí los criterios públicos con su peso y las instrucciones privadas que guían al evaluador. Los pesos suman exactamente 100 y los criterios quedan fijados a cada intento cuando empieza.",
@@ -40589,119 +40510,6 @@
     }
   },
   "challengeCreate": {
-    "io": {
-      "title": "Importar o exportar",
-      "tabsLabel": "Qué querés hacer",
-      "load": "Cargar",
-      "ai": "Con IA",
-      "save": "Guardar",
-      "loadHeading": "Cargar un desafío",
-      "loadDescription": "Completa todo el formulario con un archivo JSON exportado o generado con IA.",
-      "chooseFile": "Elegir archivo JSON",
-      "pasteLabel": "Pegá el JSON acá",
-      "review": "Revisar",
-      "tryExample": "Probar con un ejemplo",
-      "exampleLoaded": "La plantilla de ejemplo ya está lista para revisar.",
-      "exampleError": "No pudimos cargar la plantilla. Podés pegar un JSON o elegir un archivo.",
-      "apply": "Aplicar al formulario",
-      "chooseAnother": "Elegir otro",
-      "changesHeading": "Cambios que se aplicarán",
-      "copyPrompt": "Copiar instrucciones",
-      "promptCopied": "Copiamos las instrucciones al portapapeles.",
-      "assetError": "No pudimos obtener el archivo. Probá de nuevo.",
-      "promptCopyError": "No pudimos copiar las instrucciones. Descargá el archivo para abrirlas.",
-      "fields": {
-        "title": "Título",
-        "description": "Descripción",
-        "type": "Tipo",
-        "difficulty": "Dificultad",
-        "retries": "Intentos que no consumen vidas",
-        "approvalThreshold": "Nota para aprobar",
-        "practicalType": "Modalidad",
-        "language": "Lenguaje",
-        "timeLimitMinutes": "Tiempo por intento",
-        "onTimeLimit": "Acción al terminar el tiempo",
-        "gradingMode": "Forma de corrección",
-        "itemsAllowed": "Ítems de la tienda",
-        "scoreRounding": "Redondeo de la nota",
-        "coins": "Monedas",
-        "xp": "XP máxima a otorgar",
-        "tutorEnabled": "Tutor",
-        "evaluatorEnabled": "Evaluador"
-      },
-      "aiHeading": "Crear con IA",
-      "aiDescription": "Describile el desafío a tu asistente de IA y te devuelve el JSON listo para cargar.",
-      "downloadPrompt": "Descargar instrucciones para la IA",
-      "aiStep": "Pegalas en tu asistente y contale el desafío.",
-      "downloadTemplate": "Descargar plantilla JSON",
-      "exportHeading": "Guardar configuración",
-      "exportDescription": "Descargá lo que está en pantalla para reutilizarlo o pasárselo a otro docente.",
-      "downloadJson": "Descargar JSON",
-      "errors": {
-        "invalidJson": "El contenido no es un JSON válido.",
-        "unreadableFile": "No se pudo leer el archivo. Probá de nuevo o pegá su contenido.",
-        "invalidObject": "El archivo debe contener un objeto JSON.",
-        "format": "El formato debe ser tpi.challenge-create/v1.",
-        "text": "Un campo de texto tiene un formato inválido.",
-        "required": "Falta completar un campo obligatorio.",
-        "tooLong": "Un texto supera el máximo permitido.",
-        "type": "El tipo de desafío no es válido.",
-        "difficulty": "La dificultad no es válida.",
-        "settings": "Faltan los ajustes del desafío.",
-        "practicalFields": "Faltan modalidad y lenguaje.",
-        "languageCatalog": "El lenguaje no está en el catálogo actual.",
-        "modalityCatalog": "La modalidad no está en el catálogo actual.",
-        "numberRange": "Un valor numérico está fuera de los límites permitidos.",
-        "timeAction": "La acción al terminar el tiempo no coincide con el límite configurado.",
-        "grading": "La forma de corrección no es válida.",
-        "rounding": "El redondeo de la nota no es válido.",
-        "items": "La opción de ítems de la tienda no es válida.",
-        "xpConversion": "No se pueden convertir los puntos de XP para esta dificultad.",
-        "xpPoints": "La XP tiene que ser un número entero dentro del rango de la dificultad."
-      },
-      "warnings": {
-        "retiredLanguage": "El lenguaje importado está retirado; elegí uno vigente antes de guardar.",
-        "retiredModality": "La modalidad importada está retirada; elegí una vigente antes de guardar.",
-        "unknownLanguage": "El lenguaje importado no está en el catálogo; elegí uno vigente antes de guardar.",
-        "unknownModality": "La modalidad importada no está en el catálogo; elegí una vigente antes de guardar.",
-        "xpAdjusted": "La XP del archivo quedaba fuera del rango de la dificultad y se ajustó al límite más cercano.",
-        "xpZeroAdjusted": "El archivo no otorgaba XP, pero esta dificultad exige un mínimo: se puso el mínimo de la dificultad. Revisalo antes de guardar.",
-        "unknownFrontend": "El frontend importado no está disponible para este lenguaje; se seleccionó «Ninguno»."
-      },
-      "dropTitle": "Arrastrá el .json acá",
-      "dropOrChoose": "o elegilo",
-      "pastePlaceholder": "Pegá el JSON acá",
-      "pastedJson": "JSON pegado",
-      "sampleName": "ejemplo.json",
-      "tryAnother": "Probar con otro",
-      "changedFieldsNote": "Los campos que cambian se resaltan.",
-      "stepOneTitle": "Copiá las instrucciones",
-      "stepOneDescription": "Le explican a la IA cada campo.",
-      "stepTwoTitle": "Pegalas en tu asistente",
-      "stepTwoDescription": "ChatGPT, Claude o Gemini, y contale el desafío.",
-      "stepThreeTitle": "Importá el JSON que te devuelva",
-      "stepThreeDescription": "En la pestaña",
-      "stepThreeDetail": "completa el formulario solo.",
-      "manualPrompt": "¿A mano?",
-      "downloaded": "✓ Descargado",
-      "report": {
-        "label": "Resultado de la revisión",
-        "ready": "Todo bien",
-        "warnings": "Para revisar",
-        "invalid": "No se puede cargar",
-        "valid": "Configuración válida"
-      },
-      "importTab": "Importar",
-      "exportTab": "Exportar",
-      "importDescription": "Completa todo el formulario con un .json exportado o generado con IA. Los campos que cambian se resaltan.",
-      "openLabel": "Importar / exportar",
-      "dropOrChoosePrefix": "o",
-      "dropOrChooseAction": "elegilo",
-      "pasteAriaLabel": "JSON pegado",
-      "downloadPromptAction": "Descargar .md",
-      "downloadTemplateAction": "Descargá la plantilla JSON",
-      "downloadJsonFile": "Descargar .json"
-    },
     "rules": {
       "title": "Reglas",
       "gradingLabel": "Cómo se deberá corregir",
@@ -40842,14 +40650,6 @@
       },
       "page": {
         "heading": {
-          "new": {
-            "practical": "Nuevo desafío práctico",
-            "theoretical": "Nuevo desafío teórico"
-          },
-          "edit": {
-            "practical": "Editar desafío práctico",
-            "theoretical": "Editar desafío teórico"
-          },
           "view": {
             "practical": "Ver desafío práctico",
             "theoretical": "Ver desafío teórico"
@@ -40857,13 +40657,10 @@
         },
         "stepConfiguration": "Configuración",
         "stepStatement": "Enunciado y archivos",
-        "stepTemplate": "Plantilla de código",
-        "continue": "Continuar al enunciado →"
+        "stepTemplate": "Plantilla de código"
       },
       "validation": {
         "titleRequired": "Escribí un título.",
-        "reviewTitle": "Falta el título del desafío",
-        "reviewTitleDetail": "Escribí un título en «El desafío» para continuar.",
         "descriptionHtmlTooLong": "La descripción HTML no puede superar los 20.000 caracteres."
       }
     },
@@ -45102,13 +44899,25 @@
     },
     "reviewStep": {
       "title": "Revisá y creá el desafío",
+      "editTitle": "Revisá y guardá los cambios",
+      "viewTitle": "Resumen del desafío",
       "hint": "Mirá cómo queda. Con «Cambiar» volvés al paso que corresponde.",
+      "viewHint": "Vista de solo lectura. Con «Ver» podés recorrer cada paso.",
+      "viewStep": "Ver",
+      "viewStepLabel": "Ver {{ step }}",
+      "noNodeContext": "Sin nodo de curso vinculado",
       "publishTitle": "Visible para los alumnos",
       "publishBody": "El desafío se publica al crearlo. Los alumnos podrán acceder desde este curso cuando cumplan las fechas y los prerrequisitos.",
       "toDraft": "Ocultar en el curso",
       "draftTitle": "Oculto para los alumnos",
       "draftBody": "El desafío se publica al crearlo, pero queda oculto en este curso. Para mostrarlo después, activá su visibilidad en el curso.",
       "toPublish": "Mostrar en el curso",
+      "editVisibleTitle": "Visible para los alumnos",
+      "editVisibleBody": "Los alumnos pueden verlo en el curso según sus fechas y prerrequisitos.",
+      "toHidden": "Ocultar en el curso",
+      "editHiddenTitle": "Oculto para los alumnos",
+      "editHiddenBody": "El nodo queda no disponible hasta que vuelvas a habilitarlo.",
+      "toVisible": "Mostrar en el curso",
       "errorTitle": "No pudimos crear el desafío",
       "baselineWaitTitle": "Validando el desafío",
       "baselineWaitBody": "Estamos corriendo los tests contra el código original. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
@@ -45291,6 +45100,13 @@
         "draftNotice": "Al continuar se crea el borrador y se abre en su editor. Cuando guardes el contenido y termines la creación, el desafío se publica según la visibilidad elegida para este curso.",
         "buildInEditor": "Armar en el editor"
       },
+      "practicalEdit": {
+        "title": "Contenido del práctico",
+        "description": "La modalidad y las tecnologías de este desafío ya están definidas. Abrí el editor para cambiar la consigna, los archivos iniciales o las pruebas.",
+        "replacementDescription": "Al guardar se crea el nuevo desafío práctico en borrador para que armes su contenido en el editor.",
+        "viewDescription": "La modalidad, las tecnologías y el contenido de este desafío práctico se administran desde su editor. En esta vista de solo lectura no se pueden modificar.",
+        "openNotice": "Al abrir el editor se guardan los cambios pendientes del desafío y el nodo, y volvés a este paso cuando termines."
+      },
       "publishRequiredTitle": "Contenido obligatorio",
       "publishRequiredBody": "El desafío se publica al agregarlo, así que necesitás el quiz configurado (o el práctico generado).",
       "practical": {
@@ -45391,7 +45207,8 @@
       "chosenTitle": "Desafío elegido",
       "chosenRules": "El curso usa sus reglas tal como están.",
       "change": "Cambiar",
-      "createNew": "Crear uno nuevo"
+      "createNew": "Crear uno nuevo",
+      "restoreLinked": "Volver al vinculado"
     },
     "missing": {
       "title": "Falta el título del desafío.",
@@ -45433,6 +45250,9 @@
     "courseStep": {
       "title": "Cuándo se habilita",
       "description": "Por defecto el alumno lo ve y puede empezarlo apenas lo publicás.",
+      "editDescription": "Definí cuándo pueden abrirlo los alumnos, si es obligatorio y sus prerrequisitos.",
+      "noNodeContextTitle": "Sin contexto de curso",
+      "noNodeContextBody": "Abriste este desafío sin un nodo de curso asociado. Las fechas de disponibilidad, obligatoriedad y prerrequisitos se consultan desde el curso.",
       "opens": "Abre",
       "opensHint": "Vacío: abre al publicarlo.",
       "closes": "Cierra (opcional)",

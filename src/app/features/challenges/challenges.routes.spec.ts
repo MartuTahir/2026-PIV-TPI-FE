@@ -1,10 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { Route, Routes, provideRouter } from '@angular/router';
+import { ActivatedRouteSnapshot, Route, Router, Routes, provideRouter } from '@angular/router';
 
 import { I18nPort } from '../../core/i18n';
 import { provideSpanishI18n } from '../../core/i18n/i18n-testing';
 import { CHALLENGES_ROUTES } from './challenges.routes';
-import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
 
 /** Every route, whichever group it sits in. */
 const flat = (routes: readonly Route[]): Route[] =>
@@ -29,13 +28,30 @@ describe('CHALLENGES_ROUTES titles', () => {
     });
   });
 
-  it('sends the bare catalog address to the courses and keeps the detail path unchanged', () => {
+  it('sends the bare catalog address to the courses', () => {
     const catalog = ROUTES.find(route => route.path === '' && route.pathMatch === 'full');
-    const detail = ROUTES.find(route => route.path === ':challengeId');
 
     expect(catalog?.redirectTo).toBe('/courses');
     expect(catalog?.component).toBeUndefined();
-    expect(detail?.component).toBe(ChallengeDetailPageComponent);
+  });
+
+  it('sends the retired creation, detail and edit addresses back to where they came from', () => {
+    const cohort = '3f2b8c1e-5d6a-4e7f-9a0b-1c2d3e4f5a6b';
+    const redirectOf = (path: string, queryParams: Record<string, string>): string => {
+      const route = ROUTES.find(candidate => candidate.path === path);
+      const redirect = route?.redirectTo as (route: Partial<ActivatedRouteSnapshot>) => unknown;
+      const tree = TestBed.runInInjectionContext(() => redirect({ queryParams }));
+      return TestBed.inject(Router).serializeUrl(tree as ReturnType<Router['parseUrl']>);
+    };
+
+    for (const path of ['new', ':challengeId/edit', ':challengeId']) {
+      expect(redirectOf(path, { returnUrl: '/courses/x/general#section-1' })).toBe(
+        '/courses/x/general#section-1',
+      );
+      expect(redirectOf(path, { courseCohortId: cohort })).toBe(`/courses/${cohort}/general`);
+      expect(redirectOf(path, { returnUrl: 'https://evil.example' })).toBe('/courses');
+      expect(redirectOf(path, {})).toBe('/courses');
+    }
   });
 
   it('sends the catalog, library and marketplace addresses to the courses', () => {
@@ -82,14 +98,6 @@ describe('CHALLENGES_ROUTES titles', () => {
 
   it('offers no placeholder solve screen: students solve from the practical and theoretical flows', () => {
     expect(ROUTES.some(route => route.path === ':challengeId/submit')).toBe(false);
-  });
-
-  it('titles the challenge detail with the localized edit name', () => {
-    const route = ROUTES.find(candidate => candidate.path === ':challengeId');
-
-    expect(typeof route?.title).toBe('function');
-    const title = TestBed.runInInjectionContext(() => (route?.title as () => string)());
-    expect(title).toBe('Edición de desafío');
   });
 
   it('gives every screen a breadcrumb title, its own or the one of the group it hangs from', () => {

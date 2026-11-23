@@ -14,7 +14,7 @@
         <span class="score-total" [class.is-danger]="tone() === 'danger'" aria-live="polite">
           {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
         </span>
-        @if (!drawMode()) {
+        @if (!drawMode() && !readOnly()) {
           <generic-button class="split-button" variant="secondary" size="sm" (click)="split.emit()">
             {{ 'myQuiz.composer.splitEvenly' | t }}
           </generic-button>
