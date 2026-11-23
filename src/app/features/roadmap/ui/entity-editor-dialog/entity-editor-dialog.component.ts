@@ -3247,7 +3247,17 @@ export class EntityEditorDialogComponent implements OnInit {
   setExam(isExam: boolean): void {
     const target: NodeType = isExam ? 'boss' : this.challengeModality();
     if (this.nodeType() === target) return;
+    const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(target);
+    // An exam allows no items. Emptying the list (not just hiding the picker) is what keeps a node that
+    // inherited the whole catalogue from saving «no restriction»; the earlier choice comes back with the type.
+    if (isExam && !wasExam) {
+      this.itemEffectsBeforeExam = this.itemEffects();
+      this.itemEffects.set([]);
+    } else if (!isExam && wasExam && this.itemEffectsBeforeExam) {
+      this.itemEffects.set(this.itemEffectsBeforeExam);
+      this.itemEffectsBeforeExam = null;
+    }
     if (isExam) {
       this.livesPolicy.set('STANDARD');
       if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
@@ -3255,6 +3265,9 @@ export class EntityEditorDialogComponent implements OnInit {
       }
     }
   }
+
+  /** The items the node allowed before it became an exam, for when it stops being one. */
+  private itemEffectsBeforeExam: ItemEffect[] | null = null;
 
   /** Modality of the linked challenge, or of the current type when nothing is linked yet. */
   private challengeModality(): NodeType {

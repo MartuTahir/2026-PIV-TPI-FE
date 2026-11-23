@@ -3360,7 +3360,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * other rules are saved first, so trying would leave the node half changed.
    */
   inheritNodeRules(): void {
-    this.nodeRetries.set(this.examOn() ? '0' : '');
+    // Same criterion as `clearRetries`: a saved node needs an explicit 0, a new one reads the form's.
+    this.nodeRetries.set(this.examOn() && this.nodeId() ? '0' : '');
     this.nodeTimeLimit.set('');
     if (!this.nodeAiLocked()) {
       this.nodeAi.set('inherit');
@@ -3606,8 +3607,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     // An exam takes no life and allows no items; with no life there are no free attempts either.
     if (on && !wasOn) {
       this.setItemsAllowed('off');
+      const retriesBefore = { form: this.form.retries(), node: this.nodeRetries() };
       this.clearRetries();
       this.examNodeEffects = {
+        retries: retriesBefore,
         effects: this.nodeEffects(),
         inherited: this.nodeEffectsInherited(),
         reset: this.nodeEffectsReset(),
@@ -3624,11 +3627,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.nodeEffectsInherited.set(back.inherited);
       this.nodeEffectsReset.set(back.reset);
       this.nodeEffectsTouched.set(back.touched);
+      this.form.retries.set(back.retries.form);
+      this.nodeRetries.set(back.retries.node);
     }
   }
 
-  /** What the node's own items were before an exam emptied them, for when the exam is turned off. */
+  /** What the node's own items and attempts were before an exam emptied them, for when the exam is turned off. */
   private examNodeEffects: {
+    retries: { form: string; node: string };
     effects: ItemEffect[];
     inherited: boolean;
     reset: boolean;

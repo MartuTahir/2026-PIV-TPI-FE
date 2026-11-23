@@ -5894,6 +5894,20 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.setExamMode(false);
     expect(page.nodeEffectsInherited()).toBe(true);
     expect(page.nodeEffects().length).toBeGreaterThan(0);
+    expect(page.nodeRetries()).toBe('3');
+  });
+
+  it('keeps zero attempts for an exam through «Heredar todas», with the same criterion as clearRetries', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setExamMode(true);
+
+    page.inheritNodeRules();
+
+    // A new node reads the form's retries (0 for an exam); `clearRetries` leaves it blank too.
+    expect(page.nodeRetries()).toBe('');
+    expect(page.form.retries()).toBe('0');
+    expect(page.nodeEffects()).toEqual([]);
   });
 
   it('drops the free attempts when «No consume vida» is chosen', () => {

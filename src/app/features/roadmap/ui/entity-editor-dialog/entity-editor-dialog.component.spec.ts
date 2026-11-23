@@ -3685,12 +3685,19 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
     expect(component.isMandatory()).toBe(false);
     expect(component.dirty()).toBe(false);
 
+    // The node inherits the whole catalogue: turning the exam on must empty it, not just hide the picker.
+    expect(component.itemEffectsInherited()).toBe(true);
     component.setExam(true);
+    expect(component.itemEffects()).toEqual([]);
+    expect(component.snapshot().allowedItemEffects).toEqual([]);
 
-    component.setItemEffects([]);
-    component.itemEffects.set([]);
     component.setItemEffects(['XP_MULTIPLIER']);
     expect(component.itemEffects()).toEqual([]);
+
+    // Back to a plain challenge, the items the node had come back.
+    component.setExam(false);
+    expect(component.itemEffectsInherited()).toBe(true);
+    expect(component.snapshot().allowedItemEffects).toBeUndefined();
   });
 
   it('keeps exam items empty through item reset actions and makes the picker inert', async () => {
@@ -3712,7 +3719,6 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
     await fixture.whenStable();
 
     component.setExam(true);
-    component.itemEffects.set([]);
     component.resetGroup('items');
     component.inheritEverything();
 
