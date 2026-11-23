@@ -1687,9 +1687,14 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
   /** The actions of the save, where the reminder of each points field sends the professor (H-31). */
   private readonly correctActions = viewChild<ElementRef<HTMLElement>>('correctActions');
 
-  /** Scrolls to the "Corregir" button of the page, the one that saves the points typed above. */
+  /**
+   * Scrolls to the "Corregir" button of the page, the one that saves the points typed above.
+   * `nearest`, not `center`: the actions are the last thing on the page, so they cannot be centered
+   * inside the scrolling area, and the browser would go on scrolling the shell (html and body are
+   * `overflow: hidden`), leaving half of the screen empty.
+   */
   protected goToCorrect(): void {
-    this.correctActions()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    this.correctActions()?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   /** Whether the professor typed anything at all: the guard asks before leaving then. */

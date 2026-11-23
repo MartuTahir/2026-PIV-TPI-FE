@@ -81,6 +81,18 @@ export function isAiCreditsPoolEmpty(
   return offer.itemType === 'AI_CREDITS' && offer.configuration?.packagesAvailable === 0;
 }
 
+/**
+ * Whether the offer has nothing left to sell: its own stock ran out or, for AI credits, LLM holds
+ * no package. The featured slot and the shop card share this rule.
+ * @param offer the storefront offer
+ * @returns true when it cannot be bought for lack of units
+ */
+export function isMarketplaceOfferSoldOut(
+  offer: Pick<MarketplaceOffer, 'itemType' | 'configuration' | 'limitedStock' | 'availableStock'>,
+): boolean {
+  return (offer.limitedStock && (offer.availableStock ?? 0) <= 0) || isAiCreditsPoolEmpty(offer);
+}
+
 export function isMarketplaceOfferAvailable(offer: MarketplaceOffer, now = Date.now()): boolean {
   return (
     isMarketplaceOfferPublished(offer, now) &&

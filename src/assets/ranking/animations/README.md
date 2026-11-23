@@ -4,14 +4,13 @@ These are animation-only clips adapted from the user's local Mixamo FBX files
 for the existing Rig_Medium avatars. Original characters and meshes are not shipped.
 Each `.source.json` records the source filename, SHA-256 fingerprint and mapped bones.
 
-The **Emotes** catalog is shared by My character and the ranking. It contains all
-25 FBX animations supplied by the user, including actions and poses:
+The **Emotes** catalog is shared by My character and the ranking. It includes
+dances, actions and poses:
 
 | Catalog id          | Animation                      |
 | ------------------- | ------------------------------ |
 | `samba`             | `winner-samba.json`            |
 | `thriller`          | `silver-thriller.json`         |
-| `twerk`             | `bronze-dance.json`            |
 | `breakdance`        | `winner-breakdance.json`       |
 | `thriller-3`        | `emote-thriller-3.json`        |
 | `thriller-4`        | `emote-thriller-4.json`        |
@@ -33,15 +32,16 @@ The **Emotes** catalog is shared by My character and the ranking. It contains al
 
 The equipped `danceId` is saved with the student's global modular avatar. The ranking
 receives only the public `celebration_dance` id for other podium holders, without their
-private avatar configuration or identity. Its mapper defaults missing ids to `samba`.
+private avatar configuration or identity. The client uses `thriller` when the equipped
+emote is missing or retired.
 The personal menu changes only the own avatar; Celebrate plays each holder's equipped
 clip. The existing tier-specific poses remain:
 
-| Step   | Legacy clip fallback   | Initial and final pose |
-| ------ | ---------------------- | ---------------------- |
-| Gold   | `winner-samba.json`    | —                      |
-| Silver | `silver-thriller.json` | —                      |
-| Bronze | `bronze-dance.json`    | —                      |
+| Step   | Legacy clip fallback     | Initial and final pose |
+| ------ | ------------------------ | ---------------------- |
+| Gold   | `winner-samba.json`      | —                      |
+| Silver | `silver-thriller.json`   | —                      |
+| Bronze | `winner-breakdance.json` | —                      |
 
 The shared Celebrate button starts/stops the loaded characters. Each dance runs once
 and blends back to its own pose. Static poses hold still; animated idle clips loop.
@@ -53,7 +53,6 @@ From the frontend root, run the converter with the source FBX and output stem:
 
     node src/assets/ranking/animations/retarget-breakdance.mjs "C:\Users\LAPTOP\Downloads\Samba Dancing.fbx" winner-samba
     node src/assets/ranking/animations/retarget-breakdance.mjs "C:\Users\LAPTOP\Downloads\Thriller Part 2.fbx" silver-thriller
-    node src/assets/ranking/animations/retarget-breakdance.mjs "C:\Users\LAPTOP\Downloads\Dancing Twerk.fbx" bronze-dance
 
 The converter uses the Knight Rig_Medium bind hierarchy, maps Mixamo world-space
 rotation deltas into the target bind pose, samples at 30 fps, removes horizontal

@@ -190,13 +190,13 @@ describe('CreditMarketPoolsComponent', () => {
     const link = ['/courses', 'course-1', 'market', 'publish'];
     let host = show(ready([POOL]), { createLink: link });
     expect(host.querySelector('[data-create-pool]')?.getAttribute('href')).toBe(
-      '/courses/course-1/market/publish',
+      '/courses/course-1/market/publish?type=AI_CREDITS',
     );
     host = show(ready([]), { createLink: link });
     expect(text()).toContain('Todavía no hay paquetes de créditos en Mercado');
     const empty = host.querySelector('generic-empty-state [data-create-pool]');
     expect(empty?.textContent?.trim()).toBe('Crear paquete en Mercado');
-    expect(empty?.getAttribute('href')).toBe('/courses/course-1/market/publish');
+    expect(empty?.getAttribute('href')).toBe('/courses/course-1/market/publish?type=AI_CREDITS');
   });
 
   it('pages the cards on the server, 12 at a time, and hides the pager on one page', () => {

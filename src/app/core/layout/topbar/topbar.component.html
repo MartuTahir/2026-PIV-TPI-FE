@@ -198,13 +198,6 @@
           }
         </ul>
 
-        <a class="menu-item" [routerLink]="termsPath()" (click)="closeMenu()">
-          <svg class="tpi-icon" aria-hidden="true" focusable="false">
-            <use href="#nav-report" />
-          </svg>
-          {{ 'navbar.sidebar.terms' | t }}
-        </a>
-
         <app-account-preferences (navigated)="closeMenu()" />
 
         <div class="menu-foot">

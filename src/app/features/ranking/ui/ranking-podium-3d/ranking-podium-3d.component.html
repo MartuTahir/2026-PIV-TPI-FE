@@ -21,7 +21,7 @@
     <button
       type="button"
       genericButton
-      variant="secondary"
+      variant="gold"
       size="sm"
       class="podium3d-back"
       (click)="back.emit()"
@@ -238,7 +238,12 @@
   <!-- The list beside the podium, as the scene draws it, for screen readers. -->
   @if (rows().length > 0) {
     <ol class="visually-hidden" [attr.aria-label]="'ranking.podium3d.boardTitle' | t">
-      @for (row of rows(); track row.position + row.label) {
+      @for (row of rows(); track $index; let rowIndex = $index) {
+        @for (cut of cutoffs(); track cut.zone) {
+          @if (cut.beforeRow === rowIndex) {
+            <li>{{ cut.label }}</li>
+          }
+        }
         <li>
           @if (row.hidden) {
             @if (!row.omitPosition) {
@@ -248,6 +253,13 @@
           } @else {
             {{ row.position }}.
             {{ row.blurredFields?.includes('NAME') ? ('ranking.page.hidden.data' | t) : row.label }}
+            @if (row.sharedPosition; as sharedPosition) {
+              ·
+              {{
+                'ranking.tiebreak.sharedPosition'
+                  | t: { position: ('ranking.page.placeOrdinal' | t: { n: sharedPosition }) }
+              }}
+            }
             ·
             @if (row.blurredFields?.includes('XP')) {
               {{ 'ranking.page.hidden.data' | t }}
@@ -257,6 +269,11 @@
             }
           }
         </li>
+      }
+      @for (cut of cutoffs(); track cut.zone) {
+        @if (cut.beforeRow === rows().length) {
+          <li>{{ cut.label }}</li>
+        }
       }
     </ol>
   }

@@ -383,10 +383,13 @@ describe('PlayComponent', () => {
       lives?: number;
       /** Simulates progress that has not arrived yet: the free lives are still unknown. */
       livesUnknown?: boolean;
+      /** Changes the roadmap of the data port before the page reads it. */
+      prepare?: (port: RoadmapDataPort) => void;
     } = {},
   ): Promise<{
     fixture: ComponentFixture<HexWorldPageComponent>;
     init: MockInstance;
+    setBoundarySigns: MockInstance;
   }> {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
@@ -404,6 +407,7 @@ describe('PlayComponent', () => {
       celebrateUnlockNode: vi.fn().mockReturnValue(false),
       cancelUnlockCelebration: vi.fn(),
       unlockBannerAnchor: vi.fn().mockReturnValue(null),
+      setBoundarySigns: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -463,6 +467,8 @@ describe('PlayComponent', () => {
         .subscribe();
     }
 
+    options.prepare?.(TestBed.inject(RoadmapDataPort));
+
     if (options.livesUnknown) {
       // No progress yet: the screen must not decide anything that depends on the free lives.
       vi.spyOn(TestBed.inject(RoadmapDataPort), 'getProgress').mockReturnValue(
@@ -475,8 +481,79 @@ describe('PlayComponent', () => {
     fixture.detectChanges();
     await settle();
     fixture.detectChanges();
-    return { fixture, init: mockWorld3d.init };
+    return { fixture, init: mockWorld3d.init, setBoundarySigns: mockWorld3d.setBoundarySigns };
   }
+
+  describe('signs of the start and end of the unit (HU-64)', () => {
+    /** Gives unit u1 its start and end, with a text of the teacher on the start. */
+    function withBoundaries(port: RoadmapDataPort): void {
+      port.restoreBoundaries(COURSE_SEED_ID, 'u1').subscribe(nodes => {
+        const start = nodes.find(node => node.boundary === 'start');
+        if (!start) return;
+        port
+          .updateBoundaryText(COURSE_SEED_ID, 'u1', start.id, {
+            name: 'Bienvenidos a Fundamentos',
+            description: 'Arrancá por la biblioteca.',
+          })
+          .subscribe();
+      });
+    }
+
+    function nearBoundary(init: MockInstance): (boundary: 'start' | 'end' | null) => void {
+      const callbacks = init.mock.calls[0][3] as {
+        onNearBoundary: (boundary: 'start' | 'end' | null) => void;
+      };
+      return callbacks.onNearBoundary;
+    }
+
+    it('puts the start sign at the first node of the route and the end sign at the last', async () => {
+      const { setBoundarySigns } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+        prepare: withBoundaries,
+      });
+
+      const signs = setBoundarySigns.mock.calls.at(-1)?.[0] as Record<
+        'start' | 'end',
+        { label: string; anchorId?: string }
+      >;
+      expect(signs.start.label).toBe('Bienvenidos a Fundamentos');
+      expect(signs.end.label).toBe('Felicitaciones');
+      // Each sign is tied to a node of the route, a different one for the start and the end.
+      expect(signs.start.anchorId).toBeTruthy();
+      expect(signs.end.anchorId).toBeTruthy();
+      expect(signs.start.anchorId).not.toBe(signs.end.anchorId);
+    });
+
+    it('raises no sign in a unit without start or end', async () => {
+      const { setBoundarySigns } = await mountStudentWorld(() => Promise.resolve());
+
+      expect(setBoundarySigns.mock.calls.at(-1)?.[0]).toEqual({});
+    });
+
+    it("shows the teacher's text by the start sign and the default text by an end without one", async () => {
+      const { fixture, init } = await mountStudentWorld(() => Promise.resolve(), 'student', {
+        prepare: withBoundaries,
+      });
+      const near = nearBoundary(init);
+
+      near('start');
+      fixture.detectChanges();
+      expect(html(fixture).textContent).toContain('Bienvenidos a Fundamentos');
+      expect(html(fixture).querySelector('.hud-boundary-text')?.textContent).toContain(
+        'Arrancá por la biblioteca.',
+      );
+
+      near('end');
+      fixture.detectChanges();
+      expect(html(fixture).textContent).toContain('Felicitaciones');
+      expect(html(fixture).textContent).toContain('Llegaste al final del camino de esta unidad.');
+
+      near(null);
+      fixture.detectChanges();
+      expect(html(fixture).textContent).not.toContain(
+        'Llegaste al final del camino de esta unidad.',
+      );
+    });
+  });
 
   it('resolves section by ID and configures the biome and title without missing values', async () => {
     const { fixture, init } = await mountStudentWorld(() => Promise.resolve());
@@ -2473,6 +2550,80 @@ describe('PlayComponent', () => {
       expect(html.textContent).not.toContain('Leer');
     });
 
+    describe('reading asked from the node list', () => {
+      /** The page's list handlers and its pending request, which are not part of its public API. */
+      interface NodeMenuApi {
+        readFromNodeMenu(nodeId: string): void;
+        pickNode(nodeId: string): void;
+        pendingRead(): string | null;
+      }
+      const menu = (fixture: ComponentFixture<HexWorldPageComponent>): NodeMenuApi =>
+        fixture.componentInstance as unknown as NodeMenuApi;
+
+      it('opens it on arrival, once the detail of the node is unlocked', async () => {
+        const fixture = await openSection('u1');
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        expect(menu(fixture).pendingRead()).toBe('u1-a1');
+        expect(fixture.componentInstance.reading()).toBeNull();
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+        expect(fixture.componentInstance.reading()?.attachmentId).toBe('u1-a1');
+        expect(menu(fixture).pendingRead()).toBeNull();
+      });
+
+      it('opens it right away when the character already stands at the chest', async () => {
+        const fixture = await openSection('u1');
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        fixture.detectChanges();
+        await settle();
+
+        expect(fixture.componentInstance.reading()?.attachmentId).toBe('u1-a1');
+      });
+
+      it('never opens a reading the node detail does not unlock, and says nothing is pending', async () => {
+        class Closed extends InMemoryRoadmapAdapter {
+          override getNodeDetail(_courseId: string, nodeId: string): Observable<NodeDetail> {
+            return of({ id: nodeId, status: 'locked' });
+          }
+        }
+        const fixture = await openSection('u1', Closed);
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+        expect(fixture.componentInstance.reading()).toBeNull();
+        expect(menu(fixture).pendingRead()).toBeNull();
+      });
+
+      it('drops it when another row of the list is picked before arriving', async () => {
+        const fixture = await openSection('u1');
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        menu(fixture).pickNode('u1-a3');
+        expect(menu(fixture).pendingRead()).toBeNull();
+        // The way to the other node passes by the first chest: nothing opens by surprise.
+        await walkUpTo(fixture, chestOf('u1-a1', 'u1'));
+
+        expect(fixture.componentInstance.reading()).toBeNull();
+      });
+
+      it('keeps it when the same row is picked again', async () => {
+        const fixture = await openSection('u1');
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+        menu(fixture).readFromNodeMenu('u1-a1');
+        menu(fixture).pickNode('u1-a1');
+
+        expect(menu(fixture).pendingRead()).toBe('u1-a1');
+      });
+    });
+
     /** In-memory port whose unlocked node details carry the material the test queues. */
     function adapterServing(materials: (NodeMaterial | undefined)[]): Type<RoadmapDataPort> {
       let calls = 0;
@@ -3274,6 +3425,27 @@ describe('PlayComponent', () => {
         '📍 «Introducción de la unidad» no tiene un lugar en este mapa.',
       );
     });
+
+    it.each(['fogged', 'nowhere'] as const)(
+      'drops a reading asked from the list when the trip to its node is %s',
+      async trip => {
+        const fixture = await openSection('u1');
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        fixture.componentRef.setInput('node', 'u1-a1');
+        fixture.detectChanges();
+        await settle();
+        goToNode.mockReturnValueOnce(trip);
+
+        const api = fixture.componentInstance as unknown as {
+          readFromNodeMenu(nodeId: string): void;
+          pendingRead(): string | null;
+        };
+        api.readFromNodeMenu('u1-a1');
+
+        expect(goToNode).toHaveBeenLastCalledWith('u1-a1');
+        expect(api.pendingRead()).toBeNull();
+      },
+    );
 
     it('walks again when the same node is tapped once more (its link leaves the URL as it is)', async () => {
       const fixture = await openSection('u1');
@@ -4261,6 +4433,31 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         fixture.destroy();
       });
 
+      it('reads an exam tower on load and stores the move from pending correction to results hidden', async () => {
+        const fixture = await mountWorldForFeedback();
+        const comp = fixture.componentInstance;
+        const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
+        vi.spyOn(comp, 'activityOf').mockReturnValue({
+          id: tower.moduleId,
+          type: 'boss',
+          challengeId: 'challenge-1',
+        } as never);
+        const countedAttempt = vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt');
+        countedAttempt
+          .mockReturnValueOnce(of(pendingAttempt))
+          .mockReturnValueOnce(of({ ...pendingAttempt, state: 'RESULTS_HIDDEN' }));
+        comp.nearTower.set(tower);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(countedAttempt).toHaveBeenCalledTimes(1);
+        expect(comp.countedAttemptState(tower)).toBe('PENDING_CORRECTION');
+
+        await vi.advanceTimersByTimeAsync(15_000);
+
+        expect(comp.countedAttemptState(tower)).toBe('RESULTS_HIDDEN');
+        fixture.destroy();
+      });
+
       it('keeps a failed background read cached and retries it on the next tick', async () => {
         const fixture = await mountWorldForFeedback();
         const comp = fixture.componentInstance;
@@ -4677,8 +4874,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       comp.openReview();
 
+      // The roadmap already played the item recap: the review does not play it again.
       expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
         queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
+        state: { itemRecapSeen: true },
       });
       fixture.destroy();
     });

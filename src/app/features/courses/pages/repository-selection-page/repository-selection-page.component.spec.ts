@@ -119,7 +119,7 @@ describe('RepositorySelectionPageComponent', () => {
         { provide: CourseContentService, useValue: service },
         {
           provide: CohortContextFacade,
-          useValue: { cohort: signal(null), canWrite: signal(true) },
+          useValue: { cohort: signal(null), canWriteContentRepository: signal(true) },
         },
         { provide: ToastService, useValue: { show: toast, toasts: signal([]) } },
         {

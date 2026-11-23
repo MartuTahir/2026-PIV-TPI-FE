@@ -7,7 +7,16 @@ import {
 import type { UserNotification } from './models/notification.model';
 
 /**
+ * The dictionary writes its placeholders in the backend's snake_case (`{{ course_name }}`), but the
+ * case converter delivers every payload key in camelCase (`courseName`), so the placeholder would
+ * stay empty. Each camelCase key is also offered in snake_case.
+ */
+const toSnakeCase = (key: string): string =>
+  key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
+
+/**
  * Formats a generic parameter map into primitive string/number values suitable for Transloco.
+ * Multi-word keys are available both as received and in snake_case, as the dictionary writes them.
  */
 export function formatParams(
   params?: Record<string, unknown> | null,
@@ -15,13 +24,18 @@ export function formatParams(
   if (!params) return {};
   const formatted: Record<string, string | number> = {};
   for (const [key, value] of Object.entries(params)) {
+    let primitive: string | number | undefined;
     if (typeof value === 'number') {
-      formatted[key] = value;
+      primitive = value;
     } else if (typeof value === 'string') {
-      formatted[key] = value;
+      primitive = value;
     } else if (typeof value === 'boolean') {
-      formatted[key] = String(value);
+      primitive = String(value);
     }
+    if (primitive === undefined) continue;
+    formatted[key] = primitive;
+    const snake = toSnakeCase(key);
+    if (snake !== key && !(snake in formatted)) formatted[snake] = primitive;
   }
   return formatted;
 }

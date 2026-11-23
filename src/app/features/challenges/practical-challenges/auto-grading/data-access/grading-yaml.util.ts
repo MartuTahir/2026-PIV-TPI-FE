@@ -1,4 +1,6 @@
-import { Document, isMap, isScalar, isSeq, parseDocument, Scalar } from 'yaml';
+import { Document, isMap, isScalar, isSeq, parseDocument, Scalar, YAMLMap } from 'yaml';
+
+import { splitEvenly } from './totals/grading-totals';
 
 /**
  * `grading.yml` could not be read. `message` is the parser's English text, for diagnostics only:
@@ -264,4 +266,51 @@ export function patchGradingRetiredIds(text: string, retiredYaml: string): strin
  */
 export function patchGradingSuiteToComponent(text: string, mapYaml: string): string {
   return patchTopLevelBlock(text, 'suite_to_component', mapYaml);
+}
+
+/**
+ * Rewrites the weights of a proposed `grading.yml` when the proposal brings new suites: every suite, new
+ * and existing, gets the equal share the "Repartir en partes iguales" button sets (`splitEvenly`), so the
+ * previous weights do not matter. A suite is new when its id is not in the current draft's file.
+ * @param currentText `grading.yml` of the draft before the proposal, or null when it has none
+ * @param proposedText `grading.yml` the proposal brings
+ * @returns the proposed text with equal weights; the same text when nothing is new or it cannot be read
+ */
+export function rebalanceProposedWeights(currentText: string | null, proposedText: string): string {
+  let doc: Document;
+  try {
+    doc = parseOrThrow(proposedText);
+  } catch {
+    return proposedText;
+  }
+  const seq = doc.get('suites');
+  if (!isSeq(seq)) return proposedText;
+  const suites = seq.items.filter((item): item is YAMLMap => isMap(item));
+  const known = suiteIdsOf(currentText);
+  const hasNew = suites.some(suite => {
+    const id = suite.get('id');
+    return typeof id !== 'string' || !known.has(id);
+  });
+  const equal = splitEvenly(suites.length);
+  if (!hasNew || equal === null) return proposedText;
+
+  suites.forEach((suite, index) => suite.set('points', equal[index]));
+  return toYamlString(doc);
+}
+
+/** The ids of the suites a `grading.yml` text declares; empty when it has none or cannot be read. */
+function suiteIdsOf(text: string | null): Set<string> {
+  if (text === null || text.trim() === '') return new Set();
+  try {
+    const suites = parseOrThrow(text).get('suites');
+    if (!isSeq(suites)) return new Set();
+    return new Set(
+      suites.items.flatMap(item => {
+        const id = isMap(item) ? item.get('id') : undefined;
+        return typeof id === 'string' ? [id] : [];
+      }),
+    );
+  } catch {
+    return new Set();
+  }
 }

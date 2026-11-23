@@ -22,9 +22,8 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type { Section } from '../../data-access/roadmap/roadmap.models';
 
-/** What the chooser can start: a node type, a subsection or a whole section. */
-export type CreateKind =
-  'theory' | 'theoretical-challenge' | 'practical-challenge' | 'subsection' | 'section';
+/** What the chooser can start: the same actions as the simple view, plus a whole section. */
+export type CreateKind = 'resource' | 'repository' | 'challenge' | 'subsection' | 'section';
 
 export interface CreateChoice {
   readonly kind: CreateKind;
@@ -32,12 +31,42 @@ export interface CreateChoice {
   readonly sectionId: string;
 }
 
-const KINDS: readonly { kind: CreateKind; icon: GenericOptionCard['icon'] }[] = [
-  { kind: 'theory', icon: 'book' },
-  { kind: 'practical-challenge', icon: 'swords' },
-  { kind: 'theoretical-challenge', icon: 'quiz' },
-  { kind: 'subsection', icon: 'folder' },
-  { kind: 'section', icon: 'map' },
+const KINDS: readonly {
+  kind: CreateKind;
+  icon: GenericOptionCard['icon'];
+  titleKey: string;
+  hintKey: string;
+}[] = [
+  {
+    kind: 'resource',
+    icon: 'book',
+    titleKey: 'courses.contentActions.resource',
+    hintKey: 'graphEditor.create.kind.resource.hint',
+  },
+  {
+    kind: 'repository',
+    icon: 'github',
+    titleKey: 'courses.contentActions.repository',
+    hintKey: 'graphEditor.create.kind.repository.hint',
+  },
+  {
+    kind: 'challenge',
+    icon: 'swords',
+    titleKey: 'courses.contentActions.challenge',
+    hintKey: 'graphEditor.create.kind.challenge.hint',
+  },
+  {
+    kind: 'subsection',
+    icon: 'folder',
+    titleKey: 'courses.contentActions.subsection',
+    hintKey: 'graphEditor.create.kind.subsection.hint',
+  },
+  {
+    kind: 'section',
+    icon: 'map',
+    titleKey: 'graphEditor.create.kind.section.title',
+    hintKey: 'graphEditor.create.kind.section.hint',
+  },
 ];
 
 /**
@@ -69,7 +98,7 @@ export class CreateTypeChooserComponent {
   readonly chosen = output<CreateChoice>();
   readonly cancelled = output<void>();
 
-  protected readonly kind = linkedSignal<string | undefined>(() => 'theory');
+  protected readonly kind = linkedSignal<string | undefined>(() => 'resource');
   protected readonly sectionId = linkedSignal(
     () => this.initialSectionId() || this.places()[0]?.value || '',
   );
@@ -80,8 +109,8 @@ export class CreateTypeChooserComponent {
       item => ({
         value: item.kind,
         icon: item.icon,
-        title: this.i18n.t(`graphEditor.create.kind.${item.kind}.title`),
-        description: this.i18n.t(`graphEditor.create.kind.${item.kind}.hint`),
+        title: this.i18n.t(item.titleKey),
+        description: this.i18n.t(item.hintKey),
       }),
     );
   });

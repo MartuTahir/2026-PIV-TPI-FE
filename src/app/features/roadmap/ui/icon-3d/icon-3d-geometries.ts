@@ -95,7 +95,7 @@ export function faceObjectToCamera<T extends THREE.Object3D>(
 // ── Arcade set ───────────────────────────────────────────────────────────────────────────────
 
 /** A toy-like surface: flat facets, matte, barely metallic — what the kit models of the world look like. */
-function toy(
+export function toy(
   color: number,
   options: { metalness?: number; roughness?: number } = {},
 ): THREE.MeshStandardMaterial {
@@ -162,15 +162,21 @@ function bladeShape(): THREE.Shape {
   return shape;
 }
 
-/** A thick slab of a shape, centred, its edges cut with one chamfer so the facets catch the light. */
-function slab(
+/**
+ * A thick slab of a shape, centred, its edges cut with one chamfer so the facets catch the light.
+ * `curveSegments` is how many straight pieces draw each curve of the outline (12 by default, three's
+ * own); a small icon needs far fewer.
+ */
+export function slab(
   shape: THREE.Shape,
   depth: number,
   chamfer: number,
   material: THREE.Material,
+  curveSegments = 12,
 ): THREE.Mesh {
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth,
+    curveSegments,
     bevelEnabled: true,
     bevelThickness: chamfer,
     bevelSize: chamfer,

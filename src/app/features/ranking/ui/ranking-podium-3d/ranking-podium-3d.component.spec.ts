@@ -263,29 +263,36 @@ describe('RankingPodium3dComponent', () => {
       expect(el.querySelector('.podium3d-controls')?.hasAttribute('inert')).toBe(false);
     });
 
-    it('shows only the supplied alias and public badge aggregates, and Escape restores the controls', async () => {
-      render(STEPS.map(step => ({ ...step, badges: 3, level: 4 })));
-      await fixture.whenStable();
-      const notify = vi.mocked(scene.setPresentationListener).mock.calls[0][0]!;
-      vi.mocked(scene.skipPresentation).mockImplementation(() => notify(null));
-      notify({ tier: 'gold', progress: 0 });
-      fixture.detectChanges();
-      const caption = el.querySelector('.podium-cinema-caption')!;
-      expect(caption.textContent).toContain('Compilador Ágil');
-      expect(caption.textContent).toContain('480');
-      expect(caption.textContent).toContain('3 insignias');
-      expect(caption.textContent).toContain('Nivel 4');
-      expect(el.querySelector('.podium3d-controls')).toBeNull();
-      expect(el.querySelector('.podium3d-steps')?.hasAttribute('inert')).toBe(true);
-      const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
-      document.dispatchEvent(escape);
-      fixture.detectChanges();
-      await fixture.whenStable();
-      expect(scene.skipPresentation).toHaveBeenCalledOnce();
-      expect(escape.defaultPrevented).toBe(true);
-      expect(el.querySelector('.podium-cinema')).toBeNull();
-      expect(el.querySelector('.podium3d-controls')).not.toBeNull();
-    });
+    it.each(['Escape', 'skip button'])(
+      'shows only public data during the presentation and restores controls with the %s',
+      async action => {
+        render(STEPS.map(step => ({ ...step, badges: 3, level: 4 })));
+        await fixture.whenStable();
+        const notify = vi.mocked(scene.setPresentationListener).mock.calls[0][0]!;
+        vi.mocked(scene.skipPresentation).mockImplementation(() => notify(null));
+        notify({ tier: 'gold', progress: 0 });
+        fixture.detectChanges();
+        const caption = el.querySelector('.podium-cinema-caption')!;
+        expect(caption.textContent).toContain('Compilador Ágil');
+        expect(caption.textContent).toContain('480');
+        expect(caption.textContent).toContain('3 insignias');
+        expect(caption.textContent).toContain('Nivel 4');
+        expect(el.querySelector('.podium3d-controls')).toBeNull();
+        expect(el.querySelector('.podium3d-steps')?.hasAttribute('inert')).toBe(true);
+        if (action === 'Escape') {
+          const escape = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+          document.dispatchEvent(escape);
+          expect(escape.defaultPrevented).toBe(true);
+        } else {
+          el.querySelector<HTMLButtonElement>('.podium-cinema-skip')!.click();
+        }
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(scene.skipPresentation).toHaveBeenCalledOnce();
+        expect(el.querySelector('.podium-cinema')).toBeNull();
+        expect(el.querySelector('.podium3d-controls')).not.toBeNull();
+      },
+    );
 
     it('does not interrupt someone who already opened the classification while avatars were loading', async () => {
       const pending: ((avatar: PodiumAvatar) => void)[] = [];
@@ -333,12 +340,13 @@ describe('RankingPodium3dComponent', () => {
         fixture.detectChanges();
         expect(el.querySelectorAll('[data-emote]').length).toBeGreaterThan(8);
       });
-      const choice = el.querySelector<HTMLButtonElement>('[data-emote="twerk"]')!;
+      expect(el.querySelector('[data-emote="twerk"]')).toBeNull();
+      const choice = el.querySelector<HTMLButtonElement>('[data-emote="breakdance"]')!;
       expect(choice.getAttribute('aria-pressed')).toBe('false');
       choice.click();
       fixture.detectChanges();
       expect(choice.getAttribute('aria-pressed')).toBe('true');
-      expect(loadDance).toHaveBeenCalledWith('twerk');
+      expect(loadDance).toHaveBeenCalledWith('breakdance');
       await vi.waitFor(() =>
         expect(scene.playStepDance).toHaveBeenCalledWith(
           'silver',
@@ -355,7 +363,7 @@ describe('RankingPodium3dComponent', () => {
       el.querySelector<HTMLButtonElement>('.podium3d-equip')!.click();
       await vi.waitFor(() =>
         expect(preferences.save).toHaveBeenCalledWith(
-          expect.objectContaining({ danceId: 'twerk' }),
+          expect.objectContaining({ danceId: 'breakdance' }),
         ),
       );
     });
@@ -475,9 +483,11 @@ describe('RankingPodium3dComponent', () => {
 
     describe('what the scene writes', () => {
       it('gives it the title, the course and the list beside the podium, in the page language', async () => {
+        const cutoffs = [{ zone: 'p90', beforeRow: 0, label: 'P90 · puesto 3 de 30' }];
         fixture.componentRef.setInput('rows', [
           { position: 4, label: 'Linker Sereno', value: 300, metric: 'xp', isMe: false },
         ]);
+        fixture.componentRef.setInput('cutoffs', cutoffs);
         fixture.componentRef.setInput('courseName', 'Programación IV');
         fixture.componentRef.setInput('me', { position: 12, value: 210, metric: 'xp' });
         render(STEPS);
@@ -485,6 +495,7 @@ describe('RankingPodium3dComponent', () => {
 
         expect(scene.setContent).toHaveBeenLastCalledWith({
           rows: [{ position: 4, label: 'Linker Sereno', value: 300, metric: 'xp', isMe: false }],
+          cutoffs,
           courseName: 'Programación IV',
           texts: expect.objectContaining({
             title: 'Ranking',

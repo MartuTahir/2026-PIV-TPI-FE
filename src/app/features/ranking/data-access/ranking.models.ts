@@ -34,6 +34,8 @@ export interface RankingRow {
   celebrationAvatar?: CelebrationLook | null;
   studentId: string;
   position: number;
+  /** Consecutive row number in the official order, before filtering or paging. */
+  displayPosition?: number;
   /** Server-supplied separator metadata on a paged staff ranking. */
   cut?: Zone | null;
   gapBefore?: boolean;

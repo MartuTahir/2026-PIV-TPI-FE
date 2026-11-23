@@ -204,7 +204,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(host().querySelector('generic-callout')).toBeNull();
   });
 
-  it('reads the whole history of the student, 100 at a time, and names each movement for a teacher', async () => {
+  it('requests one page at a time and names each movement for a teacher', async () => {
     tick();
     http.expectOne(r => r.url === DETAIL).flush(student);
     const first = await historyRead(
@@ -212,9 +212,11 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     );
     expect(first.request.params.get('student_id')).toBe(student.student_id);
     expect(first.request.params.get('view')).toBe('MOVEMENTS');
-    expect(first.request.params.get('limit')).toBe('100');
+    expect(first.request.params.get('limit')).toBe('10');
     expect(text()).toContain('Asignación del docente');
-    expect(host().querySelector('.history .body')?.getAttribute('aria-busy')).toBe('true');
+    expect(host().querySelector('.history .body')?.getAttribute('aria-busy')).toBe('false');
+    http.expectNone(r => r.url === HISTORY);
+    fixture.componentInstance.goToPage(1);
     await historyRead(
       historyPage([
         movement('2', 'CREDIT', '5000', { source: 'MARKET' }),
@@ -222,36 +224,38 @@ describe('CourseStudentAiCreditsPageComponent', () => {
         movement('4', 'DEBIT', '3000', { domain: 'assistant' }),
       ]),
     );
-    for (const label of [
-      'Asignación del docente',
-      'Compra en Mercado',
-      'Tutor',
-      'Agente de código',
-    ])
+    for (const label of ['Compra en Mercado', 'Tutor', 'Agente de código'])
       expect(text()).toContain(label);
     expect(text()).not.toContain('Te asignó el docente');
   });
 
-  it('pages the movements 10 at a time and stops at 2 000 with a notice', async () => {
+  it('retrieves ten movements at a time and returns to the head when the size changes', async () => {
     const many = Array.from({ length: 12 }, (_, i) => movement(`m${i}`, 'DEBIT', '10'));
-    await load(student, many);
-    const page = fixture.componentInstance;
-    expect(page.pageItems()).toHaveLength(10);
-    expect(host().querySelector('generic-pagination')).not.toBeNull();
-    page.goToPage(1);
-    tick();
-    expect(page.pageItems()).toHaveLength(2);
-    expect(page.capped()).toBe(false);
-  });
-
-  it('caps the history read at 20 pages', async () => {
     tick();
     http.expectOne(r => r.url === DETAIL).flush(student);
-    for (let index = 0; index < 20; index++)
-      await historyRead(historyPage([movement(`p${index}`, 'DEBIT', '10')], `c${index}`));
+    await historyRead(historyPage(many.slice(0, 10), 'later'));
+    const page = fixture.componentInstance;
+    expect(page.movements()).toHaveLength(10);
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
+    page.goToPage(1);
+    const next = await historyRead(historyPage(many.slice(10)));
+    expect(next.request.params.get('cursor')).toBe('later');
+    expect(page.movements()).toHaveLength(2);
+    page.setPageSize(20);
+    const head = await historyRead(historyPage(many));
+    expect(head.request.params.has('cursor')).toBe(false);
+    expect(head.request.params.get('limit')).toBe('20');
+    expect(page.page()).toBe(0);
+  });
+
+  it('does not revisit pages when there is no continuation', async () => {
+    await load(student, [movement('end', 'DEBIT', '10')]);
+    expect(host().querySelector('generic-pagination')).toBeNull();
+    const page = fixture.componentInstance;
+    page.goToPage(1);
     await flushMicrotasks();
     http.expectNone(r => r.url === HISTORY);
-    expect(text()).toContain('Se muestran los últimos 2000 movimientos');
+    expect(page.page()).toBe(0);
   });
 
   it('takes a professor who can write to the Credits list with this student chosen', async () => {
@@ -282,7 +286,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(host().querySelector('app-error-state')).not.toBeNull();
   });
 
-  it('merges a fresh first page after a balance change and keeps it if the next refresh fails', async () => {
+  it('reloads the first page after a balance change and retains it if the next refresh fails', async () => {
     const previous = movement('1', 'CREDIT', '10000', { source: 'PROFESSOR' });
     await load(student, [previous]);
     const page = fixture.componentInstance;

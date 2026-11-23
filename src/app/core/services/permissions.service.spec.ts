@@ -118,7 +118,11 @@ const EXPECTED: Record<Role, Capability[]> = {
     'sendStudentNotices',
     'readCourseContent',
     'readCourseAttendance',
+    'writeCourseAttendance',
+    'writeSectionSettings',
+    'writeContentRepository',
     'configureCohortParameters',
+    'createCourseCohort',
     'requestWhitelist',
     'managePersonalAiKeys',
     'manageStudentKeyPolicy',
@@ -184,6 +188,15 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
+    'writeCourseAttendance',
+    'writeSectionSettings',
+    'writeContentRepository',
+    'createCourseCohort',
+    'manageAnyCohort',
+    'manageAnyCohortParticipants',
+    'manageAnyCohortGroups',
+    'inviteProfessorsToAnyCohort',
+    'changeAnyCohortLifecycle',
     'readUsers',
     'managePersonalAiKeys',
     'manageStudentKeyPolicy',
@@ -219,6 +232,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageStudentKeyPolicy',
     'useHelpChat',
     'editRoadmap',
+    'readCourseContent',
+    'readCourseAttendance',
     'sendStudentNotices',
     'readUsers',
     'manageUsers',
@@ -268,7 +283,6 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readAdministrativeAudit',
     'readUsersAudit',
     'editCourseCatalog',
-    'createSubject',
     'viewIaGovernanceAlerts',
     'viewTeacherPanel',
     'followSourcesFreshness',
@@ -336,6 +350,67 @@ describe('PermissionsService · capability table', () => {
     expect(permissions.can('viewIaGovernanceAlerts')).toBe(false);
     expect(permissions.can('openBackoffice')).toBe(false);
     expect(permissions.can('readPlatformAccounts')).toBe(true);
+  });
+});
+
+describe('Courses organization-wide administrator scopes', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('requires both the operation permission and global scope for each ADMIN action', () => {
+    const allGrants = [
+      'course.cohort.read',
+      'course.cohort-scope.read',
+      'course.cohort.write',
+      'course.content.write',
+      'course.groups.write',
+      'course.professor-invitation.write',
+      'course.cohort-management.write',
+      'course.cohort-content.write',
+      'course.cohort-lifecycle.write',
+      'course.cohort-archive.write',
+      'course.cohort-creation.write',
+      'course.cohort.configure',
+      'course.course-base.write',
+      'course.attendance.write',
+      'course.section-settings.write',
+      'course.content-repository.write',
+      'theoretical-challenge.item.write',
+    ];
+    const permissions = permissionsFor('ADMIN', 'ready', allGrants);
+
+    expect(permissions.can('listOwnCohorts')).toBe(true);
+    expect(permissions.can('readCohortById')).toBe(true);
+    expect(permissions.can('writeAnyCohortContent')).toBe(true);
+    expect(permissions.can('manageAnyCohortParticipants')).toBe(true);
+    expect(permissions.can('manageAnyCohortGroups')).toBe(true);
+    expect(permissions.can('inviteProfessorsToAnyCohort')).toBe(true);
+    expect(permissions.can('changeAnyCohortLifecycle')).toBe(true);
+    expect(permissions.can('archiveAnyCohort')).toBe(true);
+    expect(permissions.can('createCourseCohort')).toBe(true);
+    expect(permissions.can('createSubject')).toBe(true);
+    expect(permissions.can('writeCourseAttendance')).toBe(true);
+    expect(permissions.can('writeSectionSettings')).toBe(true);
+    expect(permissions.can('writeContentRepository')).toBe(true);
+    expect(permissions.can('writeTheoreticalBank')).toBe(true);
+  });
+
+  it('fails closed for ADMIN when the snapshot is loading or an operation scope is missing', () => {
+    const loading = permissionsFor('ADMIN', 'loading', ['course.cohort-content.write']);
+    expect(loading.can('writeAnyCohortContent')).toBe(false);
+    expect(loading.can('createSubject')).toBe(false);
+    expect(loading.can('writeTheoreticalBank')).toBe(false);
+    expect(loading.can('writeSectionSettings')).toBe(false);
+    expect(loading.can('writeContentRepository')).toBe(false);
+    TestBed.resetTestingModule();
+
+    const missingScope = permissionsFor('ADMIN', 'ready', ['course.cohort.write']);
+    expect(missingScope.can('writeAnyCohortContent')).toBe(false);
+    expect(missingScope.can('changeAnyCohortLifecycle')).toBe(false);
+    expect(missingScope.can('archiveAnyCohort')).toBe(false);
+    TestBed.resetTestingModule();
+
+    const missingOperation = permissionsFor('ADMIN', 'ready', ['course.cohort-content.write']);
+    expect(missingOperation.can('writeAnyCohortContent')).toBe(false);
   });
 });
 

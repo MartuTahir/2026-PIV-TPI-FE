@@ -68,6 +68,49 @@ describe('class-distribution', () => {
     ]);
   });
 
+  it('does not offer a class already claimed whole by a non-methods card', () => {
+    const classes: Record<string, readonly string[]> = {
+      'ar.edu.utn.SumaTest': ['m1', 'm2'],
+      'ar.edu.utn.RestaTest': ['m3'],
+    };
+    const wholeClassCard: TestCard = {
+      uid: 'c-1',
+      typeId: 'class',
+      name: 'Suma',
+      id: 'suma',
+      idEdited: false,
+      points: 50,
+      scoring: 'proportional',
+      visibility: 'tests',
+      className: 'ar.edu.utn.SumaTest',
+      methods: [],
+      collapsed: false,
+    };
+
+    expect(findAvailableClassesWithFreeMethods(classes, [wholeClassCard])).toEqual([
+      { className: 'ar.edu.utn.RestaTest', freeMethods: ['m3'], totalMethods: 1 },
+    ]);
+  });
+
+  it('does not offer a class claimed whole by a methods card without methods', () => {
+    const classes: Record<string, readonly string[]> = { 'ar.edu.utn.SumaTest': ['m1', 'm2'] };
+    const emptyMethodsCard: TestCard = {
+      uid: 'c-1',
+      typeId: 'methods',
+      name: 'Suma',
+      id: 'suma',
+      idEdited: false,
+      points: 50,
+      scoring: 'proportional',
+      visibility: 'tests',
+      className: 'ar.edu.utn.SumaTest',
+      methods: [],
+      collapsed: false,
+    };
+
+    expect(findAvailableClassesWithFreeMethods(classes, [emptyMethodsCard])).toEqual([]);
+  });
+
   it('distributes remaining points evenly across picked classes with remainder', () => {
     // Current total is 40 points, so 60 points remain. 4 classes picked: 60 / 4 = 15 each.
     expect(calculateEvenClassPoints(40, 4)).toEqual([15, 15, 15, 15]);
