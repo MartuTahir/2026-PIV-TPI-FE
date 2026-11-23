@@ -29,6 +29,29 @@ describe('noGainOf', () => {
     expect(noGain('BOOST_XP')).toBe(false);
   });
 
+  it('returns false for all effects when a nothing settlement nets to 0 through a grade change', () => {
+    const step: AttemptSettlementStep = {
+      kind: 'nothing',
+      verdict: 'failed',
+      xp: 0,
+      adjusted: true,
+      coinsUnavailable: false,
+      lifeOutcome: 'unchanged',
+      livesNow: 3,
+      maxLives: 3,
+      facts: {
+        attemptNumber: 1,
+        submittedAt: '2026-11-22T20:00:00Z',
+        durationSeconds: 120,
+        courseId: 'cohort-1',
+      },
+    };
+    const noGain = noGainOf(step);
+
+    expect(noGain('BOOST_COINS')).toBe(false);
+    expect(noGain('BOOST_XP')).toBe(false);
+  });
+
   it('returns false for BOOST_COINS when coins are unavailable in a nothing settlement', () => {
     const step: AttemptSettlementStep = {
       kind: 'nothing',

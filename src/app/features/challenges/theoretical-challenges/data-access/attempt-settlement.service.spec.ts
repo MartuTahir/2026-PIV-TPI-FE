@@ -250,7 +250,7 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toMatchObject({ kind: 'nothing', verdict: 'passed' });
+    expect(steps.at(-1)).toMatchObject({ kind: 'nothing', verdict: 'passed', adjusted: true });
     expect(reload).not.toHaveBeenCalled();
   });
 

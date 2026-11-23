@@ -217,6 +217,11 @@ export interface AttemptSettlementNothing extends AttemptSettlementDetails {
   verdict: AttemptVerdict;
   /** Experience Motor awarded (0 here); absent while Motor does not report it. */
   xp?: number;
+  /**
+   * Whether an entry is a reversal from a grade change: a credit and its adjustment debit can net
+   * to 0, which is not "nothing to multiply". Absent counts as false.
+   */
+  adjusted?: boolean;
 }
 
 /** A professor corrects the attempt by hand: nothing to show yet. */
@@ -515,9 +520,6 @@ function reportsLiquidation(motor: MotorAttemptResult): boolean {
 }
 
 /**
- * Whether the ledgers already hold everything the attempt leaves in them, so the wait can end.
- * Motor's newest answer ends it first when it reports Accounting's answer on the liquidation
-/**
  * Whether the ledgers cannot answer however long the wait: a 404 on the ledger the summary needs
  * (wrong course, or no account yet) or a ledger cut by the page cap. Asking again cannot heal either,
  * so the wait stops at once, also when consumed items would otherwise wait for the liquidation.
@@ -533,7 +535,8 @@ function isLedgerUnrecoverable(movements: AttemptMovements, motor: MotorAttemptR
 }
 
 /**
- * Whether the movements already hold the entries of this attempt. Accounting liquidation settles both
+ * Whether the ledgers already hold everything the attempt leaves in them, so the wait can end.
+ * Motor's newest answer ends it first when it reports Accounting's answer on the liquidation
  * (see {@link liquidationAnswered}); without it, the ledgers are read as follows. The coins are in
  * when the ledger has the attempt's entry Motor announced (none is expected when Motor awarded 0;
  * any coins or lives entry counts while Motor hides the amount). On a failed attempt the life is
@@ -905,6 +908,7 @@ export class AttemptSettlementService {
         kind: 'nothing',
         verdict,
         ...experienceOf(motor),
+        adjusted: breakdown.reversed === true || breakdown.settlementStatus === 'RECTIFIED',
         facts,
         lifeOutcome,
         coinsUnavailable: false,
@@ -1148,7 +1152,15 @@ export class AttemptSettlementService {
       maxLives,
       legacyItems,
     };
-    if (!changed) return { kind: 'nothing', verdict, ...experienceOf(motor), ...details };
+    if (!changed) {
+      return {
+        kind: 'nothing',
+        verdict,
+        ...experienceOf(motor),
+        adjusted: movements.adjusted,
+        ...details,
+      };
+    }
     return {
       kind: 'settled',
       coins: movements.coins,

@@ -12,12 +12,13 @@ export interface ItemRow {
 
 /**
  * Which boosts had nothing to multiply in a settled attempt: no coins earned for the coin boost, no
- * XP for the XP one. False when the gain is not known yet, so the recap only says so when it is sure.
+ * XP for the XP one. False when the gain is not known yet, so the recap only says so when it is sure,
+ * and on a grade change, whose adjustment can net the coins to 0 without the boost lacking a gain.
  * @param step the settlement of the attempt
  * @returns for an item effect, whether its boost had no gain to add to
  */
 export const noGainOf = (step: AttemptSettlementStep): ((effect: string) => boolean) => {
-  if (step.kind === 'settled' && step.adjusted) return () => false;
+  if ((step.kind === 'settled' || step.kind === 'nothing') && step.adjusted) return () => false;
   const coinsUnavailable = 'coinsUnavailable' in step && Boolean(step.coinsUnavailable);
   const coins = coinsUnavailable
     ? null
