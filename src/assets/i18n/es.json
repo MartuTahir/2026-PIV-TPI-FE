@@ -2729,6 +2729,7 @@
       "sessionExpired": "Tu sesión ha vencido. Inicia sesión nuevamente para continuar.",
       "forbidden": "No tienes permisos para realizar esta acción sobre el desafío.",
       "conflict": "El desafío cambió mientras lo editabas. Actualiza la página y revisa los cambios antes de volver a intentarlo.",
+      "archived": "Este desafío está archivado, así que ya no se puede modificar. Vuelve al listado de desafíos para revisar su estado.",
       "gitNotConfigured": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
       "gitEligibilityUnavailable": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
       "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar."
@@ -32095,6 +32096,7 @@
       "validation": "No pudimos preparar el intento con estos datos. Volvé al nodo del curso e intentá abrirlo desde ahí.",
       "missing": "Este desafío ya no está disponible. Volvé al curso y actualizá el roadmap.",
       "exhausted": "No te quedan intentos disponibles para este desafío.",
+      "activeAttempt": "Ya entregaste un intento de este desafío y todavía está pendiente de corrección. Vas a poder abrir otro cuando termine la corrección.",
       "insufficientLives": "Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.",
       "contentPending": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
@@ -33233,7 +33235,8 @@
       },
       "xp": {
         "none": "No sumaste XP en este intento.",
-        "alreadyApproved": "No sumaste XP ni monedas en este intento: ya habías aprobado este desafío y la recompensa se otorgó en ese intento."
+        "alreadyApproved": "No sumaste XP ni monedas en este intento: ya habías aprobado este desafío y la recompensa se otorgó en ese intento.",
+        "ideTutorial": "Este desafío es el tutorial del IDE: sirve para practicar y no otorga XP ni monedas."
       },
       "lives": {
         "lost": "Perdiste una vida.",

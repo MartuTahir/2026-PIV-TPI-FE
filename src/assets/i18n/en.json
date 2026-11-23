@@ -2729,6 +2729,7 @@
       "sessionExpired": "Your session has expired. Sign in again to continue.",
       "forbidden": "You do not have permission to perform this action on the challenge.",
       "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again.",
+      "archived": "This challenge is archived, so it can no longer be changed. Go back to the challenge list to review its status.",
       "gitNotConfigured": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again."
@@ -32095,6 +32096,7 @@
       "validation": "We could not prepare the attempt with these values. Return to the course node and open it from there.",
       "missing": "This challenge is no longer available. Return to the course and refresh the roadmap.",
       "exhausted": "You have no attempts left for this challenge.",
+      "activeAttempt": "You already submitted an attempt of this challenge and it is still awaiting correction. You can open another one once the correction is done.",
       "insufficientLives": "This attempt stakes a life and you have none free. You can try again once you have a free life.",
       "contentPending": "The teacher has not finished validating this challenge yet. Try again later.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
@@ -33233,7 +33235,8 @@
       },
       "xp": {
         "none": "You did not earn XP in this attempt.",
-        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt."
+        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt.",
+        "ideTutorial": "This challenge is the IDE tutorial: it is for practice and grants no XP or coins."
       },
       "lives": {
         "lost": "You lost a life.",
