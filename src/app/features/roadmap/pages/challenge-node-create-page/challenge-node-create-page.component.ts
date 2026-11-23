@@ -4930,7 +4930,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return true;
     }
     const composer = this.composer();
+    // A linked challenge is not read for editing and nothing of its own is saved here: only the
+    // node is, so neither its definition nor its quiz has to be loaded.
+    const linked = this.linkOnly();
     const general =
+      !linked &&
       this.generalEdited() &&
       this.source() !== 'replacement' &&
       this.challengeSnapshot() !== this.editSnapshot &&
@@ -4942,7 +4946,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.blockEdit('challenge', this.i18n.t('challengeNodeCreate.errors.editNotLoaded'));
       return true;
     }
-    if (this.form.type() === 'THEORETICAL' && composer?.hasUnsavedComposition()) {
+    if (!linked && this.form.type() === 'THEORETICAL' && composer?.hasUnsavedComposition()) {
       if (composer.editLoad() !== 'ready') {
         this.blockEdit('content', this.i18n.t('challengeNodeCreate.errors.editNotLoaded'));
         return true;

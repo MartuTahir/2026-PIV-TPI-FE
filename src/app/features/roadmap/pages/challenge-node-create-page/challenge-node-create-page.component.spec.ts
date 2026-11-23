@@ -374,6 +374,8 @@ const copyToCohort = vi.fn(
 const copyOperation = vi.fn((operationId: string): Observable<unknown> => of({ operationId }));
 /** What a test changes in the catalog entry of the edited challenge, e.g. to make it a published practical one. */
 const catalogOverride = signal<Partial<Challenge>>({});
+/** Whether the catalog read returns the challenge: the real page never reads it for a linked one. */
+const catalogReads = signal(true);
 
 /**
  * Builds the page with every service it reads stubbed. `realTemplate` keeps the shipped markup,
@@ -437,6 +439,7 @@ async function createPage(
   facadeArchived.set(false);
   facadeCanWrite.set(true);
   catalogOverride.set({});
+  catalogReads.set(true);
   sessionStorage.clear();
 
   // The shipped markup, with everything it mounts treated as unknown: only the stack selector
@@ -544,6 +547,7 @@ async function createPage(
           getChallengeResource: (id?: () => string | undefined): unknown => ({
             value: computed(() => {
               const target = id?.();
+              if (!catalogReads()) return undefined;
               const catalog =
                 (target ? EXISTING_CHALLENGES[target]?.catalog : undefined) ?? CREATED;
               return { ...catalog, ...catalogOverride() };
@@ -936,6 +940,23 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.detectChanges();
     expect(page.nodeEffects()).toEqual([]);
     expect(page.nodeEffectsTouched()).toBe(false);
+  });
+
+  it('saves the node of a linked challenge even after the challenge rules were opened', async () => {
+    // A linked challenge is never read for editing (its definition belongs to its own editor), so
+    // the «challenge not loaded» guard must not stop a save that only touches the node.
+    catalogReads.set(false);
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+    page.setRuleScope('challenge');
+    page.form.retries.set('3');
+
+    page.submit();
+    await settle();
+
+    expect(page.errorMessage()).toBe('');
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(updateChallenge).not.toHaveBeenCalled();
   });
 
   it('sends an empty list when items are turned off for this node', async () => {
