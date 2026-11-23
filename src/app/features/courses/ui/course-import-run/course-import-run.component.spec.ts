@@ -15,6 +15,7 @@ import { buildCourseImportRequest } from '../../data-access/course-import/course
 import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import type { CourseImportDocument } from '../../data-access/course-import/course-import.schema';
 import type { CreateCourseCohortRequest } from '../../data-access/course-cohort.models';
+import { SectionsService } from '../../data-access/sections.service';
 import {
   CourseImportElementState,
   CourseImportOrchestrator,
@@ -146,16 +147,24 @@ describe('CourseImportRunComponent', () => {
   let fixture: ComponentFixture<CourseImportRunComponent>;
   let orchestrator: OrchestratorStub;
   let api: { get: ReturnType<typeof vi.fn> };
+  let sections: { readSection: ReturnType<typeof vi.fn>; updateSection: ReturnType<typeof vi.fn> };
   let contents: { publish: Mock; readContentsBySection: Mock; updateContent: Mock };
   let steps: { readRoadmap: Mock; createContentNode: Mock; linkNodeContent: Mock };
 
   const textOf = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  function render(inputs: { submission?: CourseImportSubmission; resumeImportId?: string }): void {
+  function render(inputs: {
+    submission?: CourseImportSubmission;
+    resumeImportId?: string;
+    resumePublish?: boolean;
+  }): void {
     fixture = TestBed.createComponent(CourseImportRunComponent);
     if (inputs.submission) fixture.componentRef.setInput('submission', inputs.submission);
     if (inputs.resumeImportId) {
       fixture.componentRef.setInput('resumeImportId', inputs.resumeImportId);
+    }
+    if (inputs.resumePublish !== undefined) {
+      fixture.componentRef.setInput('resumePublish', inputs.resumePublish);
     }
     fixture.detectChanges();
   }
@@ -183,6 +192,12 @@ describe('CourseImportRunComponent', () => {
         } satisfies CourseImportResponse),
       ),
     };
+    sections = {
+      readSection: vi.fn((id: string) =>
+        of({ id, title: 'Título', description: '', isVisible: false }),
+      ),
+      updateSection: vi.fn(() => of({})),
+    };
     contents = {
       publish: vi.fn(() => of({ id: 'content-1' } as unknown as CourseContent)),
       readContentsBySection: vi.fn(() => of({})),
@@ -200,6 +215,7 @@ describe('CourseImportRunComponent', () => {
       providers: [
         { provide: CourseImportOrchestrator, useValue: orchestrator },
         { provide: CourseImportApi, useValue: api },
+        { provide: SectionsService, useValue: sections },
         { provide: CourseContentService, useValue: contents },
         { provide: CourseImportStepsClient, useValue: steps },
         provideFakeI18n(),
@@ -506,6 +522,144 @@ describe('CourseImportRunComponent', () => {
       );
       fixture.componentInstance.requestClose();
       expect(fixture.componentInstance.leaveConfirmOpen()).toBe(true);
+    });
+  });
+
+  describe('an import an agent prepared', () => {
+    /** The import as Courses holds it once the run stopped, with the given steps and origin. */
+    const stoppedImport = (extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+      importId: 'imp-9',
+      cohortId: 'cohort-9',
+      status: 'COMPLETED',
+      sectionIds: { u1: 'unit-course-id', s1: 'section-course-id' },
+      materialIds: {},
+      steps: [],
+      payload: STORED_PAYLOAD,
+      ...extra,
+    });
+
+    it('resumes with the publication switch the banner chose, and does not change the default resume', () => {
+      render({ resumeImportId: 'imp-9', resumePublish: false });
+
+      expect(orchestrator.resume).toHaveBeenCalledWith('imp-9', { publish: false });
+    });
+
+    it('applies the visibility of its document to the units and sections once the run completed', () => {
+      api.get.mockReturnValue(of(stoppedImport({ createdByAgent: true })));
+      const finished = vi.fn();
+      render({ resumeImportId: 'imp-9', resumePublish: true });
+      fixture.componentInstance.finished.subscribe(finished);
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+
+      expect(sections.readSection).toHaveBeenCalledWith('unit-course-id');
+      expect(sections.readSection).toHaveBeenCalledWith('section-course-id');
+      expect(sections.updateSection).toHaveBeenCalledWith('unit-course-id', {
+        title: 'Título',
+        description: '',
+        isVisible: true,
+      });
+      expect(sections.updateSection).toHaveBeenCalledWith('section-course-id', {
+        title: 'Título',
+        description: '',
+        isVisible: true,
+      });
+      expect(finished).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a section already in the document state alone, so the step is idempotent', () => {
+      sections.readSection.mockReturnValue(
+        of({ id: 'unit-course-id', title: 'Título', description: '', isVisible: true }),
+      );
+      api.get.mockReturnValue(of(stoppedImport({ createdByAgent: true })));
+      render({ resumeImportId: 'imp-9', resumePublish: true });
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+
+      expect(sections.readSection).toHaveBeenCalled();
+      expect(sections.updateSection).not.toHaveBeenCalled();
+    });
+
+    it('says how many units and sections the visibility could not be applied to', () => {
+      sections.readSection.mockReturnValue(throwError(() => new Error('down')));
+      api.get.mockReturnValue(of(stoppedImport({ createdByAgent: true })));
+      render({ resumeImportId: 'imp-9', resumePublish: true });
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(textOf()).toContain('courses.import.run.visibilityFailed');
+    });
+
+    it('keeps an agent import hidden when the run stopped incomplete', () => {
+      api.get.mockReturnValue(of(stoppedImport({ createdByAgent: true })));
+      const finished = vi.fn();
+      render({ resumeImportId: 'imp-9', resumePublish: true });
+      fixture.componentInstance.finished.subscribe(finished);
+
+      orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+      orchestrator.current.complete();
+
+      expect(sections.readSection).not.toHaveBeenCalled();
+      expect(sections.updateSection).not.toHaveBeenCalled();
+      expect(finished).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the units and sections that were never created instead of counting them as failures', () => {
+      api.get.mockReturnValue(of(stoppedImport({ createdByAgent: true, sectionIds: {} })));
+      render({ resumeImportId: 'imp-9', resumePublish: true });
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(sections.readSection).not.toHaveBeenCalled();
+      expect(textOf()).not.toContain('courses.import.run.visibilityFailed');
+    });
+
+    it('never touches the visibility of an import a teacher created', () => {
+      api.get.mockReturnValue(of(stoppedImport()));
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+
+      expect(sections.readSection).not.toHaveBeenCalled();
+      expect(sections.updateSection).not.toHaveBeenCalled();
+    });
+
+    it('shows in the summary the steps Courses left SKIPPED, when there are some', () => {
+      api.get.mockReturnValue(
+        of(
+          stoppedImport({
+            steps: [
+              { stepKey: 'publish:p1', service: 'engine', status: 'SKIPPED' },
+              { stepKey: 'challenge:p1', service: 'engine', status: 'COMPLETED' },
+            ],
+          }),
+        ),
+      );
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(textOf()).toContain('courses.import.run.skipped');
+    });
+
+    it('shows no SKIPPED line when no step was left out', () => {
+      api.get.mockReturnValue(of(stoppedImport()));
+      render({ submission: SUBMISSION });
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(textOf()).not.toContain('courses.import.run.skipped');
     });
   });
 

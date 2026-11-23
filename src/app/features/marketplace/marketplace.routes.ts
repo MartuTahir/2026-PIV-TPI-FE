@@ -1,6 +1,8 @@
 import { inject } from '@angular/core';
 import { CanMatchFn, Router, Routes, UrlMatcher, UrlSegment, UrlTree } from '@angular/router';
+import { attemptedNavigationUrl } from '../../core/auth/auth-navigation.util';
 import { I18nPort } from '../../core/i18n';
+import { organizationPathPrefix } from '../../core/organization/organization-route.util';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
@@ -337,6 +339,21 @@ export const manageCourseRedirectMatcher: UrlMatcher = (segments: UrlSegment[]) 
   };
 };
 
+/** Embedded course market URL, keeping the `/o/:slug` prefix of the legacy URL being redirected. */
+function courseMarketTree(
+  courseId: string | undefined,
+  rest: string[],
+  queryParams: Record<string, unknown>,
+  fragment: string | null,
+): UrlTree {
+  const router = inject(Router);
+  const prefix = organizationPathPrefix(attemptedNavigationUrl(router)?.toString() ?? '');
+  return router.createUrlTree([`${prefix}/courses`, courseId, 'market', ...rest], {
+    queryParams,
+    fragment: fragment ?? undefined,
+  });
+}
+
 export const MARKETPLACE_ROUTES: Routes = [
   {
     path: '',
@@ -377,10 +394,7 @@ export const MARKETPLACE_ROUTES: Routes = [
           const courseId = url[0]?.path;
           const rest = url.slice(1).map(s => s.path);
           const target = rest[0] === 'orders' || rest[0] === 'inventory' ? [] : rest;
-          return inject(Router).createUrlTree(['/courses', courseId, 'market', ...target], {
-            queryParams,
-            fragment: fragment ?? undefined,
-          });
+          return courseMarketTree(courseId, target, queryParams, fragment);
         },
       },
     ],
@@ -413,10 +427,7 @@ export const MARKETPLACE_ROUTES: Routes = [
         redirectTo: ({ url, queryParams, fragment }): UrlTree => {
           const courseId = url[0]?.path;
           const rest = url.slice(1).map(s => s.path);
-          return inject(Router).createUrlTree(['/courses', courseId, 'market', ...rest], {
-            queryParams,
-            fragment: fragment ?? undefined,
-          });
+          return courseMarketTree(courseId, rest, queryParams, fragment);
         },
       },
     ],

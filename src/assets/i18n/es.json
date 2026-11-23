@@ -888,6 +888,7 @@
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "El repositorio del práctico no se pudo generar. Escribí sus tests y su starter en el editor de plantillas.",
       "COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE": "El contenido del práctico todavía no está completo en su repositorio. Lo que falta aparece abajo: completalo en el editor del desafío y tocá «Reintentar».",
       "COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED": "El motor no aceptó el código o los tests del práctico. El detalle que devolvió aparece abajo; corregí el JSON y volvé a importar.",
+      "COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE": "La plantilla del práctico cambió en su repositorio mientras se cargaba. Reintentá la importación para cargarla de nuevo.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "El repositorio del desafío práctico todavía se está preparando. Tocá «Reintentar» en unos minutos para publicarlo y habilitar su nodo.",
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "El desafío todavía se está preparando; probá publicarlo de nuevo en unos minutos.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "No se pudo crear el repositorio del desafío práctico. Reintentá; si sigue fallando, revisalo desde el editor del desafío.",
@@ -2700,6 +2701,8 @@
       "opensAfterDeadline": "La apertura tiene que ser anterior a la fecha límite.",
       "titleRequired": "El título es requerido y no puede estar vacío.",
       "titleTooLong": "El título no puede superar los 100 caracteres.",
+      "titleNoHtml": "El título no puede contener etiquetas HTML.",
+      "titleDuplicate": "Ya existe un desafío con este título. Elegí otro.",
       "descriptionTooLong": "La descripción no puede superar los 500 caracteres.",
       "typeRequired": "Seleccioná un tipo de desafío válido.",
       "difficultyRequired": "Seleccioná una dificultad válida.",
@@ -5318,6 +5321,9 @@
       "refactoringBaselineInvalid": "No se publicó: el código inicial no pasa todos los tests de regresión o no se pudieron calcular sus métricas. Abrí el contenido, revisá que compile y que cada test pase sin omitirse, y volvé a guardar.",
       "baselineFailed": "No se publicó: la validación contra el código original no pudo completarse (por ejemplo, el código o los tests no compilan). Abrí el contenido, revisá los errores y volvé a guardar.",
       "compositionNotPublishable": "La composición del desafío no se puede publicar tal como está. Revisá los componentes y la composición; si es un desafío de Java con frontend evaluado creado antes de la última actualización, hay que volver a crearlo.",
+      "hiddenTestOutsideComponent": "Hay un test privado fuera de la carpeta del componente. En un desafío con stack los tests privados van en tests/components/api/ (por ejemplo tests/components/api/src/test/java/…); abrí el contenido, movelo ahí y volvé a guardar.",
+      "hiddenTestSyntaxError": "Un test privado no compila porque no es código válido. Abrí el contenido, corregí el test privado y volvé a guardar.",
+      "poolVariantsNotPublishable": "El desafío tiene variantes y los desafíos con variantes todavía no se pueden publicar. Quitá las variantes y volvé a guardar.",
       "forbidden": "No tienes permisos para publicar este desafío.",
       "incomplete": "Para publicar el desafío, completa la consigna y el contenido requerido.",
       "unavailable": "No pudimos publicar el desafío. Vuelve a intentarlo en unos momentos."
@@ -8358,24 +8364,21 @@
     "tabStudents": "Alumnos",
     "search": "Buscar por apellido y nombre",
     "clearSearch": "Borrar búsqueda",
-    "groupsEmpty": "Esta cohorte todavía no tiene grupos. Podés crearlos en «Crear o editar grupos del curso».",
+    "groupsEmpty": "Esta cohorte todavía no tiene grupos. Podés crearlos con «Administrar grupos».",
     "studentsEmpty": "No hay alumnos que coincidan.",
-    "chosen": "Elegidos",
-    "removeNamed": "Quitar a {{ name }} de la audiencia",
-    "unknownGroup": "Grupo (ya no existe)",
     "remove": "Quitar",
+    "staleNotice": "{{ count }} elegidos ya no están en el curso.",
+    "nounGroups": "grupos",
+    "nounStudents": "alumnos",
     "loadFailedTitle": "No pudimos cargar grupos y alumnos",
     "loadFailedBody": "Recargá la página para volver a elegir.",
-    "unknownStudent": "Alumno (ya no está en la cohorte)",
-    "loadingStudent": "Cargando alumno…",
-    "unidentifiedStudent": "No pudimos identificar al alumno",
     "save": "Guardar audiencia",
     "saveFailed": "No pudimos guardar quiénes pueden hacerlo. Podés intentarlo de nuevo desde Audiencia.",
     "restrictedLocked": "Este desafío está habilitado solo para algunos alumnos del curso. Si creés que es un error, consultá con tu profesor.",
     "action": "Audiencia",
     "actionTooltip": "Elegí qué alumnos pueden empezar este desafío",
     "nobodyPicked": "Elegí al menos un grupo o alumno, o volvé a «Todos».",
-    "manageGroups": "Crear o editar grupos del curso",
+    "manageGroups": "Administrar grupos",
     "drawerTitle": "Quiénes pueden hacerlo",
     "drawerDescription": "Elegí los grupos y alumnos que pueden empezar este desafío, o dejalo en Todos los alumnos.",
     "continue": "Continuar",
@@ -8775,6 +8778,7 @@
       "incomplete": "Completá las preguntas {{positions}} antes de guardar.",
       "problems": "Datos pendientes de la pregunta",
       "saveError": "No se pudo guardar la pregunta {{ position }} en tu banco: {{ reason }}",
+      "saveErrorsSummary": "No se pudieron guardar {{ count }} preguntas ({{ positions }}). Revisá los errores marcados y volvé a intentar.",
       "reviewFields": "revisá los campos marcados."
     },
     "leave": {
@@ -8894,7 +8898,9 @@
       "backendOver": "Los puntajes suman {{sum}} de {{total}}: sobran {{amount}}.",
       "wizardArcade": "El cuestionario del mago requiere el modo clásico. Elegí ese modo para continuar.",
       "replacedMeanwhile": "Otro guardado cambió este cuestionario mientras lo editabas y no lo pisamos. Volvé a abrirlo para ver la versión vigente.",
-      "conflict": "No pudimos guardar el cuestionario con su estado actual. Volvé a abrirlo desde el desafío para consultar su estado."
+      "conflict": "No pudimos guardar el cuestionario con su estado actual. Volvé a abrirlo desde el desafío para consultar su estado.",
+      "serviceUnavailable": "El servicio de preguntas no está disponible en este momento. Probá de nuevo en unos minutos.",
+      "serviceUnavailableRetryAfter": "El servicio no está disponible; probá de nuevo en {{ seconds }} segundos."
     },
     "draw": {
       "label": "Sortear preguntas por alumno",
@@ -9726,13 +9732,8 @@
         "toMyCourses": "Ir a mis cursos",
         "regionEnter": "Cursos para entrar a la tienda",
         "regionManage": "Cursos disponibles para gestionar",
-        "paginationNav": "Paginación de",
-        "pageLabel": "Página",
         "paginationAria": "Paginación de {{ noun }}",
-        "pageInfo": "Página {{ page }} de {{ pages }} ({{ total }} {{ noun }})",
-        "previousAria": "Página anterior",
         "previous": "Anterior",
-        "nextAria": "Página siguiente",
         "next": "Siguiente",
         "statusCourseOne": "{{ total }} curso",
         "statusCourseMany": "{{ total }} cursos"
@@ -9802,7 +9803,7 @@
         "walletTitle": "Ver movimientos en el Banco",
         "zonesAria": "Zonas de las unidades",
         "sectionsAria": "Secciones de la tienda del curso",
-        "backToWorld": "Volver a la unidad",
+        "backToWorld": "Volver al roadmap",
         "course": "Curso",
         "coinOne": "moneda",
         "coinMany": "monedas",
@@ -18493,19 +18494,13 @@
         }
       },
       "team": {
-        "title": "Equipo de evaluación y calibración",
-        "lede": "Los modelos que corrigen el uso de IA de los alumnos y que ayudan a los docentes a calibrar. Rigen para todos los cursos de la organización.",
         "members": {
-          "evaluator": {
-            "name": "Evaluador principal",
-            "role": "Corrige el uso de IA de cada intento. Es el modelo que la calibración certifica."
-          },
           "evaluator_b": {
-            "name": "Segundo evaluador",
+            "name": "Segundo evaluador (Modelo B)",
             "role": "Corrige el mismo intento por separado, sin ver al principal, para contrastar su nota. Conviene que sea de otra familia de modelos."
           },
           "evaluator_arbiter": {
-            "name": "Árbitro",
+            "name": "Árbitro de evaluación",
             "role": "Solo interviene donde los dos evaluadores no coinciden de nivel: elige uno citando una regla o declara duda."
           },
           "calibration_copilot": {
@@ -18529,10 +18524,6 @@
           "title": "Misma familia que el evaluador principal",
           "body": "Dos modelos de la misma familia tienden a equivocarse igual, y el contraste vale menos. Se puede guardar, pero conviene elegir uno de otra familia."
         },
-        "principal": {
-          "changeNote": "Se cambia proponiendo otro modelo en la tarjeta Evaluador, y se rige por la calibración. Cuando cambia, las calibraciones que lo certificaron se suspenden.",
-          "change": "Cambiar el evaluador principal"
-        },
         "save": "Guardar",
         "readOnly": "Podés ver el equipo, pero solo un administrador puede cambiarlo.",
         "loadError": "No se pudo cargar el equipo",
@@ -18545,11 +18536,6 @@
           "recalibrate": "Los docentes de los cursos con calibración vigente van a recibir un aviso para recalibrar.",
           "action": "Cambiar",
           "copilotNote": "El cambio rige desde la próxima conversación del copiloto."
-        },
-        "empty": {
-          "title": "Todavía no hay credenciales",
-          "body": "Agregá una credencial con un modelo de chat para armar el equipo.",
-          "action": "Ir a Proveedores"
         }
       },
       "policy": {
@@ -22493,6 +22479,10 @@
         },
         "blockedMessage": "No se creó porque depende de un elemento que falló o quedó pendiente.",
         "githubRateLimited": "GitHub limitó las solicitudes, así que el repositorio todavía no se creó.",
+        "skipped": "{{ count }} pasos quedaron omitidos a propósito, por ejemplo los desafíos que no se publicaron porque la publicación estaba apagada.",
+        "skippedOne": "1 paso quedó omitido a propósito, por ejemplo un desafío que no se publicó porque la publicación estaba apagada.",
+        "visibilityFailed": "No se pudo aplicar la visibilidad de {{ count }} unidades o secciones. Ajustala desde el curso.",
+        "visibilityFailedOne": "No se pudo aplicar la visibilidad de 1 unidad o sección. Ajustala desde el curso.",
         "unknownError": "Pasó algo que no esperábamos. Reintentá o revisá el elemento en el curso.",
         "detailLabel": "Detalle del servidor",
         "codeLabel": "Código",
@@ -22533,6 +22523,13 @@
         },
         "routeLeaveMessage": "Hay una importación en curso. Si salís ahora, queda incompleta y podés retomarla después desde el curso.",
         "routeLeaveConfirm": "Salir igual"
+      },
+      "agent": {
+        "title": "El asistente preparó este curso",
+        "body": "Lo creó el asistente con el documento que pediste. Las unidades y secciones quedan ocultas hasta que completes la importación; al completarla se muestran según el documento.",
+        "summary": "Unidades: {{ units }} · Secciones: {{ sections }} · Desafíos teóricos: {{ theoretical }} · Desafíos prácticos: {{ practical }}.",
+        "complete": "Completar y publicar desafíos",
+        "completeNoPublish": "Completar importación"
       },
       "banner": {
         "title": "Importación incompleta",
@@ -27672,9 +27669,9 @@
     },
     "editedChallenge": {
       "title": "El desafío cambió",
-      "bodyOne": "1 intento entregado se corrigió con una versión anterior del desafío. Podés recalcular su nota; nada cambia hasta que confirmes.",
-      "bodyMany": "{{ count }} intentos entregados se corrigieron con una versión anterior del desafío. Podés recalcular sus notas; nada cambia hasta que confirmes.",
-      "action": "Revisar y recalcular",
+      "bodyOne": "1 intento entregado se corrigió con tests o una rúbrica que el desafío ya no tiene. Podés reevaluarlo; nada cambia hasta que confirmes.",
+      "bodyMany": "{{ count }} intentos entregados se corrigieron con tests o una rúbrica que el desafío ya no tiene. Podés reevaluarlos; nada cambia hasta que confirmes.",
+      "action": "Revisar y reevaluar",
       "dismiss": "Ahora no"
     },
     "submissions": {
@@ -27727,7 +27724,8 @@
         "type": "Tipo",
         "submitted": "Entregaron",
         "passed": "Aprobados",
-        "pending": "Pendientes de corregir"
+        "pending": "Pendientes de corregir",
+        "retest": "Recorrección"
       },
       "types": {
         "PRACTICAL": "Práctico",
@@ -27741,6 +27739,12 @@
       "error": {
         "title": "No se pudieron cargar las entregas",
         "description": "Probá de nuevo en unos instantes."
+      },
+      "retest": {
+        "outdated": "{{ count }} con versión anterior · Recorregir",
+        "running": "Recorrigiendo {{ done }}/{{ total }}",
+        "awaitingAi": "La IA está por puntuar",
+        "ready": "Listo para confirmar"
       },
       "filters": {
         "bar": "Filtros de entregas"
@@ -29146,7 +29150,8 @@
     "points": "Puntos",
     "markCorrectOption": "Marcar como opción correcta",
     "blankCorrectAnswer": "Respuesta correcta del espacio",
-    "acceptedAny": "Se acepta cualquiera de estas respuestas, sin distinguir mayúsculas.",
+    "acceptedAny": "Se acepta cualquiera de estas respuestas. No distingue mayúsculas ni tildes; se ignoran los espacios al principio y al final.",
+    "saComparisonHint": "No distingue mayúsculas ni tildes; se ignoran los espacios al principio y al final.",
     "removeAnswer": "Eliminar la respuesta {{ n }}",
     "addAcceptedAnswer": "+ Agregar respuesta",
     "expectedValue": "Valor esperado",
@@ -29235,6 +29240,7 @@
       "varNameRepeated": "La variable {{ n }} repite el nombre {{ name }}.",
       "varBoundsNumbers": "Los límites de la variable {{ n }} tienen que ser números.",
       "varMinMax": "La variable {{ n }} tiene que tener un mínimo menor que su máximo.",
+      "varBoundsLimit": "Los límites de la variable {{ n }} son demasiado grandes (hasta 1.000.000.000).",
       "varIntegerBounds": "La variable {{ n }} es entera: sus límites tienen que ser enteros.",
       "varDecimalBounds": "La variable {{ n }} es decimal: sus límites admiten hasta 2 decimales.",
       "blankPoints": "El espacio {{ n }} tiene que valer una cantidad de puntos mayor que 0, con hasta 5 decimales.",
@@ -29248,15 +29254,23 @@
       "calcMaxVars": "Puede tener como máximo {{ max }} variables.",
       "calcNoFormula": "Falta la fórmula.",
       "calcFormulaLong": "La fórmula es demasiado larga (máximo {{ max }} caracteres).",
+      "calcFormulaBraces": "Escribí las variables sin llaves, por ejemplo pasos * 2.",
+      "calcFormulaSyntax": "La fórmula tiene un error de sintaxis. Revisá operadores y paréntesis.",
       "calcFormulaUnknown": "La fórmula usa «{{ name }}», que no es una variable declarada.",
       "calcVarUnused": "La variable «{{ name }}» no se usa en la fórmula.",
+      "calcVariablesInvalid": "Revisá las variables declaradas y sus rangos.",
+      "calcFormulaNotFinite": "La fórmula no da un número válido con algunos valores de las variables (por ejemplo, divide por cero).",
+      "calcFormulaNotLinear": "En la calculada simple la fórmula tiene que ser lineal (por ejemplo, 2 * x + 1).",
       "calcStatementUnknown": "El enunciado usa {{ marker }}, que no es una variable declarada.",
       "calcDistractors": "La cantidad de distractores tiene que ser un número entero de {{ min }} a {{ max }}.",
       "calcTolerance": "La tolerancia tiene que ser un número mayor o igual que 0.",
       "missingStatement": "Falta el enunciado.",
       "needTwoOptions": "Necesita al menos 2 opciones.",
+      "matchingDuplicateLeft": "Hay conceptos repetidos.",
       "needTwoItems": "Necesita al menos 2 elementos.",
+      "orderingDuplicateItems": "Hay elementos repetidos.",
       "saNeedAnswer": "Ingresá al menos una respuesta válida.",
+      "saDuplicateAnswers": "Hay respuestas repetidas (no se distinguen mayúsculas ni tildes).",
       "numExpected": "Ingresá un número como valor esperado.",
       "numToleranceInvalid": "Ingresá un número mayor o igual que 0 como tolerancia.",
       "numToleranceNegative": "La tolerancia no puede ser negativa.",
@@ -29267,7 +29281,7 @@
       "mwGapMinOptions": "El espacio {{ n }} necesita al menos 2 opciones.",
       "mwGapBlank": "En el espacio {{ n }}, faltan completar opciones.",
       "clozeMissingText": "Falta el texto con los espacios.",
-      "clozeNoBlanks": "El texto no tiene espacios: escribí _ donde va cada espacio.",
+      "clozeNoBlanks": "El texto no tiene espacios: escribí ___ donde va cada espacio.",
       "clozeCountMismatch": "Espacios en el texto: {{ count }}; espacios configurados: {{ rows }}. Revisá el texto.",
       "clozeSum": "Los espacios suman {{ sum }} puntos y tienen que sumar {{ total }}.",
       "scoringCorrectRequired": "Marcá al menos una opción correcta.",
@@ -29668,6 +29682,8 @@
     "historyLoading": "Cargando historial...",
     "errorTitle": "No pudimos completar la corrección",
     "settledTitle": "Corrección guardada",
+    "settledInline": "Nota asentada",
+    "lockedInline": "Plazo de corrección cerrado",
     "historyLoadError": "No pudimos cargar el historial de esta corrección. Volvé a intentar la consulta.",
     "historyEmptyTitle": "Sin historial registrado",
     "historyEmptyDescription": "Esta corrección no registra cambios de nota previos.",
@@ -35042,6 +35058,7 @@
       "errors": {
         "noTests": "La ejecución no devolvió ningún test. Revisá las suites y los selectores de tests/grading.yml y volvé a validar.",
         "executionIncomplete": "La ejecución no completó todos los tests o alguna suite. Revisá los límites de tiempo y los resultados antes de volver a validar.",
+        "executionIncompleteMissingSelectors": "No se encontraron los tests indicados en tests/grading.yml: {{ selectors }}. Revisá los nombres de las suites o métodos y volvé a validar.",
         "timeout": "Se agotó el tiempo de espera de la validación. Tus cambios siguen en el editor. Consultá el estado antes de reintentar; la ejecución podría seguir en curso.",
         "executionUnavailable": "Sandbox no pudo iniciar la ejecución. Tus cambios siguen en el editor. Reintentá cuando el servicio esté disponible.",
         "tooLarge": "La solicitud supera el tamaño permitido. Probar borrador admite hasta 100 archivos y 512 KiB; los guardados también están sujetos al límite del servidor. Reducí el contenido y reintentá.",
@@ -35386,6 +35403,10 @@
     "fileName": "Nombre del archivo",
     "folderName": "Ruta de la carpeta",
     "createIn": "Crear en {{ directory }}",
+    "creationInDirectory": "Se creará en {{ dir }}/",
+    "creationInRoot": "Se creará en la raíz del proyecto.",
+    "creationPathPreview": "Ruta a crear: {{ path }}",
+    "creationUseRoot": "Usar raíz",
     "contextActions": "Acciones del explorador",
     "resizeExplorer": "Redimensionar explorador de archivos",
     "collapseExplorer": "Contraer explorador de archivos",
@@ -41506,7 +41527,7 @@
     "contentError": "No se pudo cargar el cuestionario de este desafío.",
     "loading": "Buscando respuestas calificadas...",
     "loadErrorTitle": "No pudimos cargar las respuestas",
-    "expiredBody": "Venció el plazo para modificar esta respuesta. La nota previa se mantiene y la rectificación no se guardó.",
+    "expiredBody": "El plazo de corrección de esta entrega ya cerró, así que ya no se pueden modificar sus notas. Esta rectificación no se guardó y la nota actual se mantiene.",
     "bulk": {
       "openButton": "Rectificar las {{ count }} respuestas",
       "confirmButton": "Rectificar {{ count }} respuestas",
@@ -43972,20 +43993,16 @@
       "studentNumber": "Legajo {{ number }}"
     },
     "options": {
-      "reasonLabel": "Motivo de la reevaluación",
-      "reasonHelp": "Queda registrado en el lote y en cada revisión de nota. Hasta 2000 caracteres.",
-      "reasonRequired": "Escribí el motivo para poder pedir la reevaluación.",
-      "rubricLabel": "Calificar con la rúbrica actual del desafío",
-      "rubricHelp": "Por defecto cada intento conserva la rúbrica con la que empezó. Activalo solo si cambiaste la rúbrica y querés aplicarla a estos intentos.",
-      "reinferLabel": "Volver a pedirle la nota a la IA si cambió lo que ve",
-      "reinferHelp": "Solo para intentos con plan de calificación. Si los resultados de los tests cambiaron, los criterios de IA se puntúan de nuevo. Gasta cupo de IA y vas a poder autorizarlo antes, viendo cuántas llamadas son."
+      "reasonLabel": "Motivo (opcional)",
+      "reasonHelp": "Queda registrado en el lote y en cada revisión de nota. Si lo dejás vacío se completa con la versión publicada. Hasta 2000 caracteres."
     },
     "request": {
       "submit": "Reevaluar intentos",
       "submitting": "Pidiendo la reevaluación…",
       "failed": "No pudimos pedir la reevaluación. Probá de nuevo; si ya se había pedido, es el mismo lote.",
       "conflict": "No hay intentos para reevaluar o ya hay un pedido con otros datos.",
-      "notFound": "No encontramos el desafío o no sos quien lo creó."
+      "notFound": "No encontramos el desafío o no sos docente de su comisión.",
+      "forbidden": "Podés ver las reevaluaciones de esta comisión, pero pedirlas, autorizar la IA o confirmarlas lo hace un profesor o coordinador de la comisión."
     },
     "skipReason": {
       "ADJUSTED_BY_PROFESSOR": "Un profesor ya fijó la nota a mano; no se pisa.",
@@ -44012,6 +44029,7 @@
       "retryOneAttempt": "Volver a correr el intento de {{ student }}, {{ attempt }}",
       "retryFailed": "No pudimos volver a encolar el intento.",
       "confirmedBy": "Confirmado el {{ date }}.",
+      "confirmedTitle": "Lote confirmado el {{ date }}",
       "summary": {
         "total": "Intentos",
         "ready": "Con nota nueva",
@@ -44043,7 +44061,7 @@
       "status": {
         "QUEUED": "En cola",
         "CLAIMED": "Corriendo",
-        "DISPATCHED": "Lista para confirmar",
+        "DISPATCHED": "En proceso",
         "SKIPPED": "No se corrigió",
         "FAILED": "Falló",
         "UNCHANGED": "Sin cambios",
@@ -44054,27 +44072,63 @@
         "GRADED": "Con su primera nota"
       },
       "aiState": {
-        "AWAITING_AUTHORIZATION": "Espera tu autorización",
+        "AWAITING_AUTHORIZATION": "Espera a la IA",
         "RUNNING": "La IA está puntuando",
         "READY": "Puntuado de nuevo",
         "UNAVAILABLE": "No se pudo puntuar"
       },
       "excludeRow": "Dejar afuera el intento de {{ student }}",
-      "noNewGrade": "Sin nota nueva"
-    },
-    "ai": {
-      "title": "Falta tu autorización para usar la IA",
-      "body": "Los resultados de los tests cambiaron, así que hay que puntuar de nuevo los criterios de IA de {{ attempts }}. Son {{ calls }} en total y gastan cupo de IA del curso. Hasta que lo autorices no se confirma ninguna nota del lote.",
-      "attempts": "{{ count }} intentos",
-      "attemptsOne": "1 intento",
-      "calls": "{{ count }} llamadas",
-      "callsOne": "1 llamada",
-      "authorize": "Autorizar {{ count }} llamadas",
-      "authorizeOne": "Autorizar 1 llamada",
-      "authorizing": "Autorizando…",
-      "awaiting": "La IA espera tu autorización para volver a puntuar.",
-      "failed": "No pudimos autorizar el gasto. Probá de nuevo.",
-      "running": "La IA está puntuando los intentos autorizados. Esta pantalla se actualiza sola."
+      "noNewGrade": "Sin nota nueva",
+      "updateFailed": "No pudimos actualizar el estado. Mostramos el último que leímos y seguimos intentando solos.",
+      "updatedLive": "Actualizado a las {{ time }}. Se actualiza solo, no hace falta recargar.",
+      "updatedAt": "Actualizado a las {{ time }}.",
+      "pendingGrade": "Esperando el resultado…",
+      "awaitingAiGrade": "Espera a la IA",
+      "progress": {
+        "label": "Intentos que ya terminaron",
+        "value": "{{ done }} de {{ total }}"
+      },
+      "steps": {
+        "requested": "Pedido",
+        "running": "Se corren los tests",
+        "ai": "Puntúa la IA",
+        "review": "Revisás y confirmás",
+        "applied": "Notas aplicadas"
+      },
+      "phase": {
+        "RUNNING": {
+          "label": "Corriendo los intentos",
+          "detail": "Terminaron {{ done }} de {{ total }}. Todavía no cambió ninguna nota."
+        },
+        "AI_RUNNING": {
+          "label": "La IA está puntuando",
+          "detail": "Los tests ya corrieron; la IA está puntuando los criterios que lo necesitan. Todavía no cambió ninguna nota."
+        },
+        "AWAITING_AI": {
+          "label": "La IA va a puntuar",
+          "detail": "Los tests ya corrieron. La IA va a puntuar los criterios que lo necesitan: no hace falta que hagas nada. Todavía no cambió ninguna nota."
+        },
+        "READY": {
+          "label": "Listo para confirmar",
+          "detail": "Terminaron los {{ total }} intentos. Revisá cómo cambia cada nota y confirmá el lote: recién ahí se aplican.",
+          "nothing": "El lote terminó sin notas nuevas para aplicar. Confirmalo para cerrarlo."
+        },
+        "CONFIRMED": {
+          "label": "Notas aplicadas",
+          "detail": "El lote está confirmado."
+        }
+      },
+      "stage": {
+        "WAITING": "En cola",
+        "RUNNING": "Corriendo los tests",
+        "AI_RUNNING": "La IA está puntuando",
+        "FIRST_RUNNING": "Corrigiendo (primera nota)",
+        "AWAITING_AI": "La IA está por puntuar",
+        "READY": "Lista para confirmar",
+        "FIRST_GRADED": "Recibió su primera nota",
+        "FAILED": "Falló",
+        "SKIPPED": "No se corrigió"
+      }
     },
     "confirm": {
       "button": "Confirmar y aplicar las notas",
@@ -44097,7 +44151,7 @@
       "submit": "Aplicar las notas",
       "submitting": "Aplicando…",
       "failed": "No pudimos confirmar el lote. Revisá el estado y probá de nuevo.",
-      "notReady": "Todavía no se puede confirmar: hay intentos corriendo o esperando la autorización de la IA.",
+      "notReady": "Todavía no se puede confirmar: hay intentos corriendo o esperando a la IA.",
       "nothing": "No hay notas nuevas para aplicar."
     },
     "gradeReview": {
@@ -44124,7 +44178,8 @@
       },
       "status": {
         "open": "Abierto",
-        "confirmed": "Confirmado"
+        "confirmed": "Confirmado",
+        "running": "En curso ({{ done }}/{{ total }})"
       },
       "openOne": "Abrir el lote del {{ date }}",
       "current": "Lo estás viendo",
@@ -44132,11 +44187,48 @@
     },
     "back": "Volver al desafío",
     "notice": {
-      "title": "Hay intentos corregidos con versiones anteriores",
-      "body": "{{ count }} intentos entregados se corrigieron con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlos; nada cambia hasta que confirmes.",
-      "bodyOne": "1 intento entregado se corrigió con tests o una rúbrica que el desafío ya no tiene. Podés volver a corregirlo; nada cambia hasta que confirmes.",
-      "action": "Reevaluar intentos",
-      "open": "Reevaluar intentos"
+      "batchTitle": "Reevaluación de intentos",
+      "openBatch": "Ver la reevaluación",
+      "batch": {
+        "RUNNING": "Hay una reevaluación en curso: terminaron {{ done }} de {{ total }} intentos. Ninguna nota cambia hasta que la confirmes.",
+        "AI_RUNNING": "La IA está puntuando los intentos de la reevaluación. Ninguna nota cambia hasta que la confirmes.",
+        "AWAITING_AI": "La IA va a puntuar la reevaluación. Ninguna nota cambia hasta que la confirmes.",
+        "READY": "La reevaluación terminó. Revisá las notas y confirmalas."
+      }
+    },
+    "publish": {
+      "title": "Publicando la versión nueva",
+      "publishing": "Publicando la versión nueva del desafío…",
+      "failed": "Los cambios se guardaron pero la versión nueva no se pudo publicar.",
+      "retry": "Reintentar",
+      "skip": "Seguir sin publicar",
+      "done": "Versión nueva publicada"
+    },
+    "published": {
+      "title": "Entregas con una versión anterior",
+      "headline": "Publicaste la versión {{ revision }}. Entregas corregidas con una versión anterior: {{ count }}.",
+      "none": "Publicaste la versión {{ revision }}. Ninguna entrega necesita recorregirse.",
+      "sandbox": "En el sandbox se vuelven a correr: {{ attempts }}.",
+      "ai": "La IA puede tener que puntuar de nuevo {{ attempts }}, hasta {{ calls }}.",
+      "authorizes": "Pedir la recorrección autoriza ese gasto.",
+      "attempts": "{{ count }} entregas",
+      "attemptsOne": "1 entrega",
+      "calls": "{{ count }} llamadas",
+      "callsOne": "1 llamada",
+      "retestNow": "Recorregir ahora",
+      "requesting": "Pidiendo la recorrección…",
+      "detail": "Ver detalle",
+      "continue": "Continuar"
+    },
+    "plan": {
+      "title": "Qué va a hacer el sistema",
+      "outdated": "La versión {{ revision }} está publicada y tiene {{ attempts }} corregidas con una versión anterior.",
+      "sandbox": "En el sandbox se vuelven a correr: {{ attempts }}.",
+      "ai": "La IA puede tener que puntuar de nuevo {{ attempts }}, hasta {{ calls }}. Pedir la recorrección autoriza ese gasto.",
+      "attempts": "{{ count }} entregas",
+      "attemptsOne": "1 entrega",
+      "calls": "{{ count }} llamadas",
+      "callsOne": "1 llamada"
     }
   },
   "calibrationFlow": {
@@ -45777,6 +45869,7 @@
       "enableFailed": "El desafío quedó publicado, pero el nodo no se habilitó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "hideFailed": "El desafío quedó publicado, pero el nodo no se ocultó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
+      "theoryServiceUnavailable": "El desafío y su nodo se guardaron, pero el servicio de preguntas no está disponible en este momento. Probá «Reintentar» en unos minutos: no se crea otro desafío.",
       "editNotLoaded": "No se pudo cargar el desafío para editarlo. Recargá la página y volvé a intentar. No se guardó nada.",
       "editContentPartial": "El desafío se guardó, pero las preguntas no: {{ reason }}",
       "editGeneralPartial": "El nodo se guardó, pero los datos generales del desafío no: {{ reason }}",
@@ -45785,6 +45878,10 @@
     "leaveDraft": "El desafío ya se creó en borrador y no se agrega a la sección. Queda en el «Catálogo de desafíos», donde podés seguir editándolo o archivarlo.",
     "toast": {
       "added": "«{{ name }}» se agregó a la sección."
+    },
+    "draftRestored": {
+      "message": "Recuperamos tu borrador sin guardar.",
+      "discard": "Empezar de cero"
     },
     "node": {
       "title": "Origen del desafío e ícono",
@@ -45999,6 +46096,8 @@
       "title": "Reglas del desafío",
       "description": "Ya vienen con valores por defecto. Cambiá solo lo que necesites.",
       "resetDefaults": "Volver a los valores por defecto",
+      "resetToast": "Se restauraron los valores por defecto de las reglas.",
+      "undoReset": "Deshacer",
       "difficultyLabel": "Dificultad",
       "difficulty": {
         "BASIC": "Fácil",

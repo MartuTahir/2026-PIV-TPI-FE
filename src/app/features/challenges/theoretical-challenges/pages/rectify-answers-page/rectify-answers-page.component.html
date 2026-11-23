@@ -6,11 +6,6 @@
   [backLabel]="'rectifyAnswers.back' | t"
 >
   <section class="rectify-page" [attr.aria-busy]="versions.isLoading() || resource.isLoading()">
-    @if (notice()) {
-      <generic-callout tone="success" [title]="'manualCorrection.settledTitle' | t">
-        <p>{{ 'rectifyAnswers.saved' | t }}</p>
-      </generic-callout>
-    }
     @if (expired()) {
       <div #expiredNotice tabindex="-1" role="alert">
         <generic-callout tone="danger" [live]="false" [title]="'manualCorrection.expiredTitle' | t">
@@ -209,64 +204,52 @@
                 [reasonError]="reasonErrors()[item.correctionId] ?? ''"
                 [busy]="submitting() !== null"
                 [saving]="submitting() === item.correctionId"
+                [confirmed]="justSettledId() === item.correctionId"
+                [locked]="lockedIds().has(item.correctionId)"
                 (gradeChange)="type(item.correctionId, $event)"
                 (reasonChange)="typeReason(item.correctionId, $event)"
                 (settleRequested)="settle(item)"
                 (historyRequested)="selected.set(item)"
               >
-                <div class="grading-context">
-                  <generic-badge tone="neutral" appearance="outline" size="sm">
-                    {{ 'rectifyAnswers.questionTypes.' + item.questionType | t }}
-                  </generic-badge>
+                <!-- Only what helps to grade: which question, who graded it, what the AI suggested. -->
+                <ul class="grading-context">
                   @if (item.questionNumber) {
-                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                    <li>
                       {{ 'rectifyAnswers.questionNumber' | t: { number: item.questionNumber } }}
-                    </generic-badge>
+                    </li>
                   }
-                  @if (versionNumber(); as version) {
-                    <generic-badge tone="neutral" appearance="outline" size="sm">
-                      {{ 'rectifyAnswers.versionOf' | t: { number: version } }}
-                    </generic-badge>
-                  }
-                  <generic-badge tone="neutral" appearance="outline" size="sm">
-                    {{ 'rectifyAnswers.answerRef' | t: { id: answerRef(item) } }}
-                  </generic-badge>
-                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                  <li>
                     {{
                       'rectifyAnswers.gradedBy'
                         | t: { source: ('rectifyAnswers.sources.' + item.gradedBy | t) }
                     }}
-                  </generic-badge>
+                  </li>
                   @if (suggestionOf(item); as suggested) {
-                    <generic-badge tone="neutral" appearance="outline" size="sm">
-                      {{ 'rectifyAnswers.suggestion' | t: { score: suggested } }}
-                    </generic-badge>
-                  } @else {
-                    <generic-badge tone="neutral" appearance="outline" size="sm">
-                      {{ 'rectifyAnswers.noSuggestion' | t }}
-                    </generic-badge>
+                    <li>{{ 'rectifyAnswers.suggestion' | t: { score: suggested } }}</li>
                   }
-                </div>
+                </ul>
               </app-correction-card>
             </li>
           }
         </ol>
-        <generic-pagination
-          [page]="currentPage()"
-          (pageChange)="setPage($event)"
-          [pageSize]="pageSize()"
-          [pageSizeOptions]="pageSizeOptions"
-          (pageSizeChange)="setPageSize($event)"
-          [total]="filteredItems().length"
-          [noun]="'rectifyAnswers.pagination.noun' | t"
-          [navLabel]="'rectifyAnswers.pagination.nav' | t"
-          [showingLabel]="'common.pagination.showing' | t"
-          [ofLabel]="'common.pagination.of' | t"
-          [pageSizeLabel]="'common.pagination.pageSize' | t"
-          [previousLabel]="'common.pagination.previous' | t"
-          [nextLabel]="'common.pagination.next' | t"
-          [pageLabel]="'common.pagination.page' | t"
-        />
+        @if (filteredItems().length > pageSizeOptions[0]) {
+          <generic-pagination
+            [page]="currentPage()"
+            (pageChange)="setPage($event)"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
+            (pageSizeChange)="setPageSize($event)"
+            [total]="filteredItems().length"
+            [noun]="'rectifyAnswers.pagination.noun' | t"
+            [navLabel]="'rectifyAnswers.pagination.nav' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+          />
+        }
       }
     }
     @if (selected(); as item) {

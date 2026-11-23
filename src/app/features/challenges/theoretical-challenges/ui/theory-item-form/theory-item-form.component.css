@@ -116,6 +116,13 @@
   color: var(--tpi-text-secondary);
 }
 
+/* Short answer comparison rule: explains case, accent, and edge whitespace behavior. */
+.answer-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
 /* Open answer: what the student has to do and the rubric share the height of the column. */
 .open-field {
   flex: 1;

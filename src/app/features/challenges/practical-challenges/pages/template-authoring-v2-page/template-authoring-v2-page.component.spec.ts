@@ -140,6 +140,9 @@ import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.se
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
+import { RevisionPublicationComponent } from '../../retest/ui/revision-publication/revision-publication.component';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import type { ChallengeCatalog } from '../../../types/challenge-response';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -153,6 +156,7 @@ import {
   markPracticalContentSaved,
   practicalContentSavedKey,
 } from '../../data-access/practical-content-saved.store';
+import { handsBackSavedContent } from '../../../utils/challenge-authoring-context.util';
 import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
 import { ChallengeVariantRow } from '../../data-access/challenge-variants.models';
 import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
@@ -2203,13 +2207,14 @@ describe('TemplateAuthoringV2PageComponent', () => {
   });
 
   describe('a save opened from Contenido', () => {
-    const openFromContent = (): void => {
+    const RESUME_URL = '/courses/12/roadmap/challenges/new?unitId=unit-7&resume=content';
+    const openFromContent = (returnUrl = RETURN_URL): void => {
       params.next(
         convertToParamMap({
           origin: 'course',
           courseCohortId: COHORT_ID,
           sectionId: SECTION_ID,
-          returnUrl: RETURN_URL,
+          returnUrl,
           nodeUnitId: 'unit-7',
           returnTo: 'content',
         }),
@@ -2302,6 +2307,179 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
+    it('keeps contentSaved true when discarding unsaved file edits after a prior save', async () => {
+      openFromContent(RESUME_URL);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+      expect(isPracticalContentSaved('challenge-1')).toBe(true);
+
+      button('after-commit-stay')?.click();
+      fixture.detectChanges();
+      fixture.componentInstance.editContent('class Main { int discarded = 99; }');
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.discardTarget()).toBe('files');
+      fixture.componentInstance.confirmDiscard();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      const [target, extras] = navigateByUrl.mock.calls[0];
+      expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+      expect(extras).toEqual({
+        state: {
+          createdChallengeForNode: {
+            nodeUnitId: 'unit-7',
+            challengeId: 'challenge-1',
+            contentSaved: true,
+          },
+        },
+      });
+      expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(true);
+    });
+
+    it('keeps contentSaved true when discarding unsaved rubric edits after a prior save', async () => {
+      coursesApi.getCohortById.mockReturnValue(of({ id: COHORT_ID, aiEnabled: false }));
+      rubricApi.document.hasValue = (): boolean => true;
+      rubricApi.document.value = (): unknown => TEST_DOCUMENT;
+      rubricApi.catalog.hasValue = (): boolean => true;
+      rubricApi.catalog.value = (): unknown => TEST_CATALOG;
+      rubricApi.presets.hasValue = (): boolean => true;
+      rubricApi.presets.value = (): unknown => ({ language: 'JAVA', presets: [TEST_PRESET] });
+      rubricApi.current.hasValue = (): boolean => true;
+      rubricApi.current.value = (): unknown => ({ language: 'JAVA' });
+      try {
+        openFromContent(RESUME_URL);
+        fixture.componentInstance.editContent('class Main { int answer = 42; }');
+        saveWithPrompt();
+        fixture.detectChanges();
+        expect(isPracticalContentSaved('challenge-1')).toBe(true);
+
+        button('after-commit-stay')?.click();
+        fixture.componentInstance.selectTab('rubric');
+        fixture.detectChanges();
+        const rubricEditor = fixture.debugElement.query(By.directive(RubricEditorComponent))
+          .componentInstance as RubricEditorComponent;
+        rubricEditor.changeArea('performance', 50);
+        rubricEditor.changeArea('style', 40);
+        fixture.detectChanges();
+        const navigateByUrl = vi
+          .spyOn(TestBed.inject(Router), 'navigateByUrl')
+          .mockResolvedValue(true);
+
+        fixture.componentInstance.cancelHeader();
+        fixture.detectChanges();
+        expect(fixture.componentInstance.discardTarget()).toBe('rubric');
+        fixture.componentInstance.confirmDiscard();
+        await fixture.whenStable();
+
+        expect(navigateByUrl).toHaveBeenCalledTimes(1);
+        const [target, extras] = navigateByUrl.mock.calls[0];
+        expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+        expect(extras).toEqual({
+          state: {
+            createdChallengeForNode: {
+              nodeUnitId: 'unit-7',
+              challengeId: 'challenge-1',
+              contentSaved: true,
+            },
+          },
+        });
+        expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(true);
+      } finally {
+        rubricApi.document.hasValue = (): boolean => false;
+        rubricApi.document.value = (): unknown => undefined;
+        rubricApi.catalog.hasValue = (): boolean => false;
+        rubricApi.catalog.value = (): unknown => undefined;
+        rubricApi.current.hasValue = (): boolean => false;
+        rubricApi.current.value = (): unknown => undefined;
+        rubricApi.presets.hasValue = (): boolean => false;
+        rubricApi.presets.value = (): unknown => undefined;
+      }
+    });
+
+    it('hands back as not saved when discarding unsaved edits with no prior save', async () => {
+      openFromContent(RESUME_URL);
+      fixture.componentInstance.editContent('class Main { int discarded = 99; }');
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.discardTarget()).toBe('files');
+      fixture.componentInstance.confirmDiscard();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      const [target, extras] = navigateByUrl.mock.calls[0];
+      expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+      expect(extras).toEqual({
+        state: { createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' } },
+      });
+      expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(false);
+    });
+
+    it('still hands back contentSaved when leaving to returnUrl after saving', async () => {
+      openFromContent(RESUME_URL);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      button('after-commit-leave')?.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      const [target, extras] = navigateByUrl.mock.calls[0];
+      expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+      expect(extras).toEqual({
+        state: {
+          createdChallengeForNode: {
+            nodeUnitId: 'unit-7',
+            challengeId: 'challenge-1',
+            contentSaved: true,
+          },
+        },
+      });
+      expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(true);
+    });
+
+    it('still hands back contentSaved when exiting from the header cleanly after staying', async () => {
+      openFromContent(RESUME_URL);
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+      button('after-commit-stay')?.click();
+      fixture.detectChanges();
+      const navigateByUrl = vi
+        .spyOn(TestBed.inject(Router), 'navigateByUrl')
+        .mockResolvedValue(true);
+
+      button('exit-without-saving')?.click();
+      await fixture.whenStable();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      const [target, extras] = navigateByUrl.mock.calls[0];
+      expect(target.toString()).toBe(`${RESUME_URL}&editedChallenge=challenge-1`);
+      expect(extras).toEqual({
+        state: {
+          createdChallengeForNode: {
+            nodeUnitId: 'unit-7',
+            challengeId: 'challenge-1',
+            contentSaved: true,
+          },
+        },
+      });
+      expect(handsBackSavedContent(extras?.state, 'challenge-1')).toBe(true);
+    });
+
     it('shows no dialog when the commit fails, only the error as before', () => {
       api.syncTemplate.mockReturnValueOnce(throwError(() => new Error('down')));
       openFromContent();
@@ -2344,6 +2522,158 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(button('after-commit-leave')).toBeNull();
       });
     }
+  });
+
+  describe('publishing the new revision when the editor is left', () => {
+    const openStandalone = (): void => {
+      params.next(convertToParamMap({ origin: 'course', returnUrl: RETURN_URL }));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    };
+    const openFromWizard = (): void => {
+      params.next(
+        convertToParamMap({ origin: 'course', returnUrl: RETURN_URL, returnTo: 'content' }),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    };
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    let freezePublication: MockInstance<ChallengesService['freezePublication']>;
+    let getChallenge: MockInstance<ChallengesService['getChallenge']>;
+    let navigateByUrl: MockInstance<Router['navigateByUrl']>;
+
+    const commit = (): void => {
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      const catalog = TestBed.inject(ChallengesService);
+      freezePublication = vi.spyOn(catalog, 'freezePublication').mockReturnValue(of(undefined));
+      getChallenge = vi
+        .spyOn(catalog, 'getChallenge')
+        .mockReturnValue(of({ type: 'PRACTICAL', status: 'PUBLISHED' } as ChallengeCatalog));
+      navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    });
+
+    it('freezes once, shows the dialog and leaves only when it ends, after a commit', () => {
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+      expect(freezePublication).toHaveBeenCalledWith('challenge-1');
+      expect(host().querySelector('tpi-revision-publication')).not.toBeNull();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      (
+        fixture.debugElement.query(By.directive(RevisionPublicationComponent))
+          .componentInstance as RevisionPublicationComponent
+      ).finished.emit();
+      fixture.detectChanges();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+    });
+
+    it('does not freeze twice for the same edit flow', () => {
+      openStandalone();
+      commit();
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave('/elsewhere')).toBe(true);
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not freeze when nothing was committed in the session', () => {
+      openStandalone();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(getChallenge).not.toHaveBeenCalled();
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not freeze when it was opened from the wizard, which freezes with its final save', () => {
+      openFromWizard();
+      commit();
+      fixture.componentInstance.leaveAfterCommit();
+      fixture.detectChanges();
+
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('freezes by itself when the wizard editor is left without the hand-back (browser back)', () => {
+      openFromWizard();
+      commit();
+
+      expect(fixture.componentInstance.canLeave(RETURN_URL)).toBe(false);
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+      expect(host().querySelector('tpi-revision-publication')).not.toBeNull();
+      // Asked once: the same flow does not freeze again.
+      expect(fixture.componentInstance.canLeave(RETURN_URL)).toBe(true);
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the commit of the last challenge when the page is reused for another one', () => {
+      openStandalone();
+      commit();
+
+      fixture.componentRef.setInput('challengeId', 'challenge-variant');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave('/elsewhere')).toBe(true);
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+    });
+
+    it('freezes the revision of the base when the page leaves it for a variant', () => {
+      openStandalone();
+      commit();
+
+      // The router asks the guard before the reused page gets the new param.
+      expect(
+        fixture.componentInstance.canLeave('/challenges/practical/edit/challenge-variant'),
+      ).toBe(false);
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledWith('challenge-1');
+    });
+
+    it('does not freeze a challenge that is not published', () => {
+      getChallenge.mockReturnValue(of({ type: 'PRACTICAL', status: 'DRAFT' } as ChallengeCatalog));
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the editor and offers to try again when the freeze fails', () => {
+      freezePublication.mockReturnValueOnce(throwError(() => new Error('boom')));
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('la versión nueva no se pudo publicar');
+      expect(host().textContent).toContain('Reintentar');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
   });
 
   describe('commit message before a file save', () => {
@@ -3371,6 +3701,120 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(fixture.componentInstance.rerunningBaseline()).toBe(false);
     });
+
+    describe('missing grading.yml selectors on execution incomplete', () => {
+      const gradingDraft = (methods: readonly string[]): { path: string; content: string }[] => [
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' },
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/CalcTest.java',
+          content: 'class CalcTest { @Test void adds() {} }',
+        },
+        {
+          path: 'tests/grading.yml',
+          content: [
+            'schemaVersion: 1',
+            'profile: java21-junit',
+            'suites:',
+            '  - id: core',
+            '    points: 100',
+            '    scoring: proportional',
+            '    select:',
+            '      classes:',
+            '        - ar.edu.utn.hidden.CalcTest',
+            '      methods:',
+            ...methods.map(method => `        - ${method}`),
+            '',
+          ].join('\n'),
+        },
+      ];
+
+      const executionIncompleteError = (): ChallengeAuthoringWriteError =>
+        new ChallengeAuthoringWriteError(409, 'Raw execution incomplete', {
+          code: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+          type: undefined,
+          title: undefined,
+          detail: 'Raw execution incomplete',
+          retryAfter: undefined,
+        });
+
+      it('names missing grading.yml selectors in saveError() on 409 execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        api.syncTemplate.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.saveError()).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(fixture.componentInstance.saveError()).not.toContain('Raw execution incomplete');
+        expect(fixture.componentInstance.saveError()).not.toContain('{{');
+        expect(text('generic-callout[role="alert"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+      });
+
+      it('keeps generic executionIncomplete in saveError() when grading.yml selectors match', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds']));
+        fixture.componentInstance.editContent('class Main { int changed; }');
+        api.syncTemplate.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        saveWithPrompt();
+
+        expect(fixture.componentInstance.saveError()).toBe(
+          'La ejecución no completó todos los tests o alguna suite. Revisá los límites de tiempo y los resultados antes de volver a validar.',
+        );
+      });
+
+      it('names missing grading.yml selectors on synchronous preview failure', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        api.rerunBugFixBaseline.mockReturnValueOnce(throwError(() => executionIncompleteError()));
+
+        fixture.componentInstance.rerunBugFixBaseline();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(toast.error.mock.lastCall?.[0]).toContain('ar.edu.utn.hidden.CalcTest#ghostMethod');
+      });
+
+      it('names missing grading.yml selectors when async preview fails with execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenPreview({
+          status: 'FAILED',
+          errorCode: 'PRACTICAL_BUG_FIX_PREVIEW_EXECUTION_INCOMPLETE',
+        });
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(String(toast.show.mock.lastCall?.[2])).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+      });
+
+      it('names missing grading.yml selectors when retrying stored baseline fails with execution incomplete', () => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        givenRun({ status: 'FAILED' });
+        renderBugFixing(gradingDraft(['adds', 'ghostMethod']));
+        api.retryStoredBugFixBaseline.mockReturnValueOnce(
+          throwError(() => executionIncompleteError()),
+        );
+
+        fixture.componentInstance.retryStoredBugFixBaseline();
+        fixture.detectChanges();
+
+        expect(text('[data-testid="bug-fix-preview-error"]')).toContain(
+          'ar.edu.utn.hidden.CalcTest#ghostMethod',
+        );
+        expect(toast.error.mock.lastCall?.[0]).toContain('ar.edu.utn.hidden.CalcTest#ghostMethod');
+      });
+    });
   });
 
   describe('refactoring baseline (starter validation)', () => {
@@ -3486,6 +3930,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.backendRoot()).toBe('components/api');
+    });
+
+    // A private test created at the classic path of a stack challenge reached no component and the publication
+    // refused the template with HIDDEN_TEST_OUTSIDE_COMPONENT (2026-11-22).
+    it('creates the private tests of a stack challenge under its backend component', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        stackId: 'spring-boot',
+        componentsLayout: true,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+
+      expect(page.privateTestsDirectory()).toBe(
+        'tests/components/api/src/test/java/ar/edu/utn/hidden',
+      );
+      page.beginCreation('template');
+      page.chooseTemplate('private-test');
+      page.newName.set('ExtraHiddenTest.java');
+      page.createEntry();
+
+      const paths = page.draftFiles().map(file => file.path);
+      expect(paths).toContain(
+        'tests/components/api/src/test/java/ar/edu/utn/hidden/ExtraHiddenTest.java',
+      );
+      expect(paths.some(path => path.startsWith('tests/src/'))).toBe(false);
+    });
+
+    it('keeps the classic private tests folder of a challenge without a stack', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, stackId: null });
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.privateTestsDirectory()).toBe(
+        'tests/src/test/java/ar/edu/utn/hidden',
+      );
     });
 
     it('detects a legacy stack tree under the backend component root', () => {
@@ -4531,6 +5020,161 @@ describe('TemplateAuthoringV2PageComponent', () => {
       page.createEntry();
       expect(page.creationError()).not.toBe('');
       expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'original' }]);
+    }
+  });
+
+  it('shows the destination folder and "Usar raíz" button when a folder is selected and resets to root on click', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'tests/grading.yml', content: 'version: 1' }]);
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    page.selectFile('tests/grading.yml');
+    host
+      .querySelector<HTMLButtonElement>('.explorer-actions button[aria-label="Crear archivo"]')!
+      .click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+      'Se creará en tests/',
+    );
+    const useRootButton = host.querySelector<HTMLButtonElement>(
+      '[data-testid="creation-use-root"] button',
+    );
+    expect(useRootButton?.textContent?.trim()).toBe('Usar raíz');
+
+    page.newName.set('helper.ts');
+    fixture.detectChanges();
+    expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+      'Ruta a crear: tests/helper.ts',
+    );
+
+    useRootButton!.click();
+    fixture.detectChanges();
+
+    expect(page.creationDirectory()).toBe('');
+    expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+      'Ruta a crear: helper.ts',
+    );
+    expect(host.querySelector('[data-testid="creation-use-root"]')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('.creation-form input'));
+  });
+
+  it('creates a plain filename without a slash inside the selected directory', () => {
+    challenge.language = 'TYPESCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'tests/grading.yml', content: 'profile: node22-vitest' }]);
+      const page = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+
+      page.selectFile('tests/grading.yml');
+      page.beginCreation('file', page.selectedFolder());
+      page.newName.set('helper.ts');
+      fixture.detectChanges();
+
+      expect(page.effectiveCreationDirectory()).toBe('tests');
+      expect(page.resolvedCreationPath()).toBe('tests/helper.ts');
+      expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+        'Ruta a crear: tests/helper.ts',
+      );
+
+      page.createEntry();
+      expect(page.selectedPath()).toBe('tests/helper.ts');
+      expect(page.draftFiles().some(file => file.path === 'tests/helper.ts')).toBe(true);
+    } finally {
+      challenge.language = 'JAVA';
+    }
+  });
+
+  it('treats file and folder names containing a slash as root-relative even when a folder is selected', () => {
+    challenge.language = 'TYPESCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'tests/grading.yml', content: 'profile: node22-vitest' }]);
+      const page = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+
+      page.selectFile('tests/grading.yml');
+      page.beginCreation('file', page.selectedFolder());
+      page.newName.set('src/index.ts');
+      fixture.detectChanges();
+
+      expect(page.effectiveCreationDirectory()).toBe('');
+      expect(page.resolvedCreationPath()).toBe('src/index.ts');
+      expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+        'Ruta a crear: src/index.ts',
+      );
+      expect(host.querySelector('[data-testid="creation-use-root"]')).toBeNull();
+
+      page.createEntry();
+      expect(page.selectedPath()).toBe('src/index.ts');
+      expect(page.draftFiles().some(file => file.path === 'tests/src/index.ts')).toBe(false);
+
+      page.beginCreation('file', 'tests');
+      page.newName.set('tests/hidden/leak.test.ts');
+      page.createEntry();
+      expect(page.selectedPath()).toBe('tests/hidden/leak.test.ts');
+
+      page.beginCreation('folder', 'tests');
+      page.newName.set('helpers/');
+      fixture.detectChanges();
+      expect(page.resolvedCreationPath()).toBe('tests/helpers');
+      expect(host.querySelector('[data-testid="creation-use-root"]')).not.toBeNull();
+      page.createEntry();
+      expect(page.draftFiles().some(file => file.path === 'tests/helpers/.gitkeep')).toBe(true);
+
+      page.beginCreation('folder', 'tests');
+      page.newName.set('src/utils/');
+      fixture.detectChanges();
+      expect(page.resolvedCreationPath()).toBe('src/utils');
+      page.createEntry();
+      expect(page.draftFiles().some(file => file.path === 'src/utils/.gitkeep')).toBe(true);
+    } finally {
+      challenge.language = 'JAVA';
+    }
+  });
+
+  it('keeps rejecting traversal and leading-slash paths when a folder is selected', () => {
+    fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+    render([{ path: 'tests/grading.yml', content: 'version: 1' }]);
+    const page = fixture.componentInstance;
+    page.selectFile('tests/grading.yml');
+
+    for (const invalidPath of ['../../etc/evil.ts', '/root.ts']) {
+      page.beginCreation('file', page.selectedFolder());
+      page.newName.set(invalidPath);
+      page.createEntry();
+      expect(page.creationError()).not.toBe('');
+      expect(page.draftFiles()).toEqual([{ path: 'tests/grading.yml', content: 'version: 1' }]);
+    }
+  });
+
+  it('previews fixed template paths without "Usar raíz" and hides creation hints while renaming', () => {
+    challenge.language = 'TYPESCRIPT';
+    try {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'src/index.ts', content: '' }]);
+      const page = fixture.componentInstance;
+      const host = fixture.nativeElement as HTMLElement;
+
+      page.beginCreation('template', 'src');
+      page.chooseTemplate('private-test');
+      fixture.detectChanges();
+
+      expect(host.querySelector('.creation-form .tpi-hint')?.textContent?.trim()).toBe(
+        'Ruta a crear: tests/hidden/index.test.ts',
+      );
+      expect(host.querySelector('[data-testid="creation-use-root"]')).toBeNull();
+
+      page.beginRename({ path: 'src/index.ts', isFolder: false });
+      fixture.detectChanges();
+
+      expect(page.creationHint()).toBe('');
+      expect(host.querySelector('.creation-form .tpi-hint')).toBeNull();
+      expect(host.querySelector('[data-testid="creation-use-root"]')).toBeNull();
+    } finally {
+      challenge.language = 'JAVA';
     }
   });
 

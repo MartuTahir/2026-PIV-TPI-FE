@@ -153,6 +153,12 @@ export const ITEM_RECAP_KINDS: Readonly<Record<string, AttemptItemRecapItem['kin
   BOOST_COINS: 'coins-boost',
 };
 
+/**
+ * Navigation state the roadmap sets when it opens the practical review of an attempt whose item
+ * recap it already played, so the review does not play it again.
+ */
+export const ITEM_RECAP_SEEN_STATE = 'itemRecapSeen';
+
 /** The charges an item has left, as the student's inventory reads them. */
 export interface ItemCharges {
   itemInstanceId: string;

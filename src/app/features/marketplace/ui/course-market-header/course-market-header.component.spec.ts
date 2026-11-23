@@ -311,7 +311,7 @@ describe('CourseMarketHeaderComponent', () => {
   describe('way back to the 3D world (#1369)', () => {
     function backLink(): HTMLAnchorElement | undefined {
       return Array.from(element().querySelectorAll<HTMLAnchorElement>('a')).find(
-        link => link.textContent?.trim() === 'Volver a la unidad',
+        link => link.textContent?.trim() === 'Volver al roadmap',
       );
     }
 
