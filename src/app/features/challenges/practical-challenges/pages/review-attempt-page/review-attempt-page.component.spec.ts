@@ -278,7 +278,31 @@ describe('ReviewAttemptPageComponent', () => {
 
     expect(component.submittedReview()?.submissionId).toBe('s1');
   });
+  it('sends nothing until the student picks a decision', () => {
+    component.comments.set([
+      {
+        targetType: 'FILE',
+        filePath: 'src/Main.java',
+        side: 'NEW',
+        startLine: 1,
+        endLine: 1,
+        prPart: 'GENERAL',
+        branchRole: null,
+        severity: 'MAJOR',
+        body: 'Body',
+        suggestedFix: '',
+      },
+    ]);
+
+    expect(component.canSubmit()).toBe(false);
+
+    call('submit');
+
+    expect(service.submitReview).not.toHaveBeenCalled();
+  });
+
   it('submits with an idempotency key and shows the stored review', () => {
+    component.decision.set('COMMENT_ONLY');
     component.comments.set([
       {
         targetType: 'FILE',
@@ -379,6 +403,7 @@ describe('ReviewAttemptPageComponent', () => {
       activeFile: 'src/Main.java',
       updatedAt: '2026-11-16T00:00:00.000Z',
     });
+    component.decision.set('COMMENT_ONLY');
     component.comments.set([
       {
         targetType: 'FILE',

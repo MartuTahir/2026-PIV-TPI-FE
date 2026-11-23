@@ -13,12 +13,16 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
   GenericInput,
   GenericPageLoading,
+  GenericRadioGroup,
+  type GenericRadioOption,
+  GenericSectionCard,
   GenericSelect,
   type GenericSelectOption,
   GenericTextarea,
@@ -94,10 +98,13 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericBadge,
     GenericDisclosure,
     GenericEmptyState,
     GenericInput,
     GenericPageLoading,
+    GenericRadioGroup,
+    GenericSectionCard,
     GenericSelect,
     GenericTextarea,
     TPipe,
@@ -361,22 +368,32 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           }
         </section>
 
-        <section class="section card">
-          <h2>{{ 'vpcr.submitReview' | t }}</h2>
-          <generic-select
-            [label]="'vpcr.decision' | t"
-            [options]="decisionOptions()"
-            [value]="decision()"
-            (valueChange)="setDecision($event)"
-          />
+        <generic-section-card [title]="'vpcr.yourReview' | t" [headingLevel]="2">
+          <generic-badge headerEnd size="sm" tone="neutral">
+            {{ 'vpcr.commentCount' | t: { count: comments().length } }}
+          </generic-badge>
+          <p class="muted">
+            {{
+              (comments().length ? 'vpcr.reviewHelpWithComments' : 'vpcr.reviewHelpEmpty')
+                | t: { count: comments().length }
+            }}
+          </p>
           <generic-textarea
-            [label]="'vpcr.submissionSummary' | t"
-            [placeholder]="'vpcr.summarizeYourReview' | t"
+            [label]="'vpcr.summaryLabel' | t"
+            [placeholder]="'vpcr.summaryPlaceholder' | t"
             [value]="summary()"
             (valueChange)="setSummary($event)"
             [maxLength]="limits().maxSummaryChars"
             [showCount]="true"
             [rows]="4"
+          />
+          <generic-radio-group
+            name="vpcr-decision"
+            orientation="horizontal"
+            [label]="'vpcr.decision' | t"
+            [options]="decisionOptions()"
+            [value]="decision() ?? undefined"
+            (valueChange)="setDecision($event)"
           />
           @if (submitMessage(); as message) {
             <generic-callout [tone]="submitTone()" [title]="'vpcr.submissionError' | t">
@@ -395,13 +412,17 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           <generic-button
             variant="primary"
             size="md"
+            block
             (click)="submit()"
             [busy]="submitting()"
-            [disabled]="!comments().length"
+            [disabled]="!canSubmit()"
+            [ariaDescribedBy]="sendHintId"
           >
             {{ 'vpcr.submitReview' | t }}
           </generic-button>
-        </section>
+          <!-- Why the button is disabled, told once and next to it. -->
+          <p class="muted" [id]="sendHintId">{{ 'vpcr.sendBlocked' | t }}</p>
+        </generic-section-card>
       </section>
     }
   `,
@@ -470,7 +491,8 @@ export class ReviewAttemptPageComponent {
   readonly body = signal('');
   readonly suggestedFix = signal('');
   readonly comments = signal<readonly VpcrCommentDraft[]>([]);
-  readonly decision = signal<VpcrDecision>('COMMENT_ONLY');
+  /** Null until the student picks one: sending a review is a decision, not a default. */
+  readonly decision = signal<VpcrDecision | null>(null);
   readonly summary = signal('');
   /**
    * The problems of the comment being written. They follow the draft as it is typed, so a
@@ -484,9 +506,12 @@ export class ReviewAttemptPageComponent {
     return problems;
   });
   /** The problems that keep the review from being sent. They belong to the submit action. */
+  /**
+   * The problems the hint at the foot of the panel does not explain. A missing comment or decision
+   * is told there, next to the button it disables, so it never reaches this list.
+   */
   readonly submitProblems = computed<readonly string[]>(() => {
     const problems: string[] = [];
-    if (!this.comments().length) problems.push('vpcr.validation.commentsRequired');
     if (this.summary().length > this.limits().maxSummaryChars) {
       problems.push('vpcr.validation.summaryLimit');
     }
@@ -532,7 +557,7 @@ export class ReviewAttemptPageComponent {
       label: this.i18n.t(`vpcr.branchRole${this.capitalize(role)}`),
     })),
   );
-  protected readonly decisionOptions = computed<GenericSelectOption[]>(() => [
+  protected readonly decisionOptions = computed<GenericRadioOption[]>(() => [
     { value: 'APPROVE', label: this.i18n.t('vpcr.decisionApprove') },
     { value: 'REQUEST_CHANGES', label: this.i18n.t('vpcr.decisionRequestChanges') },
     { value: 'COMMENT_ONLY', label: this.i18n.t('vpcr.decisionCommentOnly') },
@@ -697,12 +722,19 @@ export class ReviewAttemptPageComponent {
     this.invalidateKey();
   }
 
-  protected setDecision(value: string): void {
+  /** The radio group hands `undefined` when it is cleared: no pick is a pick the student has to make. */
+  protected setDecision(value: string | undefined): void {
     if (value === 'APPROVE' || value === 'REQUEST_CHANGES' || value === 'COMMENT_ONLY') {
       this.decision.set(value);
       this.invalidateKey();
     }
   }
+
+  /** Whether the review can travel: one comment at least and the decision the student picked. */
+  readonly canSubmit = computed(() => this.comments().length > 0 && this.decision() !== null);
+
+  /** Id of the line that explains the disabled button, so the button points at it. */
+  protected readonly sendHintId = 'vpcr-send-hint';
 
   protected setSummary(value: string): void {
     this.summary.set(value);
@@ -797,6 +829,8 @@ export class ReviewAttemptPageComponent {
     if (this.submitting()) return;
     // The submit problems are on screen, next to the button that sends the review.
     if (this.submitProblems().length) return;
+    const decision = this.decision();
+    if (!decision) return;
     this.idempotencyKey ??= generateUuidV4();
     this.submitting.set(true);
     this.submitMessage.set(null);
@@ -805,7 +839,7 @@ export class ReviewAttemptPageComponent {
         this.resolvedAttemptId(),
         {
           summary: this.summary().trim() || null,
-          decision: this.decision(),
+          decision,
           comments: this.comments().map(toVpcrCommentInput),
         },
         this.idempotencyKey,
