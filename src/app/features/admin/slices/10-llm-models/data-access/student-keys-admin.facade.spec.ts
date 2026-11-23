@@ -648,6 +648,21 @@ describe('StudentKeysAdminFacade', () => {
       expect(facade.addError()).toBe('studentKeys.catalog.error.modelProvider');
     });
 
+    it('D5: a new duplicate code (409) or a non-BYOK deployment (422) shows the ApiError message', () => {
+      load();
+      service.addProviderModel.mockReturnValueOnce(
+        throwError(() => problem(409, 'BYOK_MODEL_DUPLICATE', '')),
+      );
+      facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
+      expect(facade.addError()).toBe('generic');
+
+      service.addProviderModel.mockReturnValueOnce(
+        throwError(() => problem(422, 'BYOK_DEPLOYMENT_NOT_BYOK', '')),
+      );
+      facade.modelAdded({ provider: 'acme-1', modelId: 'm', acceptRetention: true });
+      expect(facade.addError()).toBe('generic');
+    });
+
     it('F5/F6: the catalog providers carry their model count and known id', () => {
       service.byokProviders.mockReturnValue(
         of({ ...byok, providers: [{ ...byok.providers[0], knownId: 'groq', models: 3 }] }),

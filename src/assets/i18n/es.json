@@ -48048,9 +48048,7 @@
     "models": {
       "title": "Modelos de {{ provider }}",
       "hint": {
-        "admin": "Modelos que salen de las credenciales de {{ provider }} de la organización.",
-        "adminCodex": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano.",
-        "adminCatalog": "Catálogo propio: estos modelos no tienen credencial de la organización, se agregan a mano y quedan habilitados.",
+        "admin": "Modelos del catálogo BYOK de {{ provider }}.",
         "teacher": "Tus alumnos salen con el primer modelo habilitado; si su key no puede usarlo, prueban con el siguiente. Cambiá el orden con las flechas."
       },
       "providerState": {
@@ -48071,7 +48069,6 @@
         "label": "Buscar modelo",
         "placeholder": "Buscar en {{ provider }}"
       },
-      "addFromProviders": "Agregar modelos en Proveedores",
       "add": "Agregar modelo",
       "count": "{{ count }} modelos",
       "columns": {
@@ -48182,7 +48179,7 @@
       "labelInvalid": "Escribí un nombre de hasta 80 caracteres.",
       "urlInvalid": "La URL debe empezar con https://.",
       "hint": {
-        "admin": "Proveedores compatibles con OpenAI que no necesitan una credencial de la organización.",
+        "admin": "Proveedores compatibles con OpenAI, Google Gemini y Anthropic.",
         "teacher": "Proveedores y modelos del catálogo de la organización y de tu curso."
       },
       "removeProviderConfirm": {

@@ -48048,9 +48048,7 @@
     "models": {
       "title": "{{ provider }} models",
       "hint": {
-        "admin": "Models from the organization's {{ provider }} credentials.",
-        "adminCodex": "Own catalog: these models have no organization credential, they are added by hand.",
-        "adminCatalog": "Own catalog: these models have no organization credential, they are added by hand and start enabled.",
+        "admin": "Models from the BYOK catalog of {{ provider }}.",
         "teacher": "Your students start with the first enabled model; if their key cannot use it, they try the next. Change the order with the arrows."
       },
       "providerState": {
@@ -48071,7 +48069,6 @@
         "label": "Search model",
         "placeholder": "Search in {{ provider }}"
       },
-      "addFromProviders": "Add models in Providers",
       "add": "Add model",
       "count": "{{ count }} models",
       "columns": {
@@ -48182,7 +48179,7 @@
       "labelInvalid": "Enter a name of up to 80 characters.",
       "urlInvalid": "The URL must start with https://.",
       "hint": {
-        "admin": "OpenAI-compatible providers that need no organization credential.",
+        "admin": "OpenAI-compatible, Google Gemini and Anthropic providers.",
         "teacher": "Providers and models from the organization catalog and your course."
       },
       "removeProviderConfirm": {

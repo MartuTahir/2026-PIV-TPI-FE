@@ -30,7 +30,6 @@ import {
   GenericSearchField,
   GenericSectionCard,
   GenericSegmented,
-  GenericSelect,
   GenericStatusLabel,
   GenericSwitch,
   GenericTable,
@@ -39,7 +38,6 @@ import {
   GenericTitle,
   GenericTooltip,
   GenericViewToggle,
-  type GenericSelectOption,
   type GenericDataItem,
   type GenericRadioOption,
   type GenericSegmentedOption,
@@ -139,7 +137,6 @@ const RETENTION_BADGE: Readonly<
     GenericSearchField,
     GenericSectionCard,
     GenericSegmented,
-    GenericSelect,
     GenericStatusLabel,
     GenericSwitch,
     GenericTable,
@@ -385,20 +382,9 @@ export class StudentKeysPanelComponent {
       { value: OTHER_PROVIDER, label: this.i18n.t('studentKeys.catalog.otherProvider') },
     ];
   });
-  protected readonly modelProviderOptions = computed<GenericSelectOption[]>(() => [
-    ...(this.isAdmin() ? [{ value: CODEX_PROVIDER, label: 'ChatGPT Codex' }] : []),
-    ...(this.catalog()?.providers ?? []).map(provider => ({
-      value: provider.provider,
-      label: provider.label,
-    })),
-  ]);
   /** Codex never asks for the retention; for the rest the panel does not know it, so it asks. */
   protected readonly showRetention = computed(() => this.modelProvider() !== CODEX_PROVIDER);
-  protected readonly canAddModel = computed(
-    () =>
-      (this.catalog()?.canAdd ?? false) &&
-      (this.isAdmin() || this.modelProviderOptions().length > 0),
-  );
+  protected readonly canAddModel = computed(() => this.catalog()?.canAdd ?? false);
   /** Models of a catalog provider can be taken out of the catalog, like Codex's. */
   protected readonly selectedIsCatalog = computed(() =>
     (this.catalog()?.providers ?? []).some(p => p.provider === this.view().selectedProvider),
@@ -433,11 +419,7 @@ export class StudentKeysPanelComponent {
   protected readonly modelIdHintKey = computed(() =>
     this.showRetention() ? 'studentKeys.catalog.idHint' : 'studentKeys.catalog.idHintCodex',
   );
-  protected readonly modelsHintKey = computed(() => {
-    if (this.isAdmin() && this.isCodex()) return 'studentKeys.models.hint.adminCodex';
-    if (this.isAdmin() && this.selectedIsCatalog()) return 'studentKeys.models.hint.adminCatalog';
-    return `studentKeys.models.hint.${this.view().role}`;
-  });
+  protected readonly modelsHintKey = computed(() => `studentKeys.models.hint.${this.view().role}`);
   protected readonly confirmTitle = computed(() =>
     this.i18n.t('studentKeys.catalog.removeConfirm.title', {
       model: this.confirmRemove()?.modelId ?? '',
@@ -625,10 +607,10 @@ export class StudentKeysPanelComponent {
     this.drawer.set({ kind: 'catalogProvider' });
   }
 
-  protected openModelDrawer(preselected?: string): void {
+  protected openModelDrawer(provider: string): void {
     if (this.view().busy) return;
     this.dismissedError.set(this.view().addError);
-    this.modelProvider.set(preselected ?? this.modelProviderOptions()[0]?.value ?? '');
+    this.modelProvider.set(provider);
     this.modelId.set('');
     this.acceptRetention.set(false);
     this.submitted.set(false);

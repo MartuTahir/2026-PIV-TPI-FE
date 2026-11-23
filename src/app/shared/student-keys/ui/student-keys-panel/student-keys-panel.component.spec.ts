@@ -768,7 +768,10 @@ describe('StudentKeysPanelComponent', () => {
       }),
     );
 
-    expect(host.textContent).not.toContain('BYOK');
+    // The only place the word appears is the provider hint, "Modelos del catálogo BYOK de <proveedor>.".
+    expect(host.textContent?.replace('Modelos del catálogo BYOK de OpenAI.', '')).not.toContain(
+      'BYOK',
+    );
   });
 
   describe('catalog without credential', () => {
@@ -812,6 +815,14 @@ describe('StudentKeysPanelComponent', () => {
         host.querySelectorAll<HTMLInputElement>('generic-drawer generic-input input'),
       );
     }
+
+    const catalogAdmin = (overrides: Partial<StudentKeysPanelView> = {}): StudentKeysPanelView =>
+      panelView({
+        catalog: catalog(),
+        providers: [provider({ id: 'acme-1', label: 'Acme' })],
+        selectedProvider: 'acme-1',
+        ...overrides,
+      });
 
     it('lists the providers and offers Quitar only where removable', () => {
       render(panelView({ catalog: catalog(), teachersCanAdd: false }));
@@ -914,10 +925,10 @@ describe('StudentKeysPanelComponent', () => {
 
     it('validates the model id before sending anything', () => {
       const drafts: StudentKeysModelDraft[] = [];
-      render(panelView({ catalog: catalog() }));
+      render(catalogAdmin());
       fixture.componentInstance.catalogModelAdded.subscribe(d => drafts.push(d));
       open('Agregar modelo');
-      expect(fixture.debugElement.query(By.directive(GenericSelect))).not.toBeNull();
+      expect(fixture.debugElement.query(By.directive(GenericSelect))).toBeNull();
 
       const submit = (): void =>
         Array.from(host.querySelectorAll<HTMLButtonElement>('generic-drawer button'))
@@ -932,18 +943,14 @@ describe('StudentKeysPanelComponent', () => {
 
       typeIn(drawerInputs()[0], 'm-1');
       submit();
-      expect(drafts).toEqual(
-        [{ provider: 'chatgpt-codex', modelId: 'm-1', acceptRetention: false }].slice(1),
-      );
+      expect(drafts).toEqual([{ provider: 'acme-1', modelId: 'm-1', acceptRetention: false }]);
     });
 
-    it('sends the provider picked and the retention accepted', () => {
+    it('sends the provider it was opened from and the retention accepted', () => {
       const drafts: StudentKeysModelDraft[] = [];
-      render(panelView({ catalog: catalog() }));
+      render(catalogAdmin());
       fixture.componentInstance.catalogModelAdded.subscribe(d => drafts.push(d));
       open('Agregar modelo');
-      kit(GenericSelect).value.set('acme-1');
-      fixture.detectChanges();
       expect(host.textContent).toContain('Acepto la retención y habilito el modelo');
       kit(GenericCheckbox).checked.set(true);
       typeIn(drawerInputs()[0], 'm-1');
@@ -958,18 +965,21 @@ describe('StudentKeysPanelComponent', () => {
 
     it('sends a Codex model through the existing catalog add', () => {
       const codex: string[] = [];
-      render(panelView({ catalog: catalog() }));
+      render(
+        panelView({
+          catalog: catalog(),
+          providers: [
+            provider({ id: 'chatgpt-codex', label: 'ChatGPT Codex', auth: 'chatgptAccount' }),
+          ],
+          selectedProvider: 'chatgpt-codex',
+        }),
+      );
       fixture.componentInstance.catalogAdd.subscribe(v => codex.push(v));
       open('Agregar modelo');
-      kit(GenericSelect).value.set('chatgpt-codex');
-      fixture.detectChanges();
+      expect(fixture.debugElement.query(By.directive(GenericSelect))).toBeNull();
       expect(host.textContent).not.toContain('Acepto la retención y habilito el modelo');
       typeIn(drawerInputs()[0], 'gpt-5.6-sol');
-
-      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-drawer button'))
-        .filter(b => b.textContent?.includes('Agregar modelo'))
-        .pop()!
-        .click();
+      button('Agregar al catálogo').click();
 
       expect(codex).toEqual(['gpt-5.6-sol']);
     });
@@ -1007,7 +1017,7 @@ describe('StudentKeysPanelComponent', () => {
         fixture.componentInstance.catalogProviderAdded.subscribe(d => drafts.push(d));
 
         expect(host.querySelector('.catalog')).not.toBeNull();
-        expect(buttons('Agregar modelo').length).toBe(1);
+        expect(buttons('Agregar modelo').length).toBe(0);
         open('Agregar proveedor');
         kit(GenericRadioGroup).value.set('groq');
         fixture.detectChanges();
@@ -1073,21 +1083,12 @@ describe('StudentKeysPanelComponent', () => {
           .filter(b => b.textContent?.includes(label))
           .pop()!
           .click();
-      const catalogAdmin = (overrides: Partial<StudentKeysPanelView> = {}): StudentKeysPanelView =>
-        panelView({
-          catalog: catalog(),
-          providers: [provider({ id: 'acme-1', label: 'Acme' })],
-          selectedProvider: 'acme-1',
-          ...overrides,
-        });
 
       it('F1: a model id may have / between segments, but not // nor edges', () => {
         const drafts: StudentKeysModelDraft[] = [];
-        render(panelView({ catalog: catalog() }));
+        render(catalogAdmin());
         fixture.componentInstance.catalogModelAdded.subscribe(d => drafts.push(d));
         open('Agregar modelo');
-        kit(GenericSelect).value.set('acme-1');
-        fixture.detectChanges();
         expect(host.textContent).toContain('Letras, números y . _ : - / (hasta 160)');
 
         for (const bad of ['a//b', 'a/', '/a', '.a']) {
@@ -1130,15 +1131,13 @@ describe('StudentKeysPanelComponent', () => {
         fixture.componentInstance.catalogModelAdded.subscribe(d => drafts.push(d));
         const models = host.querySelector('#student-keys-models-title')!;
 
-        expect(models.textContent).toContain('Catálogo propio');
-        expect(models.textContent).not.toContain('credenciales de Acme');
-        expect(models.textContent).not.toContain('Agregar modelos en Proveedores LLM');
+        expect(models.textContent).toContain('Modelos del catálogo BYOK de Acme.');
         const add = Array.from(models.querySelectorAll('button')).find(b =>
           b.textContent?.includes('Agregar modelo'),
         )!;
         add.click();
         fixture.detectChanges();
-        expect(kit(GenericSelect).value()).toBe('acme-1');
+        expect(host.querySelector('generic-drawer')!.textContent).toContain('Acme');
         typeIn(drawerInputs()[0], 'm-1');
         submitIn('Agregar modelo');
         expect(drafts[0].provider).toBe('acme-1');
@@ -1164,20 +1163,68 @@ describe('StudentKeysPanelComponent', () => {
         ).toEqual(['__other__']);
       });
 
-      it('F7: only the Codex model hint says it starts disabled', () => {
-        render(panelView({ catalog: catalog() }));
+      it('F7: a catalog model hint does not say it starts disabled', () => {
+        render(catalogAdmin());
         open('Agregar modelo');
-        kit(GenericSelect).value.set('acme-1');
-        fixture.detectChanges();
         expect(host.querySelector('generic-drawer')!.textContent).not.toContain(
           'Arranca deshabilitado',
         );
+      });
 
-        kit(GenericSelect).value.set('chatgpt-codex');
-        fixture.detectChanges();
-        expect(host.querySelector('generic-drawer')!.textContent).toContain(
-          'Arranca deshabilitado',
+      it('D5: the header only adds providers; models are added inside a provider, never via /admin/llm/providers', () => {
+        render(catalogAdmin());
+        const head = host.querySelector('.catalog .section-head')!;
+        expect(head.textContent).toContain('Agregar proveedor');
+        expect(head.textContent).not.toContain('Agregar modelo');
+        expect(host.querySelector('.catalog')!.querySelectorAll('button').length).toBeGreaterThan(
+          0,
         );
+        expect(host.querySelector('a[href*="/admin/llm/providers"]')).toBeNull();
+        expect(host.textContent).not.toContain('Agregar modelos en Proveedores');
+        expect(host.textContent?.toLowerCase()).not.toContain('credencial');
+
+        const inProvider = host.querySelector('#student-keys-models-title')!;
+        expect(inProvider.textContent).toContain('Agregar modelo');
+      });
+
+      it('D5: a teacher adds models to a catalog provider but never to Codex', () => {
+        const teacher = (selected: string): StudentKeysPanelView =>
+          catalogAdmin({
+            role: 'teacher',
+            fallback: 'STUDENT_THEN_SYSTEM',
+            providers: [
+              provider({ id: 'acme-1', label: 'Acme' }),
+              provider({ id: 'chatgpt-codex', label: 'ChatGPT Codex', auth: 'chatgptAccount' }),
+            ],
+            selectedProvider: selected,
+          });
+        render(teacher('acme-1'));
+        expect(buttons('Agregar modelo').length).toBe(1);
+        update(teacher('chatgpt-codex'));
+        expect(buttons('Agregar modelo').length).toBe(0);
+      });
+
+      it('D5: Google Gemini and Anthropic are offered as known providers when the backend sends them', () => {
+        render(
+          panelView({
+            catalog: catalog({
+              known: [
+                {
+                  knownId: 'gemini',
+                  label: 'Google Gemini',
+                  baseUrl: 'https://generativelanguage.googleapis.com',
+                },
+                { knownId: 'anthropic', label: 'Anthropic', baseUrl: 'https://api.anthropic.com' },
+              ],
+            }),
+          }),
+        );
+        open('Agregar proveedor');
+        expect(
+          kit(GenericRadioGroup)
+            .options()
+            .map(o => o.value),
+        ).toEqual(['gemini', 'anthropic', '__other__']);
       });
 
       it('F8: the model drawer of a course says "Catálogo del curso"', () => {

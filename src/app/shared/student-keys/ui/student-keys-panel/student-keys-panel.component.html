@@ -139,15 +139,6 @@
             >
               {{ 'studentKeys.catalog.addProvider' | t }}
             </generic-button>
-            @if (canAddModel()) {
-              <generic-button
-                variant="primary"
-                [disabled]="view().busy"
-                (click)="openModelDrawer()"
-              >
-                {{ 'studentKeys.catalog.addModel' | t }}
-              </generic-button>
-            }
           </div>
         }
       </div>
@@ -362,26 +353,16 @@
         [disabled]="view().busy"
         (valueChange)="setSearch($event)"
       />
-      @if (isAdmin() && !isCodex() && !selectedIsCatalog()) {
-        <a
-          genericButton
-          variant="secondary"
-          routerLink="/admin/llm/providers"
-          [attr.inert]="view().busy ? '' : null"
-        >
-          {{ 'studentKeys.models.addFromProviders' | t }}
-        </a>
-      }
       @if (isAdmin() && isCodex()) {
         <generic-button variant="primary" [disabled]="view().busy" (click)="openAdd()">
           {{ 'studentKeys.models.add' | t }}
         </generic-button>
       }
-      @if (isAdmin() && selectedIsCatalog() && canAddModel()) {
+      @if (selectedIsCatalog() && canAddModel()) {
         <generic-button
           variant="primary"
           [disabled]="view().busy"
-          (click)="openModelDrawer(view().selectedProvider ?? undefined)"
+          (click)="openModelDrawer(view().selectedProvider ?? '')"
         >
           {{ 'studentKeys.models.add' | t }}
         </generic-button>
@@ -795,14 +776,9 @@
     (closed)="closeDrawer()"
   >
     <form class="add-form" (submit)="$event.preventDefault(); submitModel()">
-      <generic-select
-        name="student-keys-model-provider"
-        [label]="'studentKeys.drawer.provider' | t"
-        [options]="modelProviderOptions()"
-        [value]="modelProvider()"
-        [disabled]="view().busy"
-        (valueChange)="modelProvider.set($event); dismissAddError()"
-      />
+      <generic-text>
+        {{ 'studentKeys.drawer.provider' | t }}: {{ selectedProviderLabel() }}
+      </generic-text>
       <generic-input
         type="text"
         name="student-keys-model-id"
