@@ -8,7 +8,6 @@ export const AVATAR_DANCES = [
   { id: 'six-seven', nameKey: 'courses.harbor.dances.sixSeven', asset: 'emote-six-seven' },
   { id: 'samba', nameKey: 'courses.harbor.dances.samba', asset: 'winner-samba' },
   { id: 'thriller', nameKey: 'courses.harbor.dances.thriller', asset: 'silver-thriller' },
-  { id: 'twerk', nameKey: 'courses.harbor.dances.twerk', asset: 'bronze-dance' },
   { id: 'breakdance', nameKey: 'courses.harbor.dances.breakdance', asset: 'winner-breakdance' },
   { id: 'thriller-3', nameKey: 'courses.harbor.dances.thriller3', asset: 'emote-thriller-3' },
   { id: 'thriller-4', nameKey: 'courses.harbor.dances.thriller4', asset: 'emote-thriller-4' },
