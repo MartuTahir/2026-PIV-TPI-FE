@@ -18,6 +18,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
+import { shownFigure } from '../../data-access/shown-figure';
 
 /**
  * One row with the lives and the XP of the student in one course. Both double as the filter of the
@@ -68,31 +69,39 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
       </article>
 
       <article class="res xp" [class.active]="active() === 'xp'">
+        <!-- The icon, the name over the total, a rule, the level (amount and bar over the level
+             line) and the filter link last. -->
         <span class="res-ico" aria-hidden="true">
           <generic-icon name="star" [size]="22" />
         </span>
-        <div class="res-top">
+        <div class="xp-total">
           <div class="res-name">
             <h3 class="res-k">{{ 'accounting.stats.xp' | t }}</h3>
           </div>
-          <generic-button variant="ghost" size="sm" (click)="toggle('xp')">
-            {{ filterLabel('xp') | t }}
-          </generic-button>
+          @if (course().xpUnavailable) {
+            <span class="res-num">-</span>
+          } @else {
+            @let xp = totalXp();
+            <span class="res-num" [attr.title]="xp.capped ? xp.full : null">
+              @if (xp.capped) {
+                <span aria-hidden="true">{{ xp.shown }}</span>
+                <span class="tpi-sr-only">{{ xp.full }}</span>
+              } @else {
+                {{ xp.shown }}
+              }
+            </span>
+          }
         </div>
-        @if (course().xpUnavailable) {
-          <div>
-            <p class="res-num">-</p>
+        <div class="xp-body">
+          @if (course().xpUnavailable) {
             <p class="res-sub">{{ 'accounting.stats.xpUnavailable' | t }}</p>
-          </div>
-        } @else {
-          <!--
-              ui-review: GenericXpBar renders the amount, the bar and its caption as one block, so
-              the strip cannot place the amount beside the total and the level line beside the
-              name. GenericProgress draws the same bar, and the amount goes through i18n.
-            -->
-          <div class="xp-body">
-            <div class="res-v">
-              <span class="res-num">{{ totalXp() }}</span>
+          } @else {
+            <!--
+                ui-review: GenericXpBar renders the amount, the bar and its caption as one block, so
+                the strip cannot place the amount beside the bar and the level line under them.
+                GenericProgress draws the same bar, and the amount goes through i18n.
+              -->
+            <div class="xp-progress">
               <span class="xp-amount">
                 <b>{{ currentXp() }}</b>
                 / {{ levelXp() }} {{ 'accounting.stats.xp' | t }}
@@ -107,8 +116,11 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
               />
             </div>
             <p class="res-sub xp-level">{{ levelLine() }}</p>
-          </div>
-        }
+          }
+        </div>
+        <generic-button class="xp-link" variant="ghost" size="sm" (click)="toggle('xp')">
+          {{ filterLabel('xp') | t }}
+        </generic-button>
       </article>
 
       @if (aiCredits(); as credits) {
@@ -127,7 +139,15 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
             }
           </div>
           <div>
-            <p class="res-num">{{ credits }}</p>
+            @let full = aiCreditsFull() ?? credits;
+            <p class="res-num" [attr.title]="full !== credits ? full : null">
+              @if (full !== credits) {
+                <span aria-hidden="true">{{ credits }}</span>
+                <span class="tpi-sr-only">{{ full }}</span>
+              } @else {
+                {{ credits }}
+              }
+            </p>
           </div>
         </article>
       }
@@ -142,6 +162,8 @@ export class EconomyStatsComponent {
   readonly active = input<MovementResourceFilter>('all');
   /** AI credits the student can use, already formatted, from LLM; null leaves the cell out. */
   readonly aiCredits = input<string | null>(null);
+  /** The whole figure when `aiCredits` is capped ("999.999+"), for screen readers and hover. */
+  readonly aiCreditsFull = input<string | null>(null);
   /** Route of "Mis créditos de IA" for the course; null leaves the link out. */
   readonly aiCreditsLink = input<readonly string[] | null>(null);
 
@@ -155,7 +177,10 @@ export class EconomyStatsComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   /** Numbers follow the language the user picked. */
 
-  protected readonly totalXp = computed(() => this.regionalFormat.number(this.course().totalXp));
+  /** The total as the cell shows it: past the cap it reads "999.999+" so it never overflows. */
+  protected readonly totalXp = computed(() =>
+    shownFigure(this.course().totalXp, value => this.regionalFormat.number(value)),
+  );
   protected readonly missingXp = computed(() =>
     this.regionalFormat.number(Math.max(this.course().levelXp - this.course().currentXp, 0)),
   );
@@ -176,10 +201,13 @@ export class EconomyStatsComponent {
       : this.i18n.t('accounting.stats.levelMax', { level });
   });
 
-  protected readonly currentXp = computed(() =>
-    this.regionalFormat.number(this.course().currentXp),
+  /** The XP of the level and its goal, capped like the total so they never run out of the cell. */
+  protected readonly currentXp = computed(
+    () => shownFigure(this.course().currentXp, value => this.regionalFormat.number(value)).shown,
   );
-  protected readonly levelXp = computed(() => this.regionalFormat.number(this.course().levelXp));
+  protected readonly levelXp = computed(
+    () => shownFigure(this.course().levelXp, value => this.regionalFormat.number(value)).shown,
+  );
 
   /** Accessible name of the XP bar, in the active language. */
   protected readonly xpBarLabel = computed(() => {

@@ -119,6 +119,7 @@
                 </div>
               } @else {
                 <generic-item-slot
+                  [size]="horizontal() ? 'md' : 'lg'"
                   [removeLabel]="'kit.slotRemove' | t"
                   [state]="cell.state"
                   [label]="cell.label"

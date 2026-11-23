@@ -164,10 +164,20 @@
   display: block;
 }
 
+/* At the foot of the list, across its whole width. The kit pager lays itself out by the width of
+   its host, so the host takes the row: centred by content it measured 0px and stacked its
+   buttons in a column. */
 .pagination {
   display: flex;
+  flex: none;
   justify-content: center;
+  margin-top: auto;
   padding-top: var(--space-3);
+}
+
+.pagination generic-pagination {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .status {
