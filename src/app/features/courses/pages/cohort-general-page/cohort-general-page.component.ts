@@ -1615,36 +1615,47 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     if (!cohortId || !unit) return;
     this.closeAssistant();
     if (choice.kind === 'resource') {
-      const sectionId =
-        unit.courseSectionId && !this.isNonPrimaryRoadmap() ? unit.courseSectionId : undefined;
-      void this.router.navigate(['/courses', cohortId, 'general', 'resources', 'new'], {
+      if (unit.courseSectionId) {
+        void this.router.navigate(['/courses', cohortId, 'general', 'resources', 'new'], {
+          queryParams: {
+            sectionId: unit.courseSectionId,
+            returnUrl: this.router.url,
+          },
+        });
+        return;
+      }
+      void this.router.navigate(['/courses', cohortId, 'general', 'content', 'new'], {
         queryParams: {
-          ...(sectionId ? { sectionId } : {}),
+          nodeUnitId: unit.id,
+          roadmapId: this.roadmapStore.roadmapId(),
+          group: this.roadmapStore.selectedGroupId(),
           returnUrl: this.router.url,
         },
       });
       return;
     }
     if (choice.kind === 'repository') {
-      const sectionId =
-        unit.courseSectionId && !this.isNonPrimaryRoadmap() ? unit.courseSectionId : undefined;
-      void this.router.navigate(
-        [
-          '/courses',
-          cohortId,
-          'general',
-          ...(sectionId ? ['sections', sectionId] : []),
-          'repository',
-        ],
-        {
-          queryParams: {
-            returnUrl: this.router.url,
-            ...(this.isNonPrimaryRoadmap()
-              ? { roadmapId: this.roadmapStore.roadmapId(), nodeUnitId: unit.id }
-              : {}),
+      if (unit.courseSectionId) {
+        void this.router.navigate(
+          ['/courses', cohortId, 'general', 'sections', unit.courseSectionId, 'repository'],
+          {
+            queryParams: {
+              returnUrl: this.router.url,
+              ...(this.isNonPrimaryRoadmap()
+                ? { roadmapId: this.roadmapStore.roadmapId(), nodeUnitId: unit.id }
+                : {}),
+            },
           },
+        );
+        return;
+      }
+      void this.router.navigate(['/courses', cohortId, 'general', 'repository'], {
+        queryParams: {
+          returnUrl: this.router.url,
+          roadmapId: this.roadmapStore.roadmapId(),
+          nodeUnitId: unit.id,
         },
-      );
+      });
       return;
     }
     const kind = choice.kind === 'subsection' ? 'subsection' : 'challenge';
