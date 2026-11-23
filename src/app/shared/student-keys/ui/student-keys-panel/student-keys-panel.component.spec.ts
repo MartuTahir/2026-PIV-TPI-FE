@@ -136,12 +136,18 @@ describe('StudentKeysPanelComponent', () => {
     expect(host.querySelector('.provider-cards')).not.toBeNull();
   });
 
-  it('P2: off hides the configuration and shows the off notice', () => {
+  it('P2: off shows the off notice and keeps the providers and models reachable', () => {
     render(panelView({ main: 'off', notice: 'off' }));
 
     expect(host.textContent).toContain('Las keys de alumnos están apagadas para la organización');
-    expect(host.querySelector('.provider-cards')).toBeNull();
-    expect(host.querySelector('generic-table')).toBeNull();
+    expect(host.querySelector('.provider-cards')).not.toBeNull();
+    expect(host.querySelector('#student-keys-models-title')).not.toBeNull();
+
+    for (const main of ['lockedByAgent', 'lockedByOrg'] as const) {
+      update(panelView({ main, notice: 'agentOff' }));
+      expect(host.querySelector('.provider-cards')).toBeNull();
+      expect(host.querySelector('#student-keys-models-title')).toBeNull();
+    }
   });
 
   it('P3: lockedByAgent disables the main switch and links only for the admin', () => {
@@ -309,7 +315,7 @@ describe('StudentKeysPanelComponent', () => {
     expect(removed).toEqual(['d-groq-1']);
   });
 
-  it('P6g: with the course keys off every disabled model stays removable', () => {
+  it('P6g: with the course keys off a disabled model stays in its provider list and removable', () => {
     const removed: string[] = [];
     const staleModels = [
       { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
@@ -327,9 +333,42 @@ describe('StudentKeysPanelComponent', () => {
     );
     fixture.componentInstance.staleModelRemoved.subscribe(id => removed.push(id));
 
-    expect(host.querySelector('.orphan-list')!.textContent).toContain('llama-3');
-    button('Quitar del curso').click();
+    expect(host.querySelector('.orphan-list')).toBeNull();
+    expect(host.querySelector('#student-keys-models-title')!.textContent).toContain('llama-3');
+    button('Detalles').click();
+    fixture.detectChanges();
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-drawer button'))
+      .find(b => b.textContent?.includes('Quitar del curso'))!
+      .click();
     expect(removed).toEqual(['d-groq-1']);
+  });
+
+  it('P6i: a failed removal shows its error inside the details drawer, not behind it', () => {
+    const staleModels = [
+      { deploymentId: 'd-groq-1', modelId: 'llama-3', provider: 'groq', providerLabel: 'Groq' },
+    ];
+    const view = (error: string | null): StudentKeysPanelView =>
+      panelView({
+        role: 'teacher',
+        fallback: 'STUDENT_THEN_SYSTEM',
+        providers: [provider({ id: 'groq', label: 'Groq' })],
+        selectedProvider: 'groq',
+        models: [],
+        staleModels,
+        error,
+      });
+    render(view(null));
+    button('Detalles').click();
+    fixture.detectChanges();
+
+    const message = 'Dejá al menos un modelo habilitado o apagá las keys de alumnos del curso.';
+    update(view(message));
+
+    expect(host.querySelector('generic-drawer')!.textContent).toContain(message);
+    const behind = Array.from(host.querySelectorAll('generic-callout')).filter(
+      callout => !callout.closest('generic-drawer') && callout.textContent?.includes(message),
+    );
+    expect(behind.length).toBe(0);
   });
 
   it('P6h: the admin never sees the teacher list of disabled models', () => {
@@ -1142,7 +1181,44 @@ describe('StudentKeysPanelComponent', () => {
           ...overrides,
         });
 
-      it('M3: with the course off and no models, the teacher can still add a provider and a model', () => {
+      it('M3: with the course off and no models, the teacher adds the first model of a catalog provider', () => {
+        const models: StudentKeysModelDraft[] = [];
+        render(
+          teacher({
+            main: 'off',
+            notice: 'off',
+            providers: [
+              provider({
+                id: 'acme-1',
+                label: 'Acme',
+                enabled: false,
+                modelsTotal: 0,
+                modelsEnabled: 0,
+              }),
+            ],
+            models: [],
+            catalog: catalog(),
+          }),
+        );
+        fixture.componentInstance.catalogModelAdded.subscribe(d => models.push(d));
+
+        const toolbar = host.querySelector('#student-keys-models-title')!;
+        Array.from(toolbar.querySelectorAll<HTMLButtonElement>('button'))
+          .find(b => b.textContent?.includes('Agregar modelo'))!
+          .click();
+        fixture.detectChanges();
+        typeIn(drawerInputs()[0], 'm-1');
+        kit(GenericCheckbox).checked.set(true);
+        fixture.detectChanges();
+        Array.from(host.querySelectorAll<HTMLButtonElement>('generic-drawer button'))
+          .filter(b => b.textContent?.includes('Agregar modelo'))
+          .pop()!
+          .click();
+
+        expect(models).toEqual([{ provider: 'acme-1', modelId: 'm-1', acceptRetention: true }]);
+      });
+
+      it('M3b: with the course off and no models, the teacher can still add a provider', () => {
         const drafts: StudentKeysProviderDraft[] = [];
         render(
           teacher({ main: 'off', notice: 'off', providers: [], models: [], catalog: catalog() }),
@@ -1150,7 +1226,6 @@ describe('StudentKeysPanelComponent', () => {
         fixture.componentInstance.catalogProviderAdded.subscribe(d => drafts.push(d));
 
         expect(host.querySelector('.catalog')).not.toBeNull();
-        expect(buttons('Agregar modelo').length).toBe(0);
         open('Agregar proveedor');
         kit(GenericRadioGroup).value.set('groq');
         fixture.detectChanges();
@@ -1299,6 +1374,56 @@ describe('StudentKeysPanelComponent', () => {
         );
 
         expect(scopes()).toEqual(['Organización', 'Curso', 'Organización', '-']);
+      });
+
+      it('S1b: a provider in both scopes shows both tags and removes its removable course row', async () => {
+        const removed: string[] = [];
+        const both = catalog({
+          providers: [
+            {
+              id: 'p-org',
+              provider: 'groq',
+              label: 'Groq',
+              baseUrl: 'https://api.groq.com/openai/v1',
+              models: 1,
+              scope: 'ORGANIZATION',
+              removable: false,
+            },
+            {
+              id: 'p-course',
+              provider: 'groq',
+              label: 'Groq',
+              baseUrl: 'https://api.groq.com/openai/v1',
+              models: 1,
+              scope: 'COURSE',
+              removable: true,
+            },
+          ],
+        });
+        render(
+          panelView({
+            role: 'teacher',
+            fallback: 'STUDENT_THEN_SYSTEM',
+            catalog: both,
+            providers: [provider({ id: 'groq', label: 'Groq' })],
+            selectedProvider: 'groq',
+          }),
+        );
+        fixture.componentInstance.catalogProviderRemoved.subscribe(id => removed.push(id));
+
+        const tags = Array.from(
+          host.querySelectorAll('.provider-cards .title-with-scope generic-badge'),
+        ).map(badge => badge.textContent?.trim());
+        expect(tags).toEqual(['Organización', 'Curso']);
+
+        // The organization row comes first and is not removable: the action still targets the course copy.
+        button('Quitar del catálogo').click();
+        await settle(fixture);
+        Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'))
+          .find(candidate => (candidate.textContent ?? '').trim() === 'Quitar del catálogo')!
+          .click();
+        await settle(fixture);
+        expect(removed).toEqual(['p-course']);
       });
 
       it('S2: the list view keeps the scope next to the provider name', () => {

@@ -228,12 +228,38 @@ describe('StudentKeyPolicyFacade', () => {
         modelsTotal: 1,
         modelsEnabled: 0,
       },
+      // The course catalog provider has no model yet, but it lists so its first one can be added.
+      {
+        id: 'groq',
+        label: 'Groq',
+        auth: 'apiKey',
+        enabled: false,
+        modelsTotal: 0,
+        modelsEnabled: 0,
+      },
     ]);
     expect(view.selectedProvider).toBe('openai');
     expect(view.models.map(model => [model.deploymentId, model.enabled, model.position])).toEqual([
       ['d1', true, 1],
       ['d2', false, null],
     ]);
+  });
+
+  it('T1b: a teacher with the course off adds the first model of a catalog provider with none', () => {
+    setup(policy({ practiceMode: 'SYSTEM_ONLY', models: [], availableModels: [] }));
+
+    expect(facade.view().main).toBe('off');
+    expect(facade.view().providers.map(provider => provider.id)).toEqual(['groq']);
+    expect(facade.view().selectedProvider).toBe('groq');
+    expect(facade.view().models).toEqual([]);
+
+    facade.catalogModelAdded({ provider: 'groq', modelId: 'llama-3', acceptRetention: true });
+
+    expect(service.addCatalogModel).toHaveBeenCalledWith('c1', {
+      provider: 'groq',
+      modelId: 'llama-3',
+      acceptRetention: true,
+    });
   });
 
   it('T2: locked by the code agent or by the organization', () => {

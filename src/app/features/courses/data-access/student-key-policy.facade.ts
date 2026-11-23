@@ -455,11 +455,21 @@ export class StudentKeyPolicyFacade {
     for (const model of available) {
       if (!ids.includes(model.provider)) ids.push(model.provider);
     }
+    // A catalog provider with no model yet still lists, so the teacher can add its first one.
+    const catalogLabels = new Map<string, string>();
+    for (const provider of this.catalog()?.providers ?? []) {
+      if (!catalogLabels.has(provider.provider))
+        catalogLabels.set(provider.provider, provider.label);
+      if (!ids.includes(provider.provider)) ids.push(provider.provider);
+    }
     return ids.map(id => {
       const providerModels = available.filter(model => model.provider === id);
       return {
         id,
-        label: providerModels.find(model => model.providerLabel)?.providerLabel ?? id,
+        label:
+          providerModels.find(model => model.providerLabel)?.providerLabel ??
+          catalogLabels.get(id) ??
+          id,
         auth: id === 'chatgpt-codex' ? 'chatgptAccount' : 'apiKey',
         enabled: pinned.some(model => model.provider === id),
         modelsTotal: providerModels.length,

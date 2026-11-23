@@ -282,7 +282,6 @@ export class StudentKeysPanelComponent {
     const view = this.view();
     if (view.role !== 'teacher' || (view.main !== 'on' && view.main !== 'off')) return [];
     const stale = view.staleModels ?? [];
-    if (view.main === 'off') return stale;
     const listed = new Set(view.providers.map(provider => provider.id));
     return stale.filter(model => !listed.has(model.provider));
   });
@@ -429,6 +428,17 @@ export class StudentKeysPanelComponent {
       null,
   );
   protected readonly selectedIsCatalog = computed(() => this.selectedCatalogProvider() !== null);
+  /** The same provider can come in organization and course scope; removal targets the removable row. */
+  protected readonly removableCatalogProvider = computed(
+    () =>
+      (this.catalog()?.providers ?? []).find(
+        p => p.provider === this.view().selectedProvider && p.removable,
+      ) ?? null,
+  );
+  /** With a model's details open, its error shows inside the drawer instead of behind it. */
+  protected readonly pageError = computed(() =>
+    this.drawer()?.kind === 'model' ? null : this.view().error,
+  );
   protected readonly providerError = computed(() =>
     this.submitted() && this.providerChoice() === ''
       ? this.i18n.t('studentKeys.catalog.providerRequired')
@@ -551,12 +561,14 @@ export class StudentKeysPanelComponent {
    * Codex belongs to the organization and a catalog provider says its own scope. Anything else
    * gets no tag: the panel does not know where it comes from, so it does not guess.
    */
-  protected scopeLabel(provider: StudentKeysProviderView): string | null {
-    const scope =
+  protected scopeLabels(provider: StudentKeysProviderView): string[] {
+    const scopes =
       provider.id === CODEX_PROVIDER
-        ? 'ORGANIZATION'
-        : this.catalog()?.providers.find(found => found.provider === provider.id)?.scope;
-    return scope ? this.i18n.t(`studentKeys.providers.scope.${scope}`) : null;
+        ? ['ORGANIZATION']
+        : (this.catalog()?.providers ?? [])
+            .filter(found => found.provider === provider.id)
+            .map(found => found.scope);
+    return [...new Set(scopes)].map(scope => this.i18n.t(`studentKeys.providers.scope.${scope}`));
   }
 
   protected authLabel(provider: StudentKeysProviderView): string {

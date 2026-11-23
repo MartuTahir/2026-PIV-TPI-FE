@@ -78,7 +78,7 @@
   }
 }
 
-@if (view().error; as error) {
+@if (pageError(); as error) {
   <generic-callout tone="danger">
     <p>{{ error }}</p>
     <generic-button
@@ -157,7 +157,7 @@
   }
 }
 
-@if (view().main === 'on') {
+@if (view().main === 'on' || view().main === 'off') {
   <section class="providers" [attr.aria-label]="'studentKeys.providers.title' | t">
     <div class="section-head">
       <div class="head-controls">
@@ -196,7 +196,7 @@
             @if (providerOf(row); as provider) {
               <div class="title-with-scope">
                 <generic-cell-name [name]="provider.label" />
-                @if (scopeLabel(provider); as scope) {
+                @for (scope of scopeLabels(provider); track scope) {
                   <generic-badge tone="neutral" appearance="soft" size="sm">
                     {{ scope }}
                   </generic-badge>
@@ -247,7 +247,7 @@
                 <div class="card-body">
                   <div class="title-with-scope">
                     <h3 class="card-title">{{ provider.label }}</h3>
-                    @if (scopeLabel(provider); as scope) {
+                    @for (scope of scopeLabels(provider); track scope) {
                       <generic-badge tone="neutral" appearance="soft" size="sm">
                         {{ scope }}
                       </generic-badge>
@@ -346,7 +346,7 @@
           {{ 'studentKeys.models.add' | t }}
         </generic-button>
       }
-      @if (selectedCatalogProvider(); as catalogProvider) {
+      @if (removableCatalogProvider(); as catalogProvider) {
         @if (catalogProvider.removable) {
           <generic-button
             variant="danger"
@@ -611,6 +611,12 @@
   >
     <div class="detail">
       <generic-data-list [items]="detailItems()" />
+
+      @if (view().error; as error) {
+        <generic-callout tone="danger" density="compact">
+          <p>{{ error }}</p>
+        </generic-callout>
+      }
 
       @if (model.orgDisabled) {
         <generic-callout tone="info" density="compact">
