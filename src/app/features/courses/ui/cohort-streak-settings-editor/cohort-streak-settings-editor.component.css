@@ -3,20 +3,68 @@
   min-width: 0;
 }
 
-.streak-editor,
-.group-fields {
+.streak-editor {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.editor-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
 
-.group-fields {
-  padding-block: var(--space-2);
-  border-block-start: 1px solid var(--tpi-border);
+.note-chip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-pill);
+  background: var(--tpi-surface-subtle);
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
 }
 
-.group-heading,
-.help-row,
-.timezone {
+.tab-panel {
+  min-width: 0;
+}
+
+.panel-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(16rem, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.form-column {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.panel-title-block {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.group-heading {
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -25,75 +73,150 @@
 
 .group-heading h3 {
   margin: 0;
+  font-size: var(--fs-h3);
+}
+
+.panel-lead {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.switch-cell {
+  flex-shrink: 0;
+}
+
+.form-sections {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .group-disabled {
   opacity: 0.65;
 }
 
-.help-row {
-  margin: 0;
-  color: var(--tpi-text);
-  font-size: var(--fs-small);
-  font-weight: 600;
+.form-section {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--tpi-border);
 }
 
-/* The note about saving and the zone share a line, and wrap when it gets narrow. */
-.editor-notes {
+.section-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-4);
+  gap: var(--space-2);
   min-width: 0;
 }
 
-.timezone-value {
+.section-head h4 {
   margin: 0;
   color: var(--tpi-text);
+  font-size: var(--fs-ui);
+}
+
+.section-hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
   font-size: var(--fs-small);
 }
 
-.timezone-name {
-  margin-inline-end: var(--space-1);
-  font-weight: 600;
+.single-field {
+  max-width: 22rem;
 }
 
-.number-fields {
+.reward-grid {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
 
-  /* auto-fill keeps the empty tracks, so a group with few fields lines up with the longer ones. */
-  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+.boost-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.preview-column {
+  position: sticky;
+  top: var(--space-4);
+  min-width: 0;
+}
+
+.preview-card {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 
-/*
- * Each field lends its three parts (label, control, messages) to the rows of the grid, so the
- * controls of a row stay level when a label wraps to two lines or when one field shows an error.
- * The kit keeps those parts inside its own `.tpi-field`, hence the two levels of subgrid.
- */
-.number-fields .switch-cell,
-.number-fields generic-input,
-.number-fields generic-input ::ng-deep .tpi-field {
-  display: grid;
-  grid-template-rows: subgrid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-row: span 3;
-  row-gap: var(--space-1);
+.preview-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
-/* The switch has no label above it, so it goes on the row of the controls. */
-.number-fields .switch-cell generic-switch {
-  grid-row: 2;
-  align-self: center;
+.preview-title h4 {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
 }
 
-/* The select keeps the layout of the kit; it only takes the three rows of a field. */
-.number-fields generic-select {
-  grid-row: span 3;
-  align-self: start;
+.preview-sentence {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 
-/* A one-line label sits next to its control, not at the top of a two-line row. */
-.number-fields generic-input ::ng-deep .tpi-field > label {
-  align-self: end;
+.preview-detail,
+.preview-muted,
+.preview-rule {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.preview-rule {
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--tpi-border);
+}
+
+.preview-rule-label {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+@media (width <= 54rem) {
+  .panel-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preview-column {
+    position: static;
+  }
+}
+
+@media (width <= 36rem) {
+  .reward-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form-sections {
+    transition: none;
+  }
 }

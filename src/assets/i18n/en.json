@@ -27912,6 +27912,72 @@
         "boost": "Current XP increase: {{ percent }}%",
         "dailyNext": "Next increase at {{ count }} days",
         "challengesNext": "Next increase at {{ count }} challenges"
+      },
+      "editor": {
+        "midnightNote": "A day ends at midnight · {{ timezone }}",
+        "changesNote": "Changes apply starting tomorrow",
+        "tabActive": "{{ name }} · Active",
+        "tabInactive": "{{ name }} · Inactive",
+        "summaries": {
+          "dailyGoal": "Rewards completing a target number of challenges in the same day.",
+          "dailyStreak": "Rewards keeping consecutive days passing challenges.",
+          "challengeStreak": "Rewards passing consecutive challenges without failing an attempt."
+        },
+        "sections": {
+          "dayRuleTitle": "When does a day count?",
+          "dayRuleDescription": "Choose which activity adds a day to the streak.",
+          "thresholdDailyGoalTitle": "When is it met?",
+          "thresholdDailyGoalDescription": "Distinct challenges a student must pass on the same day.",
+          "thresholdDailyStreakTitle": "When is it rewarded?",
+          "thresholdDailyStreakDescription": "Minimum consecutive days before the bonus starts.",
+          "thresholdChallengeStreakTitle": "When is it rewarded?",
+          "thresholdChallengeStreakDescription": "Minimum consecutive passed challenges before the bonus starts.",
+          "rewardTitle": "What do they earn?",
+          "rewardDescription": "You can leave either bonus at 0.",
+          "boostTitle": "XP boost",
+          "optional": "Optional",
+          "boostDescription": "Increases challenge XP as the streak grows; leave at 0 to turn it off."
+        },
+        "fieldLabels": {
+          "boostStepPercent": "XP increase per step",
+          "boostMaxPercent": "Maximum XP increase"
+        }
+      },
+      "units": {
+        "days": "days",
+        "challenges": "challenges",
+        "xp": "XP",
+        "coins": "coins",
+        "percent": "%"
+      },
+      "preview": {
+        "heading": "How students see it",
+        "disabled": "This streak is turned off: students do not see it.",
+        "incomplete": "Enter valid values to see how students will view it.",
+        "dailyGoalTargetOne": "1 challenge in a day",
+        "dailyGoalTargetMany": "{{ count }} challenges in a day",
+        "dailyStreakTargetOne": "1 day in a row",
+        "dailyStreakTargetMany": "{{ count }} days in a row",
+        "challengeStreakTargetOne": "1 challenge in a row",
+        "challengeStreakTargetMany": "{{ count }} challenges in a row",
+        "coinsOne": "1 coin",
+        "coinsMany": "{{ coins }} coins",
+        "dailyGoalBoth": "Pass {{ target }} and earn {{ xp }} XP and {{ coins }}.",
+        "dailyGoalXp": "Pass {{ target }} and earn {{ xp }} XP.",
+        "dailyGoalCoins": "Pass {{ target }} and earn {{ coins }}.",
+        "dailyGoalNone": "Pass {{ target }} to meet the daily goal.",
+        "dailyStreakBoth": "Study {{ target }} and earn {{ xp }} XP and {{ coins }}.",
+        "dailyStreakXp": "Study {{ target }} and earn {{ xp }} XP.",
+        "dailyStreakCoins": "Study {{ target }} and earn {{ coins }}.",
+        "dailyStreakNone": "Study {{ target }} to keep the streak active.",
+        "challengeStreakBoth": "Pass {{ target }} and earn {{ xp }} XP and {{ coins }}.",
+        "challengeStreakXp": "Pass {{ target }} and earn {{ xp }} XP.",
+        "challengeStreakCoins": "Pass {{ target }} and earn {{ coins }}.",
+        "challengeStreakNone": "Pass {{ target }} to keep the streak active.",
+        "dailyStreakBoostOne": "After that, your XP increases by {{ step }}% every day, up to {{ max }}%.",
+        "dailyStreakBoost": "After that, your XP increases by {{ step }}% every {{ every }} days, up to {{ max }}%.",
+        "challengeStreakBoostOne": "After that, your XP increases by {{ step }}% every challenge, up to {{ max }}%.",
+        "challengeStreakBoost": "After that, your XP increases by {{ step }}% every {{ every }} challenges, up to {{ max }}%."
       }
     },
     "contentReplace": {
