@@ -8,14 +8,15 @@ import {
   VpcrDecision,
   VpcrReviewCommentResponse,
   VpcrReviewSubmissionResponse,
-  VpcrSeverity,
 } from '../../data-access/review-challenge.models';
+import { VpcrCommentCardComponent } from '../vpcr-comment-card/vpcr-comment-card.component';
+import { vpcrCommentLocation } from '../vpcr-comment-location';
 
 /** Read-only summary of a student's submitted virtual peer code review. */
 @Component({
   selector: 'app-review-submission-summary',
   standalone: true,
-  imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, TPipe],
+  imports: [DatePipe, GenericBadge, GenericButton, GenericCallout, TPipe, VpcrCommentCardComponent],
   template: `
     <section class="page">
       <header class="page-header">
@@ -50,26 +51,12 @@ import {
       <section class="section">
         <h2>{{ 'vpcr.yourComments' | t }}</h2>
         @for (comment of data().comments; track comment.id ?? $index) {
-          <article class="comment">
-            <header>
-              <generic-badge tone="primary">
-                {{ targetLabel(comment.targetType) | t }}
-              </generic-badge>
-              @if (comment.severity) {
-                <generic-badge [tone]="severityTone(comment.severity)">
-                  {{ severityLabel(comment.severity) | t }}
-                </generic-badge>
-              }
-              <span class="muted">{{ commentLocation(comment) }}</span>
-            </header>
-            <p>{{ comment.body }}</p>
-            @if (comment.suggestedFix) {
-              <p class="suggestion">
-                <strong>{{ 'vpcr.suggestedFix' | t }}:</strong>
-                {{ comment.suggestedFix }}
-              </p>
-            }
-          </article>
+          <app-vpcr-comment-card
+            [severity]="comment.severity"
+            [location]="commentLocation(comment)"
+            [body]="comment.body ?? ''"
+            [suggestedFix]="comment.suggestedFix"
+          />
         } @empty {
           <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
         }
@@ -101,7 +88,7 @@ import {
       display: flex;
       flex-direction: column;
       gap: 0.25rem;
-      font-size: var(--fs-sm);
+      font-size: var(--fs-small);
       color: var(--text-secondary);
     }
     .section {
@@ -109,28 +96,9 @@ import {
       flex-direction: column;
       gap: 0.5rem;
     }
-    .comment {
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-card);
-      background: var(--bg-surface);
-      padding: 0.75rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-    .comment header {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-      align-items: flex-start;
-    }
     .muted {
       color: var(--text-secondary);
-      font-size: var(--fs-sm);
-    }
-    .suggestion {
-      border-left: 2px solid var(--accent-primary);
-      padding-left: 0.5rem;
+      font-size: var(--fs-small);
     }
     .grade-value {
       font-size: var(--fs-lg);
@@ -159,35 +127,7 @@ export class ReviewSubmissionSummaryComponent {
       : (source ?? 'vpcr.autoGrade.sourceAutomatic');
   }
 
-  severityLabel(severity: VpcrSeverity | null): string {
-    return severity
-      ? `vpcr.severity${severity.charAt(0)}${severity.slice(1).toLowerCase()}`
-      : 'vpcr.severity';
-  }
-
-  severityTone(severity: VpcrSeverity | null): 'danger' | 'gold' | 'primary' | 'neutral' {
-    if (severity === 'BLOCKER') return 'danger';
-    if (severity === 'MAJOR') return 'gold';
-    if (severity === 'MINOR') return 'primary';
-    return 'neutral';
-  }
-
-  targetLabel(target: string | null | undefined): string {
-    return target === 'PR_MESSAGE' ? 'vpcr.targetTypePrMessage' : 'vpcr.targetTypeFile';
-  }
-
   commentLocation(comment: VpcrReviewCommentResponse): string {
-    if (comment.targetType === 'PR_MESSAGE') {
-      const part = comment.prPart
-        ? this.i18n.t(
-            `vpcr.prPart${comment.prPart.charAt(0)}${comment.prPart.slice(1).toLowerCase()}`,
-          )
-        : this.i18n.t('vpcr.pullRequest');
-      const role = comment.branchRole
-        ? ` / ${this.i18n.t(`vpcr.branchRole${comment.branchRole.charAt(0)}${comment.branchRole.slice(1).toLowerCase()}`)}`
-        : '';
-      return `${part}${role}`;
-    }
-    return `${comment.filePath ?? ''}:${comment.startLine ?? ''}-${comment.endLine ?? ''} [${comment.side ?? ''}]`;
+    return vpcrCommentLocation(this.i18n, comment);
   }
 }

@@ -47786,6 +47786,8 @@
     "prStateLabel": "PR state",
     "headBranch": "Source branch",
     "baseBranch": "Target branch",
+    "commentLine": "line {{ line }}",
+    "commentRange": "from line {{ start }} to line {{ end }}",
     "conventions": "Conventions",
     "codeChanges": "Code changes",
     "submitReview": "Submit review",

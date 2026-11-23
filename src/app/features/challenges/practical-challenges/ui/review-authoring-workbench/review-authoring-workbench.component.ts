@@ -70,6 +70,7 @@ import {
   VpcrDiffSelection,
   VpcrDiffViewerComponent,
 } from '../../ui/vpcr-diff-viewer/vpcr-diff-viewer.component';
+import { vpcrSeverityLabelKey, vpcrSeverityTone } from '../../ui/vpcr-severity';
 
 type VpcrSampleFiles = readonly [VpcrFileInput, VpcrFileInput, VpcrFileInput];
 
@@ -1173,22 +1174,11 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   /** Semantic colour of a severity badge: the four levels in descending weight. */
-  protected severityTone(severity: VpcrSeverity): 'danger' | 'gold' | 'secondary' | 'neutral' {
-    switch (severity) {
-      case 'BLOCKER':
-        return 'danger';
-      case 'MAJOR':
-        return 'gold';
-      case 'MINOR':
-        return 'secondary';
-      default:
-        return 'neutral';
-    }
-  }
+  protected readonly severityTone = vpcrSeverityTone;
 
   /** Translated name of a severity, the same words the select offers. */
   protected severityLabel(severity: VpcrSeverity): string {
-    return this.i18n.t(`vpcr.severity${this.capitalize(severity)}`);
+    return this.i18n.t(vpcrSeverityLabelKey(severity));
   }
 
   /** Lines of a finding, as the list shows them under its file. */
@@ -1464,7 +1454,7 @@ export class ReviewAuthoringWorkbenchComponent {
   readonly severityOptions = computed<GenericSelectOption[]>(() =>
     VPCR_SEVERITIES.map(severity => ({
       value: severity,
-      label: this.i18n.t(`vpcr.severity${this.capitalize(severity)}`),
+      label: this.i18n.t(vpcrSeverityLabelKey(severity)),
     })),
   );
   readonly fileOptions = computed<GenericSelectOption[]>(() =>
@@ -2380,10 +2370,5 @@ export class ReviewAuthoringWorkbenchComponent {
     if (key !== fallbackKey) return this.i18n.t(key);
     if (error instanceof ApiError && error.message) return error.message;
     return this.i18n.t(fallbackKey);
-  }
-
-  private capitalize(value: string): string {
-    // ui-review: capitalize() builds the severity translation keys, not avatar initials
-    return value.charAt(0) + value.slice(1).toLowerCase();
   }
 }

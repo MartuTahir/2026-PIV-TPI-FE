@@ -4,7 +4,6 @@
 
 .page-header,
 .section-heading,
-.comment header,
 .actions,
 .meta {
   display: flex;
@@ -14,8 +13,7 @@
 }
 
 .page-header,
-.section-heading,
-.comment header {
+.section-heading {
   justify-content: space-between;
 }
 
@@ -23,8 +21,7 @@
   white-space: pre-wrap;
 }
 
-.card,
-.comment {
+.card {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-surface);
@@ -45,9 +42,4 @@
 .details dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.suggestion {
-  border-left: 2px solid var(--accent-primary);
-  padding-left: var(--space-2);
 }

@@ -47786,6 +47786,8 @@
     "prStateLabel": "Estado do PR",
     "headBranch": "Branch de origem",
     "baseBranch": "Branch de destino",
+    "commentLine": "linha {{ line }}",
+    "commentRange": "da linha {{ start }} até a linha {{ end }}",
     "conventions": "Convenções",
     "codeChanges": "Alterações no código",
     "submitReview": "Enviar revisão",

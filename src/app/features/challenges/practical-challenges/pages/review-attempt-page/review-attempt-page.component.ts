@@ -13,7 +13,6 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
@@ -73,6 +72,8 @@ import {
   VpcrDiffSelection,
   VpcrDiffViewerComponent,
 } from '../../ui/vpcr-diff-viewer/vpcr-diff-viewer.component';
+import { VpcrCommentCardComponent } from '../../ui/vpcr-comment-card/vpcr-comment-card.component';
+import { vpcrCommentLocation } from '../../ui/vpcr-comment-location';
 import { ReviewSubmissionSummaryComponent } from '../../ui/review-submission-summary/review-submission-summary.component';
 
 const DEFAULT_LIMITS: VpcrSubmissionLimits = {
@@ -87,7 +88,6 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   selector: 'app-review-attempt-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -96,6 +96,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     GenericSelect,
     GenericTextarea,
     TPipe,
+    VpcrCommentCardComponent,
     VpcrDiffViewerComponent,
     ReviewSubmissionSummaryComponent,
   ],
@@ -336,27 +337,16 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             </h2>
           </div>
           @for (comment of comments(); track $index; let index = $index) {
-            <article class="comment">
-              <header>
-                <generic-badge tone="primary">
-                  {{ targetLabel(comment.targetType) | t }}
-                </generic-badge>
-                <generic-badge [tone]="severityTone(comment.severity)">
-                  {{ severityLabel(comment.severity) | t }}
-                </generic-badge>
-                <span class="muted">{{ commentLocation(comment) }}</span>
-                <generic-button variant="ghost" size="sm" (click)="removeComment(index)">
-                  {{ 'common.actions.delete' | t }}
-                </generic-button>
-              </header>
-              <p>{{ comment.body }}</p>
-              @if (comment.suggestedFix) {
-                <p class="suggestion">
-                  <strong>{{ 'vpcr.suggestedFix' | t }}:</strong>
-                  {{ comment.suggestedFix }}
-                </p>
-              }
-            </article>
+            <app-vpcr-comment-card
+              [severity]="comment.severity"
+              [location]="commentLocation(comment)"
+              [body]="comment.body"
+              [suggestedFix]="comment.suggestedFix || null"
+            >
+              <generic-button actions variant="ghost" size="sm" (click)="removeComment(index)">
+                {{ 'common.actions.delete' | t }}
+              </generic-button>
+            </app-vpcr-comment-card>
           } @empty {
             <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
           }
@@ -867,27 +857,9 @@ export class ReviewAttemptPageComponent {
     return target === 'PR_MESSAGE' ? 'vpcr.targetTypePrMessage' : 'vpcr.targetTypeFile';
   }
 
-  protected severityLabel(severity: VpcrSeverity): string {
-    return `vpcr.severity${this.capitalize(severity)}`;
-  }
-
-  protected severityTone(severity: VpcrSeverity): 'danger' | 'gold' | 'primary' | 'neutral' {
-    if (severity === 'BLOCKER') return 'danger';
-    if (severity === 'MAJOR') return 'gold';
-    if (severity === 'MINOR') return 'primary';
-    return 'neutral';
-  }
-
-  protected commentLocation(comment: VpcrCommentDraft): string {
-    if (comment.targetType === 'PR_MESSAGE') {
-      const part = this.i18n.t(`vpcr.prPart${this.capitalize(comment.prPart)}`);
-      const role = comment.branchRole
-        ? ` / ${this.i18n.t(`vpcr.branchRole${this.capitalize(comment.branchRole)}`)}`
-        : '';
-      return `${part}${role}`;
-    }
-    return `${comment.filePath}:${comment.startLine}-${comment.endLine} [${comment.side}]`;
-  }
+  /** Where a comment points, in the words every screen that shows a review uses. */
+  protected readonly commentLocation = (comment: VpcrCommentDraft): string =>
+    vpcrCommentLocation(this.i18n, comment);
 
   protected languageLabel(language: string | null): string {
     if (!language) return '';

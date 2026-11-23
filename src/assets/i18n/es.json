@@ -47786,6 +47786,8 @@
     "prStateLabel": "Estado del PR",
     "headBranch": "Branch de origen",
     "baseBranch": "Branch destino",
+    "commentLine": "línea {{ line }}",
+    "commentRange": "desde la línea {{ start }} hasta la {{ end }}",
     "conventions": "Convenciones",
     "codeChanges": "Cambios en el código",
     "submitReview": "Enviar revisión",
