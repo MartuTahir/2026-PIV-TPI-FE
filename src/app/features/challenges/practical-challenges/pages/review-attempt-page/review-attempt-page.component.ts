@@ -89,6 +89,13 @@ const RANGE_PROBLEMS: readonly string[] = [
   'vpcr.validation.sideRequired',
 ];
 
+/** A heading of the comment list: the pull request message, or one file of the diff. */
+interface VpcrCommentGroup {
+  readonly key: string;
+  readonly label: string;
+  readonly comments: readonly VpcrCommentDraft[];
+}
+
 const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   maxComments: VPCR_MAX_COMMENTS,
   maxBodyChars: VPCR_MAX_BODY_CHARS,
@@ -315,18 +322,43 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           </generic-section-card>
 
           <generic-section-card [title]="'vpcr.yourComments' | t" [headingLevel]="2">
-            @for (comment of comments(); track $index; let index = $index) {
-              <app-vpcr-comment-card
-                [severity]="comment.severity"
-                [location]="commentLocation(comment)"
-                [body]="comment.body"
-                [suggestedFix]="comment.suggestedFix || null"
+            @if (commentGroups().length) {
+              <!-- A long review scrolls here instead of pushing the panel away. -->
+              <div
+                class="comment-list"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="'vpcr.yourComments' | t"
               >
-                <generic-button actions variant="ghost" size="sm" (click)="removeComment(index)">
-                  {{ 'common.actions.delete' | t }}
-                </generic-button>
-              </app-vpcr-comment-card>
-            } @empty {
+                @for (group of commentGroups(); track group.key) {
+                  <section class="comment-group">
+                    <h3 class="group-title">
+                      {{ group.label }}
+                      <generic-badge size="sm" tone="neutral">
+                        {{ 'vpcr.commentCount' | t: { count: group.comments.length } }}
+                      </generic-badge>
+                    </h3>
+                    @for (comment of group.comments; track comment) {
+                      <app-vpcr-comment-card
+                        [severity]="comment.severity"
+                        [location]="commentLocation(comment)"
+                        [body]="comment.body"
+                        [suggestedFix]="comment.suggestedFix || null"
+                      >
+                        <generic-button
+                          actions
+                          variant="ghost"
+                          size="sm"
+                          (click)="removeComment(comment)"
+                        >
+                          {{ 'common.actions.delete' | t }}
+                        </generic-button>
+                      </app-vpcr-comment-card>
+                    }
+                  </section>
+                }
+              </div>
+            } @else {
               <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
             }
           </generic-section-card>
@@ -475,6 +507,56 @@ export class ReviewAttemptPageComponent {
       ? this.commentProblems()
       : this.commentProblems().filter(problem => !RANGE_PROBLEMS.includes(problem)),
   );
+  /**
+   * The comments as the list shows them: the message about the pull request first, then one group
+   * per file in the order the diff draws them, each one ordered by line. A file without comments
+   * makes no group, so the list re-sorts itself as comments are added or removed.
+   */
+  readonly commentGroups = computed<readonly VpcrCommentGroup[]>(() => {
+    const comments = this.comments();
+    if (!comments.length) return [];
+    const messages: VpcrCommentDraft[] = [];
+    const byFile = new Map<string, VpcrCommentDraft[]>();
+    for (const comment of comments) {
+      if (comment.targetType === 'PR_MESSAGE') {
+        messages.push(comment);
+        continue;
+      }
+      const group = byFile.get(comment.filePath);
+      if (group) group.push(comment);
+      else byFile.set(comment.filePath, [comment]);
+    }
+    const fileOrder = new Map(
+      (this.content()?.diff.files ?? []).map((file, index) => [file.path, index]),
+    );
+    const groups: VpcrCommentGroup[] = [];
+    if (messages.length) {
+      groups.push({
+        key: 'pr-message',
+        label: this.i18n.t('vpcr.targetTypePrMessage'),
+        comments: [...messages].sort(
+          (first, second) =>
+            VPCR_PR_PARTS.indexOf(first.prPart) - VPCR_PR_PARTS.indexOf(second.prPart),
+        ),
+      });
+    }
+    const files = [...byFile.entries()].sort(
+      ([first], [second]) =>
+        (fileOrder.get(first) ?? Number.MAX_SAFE_INTEGER) -
+        (fileOrder.get(second) ?? Number.MAX_SAFE_INTEGER),
+    );
+    for (const [path, group] of files) {
+      groups.push({
+        key: `file:${path}`,
+        label: path,
+        comments: [...group].sort(
+          (first, second) => first.startLine - second.startLine || first.endLine - second.endLine,
+        ),
+      });
+    }
+    return groups;
+  });
+
   /** The problems that keep the review from being sent. They belong to the submit action. */
   /**
    * The problems the hint at the foot of the panel does not explain. A missing comment or decision
@@ -770,8 +852,9 @@ export class ReviewAttemptPageComponent {
     this.invalidateKey();
   }
 
-  protected removeComment(index: number): void {
-    this.comments.update(comments => comments.filter((_, current) => current !== index));
+  /** Removes the comment by its identity: a draft has no id, and the list is grouped. */
+  protected removeComment(comment: VpcrCommentDraft): void {
+    this.comments.update(comments => comments.filter(current => current !== comment));
     this.invalidateKey();
   }
 

@@ -12,6 +12,7 @@ import {
 } from '../../data-access/review-challenge-drafts.store';
 import { ReviewSubmissionService } from '../../data-access/review-submission.service';
 import {
+  VpcrCommentDraft,
   VpcrReviewContentStudentResponse,
   VpcrReviewSubmissionResponse,
 } from '../../data-access/review-challenge.models';
@@ -142,6 +143,22 @@ describe('ReviewAttemptPageComponent', () => {
     fixture.componentRef.setInput('attemptId', 'a1');
     fixture.detectChanges();
   });
+
+  /** A comment on a line of the proposed code. */
+  function fileComment(filePath: string, startLine: number, endLine = startLine): VpcrCommentDraft {
+    return {
+      targetType: 'FILE' as const,
+      filePath,
+      side: 'NEW' as const,
+      startLine,
+      endLine,
+      prPart: 'GENERAL' as const,
+      branchRole: null,
+      severity: 'MAJOR' as const,
+      body: `Comment on ${filePath}`,
+      suggestedFix: '',
+    };
+  }
 
   function call<T>(name: string, ...args: unknown[]): T {
     return (component as unknown as Record<string, (...values: unknown[]) => T>)[name](...args);
@@ -408,6 +425,54 @@ describe('ReviewAttemptPageComponent', () => {
 
     expect(component.comments()).toHaveLength(0);
     expect(component.localDraftMessage()).toBe('vpcr.localDraft.incompatible');
+  });
+
+  it('groups the comments by file in the order the diff draws them', () => {
+    component.comments.set([
+      fileComment('src/Policy.java', 9),
+      fileComment('src/Main.java', 12, 15),
+      fileComment('src/Main.java', 4),
+    ]);
+
+    expect(component.commentGroups().map(group => group.label)).toEqual([
+      'src/Main.java',
+      'src/Policy.java',
+    ]);
+    expect(component.commentGroups()[0].comments.map(comment => comment.startLine)).toEqual([
+      4, 12,
+    ]);
+  });
+
+  it('puts the comment on the pull request first and keeps files without comments out', () => {
+    component.comments.set([
+      fileComment('src/Main.java', 4),
+      {
+        ...fileComment('', 0, 0),
+        targetType: 'PR_MESSAGE',
+        prPart: 'TITLE',
+        body: 'Title feedback',
+      },
+    ]);
+
+    const groups = component.commentGroups();
+
+    expect(groups.map(group => group.key)).toEqual(['pr-message', 'file:src/Main.java']);
+    expect(groups[0].label).toBe('vpcr.targetTypePrMessage');
+    expect(groups).toHaveLength(2);
+  });
+
+  it('has no groups while nothing is commented', () => {
+    expect(component.commentGroups()).toEqual([]);
+  });
+
+  it('removes the comment it is given, whichever group shows it', () => {
+    const first = fileComment('src/Main.java', 4);
+    const second = fileComment('src/Policy.java', 9);
+    component.comments.set([first, second]);
+
+    call('removeComment', second);
+
+    expect(component.comments()).toEqual([first]);
   });
 
   it('clears the attempt draft after a successful submission', () => {
