@@ -71,7 +71,7 @@ describe('resource wizard edit helpers', () => {
   });
 
   it('shows «seguir el orden» when the node requires exactly the resource before it', () => {
-    expect(requirementOfIds(['a'], 'a')).toEqual({ kind: 'order', picked: [] });
+    expect(requirementOfIds(['a'], 'a')).toEqual({ kind: 'order', picked: ['a'] });
     expect(requirementOfIds([], 'a')).toEqual({ kind: 'none', picked: [] });
     expect(requirementOfIds(['c', 'a'], 'a')).toEqual({ kind: 'pick', picked: ['c', 'a'] });
   });

@@ -6722,16 +6722,16 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     expect(host().querySelector('app-page header.head generic-subtitle')).toBeNull();
   });
 
-  it('renders the stepper outside header actions and above the wizard', async () => {
+  it('renders the stepper in the header, beside the title, and not above the wizard', async () => {
     await createPage({ mountStep1: true });
 
-    expect(host().querySelector('app-page header.head .actions .cn-steps')).toBeNull();
-    const pageSection = host().querySelector('app-page section.page');
-    const stepper = pageSection?.querySelector(':scope > nav.cn-steps');
-    const wizard = pageSection?.querySelector(':scope > .cn-wizard');
+    const stepper = host().querySelector('app-page header.head .actions nav.cn-steps');
     expect(stepper).not.toBeNull();
-    expect(wizard).not.toBeNull();
-    expect(Boolean(stepper && wizard && stepper.compareDocumentPosition(wizard) & 4)).toBe(true);
+    expect(stepper?.querySelectorAll('button')).toHaveLength(5);
+    // It is not drawn a second time in the body of the page.
+    const pageSection = host().querySelector('app-page section.page');
+    expect(pageSection?.querySelector(':scope > nav.cn-steps')).toBeNull();
+    expect(pageSection?.querySelector(':scope > .cn-wizard')).not.toBeNull();
   });
 
   it('shows the basics card when creating with an unselected type and default icon', async () => {

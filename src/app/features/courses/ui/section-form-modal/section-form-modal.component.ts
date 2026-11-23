@@ -329,6 +329,19 @@ export class SectionFormModalComponent {
     });
   });
 
+  /**
+   * Whether the first step is complete, so the next one may be opened: a name that fits and a
+   * description that fits. The strip of steps shows the later ones locked until then.
+   */
+  readonly canAdvance = computed(() => {
+    const title = this.title().trim();
+    return (
+      !!title &&
+      title.length <= TITLE_MAX_LENGTH &&
+      this.description().length <= DESCRIPTION_MAX_LENGTH
+    );
+  });
+
   /** Position of the step on screen among the tabs. */
   readonly stepIndex = computed(() => this.tabs().findIndex(tab => tab.id === this.activeTab()));
   readonly isLastStep = computed(() => this.stepIndex() === this.tabs().length - 1);
