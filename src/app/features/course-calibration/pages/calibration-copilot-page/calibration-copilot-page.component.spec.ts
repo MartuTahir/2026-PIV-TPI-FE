@@ -1256,6 +1256,24 @@ describe('CalibrationCopilotPageComponent', () => {
       expect(text()).toContain('calibrationCopilot.limitReachedHeader');
     });
 
+    it('announces the reached limit once, not once in the header and once in the panel', () => {
+      setUp({ session: sessionView({ turn_count: 40, turn_limit: 40 }) });
+
+      const statuses = [...root(fixture).querySelectorAll('[role="status"]')].map(
+        element => element.textContent?.trim() ?? '',
+      );
+      expect(
+        statuses.filter(status => status.includes('calibrationCopilot.limitReachedHeader')),
+      ).toHaveLength(1);
+      expect(
+        statuses.filter(
+          status =>
+            status.includes('calibrationCopilot.limitReached') &&
+            !status.includes('calibrationCopilot.limitReachedHeader'),
+        ),
+      ).toHaveLength(0);
+    });
+
     it('offers reformulating a turn the server says is not retryable', () => {
       setUp({
         session: sessionView({ stage: 'FOCUS' }),

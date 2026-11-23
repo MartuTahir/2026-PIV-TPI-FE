@@ -188,8 +188,8 @@
   }
 
   @if (limitReached()) {
-    <div class="limit" role="status">
-      <generic-callout tone="warning" density="compact">
+    <div class="limit">
+      <generic-callout tone="warning" density="compact" [live]="false">
         {{ 'calibrationCopilot.limitReached' | t }}
       </generic-callout>
       <div class="actions">
