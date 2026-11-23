@@ -13618,7 +13618,8 @@
     },
     "blocks": {
       "STANDS_ALONE": "No se combina con la tecnología elegida.",
-      "STACK_WITHOUT_DATABASE": "El stack elegido no usa base de datos. Elegí un stack que la incluya o quitá la base del proyecto."
+      "STACK_WITHOUT_DATABASE": "El stack elegido no usa base de datos. Elegí un stack que la incluya o quitá la base del proyecto.",
+      "CHALLENGE_TYPE_UNSUPPORTED": "Refactorización no admite la base H2 con Spring Boot: usá el stack sin base de datos."
     }
   },
   "webStackChips": {
@@ -13665,8 +13666,7 @@
     },
     "compatibility": {
       "TECHNOLOGY_REQUIRED": "Requiere {{ technology }}: el desafío ya está armado con otra tecnología.",
-      "PERSISTENCE_CONFLICT": "Este stack no incluye la base de datos que ya elegiste.",
-      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING no admite un stack con H2 en memoria."
+      "CHALLENGE_TYPE_UNSUPPORTED": "Refactorización no admite un stack con H2 en memoria."
     }
   },
   "teachingDestination": {
@@ -35071,6 +35071,7 @@
       },
       "previewFailedTitle": "No se pudo completar la validación",
       "retryStored": "Reintentar validación guardada",
+      "retryStoredHint": "Vuelve a correr la validación guardada, la que habilita los intentos, sobre la versión guardada del desafío; por ejemplo, después de una falla del Sandbox. No usa los cambios sin guardar del editor: para eso está «Probar el borrador».",
       "status": {
         "NOT_RUN": "Sin ejecutar",
         "UNAVAILABLE": "Estado no disponible",
@@ -35160,6 +35161,7 @@
       "previewRunning": "Probando el borrador…",
       "previewHint": "Probar el borrador corre los tests (visibles y privados) y calcula las métricas con el contenido completo del editor, guardado o no: no cambia la línea base ni habilita los intentos.",
       "retryStored": "Volver a validar",
+      "retryStoredHint": "Vuelve a calcular la línea base guardada, la que habilita los intentos, sobre la versión guardada del desafío; por ejemplo, después de una falla del Sandbox. No usa los cambios sin guardar del editor: para eso está «Probar el borrador».",
       "retryRead": "Reintentar lectura",
       "status": {
         "NOT_RUN": "Sin ejecutar",

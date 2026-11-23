@@ -4722,7 +4722,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
       SPRING_PLAIN,
       { ...SPRING, id: 'java-down', available: false, reasonCode: 'STACK_NOT_ENABLED' },
     ]);
-    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'CHALLENGE_TYPE_UNSUPPORTED' });
     fixture.detectChanges();
 
     expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id]);
@@ -4751,14 +4751,14 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     showGeneratedRows();
     selection().stackOptions.set([SPRING, SPRING_PLAIN]);
     selection().chosenStackId.set(SPRING_PLAIN.id);
-    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'CHALLENGE_TYPE_UNSUPPORTED' });
     fixture.detectChanges();
 
     const notice = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-testid="cn-chosen-stack-unavailable"]',
     );
     expect(notice?.textContent?.trim()).toBe(
-      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Este stack no incluye la base de datos que ya elegiste. Elegí otro stack o quitalo.',
+      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Refactorización no admite un stack con H2 en memoria. Elegí otro stack o quitalo.',
     );
   });
 

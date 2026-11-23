@@ -13618,7 +13618,8 @@
     "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro.",
     "blocks": {
       "STANDS_ALONE": "Não se combina com a tecnologia escolhida.",
-      "STACK_WITHOUT_DATABASE": "O stack escolhido não usa banco de dados. Escolha um stack que o inclua ou remova o banco do projeto."
+      "STACK_WITHOUT_DATABASE": "O stack escolhido não usa banco de dados. Escolha um stack que o inclua ou remova o banco do projeto.",
+      "CHALLENGE_TYPE_UNSUPPORTED": "Refatoração não aceita o banco H2 com Spring Boot: use o stack sem banco de dados."
     }
   },
   "webStackChips": {
@@ -13665,8 +13666,7 @@
     },
     "compatibility": {
       "TECHNOLOGY_REQUIRED": "Requer {{ technology }}: o desafio já está montado com outra tecnologia.",
-      "PERSISTENCE_CONFLICT": "Este stack não inclui o banco de dados que você já escolheu.",
-      "CHALLENGE_TYPE_UNSUPPORTED": "REFACTORING não aceita um stack com H2 em memória."
+      "CHALLENGE_TYPE_UNSUPPORTED": "Refatoração não aceita um stack com H2 em memória."
     }
   },
   "teachingDestination": {
@@ -35166,6 +35166,7 @@
         "suiteMapUnwritable": "O desafio não foi salvo porque o mapa de suítes para componentes em tests/grading.yml não pôde ser gravado com segurança. Deixe-o como um bloco simples de primeiro nível, remova o que estiver em outro formato e salve novamente."
       },
       "retryStored": "Tentar novamente a validação salva",
+      "retryStoredHint": "Executa de novo a validação salva, a que habilita as tentativas, sobre a versão salva do desafio; por exemplo, depois de uma falha do Sandbox. Não usa as alterações não salvas do editor: para isso existe «Testar o rascunho».",
       "status": {
         "NOT_RUN": "Não executado",
         "UNAVAILABLE": "Estado não disponível",
@@ -35278,6 +35279,7 @@
       "previewRunning": "Testando o rascunho…",
       "previewHint": "Testar o rascunho executa os testes (visíveis e privados) e calcula as métricas com o conteúdo completo do editor, salvo ou não: não muda a linha de base nem habilita as tentativas.",
       "retryStored": "Revalidar",
+      "retryStoredHint": "Recalcula a linha de base salva, a que habilita as tentativas, sobre a versão salva do desafio; por exemplo, depois de uma falha do Sandbox. Não usa as alterações não salvas do editor: para isso existe «Testar o rascunho».",
       "retryRead": "Tentar leitura novamente",
       "status": {
         "NOT_RUN": "Não executado",

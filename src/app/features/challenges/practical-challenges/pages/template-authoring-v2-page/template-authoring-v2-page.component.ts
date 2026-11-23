@@ -535,6 +535,23 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
                       ) | t
                     }}
                   </button>
+                  <!-- Each action carries its own explanation, right after it. -->
+                  <generic-tooltip
+                    [text]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                    position="bottom"
+                    data-testid="preview-help"
+                  >
+                    <button
+                      genericButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [iconOnly]="true"
+                      [attr.aria-label]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                    >
+                      <generic-status-icon tone="info" [size]="16" />
+                    </button>
+                  </generic-tooltip>
                   @if (bugFixPreviewStatus(); as previewStatus) {
                     <generic-badge
                       [tone]="previewStatus.tone"
@@ -558,23 +575,25 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
                     >
                       {{ 'practicalAuthoringV2.bugFixBaseline.retryStored' | t }}
                     </generic-button>
-                  }
-                  <generic-tooltip
-                    [text]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
-                    position="bottom"
-                    data-testid="preview-help"
-                  >
-                    <button
-                      genericButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      [iconOnly]="true"
-                      [attr.aria-label]="'practicalAuthoringV2.bugFixBaseline.previewHint' | t"
+                    <generic-tooltip
+                      [text]="'practicalAuthoringV2.bugFixBaseline.retryStoredHint' | t"
+                      position="bottom"
+                      data-testid="retry-stored-help"
                     >
-                      <generic-status-icon tone="info" [size]="16" />
-                    </button>
-                  </generic-tooltip>
+                      <button
+                        genericButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        [iconOnly]="true"
+                        [attr.aria-label]="
+                          'practicalAuthoringV2.bugFixBaseline.retryStoredHint' | t
+                        "
+                      >
+                        <generic-status-icon tone="info" [size]="16" />
+                      </button>
+                    </generic-tooltip>
+                  }
                   <span id="bug-fix-preview-hint" class="preview-hint">
                     {{ 'practicalAuthoringV2.bugFixBaseline.previewHint' | t }}
                   </span>
@@ -615,6 +634,23 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
                       ) | t
                     }}
                   </button>
+                  <!-- Each action carries its own explanation, right after it. -->
+                  <generic-tooltip
+                    [text]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                    position="bottom"
+                    data-testid="refactoring-preview-help"
+                  >
+                    <button
+                      genericButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      [iconOnly]="true"
+                      [attr.aria-label]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                    >
+                      <generic-status-icon tone="info" [size]="16" />
+                    </button>
+                  </generic-tooltip>
                   @if (refactoringPreviewStatus(); as previewStatus) {
                     <generic-badge
                       [tone]="previewStatus.tone"
@@ -665,23 +701,25 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
                     >
                       {{ 'practicalAuthoringV2.refactoringBaseline.retryStored' | t }}
                     </generic-button>
-                  }
-                  <generic-tooltip
-                    [text]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
-                    position="bottom"
-                    data-testid="refactoring-preview-help"
-                  >
-                    <button
-                      genericButton
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      [iconOnly]="true"
-                      [attr.aria-label]="'practicalAuthoringV2.refactoringBaseline.previewHint' | t"
+                    <generic-tooltip
+                      [text]="'practicalAuthoringV2.refactoringBaseline.retryStoredHint' | t"
+                      position="bottom"
+                      data-testid="refactoring-retry-run-help"
                     >
-                      <generic-status-icon tone="info" [size]="16" />
-                    </button>
-                  </generic-tooltip>
+                      <button
+                        genericButton
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        [iconOnly]="true"
+                        [attr.aria-label]="
+                          'practicalAuthoringV2.refactoringBaseline.retryStoredHint' | t
+                        "
+                      >
+                        <generic-status-icon tone="info" [size]="16" />
+                      </button>
+                    </generic-tooltip>
+                  }
                 </div>
               }
               <div class="save-block">
