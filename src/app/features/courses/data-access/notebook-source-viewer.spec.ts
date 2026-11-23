@@ -130,6 +130,17 @@ describe('NotebookSourceViewer', () => {
     expect(viewer.open()).toBe(false);
   });
 
+  it('shows a PDF made from a summary from its file, without needing hasOriginal', async () => {
+    const viewer = setup();
+    viewer.showOwn('co-1', own({ kind: 'pdf', name: 'Resumen', generated: true }));
+    await settle();
+    expect(notebook.sourceFile).toHaveBeenCalledWith('co-1', 's1');
+    expect(viewer.body()).toEqual({
+      kind: 'preview',
+      preview: { kind: 'pdf', objectUrl: 'blob:test-1' },
+    });
+  });
+
   it('shows the text read, saying so, when the original was not kept', async () => {
     const viewer = setup();
     viewer.showOwn('co-1', own());

@@ -152,13 +152,14 @@ export class NotebookSourceViewer {
     const { cohortId, source } = target;
     const url = safeExternalUrl(source.url);
     if (url) return { mode: 'link', cohortId, id: source.id, url };
-    if (source.kind === 'file') {
+    if (source.kind === 'file' || source.kind === 'pdf') {
       return {
         mode: 'ownFile',
         cohortId,
         id: source.id,
         name: source.name,
-        original: source.hasOriginal === true,
+        // A PDF made from a summary always keeps its file: it is what "Descargar" serves.
+        original: source.kind === 'pdf' || source.hasOriginal === true,
       };
     }
     return { mode: 'ownText', cohortId, id: source.id };
