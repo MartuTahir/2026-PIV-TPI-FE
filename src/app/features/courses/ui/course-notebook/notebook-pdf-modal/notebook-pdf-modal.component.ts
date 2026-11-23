@@ -23,6 +23,7 @@ import {
   GenericSegmentedOption,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
   NotebookLabel,
@@ -69,6 +70,7 @@ export function pdfCost(pages: number, pagesPerInteraction: number): number {
     GenericInput,
     GenericModal,
     GenericSegmented,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './notebook-pdf-modal.component.html',
