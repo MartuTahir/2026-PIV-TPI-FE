@@ -261,13 +261,9 @@
           />
         }
         @if (view() === 'lifePending' && tab.id !== 'telemetry') {
-          <section
-            role="status"
-            aria-live="polite"
-            [attr.aria-label]="'practicalReview.states.lifePending.title' | t"
-          >
+          <section role="status" aria-live="polite" [attr.aria-label]="lifePendingTitleKey() | t">
             <generic-empty-state
-              [title]="'practicalReview.states.lifePending.title' | t"
+              [title]="lifePendingTitleKey() | t"
               [description]="lifePendingBodyKey() | t"
             />
           </section>
