@@ -369,7 +369,10 @@ export class AuctionDetailStudentPageComponent {
       // actual close time: before that end, say it closed early instead of a date in the future.
       // Once the planned end passes this falls back to "Cerró el <planned end>", which is only
       // exact when the auction ran to its end; the real time needs a `closed_at` from tpi-market.
+      // A cancelled auction did not close: it says so, with no date.
+      if (a.status === 'CANCELLED') return this.i18n.t(KEY + 'detail.cancelled');
       const plannedEnd = parseMarketDateTime(a.endsAt)?.getTime() ?? 0;
+      // Settling (EVALUATING_WINNER…), deserted and CLOSED all come from a close.
       const key = plannedEnd > this.now() ? 'detail.closedEarly' : 'detail.closedOn';
       return this.i18n.t(KEY + key, { end });
     }

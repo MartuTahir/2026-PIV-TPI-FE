@@ -354,6 +354,16 @@ describe('AuctionDetailStudentPageComponent', () => {
       );
     });
 
+    it('says a cancelled auction was cancelled, not that it closed early', async () => {
+      await open('11111111-1111-4111-8111-111111111111');
+      auctionResource.value.set({ ...auctions[0], status: 'CANCELLED' });
+      fixture.detectChanges();
+
+      const span = host().querySelector('.clock-card .span')?.textContent ?? '';
+      expect(span).toContain('marketplace.studentAuctions.detail.cancelled');
+      expect(span).not.toContain('closedEarly');
+    });
+
     it('tells nothing of a result while the auction is open', async () => {
       vi.spyOn(mockAuctionService, 'getOwnBid').mockReturnValue(
         of(ownBid({ amount: 80, status: 'WINNING' })),

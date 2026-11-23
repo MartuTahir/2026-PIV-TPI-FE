@@ -10108,6 +10108,7 @@
         "closesOn": "Encerra em {{ end }}",
         "closedOn": "Encerrou em {{ end }}",
         "closedEarly": "Encerrou antes do previsto (estava programado para {{ end }})",
+        "cancelled": "Cancelado antes do encerramento",
         "result": {
           "title": "Resultado",
           "WINNING": "Você ganhou este leilão com seu lance de {{ amount }} moedas.",

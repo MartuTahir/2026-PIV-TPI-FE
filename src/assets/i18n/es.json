@@ -10108,6 +10108,7 @@
         "closesOn": "Cierra el {{ end }}",
         "closedOn": "Cerró el {{ end }}",
         "closedEarly": "Se cerró antes de lo previsto (estaba programada para el {{ end }})",
+        "cancelled": "Se canceló antes del cierre",
         "result": {
           "title": "Resultado",
           "WINNING": "Ganaste esta subasta con tu puja de {{ amount }} monedas.",

@@ -129,42 +129,61 @@ describe('AuctionRankingComponent', () => {
   describe('once the auction is closed', () => {
     const closed: StudentAuctionItem = { ...visible, status: 'CLOSED' };
     const banner = (): string => host().querySelector('.banner')?.textContent ?? '';
+    const serverRanking = (position: number): AuctionRanking => ({
+      mode: 'VISIBLE',
+      totalBidders: 2,
+      myPosition: position,
+      myAmount: 700,
+      myPlacedAt: '2026-11-05T11:00:00',
+      missingToLead: position === 1 ? null : 350,
+      entries: [],
+    });
+    const showClosed = (
+      auction: StudentAuctionItem,
+      ranking: AuctionRanking | undefined,
+      result: 'WON' | 'LOST' | null,
+    ): void => {
+      fixture.componentRef.setInput('ranking', ranking);
+      fixture.componentRef.setInput('result', result);
+      show(auction, mine(700));
+    };
 
-    it('tells the leader they won, not that they are winning for now', () => {
-      show(closed, mine(1000));
+    it('tells the result of the bid: won, with why', () => {
+      showClosed(closed, undefined, 'WON');
 
       expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.WON');
       expect(banner()).toContain('marketplace.studentAuctions.ranking.wonDetail');
-      expect(banner()).not.toContain('leadingDetail');
     });
 
-    it('tells the outbid student they did not win, without what was missing to lead', () => {
-      show(closed, mine(700));
+    it('tells the result of the bid: lost, without what was missing to lead', () => {
+      showClosed(closed, undefined, 'LOST');
 
       expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.LOST');
       expect(host().querySelector('.banner .detail')).toBeNull();
     });
 
-    it('trusts the final status of the bid over the leading amount', () => {
-      fixture.componentRef.setInput('result', 'LOST');
+    it('does not infer a win from the leading amount while the result is unknown', () => {
+      fixture.componentRef.setInput('result', null);
       show(closed, mine(1000));
+
+      expect(host().querySelector('.banner')).toBeNull();
+    });
+
+    it('does not call the first place of a cancelled auction a win', () => {
+      showClosed({ ...visible, status: 'CANCELLED' }, serverRanking(1), null);
+
+      expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.finalPosition');
+      expect(banner()).not.toContain('banner.WON');
+    });
+
+    it('follows the bid over the place in the ranking', () => {
+      showClosed({ ...visible, status: 'CANCELLED' }, serverRanking(1), 'LOST');
 
       expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.LOST');
     });
 
-    it('shows the final place from the ranking of the server', () => {
-      fixture.componentRef.setInput('auction', closed);
-      fixture.componentRef.setInput('myBid', mine(700));
-      fixture.componentRef.setInput('ranking', {
-        mode: 'VISIBLE',
-        totalBidders: 2,
-        myPosition: 2,
-        myAmount: 700,
-        myPlacedAt: '2026-11-05T11:00:00',
-        missingToLead: 350,
-        entries: [],
-      });
-      fixture.detectChanges();
+    it('shows the final place without what was missing to lead', () => {
+      showClosed(closed, serverRanking(2), null);
 
       expect(banner()).toContain('marketplace.studentAuctions.ranking.banner.finalPosition');
       expect(banner()).not.toContain('marketplace.studentAuctions.ranking.missing');
