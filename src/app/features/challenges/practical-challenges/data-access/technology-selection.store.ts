@@ -13,7 +13,8 @@ import {
 } from './component-add.wire';
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
-import { ProgrammingLanguage } from './practical-challenges.models';
+import { ChallengeType, ProgrammingLanguage } from './practical-challenges.models';
+import { VPCR_LANGUAGES } from './review-challenge.models';
 import {
   CompatibilityInput,
   STANDALONE_LANGUAGE,
@@ -93,12 +94,15 @@ export class TechnologySelectionStore {
    * - the H2 entry only while Java is ticked;
    * - a frontend framework (it publishes no pairs of its own) only when some language publishes a pair of this
    *   modality with that frontend, so Angular never shows under a modality no backend serves it for.
-   * Without a chosen modality every entry is offered.
+   * Without a chosen modality every entry is offered. A VPCR challenge offers every entry too, so the ones a
+   * base-language review cannot take (SQL, a frontend, a database) stay visible and read as disabled instead
+   * of vanishing ({@link disabledReason}).
    */
   readonly offeredOptions = computed<readonly TechnologyOption[]>(() => {
     const type = this.challengeType();
     const options = this.options();
     if (!type) return options;
+    if (type === String(ChallengeType.VirtualPeerCodeReview)) return options;
     const ticked = this.picked();
     const javaTicked = options.some(option => option.language === 'JAVA' && ticked.has(option.id));
     const hasH2 = options.some(option => option.kind === 'persistence');
@@ -195,6 +199,8 @@ export class TechnologySelectionStore {
    * JavaScript-only selection. A single-file challenge has no backend, so it carries no stack.
    */
   readonly chosenStackId = computed<string | null>(() => {
+    // A VPCR review carries no web stack: the selector offers only its "no specific stack" card.
+    if (this.challengeType() === ChallengeType.VirtualPeerCodeReview) return null;
     const chosen = this.stackChoice();
     if (chosen == null || this.singleTechnology()) return null;
     const stack = this.stackOptions().find(option => option.id === chosen);
@@ -258,6 +264,8 @@ export class TechnologySelectionStore {
    * is offered. Reading what the platform published at all, with or without a pick, is {@link stackOptions}.
    */
   readonly offeredStacks = computed<readonly WebStackOption[]>(() => {
+    // A VPCR challenge never takes a web stack; the selector still draws its "no specific stack" card alone.
+    if (this.challengeType() === ChallengeType.VirtualPeerCodeReview) return [];
     const offered = new Set(this.offeredOptions().map(option => option.id));
     const blocks = this.stackBlocks();
     const chosen = this.chosenStackId();
@@ -271,6 +279,16 @@ export class TechnologySelectionStore {
       return offered.has(stack.technologyId) && blocks[stack.id] !== 'TECHNOLOGY_REQUIRED';
     });
   });
+
+  /**
+   * Whether the screen draws the stack selector: whenever a stack can be offered, or a VPCR
+   * challenge, whose selector shows only the "no specific stack" card so the concept stays visible.
+   */
+  readonly stackSelectorVisible = computed(
+    () =>
+      this.offeredStacks().length > 0 ||
+      this.challengeType() === ChallengeType.VirtualPeerCodeReview,
+  );
 
   /**
    * Why each technology cannot be added to the current selection, or null when it can. The pick
@@ -293,6 +311,17 @@ export class TechnologySelectionStore {
    * completion challenge shows the student one file, so it has no frontend and no persistence.
    */
   readonly singleTechnology = computed(() => isInlineType(this.challengeType()));
+
+  /**
+   * Whether the type is written in one standalone base language: bug hunting and code completion
+   * (one file graded against an answer key) and VPCR (a review of a plain base-language project,
+   * whose challenge carries a single language and whose files must share its extension). Unlike
+   * {@link singleTechnology}, a VPCR keeps its stack selector drawn, so only the pick logic uses
+   * this one.
+   */
+  private readonly oneLanguageOnly = computed(
+    () => this.singleTechnology() || this.challengeType() === ChallengeType.VirtualPeerCodeReview,
+  );
 
   /**
    * The functions the picked standalone language cannot take, because the half of the composition
@@ -343,7 +372,7 @@ export class TechnologySelectionStore {
     // Moving to a single-language type keeps the first standalone language of the pick; leaving it
     // drops the notice of what was removed, which only speaks of that type.
     effect(() => {
-      if (!this.singleTechnology()) {
+      if (!this.oneLanguageOnly()) {
         this.droppedIds.set([]);
         return;
       }
@@ -497,10 +526,20 @@ export class TechnologySelectionStore {
   /**
    * Why a technology cannot be ticked, or null when it can. The current challenge type never
    * disables it and ticking never moves the type: whether the pair is possible is the resolver's
-   * answer, and the author decides which of the two to change.
+   * answer, and the author decides which of the two to change. The one exception is a VPCR
+   * challenge, which reviews a plain base-language project: everything that is not one of the
+   * base languages is refused here so the card shows why, whatever the catalog published.
    */
   disabledReason(option: TechnologyOption): string | null {
-    return unavailableReasonOf(option);
+    const catalogReason = unavailableReasonOf(option);
+    if (catalogReason !== null) return catalogReason;
+    if (
+      this.challengeType() === ChallengeType.VirtualPeerCodeReview &&
+      (option.language === null || !(VPCR_LANGUAGES as readonly string[]).includes(option.language))
+    ) {
+      return 'technologySelector.vpcrNotAllowed';
+    }
+    return null;
   }
 
   /** Whether the type takes a single language and this entry is not one (a framework, H2). */
@@ -523,8 +562,8 @@ export class TechnologySelectionStore {
     const hasJava = this.options().some(entry => entry.language === 'JAVA' && next.has(entry.id));
     // A SQL-alone exercise takes no other technology, except under a type that takes a single
     // language: there SQL is just the language of the file, and the next tick replaces it.
-    if (checked && sql && next.has(sql.id) && id !== sql.id && !this.singleTechnology()) return;
-    if (checked && option?.kind === 'neutral' && !this.singleTechnology() && next.size > 0) {
+    if (checked && sql && next.has(sql.id) && id !== sql.id && !this.oneLanguageOnly()) return;
+    if (checked && option?.kind === 'neutral' && !this.oneLanguageOnly() && next.size > 0) {
       if (!hasJava || !h2 || this.disabledReason(h2) !== null) return;
       id = h2.id;
     }
@@ -542,7 +581,7 @@ export class TechnologySelectionStore {
     this.typeMoved.set(null);
     if (checked) {
       next.add(id);
-      if (this.singleTechnology()) {
+      if (this.oneLanguageOnly()) {
         next.clear();
         next.add(id);
       }
