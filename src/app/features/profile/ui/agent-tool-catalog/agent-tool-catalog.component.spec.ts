@@ -25,10 +25,8 @@ describe('AgentToolCatalogComponent', () => {
   });
 
   const results = (): string => host.querySelector('.results')?.textContent?.trim() ?? '';
-  const groupToggles = (): HTMLButtonElement[] =>
-    Array.from(
-      host.querySelectorAll<HTMLButtonElement>('.groups generic-disclosure button[aria-expanded]'),
-    );
+  const cards = (): HTMLElement[] => Array.from(host.querySelectorAll<HTMLElement>('.group-card'));
+  const rows = (): HTMLElement[] => Array.from(host.querySelectorAll<HTMLElement>('.tool-list li'));
   const scopeButton = (label: string): HTMLButtonElement | undefined =>
     Array.from(host.querySelectorAll<HTMLButtonElement>('generic-segmented button')).find(button =>
       button.textContent?.includes(label),
@@ -42,12 +40,51 @@ describe('AgentToolCatalogComponent', () => {
     fixture.detectChanges();
   }
 
-  it('shows every tool in its group, all of them folded', () => {
+  it('shows every tool and every group without interaction', () => {
     expect(results()).toBe(`${TOTAL} de ${TOTAL} herramientas`);
-    expect(groupToggles()).toHaveLength(AGENT_TOOL_GROUP_IDS.length);
-    expect(groupToggles().every(toggle => toggle.getAttribute('aria-expanded') === 'false')).toBe(
-      true,
+    expect(host.querySelector('.results')?.getAttribute('role')).toBe('status');
+    expect(cards()).toHaveLength(AGENT_TOOL_GROUP_IDS.length);
+    expect(rows()).toHaveLength(TOTAL);
+    expect(host.querySelector('generic-disclosure')).toBeNull();
+  });
+
+  it('shows each row with the description first and the tool name below', () => {
+    const tool = AGENT_TOOLS.find(item => item.name === 'get_rubric');
+    expect(tool).toBeDefined();
+    search('get_rubric');
+    const row = rows()[0];
+    expect(row.querySelector('.title')?.textContent?.trim()).toBe(
+      'Muestra la rúbrica de evaluación de un desafío práctico.',
     );
+    expect(row.querySelector('.meta')?.textContent?.trim()).toBe('get_rubric');
+  });
+
+  it('marks write rows apart from read rows', () => {
+    expect(host.querySelectorAll('.tool-list li.draft')).toHaveLength(DRAFTS);
+    expect(host.querySelectorAll('.tool-list li:not(.draft)')).toHaveLength(READS);
+  });
+
+  it('gives each group card an icon, its name, count and scope summary', () => {
+    const first = cards()[0];
+    const group = AGENT_TOOLS.filter(tool => tool.group === AGENT_TOOL_GROUP_IDS[0]);
+    expect(first.querySelector('generic-icon')).not.toBeNull();
+    expect(first.querySelector('[role="heading"][aria-level="3"]')?.textContent?.trim()).toBe(
+      'Cursos y estructura',
+    );
+    expect(first.querySelector('.group-count')?.textContent?.trim()).toBe(String(group.length));
+    expect(first.querySelector('.group-summary')?.textContent).toContain(`${group.length} Lectura`);
+    expect(first.querySelector('.group-summary')?.textContent).not.toContain('Escritura');
+    const second = cards()[1].querySelector('.group-summary')?.textContent ?? '';
+    expect(second).toContain('4 Escritura');
+    expect(second).not.toContain('Lectura');
+  });
+
+  it('shows the legend with the scope hint', () => {
+    const legend = host.querySelector('.legend');
+    expect(legend?.textContent).toContain('Lectura');
+    expect(legend?.textContent).toContain('Escritura');
+    expect(legend?.querySelectorAll('generic-badge')).toHaveLength(2);
+    expect(legend?.textContent?.trim().length).toBeGreaterThan('LecturaEscritura'.length);
   });
 
   it('counts the tools of each scope on the filter', () => {
@@ -56,36 +93,39 @@ describe('AgentToolCatalogComponent', () => {
     expect(scopeButton('Escritura')?.textContent).toContain(String(DRAFTS));
   });
 
-  it('filters by scope and keeps the groups folded', () => {
+  it('filters by scope, drops empty groups and keeps the counts', () => {
     scopeButton('Escritura')?.click();
     fixture.detectChanges();
     expect(results()).toBe(`${DRAFTS} de ${TOTAL} herramientas`);
-    expect(groupToggles().every(toggle => toggle.getAttribute('aria-expanded') === 'false')).toBe(
-      true,
+    expect(rows()).toHaveLength(DRAFTS);
+    const names = cards().map(card =>
+      card.querySelector('[role="heading"][aria-level="3"]')?.textContent?.trim(),
     );
+    expect(names).not.toContain('Cursos y estructura');
+    cards().forEach(card => {
+      expect(card.querySelector('.group-summary')?.textContent).not.toContain('Lectura');
+      expect(card.querySelector('.group-count')?.textContent?.trim()).toBe(
+        String(card.querySelectorAll('.tool-list li').length),
+      );
+    });
   });
 
-  it('opens the matching groups while there is text in the search', () => {
+  it('filters by text and keeps the matching rows visible', () => {
     search('pregunta');
     scopeButton('Escritura')?.click();
     fixture.detectChanges();
     expect(results()).toBe(`4 de ${TOTAL} herramientas`);
-    expect(groupToggles().every(toggle => toggle.getAttribute('aria-expanded') === 'true')).toBe(
-      true,
-    );
+    expect(rows()).toHaveLength(4);
     expect(host.textContent).toContain('create_items');
-
     search('');
-    expect(groupToggles().every(toggle => toggle.getAttribute('aria-expanded') === 'false')).toBe(
-      true,
-    );
+    expect(rows()).toHaveLength(DRAFTS);
   });
 
   it('marks each tool with its readable scope badge', () => {
     search('get_rubric');
-    const row = host.querySelector('.tool-list li');
-    expect(row?.textContent).toContain('get_rubric');
-    expect(row?.querySelector('generic-badge')?.textContent?.trim()).toBe('Lectura');
+    const row = rows()[0];
+    expect(row.textContent).toContain('get_rubric');
+    expect(row.querySelector('generic-badge')?.textContent?.trim()).toBe('Lectura');
   });
 
   it('offers to clear the filters when nothing matches', () => {

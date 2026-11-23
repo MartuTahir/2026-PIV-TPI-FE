@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { CameraController, yawMovement } from './camera-controller';
+import { CameraController, sizeWorldRenderer, yawMovement } from './camera-controller';
 
 function ctrl(): CameraController {
   const c = new CameraController(16 / 9);
@@ -164,6 +164,49 @@ describe('CameraController focus (unlock trip)', () => {
     c.startReading();
     expect(c.mode).toBe('reading');
     expect(onDone).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the canvas size', () => {
+  it('leaves the size of the canvas to the CSS and follows the screen density', () => {
+    const renderer = { setPixelRatio: vi.fn(), setSize: vi.fn() };
+    vi.stubGlobal('devicePixelRatio', 3);
+
+    sizeWorldRenderer(renderer, 1434, 1044);
+    vi.unstubAllGlobals();
+
+    expect(renderer.setPixelRatio).toHaveBeenCalledWith(2);
+    // With inline pixels the canvas could never grow again after a browser zoom out.
+    expect(renderer.setSize).toHaveBeenCalledWith(1434, 1044, false);
+  });
+
+  it('follows a canvas the layout resized, and stops when disposed', () => {
+    let notify: () => void = () => undefined;
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+        observe = vi.fn();
+        disconnect = disconnect;
+      },
+    );
+    const canvas = document.createElement('canvas');
+    Object.defineProperty(canvas, 'clientWidth', { value: 1400, configurable: true });
+    Object.defineProperty(canvas, 'clientHeight', { value: 700, configurable: true });
+    const onResize = vi.fn();
+    const camera = ctrl();
+    camera.bindInput(canvas, onResize);
+
+    notify();
+    camera.dispose();
+    vi.unstubAllGlobals();
+
+    expect(onResize).toHaveBeenCalledWith(1400, 700);
+    expect(camera.camera.aspect).toBe(2);
+    expect(disconnect).toHaveBeenCalledOnce();
   });
 });
 

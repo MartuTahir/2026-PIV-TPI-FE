@@ -91,7 +91,7 @@ function lastWeek(today: Date): { from: string; to: string } {
   from.setDate(from.getDate() - WEEK_DAYS);
   return { from: dayOf(from), to: dayOf(today) };
 }
-const VIEW_KEY = 'tpi.view.marketplace.store';
+const VIEW_KEY = 'tpi.view.marketplace';
 
 const CATEGORY_IDS = [
   'all',

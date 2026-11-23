@@ -1,11 +1,11 @@
 import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
 
 /**
- * Help of each concept on the creation/edition form and my attempts. The texts live in the `challenges.help.*` dictionaries. The evidence behind each
+ * Help of each concept on the creation/edition form. The texts live in the `challenges.help.*` dictionaries. The evidence behind each
  * text is in `help-sources.ts`, which only the spec reads, so it does not travel in the bundle.
  */
 export const CHALLENGES_HELP_TOPICS: Readonly<
-  Record<'challengeForm' | 'challengeTitle' | 'advancedSettings' | 'myAttempts', HelpTopic>
+  Record<'challengeForm' | 'challengeTitle' | 'advancedSettings', HelpTopic>
 > = {
   challengeForm: {
     id: 'challengeForm',
@@ -36,14 +36,5 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.advancedSettings.step3',
     ],
     staffKey: 'challenges.help.advancedSettings.staff',
-  },
-  myAttempts: {
-    id: 'myAttempts',
-    titleKey: 'challenges.help.myAttempts.title',
-    stepKeys: [
-      'challenges.help.myAttempts.step1',
-      'challenges.help.myAttempts.step2',
-      'challenges.help.myAttempts.step3',
-    ],
   },
 };

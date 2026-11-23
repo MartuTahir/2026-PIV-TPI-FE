@@ -2,43 +2,55 @@
   [title]="'challengeNodeCreate.basics.heading' | t"
   [headingLevel]="headingLevel()"
 >
-  <div headerEnd class="header-actions">
-    @if (readOnly()) {
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="disabled()"
-        (click)="changeExisting.emit()"
-      >
-        {{ 'challengeNodeCreate.basics.change' | t }}
-      </generic-button>
-      @if (canCreateNew()) {
+  @if (showActions()) {
+    <div headerEnd class="header-actions">
+      @if (canRestoreLinked()) {
+        <generic-button
+          variant="quiet"
+          size="sm"
+          [disabled]="disabled()"
+          (click)="restoreLinked.emit()"
+        >
+          {{ 'challengeNodeCreate.basics.restoreLinked' | t }}
+        </generic-button>
+      }
+      @if (readOnly()) {
         <generic-button
           variant="secondary"
           size="sm"
           [disabled]="disabled()"
-          (click)="createNew.emit()"
+          (click)="changeExisting.emit()"
         >
-          {{ 'challengeNodeCreate.basics.createNew' | t }}
+          {{ 'challengeNodeCreate.basics.change' | t }}
+        </generic-button>
+        @if (canCreateNew()) {
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="disabled()"
+            (click)="createNew.emit()"
+          >
+            {{ 'challengeNodeCreate.basics.createNew' | t }}
+          </generic-button>
+        }
+      } @else {
+        <generic-button
+          variant="secondary"
+          size="sm"
+          [disabled]="disabled()"
+          (click)="useExisting.emit()"
+        >
+          {{ 'challengeNodeCreate.basics.useExisting' | t }}
         </generic-button>
       }
-    } @else {
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="disabled()"
-        (click)="useExisting.emit()"
-      >
-        {{ 'challengeNodeCreate.basics.useExisting' | t }}
-      </generic-button>
-    }
-  </div>
+    </div>
+  }
 
-  @if (readOnly()) {
+  @if (readOnly() && showActions()) {
     <generic-callout class="chosen-callout" tone="info" density="compact" [live]="false">
       {{ 'challengeNodeCreate.basics.chosenRules' | t }}
     </generic-callout>
-  } @else if (!loading()) {
+  } @else if (!readOnly() && !loading()) {
     <p class="required-legend">{{ 'challengeNodeCreate.basics.requiredLegend' | t }}</p>
   }
 
@@ -75,33 +87,37 @@
           </div>
         }
 
-        <div class="field" role="group" [attr.aria-labelledby]="iconLabelId">
-          <div class="field-label" [id]="iconLabelId">
-            <span>{{ 'challengeNodeCreate.basics.iconLabel' | t }}</span>
-          </div>
-          <div class="icon-row">
-            <span class="icon-tile" aria-hidden="true">
-              <app-icon-3d [iconKey]="iconKey()" [size]="56" />
-            </span>
-            <div class="icon-meta">
-              <span class="icon-name">
-                @if (isDefaultIcon()) {
-                  {{ 'challengeNodeCreate.basics.iconDefault' | t: { name: iconLabel() } }}
-                } @else {
-                  {{ iconLabel() }}
-                }
+        @if (showIcon()) {
+          <div class="field" role="group" [attr.aria-labelledby]="iconLabelId">
+            <div class="field-label" [id]="iconLabelId">
+              <span>{{ 'challengeNodeCreate.basics.iconLabel' | t }}</span>
+            </div>
+            <div class="icon-row">
+              <span class="icon-tile" aria-hidden="true">
+                <app-icon-3d [iconKey]="iconKey()" [size]="56" />
               </span>
-              <generic-button
-                variant="secondary"
-                size="sm"
-                [disabled]="disabled()"
-                (click)="changeIcon.emit()"
-              >
-                {{ 'challengeNodeCreate.basics.changeIcon' | t }}
-              </generic-button>
+              <div class="icon-meta">
+                <span class="icon-name">
+                  @if (isDefaultIcon()) {
+                    {{ 'challengeNodeCreate.basics.iconDefault' | t: { name: iconLabel() } }}
+                  } @else {
+                    {{ iconLabel() }}
+                  }
+                </span>
+                @if (showActions()) {
+                  <generic-button
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="disabled()"
+                    (click)="changeIcon.emit()"
+                  >
+                    {{ 'challengeNodeCreate.basics.changeIcon' | t }}
+                  </generic-button>
+                }
+              </div>
             </div>
           </div>
-        </div>
+        }
       </div>
 
       <div class="field">
@@ -115,6 +131,7 @@
         <div
           genericRadioList
           class="type-grid"
+          [class.is-readonly]="readOnly()"
           [class.is-invalid]="!readOnly() && !!typeError()"
           [attr.aria-labelledby]="typeLabelId"
           [attr.aria-describedby]="!readOnly() && typeError() ? typeErrorId : null"

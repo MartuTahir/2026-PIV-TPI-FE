@@ -114,3 +114,21 @@ export const isRestricted = (selection: ChallengeAudienceSelection): boolean =>
  */
 export const hasPicks = (selection: ChallengeAudienceSelection): boolean =>
   selection.groups.length > 0 || selection.students.length > 0;
+
+/**
+ * Whether two selections name the same audience: the same mode and, when restricted, the same groups
+ * and students (in any order). Two "everyone" selections are the same whatever their lists hold.
+ * @param a one selection
+ * @param b the other one
+ * @returns true when a save of one would store the same as the other
+ */
+export const sameAudience = (
+  a: ChallengeAudienceSelection,
+  b: ChallengeAudienceSelection,
+): boolean => {
+  if (a.mode !== b.mode) return false;
+  if (!isRestricted(a)) return true;
+  const same = (x: readonly string[], y: readonly string[]): boolean =>
+    x.length === y.length && [...x].sort().join('|') === [...y].sort().join('|');
+  return same(a.groups, b.groups) && same(a.students, b.students);
+};

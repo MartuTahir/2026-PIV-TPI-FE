@@ -17,6 +17,11 @@
       {{ 'courses.notebook.sources.findingMaterial' | t }}
     </generic-callout>
   }
+  @if (pdfNeedsSummary()) {
+    <generic-callout tone="info" density="compact" [live]="true">
+      {{ 'courses.notebook.summary.needsSummary' | t }}
+    </generic-callout>
+  }
   @if (sourceActionFailed()) {
     <generic-callout tone="danger" density="compact" [live]="true">
       {{ 'courses.notebook.sources.opError' | t }}
@@ -34,6 +39,17 @@
       [counters]="state.sourceCounters()"
       [maxFileMb]="maxFileMb()"
       [loading]="firstLoad()"
+      [plan]="state.summaryPlan()"
+      [summaryVersion]="state.summaryVersion()"
+      [summaryText]="summaryMessage()?.text ?? ''"
+      [selectedSourcesCount]="state.selectedCount()"
+      [pdfEnabled]="state.pdfEnabled()"
+      [planSaving]="planSaving()"
+      [planError]="planError()"
+      [generatedSelected]="state.generatedSelected()"
+      [(tab)]="sourcesTab"
+      (createPdf)="openPdf()"
+      (planChange)="savePlan($event)"
       (add)="openAdd()"
       (writeNote)="writeNote()"
       (sourceChange)="onSourceChange($event)"
@@ -45,7 +61,13 @@
     />
   </ng-template>
 
-  <div #frame class="notebook" [class.is-narrow]="narrow()" [style.block-size.px]="frameHeight()">
+  <div
+    #frame
+    class="notebook"
+    [class.is-narrow]="narrow()"
+    [class.is-summarizing]="summarizing()"
+    [style.block-size.px]="frameHeight()"
+  >
     @if (narrow()) {
       <div class="narrow-bar">
         <generic-button variant="secondary" size="sm" icon="book" (click)="drawerOpen.set(true)">
@@ -118,7 +140,10 @@
         (clearChat)="clearOpen.set(true)"
         (saveSummary)="saveSummary($event)"
         [settingsOpen]="settingsOpen()"
+        [canUseCourseKey]="keyChoiceEnabled"
         (openSettings)="openSettings()"
+        (useCourseKey)="openSettings('key')"
+        (pdfCommand)="onPdfCommand()"
       />
     </div>
   </div>
@@ -148,12 +173,15 @@
     [inConversation]="conversationId() !== ''"
     [saving]="settingsBusy()"
     [error]="settingsError()"
+    [startTab]="settingsTab()"
     [keySource]="keySource()"
     [hasOwnKey]="hasOwnKey()"
+    [keyReason]="keyReason()"
+    [courseProviders]="courseProviders()"
+    [ownDailyLimit]="ownDailyLimit()"
     [courseKeySummary]="courseKeySummary()"
     [keyChoiceEnabled]="keyChoiceEnabled"
     (save)="saveSettings($event)"
-    (restore)="restoreSettings($event)"
     (reloadProfile)="profileRef.reload()"
     (manageKeys)="manageKeys()"
   />
@@ -180,11 +208,38 @@
     (saved)="saveNote($event)"
   />
 
-  <app-notebook-source-text-modal
-    [(open)]="textOpen"
-    [text]="textRead()"
-    [loading]="textLoading()"
-    [failed]="textFailed()"
+  <app-notebook-pdf-modal
+    [(open)]="pdfOpen"
+    [plan]="state.summaryPlan()"
+    [version]="state.summaryVersion()"
+    [selectedSourcesCount]="state.selectedCount()"
+    [pdf]="state.pdf()"
+    [studentKey]="lane() === 'STUDENT_KEY'"
+    [remainingInteractions]="interactionsLeft()"
+    [totalInteractions]="interactionsTotal()"
+    [ownFilesUsed]="state.ownFileCount()"
+    [maxFiles]="state.limits().maxFiles ?? null"
+    [labels]="state.labels()"
+    [busy]="pdfBusy()"
+    [failure]="pdfFailureKey()"
+    [failureMax]="pdfFailureMax()"
+    (submitPdf)="requestPdf($event)"
+  />
+
+  <app-notebook-source-viewer-modal
+    [open]="viewer.open()"
+    (openChange)="viewerOpenChange($event)"
+    [name]="viewer.title()"
+    [body]="viewer.body()"
+    [loading]="viewer.loading()"
+    [failed]="viewer.failed()"
+    [link]="viewer.link()"
+    [downloadable]="viewer.downloadable()"
+    [canOpenInNewTab]="viewer.courseFileId() !== null"
+    [busy]="viewer.busy()"
+    (retry)="viewer.reload()"
+    (download)="viewer.downloadOriginal()"
+    (openInNewTab)="viewer.openCourseFileInNewTab()"
   />
 
   <generic-modal

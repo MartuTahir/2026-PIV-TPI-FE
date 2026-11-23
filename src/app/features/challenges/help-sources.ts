@@ -31,10 +31,4 @@ export const CHALLENGES_HELP_SOURCES: Readonly<
     `${REPO}/types/challenge-settings.ts (L45-120)`,
     OWNER,
   ],
-  myAttempts: [
-    `${REPO}/pages/my-attempts-page/my-attempts-page.component.ts (L133-180)`,
-    `${REPO}/data-access/my-attempts.models.ts (L45-66)`,
-    `${REPO}/data-access/submission-tracking.models.ts (L30-36, L73-101)`,
-    OWNER,
-  ],
 };

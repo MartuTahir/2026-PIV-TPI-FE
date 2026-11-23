@@ -128,6 +128,44 @@ describe('backendItemsToAccountingItems', () => {
     ]);
   });
 
+  it('maps durationMinutes and expiresAt and keeps apart activated TTL items with different expirations', () => {
+    const items = backendItemsToAccountingItems([
+      instance('i-1', {
+        durationMinutes: 60,
+        expiresAt: null,
+        remainingUses: undefined,
+        maxCharges: undefined,
+      }),
+      instance('i-2', {
+        durationMinutes: 60,
+        expiresAt: null,
+        remainingUses: undefined,
+        maxCharges: undefined,
+      }),
+      instance('i-3', {
+        durationMinutes: 60,
+        expiresAt: '2026-11-22T20:00:00Z',
+        remainingUses: undefined,
+        maxCharges: undefined,
+      }),
+      instance('i-4', {
+        durationMinutes: 60,
+        expiresAt: '2026-11-22T21:00:00Z',
+        remainingUses: undefined,
+        maxCharges: undefined,
+      }),
+    ]);
+
+    expect(items.length).toBe(3);
+    expect(items[0].quantity).toBe(2);
+    expect(items[0].durationMinutes).toBe(60);
+    expect(items[0].expiresAt).toBeNull();
+    expect(items[1].quantity).toBe(1);
+    expect(items[1].expiresAt).toBe('2026-11-22T20:00:00Z');
+    expect(items[2].quantity).toBe(1);
+    expect(items[2].expiresAt).toBe('2026-11-22T21:00:00Z');
+  });
+
   it('draws each unit with the icon the professor chose and keeps differently drawn units apart', () => {
     const items = backendItemsToAccountingItems([
       instance('i-1', { iconShape: 3, iconVariant: 'azure' }),

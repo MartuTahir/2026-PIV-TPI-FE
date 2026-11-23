@@ -6,6 +6,7 @@ import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.c
 import type { AnimationClip } from 'three';
 
 import { AvatarEmotesComponent } from '../../ui/avatar-emotes/avatar-emotes.component';
+import { LockedNodeReasonComponent } from '../../ui/unit-node-list/locked-node-reason.component';
 import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
@@ -97,6 +98,7 @@ import {
 import { fogNodeOf } from '../../domain/world-gen/fog-spots';
 import { ruleLeaves } from '../../domain/rule-tree';
 import {
+  blocksOnlyTheAttempt,
   prerequisitesOf,
   sectionLockState,
   unitLockMessage,
@@ -318,6 +320,7 @@ function isLookupFailure(err: unknown): boolean {
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
+    LockedNodeReasonComponent,
     NodeMenuDetailComponent,
     Icon3dComponent,
     UnlockBannerComponent,
@@ -554,7 +557,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       .filter(x => moduleId === undefined || x.moduleId === moduleId)
       .map(x => ({
         id: x.attachmentId,
-        title: x.title,
+        // A character never names a content the student cannot see yet (HU-05 CA2).
+        title: this.lockedEntryOf(x.attachmentId) ? this.i18n.t('nodeDetail.lockedTitle') : x.title,
         emoji: ATTACHMENT_EMOJI[x.type],
         read: visited.has(x.attachmentId),
       }));
@@ -567,7 +571,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return {
       character: npc.character,
       sectionTitle: this.title(),
-      challengeTitle: tower?.title ?? '',
+      challengeTitle: this.lockedEntryOf(npc.moduleId)
+        ? this.i18n.t('hexWorld.lockedNode.challengeTitle')
+        : (tower?.title ?? ''),
       challenge: tower?.challenge ?? 'practical',
       passed: this.towerDisplayState(npc.moduleId) === 'passed',
       hasRealChallenge: !!this.activityOf(npc.moduleId)?.challengeId,
@@ -1130,6 +1136,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
     return unitNodeEntriesOf(section, this.store.progress(), this.unitNodes());
   });
+  /**
+   * The entry of a node the student cannot reach yet. Left out: a recovery node, meant to be seen
+   * while it waits; a lock that only stops the attempt, which has its own message; and a state
+   * still unknown (progress loading, a service down), where the gate has the last word.
+   */
+  private lockedEntryOf(nodeId: string | undefined): UnitNodeEntry | undefined {
+    if (!nodeId || !this.isStudentSession()) return undefined;
+    const entry = this.unitEntries().find(candidate => candidate.id === nodeId);
+    if (entry?.status !== 'locked') return undefined;
+    if (entry.livesPolicy === 'RECOVERY' || this.activityOf(nodeId)?.livesPolicy === 'RECOVERY') {
+      return undefined;
+    }
+    const reason = entry.blockReason;
+    const settled = !!reason && reason !== 'unknown' && reason !== 'origin_unavailable';
+    return settled && !blocksOnlyTheAttempt(reason) ? entry : undefined;
+  }
+
+  /** The tower in front of the student, when it is locked and it has no attempt of theirs. */
+  protected readonly lockedTowerEntry = computed(() => {
+    const target = this.interactionTarget();
+    if (target?.kind !== 'tower' || this.towerDisplayState(target.id) !== 'normal')
+      return undefined;
+    return this.lockedEntryOf(target.id);
+  });
+
+  /** Title of the unavailable-challenge panel when its tower is locked: never the node's name. */
+  protected readonly lockedChallengeTitle = computed(() =>
+    this.lockedEntryOf(this.challenge()?.moduleId)
+      ? this.i18n.t('hexWorld.lockedNode.challengeTitle')
+      : null,
+  );
+
+  /** The locked content on screen, unless a date already explains it better. */
+  protected readonly lockedContentEntry = computed(() =>
+    this.contentAvailabilityCopy() ? undefined : this.lockedEntryOf(this.detailNodeId()),
+  );
+
   /** Availability notice shown on the 3D content card and its detail eye. */
   protected readonly contentAvailabilityNotice = computed((): AvailabilityNotice | undefined => {
     const nodeId = this.detailNodeId();
@@ -1507,12 +1550,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     void this.world3d.refreshAvatar();
   }
 
-  /** Overlays and the emote wheel hold the character still. */
+  /**
+   * Overlays and the emote wheel hold the character still. The unit's node list does not: it is a
+   * side panel, and the student keeps walking and turning the camera while it stays open.
+   */
   private readonly emoteWheelOpen = signal(false);
   private readonly controlsLocked = computed(
     () =>
       this.settingsOpen() ||
-      this.contentsOpen() ||
       this.nodeMenuDetail() !== null ||
       this.emoteWheelOpen() ||
       this.chestCourseId() !== null,
@@ -2040,7 +2085,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       return;
     }
-    if (this.contentsOpen() && e.key === 'Escape') {
+    // The node list stays open beside a talk: Escape ends the talk first (focus is in its box), and
+    // inside the list the popover takes Escape itself.
+    if (this.contentsOpen() && e.key === 'Escape' && !this.dialogue()) {
       e.preventDefault();
       this.closeContents();
       return;

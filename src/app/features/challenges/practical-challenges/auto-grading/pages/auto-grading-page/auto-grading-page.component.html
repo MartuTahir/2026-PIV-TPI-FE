@@ -111,9 +111,16 @@
         [attr.aria-busy]="budget.isLoading() ? 'true' : null"
       >
         <div class="auto-grading-card-head">
-          <generic-title class="auto-grading-card-title" [id]="budgetTitleId" [level]="2">
-            {{ 'assistantUsageBudget.cardTitle' | t }}
-          </generic-title>
+          <span class="auto-grading-card-title-row">
+            <generic-title class="auto-grading-card-title" [id]="budgetTitleId" [level]="2">
+              {{ 'assistantUsageBudget.cardTitle' | t }}
+            </generic-title>
+            <app-help-hint
+              data-testid="budget-scope"
+              [title]="'assistantUsageBudget.cardTitle' | t"
+              [steps]="['assistantUsageBudget.scope' | t]"
+            />
+          </span>
           <span class="auto-grading-card-sub">{{ 'assistantUsageBudget.cardSubtitle' | t }}</span>
           @if (budgetDirty()) {
             <div class="auto-grading-card-actions">
@@ -145,10 +152,6 @@
             [saving]="budgetSaving()"
             [readOnly]="!canEditBudget()"
           />
-          <p class="auto-grading-card-note" data-testid="budget-scope">
-            <generic-icon name="info" [size]="14" />
-            <span>{{ 'assistantUsageBudget.scope' | t }}</span>
-          </p>
           @if (!canEditBudget()) {
             <p class="auto-grading-card-note" data-testid="budget-read-only">
               <generic-icon name="lock" [size]="14" />
@@ -175,8 +178,9 @@
         [publishedYaml]="publishedGradingYaml()"
         [cardsCount]="store.cards().length"
         [cardErrors]="cardErrorsSummary()"
+        [blockedReason]="yamlBlockedReason()"
         [targetChange]="targetChange()"
-        (review)="reviewFirstError()"
+        (review)="onYamlReview()"
       />
       <div footer>
         <generic-button variant="secondary" (click)="yamlDrawerOpen.set(false)">
@@ -191,19 +195,18 @@
       <p>{{ 'autoGrading.languageFileTests' | t }}</p>
     }
 
-    @if (showSaveBar()) {
-      <app-save-bar
-        [status]="saveBarStatus()"
-        [dirty]="isDirty()"
-        [blockerKey]="saveBlocker()?.key ?? null"
-        [blockerText]="saveBlocker()?.text ?? ''"
-        [showToTop]="showToTop()"
-        (save)="onSave()"
-        (blockedSave)="onBlockedSave()"
-        (review)="reviewFirstError()"
-        (toTop)="scrollToTop()"
-      />
-    }
+    <app-save-bar
+      [barVisible]="showSaveBar()"
+      [status]="saveBarStatus()"
+      [dirty]="isDirty()"
+      [blockerKey]="saveBlocker()?.key ?? null"
+      [blockerText]="saveBlocker()?.text ?? ''"
+      [showToTop]="showToTop()"
+      (save)="onSave()"
+      (blockedSave)="onBlockedSave()"
+      (review)="reviewFirstError()"
+      (toTop)="scrollToTop()"
+    />
   }
 
   <!-- The assistant budget is saved on its own, apart from the grading.yml of the page Save. -->

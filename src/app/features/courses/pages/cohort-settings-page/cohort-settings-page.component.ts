@@ -87,6 +87,7 @@ import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadm
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { ItemCategoryService } from '../../../challenges/theoretical-challenges/data-access/item-category.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -468,6 +469,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
   private readonly questionBank = inject(TheoryBankService);
+  private readonly questionCategories = inject(ItemCategoryService);
   private readonly cohortList = inject(CohortFacade);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -1024,6 +1026,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
                         switchMap(questions =>
                           cloneSelectedCourseQuestions(
                             this.questionBank,
+                            this.questionCategories,
+                            event.originCohortId,
                             questions,
                             new Set(event.selection?.questionIds ?? []),
                             clonedCohort.id,

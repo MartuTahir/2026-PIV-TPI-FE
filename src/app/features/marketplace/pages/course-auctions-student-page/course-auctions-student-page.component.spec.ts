@@ -457,7 +457,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
       .map(card => (card.componentInstance as StudentAuctionCardComponent).layout());
     expect(rows).toEqual(['row', 'row']);
     expect((fixture.nativeElement as HTMLElement).querySelector('.list-head')).toBeNull();
-    localStorage.removeItem('tpi.view.marketplace.auctions-student');
+    localStorage.removeItem('tpi.view.marketplace');
   });
 
   it('pages by the size the student picks in each view, from the first page', () => {
@@ -487,7 +487,7 @@ describe('CourseAuctionsStudentPageComponent', () => {
     paging.setViewMode('cards');
     fixture.detectChanges();
     expect(cards()).toBe(12);
-    localStorage.removeItem('tpi.view.marketplace.auctions-student');
+    localStorage.removeItem('tpi.view.marketplace');
   });
 
   it('shows the error state when the auctions fail to load', () => {

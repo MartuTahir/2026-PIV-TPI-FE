@@ -125,7 +125,8 @@ export class AvatarRunLoaderComponent {
 
   /**
    * Drops the card around the stage, for screens where the loader floats over a scene of its own
-   * (the world of the roadmap). The biome accent still tints the meter and the badge.
+   * (the worlds map and the world of the roadmap). The biome accent still tints the meter and the
+   * badge.
    */
   readonly bare = input(false, { transform: booleanAttribute });
 

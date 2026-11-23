@@ -28,7 +28,6 @@ const item = (
   kind,
   icon: { shape: 1, variant: 'default' },
   rarity: prize.rarity,
-  blockedReason: null,
 });
 
 const form = (

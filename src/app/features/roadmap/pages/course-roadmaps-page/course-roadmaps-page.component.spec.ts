@@ -13,6 +13,10 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import type { CourseRoadmap } from '../../data-access/course-roadmaps/course-roadmaps.models';
+import {
+  RecoveryEventsService,
+  type RecoveryStreamEvent,
+} from '../../data-access/recovery/recovery-events.service';
 import { CourseRoadmapsPageComponent } from './course-roadmaps-page.component';
 
 @Component({
@@ -66,11 +70,23 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
   let http: HttpTestingController;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   const logger = { error: vi.fn() };
+  let emitStreamEvent: (type: RecoveryStreamEvent) => void;
+  const unsubscribeStream = vi.fn<() => void>();
+  const courseStream = {
+    subscribe: vi.fn(
+      (_courseCohortId: string, listener: (type: RecoveryStreamEvent) => void): (() => void) => {
+        emitStreamEvent = listener;
+        return unsubscribeStream;
+      },
+    ),
+  };
 
   beforeEach(() => {
     mockOverlayLayout();
     localStorage.clear();
     logger.error.mockClear();
+    courseStream.subscribe.mockClear();
+    unsubscribeStream.mockClear();
     toast = { success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
@@ -79,6 +95,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
         { provide: LoggerService, useValue: logger },
+        { provide: RecoveryEventsService, useValue: courseStream },
         provideRouter([
           {
             path: 'teacher/course/:id',
@@ -176,6 +193,47 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     // Only the primary roadmap has the primary badge or hides the make-primary action.
     expect(control('Hacer principal Roadmap principal')).toBeUndefined();
     expect(control('Editar Roadmap principal')).toBeDefined();
+  });
+
+  it('reads the list and the multiple-roadmaps switch again when the course streams roadmaps_changed', async () => {
+    await open([PRIMARY], false);
+    expect(courseStream.subscribe).toHaveBeenCalledWith('c-1', expect.any(Function));
+
+    emitStreamEvent('roadmaps_changed');
+    // Not `settle()`: the page waits for the two reads it just asked for, and they are answered below.
+    harness.detectChanges();
+
+    http.expectOne(LIST_URL).flush(envelope([PRIMARY, PRACTICE]));
+    http
+      .expectOne(SETTINGS_URL)
+      .flush(envelope({ courseId: 'c-1', multipleRoadmapsAllowed: true }));
+    await settle();
+
+    expect(
+      component()
+        .roadmaps()
+        .map(roadmap => roadmap.roadmapId),
+    ).toEqual(['r-1', 'r-2']);
+    expect(component().allowMultiple()).toBe(true);
+  });
+
+  it('ignores the stream events that are not about roadmaps', async () => {
+    await open([PRIMARY]);
+
+    emitStreamEvent('badges_changed');
+    emitStreamEvent('progress_changed');
+    harness.detectChanges();
+
+    http.expectNone(LIST_URL);
+    http.expectNone(SETTINGS_URL);
+  });
+
+  it('closes its stream subscription when the page goes away', async () => {
+    await open([PRIMARY]);
+
+    harness.fixture.destroy();
+
+    expect(unsubscribeStream).toHaveBeenCalled();
   });
 
   it('links each roadmap to its map with ?roadmap=<id>', async () => {

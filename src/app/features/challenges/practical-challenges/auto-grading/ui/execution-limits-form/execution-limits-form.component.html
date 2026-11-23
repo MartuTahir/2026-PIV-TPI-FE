@@ -10,6 +10,7 @@
     />
     <app-help-hint
       class="execution-limits-form-profile-help"
+      appHelpHintBesideTitle="label"
       data-help-topic="profile"
       [topic]="help.profile"
     />
@@ -73,11 +74,14 @@
         <generic-input
           data-testid="timeout-custom"
           type="text"
+          inputmode="numeric"
           unit="s"
           [label]="'autoGrading.limitOtherTimeout' | t"
           [labelHidden]="true"
           [placeholder]="'autoGrading.limitOther' | t"
           [ariaDescribedBy]="timeoutDescribedBy()"
+          [invalid]="timeoutCustomError() !== ''"
+          [touched]="true"
           [disabled]="disabled()"
           [value]="timeoutCustomValue()"
           (valueChange)="onTimeoutCustomChange($event)"
@@ -130,11 +134,14 @@
         <generic-input
           data-testid="memory-custom"
           type="text"
+          inputmode="numeric"
           unit="MB"
           [label]="'autoGrading.limitOtherMemory' | t"
           [labelHidden]="true"
           [placeholder]="'autoGrading.limitOther' | t"
           [ariaDescribedBy]="memoryDescribedBy()"
+          [invalid]="memoryCustomError() !== ''"
+          [touched]="true"
           [disabled]="disabled()"
           [value]="memoryCustomValue()"
           (valueChange)="onMemoryCustomChange($event)"

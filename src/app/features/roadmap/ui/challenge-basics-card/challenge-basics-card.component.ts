@@ -71,12 +71,17 @@ export class ChallengeBasicsCardComponent {
   readonly isDefaultIcon = input(false, { transform: booleanAttribute });
   readonly disabled = input(false, { transform: booleanAttribute });
   readonly readOnly = input(false, { transform: booleanAttribute });
+  /** A standalone detail has no node icon or challenge-selection actions. */
+  readonly showIcon = input(true, { transform: booleanAttribute });
+  readonly showActions = input(true, { transform: booleanAttribute });
   readonly canCreateNew = input(false, { transform: booleanAttribute });
+  readonly canRestoreLinked = input(false, { transform: booleanAttribute });
   readonly loading = input(false, { transform: booleanAttribute });
 
   readonly useExisting = output<void>();
   readonly changeExisting = output<void>();
   readonly createNew = output<void>();
+  readonly restoreLinked = output<void>();
   readonly changeIcon = output<void>();
 
   protected readonly titleLabelId = `${this.uid}-title-label`;

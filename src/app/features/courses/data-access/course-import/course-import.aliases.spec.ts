@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { courseImportServerPath } from './course-import.aliases';
+import { courseImportKeyOf, courseImportServerPath } from './course-import.aliases';
 
 describe('courseImportServerPath', () => {
   const es = { '': 'es', cohort: 'es' } as const;
@@ -37,5 +37,34 @@ describe('courseImportServerPath', () => {
 
   it('falls back to the raw path when it has nothing to name', () => {
     expect(courseImportServerPath('', es)).toBe('');
+  });
+});
+
+describe('template key aliases', () => {
+  it.each([
+    ['template', 'template'],
+    ['plantilla', 'template'],
+    ['modelo', 'template'],
+    ['starterFiles', 'starterFiles'],
+    ['codigoBase', 'starterFiles'],
+    ['visibleTests', 'visibleTests'],
+    ['testsVisibles', 'visibleTests'],
+    ['testesVisiveis', 'visibleTests'],
+    ['hiddenTests', 'hiddenTests'],
+    ['testsOcultos', 'hiddenTests'],
+    ['testesOcultos', 'hiddenTests'],
+    ['path', 'path'],
+    ['ruta', 'path'],
+    ['caminho', 'path'],
+    ['content', 'content'],
+    ['contenido', 'content'],
+    ['conteudo', 'content'],
+  ])('reads the key %s as %s', (raw, canonical) => {
+    expect(courseImportKeyOf(raw)).toBe(canonical);
+  });
+
+  it('compares the template keys without accents and case', () => {
+    expect(courseImportKeyOf('TESTS_OCULTOS')).toBeUndefined();
+    expect(courseImportKeyOf('TestesOcultos')).toBe('hiddenTests');
   });
 });

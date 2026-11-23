@@ -35,6 +35,15 @@ describe('ChallengeRulesCardComponent', () => {
     expect(component.retries()).toBe('5');
   });
 
+  it('hides the attempts without losing a life when no life is at stake', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.field-retries')).not.toBeNull();
+
+    fixture.componentRef.setInput('retriesShown', false);
+    fixture.detectChanges();
+    expect(host.querySelector('.field-retries')).toBeNull();
+  });
+
   it('disables fields outside the editable set and leaves the default unrestricted', () => {
     expect(component.fieldDisabled('retries')).toBe(false);
     fixture.componentRef.setInput('editableFields', new Set(['retries', 'timeLimit', 'ai']));

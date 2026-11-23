@@ -605,16 +605,6 @@ export class TestCardsSectionComponent {
     this.markUndoBaseline();
   }
 
-  /**
-   * Rescales the weights to add up to 100 keeping their proportions, as one undoable step.
-   * @param points weight of each card in order
-   */
-  onAdjust(points: readonly number[]): void {
-    this.rememberForUndo(this.i18n.t('autoGrading.listTools.undo.adjust'));
-    this.store.setPoints(points);
-    this.markUndoBaseline();
-  }
-
   // --- List tools ------------------------------------------------------------------------------
 
   /**

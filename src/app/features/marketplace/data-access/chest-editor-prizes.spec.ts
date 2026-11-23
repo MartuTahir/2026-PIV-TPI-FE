@@ -53,7 +53,6 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
       kind: 'shield',
       icon: { shape: 2, variant: 'azure' },
       rarity: 'RARE',
-      blockedReason: null,
     });
   });
 
@@ -69,17 +68,16 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
       name: 'Vida (copia)',
       kind: 'heart',
       icon: { shape: 3, variant: 'emerald' },
-      blockedReason: null,
     });
   });
 
   it('keeps a saved prize whose offer left the catalog', () => {
     const [item] = chestEditorPrizeItems([prize(1, 9)], [saved({ sourceOfferId: 9 })], [], i18n);
 
-    expect(item).toMatchObject({ name: 'Copia 9', blockedReason: null });
+    expect(item).toMatchObject({ name: 'Copia 9' });
   });
 
-  it('blocks a saved copy of a boost by duration, whatever the offer says today', () => {
+  it('keeps a saved copy of a boost by duration like any other prize', () => {
     const [item] = chestEditorPrizeItems(
       [prize(1, 6)],
       [saved({ sourceOfferId: 6, itemType: 'BOOST_XP', boostMode: 'TTL', multiplier: 2 })],
@@ -87,7 +85,7 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
       i18n,
     );
 
-    expect(item.blockedReason).toBe('TTL_BOOST');
+    expect(item).toMatchObject({ name: 'Copia 6', kind: 'xp-boost' });
   });
 
   it('keeps the order of the editor prizes', () => {
@@ -122,7 +120,6 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
       name: '1.500 monedas',
       kind: 'coin',
       rarity: 'EPIC',
-      blockedReason: null,
     });
   });
 
@@ -147,7 +144,6 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
       name: '1.500 XP',
       kind: 'xp',
       rarity: 'RARE',
-      blockedReason: null,
     });
   });
 });

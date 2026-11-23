@@ -60,10 +60,10 @@ import {
   CourseKpiPage,
   CourseKpiPageQuery,
   CourseKpiSortColumn,
-  KpiDashboardService,
   KpiExportRequest,
   kpiExportFileName,
 } from '../../data-access/kpi-dashboard.service';
+import { CsatKpiReadService } from '../../data-access/csat-kpi-read.service';
 import { SURVEY_COMMENTS_ENABLED } from '../../data-access/survey-comments.flag';
 import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
@@ -168,7 +168,7 @@ export const KPI_COURSES_PAGE_SIZE_KEY = 'admin.kpiCourses';
 })
 export class KpiDashboardPageComponent {
   private readonly commentsEnabled = inject(SURVEY_COMMENTS_ENABLED);
-  private readonly service = inject(KpiDashboardService);
+  private readonly service = inject(CsatKpiReadService);
   private readonly courses = inject(CourseLookupService);
   private readonly courseCatalog = inject(AdminCourseCatalogService, { optional: true });
   private readonly exportService = inject(ExportService);
@@ -200,18 +200,20 @@ export class KpiDashboardPageComponent {
   /** Tab on screen: the page opens on the consolidated KPIs. */
   readonly activeTab = signal<KpiTab>('general');
 
-  /** The KPIs of each course, one card each in the "Cursos" tab. */
-  readonly courseKpis = this.service.courseKpis;
-
   /** Id of the course picked; empty for the whole platform. */
   readonly course = signal('');
 
-  /** Ids of the courses that have KPIs, which the picker offers. */
-  readonly courseIds = computed(() =>
-    this.service
-      .courseKpis()
-      .map(entry => entry.courseId)
-      .filter((id): id is string => id !== null),
+  /** The consolidated KPIs of the platform, which the "General" tab opens on. */
+  private readonly consolidated = this.service.consolidatedResource();
+
+  /** The KPIs of the course picked in the "General" tab; nothing is asked for the platform. */
+  private readonly pickedCourse = this.service.courseResource(() =>
+    this.course() === '' ? undefined : this.course(),
+  );
+
+  /** The read behind the "General" tab: the consolidated, or the course picked. */
+  private readonly generalRead = computed(() =>
+    this.course() === '' ? this.consolidated : this.pickedCourse,
   );
 
   /** Courses view layout, initialized from the per-screen preference or System Settings default. */
@@ -269,9 +271,9 @@ export class KpiDashboardPageComponent {
   /**
    * Courses the Backoffice is asked for, in the order to show them; null asks for every course.
    * The names and the dates of the courses live in Courses, so the search, the dates and the order
-   * by name are resolved here over the courses this screen knows (the catalog and the ones with
-   * KPIs). When the date range is reversed (`coursePeriodError() !== null`), only the search
-   * applies, so the user sees the warning without losing the results.
+   * by name are resolved here over the courses of the catalog. When the date range is reversed
+   * (`coursePeriodError() !== null`), only the search applies, so the user sees the warning without
+   * losing the results.
    */
   readonly requestedCourseIds = computed<readonly string[] | null>(
     () => {
@@ -286,8 +288,7 @@ export class KpiDashboardPageComponent {
       }
       const catalog = this.catalogByCourseId();
       const language = this.i18n.lang();
-      const known = [...new Set([...catalog.keys(), ...this.courseIds()])];
-      const matching = known.filter(id => {
+      const matching = [...catalog.keys()].filter(id => {
         if (query !== '' && !foldText(this.courseName(id)).includes(query)) {
           return false;
         }
@@ -398,10 +399,11 @@ export class KpiDashboardPageComponent {
 
   /** CSAT KPIs on screen: the ones of the course picked, or the consolidated ones of the platform. */
   readonly kpi = computed<CsatKpi | null>(() => {
-    const course = this.course();
-    return course === ''
-      ? this.service.kpi()
-      : (this.service.courseKpis().find(entry => entry.courseId === course) ?? null);
+    const read = this.generalRead();
+    // A failed read has no value to give: reading it would throw.
+    const kpi = read.hasValue() ? (read.value() ?? null) : null;
+    // The consolidated carries the platform marker ("ALL") as its course id: no course is on screen.
+    return kpi !== null && this.course() === '' ? { ...kpi, courseId: null } : kpi;
   });
 
   /** Points of the star chart, one per star, with the same labels as the text list under it. */
@@ -459,11 +461,28 @@ export class KpiDashboardPageComponent {
   /** Course whose file is being downloaded, so only its card says so; null for none or the platform. */
   readonly downloadingCourseId = signal<string | null>(null);
 
-  /** Whether the platform KPIs are loading. */
-  readonly isLoading = this.service.platformKpis.isLoading;
+  /** Whether the KPIs of the "General" tab are loading; the "Cursos" tab tells its own. */
+  readonly isLoading = computed(
+    () => this.activeTab() === 'general' && this.generalRead().isLoading(),
+  );
 
-  /** Load failure of the platform KPIs. */
-  readonly loadError = this.service.platformKpis.error;
+  /** Load failure of the KPIs of the "General" tab; the "Cursos" tab tells its own. */
+  readonly loadError = computed(() =>
+    this.activeTab() === 'general' ? this.generalRead().error() : undefined,
+  );
+
+  /**
+   * Whether the platform has no course with KPIs at all: the page asked now, with no search and no
+   * dates, came back empty. It reads the page of the current query, never the last one kept while the
+   * next loads, so clearing a search that found nothing does not hide the toolbar being typed in.
+   */
+  readonly noCourseKpis = computed(
+    () =>
+      this.requestedCourseIds() === null &&
+      this.coursePage.hasValue() &&
+      this.coursePage.value()?.total === 0,
+  );
+
   /** Why the KPIs could not be read and what to do, in the user's language (never the server text). */
   readonly loadErrorReason = computed(() => {
     this.i18n.lang();
@@ -502,8 +521,28 @@ export class KpiDashboardPageComponent {
   });
 
   constructor() {
-    // The picker names each course: ask for the names of the ones that have KPIs.
-    effect(() => this.courses.request(this.courseIds()));
+    // Each card and row names its course: ask for the names of the courses on the page on screen.
+    effect(() =>
+      this.courses.request(
+        this.visibleCourseKpis()
+          .map(entry => entry.courseId)
+          .filter((id): id is string => id !== null),
+      ),
+    );
+  }
+
+  /**
+   * Shows the course picked in the "General" tab, or the whole platform.
+   *
+   * @param id the course picked; empty for the whole platform.
+   */
+  pickCourse(id: string): void {
+    // The consolidated is read once: coming back to it from a course asks it again, so the figures of
+    // the platform are never older than the visit to the course.
+    if (id === '' && this.course() !== '') {
+      this.consolidated.reload();
+    }
+    this.course.set(id);
   }
 
   /**
@@ -620,11 +659,9 @@ export class KpiDashboardPageComponent {
       });
   }
 
-  /**
-   * Retries the platform KPIs load after a failure.
-   */
+  /** Retries the read of the "General" tab after a failure: the consolidated or the course picked. */
   reload(): void {
-    this.service.platformKpis.reload();
+    this.generalRead().reload();
   }
 
   /** Retries the page of the Cursos tab after a failure. */

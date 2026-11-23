@@ -1,4 +1,5 @@
 import type {
+  Activity,
   Connection,
   PrerequisiteMode,
   RuleGroup,
@@ -7,11 +8,13 @@ import type {
 } from '../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
 import {
+  canHavePrerequisites,
   prerequisitePolicy,
   type PrerequisiteRejection,
   type PrerequisiteVerdict,
 } from './prerequisite-policy';
-import { isRuleGroup, isValidMinXp, parseMinXp } from './rule-tree';
+import { isRuleGroup, isValidMinXp, parseMinXp, ruleLeavesTyped } from './rule-tree';
+import { prerequisitesOf } from './unlock-rules';
 
 /**
  * What the requirements picker edits: the prerequisites of a node or of a unit. Eligibility comes
@@ -62,6 +65,11 @@ export interface RequirementCanvas {
   readonly units: readonly RequirementUnit[];
   /** Owner unit, when the owner is a node. */
   readonly ownerUnitId?: string;
+  /**
+   * Whether the owner may require anything. `false` for a life-recovery node: its rule can only be
+   * emptied, so a picker offers no minimum XP and no groups. Left out, it may.
+   */
+  readonly ownerMayRequire?: boolean;
 }
 
 /**
@@ -70,10 +78,34 @@ export interface RequirementCanvas {
  */
 const SELF: PrerequisiteVerdict = { allowed: false, reasons: ['self'] };
 
+/** A node the canvas offers as a target: editable and not a life-recovery node. */
+function isTarget(node: Activity): boolean {
+  return isEditableActivity(node) && node.livesPolicy !== 'RECOVERY';
+}
+
+/** Ids of the nodes the owner's saved rule names (its rule tree, or its edges without one). */
+function savedNodeLeavesOf(
+  owner: { rule?: RuleGroup } | undefined,
+  fallback: 'node' | 'section',
+  flat: () => readonly string[],
+): Set<string> {
+  if (!owner) return new Set();
+  if (!owner.rule) return new Set(fallback === 'node' ? flat() : []);
+  return new Set(
+    ruleLeavesTyped(owner.rule, fallback)
+      .filter(ref => ref.kind === 'node')
+      .map(ref => ref.id),
+  );
+}
+
 /**
  * Builds the canvas of a node or a unit. Both owners see every unit of the course (subsections
  * included, once each); both owners see editable nodes and units as targets.
  * The owner is shown but never selectable. `connections` feed the cycle check of the policy.
+ * Life-recovery nodes are left out as targets: they never block anything, so they are not offered,
+ * unless the owner's saved rule already names one, which stays so it can be taken out. A
+ * life-recovery owner requires nothing: its canvas lists only the nodes it still requires, every
+ * one refused, so they can be taken out but nothing new is picked.
  * Returns null when the owner is not in the roadmap, or when a node owner is a boundary or untyped
  * node.
  */
@@ -90,6 +122,9 @@ export function requirementCanvasOf(
   if (owner === 'section') {
     const own = all.find(section => section.id === ownerId);
     if (!own) return null;
+    const saved = savedNodeLeavesOf(own, 'section', () => []);
+    const shown = (node: Activity): boolean =>
+      isEditableActivity(node) && (isTarget(node) || saved.has(node.id));
     let position = 0;
     return {
       ownerName: own.name,
@@ -104,8 +139,8 @@ export function requirementCanvasOf(
           order,
           eligible: verdict.allowed,
           reasons: verdict.reasons,
-          nodeNames: section.activities.filter(isEditableActivity).map(node => node.name),
-          items: section.activities.filter(isEditableActivity).map(node => {
+          nodeNames: section.activities.filter(shown).map(node => node.name),
+          items: section.activities.filter(shown).map(node => {
             const nodeVerdict = validate(
               { kind: 'section', id: ownerId },
               { kind: 'node', id: node.id },
@@ -126,13 +161,19 @@ export function requirementCanvasOf(
   const ownerUnit = all.find(section => section.activities.some(node => node.id === ownerId));
   const ownerNode = ownerUnit?.activities.find(node => node.id === ownerId);
   if (!ownerUnit || !ownerNode || !isEditableActivity(ownerNode)) return null;
+  const saved = savedNodeLeavesOf(ownerNode, 'node', () => prerequisitesOf(connections, ownerId));
+  // A recovery owner keeps only what it still requires; any other owner sees every target.
+  const mayRequire = canHavePrerequisites(ownerNode);
+  const shown = (node: Activity): boolean =>
+    node.id === ownerId || saved.has(node.id) || (mayRequire && isTarget(node));
   // Counts across units so every item has one course-wide index, the order draftToRule sorts by.
   let position = 0;
   return {
     ownerName: ownerNode.name,
     ownerUnitId: ownerUnit.id,
+    ownerMayRequire: mayRequire,
     units: all.map((section, order) => {
-      const nodes = section.activities.filter(isEditableActivity);
+      const nodes = section.activities.filter(isEditableActivity).filter(shown);
       const verdict = validate({ kind: 'node', id: ownerId }, { kind: 'section', id: section.id });
       return {
         id: section.id,

@@ -619,11 +619,30 @@ export interface TheoryItemImpact {
   /** Answers that would go back to the professor's correction queue. */
   requeuedAnswers: number;
   affectedContents: AffectedContent[];
+  /**
+   * Whether saving recalculates any content (N-08). False when the question is only in the bank
+   * and the challenges hold their own copies (HU50): there is nothing to recalculate. Absent on a
+   * backend that does not send it yet.
+   */
+  recalculates?: boolean;
 }
 
 /** HU51: a recalculating edit only saves with the professor's confirmation. */
 export function needsConfirmation(impact: TheoryItemImpact): boolean {
   return impact.editClassification === 'RECALCULATION';
+}
+
+/**
+ * N-08: a recalculation that touches no content, because the challenges keep their own copy of
+ * the question. It saves without the panel; the PUT still carries the confirmation the backend
+ * asks for every recalculation (CI-66).
+ * @param impact what the edit would change
+ * @returns true when nothing would be recalculated
+ */
+export function recalculatesNothing(impact: TheoryItemImpact): boolean {
+  if (!needsConfirmation(impact)) return false;
+  if (impact.recalculates !== undefined) return !impact.recalculates;
+  return impact.affectedContents.length === 0 && impact.estimatedSubmissions === 0;
 }
 
 /** HU51: one recalculating question of a composition, with the submissions it recalculates. */
@@ -644,6 +663,33 @@ export interface ImpactSummary {
   contents: AffectedContent[];
   /** The recalculating questions, each with its own count; one entry when a single question is edited. */
   questions: QuestionImpact[];
+}
+
+/**
+ * HU51: whether a recalculation touches any delivery at all. With none (every count the confirmation
+ * would show is 0) there is nothing to confirm, so the edit is saved right away.
+ * @param summary the added-up impact the confirmation would show
+ * @param students the per-delivery counts of the impact preview, when the screen has them
+ * @returns true when at least one delivery, answer or content is affected
+ */
+export function hasAffectedDeliveries(
+  summary: ImpactSummary,
+  students?: EditImpactPreview | null,
+): boolean {
+  if (summary.submissions > 0 || summary.requeuedAnswers > 0) return true;
+  if (summary.contents.some(content => content.submissions > 0)) return true;
+  if (summary.questions.some(question => question.submissions > 0)) return true;
+  if (!students) return false;
+  return (
+    students.students.length > 0 ||
+    students.increased > 0 ||
+    students.decreased > 0 ||
+    students.unchanged > 0 ||
+    (students.passedToFailed ?? 0) > 0 ||
+    (students.failedToPassed ?? 0) > 0 ||
+    students.incompatibleCount > 0 ||
+    students.manualTotalCount > 0
+  );
 }
 
 /**

@@ -51,7 +51,7 @@ import {
   buildProceduralFish,
   trailRoad,
 } from './world-3d.procedural';
-import { CameraController } from './camera-controller';
+import { CameraController, sizeWorldRenderer } from './camera-controller';
 import { releaseRenderer } from '../../../core/three/release-renderer';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
@@ -969,6 +969,8 @@ export class World3dService {
   private interactionMarker: InteractionMarker | null = null;
   private interactionTarget: WorldInteractionTarget | null = null;
   private readonly interactionBuildings = new Map<string, THREE.Object3D>();
+  /** Floating icons are scene siblings of their models; keep explicit ownership for replacement. */
+  private readonly interactionSymbols = new Map<THREE.Object3D, readonly THREE.Object3D[]>();
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -2626,8 +2628,7 @@ export class World3dService {
     const h = canvas.clientHeight || window.innerHeight;
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    sizeWorldRenderer(this.renderer, w, h);
     // Snapped zombie-city buildings are cut with clipping planes: no other biome pays for it
     this.renderer.localClippingEnabled = this.biome === 'zombie';
     this.renderer.shadowMap.enabled = true;
@@ -2639,7 +2640,7 @@ export class World3dService {
       this.camController.height = 6;
     }
     this.camController.bindInput(canvas, (nw, nh) => {
-      this.renderer?.setSize(nw, nh);
+      if (this.renderer) sizeWorldRenderer(this.renderer, nw, nh);
     });
 
     // Configure base lights
@@ -3093,6 +3094,7 @@ export class World3dService {
         this.scene.add(icon);
         this.groupAdd(m.moduleId, icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
+        this.interactionSymbols.set(g, [icon]);
         const target = this.barrierTargets.get(`module:${m.moduleId}`);
         if (target) this.barrierTargets.set(target.id, { ...target, adornments: [icon] });
       }
@@ -3107,6 +3109,7 @@ export class World3dService {
         icon.position.set(x, iy, z);
         this.scene.add(icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
+        this.interactionSymbols.set(g, [...(this.interactionSymbols.get(g) ?? []), icon]);
       }
       tick();
     }
@@ -3186,6 +3189,7 @@ export class World3dService {
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
       this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
+      this.interactionSymbols.set(g, [spr]);
       // A read content node gets the same mark as a passed tower, smaller (see setNodeStates)
       const annexBox = new THREE.Box3().setFromObject(g);
       const annexSize = annexBox.getSize(new THREE.Vector3());
@@ -4196,7 +4200,7 @@ export class World3dService {
   /** Select the same nearby destination that the page offers in its interaction prompt. */
   setInteractionTarget(target: WorldInteractionTarget | null): void {
     this.interactionTarget = target;
-    this.updateInteractionMarker(0);
+    this.updateInteractionMarker(this.clock.elapsedTime);
   }
 
   private updateInteractionMarker(t: number): void {
@@ -4227,7 +4231,11 @@ export class World3dService {
     }
     if (!object && !this.interactionMarker) return;
     this.interactionMarker ??= new InteractionMarker(this.scene);
-    this.interactionMarker.setTarget(object);
+    this.interactionMarker.setTarget(
+      object,
+      object ? this.interactionSymbols.get(object) : undefined,
+      this.effectsOn && !this.reducedMotion,
+    );
     this.interactionMarker.update(t, this.effectsOn && !this.reducedMotion);
   }
 
@@ -7913,6 +7921,7 @@ export class World3dService {
     this.interactionMarker = null;
     this.interactionTarget = null;
     this.interactionBuildings.clear();
+    this.interactionSymbols.clear();
 
     this.scene.clear();
     this.tabletopBg?.dispose();

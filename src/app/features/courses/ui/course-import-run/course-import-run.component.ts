@@ -64,6 +64,7 @@ const GROUP_OF: Readonly<Record<CourseImportElementKind, ElementGroupKey>> = {
   'theory-item': 'challenges',
   'theory-content': 'challenges',
   practical: 'challenges',
+  template: 'challenges',
   publish: 'challenges',
 };
 
@@ -419,10 +420,22 @@ export class CourseImportRunComponent implements OnInit {
   /** Refs of the challenges waiting for GitHub: their practical is not a repository failure. */
   readonly gitWaitingRefs = computed(() => new Set(this.gitPending().map(element => element.ref)));
 
-  /** Every practical challenge needs its tests and starter, so all of them are listed. */
-  readonly practicalElements = computed(() =>
-    this.elements().filter(element => element.kind === 'practical'),
-  );
+  /**
+   * The practical challenges that still need their tests and starter written by hand. One whose
+   * document carries its template gets them from the import, so it is not listed.
+   */
+  readonly practicalElements = computed(() => {
+    const withTemplate = new Set(
+      (this.document()?.units ?? []).flatMap(unit =>
+        unit.challenges
+          .filter(challenge => 'template' in challenge && challenge.template)
+          .map(challenge => challenge.ref),
+      ),
+    );
+    return this.elements().filter(
+      element => element.kind === 'practical' && !withTemplate.has(element.ref),
+    );
+  });
 
   readonly unplacedChallenges = computed(() =>
     this.pendingElements().filter(element => element.kind === 'roadmap-node'),
@@ -574,6 +587,14 @@ export class CourseImportRunComponent implements OnInit {
     this.gitPauseOpen.set(false);
     if (!this.importId) return;
     this.run(this.orchestrator.resume(this.importId, { continueWithoutPracticals: true }));
+  }
+
+  /**
+   * "Go to the course": the link navigates, but when the run was opened from the course page itself
+   * the drawer would stay over it. Once the import stopped it closes; while it runs it stays.
+   */
+  closeWhenStopped(): void {
+    if (!this.running()) this.close();
   }
 
   /** Closing while the import runs asks first; once it stopped, it closes right away. */

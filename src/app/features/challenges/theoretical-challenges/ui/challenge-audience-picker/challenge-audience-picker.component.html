@@ -13,6 +13,12 @@
   />
 
   @if (mode() === 'RESTRICTED') {
+    @if (courseCohortId()) {
+      <a class="manage-groups" [href]="manageGroupsHref()" target="_blank" rel="noopener">
+        {{ 'challengeAudience.manageGroups' | t }}
+      </a>
+    }
+
     @if (loadFailed()) {
       <generic-callout tone="danger" [title]="'challengeAudience.loadFailedTitle' | t">
         <p>{{ 'challengeAudience.loadFailedBody' | t }}</p>

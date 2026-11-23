@@ -24,6 +24,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CardErrors, countCardErrors } from '../../data-access/cards/card-validation';
 import { TestCardPatch } from '../../data-access/cards/cards.store-slice';
@@ -93,6 +94,7 @@ const ERROR_KEYS: {
     GenericProgress,
     GenericSelect,
     GenericTitle,
+    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
     ValidationErrorsComponent,

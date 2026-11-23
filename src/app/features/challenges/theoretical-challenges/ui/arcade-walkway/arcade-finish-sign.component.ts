@@ -21,11 +21,11 @@ import { ArcadeSignTitleComponent } from './arcade-sign-title.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import {
   AttemptItemsView,
-  itemsPendingNoteKey,
+  itemsNoteKey,
   itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
-import { itemRowsOf } from '../../data-access/item-rows';
+import { itemRowsOf, noGainOf } from '../../data-access/item-rows';
 
 /** How long the amount of coins takes to count up from 0 to the prize. */
 export const COIN_COUNT_MS = 1600;
@@ -95,6 +95,8 @@ export class ArcadeFinishSignComponent {
    */
   readonly answersVisible = input(false);
   readonly detail = output<void>();
+  /** "Ver resumen": the summary of the attempt under the scene, its items first. */
+  readonly summary = output<void>();
   readonly back = output<void>();
 
   /** The coins shown now: they climb from 0 to the prize while the rain falls. */
@@ -113,7 +115,7 @@ export class ArcadeFinishSignComponent {
 
   /** The note under the items: "still confirming" only while the attempt has no final result. */
   protected readonly pendingNote = computed(() =>
-    itemsPendingNoteKey(this.items()?.pending === true, this.calculating(), this.waitExpired()),
+    itemsNoteKey(this.items(), this.calculating(), this.waitExpired()),
   );
 
   /** The coins won; null when unknown/unconfirmed, 0 when failed or confirmed 0. */
@@ -194,10 +196,40 @@ export class ArcadeFinishSignComponent {
   protected readonly itemRows = computed(() => {
     const step = this.reward();
     const consumed = this.items()?.consumed ?? [];
+    // Any final answer says what the shield did: an attempt with nothing else to move ends `nothing`.
+    const final =
+      step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+        ? step
+        : null;
     const shielded =
-      step?.kind === 'settled' &&
-      lifeOutcomeWithItems(step.lifeOutcome, step.verdict, consumed) === 'shielded';
-    return itemRowsOf(consumed, shielded);
+      !!final?.lifeOutcome &&
+      !!final.verdict &&
+      lifeOutcomeWithItems(final.lifeOutcome, final.verdict, consumed) === 'shielded';
+    return itemRowsOf(consumed, shielded, final ? noGainOf(final) : undefined);
+  });
+
+  /** Motor's settlement could not tell which items were used: the sign says so, not "unavailable". */
+  protected readonly itemsUnverifiable = computed(() => {
+    const step = this.reward();
+    return (
+      (step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout') &&
+      step.itemsStatus === 'UNKNOWN'
+    );
+  });
+
+  /**
+   * The items are known to be none: the sign says only that the student entered without items, with
+   * no list title above it. Anything unknown, loading or pending keeps the title and its note.
+   */
+  protected readonly itemsKnownEmpty = computed(() => {
+    const items = this.items();
+    return (
+      items !== null &&
+      !items.pending &&
+      !this.itemsLoading() &&
+      !this.itemsUnverifiable() &&
+      this.itemRows().length === 0
+    );
   });
 
   constructor() {

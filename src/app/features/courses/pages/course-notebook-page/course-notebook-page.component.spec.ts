@@ -1,6 +1,19 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, concat, defer, last, of, throwError } from 'rxjs';
 import { describe, expect, it } from 'vitest';
 
-import { addPayload, blockedInstant } from './course-notebook-page.component';
+import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
+import { NotebookProfile } from '../../data-access/notebook.models';
+import {
+  NotebookSettingsEffects,
+  NotebookSettingsTarget,
+  addPayload,
+  blockedInstant,
+  keyRejection,
+  notebookSettingsSteps,
+  pdfFileName,
+  pdfKeyFor,
+} from './course-notebook-page.component';
 
 const extras = { name: '', labelIds: [] };
 
@@ -17,6 +30,139 @@ describe('addPayload', () => {
     expect(addPayload({ ...extras, url: 'https://youtu.be/x' })).not.toBe(
       addPayload({ ...extras, file: a }),
     );
+  });
+});
+
+describe('notebookSettingsSteps', () => {
+  const profile = { tone: 'formal' } as unknown as NotebookProfile;
+  const rejected = (status: number): Observable<never> =>
+    throwError(() => new HttpErrorResponse({ status }));
+
+  interface FakeApi {
+    readonly calls: string[];
+    readonly target: NotebookSettingsTarget;
+    readonly effects: { keySaved: number; profiles: NotebookProfile[] };
+    readonly on: NotebookSettingsEffects;
+  }
+
+  /** A fake API that logs each call when it is sent (subscribed); the key answers what `keyAnswer` says. */
+  function api(
+    keyAnswer: Observable<void> = of(undefined),
+    profileAnswer: Observable<NotebookProfile> = of(profile),
+  ): FakeApi {
+    const calls: string[] = [];
+    const target: NotebookSettingsTarget = {
+      cohortId: 'c1',
+      conversationId: 'k1',
+      api: {
+        setKeyChoice: (_, source) =>
+          defer(() => {
+            calls.push(`key ${source}`);
+            return keyAnswer;
+          }),
+        saveProfile: (_, input, conversation) =>
+          defer(() => {
+            calls.push(`profile ${conversation} ${JSON.stringify(input)}`);
+            return profileAnswer;
+          }),
+        resetProfile: (_, conversation) =>
+          defer(() => {
+            calls.push(`reset ${conversation ?? 'default'}`);
+            return of(undefined);
+          }),
+      },
+    };
+    const effects = { keySaved: 0, profiles: [] as NotebookProfile[] };
+    const on: NotebookSettingsEffects = {
+      keySaved: (): void => {
+        effects.keySaved++;
+      },
+      profileSaved: (saved: NotebookProfile): void => {
+        effects.profiles.push(saved);
+      },
+    };
+    return { calls, target, effects, on };
+  }
+
+  function run(steps: Observable<unknown>[]): unknown {
+    let failure: unknown = null;
+    concat(...steps)
+      .pipe(last())
+      .subscribe({ error: (error: unknown) => (failure = error) });
+    return failure;
+  }
+
+  it('chooses the key first, reads the notebook again, then saves the profile', () => {
+    const { calls, target, effects, on } = api();
+    const steps = notebookSettingsSteps(target, { key: 'course', profile: { tone: 'formal' } }, on);
+    expect(run(steps)).toBeNull();
+    expect(calls).toEqual(['key course', 'profile k1 {"tone":"formal"}']);
+    expect(effects.keySaved).toBe(1);
+    expect(effects.profiles).toEqual([profile]);
+  });
+
+  it('saves nothing else when the key cannot be chosen (422)', () => {
+    const { calls, target, effects, on } = api(rejected(422));
+    const steps = notebookSettingsSteps(
+      target,
+      { key: 'student', profile: { tone: 'formal' } },
+      on,
+    );
+    expect((run(steps) as HttpErrorResponse).status).toBe(422);
+    expect(calls).toEqual(['key student']);
+    expect(effects.keySaved).toBe(0);
+  });
+
+  it('keeps the key saved when the profile fails after it', () => {
+    const { calls, target, effects, on } = api(of(undefined), rejected(500));
+    const steps = notebookSettingsSteps(target, { key: 'course', profile: { tone: 'formal' } }, on);
+    expect((run(steps) as HttpErrorResponse).status).toBe(500);
+    expect(calls).toHaveLength(2);
+    expect(effects.keySaved).toBe(1);
+    expect(effects.profiles).toEqual([]);
+  });
+
+  it('drops the profiles asked after the key, and sends nothing when nothing changed', () => {
+    const { calls, target, on } = api();
+    const restore = { everywhere: true, ownProfile: true };
+    run(notebookSettingsSteps(target, { key: 'student', restore }, on));
+    expect(calls).toEqual(['key student', 'reset k1', 'reset default']);
+
+    const inherited = { everywhere: false, ownProfile: false };
+    expect(notebookSettingsSteps(target, { restore: inherited }, on)).toEqual([]);
+    expect(notebookSettingsSteps(target, {}, on)).toEqual([]);
+  });
+});
+
+describe('keyRejection', () => {
+  const problem = (errors: ProblemDetails['errors']): ApiError =>
+    new ApiError(
+      {
+        type: 'about:blank',
+        title: 'x',
+        status: 422,
+        detail: 'x',
+        instance: '/key',
+        requestId: 'r1',
+        code: 'VALIDATION_ERROR',
+        errors,
+      },
+      'validation',
+    );
+
+  it('reads why the own key was refused from the item of source', () => {
+    const refused = problem([{ field: 'source', code: 'X', params: { reason: 'KEY_FAILING' } }]);
+    expect(keyRejection(refused)).toBe('KEY_FAILING');
+  });
+
+  it('says nothing for another field, an unknown reason or another error', () => {
+    expect(
+      keyRejection(problem([{ field: 'tone', code: 'X', params: { reason: 'NO_KEY' } }])),
+    ).toBeNull();
+    expect(
+      keyRejection(problem([{ field: 'source', code: 'X', params: { reason: 'NEW' } }])),
+    ).toBeNull();
+    expect(keyRejection(new HttpErrorResponse({ status: 422 }))).toBeNull();
   });
 });
 
@@ -39,5 +185,29 @@ describe('blockedInstant', () => {
   it('blocks nothing when the backend says neither', () => {
     expect(blockedInstant(detail, now)).toBeNull();
     expect(blockedInstant({ ...detail, retryAfterSeconds: null }, now)).toBeNull();
+  });
+});
+
+describe('pdfFileName', () => {
+  it('names the download after its source, with .pdf once', () => {
+    expect(pdfFileName('Microservicios')).toBe('Microservicios.pdf');
+    expect(pdfFileName('Resumen.PDF')).toBe('Resumen.PDF');
+    expect(pdfFileName('  ')).toBe('resumen.pdf');
+  });
+});
+
+describe('pdfKeyFor', () => {
+  const newKey = (): string => 'k-new';
+
+  it('repeats the kept key only for the same request', () => {
+    expect(pdfKeyFor('k-1', '{"a":1}', '{"a":1}', newKey)).toBe('k-1');
+  });
+
+  it('takes a new key when the request changed after a failed try', () => {
+    expect(pdfKeyFor('k-1', '{"a":1}', '{"a":2}', newKey)).toBe('k-new');
+  });
+
+  it('takes a new key when none was kept', () => {
+    expect(pdfKeyFor(null, '{"a":1}', '{"a":1}', newKey)).toBe('k-new');
   });
 });

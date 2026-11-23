@@ -60,7 +60,7 @@ import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 
-const VIEW_STORAGE_KEY = 'tpi.view.marketplace.studentGoals';
+const VIEW_STORAGE_KEY = 'tpi.view.marketplace';
 const FILTERS = 'marketplace.goals.student.filters';
 /** Value of the benefit filter that keeps every goal. */
 const ALL_BENEFITS = 'ALL';

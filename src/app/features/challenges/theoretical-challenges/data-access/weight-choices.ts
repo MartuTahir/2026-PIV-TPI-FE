@@ -133,6 +133,17 @@ const percentFormat = new Intl.NumberFormat('es', { maximumFractionDigits: 5 });
 export const formatWeight = (value: number): string => percentFormat.format(value);
 
 /**
+ * A share of the score as the professor reads it on screen: at most two decimals in the active
+ * locale, no trailing zeros ("33,33", "71,67", "50"). Display only: what is sent and saved keeps
+ * five decimals. Same format as the criteria weights of open-answer-criteria.rules.
+ * @param value the weight in percent
+ * @param locale the BCP 47 locale to format with
+ * @returns the formatted number
+ */
+export const formatWeightShare = (value: number, locale: string): string =>
+  new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value);
+
+/**
  * Even shares of a pool among `rows` parts, each rounded down to five decimals; 3 rows give
  * 33.33333 each, which add up to 99.99999 (the tolerance covers the 0.00001).
  * @param pool what is shared, in percent (five decimals at most)

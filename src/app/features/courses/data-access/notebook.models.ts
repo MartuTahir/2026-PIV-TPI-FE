@@ -10,9 +10,6 @@ export const NOTEBOOK_MAX_QUESTION_OWN_SOURCES = 10;
 /** Longest own note, in characters (the default until `GET /` answers). */
 export const NOTEBOOK_MAX_NOTE_CHARS = 100_000;
 
-/** Interactions a day with the student's own key: a fixed cap of the platform (4.107.0). */
-export const NOTEBOOK_STUDENT_KEY_DAILY_CAP = 300;
-
 /** Shortest own note, in characters; the backend answers 422 under it. */
 export const NOTEBOOK_MIN_NOTE_CHARS = 100;
 
@@ -21,9 +18,9 @@ export type NotebookSourceOrigin = 'course' | 'own';
 
 /**
  * What a source is. Course sources report `file`, `link` or `video` too; `note` is a text the
- * student wrote in the notebook; `other` is the rest.
+ * student wrote in the notebook; `pdf` is a summary document agreed with the tutor (SDD 22); `other` is the rest.
  */
-export type NotebookSourceKind = 'file' | 'link' | 'video' | 'note' | 'other';
+export type NotebookSourceKind = 'file' | 'link' | 'video' | 'note' | 'pdf' | 'other';
 
 /** Where an own source stands: only `ready` ones can be asked from. */
 export type NotebookSourceState = 'queued' | 'running' | 'ready' | 'failed';
@@ -64,6 +61,17 @@ export interface NotebookSource {
    * none, and a backend that does not send it yet leaves it out.
    */
   readonly url?: string | null;
+  /**
+   * An own file whose original the backend keeps (`GET .../sources/{id}/file`). A backend before it
+   * leaves it out, and a file added before it has none: then only the text read from it is shown.
+   */
+  readonly hasOriginal?: boolean;
+  /** Pages of a ready PDF (SDD 22, 4.127.0); `null` for anything else. */
+  readonly pageCount?: number | null;
+  /** Path of the file of a ready PDF, relative to the notebook of the course; `null` otherwise. */
+  readonly downloadUrl?: string | null;
+  /** The platform wrote it (a PDF made from a summary), not the student. */
+  readonly generated?: boolean;
 }
 
 /**
@@ -157,15 +165,38 @@ export interface NotebookCredits {
   readonly resetsAt: null;
 }
 
-/** Why the student's own key does not apply in this course. */
-export type NotebookKeyReason = 'SWITCH_OFF' | 'NO_KEY' | 'PROVIDER_MISMATCH' | 'NO_COURSE_MODEL';
+/**
+ * Why the student's own key does not answer in this course. `CHOSEN_COURSE`: the student chose the
+ * course key. `KEY_FAILING`: their key is chosen but the provider rejects it; the notebook never
+ * falls back to the course key on its own.
+ */
+export type NotebookKeyReason =
+  | 'SWITCH_OFF'
+  | 'NO_KEY'
+  | 'PROVIDER_MISMATCH'
+  | 'NO_COURSE_MODEL'
+  | 'CHOSEN_COURSE'
+  | 'KEY_FAILING';
+
+/** A key the notebook can answer with: the course's or the student's own. */
+export type NotebookKeySource = 'course' | 'student';
 
 /** Which key the notebook answers with: the student's own or the course's. */
 export interface NotebookKey {
-  readonly source: 'student' | 'course';
+  readonly source: NotebookKeySource;
+  /**
+   * The key the student chose. A backend before the choice leaves it out: then the key that
+   * answers stands for it.
+   */
+  readonly choice?: NotebookKeySource;
   readonly hasKey: boolean;
   readonly applicable: boolean;
   readonly reason: NotebookKeyReason | null;
+  /**
+   * Interactions a day with the own key in this course, whichever key is chosen. A backend without
+   * it leaves it out: then only `usage.limit` tells it, and only while the own key answers.
+   */
+  readonly studentDailyLimit?: number | null;
   /** Providers the course models run on: a key of one of them is the one that works. */
   readonly courseProviders: readonly string[];
 }
@@ -182,6 +213,19 @@ export interface NotebookInfo {
   readonly usage?: NotebookUsage;
   readonly credits?: NotebookCredits;
   readonly key?: NotebookKey;
+  /** What the PDF modal needs (4.127.0); a backend before it leaves it out, and PDFs stay off. */
+  readonly pdf?: NotebookPdfInfo | null;
+}
+
+/** `GET /` → `pdf` (SDD 22, 4.127.0): whether a summary can become a PDF and its limits. */
+export interface NotebookPdfInfo {
+  readonly enabled: boolean;
+  /** Most pages when the course pays; `null` with the student's own key. */
+  readonly maxPages: number | null;
+  /** Technical guard of any PDF (100): only told when the student goes past it. */
+  readonly technicalMaxPages: number;
+  /** Pages that cost one interaction (2). */
+  readonly pagesPerInteraction: number;
 }
 
 /** The limits to apply while `GET /` has not answered. */
@@ -271,4 +315,75 @@ export interface NotebookProfile {
     readonly answerLength: readonly NotebookAnswerLength[];
   };
   readonly limits: { readonly maxNameChars: number; readonly maxInstructionsChars: number };
+}
+
+/** Depth of the whole summary plan (SDD 22). */
+export type PlanLevel = 'basic' | 'intermediate' | 'advanced';
+
+/** Depth of one section of the plan (SDD 22). */
+export type SectionDepth = 'brief' | 'normal' | 'deep';
+
+/** One section of the plan of a summary (SDD 22, §5.2). */
+export interface PlanSection {
+  /** Stable between versions; set by the server. */
+  readonly id: string;
+  readonly title: string;
+  readonly focus?: string;
+  readonly depth: SectionDepth;
+  readonly examples: boolean;
+  /** Set by the server: the chosen sources have nothing about it. */
+  readonly uncovered: boolean;
+}
+
+/**
+ * The plan of a summary message (SDD 22, D1): the sections in order and what to stress or leave
+ * out. Its texts come from the model: they are shown as text, never as markup.
+ */
+export interface SummaryPlan {
+  readonly messageId?: string;
+  readonly title: string;
+  readonly goal?: string;
+  readonly level: PlanLevel;
+  readonly sections: readonly PlanSection[];
+  readonly emphasis: readonly string[];
+  readonly exclude: readonly string[];
+  /** Goes up with every retouch by hand: the `PUT` sends the one it read (409 if it changed). */
+  readonly version: number;
+  readonly updatedAt?: string;
+}
+
+/** A section as `PUT .../summary-plan` takes it: `uncovered` is the server's to set. */
+export interface PlanSectionInput {
+  readonly id?: string;
+  readonly title: string;
+  readonly focus?: string;
+  readonly depth?: SectionDepth;
+  readonly examples?: boolean;
+}
+
+/** `PUT .../messages/{messageId}/summary-plan`: the plan retouched by hand, at no cost (D3). */
+export interface SummaryPlanInput {
+  readonly title: string;
+  readonly goal?: string;
+  readonly level?: PlanLevel;
+  readonly sections: readonly PlanSectionInput[];
+  readonly emphasis?: readonly string[];
+  readonly exclude?: readonly string[];
+  readonly version: number;
+}
+
+/** `POST .../messages/{messageId}/summary-pdf`: how the document is laid out (SDD 22, §5.3). */
+export interface NotebookPdfRequest {
+  /** 3–120 characters: the name of the source and of the file. */
+  readonly name: string;
+  /** Approximate pages (±1). */
+  readonly pages: number;
+  readonly pageSize: 'a4' | 'letter';
+  readonly fontSize: 'normal' | 'large';
+  readonly cover: boolean;
+  /** The index; only from three pages. */
+  readonly toc: boolean;
+  /** "Fuentes consultadas" at the end; the `[n]` citations always stay. */
+  readonly sourcesList: boolean;
+  readonly labelIds?: readonly string[];
 }

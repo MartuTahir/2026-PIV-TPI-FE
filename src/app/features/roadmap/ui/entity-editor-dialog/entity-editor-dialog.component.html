@@ -197,22 +197,6 @@
       <section class="editor-panel picker-panel" aria-labelledby="challenge-picker-title">
         <header class="config-head">
           <h2 id="challenge-picker-title">{{ 'entityEditor.sections.challengeSelection' | t }}</h2>
-          @if (canCreateNewChallenge()) {
-            <generic-button
-              variant="primary"
-              size="sm"
-              (click)="requestNewChallenge()"
-              [disabled]="challengeAuthoring()"
-            >
-              <generic-icon name="plus" [size]="16" />
-              {{
-                (challengeAuthoring()
-                  ? 'entityEditor.challengeOpening'
-                  : 'entityEditor.challengePicker.createNew'
-                ) | t
-              }}
-            </generic-button>
-          }
         </header>
 
         @if (challengeId()) {
@@ -764,38 +748,23 @@
                     <generic-icon name="sort" [size]="16" />
                     {{ 'entityEditor.challengePicker.change' | t }}
                   </generic-button>
-                  <!-- The detail page is where a DRAFT is published; the catalog that linked it was retired. -->
+                  <!-- Opens the read-only page of the chosen challenge in a new tab. -->
                   <a
                     genericButton
                     variant="secondary"
                     size="sm"
-                    [href]="'/challenges/' + challengeId()"
+                    [href]="challengeViewHref()"
                     target="_blank"
                     rel="noopener"
                   >
                     <generic-icon name="link" [size]="16" />
                     {{ 'entityEditor.challengePicker.openDetail' | t }}
                   </a>
-                  @if (chosenQuizEdit(); as availability) {
-                    <app-quiz-edit-action
-                      [availability]="availability"
-                      (edit)="requestEditChallenge()"
-                    />
-                  } @else if (chosenChallengeLocked()) {
+                  @if (chosenChallengeLocked()) {
                     <!-- La acción no se esconde: se dice por qué no está. -->
                     <p class="challenge-card-hint">
                       {{ 'entityEditor.challengePicker.editQuestionsNotAuthor' | t }}
                     </p>
-                  } @else if (canAuthorChallenge()) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [disabled]="challengeAuthoring()"
-                      (click)="requestEditChallenge()"
-                    >
-                      <generic-icon name="link" [size]="16" />
-                      {{ 'entityEditor.challengePicker.editOriginal' | t }}
-                    </generic-button>
                   }
                 </div>
               </div>
@@ -808,16 +777,6 @@
                 <generic-button variant="primary" size="sm" (click)="openChallengeSelection()">
                   {{ 'entityEditor.challengePicker.pickChallenge' | t }}
                 </generic-button>
-                @if (canCreateNewChallenge()) {
-                  <generic-button
-                    variant="secondary"
-                    size="sm"
-                    [disabled]="challengeAuthoring()"
-                    (click)="requestNewChallenge()"
-                  >
-                    {{ 'entityEditor.challengePicker.createNew' | t }}
-                  </generic-button>
-                }
               </div>
             }
           </section>
@@ -839,7 +798,8 @@
                 <generic-checkbox
                   [label]="'entityEditor.challengeMandatory' | t"
                   [description]="'entityEditor.challengeMandatoryHint' | t"
-                  [checked]="isMandatory()"
+                  [checked]="isMandatory() || isExam()"
+                  [disabled]="isExam()"
                   (checkedChange)="isMandatory.set($event)"
                 />
               } @else if (nodeType() === 'theory') {
@@ -1291,12 +1251,14 @@
             <div class="group-body single">
               <div class="group-field">
                 <app-allowed-items-picker
+                  [class.is-off]="isExam()"
+                  [attr.inert]="isExam() ? '' : null"
                   [offers]="itemOffers()"
                   [availableEffects]="availableItemEffects()"
                   [selected]="shownItemEffects()"
                   (selectedChange)="setItemEffects($event)"
                 />
-                @if (isGroupOwn('items')) {
+                @if (isGroupOwn('items') && !isExam()) {
                   <div class="group-reset">
                     <generic-button variant="ghost" size="sm" (click)="resetGroup('items')">
                       {{ 'entityEditor.overrides.reset' | t }}
