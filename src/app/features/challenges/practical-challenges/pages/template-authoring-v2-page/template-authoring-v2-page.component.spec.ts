@@ -8372,7 +8372,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(weights()).toEqual([50, 50]);
       });
 
-      it('keeps the proportions of the existing tests the professor chose', () => {
+      it('shares the weights equally whatever uneven weights the professor chose', () => {
         begin([
           { id: 'a', points: 50 },
           { id: 'b', points: 30 },
@@ -8381,7 +8381,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
         fixture.componentInstance.addComponent(intent);
 
-        expect(weights()).toEqual([37.5, 22.5, 15, 25]);
+        expect(weights()).toEqual([25, 25, 25, 25]);
       });
 
       it('undoes the weights together with the files, in the same step', () => {
