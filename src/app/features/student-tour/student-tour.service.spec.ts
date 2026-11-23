@@ -44,7 +44,7 @@ describe('StudentTourService', () => {
     displayName: 'Tecnológica Universitaria Provincial',
   });
   const home =
-    '<app-student-home><section aria-labelledby="student-courses-title"><ul class="track"><li><a href="/o/tup/courses/c1">Progra IV</a></li></ul></section></app-student-home>';
+    '<app-student-home><section aria-labelledby="student-courses-title"><ul class="track"><li><generic-course-card><a href="/o/tup/courses/c1">Progra IV</a></generic-course-card></li></ul></section></app-student-home>';
   const saved = new Map<string, string>();
   const session = new Map<string, string>();
   let tour: StudentTourService;
@@ -110,60 +110,67 @@ describe('StudentTourService', () => {
     expect(titles()).not.toContain('Tu resumen');
   });
 
-  it('opens the account menu for its step and closes it when leaving', () => {
-    vi.useFakeTimers();
-    document.body.innerHTML = '<button class="me-chip"></button>';
-    const chip = document.querySelector<HTMLButtonElement>('.me-chip')!;
+  it('targets the account trigger without waiting for a dynamically opened menu', () => {
+    document.body.innerHTML = '<app-topbar><button class="me-chip"></button></app-topbar>';
+    const trigger = document.querySelector<HTMLButtonElement>('.me-chip')!;
     const clicks = vi.fn();
-    chip.addEventListener('click', () => {
-      clicks();
-      if (!document.querySelector('#account-menu'))
-        chip.insertAdjacentHTML('afterend', '<div id="account-menu"></div>');
-      else document.querySelector('#account-menu')?.remove();
-    });
-    tour.start(true);
+    trigger.addEventListener('click', clicks);
+    tour.start(false);
     const account = (config?.steps ?? []).find(step => step.popover?.title === 'Tu cuenta')!;
 
-    const element = account.element as () => Element | null;
-    // Opened on the next turn, never inside the click that moved the tour.
-    expect(element()).toBeNull();
-    vi.runAllTimers();
-    expect(element()?.id).toBe('account-menu');
-    vi.runAllTimers();
-    expect(clicks).toHaveBeenCalledTimes(1);
-
-    account.onDeselected?.(undefined, account, hookOpts);
-    expect(document.querySelector('#account-menu')).toBeNull();
-    vi.useRealTimers();
+    expect((account.element as () => Element | null)()).toBe(trigger);
+    expect(clicks).not.toHaveBeenCalled();
   });
 
-  it('keeps the menu open when another step is deselected', () => {
-    vi.useFakeTimers();
-    document.body.innerHTML = '<button class="me-chip"></button>' + home;
-    const chip = document.querySelector<HTMLButtonElement>('.me-chip')!;
-    chip.addEventListener('click', () =>
-      chip.insertAdjacentHTML('afterend', '<div id="account-menu"></div>'),
-    );
+  it('uses the current student course header and shop instead of removed targets', () => {
+    document.body.innerHTML =
+      '<generic-course-header></generic-course-header>' +
+      '<app-market-dashboard-page><div class="section-title"></div></app-market-dashboard-page>';
     tour.start(true);
     const steps = config?.steps ?? [];
-    const account = steps.find(step => step.popover?.title === 'Tu cuenta')!;
-    const go = steps.find(step => step.popover?.title === 'Entremos a un curso')!;
 
-    // Coming back from the card step: the account step opens the menu, then driver.js deselects the
-    // card step.
-    (account.element as () => Element | null)();
-    vi.runAllTimers();
-    go.onDeselected?.(undefined, go, hookOpts);
+    expect(titles()).not.toContain('Tus recursos');
+    expect(titles()).not.toContain('Modo Aventura');
+    expect(
+      (steps.find(step => step.popover?.title === 'Más del curso')?.element as () => Element)(),
+    ).toBe(document.querySelector('generic-course-header'));
+    expect(
+      (steps.find(step => step.popover?.title === 'La tienda')?.element as () => Element)(),
+    ).toBe(document.querySelector('app-market-dashboard-page .section-title'));
+  });
 
-    expect(document.querySelector('#account-menu')).not.toBeNull();
-    vi.useRealTimers();
+  it('points the course entry at the first card that can actually be opened', () => {
+    document.body.innerHTML =
+      '<app-student-home><section aria-labelledby="student-courses-title"><ul class="track">' +
+      '<li><generic-course-card></generic-course-card></li>' +
+      '<li><generic-course-card><a href="/courses/ready">Ready</a></generic-course-card></li>' +
+      '</ul></section></app-student-home>';
+    tour.start(true);
+    const entry = (config?.steps ?? []).find(
+      step => step.popover?.title === 'Entremos a un curso',
+    )!;
+
+    expect((entry.element as () => Element)()).toBe(
+      document.querySelector('.track li:nth-child(2)'),
+    );
+  });
+
+  it('does not lead into a course when every card is pending enrollment', () => {
+    document.body.innerHTML =
+      '<app-student-home><section aria-labelledby="student-courses-title"><ul class="track">' +
+      '<li><generic-course-card></generic-course-card></li></ul></section></app-student-home>';
+    tour.start(true);
+
+    expect(titles()).not.toContain('Entremos a un curso');
+    expect(titles()).not.toContain('Más del curso');
+    expect(titles()).toContain('Tus cursos');
   });
 
   it('shows the course cards with courses and the empty list without them', () => {
     const bodies = (): unknown[] => (config?.steps ?? []).map(step => step.popover?.description);
     const cards = 'Tocá la tarjeta de un curso para entrar.';
     const empty =
-      'Cuando te sumen a un curso, va a aparecer acá. Mientras, armá tu personaje desde tu cuenta.';
+      'Cuando tengas un curso disponible, vas a poder entrar desde su tarjeta. Mientras, armá tu personaje desde tu cuenta.';
     document.body.innerHTML = home;
 
     tour.start(true);
@@ -216,6 +223,39 @@ describe('StudentTourService', () => {
     expect(enter.defaultPrevented).toBe(true);
   });
 
+  it('leaves Enter on interactive tour controls to their native actions', () => {
+    document.body.innerHTML = '<app-topbar><button class="me-chip">Account</button></app-topbar>';
+    const account = document.querySelector<HTMLButtonElement>('.me-chip')!;
+    getActiveElement.mockReturnValue(account);
+    tour.start(false);
+    const next = document.createElement('button');
+    const click = vi.fn();
+    next.addEventListener('click', click);
+    config?.onPopoverRender?.(
+      {
+        wrapper: document.createElement('div'),
+        nextButton: next,
+        footerButtons: document.createElement('div'),
+        arrow: document.createElement('div'),
+      } as unknown as PopoverDOM,
+      hookOpts,
+    );
+
+    const close = document.createElement('button');
+    const previous = document.createElement('button');
+    const skip = document.createElement('button');
+    const link = document.createElement('a');
+    link.href = '/dashboard';
+    document.body.append(close, previous, skip, link);
+    for (const control of [account, close, previous, skip, link]) {
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      control.dispatchEvent(enter);
+      expect(enter.defaultPrevented).toBe(false);
+    }
+    expect(click).not.toHaveBeenCalled();
+    getActiveElement.mockReturnValue(undefined);
+  });
+
   it('puts the focus on the next button after driver.js moves it to the close button', async () => {
     tour.start(true);
     const next = document.createElement('button');
@@ -251,19 +291,22 @@ describe('StudentTourService', () => {
     expect(link.classList.contains('student-tour-click-here')).toBe(false);
   });
 
-  it('goes back to the pages of the course the student opened', () => {
+  it('goes back to the pages of the course the student opened', async () => {
     router.url = '/o/tup/courses/c1/market';
     router.navigateByUrl.mockClear();
     tour.start(true);
     const steps = config?.steps ?? [];
     const shop = steps.find(step => step.popover?.title === 'La tienda')!;
-    const hud = steps.find(step => step.popover?.title === 'Tus recursos')!;
+    const courseNav = steps.find(step => step.popover?.title === 'Más del curso')!;
 
     shop.popover?.onPrevClick?.(undefined, shop, hookOpts);
     expect(router.navigateByUrl).toHaveBeenLastCalledWith('/courses/c1/general');
+    await vi.waitFor(() => expect(router.navigateByUrl).toHaveReturnedTimes(1));
+    await Promise.resolve();
 
-    hud.popover?.onPrevClick?.(undefined, hud, hookOpts);
+    courseNav.popover?.onPrevClick?.(undefined, courseNav, hookOpts);
     expect(router.navigateByUrl).toHaveBeenLastCalledWith('/dashboard');
+    await Promise.resolve();
 
     // The backpack is a global page: the way back still knows the course.
     router.url = '/o/tup/accounting/inventory';
@@ -360,6 +403,52 @@ describe('StudentTourService', () => {
     expect(destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('closes the tour when an asynchronous target never appears', () => {
+    tour.start(true);
+    destroy.mockClear();
+    const target = (config?.steps ?? []).find(step => step.popover?.title === 'La tienda')!;
+
+    config?.onElementMissing?.(undefined, target, {
+      ...hookOpts,
+      cause: 'timeout',
+      driver: { destroy } as unknown as Driver,
+    });
+
+    expect(destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the tour if navigation to another step is cancelled', async () => {
+    document.body.innerHTML = home;
+    tour.start(true);
+    destroy.mockClear();
+    router.navigateByUrl.mockResolvedValueOnce(false);
+    const step = (config?.steps ?? []).find(item => item.popover?.title === 'Entremos a un curso')!;
+
+    step.popover?.onNextClick?.(undefined, step, hookOpts);
+    await vi.waitFor(() => expect(destroy).toHaveBeenCalledTimes(1));
+  });
+
+  it('starts only one navigation when the next action is invoked twice before it settles', async () => {
+    document.body.innerHTML = home;
+    tour.start(true);
+    destroy.mockClear();
+    moveNext.mockClear();
+    router.navigateByUrl.mockClear();
+    let finishNavigation!: (value: boolean) => void;
+    router.navigateByUrl
+      .mockImplementationOnce(() => new Promise<boolean>(resolve => (finishNavigation = resolve)))
+      .mockResolvedValueOnce(false);
+    const step = (config?.steps ?? []).find(item => item.popover?.title === 'Entremos a un curso')!;
+
+    step.popover?.onNextClick?.(undefined, step, hookOpts);
+    step.popover?.onNextClick?.(undefined, step, hookOpts);
+    expect(router.navigateByUrl).toHaveBeenCalledTimes(1);
+
+    finishNavigation(true);
+    await vi.waitFor(() => expect(moveNext).toHaveBeenCalledTimes(1));
+    expect(destroy).not.toHaveBeenCalled();
+  });
+
   describe('the practice challenges', () => {
     const stepTitled = (title: string): DriveStep =>
       (config?.steps ?? []).find(step => step.popover?.title === title)!;
@@ -375,9 +464,8 @@ describe('StudentTourService', () => {
     it('puts the practice nodes after the course and before the shop, in that order', () => {
       tour.start(true);
       const all = titles();
-      expect(all.indexOf('Entrá al desafío teórico de prueba')).toBe(
-        all.indexOf('Más del curso') + 1,
-      );
+      expect(all.indexOf('Secciones')).toBe(all.indexOf('Más del curso') + 1);
+      expect(all.indexOf('Entrá al desafío teórico de prueba')).toBe(all.indexOf('Secciones') + 1);
       expect(all.indexOf('Ahora, el desafío práctico de prueba')).toBe(
         all.indexOf('Entrá al desafío teórico de prueba') + 1,
       );

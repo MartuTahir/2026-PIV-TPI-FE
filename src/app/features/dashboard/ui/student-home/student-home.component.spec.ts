@@ -120,6 +120,20 @@ describe('StudentHomeComponent', () => {
       expect(startTour).not.toHaveBeenCalled();
     });
 
+    it('waits for the course cards to finish loading before starting the tour', async () => {
+      statsLoading.set(true);
+      startIfPending.mockReturnValue(true);
+      render(courses);
+      await fixture.whenStable();
+      expect(startIfPending).not.toHaveBeenCalled();
+
+      statsLoading.set(false);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(startIfPending).toHaveBeenCalledTimes(1);
+      expect(startIfPending).toHaveBeenCalledWith(true);
+    });
+
     it('starts with ?tour=1, read from the route, and leaves the URL clean', async () => {
       tourParam = '1';
       render(courses);

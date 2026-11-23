@@ -46848,7 +46848,7 @@
       },
       "account": {
         "title": "Your account",
-        "body": "Your profile, your character, your items and how the platform looks."
+        "body": "Open your avatar to find your profile, character, and platform settings."
       },
       "courses": {
         "title": "Let's open a course",
@@ -46856,7 +46856,7 @@
       },
       "noCourses": {
         "title": "Your courses",
-        "body": "When you join a course, it will show up here. Meanwhile, set up your character from your account."
+        "body": "When a course is available, you can open it from its card. Meanwhile, set up your character from your account."
       },
       "hud": {
         "title": "Your resources",
