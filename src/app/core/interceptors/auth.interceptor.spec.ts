@@ -1486,7 +1486,9 @@ describe('authInterceptor in the language the user picked', () => {
     const errors = (lang === 'en' ? en : es).errors;
     const dictionary: Record<string, string> = { 'errors.unexpected': errors.unexpected };
     for (const [code, message] of Object.entries(errors.byCode)) {
-      dictionary[`errors.byCode.${code}`] = message;
+      if (typeof message === 'string') {
+        dictionary[`errors.byCode.${code}`] = message;
+      }
     }
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
