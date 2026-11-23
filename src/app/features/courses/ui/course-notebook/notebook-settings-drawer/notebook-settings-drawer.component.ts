@@ -230,8 +230,8 @@ export class NotebookSettingsDrawerComponent {
   readonly keyChoiceEnabled = input(false);
   /** Models the teacher enabled for the student keys; empty until the backend sends them. */
   readonly studentModels = input<readonly NotebookKeyModel[]>([]);
-  /** The model the own key answers with today; `null` for the default one. */
-  readonly selectedModelId = input<string | null>(null);
+  /** The model the student chose for the own key; `null` for the default one. */
+  readonly chosenModelId = input<string | null>(null);
 
   /**
    * "Guardar" with something changed: the key chosen, the profile, or what "Restablecer de cero"
@@ -257,7 +257,7 @@ export class NotebookSettingsDrawerComponent {
   /** The student picked a model since opening; until then the draft follows the saved one. */
   private modelPicked = false;
   /**
-   * Another model was picked for the own key than the one it answers with. Only while the list
+   * Another model was picked for the own key than the one the student chose. Only while the list
    * shows: without models there is nothing to pick, and nothing is sent.
    */
   protected readonly modelChanged = computed(
@@ -265,7 +265,7 @@ export class NotebookSettingsDrawerComponent {
       this.keyChoiceEnabled() &&
       this.keyDraft() === 'student' &&
       this.studentModels().length > 0 &&
-      this.modelDraft() !== (this.selectedModelId() ?? ''),
+      this.modelDraft() !== (this.chosenModelId() ?? ''),
   );
   protected readonly resetOpen = signal(false);
   protected readonly leaveOpen = signal(false);
@@ -385,7 +385,7 @@ export class NotebookSettingsDrawerComponent {
           this.keyStart.set(start);
           this.keyDraft.set(start);
           this.modelPicked = false;
-          this.modelDraft.set(this.selectedModelId() ?? '');
+          this.modelDraft.set(this.chosenModelId() ?? '');
         }
         if (this.draft() === null && profile) {
           this.draft.set(draftFromProfile(profile, this.inConversation()));
@@ -395,9 +395,9 @@ export class NotebookSettingsDrawerComponent {
     // The saved model can arrive (or change) after opening: the draft follows it until the student
     // picks one, so "Guardar" never sends "Predeterminado" in place of a model nobody touched.
     effect(() => {
-      const selected = this.selectedModelId();
+      const chosen = this.chosenModelId();
       untracked(() => {
-        if (!this.modelPicked) this.modelDraft.set(selected ?? '');
+        if (!this.modelPicked) this.modelDraft.set(chosen ?? '');
       });
     });
   }

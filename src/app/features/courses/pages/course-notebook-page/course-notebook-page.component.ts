@@ -603,8 +603,12 @@ export class CourseNotebookPageComponent {
     this.keyModels.hasValue() ? (this.keyModels.value() ?? undefined) : undefined,
   );
   protected readonly keyModelList = computed(() => this.keyModelsValue()?.models ?? []);
-  protected readonly selectedKeyModel = computed(
-    () => this.keyModelsValue()?.selectedDeploymentId ?? null,
+  /**
+   * The student's choice for the own key, never the model that answers: a backend that does not
+   * send it yet leaves "Predeterminado".
+   */
+  protected readonly chosenKeyModel = computed(
+    () => this.keyModelsValue()?.chosenDeploymentId ?? null,
   );
   protected readonly courseProviders = computed(() =>
     notebookKeyProviders(

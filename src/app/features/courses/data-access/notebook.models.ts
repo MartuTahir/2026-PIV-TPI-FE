@@ -216,8 +216,13 @@ export interface NotebookKeyModels {
   readonly pinnedProviders: readonly string[];
   /** Pinned models that run on a provider the student has an active key for. */
   readonly models: readonly NotebookKeyModel[];
-  /** The model answering with the own key today; `null` while the course model answers. */
+  /**
+   * The model the own key answers with now, chosen or default; `null` while the course key
+   * answers. Not the student's choice: see `chosenDeploymentId`.
+   */
   readonly selectedDeploymentId: string | null;
+  /** The model the student chose with PUT, while it is still in models; null for the default one. */
+  readonly chosenDeploymentId?: string | null;
 }
 
 /** `GET /llm/courses/{cohortId}/agent/notebook`. */

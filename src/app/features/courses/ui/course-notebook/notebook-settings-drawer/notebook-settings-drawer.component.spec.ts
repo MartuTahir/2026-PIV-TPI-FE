@@ -493,8 +493,25 @@ describe('NotebookSettingsDrawerComponent', () => {
     expect(changes).toEqual([{ model: { deploymentId: 'd-groq' } }]);
   });
 
-  it('starts on the model in use, and sends null when going back to "Predeterminado"', () => {
-    render({ ...usable, keySource: 'student', studentModels: [groq], selectedModelId: 'd-groq' });
+  it('starts on "Predeterminado" without a choice, with nothing to save', () => {
+    render({ ...usable, keySource: 'student', studentModels: [groq], chosenModelId: null });
+    click('Key y modelo');
+    expect(modelSelect()?.value()).toBe('');
+    expect(buttonNamed('Guardar')?.disabled).toBe(true);
+  });
+
+  it('sends a model picked over "Predeterminado", even the one that answers by default', () => {
+    render({ ...usable, keySource: 'student', studentModels: [groq], chosenModelId: null });
+    const changes = saves();
+    click('Key y modelo');
+    pickModel('d-groq');
+    expect(buttonNamed('Guardar')?.disabled).toBe(false);
+    click('Guardar');
+    expect(changes).toEqual([{ model: { deploymentId: 'd-groq' } }]);
+  });
+
+  it('starts on the model chosen, and sends null when going back to "Predeterminado"', () => {
+    render({ ...usable, keySource: 'student', studentModels: [groq], chosenModelId: 'd-groq' });
     const changes = saves();
     click('Key y modelo');
     expect(modelSelect()?.value()).toBe('d-groq');
@@ -503,12 +520,12 @@ describe('NotebookSettingsDrawerComponent', () => {
     expect(changes).toEqual([{ model: { deploymentId: null } }]);
   });
 
-  it('follows a saved model that arrives after opening, and sends no model nobody picked', () => {
+  it('follows a chosen model that arrives after opening, and sends no model nobody picked', () => {
     render({ ...usable, keySource: 'student', profile: undefined });
     const changes = saves();
     click('Key y modelo');
     fixture.componentRef.setInput('studentModels', [groq]);
-    fixture.componentRef.setInput('selectedModelId', 'd-groq');
+    fixture.componentRef.setInput('chosenModelId', 'd-groq');
     fixture.detectChanges();
     expect(modelSelect()?.value()).toBe('d-groq');
     expect(buttonNamed('Guardar')?.disabled).toBe(true);
@@ -516,7 +533,7 @@ describe('NotebookSettingsDrawerComponent', () => {
     pickModel('');
     // A later read of the list does not undo what the student picked.
     fixture.componentRef.setInput('studentModels', [groq, opencode]);
-    fixture.componentRef.setInput('selectedModelId', 'd-open');
+    fixture.componentRef.setInput('chosenModelId', 'd-open');
     fixture.detectChanges();
     expect(modelSelect()?.value()).toBe('');
     click('Guardar');
