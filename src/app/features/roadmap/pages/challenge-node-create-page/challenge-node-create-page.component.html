@@ -369,7 +369,7 @@
                   [retriesShown]="livesShown() !== 'NONE'"
                   [itemsAllowed]="nodeItemsAllowed()"
                   [itemsSummaryText]="nodeItemsSummary()"
-                  [itemsLocked]="isReadOnly() || examOn() || !form.settings().itemsAllowed"
+                  [itemsLocked]="isReadOnly() || examOn() || itemEffects().length === 0"
                   [aiShown]="!aiHidden()"
                   [disabled]="isReadOnly() || saving()"
                   [resetLabel]="'challengeNodeCreate.scope.inheritAll'"
@@ -384,6 +384,7 @@
                       [disabled]="isReadOnly()"
                       [templates]="itemTemplates()"
                       [offers]="itemOffers()"
+                      [availableEffects]="itemEffects()"
                       [selected]="nodeEffectsAvailable()"
                       (selectedChange)="setNodeItemEffects($event)"
                     />
@@ -804,13 +805,6 @@
                               (remove)="removeRuleOperand($event)"
                               (modeChange)="setPrerequisiteMode($event)"
                             />
-                          }
-                          <!-- What the student finishes first: the rule as it will be saved. -->
-                          <div
-                            class="cn-rule"
-                            role="status"
-                            [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
-                          >
                             @if (examTimeMissing()) {
                               <p class="cn-rule-error" role="alert">
                                 <span>{{ 'challengeNodeCreate.course.examTimeMissing' | t }}</span>
@@ -824,34 +818,57 @@
                                 </button>
                               </p>
                             }
-                            @if (prerequisiteSummary().length === 0) {
-                              <p class="cn-rule-empty">
-                                {{
-                                  (publishVisible()
-                                    ? 'challengeNodeCreate.course.ruleAfterPrevious'
-                                    : 'challengeNodeCreate.course.ruleAfterPreviousDraft'
-                                  ) | t
-                                }}
-                              </p>
-                            } @else {
-                              <p class="cn-rule-title">
-                                {{ 'challengeNodeCreate.course.ruleLabel' | t }}
-                              </p>
-                              <ul class="cn-rule-list">
-                                @for (item of prerequisiteSummary(); track item.id) {
-                                  <li>
-                                    <span class="cn-rule-name">{{ item.name }}</span>
-                                    <span class="cn-rule-kind">{{ item.kind }}</span>
-                                  </li>
-                                }
-                              </ul>
-                            }
-                          </div>
+                          } @else {
+                            <!-- What the student finishes first: the rule as it will be saved. -->
+                            <div
+                              class="cn-rule"
+                              role="status"
+                              [attr.aria-label]="'challengeNodeCreate.course.ruleLabel' | t"
+                            >
+                              @if (examTimeMissing()) {
+                                <p class="cn-rule-error" role="alert">
+                                  <span>
+                                    {{ 'challengeNodeCreate.course.examTimeMissing' | t }}
+                                  </span>
+                                  <button
+                                    genericButton
+                                    variant="link"
+                                    type="button"
+                                    (click)="change('rules')"
+                                  >
+                                    {{ 'challengeNodeCreate.course.examGoToRules' | t }}
+                                  </button>
+                                </p>
+                              }
+                              @if (prerequisiteSummary().length === 0) {
+                                <p class="cn-rule-empty">
+                                  {{
+                                    (publishVisible()
+                                      ? 'challengeNodeCreate.course.ruleAfterPrevious'
+                                      : 'challengeNodeCreate.course.ruleAfterPreviousDraft'
+                                    ) | t
+                                  }}
+                                </p>
+                              } @else {
+                                <p class="cn-rule-title">
+                                  {{ 'challengeNodeCreate.course.ruleLabel' | t }}
+                                </p>
+                                <ul class="cn-rule-list">
+                                  @for (item of prerequisiteSummary(); track item.id) {
+                                    <li>
+                                      <span class="cn-rule-name">{{ item.name }}</span>
+                                      <span class="cn-rule-kind">{{ item.kind }}</span>
+                                    </li>
+                                  }
+                                </ul>
+                              }
+                            </div>
+                          }
                         }
                         <!-- Always in place, so choosing a second prerequisite does not move the card;
                          the exam switch shares its row, so the card keeps its height. -->
                         <div class="cn-prereq-foot">
-                          @if (prerequisitesAllowed()) {
+                          @if (prerequisitesAllowed() && !nodeId()) {
                             <generic-segmented
                               [label]="'challengeNodeCreate.course.modeLabel' | t"
                               [options]="modeOptions()"
@@ -1997,37 +2014,37 @@
                             />
                           </div>
                         }
-                        <generic-data-list [items]="reviewChallenge()" [columns]="2">
-                          <ng-template genericDataValue="items">
-                            @if (reviewItems().length) {
-                              <span class="cn-review-items">
-                                @for (item of reviewItems(); track item.kind) {
-                                  <span class="cn-review-item">
-                                    <generic-item-icon [kind]="item.kind" [size]="20" />
-                                    {{ item.label }}
-                                  </span>
-                                }
-                              </span>
-                            } @else {
-                              {{ 'challengeNodeCreate.review.none' | t }}
-                            }
-                          </ng-template>
-                          <ng-template genericDataValue="ai">
-                            @if (reviewAi().length) {
-                              <span class="cn-review-chips">
-                                @for (use of reviewAi(); track use) {
-                                  <generic-badge tone="primary" appearance="soft" size="sm">
-                                    {{ use }}
-                                  </generic-badge>
-                                }
-                              </span>
-                            } @else {
-                              {{ 'challengeNodeCreate.review.aiOff' | t }}
-                            }
-                          </ng-template>
-                        </generic-data-list>
-                      } @else {
-                        <generic-data-list [items]="reviewChallenge()" [columns]="2" />
+                      }
+                      <generic-data-list [items]="reviewChallenge()" [columns]="2">
+                        <ng-template genericDataValue="items">
+                          @if (reviewItems().length) {
+                            <span class="cn-review-items">
+                              @for (item of reviewItems(); track item.kind) {
+                                <span class="cn-review-item">
+                                  <generic-item-icon [kind]="item.kind" [size]="20" />
+                                  {{ item.label }}
+                                </span>
+                              }
+                            </span>
+                          } @else {
+                            {{ 'challengeNodeCreate.review.none' | t }}
+                          }
+                        </ng-template>
+                        <ng-template genericDataValue="ai">
+                          @if (reviewAi().length) {
+                            <span class="cn-review-chips">
+                              @for (use of reviewAi(); track use) {
+                                <generic-badge tone="primary" appearance="soft" size="sm">
+                                  {{ use }}
+                                </generic-badge>
+                              }
+                            </span>
+                          } @else {
+                            {{ 'challengeNodeCreate.review.aiOff' | t }}
+                          }
+                        </ng-template>
+                      </generic-data-list>
+                      @if (source() !== 'new' || nodeId()) {
                         <generic-data-list [items]="reviewInheritedRules()" [columns]="2" />
                       }
                     </div>

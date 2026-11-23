@@ -1343,6 +1343,16 @@ export class TheoryItemFormComponent {
   readonly clozeText = linkedSignal(() => this.seed().clozeText);
   /** One draft per `___` of the text, in order. */
   readonly clozeBlanks = linkedSignal(() => this.seed().clozeBlanks);
+  /**
+   * Whether the professor manually edited any blank's points (or opened an item with uneven
+   * custom points). While false, adding or removing `___` markers distributes 100 points evenly.
+   */
+  private readonly clozePointsTouched = linkedSignal(() => {
+    const blanks = this.seed().clozeBlanks;
+    if (blanks.length === 0) return false;
+    const even = splitExactly(blanks.length);
+    return blanks.some((blank, i) => blank.points !== String(even[i]));
+  });
   /** Options of the subtype select of each blank. */
   readonly clozeBlankTypeOptions = computed((): GenericSelectOption[] => {
     this.i18n.lang();
@@ -2007,13 +2017,25 @@ export class TheoryItemFormComponent {
   // --- Handlers for CLOZE (HU40) ---
   /**
    * Sets the text and makes one blank per `___` in it. Each blank keeps what the professor
-   * set for it, wherever in the text a marker is typed or deleted.
+   * set for it, wherever in the text a marker is typed or deleted. While points were not
+   * manually edited (or all blanks currently have empty points), changing the blank count
+   * automatically distributes {@link CLOZE_TOTAL_POINTS} evenly across the blanks.
    * @param text the text as typed
    */
   setClozeText(text: string): void {
     const before = this.clozeText();
+    const currentRows = this.clozeBlanks();
+    const aligned = alignRowsToTypedBlanks(before, text, currentRows, newClozeBlank);
+    const countChanged = aligned.length !== currentRows.length;
+    const allEmpty = aligned.every(blank => blank.points.trim() === '');
     this.clozeText.set(text);
-    this.clozeBlanks.update(rows => alignRowsToTypedBlanks(before, text, rows, newClozeBlank));
+    if (countChanged && aligned.length > 0 && (!this.clozePointsTouched() || allEmpty)) {
+      this.clozePointsTouched.set(false);
+      const shares = splitExactly(aligned.length);
+      this.clozeBlanks.set(aligned.map((row, i) => ({ ...row, points: String(shares[i]) })));
+      return;
+    }
+    this.clozeBlanks.set(aligned);
   }
 
   /**
@@ -2022,6 +2044,9 @@ export class TheoryItemFormComponent {
    * @param patch the fields that change
    */
   updateClozeBlank(index: number, patch: Partial<ClozeBlankDraft>): void {
+    if (patch.points !== undefined && index >= 0 && index < this.clozeBlanks().length) {
+      this.clozePointsTouched.set(true);
+    }
     this.editClozeBlank(index, row => ({ ...row, ...patch }));
   }
 
@@ -2031,6 +2056,7 @@ export class TheoryItemFormComponent {
     if (count === 0) {
       return;
     }
+    this.clozePointsTouched.set(false);
     const shares = splitExactly(count);
     this.clozeBlanks.update(rows => rows.map((row, i) => ({ ...row, points: String(shares[i]) })));
   }

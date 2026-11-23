@@ -199,9 +199,39 @@ describe('TheoryItemFormComponent', () => {
     );
 
     component.setClozeText('Un texto con ___');
+    component.updateClozeBlank(0, { points: '' });
     expect(component.validationError()).toContain(
       'El espacio 1 tiene que valer una cantidad de puntos mayor que 0',
     );
+  });
+
+  it('R3-M7: automatically splits 100 points evenly when ___ markers are typed', () => {
+    const { component } = render('CLOZE');
+
+    component.setClozeText('Uno ___ y dos ___');
+    expect(component.clozeBlanks().map(blank => blank.points)).toEqual(['50', '50']);
+    expect(component.clozePointsSum()).toBe(100);
+
+    component.setClozeText('Uno ___, dos ___ y tres ___');
+    expect(component.clozeBlanks().map(blank => blank.points)).toEqual([
+      '33.33333',
+      '33.33333',
+      '33.33334',
+    ]);
+    expect(component.clozePointsSum()).toBe(100);
+  });
+
+  it('R3-M7: preserves manually edited blank points when ___ markers are added or removed', () => {
+    const { component } = render('CLOZE');
+    component.setClozeText('Uno ___ y dos ___');
+    component.updateClozeBlank(0, { points: '70' });
+    component.updateClozeBlank(1, { points: '30' });
+
+    component.setClozeText('Uno ___ y dos ___ y tres ___');
+    expect(component.clozeBlanks().map(blank => blank.points)).toEqual(['70', '30', '']);
+
+    component.setClozeText('Uno ___ y tres ___');
+    expect(component.clozeBlanks().map(blank => blank.points)).toEqual(['70', '']);
   });
 
   it('keeps one blank for each ___ as the text changes, and the blanks already typed', () => {
