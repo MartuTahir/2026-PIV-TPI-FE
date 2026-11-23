@@ -22,12 +22,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
   styleUrl: './streak.component.css',
   template: `
     <span class="streak">
-      @if (compact() && max() > 0) {
-        <!-- In a tight header the record is not repeated beside the flame: it shows on hover. -->
-        <generic-tooltip [text]="'roadmapShell.streakBest' | t: { n: max() }">
-          <ng-container *ngTemplateOutlet="flame" />
-        </generic-tooltip>
-      } @else {
+      @if (showBest()) {
         <ng-container *ngTemplateOutlet="flame" />
         @if (max() > 0) {
           <!-- Labelled, or the second number reads as the same streak repeated. -->
@@ -37,6 +32,13 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             </span>
           </generic-tooltip>
         }
+      } @else if (max() > 0) {
+        <!-- Not written beside the flame (a tight header): the record shows on hover instead. -->
+        <generic-tooltip [text]="'roadmapShell.streakBest' | t: { n: max() }">
+          <ng-container *ngTemplateOutlet="flame" />
+        </generic-tooltip>
+      } @else {
+        <ng-container *ngTemplateOutlet="flame" />
       }
     </span>
     <ng-template #flame>
@@ -52,8 +54,11 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 export class StreakComponent {
   readonly current = input(0);
   readonly max = input(0);
-  /** Header use: the best streak is not written beside the flame, only in its tooltip. */
-  readonly compact = input(false);
+  /**
+   * Draws the best streak next to the flame, labelled; a screen that has no use for it turns it off
+   * and the record stays in the tooltip of the flame only.
+   */
+  readonly showBest = input(true);
 
   private readonly i18n = inject(I18nPort);
 
@@ -61,12 +66,13 @@ export class StreakComponent {
    * Accessible name the kit announces from its `role="status"` region (WCAG 4.1.2): translated, so
    * it does not fall back to the Spanish-only default of the kit, and carrying the best streak, so
    * a screen reader hears both numbers once. No name is repeated on the wrapper: it is a plain
-   * span, and the best streak is already visible text next to the flame.
+   * span, and the best streak is already visible text next to the flame. Where the best streak is
+   * not drawn (`showBest` off) it is not announced either.
    */
   protected readonly activeFlameLabel = (days: number): string => {
     this.i18n.lang();
     const current = this.i18n.t('roadmapShell.streak', { n: days });
     const best = this.i18n.t('roadmapShell.streakBest', { n: this.max() });
-    return `${current}. ${best}`;
+    return this.showBest() ? `${current}. ${best}` : current;
   };
 }

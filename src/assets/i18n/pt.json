@@ -16,6 +16,7 @@
     },
     "eyebrow": "Unidade · Recursos",
     "title": "Adicionar recursos",
+    "newTitle": "Novo recurso",
     "lead": "Crie o conteúdo que os seus alunos vão ver",
     "stepsLabel": "Passos",
     "stepOf": "Passo {{ step }} de {{ total }}",
@@ -20647,8 +20648,9 @@
       "promotionGroup": "Promoção (P90)",
       "riskGroup": "Risco de regularidade (P10)",
       "maxLostLives": "Máximo de vidas perdidas",
-      "promotionPct": "Percentual mínimo de desafios obrigatórios aprovados",
-      "riskPct": "Em risco se o percentual de obrigatórios aprovados for inferior a",
+      "promotionPct": "Mínimo de desafios obrigatórios aprovados para ser candidato",
+      "riskPct": "Limite de desafios obrigatórios aprovados",
+      "riskScope": "Aplica-se apenas à faixa inferior do ranking. Fica em risco quem aprovou menos que este percentual.",
       "unconfirmed": "O Roadmap retornou configurações diferentes. Recarregue a página para ver quais valores foram salvos.",
       "invalidThreshold": "Insira um número inteiro dentro do intervalo permitido.",
       "fieldsDescription": "Na vista compacta, o nome e o avatar dos colegas ficam ocultos. Na vista completa, eles aparecem. Escolha quais outros dados aparecem em cada vista.",
@@ -20718,7 +20720,8 @@
       "lostLives": "Desempate por vidas perdidas",
       "completedExercises": "Desempate por exercícios",
       "reachedFirst": "Desempate por chegar primeiro",
-      "shared": "Posição compartilhada"
+      "shared": "Posição compartilhada",
+      "sharedPosition": "Empate na posição {{ position }}"
     },
     "podium3d": {
       "stageLabel": "Pódio 3D da classificação",
@@ -20874,9 +20877,6 @@
         "p90Position": "P90 · candidatos à promoção até a posição {{ position }} de {{ total }}",
         "p10Position": "P10 · primeiro aluno em risco · posição {{ position }} de {{ total }}"
       },
-      "requirements": {
-        "open": "Ver detalhes e condições de promoção"
-      },
       "state": {
         "promo": "Candidato",
         "regular": "Não candidato",
@@ -21021,11 +21021,11 @@
         "title": "Condições para ocupar uma vaga P90",
         "lostLives": "Vidas perdidas (máximo {{ max }})",
         "lostLivesValue": "{{ n }} perdidas",
-        "mandatory": "Desafios obrigatórios concluídos (mínimo {{ min }} %)",
+        "mandatory": "Desafios obrigatórios concluídos (mínimo\u00a0{{ min }}\u00a0%)",
         "mandatoryEmpty": "Ainda não há desafios obrigatórios no curso.",
         "mandatoryEmptyBadge": "Sem desafios",
-        "mandatoryValue": "{{ pct }} % dos desafios obrigatórios concluídos",
-        "mandatoryCount": "{{ passed }} de {{ total }} desafios obrigatórios concluídos ({{ pct }} %)",
+        "mandatoryValue": "{{ pct }}\u00a0% dos desafios obrigatórios concluídos",
+        "mandatoryCount": "{{ passed }} de {{ total }} desafios obrigatórios concluídos ({{ pct }}\u00a0%)",
         "mandatoryNote": "Os restantes ainda não constam como concluídos; alguns podem não ter sido tentados.",
         "toComplete": "Por concluir",
         "ok": "Cumprido",
@@ -26075,7 +26075,6 @@
         "sixSeven": "Six Seven",
         "samba": "Samba",
         "thriller": "Thriller",
-        "twerk": "Twerk",
         "breakdance": "Breakdance",
         "thriller3": "Thriller · Parte 3",
         "thriller4": "Thriller · Parte 4",
@@ -31384,6 +31383,8 @@
     "replaceResourceConfirmBody": "Você vai substituir {{ name }}. Quando publicar o novo, o atual é removido do curso e não pode ser recuperado.",
     "replaceResourceConfirmLabel": "Escolher substituição",
     "uploadedResourceStatus": "Arquivo publicado",
+    "pendingResourceStatus": "Publicado ao salvar o nó",
+    "publishOnSaveError": "Não foi possível publicar o recurso, então o nó não foi salvo. Verifique a conexão e salve novamente.",
     "resourcePublishedTitle": "Recurso publicado com sucesso",
     "resourcePublishedBody": "O recurso ficou vinculado a esta leitura. Você pode excluí-lo e carregar outro antes de salvar.",
     "removePublishedResourceAria": "Excluir recurso publicado {{ name }}",

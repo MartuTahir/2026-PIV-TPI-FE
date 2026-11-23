@@ -1,10 +1,7 @@
 import fs from 'node:fs';
 import { AnimationClip, PropertyBinding } from 'three';
 import { describe, expect, it } from 'vitest';
-import {
-  AVATAR_DANCES,
-  sanitizeAvatarDance,
-} from '../../src/app/features/harbor/data-access/avatar-dances.ts';
+import { AVATAR_DANCES } from '../../src/app/features/harbor/data-access/avatar-dances.ts';
 
 const assets = 'src/assets/ranking/animations';
 const target = fs.readFileSync('src/assets/harbor/world/characters/Knight.glb');
@@ -14,7 +11,7 @@ const bones = new Set(
 );
 
 describe('downloaded emote assets', () => {
-  it('provides every downloaded animation as a distinct selectable source', () => {
+  it('provides every catalog animation from a distinct source', () => {
     const sources = AVATAR_DANCES.map(
       emote => JSON.parse(fs.readFileSync(`${assets}/${emote.asset}.source.json`, 'utf8')).source,
     );
@@ -24,7 +21,6 @@ describe('downloaded emote assets', () => {
 
   for (const emote of AVATAR_DANCES) {
     it(`${emote.id} loads a valid finite clip bound to the avatar rig`, () => {
-      expect(sanitizeAvatarDance(emote.id)).toBe(emote.id);
       const [json] = JSON.parse(fs.readFileSync(`${assets}/${emote.asset}.json`, 'utf8'));
       const clip = AnimationClip.parse(json);
       expect(clip.validate()).toBe(true);
