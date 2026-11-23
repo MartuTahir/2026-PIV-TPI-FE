@@ -1229,8 +1229,113 @@ describe('HttpRoadmapAdapter', () => {
 
       adapter.addActivity('c-1', 's-1', { ...theory, contentId: 'mat-1' }).subscribe();
 
-      expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-9/content']);
-      expect(httpService.lastBody).toEqual({ contentId: 'mat-1' });
+      // The node is enabled right after its material, so the enable is the last write.
+      expect(httpService.writeEndpoints).toEqual([
+        '/roadmap/nodes/n-9/content',
+        '/roadmap/nodes/n-9/availability',
+      ]);
+      expect(httpService.lastBody).toEqual({ available: true });
+    });
+
+    describe('creating a content node with its material (ROADMAP_CONTENT_REQUIRED)', () => {
+      /** The node the backend answers for the create: not startable, no material yet. */
+      const CREATED = { ...ROADMAP.sections[0].nodes[0], id: 'n-9', available: false };
+
+      /** Captures the body of the POST and answers the created node. */
+      function captureCreate(): { posted: () => unknown } {
+        let posted: unknown;
+        httpService.postHandler = (_endpoint: string, body: unknown): Observable<never> => {
+          posted = body;
+          return of(wrap(CREATED) as never) as unknown as Observable<never>;
+        };
+        return { posted: (): unknown => posted };
+      }
+
+      /** Answers each PATCH like the backend: the node comes back with what was sent. */
+      function answerPatches(): void {
+        httpService.patchHandler = (endpoint: string, body: unknown): Observable<never> => {
+          const sent = body as { available?: boolean; contentId?: string | null };
+          const node = endpoint.endsWith('/availability')
+            ? { ...CREATED, available: sent.available }
+            : { ...CREATED, contentId: sent.contentId ?? null };
+          return of(wrap(node) as never) as unknown as Observable<never>;
+        };
+      }
+
+      it('creates the node not startable, links the material, then enables it', () => {
+        answerPatches();
+        const { posted } = captureCreate();
+        let created: Activity | undefined;
+
+        adapter
+          .addActivity('c-1', 's-1', { ...theory, contentId: 'mat-1', available: true })
+          .subscribe(activity => (created = activity));
+
+        expect(posted()).toMatchObject({ available: false });
+        expect(httpService.writeEndpoints).toEqual([
+          '/roadmap/nodes/n-9/content',
+          '/roadmap/nodes/n-9/availability',
+        ]);
+        expect(httpService.lastBody).toEqual({ available: true });
+        expect(created).toMatchObject({ id: 'n-9', available: true, sectionId: 's-1' });
+      });
+
+      it('keeps the node waiting when the teacher asked it not available: no enable', () => {
+        answerPatches();
+        const { posted } = captureCreate();
+
+        adapter
+          .addActivity('c-1', 's-1', { ...theory, contentId: 'mat-1', available: false })
+          .subscribe();
+
+        expect(posted()).toMatchObject({ available: false });
+        expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-9/content']);
+      });
+
+      it('treats a missing availability as available: posts false, then enables', () => {
+        answerPatches();
+        const { posted } = captureCreate();
+
+        adapter.addActivity('c-1', 's-1', { ...theory, contentId: 'mat-1' }).subscribe();
+
+        expect(posted()).toMatchObject({ available: false });
+        expect(httpService.writeEndpoints).toEqual([
+          '/roadmap/nodes/n-9/content',
+          '/roadmap/nodes/n-9/availability',
+        ]);
+      });
+
+      it('leaves a challenge node unchanged: no availability in the body, no extra write', () => {
+        const { posted } = captureCreate();
+
+        adapter
+          .addActivity('c-1', 's-1', {
+            name: 'Recursión',
+            type: 'theoretical-challenge',
+            isMandatory: false,
+            challengeId: 'ch-1',
+          })
+          .subscribe();
+
+        expect(posted()).not.toHaveProperty('available');
+        expect(httpService.writeEndpoints).toEqual([]);
+      });
+
+      it('reports a failed enable as CONTENT_LINK_FAILED, with the node that was saved', () => {
+        httpService.patchHandler = (endpoint: string): Observable<never> =>
+          endpoint.endsWith('/availability')
+            ? throwError(() => new HttpErrorResponse({ status: 500 }))
+            : (of(wrap(CREATED)) as unknown as Observable<never>);
+        captureCreate();
+        let failure: (RoadmapApiError & { createdActivity?: Activity }) | undefined;
+
+        adapter.addActivity('c-1', 's-1', { ...theory, contentId: 'mat-1' }).subscribe({
+          error: (error: RoadmapApiError & { createdActivity?: Activity }) => (failure = error),
+        });
+
+        expect(failure?.code).toBe(CONTENT_LINK_FAILED);
+        expect(failure?.createdActivity).toMatchObject({ id: 'n-9', sectionId: 's-1' });
+      });
     });
 
     /** The node is saved, and only the content endpoint rejects the material. */
