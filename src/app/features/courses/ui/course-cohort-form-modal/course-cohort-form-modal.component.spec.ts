@@ -1424,6 +1424,8 @@ const IMPORTED_DOCUMENT: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       sections: [
         {
           ref: 's1',

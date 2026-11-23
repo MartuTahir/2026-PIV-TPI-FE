@@ -116,6 +116,15 @@ export interface CourseImportNodeEnvelope {
   readonly data: BackendNodeResponse;
 }
 
+/** Body of a CONTENT node created after the import; its material is linked by `linkNodeContent`. */
+export interface ContentNodeCreateBody {
+  readonly type: 'CONTENT';
+  readonly name: string;
+  readonly sortOrder: number;
+  readonly mandatory: true;
+  readonly available: true;
+}
+
 /**
  * A practical challenge the Motor refuses to publish yet: its publication freeze was rejected, or the
  * status change was answered with a client error, because its template or hidden tests are missing or
@@ -376,6 +385,52 @@ export class CourseImportStepsClient {
       body,
       this.keyed(key),
     );
+  }
+
+  /**
+   * Post-import, not a Courses step: places a material (link, video or file) as a CONTENT node of a
+   * roadmap section (a unit or one of its subsections). The material is linked on its own call, see
+   * `linkNodeContent`.
+   * @param roadmapSectionId the roadmap section of the course section that holds the material
+   * @param body the node
+   * @param key the Idempotency-Key of the call
+   */
+  createContentNode(
+    roadmapSectionId: string,
+    body: ContentNodeCreateBody,
+    key: string,
+  ): Observable<CourseImportNodeEnvelope> {
+    return this.httpService.post<CourseImportNodeEnvelope, ContentNodeCreateBody>(
+      `${ROADMAP_PATH}/sections/${encodeURIComponent(roadmapSectionId)}/nodes`,
+      body,
+      this.keyed(key),
+    );
+  }
+
+  /**
+   * Links a CONTENT node to the material Courses holds for it (`PATCH /roadmap/nodes/{id}/content`).
+   * @param nodeId the roadmap node
+   * @param contentId the Courses content (link, video or file) the node shows
+   */
+  linkNodeContent(nodeId: string, contentId: string): Observable<unknown> {
+    return this.httpService.patch<unknown, { contentId: string }>(
+      `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/content`,
+      { contentId },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Reads the roadmap of the course, with its sections, subsections and their nodes. Used after the
+   * import to place the materials and to skip the ones that already have a node.
+   * @param cohortId the course cohort
+   */
+  readRoadmap(cohortId: string): Observable<BackendRoadmapResponse> {
+    return this.httpService
+      .get<CourseImportRoadmapEnvelope>(`${ROADMAP_PATH}/courses/${encodeURIComponent(cohortId)}`, {
+        context: skipErrorToast(),
+      })
+      .pipe(map(envelope => envelope.data));
   }
 
   /**
