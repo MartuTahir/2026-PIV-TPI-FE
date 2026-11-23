@@ -77,6 +77,7 @@ import {
 } from '../../ui/vpcr-diff-viewer/vpcr-diff-viewer.component';
 import { VpcrCommentCardComponent } from '../../ui/vpcr-comment-card/vpcr-comment-card.component';
 import { vpcrCommentLocation } from '../../ui/vpcr-comment-location';
+import { vpcrSeverityLabelKey } from '../../ui/vpcr-severity';
 import { ReviewSubmissionSummaryComponent } from '../../ui/review-submission-summary/review-submission-summary.component';
 
 /** Beyond this many conventions the section folds: the list would push the rest of the screen away. */
@@ -627,7 +628,7 @@ export class ReviewAttemptPageComponent {
   protected readonly severityOptions = computed<GenericSelectOption[]>(() =>
     (this.content()?.severityScale ?? VPCR_SEVERITIES).map(severity => ({
       value: severity,
-      label: this.i18n.t(`vpcr.severity${this.capitalize(severity)}`),
+      label: this.i18n.t(vpcrSeverityLabelKey(severity)),
     })),
   );
   protected readonly fileOptions = computed<GenericSelectOption[]>(() =>

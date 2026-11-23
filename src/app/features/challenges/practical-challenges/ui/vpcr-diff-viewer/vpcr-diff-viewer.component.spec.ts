@@ -53,9 +53,9 @@ describe('VpcrDiffViewerComponent', () => {
 
   it('emits the line side and numbers without inventing missing values', () => {
     const emitted = vi.fn();
-    component.linePicked.subscribe(emitted);
+    component.lineToggled.subscribe(emitted);
 
-    call('pick', 'src/Main.java', file.hunks[0].lines[1]);
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
     expect(emitted).toHaveBeenCalledWith({
       filePath: 'src/Main.java',
@@ -97,26 +97,10 @@ describe('VpcrDiffViewerComponent', () => {
     expect(call('statusTone', 'DELETED')).toBe('danger');
   });
 
-  it('picks a plain review line from a click when toggle mode is off', () => {
-    const picked = vi.fn();
-    component.linePicked.subscribe(picked);
-
-    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[0]);
-
-    expect(picked).toHaveBeenCalledWith({
-      filePath: 'src/Main.java',
-      kind: 'DEL',
-      oldLine: 1,
-      newLine: null,
-    });
-  });
-
-  it('toggles the pressed line instead of picking it when the composer asks for it', () => {
+  it('toggles the pressed line when the composer asks for it', () => {
     fixture.componentRef.setInput('toggleMode', true);
     const toggled = vi.fn();
-    const picked = vi.fn();
     component.lineToggled.subscribe(toggled);
-    component.linePicked.subscribe(picked);
 
     call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
@@ -126,7 +110,6 @@ describe('VpcrDiffViewerComponent', () => {
       oldLine: null,
       newLine: 1,
     });
-    expect(picked).not.toHaveBeenCalled();
   });
 
   it('sends the exact range a drag covers, from the pressed line to the hovered one', () => {

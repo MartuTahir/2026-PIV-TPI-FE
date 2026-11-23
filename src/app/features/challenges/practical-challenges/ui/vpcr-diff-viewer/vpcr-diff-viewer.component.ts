@@ -263,12 +263,11 @@ export class VpcrDiffViewerComponent {
   readonly allowedSides = input<readonly VpcrSide[]>(['OLD', 'NEW']);
   readonly selection = input<VpcrDiffSelection | null>(null);
   /**
-   * The selection style of the authoring anchor composer: every line carries a visible +/− mark,
-   * a click toggles it and a press-and-drag selects a range. The student review keeps the plain
-   * click-to-pick of `linePicked`.
+   * The selection style of both review screens: every line carries a visible +/− mark, a click
+   * toggles it and a press-and-drag selects a range. A read-only diff leaves it off, so no line
+   * shows a mark that does nothing.
    */
   readonly toggleMode = input(false);
-  readonly linePicked = output<VpcrDiffLinePick>();
   /** A line toggled in `toggleMode`: the parent decides whether it joins or leaves the range. */
   readonly lineToggled = output<VpcrDiffLinePick>();
   /** A range selected by dragging, always on the modified side. */
@@ -401,15 +400,6 @@ export class VpcrDiffViewerComponent {
     return this.allowedSides().length > 0;
   }
 
-  protected pick(filePath: string, line: VpcrDiffLine): void {
-    this.linePicked.emit({
-      filePath,
-      kind: line.kind,
-      oldLine: line.oldLine,
-      newLine: line.newLine,
-    });
-  }
-
   /** The +/− a line shows in toggle mode: what its click would do, empty when it cannot. */
   protected toggleMark(filePath: string, line: VpcrDiffLine): string {
     if (!this.toggleMode() || !this.interactive() || !this.isLinePickable(line)) return '';
@@ -471,7 +461,7 @@ export class VpcrDiffViewerComponent {
     this.dragStart = null;
   }
 
-  /** A click toggles its line in `toggleMode`; the plain review keeps picking. */
+  /** A click toggles the line; the parent decides whether it joins or leaves the range. */
   protected onLineClick(event: MouseEvent, filePath: string, line: VpcrDiffLine): void {
     // Only a pointer click can be the tail of a drag: a keyboard activation (detail 0) never is,
     // and swallowing it would leave the first Enter after a drag doing nothing.
@@ -479,16 +469,12 @@ export class VpcrDiffViewerComponent {
     this.clickAfterDrag = false;
     this.dragMoved = false;
     if (endsDrag) return;
-    if (this.toggleMode()) {
-      this.lineToggled.emit({
-        filePath,
-        kind: line.kind,
-        oldLine: line.oldLine,
-        newLine: line.newLine,
-      });
-      return;
-    }
-    this.pick(filePath, line);
+    this.lineToggled.emit({
+      filePath,
+      kind: line.kind,
+      oldLine: line.oldLine,
+      newLine: line.newLine,
+    });
   }
 
   /** The row under the pointer, by its file and modified-side number. */
