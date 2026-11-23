@@ -74,6 +74,28 @@ describe('StudentAttemptService', () => {
       ]);
     });
 
+    it('reads the next pages, so an older attempt of the challenge keeps its arrow', async () => {
+      const attempts = service();
+      get.mockImplementation((url: string) =>
+        of(
+          url.includes('page=0')
+            ? { page: 0, totalPages: 2, content: [attempt('a-2', 'T', { attemptNumber: 2 })] }
+            : { page: 1, totalPages: 2, content: [attempt('a-1', 'T', { attemptNumber: 1 })] },
+        ),
+      );
+
+      const info = await firstValueFrom(attempts.challengeAttempts('a-2'));
+
+      expect(info?.attempts).toEqual([
+        { attemptId: 'a-1', attemptNumber: 1 },
+        { attemptId: 'a-2', attemptNumber: 2 },
+      ]);
+      expect(get).toHaveBeenCalledTimes(2);
+      expect((get.mock.calls[1] as [string])[0]).toBe(
+        '/engine-challenge/attempts/me?page=1&size=48&type=THEORETICAL',
+      );
+    });
+
     it('gives null when the engine does not list the attempt', async () => {
       const attempts = service();
       get.mockReturnValue(of({ content: [attempt('other', 'Otro')] }));
