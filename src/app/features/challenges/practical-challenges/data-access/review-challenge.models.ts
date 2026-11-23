@@ -5,7 +5,7 @@
  * snake_case and response/error bodies to camelCase, so these models are camelCase throughout.
  */
 
-export const VPCR_LANGUAGES = ['JAVA', 'JAVASCRIPT', 'TYPESCRIPT', 'CSHARP'] as const;
+export const VPCR_LANGUAGES = ['JAVA', 'JAVASCRIPT', 'TYPESCRIPT', 'CSHARP', 'SQL'] as const;
 
 export type VpcrContentStatus = 'DRAFT' | 'READY';
 export type VpcrDecision = 'APPROVE' | 'REQUEST_CHANGES' | 'COMMENT_ONLY';
@@ -37,6 +37,7 @@ export const VPCR_LANGUAGE_EXTENSIONS: Readonly<Record<VpcrLanguage, readonly st
   JAVASCRIPT: ['.js', '.mjs', '.cjs', '.jsx'],
   TYPESCRIPT: ['.ts', '.mts', '.cts', '.tsx'],
   CSHARP: ['.cs', '.csx'],
+  SQL: ['.sql'],
 };
 
 export const VPCR_MAX_FILES = 10;
@@ -400,6 +401,19 @@ export const vpcrFileProblems = (
   return problems;
 };
 
+/**
+ * A finding the service refuses: without a title, without a file of the draft, or without a
+ * single line to point at. Shared so the checklist and the ready problems never disagree.
+ */
+export const isIncompleteVpcrFinding = (
+  finding: VpcrExpectedFindingDraft,
+  draftPaths: ReadonlySet<string>,
+): boolean =>
+  !finding.title.trim() ||
+  !finding.filePath.trim() ||
+  !draftPaths.has(finding.filePath.trim()) ||
+  finding.anchors.length === 0;
+
 export const vpcrReadyProblems = (
   files: readonly VpcrFileInput[],
   findings: readonly VpcrExpectedFindingDraft[],
@@ -412,14 +426,9 @@ export const vpcrReadyProblems = (
   const paths = new Set(files.map(file => file.path.trim()));
   // Every finding is validated by the service, not only the best of them: one half-written or
   // pointing at a file that is no longer in the draft refuses the publication on its own.
-  const incomplete = findings.some(
-    finding =>
-      !finding.title.trim() ||
-      !finding.filePath.trim() ||
-      !paths.has(finding.filePath.trim()) ||
-      finding.anchors.length === 0,
-  );
-  if (incomplete) problems.push('vpcr.validation.findingIncomplete');
+  if (findings.some(finding => isIncompleteVpcrFinding(finding, paths))) {
+    problems.push('vpcr.validation.findingIncomplete');
+  }
   const validFinding = findings.some(
     finding =>
       finding.title.trim() &&

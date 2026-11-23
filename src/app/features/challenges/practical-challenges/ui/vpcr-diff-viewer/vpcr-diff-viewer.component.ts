@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  HostListener,
   effect,
   inject,
   input,
@@ -35,6 +36,9 @@ export interface VpcrDiffSelection {
   readonly startLine: number;
   readonly endLine: number;
 }
+
+/** Pointer travel, in pixels, before a press on a line counts as a drag. */
+const DRAG_THRESHOLD_PX = 4;
 
 /** Renders the backend's structured diff and lets a reviewer select a line. */
 @Component({
@@ -74,6 +78,7 @@ export interface VpcrDiffSelection {
                   variant="quiet"
                   size="sm"
                   class="line"
+                  [class.mode-toggle]="toggleMode()"
                   [class.line-added]="line.kind === 'ADD'"
                   [class.line-deleted]="line.kind === 'DEL'"
                   [class.line-context]="line.kind === 'CTX'"
@@ -81,10 +86,19 @@ export interface VpcrDiffSelection {
                   [attr.aria-pressed]="isSelected(file.path, line)"
                   [attr.tabindex]="isTabStop(file.path, hunkIndex, lineIndex) ? 0 : -1"
                   [attr.data-line-key]="lineKey(file.path, hunkIndex, lineIndex)"
+                  [attr.data-file-path]="file.path"
+                  [attr.data-new-line]="line.newLine ?? ''"
                   [disabled]="!interactive() || !isLinePickable(line)"
                   (focus)="rememberLine(file.path, hunkIndex, lineIndex)"
-                  (click)="pick(file.path, line)"
+                  (mousedown)="beginDrag($event, file.path, line)"
+                  (click)="onLineClick(file.path, line)"
                 >
+                  @if (toggleMode()) {
+                    <!-- The +/− says what a click does here; the row's aria-pressed carries it. -->
+                    <span class="line-toggle" aria-hidden="true">
+                      {{ toggleMark(file.path, line) }}
+                    </span>
+                  }
                   <span class="line-number">{{ line.oldLine ?? '' }}</span>
                   <span class="line-number">{{ line.newLine ?? '' }}</span>
                   <span class="line-sign" aria-hidden="true">{{ signOf(line.kind) }}</span>
@@ -181,6 +195,20 @@ export interface VpcrDiffSelection {
       height: auto;
       font-weight: 400;
     }
+    .line.mode-toggle {
+      /* +/− mark first, then the two numbers, the sign, the content and the eof note. */
+      grid-template-columns: auto 3.5rem 3.5rem 1.25rem minmax(0, 1fr) auto;
+    }
+    .line-toggle {
+      /* A fixed gutter: every row keeps its numbers aligned even when the mark is empty. */
+      display: inline-block;
+      width: 1.15ch;
+      padding: 0 0.35rem;
+      color: var(--text-secondary);
+      text-align: center;
+      user-select: none;
+      font-weight: 600;
+    }
     .line:not(:disabled):hover {
       background: var(--bg-surface-alt);
     }
@@ -234,7 +262,21 @@ export class VpcrDiffViewerComponent {
   readonly interactive = input(true);
   readonly allowedSides = input<readonly VpcrSide[]>(['OLD', 'NEW']);
   readonly selection = input<VpcrDiffSelection | null>(null);
+  /**
+   * The selection style of the authoring anchor composer: every line carries a visible +/− mark,
+   * a click toggles it and a press-and-drag selects a range. The student review keeps the plain
+   * click-to-pick of `linePicked`.
+   */
+  readonly toggleMode = input(false);
   readonly linePicked = output<VpcrDiffLinePick>();
+  /** A line toggled in `toggleMode`: the parent decides whether it joins or leaves the range. */
+  readonly lineToggled = output<VpcrDiffLinePick>();
+  /** A range selected by dragging, always on the modified side. */
+  readonly rangePicked = output<{
+    readonly filePath: string;
+    readonly startLine: number;
+    readonly endLine: number;
+  }>();
 
   /**
    * The line that owns the Tab stop of the diff. Every line used to be a stop, so a review of a
@@ -242,6 +284,13 @@ export class VpcrDiffViewerComponent {
    */
   private readonly activeLine = signal<string | null>(null);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** The press a drag started on, null while no drag is in progress. */
+  private dragStart: { filePath: string; number: number; x: number; y: number } | null = null;
+  /** Whether the pointer travelled far enough during the press to count as a drag. */
+  private dragMoved = false;
+  /** Swallows the click that ends a drag, so it does not toggle the line a second time. */
+  private clickAfterDrag = false;
 
   constructor() {
     // A new diff leaves the line that held the Tab stop behind.
@@ -352,5 +401,94 @@ export class VpcrDiffViewerComponent {
       oldLine: line.oldLine,
       newLine: line.newLine,
     });
+  }
+
+  /** The +/− a line shows in toggle mode: what its click would do, empty when it cannot. */
+  protected toggleMark(filePath: string, line: VpcrDiffLine): string {
+    if (!this.toggleMode() || !this.interactive() || !this.isLinePickable(line)) return '';
+    return this.isSelected(filePath, line) ? '−' : '+';
+  }
+
+  /** A press on a line in `toggleMode` may become a click or a drag; the move decides which. */
+  protected beginDrag(event: MouseEvent, filePath: string, line: VpcrDiffLine): void {
+    if (!this.toggleMode()) return;
+    // Keep the text of the code from selecting while the pointer travels, but focus the row so
+    // the arrow-key walk still starts from the pressed line.
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).focus();
+    if (!this.interactive() || !this.isLinePickable(line) || line.newLine === null) return;
+    this.dragStart = { filePath, number: line.newLine, x: event.clientX, y: event.clientY };
+    this.dragMoved = false;
+    this.clickAfterDrag = false;
+  }
+
+  /** While a press travels, every hovered line of the same file re-anchors the live range. */
+  @HostListener('document:mousemove', ['$event'])
+  protected onDragMove(event: MouseEvent): void {
+    const start = this.dragStart;
+    if (!start) return;
+    if (!this.dragMoved) {
+      const distance = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+      if (distance < DRAG_THRESHOLD_PX) return;
+      this.dragMoved = true;
+    }
+    const hovered = this.lineAt(event.clientX, event.clientY);
+    if (hovered?.filePath !== start.filePath) return;
+    const line = this.lineWithNumber(hovered.filePath, hovered.number);
+    if (!line || !this.isLinePickable(line)) return;
+    this.rangePicked.emit({
+      filePath: start.filePath,
+      startLine: Math.min(start.number, hovered.number),
+      endLine: Math.max(start.number, hovered.number),
+    });
+  }
+
+  /** The release ends the drag; a press that never travelled still counts as a click. */
+  @HostListener('document:mouseup')
+  protected onDragEnd(): void {
+    if (!this.dragStart) return;
+    this.clickAfterDrag = this.dragMoved;
+    this.dragStart = null;
+  }
+
+  /** A click toggles its line in `toggleMode`; the plain review keeps picking. */
+  protected onLineClick(filePath: string, line: VpcrDiffLine): void {
+    if (this.clickAfterDrag) {
+      this.clickAfterDrag = false;
+      this.dragMoved = false;
+      return;
+    }
+    if (this.toggleMode()) {
+      this.lineToggled.emit({
+        filePath,
+        kind: line.kind,
+        oldLine: line.oldLine,
+        newLine: line.newLine,
+      });
+      return;
+    }
+    this.pick(filePath, line);
+  }
+
+  /** The row under the pointer, by its file and modified-side number. */
+  private lineAt(x: number, y: number): { filePath: string; number: number } | null {
+    const element = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-file-path]');
+    if (!element) return null;
+    const filePath = element.dataset['filePath'];
+    const raw = element.dataset['newLine'];
+    if (!filePath || !raw) return null;
+    return { filePath, number: Number(raw) };
+  }
+
+  /** The line of a file that carries a modified-side number: each number appears once. */
+  private lineWithNumber(filePath: string, number: number): VpcrDiffLine | null {
+    const file = this.files().find(entry => entry.path === filePath);
+    if (!file) return null;
+    for (const hunk of file.hunks) {
+      for (const line of hunk.lines) {
+        if (line.newLine === number) return line;
+      }
+    }
+    return null;
   }
 }

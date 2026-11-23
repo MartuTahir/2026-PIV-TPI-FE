@@ -128,7 +128,12 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             <div class="meta">
               <span>{{ languageLabel(current.language) }}</span>
               @if (current.pullRequest; as pr) {
-                <span>{{ 'vpcr.pullRequest' | t }} #{{ pr.number }}</span>
+                <span>
+                  {{ 'vpcr.pullRequest' | t }}
+                  @if (pr.number !== null && pr.number !== undefined) {
+                    #{{ pr.number }}
+                  }
+                </span>
               }
             </div>
           </div>
@@ -181,8 +186,10 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             <dl class="details">
               <dt>{{ 'vpcr.prTitle' | t }}</dt>
               <dd>{{ pr.title }}</dd>
-              <dt>{{ 'vpcr.prAuthor' | t }}</dt>
-              <dd>{{ pr.author }}</dd>
+              @if (pr.author) {
+                <dt>{{ 'vpcr.prAuthor' | t }}</dt>
+                <dd>{{ pr.author }}</dd>
+              }
               <dt>{{ 'vpcr.prDescription' | t }}</dt>
               <dd>{{ pr.description }}</dd>
               <dt>{{ 'vpcr.headBranch' | t }}</dt>
@@ -399,82 +406,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
       </section>
     }
   `,
-  styles: `
-    .page {
-      max-width: 78rem;
-      margin: 0 auto;
-      padding: 1.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-    .page-header,
-    .section-heading,
-    .comment header,
-    .actions,
-    .meta {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-    .page-header,
-    .section-heading,
-    .comment header {
-      justify-content: space-between;
-    }
-    .page-header h1,
-    .section h2 {
-      margin: 0;
-    }
-    .meta,
-    .muted {
-      color: var(--text-secondary);
-      font-size: var(--fs-sm);
-    }
-    .section {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    .statement {
-      white-space: pre-wrap;
-    }
-    .card,
-    .comment {
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-card);
-      background: var(--bg-surface);
-      padding: 0.75rem;
-    }
-    .grid {
-      display: grid;
-      gap: 0.75rem;
-    }
-    .two {
-      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    }
-    .three {
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    }
-    .details {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      gap: 0.35rem 0.75rem;
-      margin: 0;
-    }
-    .details dt {
-      color: var(--text-secondary);
-    }
-    .details dd {
-      margin: 0;
-      overflow-wrap: anywhere;
-    }
-    .suggestion {
-      border-left: 2px solid var(--accent-primary);
-      padding-left: 0.5rem;
-    }
-  `,
+  styleUrls: ['./review-attempt-page.component.css', '../../ui/vpcr-layout.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewAttemptPageComponent {
@@ -1007,6 +939,7 @@ export class ReviewAttemptPageComponent {
   }
 
   private capitalize(value: string): string {
+    // ui-review: capitalize() builds the severity translation keys, not avatar initials
     return value.charAt(0) + value.slice(1).toLowerCase();
   }
 }
