@@ -806,9 +806,21 @@ export class QuestionGeneratorPageComponent {
   private lastStatus: GenerationRequestStatus | undefined;
 
   constructor() {
+    // Load the course detail on cold entry so the generator uses cohortDisplayName consistently.
+    effect(() => {
+      const courseId = this.course();
+      if (courseId && this.courseContext.cohort()?.id !== courseId) {
+        untracked(() => this.courseContext.loadCohort(courseId));
+      }
+    });
     bindCourseBankCrumbs(
-      () => this.cohort()?.id,
-      () => this.cohort()?.label,
+      () => this.cohort()?.id ?? this.course(),
+      () => {
+        const courseId = this.cohort()?.id ?? this.course();
+        const named = this.courseContext.cohort();
+        if (courseId && named?.id === courseId) return cohortDisplayName(named);
+        return this.courseContext.error() ? this.cohort()?.label : undefined;
+      },
     );
     // Check the followed request again until it is ready or failed: every 3 s
     // for a minute, then every 10 s. Leaving the page clears the timer. While a

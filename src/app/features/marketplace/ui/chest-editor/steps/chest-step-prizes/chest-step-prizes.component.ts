@@ -55,7 +55,12 @@ import {
 } from '../../../../data-access/chest-editor-form';
 import { chestPrizeLabel } from '../../../../data-access/chest-prize-display';
 import { ChestOfferOption } from '../../../../data-access/chest-prize-offers';
-import { ChestRarity, suggestRarity } from '../../../../data-access/chest.models';
+import { ChestRaritiesView } from '../../../../data-access/chest-editor-rarities';
+import {
+  ChestRarity,
+  formatProbability,
+  suggestRarity,
+} from '../../../../data-access/chest.models';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { OfferPicker } from '../../../../data-access/offer-picker';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
@@ -161,7 +166,41 @@ export class ChestStepPrizesComponent {
   /** The offers of the visible page, with their catalog card. */
   readonly offers = input<readonly ChestPickerOffer[]>([]);
   readonly isFrozen = input(false);
+  /** The prizes by rarity with their probability: what a frozen chest lists, to read only. */
+  readonly view = input<ChestRaritiesView | null>(null);
   readonly touched = input(false);
+
+  /**
+   * The prizes of a chest whose prizes are frozen, by rarity from Legendary to Common, as the chest
+   * detail lists them: they cannot change, but the professor still sees what the chest gives.
+   */
+  protected readonly frozenGroups = computed(() => {
+    const view = this.view();
+    if (!view) return [];
+    this.i18n.lang();
+    const locale = this.i18n.locale();
+    return [...view.columns]
+      .reverse()
+      .filter(column => column.rows.length > 0)
+      .map(column => ({
+        rarity: column.rarity,
+        label: this.i18n.t(chestRarityLabelKey(column.rarity)),
+        tone: chestRarityTone(column.rarity),
+        style: chestRarityBadgeStyle(column.rarity),
+        share:
+          column.cannotBeDrawn || column.shareHundredths == null || column.weight == null
+            ? this.i18n.t('marketplace.chests.manage.detail.groups.notDrawn')
+            : this.i18n.t('marketplace.chests.manage.detail.groups.share', {
+                weight: column.weight,
+                share: formatProbability(column.shareHundredths / 100, locale),
+              }),
+        rows: column.rows.map(row => ({
+          id: row.prize.id,
+          item: row.item,
+          probability: row.probability == null ? '—' : formatProbability(row.probability, locale),
+        })),
+      }));
+  });
   /** A side panel has no room for cards: the offers go in rows, whatever the saved view is. */
   readonly compact = input(false);
   /** Where the professor creates an offer when the course has none to give. */

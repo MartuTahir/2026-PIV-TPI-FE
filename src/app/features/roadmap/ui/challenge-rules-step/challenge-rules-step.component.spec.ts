@@ -25,6 +25,8 @@ import { ChallengeRulesStepComponent } from './challenge-rules-step.component';
       [(retries)]="retries"
       [retryChoices]="[0, 1, 2, 3]"
       [timeLimitMax]="timeLimitMax()"
+      [timeLimitRequired]="timeLimitRequired()"
+      [timeLimitError]="timeLimitError()"
       livesLabel="Consume una vida si desaprueba"
       [retriesShown]="retriesShown()"
       [aiShown]="aiShown()"
@@ -47,6 +49,8 @@ class TestHostComponent {
   readonly settings = signal<ChallengeSettings>({ ...CHALLENGE_SETTINGS_DEFAULTS });
   readonly retries = signal('0');
   readonly timeLimitMax = signal<number | null>(120);
+  readonly timeLimitRequired = signal(false);
+  readonly timeLimitError = signal('');
   readonly aiShown = signal(true);
   readonly nodeScope = signal(false);
   readonly readOnly = signal(false);
@@ -249,5 +253,26 @@ describe('ChallengeRulesStepComponent', () => {
 
     expect(step.challengeControlsDisabled()).toBe(true);
     expect(query('[data-testid="rules-reset"]')).toBeNull();
+  });
+
+  it('opens the attempts disclosure and marks time limit required/invalid for exams', () => {
+    expect(step.attemptsOpen()).toBe(false);
+
+    host.timeLimitRequired.set(true);
+    fixture.detectChanges();
+    expect(step.attemptsOpen()).toBe(true);
+
+    const timeSelect = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .map(el => el.injector.get(GenericSelect))
+      .find(select => select.label() === 'Tiempo por intento');
+    expect(timeSelect?.required()).toBe(true);
+    expect(timeSelect?.error()).toBe('');
+
+    step.attemptsOpen.set(false);
+    host.timeLimitError.set('Un examen necesita tiempo por intento.');
+    fixture.detectChanges();
+    expect(step.attemptsOpen()).toBe(true);
+    expect(timeSelect?.error()).toBe('Un examen necesita tiempo por intento.');
   });
 });

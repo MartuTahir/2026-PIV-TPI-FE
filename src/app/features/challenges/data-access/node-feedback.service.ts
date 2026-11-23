@@ -8,7 +8,12 @@ import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { pollUntil } from './settlement-polling';
 
 /** Newest own attempts read to find whether Accounting settled the one just finished. */
-const SETTLEMENT_ATTEMPTS_PAGE = 10;
+/**
+ * The engine's largest page of own attempts (`MAX_OWN_ATTEMPTS_PAGE_SIZE`), newest first. The
+ * attempt looked for is the one just delivered, so it is on this page unless the student opened
+ * more than this many attempts since.
+ */
+const SETTLEMENT_ATTEMPTS_PAGE = 48;
 
 /** Result of the latest counted attempt returned by the challenge engine. */
 export interface NodeCountedAttempt {
@@ -19,6 +24,8 @@ export interface NodeCountedAttempt {
   maxScore?: number | null;
   verdict: string | null;
   attemptsLeft: number | null;
+  /** ISO instant when hidden results become visible (`results_visible_at`); set only for `RESULTS_HIDDEN`. */
+  resultsVisibleAt?: string | null;
 }
 
 /** One correction finding; wire keys are converted to camelCase by the shared interceptor. */

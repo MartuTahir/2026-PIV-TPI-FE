@@ -44,7 +44,10 @@ describe('ChestEditManagePageComponent', () => {
   };
   let router: Router;
   let toast: { show: ReturnType<typeof vi.fn> };
-  let catalogManage: { catalogPageResource: ReturnType<typeof vi.fn> };
+  let catalogManage: {
+    catalogPageResource: ReturnType<typeof vi.fn>;
+    catalogResource: ReturnType<typeof vi.fn>;
+  };
   let offersLoading: ReturnType<typeof signal<boolean>>;
 
   async function setup(): Promise<void> {
@@ -69,6 +72,12 @@ describe('ChestEditManagePageComponent', () => {
         isLoading: offersLoading,
         error: signal(undefined),
         reload: vi.fn(),
+      })),
+      // The whole course catalog, for the icon each offer shows today.
+      catalogResource: vi.fn(() => ({
+        value: signal([]),
+        isLoading: signal(false),
+        error: signal(undefined),
       })),
     };
 

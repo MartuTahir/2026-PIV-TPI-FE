@@ -2,7 +2,7 @@
   focusTitle
   [title]="'submissionTracking.title' | t"
   [backLink]="courseTree()"
-  [backLabel]="'submissionTracking.backToCourse' | t"
+  [backLabel]="backLinkLabel()"
 >
   <section class="tracking" [attr.aria-busy]="loadingInFront()">
     <p class="tpi-sr-only" role="status" aria-live="polite">{{ progressAnnouncement() }}</p>

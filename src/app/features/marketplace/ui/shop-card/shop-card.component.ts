@@ -50,7 +50,7 @@ import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.compo
       </div>
     </ng-template>
 
-    <article class="shop-card">
+    <article class="shop-card tpi-card tpi-studs">
       @if (manage()) {
         <!-- The professor's card puts type and status on a full-width row, where a long type
              ("Potenciador de monedas") and the status still fit side by side. -->
@@ -196,7 +196,10 @@ export class ShopCardComponent {
   protected readonly blockedLabel = computed(() => {
     this.i18n.lang();
     const key = this.blockedReason();
-    return key ? this.i18n.t(`marketplace.shop.${key}`) : '';
+    if (!key) return '';
+    // An AI credits package sold out reads like its stock line, «Agotado», not «Agotada».
+    const soldOutAi = key === 'soldOut' && this.shop().view.kind === 'ai-token';
+    return this.i18n.t(soldOutAi ? 'marketplace.shop.aiCreditsSoldOut' : `marketplace.shop.${key}`);
   });
   protected readonly blocked = computed(() => this.blockedReason() !== null);
 

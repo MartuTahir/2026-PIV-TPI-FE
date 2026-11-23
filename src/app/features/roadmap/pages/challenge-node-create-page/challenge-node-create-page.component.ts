@@ -59,6 +59,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { FormSkeletonComponent } from '../../../../core/ui/form-skeleton/form-skeleton.component';
+import { FormStepsSkeletonComponent } from '../../../../core/ui/form-skeleton/form-steps-skeleton.component';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
@@ -562,6 +563,7 @@ const NOTHING_SAVED: Progress = {
   standalone: true,
   imports: [
     FormSkeletonComponent,
+    FormStepsSkeletonComponent,
     StickyActionsDirective,
     AllowedItemsPickerComponent,
     ErrorStateComponent,
@@ -963,6 +965,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       (!this.node() || !isEditableActivity(this.node()!)),
   );
   readonly roadmapStatus = this.store.roadmapStatus;
+  /** The wizard is on screen, so the strip of steps beside the title is too. */
+  readonly showSteps = computed(
+    () =>
+      !this.loading() &&
+      !this.archivedView() &&
+      !this.readOnlyLoadFailed() &&
+      !(!this.isReadOnly() && !this.canWrite()) &&
+      !(!this.isReadOnly() && this.roadmapStatus() === 'error') &&
+      !this.nodeMissing() &&
+      !this.unitMissing(),
+  );
   readonly unitMissing = computed(
     () =>
       !this.isReadOnly() &&
@@ -1613,11 +1626,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   };
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);
+  private readonly rulesStep = viewChild(ChallengeRulesStepComponent);
   readonly rulesStepValid = computed(
     () =>
       this.form.rulesValid() &&
       !this.rulesCard()?.hasErrors() &&
-      (!this.ownsChallenge() || !this.itemsMissing()),
+      (!this.ownsChallenge() || !this.itemsMissing()) &&
+      !this.examTimeMissing(),
   );
   /** The Motor refuses items allowed without any effect: at least one has to be chosen. */
   readonly itemsMissing = computed(() => {
@@ -1965,9 +1980,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** The node goes as an exam: switched on, for a challenge that can have one. */
   readonly examOn = computed(() => this.examMode() && this.examAvailable());
   /** An exam without time per attempt: the roadmap refuses it. */
-  readonly examTimeMissing = computed(
-    () => this.examOn() && !this.form.settings().timeLimitMinutes,
-  );
+  readonly examTimeMissing = computed(() => {
+    if (!this.examOn()) return false;
+    const minutes = this.nodeId()
+      ? this.nodeRuleSettings().timeLimitMinutes
+      : this.form.settings().timeLimitMinutes;
+    return !minutes || minutes <= 0;
+  });
   /** Always shown, so the card keeps its height; «any» only means something with two or more. */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -3416,6 +3435,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.source.set(this.stepStart() === 'challenge' ? 'existing' : 'new');
         this.existingId.set(node.challengeId ?? this.challengeId() ?? '');
         this.form.type.set(node.type === 'practical-challenge' ? 'PRACTICAL' : 'THEORETICAL');
+        this.examMode.set(node.type === 'boss');
         this.iconKey.set(node.iconKey ?? ICON_KEYS[0]);
         this.isMandatory.set(node.isMandatory);
         this.nodeRetries.set(node.allowedRetries === undefined ? '' : String(node.allowedRetries));
@@ -3842,7 +3862,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** This page's own address, asking it to reopen «Contenido» from its draft. */
   private resumeUrl(): string {
     const tree = this.router.parseUrl(this.router.url);
-    tree.queryParams = { ...tree.queryParams, resume: RESUME_CONTENT };
+    const { editedChallenge: _edited, ...queryParams } = tree.queryParams;
+    const returnUrl = safeReturnUrl(this.returnUrl() ?? null);
+    tree.queryParams = {
+      ...queryParams,
+      ...(returnUrl ? { returnUrl } : {}),
+      resume: RESUME_CONTENT,
+    };
     return this.router.serializeUrl(tree);
   }
 
@@ -4713,6 +4739,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : error;
   });
 
+  /** Field error on the time limit select when an exam lacks a time per attempt. */
+  readonly rulesTimeLimitError = computed(() => {
+    this.i18n.lang();
+    if (this.editChallengeLoading() || !this.examTimeMissing()) return '';
+    if (this.rulesInWizard() && this.triedStep() !== 'rules') return '';
+    return this.i18n.t('challengeNodeCreate.course.examTimeMissing');
+  });
+
   /** What to fix on the wizard's «Reglas» before going on, beside «Siguiente» (Figma 2.4b). */
   readonly rulesMissingHint = computed(() => {
     this.i18n.lang();
@@ -4722,6 +4756,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return this.i18n.t('challengeNodeCreate.rulesStep.missing.threshold');
     }
     if (this.itemsMissing()) return this.i18n.t('challengeNodeCreate.rulesStep.missing.items');
+    if (this.examTimeMissing())
+      return this.i18n.t('challengeNodeCreate.rulesStep.missing.examTime');
     return this.i18n.t('challengeNodeCreate.rulesStep.missing.other');
   });
 
@@ -4934,11 +4970,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       description: updatedChallenge
         ? descriptionToPlain(this.form.description()).trim().slice(0, NODE_DESCRIPTION_MAX_LENGTH)
         : (current.description ?? ''),
-      nodeType: changedChallenge
-        ? this.form.type() === 'PRACTICAL'
-          ? 'practical-challenge'
-          : 'theoretical-challenge'
-        : current.type,
+      nodeType: this.examOn()
+        ? 'boss'
+        : changedChallenge || (current.type === 'boss' && this.examAvailable())
+          ? this.form.type() === 'PRACTICAL'
+            ? 'practical-challenge'
+            : 'theoretical-challenge'
+          : current.type,
       challengeId:
         this.source() === 'replacement' ? this.progress().challenge?.id : this.existingId(),
       iconKey: this.iconKey(),
@@ -4952,7 +4990,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       availableFrom: this.hasWindow() ? localDateTimeToIso(this.availableFrom()) : undefined,
       availableUntil: this.hasWindow() ? localDateTimeToIso(this.availableUntil()) : undefined,
       allowedRetries: this.nodeRetries() === '' ? null : Number(this.nodeRetries()),
-      timeLimitMinutes: this.nodeTimeLimit() === '' ? null : Number(this.nodeTimeLimit()),
+      timeLimitMinutes:
+        this.nodeTimeLimit() === ''
+          ? this.examOn()
+            ? this.form.settings().timeLimitMinutes
+            : null
+          : Number(this.nodeTimeLimit()),
       usesAi,
       // How the AI helps travels with the flag; only a node that uses it carries a mode. Left out
       // when nothing was asked (the course hides the AI), so the node keeps the mode it has.
@@ -5134,6 +5177,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private openExistingPractical(): void {
     this.openingPractical = false;
     this.leaveConfirmed = true;
+    const resumeUrl = this.markCurrentEntryForResume();
     // The node is saved: the practical editor opens next, so the success is said here.
     this.toast.success(this.i18n.t('roadmapStore.nodeSaved'));
     void this.router
@@ -5141,7 +5185,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         queryParams: {
           origin: 'course',
           courseCohortId: this.cohortId(),
-          returnUrl: this.resumeUrl(),
+          returnUrl: resumeUrl,
           returnTo: 'content',
           nodeUnitId: this.unit()?.id,
           ...(this.evaluatorSeededFor() === this.existingId()
@@ -6349,6 +6393,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         { injector: this.injector },
       );
       return;
+    }
+    if (this.step() === 'rules' && this.examTimeMissing()) {
+      this.rulesStep()?.openAttempts();
     }
     afterNextRender(
       // The description keeps a hidden twin for the other writing mode: only a shown field takes it.

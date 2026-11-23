@@ -137,6 +137,16 @@ describe('ChestsViewComponent', () => {
       expect(root.querySelector('app-chest-roulette')).toBeTruthy();
     });
 
+    it('frames the open panel and the prizes panel with the kit card and studs', () => {
+      render({ selected: CHEST });
+
+      for (const selector of ['.open-panel', '.prizes-panel']) {
+        const panel = root.querySelector(selector)!;
+        expect(panel.classList.contains('tpi-card')).toBe(true);
+        expect(panel.classList.contains('tpi-studs')).toBe(true);
+      }
+    });
+
     it('lists the prizes with the rarest first', () => {
       render({ selected: CHEST });
 

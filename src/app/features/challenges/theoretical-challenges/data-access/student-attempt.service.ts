@@ -127,43 +127,49 @@ export class StudentAttemptService {
    * The challenge an attempt belongs to, read from the engine's list of the student's own
    * theoretical attempts (newest first, so the attempt being answered is on the first page): its
    * title, the course it was taken in and the attempts of that challenge in that course, in order.
-   * Neither our view nor the attempt carries them.
+   * Neither our view nor the attempt carries them. Every page is read (up to
+   * `MAX_OWN_ATTEMPT_PAGES`), so the older attempts of the challenge still get their arrows.
    * @param attemptId the attempt
    * @returns the challenge's attempts, or null when the engine does not list the attempt
    */
   challengeAttempts(attemptId: string): Observable<ChallengeAttempts | null> {
-    return this.httpService
-      .get<MyAttemptsWirePage>(
-        `/engine-challenge/attempts/me?page=0&size=${OWN_ATTEMPTS_PAGE}&type=THEORETICAL`,
+    const page = (index: number): Observable<MyAttemptsWirePage> =>
+      this.httpService.get<MyAttemptsWirePage>(
+        `/engine-challenge/attempts/me?page=${index}&size=${OWN_ATTEMPTS_PAGE}&type=THEORETICAL`,
         // Only the heading and the arrows of the result: a failure leaves them out, with no toast.
         { context: skipErrorToast() },
-      )
-      .pipe(
-        map(page => {
-          const own = page.content.find(attempt => attempt.detail.attemptId === attemptId);
-          if (!own) return null;
-          const attempts = page.content
-            .filter(
-              attempt =>
-                attempt.challengeId === own.challengeId && attempt.courseId === own.courseId,
-            )
-            .map(attempt => ({
-              attemptId: attempt.detail.attemptId,
-              attemptNumber: attempt.detail.attemptNumber,
-            }))
-            .sort(
-              (a, b) =>
-                (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
-                (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
-            );
-          return {
-            title: own.title,
-            challengeId: own.challengeId,
-            courseId: own.courseId,
-            attempts,
-          };
-        }),
       );
+    return page(0).pipe(
+      expand(current =>
+        current.page + 1 < current.totalPages && current.page + 1 < MAX_OWN_ATTEMPT_PAGES
+          ? page(current.page + 1)
+          : EMPTY,
+      ),
+      reduce((all: MyAttemptsWirePage['content'], current) => [...all, ...current.content], []),
+      map(content => {
+        const own = content.find(attempt => attempt.detail.attemptId === attemptId);
+        if (!own) return null;
+        const attempts = content
+          .filter(
+            attempt => attempt.challengeId === own.challengeId && attempt.courseId === own.courseId,
+          )
+          .map(attempt => ({
+            attemptId: attempt.detail.attemptId,
+            attemptNumber: attempt.detail.attemptNumber,
+          }))
+          .sort(
+            (a, b) =>
+              (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
+              (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
+          );
+        return {
+          title: own.title,
+          challengeId: own.challengeId,
+          courseId: own.courseId,
+          attempts,
+        };
+      }),
+    );
   }
 
   /**
@@ -198,6 +204,9 @@ export class StudentAttemptService {
 
 /** The largest page of the engine's own attempts (`MAX_OWN_ATTEMPTS_PAGE_SIZE`). */
 const OWN_ATTEMPTS_PAGE = 48;
+
+/** Upper bound of the pages of the own theoretical attempts read for one challenge's arrows. */
+const MAX_OWN_ATTEMPT_PAGES = 20;
 
 /** Upper bound of the pages of the course's progress read while looking for one challenge. */
 const MAX_PROGRESS_PAGES = 20;

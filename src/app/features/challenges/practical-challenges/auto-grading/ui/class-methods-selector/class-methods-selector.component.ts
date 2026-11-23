@@ -327,11 +327,11 @@ export class ClassMethodsSelectorComponent {
   }
 
   /**
-   * "Ninguno" deselects all visible methods.
+   * "Ninguno" deselects all visible methods, including the visible ones the class no longer has.
    */
   onSelectNone(): void {
     this.markTouched('methods');
-    const visible = new Set(this.visibleMethods());
+    const visible = new Set([...this.visibleMethods(), ...this.visibleGoneMethods()]);
     const next = this.chosenMethods().filter(method => !visible.has(method));
     this.chosenMethods.set(next);
     this.methodsChange.emit(next);

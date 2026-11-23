@@ -11,7 +11,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 
 import { GenericButton, GenericCallout, GenericConfirmModal } from '@2026-p4-fe/ui';
 
@@ -153,6 +154,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             [serverErrors]="fieldErrors()"
             [saving]="isSubmitting()"
             [aiCreditsSimulated]="aiCreditsSimulated()"
+            [preferredType]="preferredType()"
             [aiCreditsPool]="aiCreditsPool()"
             [cohortEndDate]="cohortEndDate()"
             [cohortName]="courseName()"
@@ -186,6 +188,12 @@ export class PublishOfferPageComponent implements LeaveConfirmable {
   private readonly aiPublish = inject(AiCreditsPublishService);
   private readonly credits = inject(CourseAiCreditsService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly queryParams = toSignal(this.route.queryParamMap);
+  /** `?type=AI_CREDITS` (from Créditos) opens the form on that type; any other value is ignored. */
+  protected readonly preferredType = computed(() =>
+    this.queryParams()?.get('type') === 'AI_CREDITS' ? ('AI_CREDITS' as const) : null,
+  );
   private readonly permissions = inject(PermissionsService);
   private readonly toast = inject(ToastService);
 

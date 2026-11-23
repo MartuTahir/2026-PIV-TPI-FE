@@ -40,6 +40,13 @@ describe('ChestPrizeCardComponent', () => {
     fixture.detectChanges();
   });
 
+  it('draws the card with the kit frame, depth shadow and studs', () => {
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.prize-card')!;
+    expect(card.classList.contains('tpi-card')).toBe(true);
+    expect(card.classList.contains('tpi-studs')).toBe(true);
+    expect(card.classList.contains('rarity-epic')).toBe(true);
+  });
+
   it('draws the stored free tint instead of dropping it to the kit default', () => {
     fixture.componentRef.setInput('prize', { ...mockPrize, iconVariant: '#e03131' });
     fixture.detectChanges();

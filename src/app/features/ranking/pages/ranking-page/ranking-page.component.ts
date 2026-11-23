@@ -67,15 +67,12 @@ import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { foldText } from '../../../../core/utils/fold-text';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
-import {
-  readRankingScene,
-  takeRankingSceneRequest,
-  storeRankingScene,
-} from '../../data-access/ranking-view-preference';
+import { ARCHIPELAGO_RANKING_NAVIGATION } from '../../data-access/ranking-view-preference';
 import {
   RankingDataPort,
   RankingLoadError,
@@ -105,6 +102,7 @@ import { AvatarRunLoaderComponent } from '../../../roadmap/ui/avatar-run-loader/
 import { RankingPodium3dComponent } from '../../ui/ranking-podium-3d/ranking-podium-3d.component';
 import {
   PODIUM_LIST_ROWS,
+  type RankingPodiumCutoff,
   type RankingPodiumListRow,
   type RankingPodiumStageStep,
 } from '../../ui/ranking-podium-3d/ranking-podium-3d.models';
@@ -188,6 +186,8 @@ export type SortDirection = 'asc' | 'desc';
 
 interface Line {
   position: number;
+  displayPosition: number;
+  sharedPosition: number | null;
   label: string;
   isMe: boolean;
   /** Profile photo; only identified rows have one (RF-RNK-03). */
@@ -200,7 +200,7 @@ interface Line {
   fileNumber: string | null;
   mandatoryPct: number;
   lostLives: number | null;
-  /** Consecutive place in the order of the course: the place the zones and the cutoffs go by. */
+  /** Official course place used for zones and cutoffs, including tied places. */
   coursePlace: number;
   /** RF-RNK-02, from `coursePlace`. */
   percentile: number;
@@ -213,17 +213,24 @@ interface Line {
   row: RankingRow | RankingAnonRow;
 }
 
+interface RankingRequestContext {
+  scope: string;
+  key: string;
+  searching: boolean;
+}
+
 function compareLines(
   a: Line,
   b: Line,
   field: RankingSortField,
   dir: SortDirection,
   locale?: string,
+  order: RankingOrder = 'XP',
 ): number {
   let cmp = 0;
   switch (field) {
     case 'pos':
-      cmp = a.position - b.position;
+      cmp = a.displayPosition - b.displayPosition;
       break;
     case 'name': {
       const nameA = a.isMe ? '' : a.label;
@@ -246,7 +253,14 @@ function compareLines(
       break;
     }
     case 'xp':
-      cmp = a.xp - b.xp;
+      if (order === 'SCORE') {
+        if (a.avgScore === null && b.avgScore === null) cmp = 0;
+        else if (a.avgScore === null) return 1;
+        else if (b.avgScore === null) return -1;
+        else cmp = a.avgScore - b.avgScore;
+      } else {
+        cmp = a.xp - b.xp;
+      }
       break;
     case 'badges':
       cmp = a.badges - b.badges;
@@ -337,9 +351,6 @@ interface PodiumStep {
 
 /** How long the confetti of the podium stays when the ranking opens. */
 const CELEBRATION_MS = 3000;
-
-/** How long the search box waits after the last key before the server is asked. */
-const SEARCH_DEBOUNCE_MS = 300;
 
 const PODIUM_STEPS: Pick<PodiumStep, 'tier' | 'medal'>[] = [
   { tier: 'gold', medal: 'ranking.page.topThree.gold' },
@@ -534,16 +545,6 @@ export class RankingPageComponent {
         reload.cancel();
       });
     });
-    effect(onCleanup => {
-      const typed = this.searchQuery();
-      if (typed === untracked(this.serverSearch)) return;
-      if (typed.trim() === '') {
-        this.serverSearch.set(typed);
-        return;
-      }
-      const timer = setTimeout(() => this.serverSearch.set(typed), SEARCH_DEBOUNCE_MS);
-      onCleanup(() => clearTimeout(timer));
-    });
     // A podium that comes back (another course, or after a failure) is waited for again.
     effect(() => {
       if (!this.immersive()) this.podiumSettled.set(false);
@@ -610,16 +611,13 @@ export class RankingPageComponent {
   private readonly reloadCount = signal(0);
   private readonly eventRefreshes = new Subject<void>();
   private readonly backgroundRefreshing = signal(false);
-  private readonly lastSuccessfulRanking = signal<{ key: string; view: RankingView } | null>(null);
-  /** Course, group, roadmap, page, search and filters of the ranking being read now. */
-  private readonly activeRequestKey = signal<string | null>(null);
+  private readonly lastSuccessfulRanking = signal<
+    (RankingRequestContext & { view: RankingView }) | null
+  >(null);
+  private readonly activeRequest = signal<RankingRequestContext | null>(null);
 
   protected readonly searchQuery = signal('');
-  /**
-   * The search text the server is asked about. It follows `searchQuery` once the typing pauses, so
-   * typing "garcia" is one read and not six; clearing the search applies at once.
-   */
-  private readonly serverSearch = signal('');
+  private readonly searching = computed(() => this.searchQuery().trim().length > 0);
   protected readonly standingFilter = signal<'all' | Standing>('all');
   protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
@@ -814,9 +812,22 @@ export class RankingPageComponent {
     computation: () => 0,
   });
 
+  /** Searches use the entire ranking so names and file numbers can come from the enriched roster. */
+  private readonly tableRequest = computed(() => {
+    if (this.groupsPicked()) return { mode: 'groups' } as const;
+    if (this.searching() && !this.isStudent()) return { mode: 'search' } as const;
+    return {
+      mode: 'page',
+      page: this.page(),
+      size: this.pageSize(),
+      zone: this.standingFilter(),
+      sort: this.sortField(),
+      direction: this.sortDirection(),
+    } as const;
+  });
+
   /**
-   * The ranking, or why it failed; `undefined` while loading. Refetches (back to loading, first
-   * page) when the course, group, filters, ordering, page, page size or retry count changes.
+   * The ranking, or why it failed. Searches read the whole scope once, then filter it locally.
    */
   private readonly rankingDocument = inject(DOCUMENT);
   private readonly result = toSignal(
@@ -828,114 +839,95 @@ export class RankingPageComponent {
       ),
       toObservable(this.reloadCount),
       toObservable(this.rankingRoadmapId),
-      toObservable(this.page),
-      toObservable(this.pageSize),
-      toObservable(this.serverSearch),
-      toObservable(this.standingFilter),
-      toObservable(this.sortField),
-      toObservable(this.sortDirection),
-      toObservable(this.groupsPicked),
+      toObservable(this.tableRequest),
     ]).pipe(
       // Without a course there is no ranking to read: the course picker shows instead.
-      switchMap(
-        ([id, group, _reloadCount, roadmapId, page, size, q, zone, sort, direction, groups]) => {
-          if (!id) {
-            untracked(() => this.activeRequestKey.set(null));
-            return of(undefined);
-          }
-          const query = this.isStudent()
-            ? undefined
-            : groups
-              ? { ...this.rankingQuery(0, 100, '', 'all', 'pos', 'asc'), allPages: true }
-              : this.rankingQuery(page, size, q, zone, sort, direction);
-          const requestKey = JSON.stringify([
-            id,
-            group,
-            roadmapId,
-            page,
-            size,
-            q,
-            zone,
-            sort,
-            direction,
-            groups,
-          ]);
-          untracked(() => this.activeRequestKey.set(requestKey));
-          const read = (): Observable<RankingView> => {
-            const request = roadmapId
-              ? this.data.getRoadmapRanking(roadmapId, group, { courseCohortId: id, query })
-              : this.data.getRanking(id, group, query);
-            return request.pipe(
-              tap(value =>
-                untracked(() => this.lastSuccessfulRanking.set({ key: requestKey, view: value })),
-              ),
-            );
-          };
-          const readWithError = (): Observable<RankingView | { failure: RankingFailure }> =>
-            read().pipe(
-              catchError((error: unknown) => {
-                const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
-                if (failure === 'forbidden' && !group) {
-                  this.rejectedCourseIds.update(set => new Set(set).add(id));
-                }
-                return of({ failure });
-              }),
-            );
-          const visibleRefreshes = merge(
-            of(true),
-            ...(this.rankingDocument.defaultView
-              ? [fromEvent(this.rankingDocument, 'visibilitychange')]
-              : []),
-          ).pipe(
-            filter(
-              trigger => trigger === true || this.rankingDocument.visibilityState !== 'hidden',
+      switchMap(([id, group, _reloadCount, roadmapId, requestOptions]) => {
+        if (!id) {
+          untracked(() => this.activeRequest.set(null));
+          return of(undefined);
+        }
+        const query = this.isStudent() ? undefined : this.rankingQuery(requestOptions);
+        const scope = JSON.stringify([id, group, roadmapId, requestOptions.mode === 'groups']);
+        const context = {
+          scope,
+          key: JSON.stringify([scope, requestOptions]),
+          searching: requestOptions.mode === 'search',
+        };
+        untracked(() => this.activeRequest.set(context));
+        const read = (): Observable<RankingView> => {
+          const request = roadmapId
+            ? this.data.getRoadmapRanking(roadmapId, group, { courseCohortId: id, query })
+            : this.data.getRanking(id, group, query);
+          return request.pipe(
+            tap(value =>
+              untracked(() => this.lastSuccessfulRanking.set({ ...context, view: value })),
             ),
-            map(() => false),
           );
-          const foregroundReads = merge(
-            of(undefined),
-            visibleRefreshes.pipe(exhaustMap(() => readWithError())),
-          );
-          const backgroundReads = this.eventRefreshes.pipe(
-            exhaustMap(() => {
-              this.backgroundRefreshing.set(true);
-              return read().pipe(
-                tap({
-                  next: () => this.backgroundRefreshing.set(false),
-                  error: () => this.backgroundRefreshing.set(false),
-                }),
-                catchError(() => EMPTY),
-                finalize(() => this.backgroundRefreshing.set(false)),
-              );
+        };
+        const readWithError = (): Observable<RankingView | { failure: RankingFailure }> =>
+          read().pipe(
+            catchError((error: unknown) => {
+              const failure = error instanceof RankingLoadError ? error.kind : 'unknown';
+              if (failure === 'forbidden' && !group) {
+                this.rejectedCourseIds.update(set => new Set(set).add(id));
+              }
+              return of({ failure });
             }),
           );
-          return merge(foregroundReads, backgroundReads);
-        },
-      ),
+        const visibleRefreshes = merge(
+          of(true),
+          ...(this.rankingDocument.defaultView
+            ? [fromEvent(this.rankingDocument, 'visibilitychange')]
+            : []),
+        ).pipe(
+          filter(trigger => trigger === true || this.rankingDocument.visibilityState !== 'hidden'),
+          map(() => false),
+        );
+        const foregroundReads = merge(
+          of(undefined),
+          visibleRefreshes.pipe(exhaustMap(() => readWithError())),
+        );
+        const backgroundReads = this.eventRefreshes.pipe(
+          exhaustMap(() => {
+            this.backgroundRefreshing.set(true);
+            return read().pipe(
+              tap({
+                next: () => this.backgroundRefreshing.set(false),
+                error: () => this.backgroundRefreshing.set(false),
+              }),
+              catchError(() => EMPTY),
+              finalize(() => this.backgroundRefreshing.set(false)),
+            );
+          }),
+        );
+        return merge(foregroundReads, backgroundReads);
+      }),
     ),
   );
-  /**
-   * `undefined` while loading, `null` on failure. The last valid ranking of the same course, group,
-   * roadmap, page, search and filters stays visible while it is read again; one of another query is
-   * never drawn, and a failed foreground read shows its error even during an event refresh.
-   */
+  /** Keep the table visible while switching between paged and full data in the same scope. */
+  private readonly searchSnapshot = computed(() => {
+    const current = this.activeRequest();
+    const last = this.lastSuccessfulRanking();
+    if (!current || last?.scope !== current.scope) return undefined;
+    return current.searching || last.searching ? last.view : undefined;
+  });
+
   protected readonly view = computed((): RankingView | null | undefined => {
     const result = this.result();
     if (result && !('failure' in result)) return result;
     if (result) return null;
     const last = this.lastSuccessfulRanking();
-    return last?.key === this.activeRequestKey() ? last?.view : undefined;
+    return last && last.key === this.activeRequest()?.key ? last.view : this.searchSnapshot();
   });
 
   /** Map the controls to Roadmap's allow-listed sort keys and server filters. */
   private rankingQuery(
-    page: number,
-    size: number,
-    q: string,
-    zone: Standing | 'all',
-    field: RankingSortField,
-    direction: SortDirection,
-  ): RankingQuery {
+    request: ReturnType<RankingPageComponent['tableRequest']>,
+  ): RankingQuery | undefined {
+    if (request.mode === 'search') return undefined;
+    if (request.mode === 'groups') return { page: 0, size: 100, sort: 'pos,asc', allPages: true };
+    const { page, size, zone, sort: field, direction } = request;
     const sortField: Record<RankingSortField, string> = {
       pos: 'pos',
       name: 'name',
@@ -952,7 +944,6 @@ export class RankingPageComponent {
       page,
       size,
       sort: `${sortField[field]},${direction}`,
-      q: q.trim() || undefined,
       zone:
         zone === 'all' ? undefined : zone === 'promo' ? 'p90' : zone === 'risk' ? 'p10' : 'none',
     };
@@ -963,7 +954,10 @@ export class RankingPageComponent {
     return result && 'failure' in result ? FAILURE_TEXT[result.failure] : null;
   });
   protected readonly loading = computed(
-    () => this.result() === undefined && !this.backgroundRefreshing(),
+    () => this.result() === undefined && !this.searchSnapshot() && !this.backgroundRefreshing(),
+  );
+  protected readonly updating = computed(
+    () => this.result() === undefined && !!this.searchSnapshot(),
   );
 
   /**
@@ -1142,18 +1136,21 @@ export class RankingPageComponent {
         distinctUntilChanged(),
       ),
       toObservable(this.rankingRoadmapId),
-      toObservable(this.page),
-      toObservable(this.serverSearch),
-      toObservable(this.standingFilter),
-      toObservable(this.sortField),
-      toObservable(this.sortDirection),
+      toObservable(
+        computed(() => {
+          const request = this.tableRequest();
+          return (
+            request.mode === 'page' &&
+            (request.page > 0 ||
+              request.zone !== 'all' ||
+              request.sort !== 'pos' ||
+              request.direction !== 'asc')
+          );
+        }),
+      ),
     ]).pipe(
-      switchMap(([courseId, group, roadmapId, page, q, zone, sort, direction]) => {
-        if (
-          !courseId ||
-          this.isStudent() ||
-          (page === 0 && !q.trim() && zone === 'all' && sort === 'pos' && direction === 'asc')
-        ) {
+      switchMap(([courseId, group, roadmapId, needsFirstPage]) => {
+        if (!courseId || this.isStudent() || !needsFirstPage) {
           return of(null);
         }
         const query: RankingQuery = {
@@ -1339,13 +1336,13 @@ export class RankingPageComponent {
     let list = this.lines();
     const standing = this.standingFilter();
     if (standing !== 'all') list = list.filter(l => l.standing === standing);
-    const q = this.searchQuery().trim().toLowerCase();
+    const q = foldText(this.searchQuery());
     if (q) {
+      const words = q.split(/\s+/);
       list = list.filter(l => {
-        const matchLabel = l.label.toLowerCase().includes(q);
-        const matchFile = l.fileNumber?.toLowerCase().includes(q) ?? false;
-        const matchMe = l.isMe && this.i18n.t('ranking.page.you').toLowerCase().includes(q);
-        return matchLabel || matchFile || matchMe;
+        const label = l.isMe ? `${l.label} ${this.i18n.t('ranking.page.you')}` : l.label;
+        const fields = foldText(`${label} ${l.fileNumber ?? ''}`);
+        return words.every(word => fields.includes(word));
       });
     }
     // A student sees the first three, their own place, the last three and the rows on the P90
@@ -1371,7 +1368,8 @@ export class RankingPageComponent {
       return [...list].sort((a, b) => a.position - b.position);
     }
 
-    return [...list].sort((a, b) => compareLines(a, b, field, dir, locale));
+    const order = this.currentOrder();
+    return [...list].sort((a, b) => compareLines(a, b, field, dir, locale, order));
   });
 
   /**
@@ -1470,7 +1468,7 @@ export class RankingPageComponent {
     return all.slice(start, start + this.pageSize()).map((line, i) => {
       const prev = all[start + i - 1];
       const cut = marks ? this.rankingCutBefore(line, prev) : null;
-      const gapBefore = i > 0 && line.position - prev.position > 1;
+      const gapBefore = i > 0 && line.displayPosition - prev.displayPosition > 1;
       const cutoffLine = cut === 'p90' ? prev : cut === 'p10' ? line : null;
       return {
         line,
@@ -1624,20 +1622,16 @@ export class RankingPageComponent {
         others: 0,
       }));
 
-    // Slots are left, center, right. At the ends the own row moves to the available side.
+    // Match the full podium: the best place from the visible window takes the center.
     const from = Math.max(0, Math.min(mine - 1, ranked.length - 3));
     const nearby = ranked.slice(from, from + 3);
-    const occupants =
-      nearby.length === 1
-        ? [nearby[0], null, null]
-        : [nearby[1] ?? null, nearby[0], nearby[2] ?? null];
     return PODIUM_STEPS.map((step, index) => {
-      const lead = occupants[index] ?? null;
+      const lead = nearby[index] ?? null;
       return {
         ...step,
         medal: lead?.isMe
           ? 'ranking.page.you'
-          : lead && lead.position < ranked[mine].position
+          : lead && from + index < mine
             ? 'ranking.settings.previousPosition'
             : 'ranking.settings.nextPosition',
         lead,
@@ -1668,7 +1662,8 @@ export class RankingPageComponent {
         step.lead && !step.lead.isMe && hidden.includes('LEVEL') ? undefined : step.lead?.level,
       tier: step.tier,
       medalKey: step.medal,
-      position: step.position,
+      position:
+        variant === 'nearby' ? (step.lead?.displayPosition ?? step.position) : step.position,
       label:
         hideIdentity && step.lead && !step.lead.isMe
           ? this.i18n.t('ranking.page.hidden.student')
@@ -1710,15 +1705,11 @@ export class RankingPageComponent {
    */
   protected readonly podiumRows = computed<RankingPodiumListRow[]>(() => {
     const score = this.currentOrder() === 'SCORE';
-    const marks = this.zonesActive();
     const peerFields = (this.configuredStudentView()?.hiddenFields ?? []).filter(
       field => field !== 'NAME',
     );
     // The whole course, the podium included: the own row is always in the table, lit.
-    const all = this.lines();
-    const rest = all;
-    const cutOf = (line: Line): 'p90' | 'p10' | null =>
-      marks ? this.rankingCutBefore(line, all[all.indexOf(line) - 1]) : null;
+    const rest = this.lines();
     let shown = rest;
     if (rest.length > PODIUM_LIST_ROWS) {
       shown = rest.filter((line, i) => i < 3 || i >= rest.length - 3 || line.isMe);
@@ -1727,7 +1718,8 @@ export class RankingPageComponent {
       const previous = shown[i - 1];
       const hideName = !line.isMe && this.hidePeerIdentity();
       return {
-        position: line.position,
+        position: line.displayPosition,
+        sharedPosition: line.sharedPosition,
         blurredFields: line.isMe ? [] : hideName ? ['NAME', ...peerFields] : peerFields,
         label: hideName ? this.i18n.t('ranking.page.hidden.student') : line.label,
         value:
@@ -1742,8 +1734,7 @@ export class RankingPageComponent {
           !line.isMe && this.configuredStudentView()?.hiddenFields?.includes('STATE')
             ? 'regular'
             : line.standing,
-        cut: cutOf(line),
-        gapBefore: !!previous && line.position - previous.position > 1,
+        gapBefore: !!previous && line.displayPosition - previous.displayPosition > 1,
         level:
           !line.isMe && this.configuredStudentView()?.hiddenFields?.includes('LEVEL')
             ? null
@@ -1773,7 +1764,6 @@ export class RankingPageComponent {
       metric: score ? 'score' : 'xp',
       isMe: false,
       standing: 'regular',
-      cut: null,
       gapBefore: false,
       level: null,
       badges: 0,
@@ -1790,13 +1780,34 @@ export class RankingPageComponent {
     }));
   });
 
+  /** Keep the official cuts even when the rows at the boundaries are omitted from the board. */
+  protected readonly podiumCutoffs = computed<RankingPodiumCutoff[]>(() => {
+    const cuts = this.cutPlaces();
+    const rows = this.podiumRows();
+    if (!cuts || !rows.length) return [];
+    this.i18n.lang();
+    return (['p90', 'p10'] as const).flatMap(zone => {
+      const position = cuts[zone];
+      if (!position) return [];
+      const boundary = position + (zone === 'p90' ? 1 : 0);
+      const index = rows.findIndex(row => (row.sharedPosition ?? row.position) >= boundary);
+      return [
+        {
+          zone,
+          beforeRow: index < 0 ? rows.length : index,
+          label: this.i18n.t(`ranking.page.cut.${zone}Position`, { position, total: this.total() }),
+        },
+      ];
+    });
+  });
+
   /** The student's own place for the scene, so they find themselves; null for staff. */
   protected readonly podiumMe = computed(() => {
     const me = this.me();
     if (!me) return null;
     const score = this.currentOrder() === 'SCORE';
     return {
-      position: me.position,
+      position: me.displayPosition,
       value: score ? me.avgScore : me.xp,
       metric: score ? ('score' as const) : ('xp' as const),
     };
@@ -1821,37 +1832,37 @@ export class RankingPageComponent {
       this.podium().some(step => step.lead),
   );
 
-  /**
-   * What the person picked, kept in this browser: every role opens on the plain page, unless the
-   * link that brought them asked for the scene once (the archipelago's ranking button does).
-   */
-  private readonly sceneChosen = signal(takeRankingSceneRequest() || readRankingScene());
+  /** The course layout can mount the ranking outlet after navigation finishes. */
+  private readonly opensFromArchipelago =
+    (this.router.currentNavigation() ?? this.router.lastSuccessfulNavigation())?.extras.info ===
+    ARCHIPELAGO_RANKING_NAVIGATION;
+  private readonly sceneChosen = linkedSignal({
+    source: this.courseId,
+    computation: (_courseId, previous) => !previous && this.opensFromArchipelago,
+  });
+  private readonly sceneRequested = computed(() => this.isStudent() && this.sceneChosen());
 
   /**
    * The tab is the 3D scene when the person chose it: the shell gives it the whole viewport and
-   * the list lives in a panel over it. The scene shows what the role may see, like the list.
+   * the list lives in a panel over it.
    */
-  protected readonly immersive = computed(() => this.sceneAvailable() && this.sceneChosen());
+  protected readonly immersive = computed(() => this.sceneRequested() && this.sceneAvailable());
 
   /**
-   * The ranking of a course that will open as the scene, still loading: the page takes the whole
-   * window and one spinner from the start, so the plain page never flashes before the scene.
+   * Take the whole window while the requested scene is loading or visible.
    */
-  private readonly sceneLoading = computed(
-    () => !!this.courseId() && this.loading() && this.sceneChosen(),
+  protected readonly fullScreen = computed(
+    () => this.sceneRequested() && !!this.courseId() && (this.loading() || this.sceneAvailable()),
   );
 
-  /** The page takes the whole window: the scene, or the wait for it. */
-  protected readonly fullScreen = computed(() => this.immersive() || this.sceneLoading());
-
   protected setScene(scene: boolean): void {
+    if (!this.isStudent()) return;
     this.sceneChosen.set(scene);
-    storeRankingScene(scene);
     this.panelOpen.set(false);
     this.inspectedTier.set(null);
   }
 
-  /** Back to the plain page of the ranking, for every role. */
+  /** Back to the plain page of the ranking. */
   protected leaveScene(): void {
     this.setScene(false);
   }
@@ -1926,7 +1937,8 @@ export class RankingPageComponent {
       const row: GenericTableRow = {
         key: this.keyOf(line),
         cut: null,
-        pos: line.position,
+        pos: line.displayPosition,
+        sharedPosition: line.sharedPosition,
         shared: line.shared,
         tiebreak: line.tiebreakKey,
         name: line.label,
@@ -2004,11 +2016,15 @@ export class RankingPageComponent {
    */
   protected readonly studentRows = computed<GenericTableRow[]>(() => {
     const view = this.configuredStudentView();
+    // The full list has consecutive rows even when tied places skip numbers.
+    const showGaps = !this.fullStudentRanking();
     const rows = this.pageRows().flatMap(({ line, cut, gapBefore, cutPlace }) => {
       const key = this.keyOf(line);
       const row: GenericTableRow = {
         key,
         pos: line.position,
+        displayPosition: line.displayPosition,
+        sharedPosition: line.sharedPosition,
         shared: line.shared,
         tiebreak: line.tiebreakKey,
         name: line.label,
@@ -2019,7 +2035,7 @@ export class RankingPageComponent {
         standing: line.standing,
       };
       return [
-        ...(gapBefore ? [{ key: `gap-${key}`, gap: true }] : []),
+        ...(showGaps && gapBefore ? [{ key: `gap-${key}`, gap: true }] : []),
         ...(cut && !view ? [{ key: `cut-${cut}`, cut, cutPlace }] : []),
         row,
       ];
@@ -2140,6 +2156,9 @@ export class RankingPageComponent {
   private toLine(r: RankingRow | RankingAnonRow, label: string, isMe: boolean): Line {
     return {
       position: r.position,
+      displayPosition: r.displayPosition ?? r.position,
+      sharedPosition:
+        r.tiebreak === 'shared' && r.displayPosition !== undefined ? r.position : null,
       label,
       isMe,
       photoUrl: r.photoUrl ?? null,

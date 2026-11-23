@@ -942,10 +942,20 @@ export class TheoryItemFormComponent {
 
   readonly codeLanguageOptions: GenericSelectOption[] = [...STATEMENT_CODE_LANGUAGES];
 
-  /** Takes the code out of the statement. */
+  /**
+   * Opens a code block under the statement, in the language picked last (Java by default). The
+   * button goes away, so the focus moves to where the code is written instead of the page top.
+   */
+  addCode(): void {
+    this.hasCode.set(true);
+    this.focusAfterRender('.statement-code textarea');
+  }
+
+  /** Takes the code out of the statement; the focus goes back to the button that adds it. */
   removeCode(): void {
     this.hasCode.set(false);
     this.codeSource.set('');
+    this.focusAfterRender('.add-code button');
   }
 
   /** Whether a wrong answer takes away what the question is worth (-100 % floor). */
@@ -1539,7 +1549,11 @@ export class TheoryItemFormComponent {
   readonly dirty = computed(() => {
     const current: FormSeed = {
       statement: this.statement(),
-      code: this.hasCode() ? { language: this.codeLanguage(), source: this.codeSource() } : null,
+      // A block left blank is not saved (joinStatement drops it), so it changes nothing yet.
+      code:
+        this.hasCode() && this.codeSource().trim() !== ''
+          ? { language: this.codeLanguage(), source: this.codeSource() }
+          : null,
       penalty: this.penalty(),
       mcOptions: this.mcOptions(),
       mcMode: this.mcMode(),

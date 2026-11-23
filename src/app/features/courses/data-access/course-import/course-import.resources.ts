@@ -29,6 +29,7 @@ export const RESOURCE_MATERIAL_FAILED_KEY = 'courses.import.run.resources.errors
 export const RESOURCE_UNPLACED_KEY = 'courses.import.run.resources.errors.unplaced';
 export const RESOURCE_NODE_FAILED_KEY = 'courses.import.run.resources.errors.node';
 export const RESOURCE_LINK_FAILED_KEY = 'courses.import.run.resources.errors.link';
+export const RESOURCE_ENABLE_FAILED_KEY = 'courses.import.run.resources.errors.enable';
 
 /** Materials that get a roadmap node. GitHub repositories and quizzes do not. */
 const NODE_MATERIAL_TYPES: readonly ImportMaterialType[] = ['LINK', 'VIDEO_EXTERNAL'];
@@ -66,7 +67,7 @@ export interface ResourceNodesInput {
 /** The part of the steps client the resource nodes use; a test can give a fake of it. */
 export type ResourceNodesClient = Pick<
   CourseImportStepsClient,
-  'readRoadmap' | 'createContentNode' | 'linkNodeContent'
+  'readRoadmap' | 'createContentNode' | 'linkNodeContent' | 'setNodeAvailable'
 >;
 
 /** The part of the content service the unit materials use; a test can give a fake of it. */
@@ -263,7 +264,8 @@ function placeOne(
     name: source.title,
     sortOrder,
     mandatory: true,
-    available: true,
+    // The roadmap refuses an available CONTENT node with no material yet: it is enabled once linked.
+    available: false,
   };
   return steps
     .createContentNode(section.id, body, idempotencyKey(importId, `${source.contentId}-cn`))
@@ -271,8 +273,14 @@ function placeOne(
       catchError(() => of(null)),
       switchMap(envelope => {
         if (!envelope) return failure(RESOURCE_NODE_FAILED_KEY);
-        return steps.linkNodeContent(envelope.data.id, source.contentId).pipe(
-          map((): ResourceNodeFailure | null => null),
+        const nodeId = envelope.data.id;
+        return steps.linkNodeContent(nodeId, source.contentId).pipe(
+          switchMap(() =>
+            steps.setNodeAvailable(nodeId).pipe(
+              map((): ResourceNodeFailure | null => null),
+              catchError(() => failure(RESOURCE_ENABLE_FAILED_KEY)),
+            ),
+          ),
           catchError(() => failure(RESOURCE_LINK_FAILED_KEY)),
         );
       }),

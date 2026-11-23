@@ -35,6 +35,7 @@ import { CourseAuctionsStudentService } from '../../data-access/course-auctions-
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { MarketplaceService } from '../../data-access/marketplace.service';
+import { isMarketplaceOfferSoldOut } from '../../data-access/marketplace.models';
 import { goalDeadlineState } from '../../data-access/goal-deadline';
 import {
   formatGoalDate,
@@ -54,6 +55,9 @@ import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh'
 
 /** How often the clock moves, so a deadline that passes is noticed within seconds. */
 const CLOCK_TICK_MS = 5000;
+
+/** Number of recommended offers shared between the hero item slide and the embedded showcase. */
+const DASHBOARD_SHOWCASE_LIMIT = 3;
 
 /**
  * A read with nothing to show yet. A background read keeps its last value, so it never counts:
@@ -110,7 +114,7 @@ function loadingFirstTime(read: { isLoading(): boolean; hasValue(): boolean }): 
         (focusout)="resumeFeaturedRotation($event)"
       >
         @if (selectedSlide(); as slide) {
-          <article class="hero" [attr.data-kind]="slide.id">
+          <article class="hero tpi-card tpi-studs" [attr.data-kind]="slide.id">
             <!-- Tracked by id: a new slide is a new copy and media, so they play the entrance of
                  the stylesheet. The frame and the arrows stay, so the size and the focus do too. -->
             @for (current of [slide]; track current.id) {
@@ -210,8 +214,9 @@ function loadingFirstTime(read: { isLoading(): boolean; hasValue(): boolean }): 
         <app-catalog-page
           [courseId]="courseId()"
           [showcase]="true"
-          [showcaseLimit]="3"
+          [showcaseLimit]="showcaseLimit"
           [showHeading]="false"
+          [sharedCatalog]="storefront"
           [emptyTitle]="'marketplace.dashboard.noFeaturedTitle' | t"
           [emptyDescription]="'marketplace.dashboard.noFeaturedDescription' | t"
           (resourcesChanged)="retryResources()"
@@ -271,6 +276,7 @@ function loadingFirstTime(read: { isLoading(): boolean; hasValue(): boolean }): 
 })
 export class MarketDashboardPageComponent {
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
+  protected readonly showcaseLimit = DASHBOARD_SHOWCASE_LIMIT;
   protected readonly catalog = viewChild(CatalogPageComponent);
   readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);
@@ -298,10 +304,13 @@ export class MarketDashboardPageComponent {
     sort: 'PROGRESS',
   }));
   protected readonly chests = inject(ChestStudentService).chests(this.ownCourse);
+  // Shared with the embedded showcase so both the hero item slide and the recommended cards
+  // read from a single storefront query instead of polling `/catalog` twice per tick.
   protected readonly storefront = inject(MarketplaceService).catalog({
     courseId: this.ownCourse,
+    sort: () => 'featured',
     page: () => 0,
-    size: () => 1,
+    size: () => DASHBOARD_SHOWCASE_LIMIT,
   });
 
   /** The teasers are still on their first read: announced once, never on a background read. */
@@ -392,7 +401,8 @@ export class MarketDashboardPageComponent {
   private readonly featuredOffer = computed<MarketFeaturedItem | null>(() => {
     // An errored resource throws when read: the card teases instead, like the other three.
     if (this.storefront.error()) return null;
-    const offer = this.storefront.value()?.content?.[0];
+    // A sold-out offer is not promoted: the slot takes the first one that can still be bought.
+    const offer = this.storefront.value()?.content?.find(o => !isMarketplaceOfferSoldOut(o));
     if (!offer) return null;
     const icon = itemIconOf(offer.itemType, offer, offer.configuration);
     return {
@@ -548,7 +558,9 @@ export class MarketDashboardPageComponent {
         this.auctions.reload();
         this.goals.reload();
         this.chests.reload();
-        this.storefront.reload();
+        if (!this.catalog()?.isPurchaseRunning()) {
+          this.storefront.reload();
+        }
       },
       {
         intervalMs: MARKET_LIST_POLL_MS,

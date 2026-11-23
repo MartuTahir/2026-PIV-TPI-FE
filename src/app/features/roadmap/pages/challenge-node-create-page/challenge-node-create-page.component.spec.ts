@@ -3031,14 +3031,43 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     page.setExamMode(true);
     expect(page.examTimeMissing()).toBe(true);
+    expect(page.rulesStepValid()).toBe(false);
     expect(page.courseStepValid()).toBe(false);
 
     page.setSource('existing');
     expect(page.examOn()).toBe(false);
+    expect(page.rulesStepValid()).toBe(true);
     expect(page.courseStepValid()).toBe(true);
     page.setExamMode(false);
     page.setExamMode(true);
     expect(page.examMode()).toBe(false);
+  });
+
+  it('blocks leaving Reglas when an exam has no time limit and shows the exam time hint and field error', () => {
+    page.form.title.set('Parcial 1');
+    page.form.type.set('THEORETICAL');
+    page.setExamMode(true);
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: null }));
+    page.next();
+    expect(page.step()).toBe('rules');
+    expect(page.rulesMissingHint()).toBe('');
+    expect(page.rulesTimeLimitError()).toBe('');
+
+    page.next();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('rules');
+    expect(page.rulesStepValid()).toBe(false);
+    expect(page.rulesMissingHint()).toBe('Definí el tiempo por intento en Intentos y tiempo.');
+    expect(page.rulesTimeLimitError()).toBe('Un examen necesita tiempo por intento.');
+
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 60 }));
+    fixture.detectChanges();
+
+    expect(page.examTimeMissing()).toBe(false);
+    expect(page.rulesStepValid()).toBe(true);
+    expect(page.rulesMissingHint()).toBe('');
+    expect(page.rulesTimeLimitError()).toBe('');
   });
 
   /** A course with one unit to wait for, and a theoretical challenge ready to be saved as an exam. */
@@ -6946,16 +6975,16 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     expect(host().querySelector('app-page header.head generic-subtitle')).toBeNull();
   });
 
-  it('renders the stepper outside header actions and above the wizard', async () => {
+  it('renders the stepper in the header, beside the title, and not above the wizard', async () => {
     await createPage({ mountStep1: true });
 
-    expect(host().querySelector('app-page header.head .actions .cn-steps')).toBeNull();
-    const pageSection = host().querySelector('app-page section.page');
-    const stepper = pageSection?.querySelector(':scope > nav.cn-steps');
-    const wizard = pageSection?.querySelector(':scope > .cn-wizard');
+    const stepper = host().querySelector('app-page header.head .actions nav.cn-steps');
     expect(stepper).not.toBeNull();
-    expect(wizard).not.toBeNull();
-    expect(Boolean(stepper && wizard && stepper.compareDocumentPosition(wizard) & 4)).toBe(true);
+    expect(stepper?.querySelectorAll('button')).toHaveLength(5);
+    // It is not drawn a second time in the body of the page.
+    const pageSection = host().querySelector('app-page section.page');
+    expect(pageSection?.querySelector(':scope > nav.cn-steps')).toBeNull();
+    expect(pageSection?.querySelector(':scope > .cn-wizard')).not.toBeNull();
   });
 
   it('shows the basics card when creating with an unselected type and default icon', async () => {
@@ -7519,8 +7548,9 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.publishVisible.set(false);
   });
 
-  const examSwitch = (host: HTMLElement): (HTMLElement & { label?: string }) | undefined =>
-    Array.from(host.querySelectorAll<HTMLElement & { label?: string }>('generic-switch')).find(
+  type SwitchElement = HTMLElement & { label?: string; hint?: string };
+  const examSwitch = (host: HTMLElement): SwitchElement | undefined =>
+    Array.from(host.querySelectorAll<SwitchElement>('generic-switch')).find(
       element => element.label === 'Modo examen',
     );
 
@@ -7559,6 +7589,20 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(page.livesShown()).toBe('NONE');
     expect(page.form.settings().itemsAllowed).toBe(false);
     expect(page.form.retries()).toBe('0');
+  });
+
+  it('says under the exam switch which settings the exam mode sets', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const hint = examSwitch(host)?.hint;
+    // No promise to restore the earlier values: a restored draft already holds the exam's ones.
+    expect(hint).toBe(
+      'Lo vuelve obligatorio y se rinde sin vidas, sin ítems y sin intentos de práctica. ' +
+        'Necesita un tiempo por intento.',
+    );
   });
 
   it('keeps an exam mandatory and its items off, whatever was chosen before', () => {
@@ -7664,6 +7708,126 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     page.form.retries.set('2');
     page.setLivesMode('NONE');
     expect(page.form.retries()).toBe('0');
+  });
+
+  it('hydrates examMode when editing a boss node, counts its node timeLimitMinutes, and keeps type boss on save', async () => {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'exam-node',
+            name: 'Parcial 1',
+            type: 'boss',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            timeLimitMinutes: 90,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('nodeId', 'exam-node');
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.examMode()).toBe(true);
+    expect(page.examOn()).toBe(true);
+    expect(page.nodeTimeLimit()).toBe('90');
+    expect(page.examTimeMissing()).toBe(false);
+    expect(page.rulesStepValid()).toBe(true);
+
+    page.submit();
+    await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'boss',
+      timeLimitMinutes: 90,
+    });
+
+    page.nodeTimeLimit.set('');
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: null }));
+    expect(page.examTimeMissing()).toBe(true);
+    expect(page.rulesStepValid()).toBe(false);
+  });
+
+  it('keeps type boss when editing a boss node from Cambiar desafio without replacing its challenge', async () => {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'exam-node',
+            name: 'Parcial 1',
+            type: 'boss',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            timeLimitMinutes: 90,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('stepStart', 'challenge');
+    fixture.componentRef.setInput('nodeId', 'exam-node');
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.source()).toBe('existing');
+    expect(page.examAvailable()).toBe(false);
+    expect(page.examOn()).toBe(false);
+
+    page.next();
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'boss',
+      timeLimitMinutes: 90,
+    });
+  });
+
+  it('converts an edited boss node to a regular challenge when the teacher turns exam mode off', async () => {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'exam-node',
+            name: 'Parcial 1',
+            type: 'boss',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            timeLimitMinutes: 90,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('nodeId', 'exam-node');
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.examAvailable()).toBe(true);
+    expect(page.examOn()).toBe(true);
+
+    page.setExamMode(false);
+    expect(page.examOn()).toBe(false);
+
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'theoretical-challenge',
+    });
   });
 
   describe('availability date-time clearing (ui-kit#605)', () => {
@@ -8038,6 +8202,8 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     page.next();
     page.form.difficulty.set('BASIC');
     page.form.approvalThreshold.set('70');
+    // An exam needs its time per attempt before «Reglas» lets the wizard go on.
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 60 }));
     page.next();
     page.setPrerequisitesOn('some');
     page.isMandatory.set(false);

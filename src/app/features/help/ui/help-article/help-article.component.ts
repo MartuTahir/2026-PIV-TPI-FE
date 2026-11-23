@@ -20,20 +20,28 @@ import { HelpStepImageService } from '../../../../core/ui/help-steps/help-step-i
 import { HelpStepImageComponent } from '../../../../core/ui/help-steps/help-step-image/help-step-image.component';
 import { HelpStepViewerComponent } from '../../../../core/ui/help-steps/help-step-viewer/help-step-viewer.component';
 import { HelpStep, HelpStepImage } from '../../../../core/ui/help-steps/help-steps.models';
+import { chapterLook } from '../../data-access/help-guides';
 import { HELP_SECTION_ORDER, HelpFeatureDetail } from '../../data-access/help-manual.models';
 import {
   groupSteps,
   HelpBlockComponent,
   HelpImageOpened,
 } from '../help-block/help-block.component';
+import { HelpGuideArtComponent } from '../help-guide-art/help-guide-art.component';
+import { HelpHeroComponent } from '../help-hero/help-hero.component';
 
-/** Open guide of the manual: purpose, where the screen is, its blocks, an index and related guides. */
+/**
+ * Open guide of the manual: a hero with its chapter, title, purpose and the illustration of its
+ * chapter, then where the screen is, its blocks, an index and related guides.
+ */
 @Component({
   selector: 'app-help-article',
   imports: [
     RouterLink,
     GenericButtonStyle,
     HelpBlockComponent,
+    HelpGuideArtComponent,
+    HelpHeroComponent,
     HelpRichTextComponent,
     HelpStepImageComponent,
     HelpStepViewerComponent,
@@ -52,6 +60,9 @@ export class HelpArticleComponent {
   readonly guide = input.required<HelpFeatureDetail>();
   /** Route of the screen the guide describes, already scoped to the organization; null hides the button. */
   readonly screenPath = input<string | null>(null);
+
+  /** Tint, icon and illustration of the guide: the ones its chapter title points to. */
+  readonly look = computed(() => chapterLook(this.guide().group.title));
 
   /** The blocks present, in the order of the SDD; a missing one is left out of body and index. */
   readonly sections = computed(() =>

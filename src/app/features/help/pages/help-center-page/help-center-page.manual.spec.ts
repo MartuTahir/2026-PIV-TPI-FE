@@ -16,6 +16,11 @@ const INDEX: HelpFeatureIndex = {
   manual: { audience: 'ADMIN', version: 3, activatedAt: '2026-11-08T14:02:11Z' },
   groups: [
     {
+      number: 4,
+      title: 'Desafíos teóricos',
+      features: [{ number: '4.1', title: 'Cancelar un intento', purpose: 'Anula un intento.' }],
+    },
+    {
       number: 12,
       title: 'Monitoreo',
       features: [{ number: '12.3', title: 'Revisar las alertas', purpose: 'Lista las alertas.' }],
@@ -74,55 +79,49 @@ describe('HelpCenterPageComponent reading the manual', () => {
     fixture = TestBed.createComponent(HelpCenterPageComponent);
   });
 
-  it('lists the chapters of the manual without audience or version badges', async () => {
+  const loadIndex = async (): Promise<void> => {
     fixture.detectChanges();
     http.expectOne(request => request.url.endsWith('/help/features')).flush(INDEX);
     await settle();
+  };
+
+  it('lists the guides of the manual under the hero, without audience or version badges', async () => {
+    await loadIndex();
+    expect(host().querySelector('app-help-hero h1')?.textContent).toContain(
+      '¿En qué te podemos ayudar?',
+    );
     expect(host().querySelector('generic-badge')).toBeNull();
+    expect(host().querySelector('generic-disclosure')).toBeNull();
+    expect(host().querySelector('.list-title .count')?.textContent).toBe('2');
     expect(host().textContent).toContain('Revisar las alertas');
+    expect(host().querySelector('generic-pagination')).not.toBeNull();
   });
 
-  it('keeps a chapter closed during a search until the search changes', async () => {
-    fixture.detectChanges();
-    http.expectOne(request => request.url.endsWith('/help/features')).flush(INDEX);
-    await settle();
+  it('gives each guide its number, its chapter and the look of its chapter', async () => {
+    await loadIndex();
+    const items = fixture.componentInstance.items();
+    expect(items.map(item => [item.number, item.chapter, item.scheme])).toEqual([
+      ['4.1', 'Desafíos teóricos', 'category-challenges.svg'],
+      ['12.3', 'Monitoreo', 'category-monitoring.svg'],
+    ]);
+  });
+
+  it('narrows the list by search and by chapter, and goes back to the first page', async () => {
+    await loadIndex();
     const page = fixture.componentInstance;
+    page.page.set(1);
     page.query.set('alertas');
-    const key = page.chapters()[0].key;
+    expect(page.items().map(item => item.id)).toEqual(['12.3']);
+    expect(page.page()).toBe(0);
 
-    // The person closes the chapter while searching: it stays closed for that search only
-    page.toggleChapter({ key, open: false });
-    expect(page.openChapterKeys().has(key)).toBe(false);
-    page.query.set('lista');
-    expect(page.openChapterKeys().has(key)).toBe(true);
-    // Clearing the search goes back to the list as the person left it, which starts closed
     page.query.set('');
-    expect(page.openChapterKeys().has(key)).toBe(false);
-  });
+    page.page.set(1);
+    page.filters.set({ category: ['4'] });
+    expect(page.items().map(item => item.id)).toEqual(['4.1']);
+    expect(page.page()).toBe(0);
 
-  it('starts with every chapter closed, and the single button opens and closes them all', async () => {
-    fixture.detectChanges();
-    http.expectOne(request => request.url.endsWith('/help/features')).flush(INDEX);
-    await settle();
-    const page = fixture.componentInstance;
-    const keys = page.chapters().map(chapter => chapter.key);
-
-    // The list reads as an index, with no chapter open
-    expect(keys.length).toBeGreaterThan(0);
-    expect(page.openChapterKeys().size).toBe(0);
-    expect(page.allOpen()).toBe(false);
-
-    // Opening one keeps it open, and closing it leaves the list as it started
-    page.toggleChapter({ key: keys[0], open: true });
-    expect(page.openChapterKeys().has(keys[0])).toBe(true);
-    page.toggleChapter({ key: keys[0], open: false });
-    expect(page.openChapterKeys().size).toBe(0);
-
-    // The single button opens them all, then closes them all
-    page.toggleAll();
-    expect(page.openChapterKeys().size).toBe(keys.length);
-    page.toggleAll();
-    expect(page.openChapterKeys().size).toBe(0);
+    page.clearFilters();
+    expect(page.items().length).toBe(2);
   });
 
   it('says there is no manual yet when the audience has none', async () => {
@@ -141,6 +140,13 @@ describe('HelpCenterPageComponent reading the manual', () => {
     http.expectOne(request => request.url.endsWith('/help/features/12.3')).flush(DETAIL);
     await settle();
     expect(host().querySelector('app-help-article')).not.toBeNull();
+    // The hero of the guide: its number and chapter, its title and the art of its chapter
+    const hero = host().querySelector('app-help-article app-help-hero')!;
+    expect(hero.querySelector('.pill')?.textContent?.trim()).toBe('12.3 · Monitoreo');
+    expect(hero.querySelector('h1')?.textContent).toContain('Revisar las alertas');
+    expect(hero.querySelector('img')?.getAttribute('src')).toBe(
+      'assets/help/schemes/category-monitoring.svg',
+    );
     expect(host().textContent).toContain('Abrir la pantalla');
   });
 

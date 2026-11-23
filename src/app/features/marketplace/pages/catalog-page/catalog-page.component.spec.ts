@@ -986,11 +986,19 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('generic-skeleton')).not.toBeNull();
     });
 
-    it('drops the old cards when a later answer fails', () => {
+    it('keeps the last good cards when a later read fails, and shows the error on a new course', () => {
       mockValue.set(manyOffers(3));
       fixture.detectChanges();
 
       mockError.set(apiError('service-unavailable', 503));
+      fixture.detectChanges();
+
+      expect(cards().length).toBe(3);
+      expect(element().textContent).not.toContain('No pudimos abrir la vitrina');
+
+      // Switching to another course has no previous good data, so its failure surfaces.
+      mockValue.set(undefined);
+      fixture.componentRef.setInput('courseId', 'OTHER_COURSE');
       fixture.detectChanges();
 
       expect(cards().length).toBe(0);
@@ -1460,6 +1468,85 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
 
       expect(shown()).toBeGreaterThan(0);
       expect(elementOf(page).querySelector('.offers-area generic-skeleton')).toBeNull();
+    });
+
+    it('keeps the last good offers without error or skeletons when a background tick fails and retries', () => {
+      vi.useFakeTimers();
+      mockValue.set([OFFER]);
+      const page = pollingPage();
+      const root = elementOf(page);
+      const shown = (): number =>
+        root.querySelectorAll('app-shop-card, app-shop-offer-card').length;
+      expect(shown()).toBe(1);
+      expect(root.querySelector('.count')?.textContent?.trim()).toBe('1 objetos');
+
+      // Background poll tick fails with 500.
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      mockValue.set(undefined);
+      mockError.set(new HttpErrorResponse({ status: 500, statusText: 'Internal Server Error' }));
+      page.detectChanges();
+
+      expect(shown()).toBe(1);
+      expect(root.querySelector('.offers-area generic-empty-state')).toBeNull();
+      expect(root.querySelector('.count')?.textContent?.trim()).toBe('1 objetos');
+
+      // Next background tick starts reloading from the errored state: still no skeletons.
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      mockError.set(undefined);
+      mockIsLoading.set(true);
+      page.detectChanges();
+
+      expect(shown()).toBe(1);
+      expect(root.querySelector('.offers-area generic-skeleton')).toBeNull();
+
+      // Recovery updates the offers.
+      mockValue.set([OFFER, { ...OFFER, id: 2, name: 'Oferta nueva' }]);
+      mockIsLoading.set(false);
+      page.detectChanges();
+
+      expect(shown()).toBe(2);
+      expect(root.textContent).toContain('Oferta nueva');
+    });
+
+    it('uses sharedCatalog without polling or issuing its own catalog query', () => {
+      vi.useFakeTimers();
+      const sharedReload = vi.fn();
+      const sharedValue = signal({
+        content: [OFFER],
+        page: { number: 0, size: 3, totalElements: 1, totalPages: 1 },
+      });
+      const shared = {
+        value: sharedValue.asReadonly(),
+        hasValue: (): boolean => sharedValue() !== undefined,
+        isLoading: signal(false).asReadonly(),
+        error: signal<unknown>(undefined).asReadonly(),
+        reload: sharedReload,
+      };
+
+      const page = TestBed.createComponent(CatalogPageComponent);
+      page.componentRef.setInput('courseId', 'COURSE_PROG4_2026');
+      page.componentRef.setInput('showcase', true);
+      page.componentRef.setInput('showcaseLimit', 3);
+      page.componentRef.setInput('sharedCatalog', shared);
+      page.detectChanges();
+
+      const lastQuery = fakeMarketplaceService.queries.at(-1);
+      expect(lastQuery?.courseId()).toBeUndefined();
+      expect(elementOf(page).querySelectorAll('app-shop-card')).toHaveLength(1);
+
+      reloadSpy.mockClear();
+      reloadTotalSpy.mockClear();
+      sharedReload.mockClear();
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+
+      expect(reloadSpy).not.toHaveBeenCalled();
+      expect(reloadTotalSpy).not.toHaveBeenCalled();
+      expect(sharedReload).not.toHaveBeenCalled();
+
+      // Explicit reloads (e.g. after a purchase or retry) delegate to the shared resource.
+      page.componentInstance.catalog.reload();
+      expect(sharedReload).toHaveBeenCalledTimes(1);
+      expect(reloadSpy).not.toHaveBeenCalled();
     });
   });
 });

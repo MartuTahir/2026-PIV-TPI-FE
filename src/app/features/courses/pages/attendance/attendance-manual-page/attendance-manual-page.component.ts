@@ -303,7 +303,7 @@ export class AttendanceManualPageComponent implements LeaveConfirmable {
   readonly cohortId = input<string>();
 
   protected readonly detail = this.service.classDetail(() => this.classId());
-  protected readonly canWrite = this.facade.canWrite;
+  protected readonly canWrite = this.facade.canWriteAttendance;
 
   protected readonly groups = this.store.groups;
 

@@ -43,10 +43,10 @@ import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagin
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { ListFilterBarComponent } from '../../../../shared/ui/list-filter-bar/list-filter-bar.component';
 
 import {
   availableHelpGuides,
+  chapterLook,
   guideAreas,
   guideIcon,
   guideScheme,
@@ -61,8 +61,6 @@ import { helpScreenRoute } from '../../data-access/help-screen-routes';
 import { resolveHelpScreenPath } from '../../data-access/resolve-help-screen-path';
 import { HelpArticleComponent } from '../../ui/help-article/help-article.component';
 import {
-  HelpChapterToggle,
-  HelpChapterView,
   HelpGuideItemView,
   HelpGuideListComponent,
 } from '../../ui/help-guide-list/help-guide-list.component';
@@ -96,7 +94,6 @@ const CATEGORY_FILTER = 'category';
     HelpArticleComponent,
     ErrorStateComponent,
     HelpPreviewComponent,
-    ListFilterBarComponent,
   ],
   templateUrl: './help-center-page.component.html',
   styleUrl: './help-center-page.component.css',
@@ -166,7 +163,7 @@ export class HelpCenterPageComponent {
         }))
       : [];
   });
-  /** Chapters the manual filter keeps; none means every chapter. Only the manual has chapters. */
+  /** Chapters the filter keeps; none means every chapter. Only the manual has chapters. */
   readonly selectedCategories = computed(() => this.filters()[CATEGORY_FILTER] ?? []);
   /** The manual's filter offers its chapters. */
   readonly filterGroups = computed<GenericFilterGroup[]>(() => [
@@ -179,11 +176,6 @@ export class HelpCenterPageComponent {
       })),
     },
   ]);
-  /** Search and each selected category count as one active filter of the bar. */
-  readonly activeFilterCount = computed(
-    () => this.selectedCategories().length + (this.query().trim() ? 1 : 0),
-  );
-  readonly isFiltering = computed(() => this.activeFilterCount() > 0);
   readonly results = computed(() => {
     const query = normalizeHelpSearch(this.query());
     return this.guides().filter(guide => {
@@ -233,19 +225,22 @@ export class HelpCenterPageComponent {
     });
   });
 
-  /**
-   * How the guides are shown: cards for the short catalog of hand-written guides, the list for a
-   * long manual.
-   */
-  readonly layout = signal<ViewMode>(inject(HELP_FROM_MANUAL) ? 'list' : 'cards');
+  /** How the guides are shown: cards by default, for the manual and for the hand-written guides. */
+  readonly layout = signal<ViewMode>('cards');
   /** Guides per page; each layout remembers its own size (12 cards, 10 rows by default). */
   readonly pageSize = persistedViewPageSize(() => this.layout(), 'help.center');
   readonly pageSizeOptions = computed(
     () => PAGE_SIZE_OPTIONS[this.layout() === 'cards' ? 'cards' : 'list'],
   );
-  /** Zero-based page; a new search or page size (which includes switching layout) goes back to 0. */
-  readonly page = linkedSignal<{ query: string; size: number }, number>({
-    source: () => ({ query: this.query(), size: this.pageSize() }),
+  /**
+   * Zero-based page; a new search, filter or page size (which includes switching layout) goes back
+   * to 0.
+   */
+  readonly page = linkedSignal<
+    { query: string; filters: GenericFilterSelection; size: number },
+    number
+  >({
+    source: () => ({ query: this.query(), filters: this.filters(), size: this.pageSize() }),
     computation: () => 0,
   });
   /** The results as the list draws them: title and purpose, with the tint and art of each guide. */
@@ -265,24 +260,14 @@ export class HelpCenterPageComponent {
    * or the permissions change), so it never goes past the last page that still exists.
    */
   readonly currentPage = computed(() => {
-    const lastPage = Math.max(0, Math.ceil(this.results().length / this.pageSize()) - 1);
+    const lastPage = Math.max(0, Math.ceil(this.items().length / this.pageSize()) - 1);
     return Math.min(this.page(), lastPage);
   });
   /** The guides of the current page. */
   readonly pagedGuides = computed(() => {
     const start = this.currentPage() * this.pageSize();
-    return this.guideItems().slice(start, start + this.pageSize());
+    return this.items().slice(start, start + this.pageSize());
   });
-  /**
-   * Chapters the person opened: the list starts closed, so a long manual reads as an index.
-   * Searching never writes here, so clearing the search restores it.
-   */
-  private readonly openedChapters = signal<ReadonlySet<string>>(new Set());
-  /** Chapters closed during one search; a new search opens every match again. */
-  private readonly closedWhileSearching = signal<{
-    readonly query: string;
-    readonly keys: ReadonlySet<string>;
-  }>({ query: '', keys: new Set() });
   /** True when the guides come from the manual of the audience instead of the hand-written ones. */
   readonly manualMode = inject(HELP_FROM_MANUAL);
   private readonly manualIndex = this.manual.index();
@@ -317,15 +302,18 @@ export class HelpCenterPageComponent {
   });
   /** The guides' text comes from the manual, in Spanish only. */
   readonly spanishOnly = computed(() => this.manualMode && this.i18n.lang() !== 'es');
-  private readonly manualChapters = computed<readonly HelpChapterView[]>(() => {
+  /**
+   * The guides of the manual after search and filter, in the manual's order. Each one carries its
+   * chapter, and takes the look (tint, icon, illustration) its chapter title points to.
+   */
+  private readonly manualItems = computed<readonly HelpGuideItemView[]>(() => {
     const query = normalizeHelpSearch(this.query());
     const selected = this.selectedCategories();
     return (this.manualIndex.value()?.groups ?? [])
       .filter(group => !selected.length || selected.includes(String(group.number)))
-      .map(group => ({
-        key: String(group.number),
-        title: group.title,
-        guides: group.features
+      .flatMap(group => {
+        const look = chapterLook(group.title);
+        return group.features
           .filter(feature =>
             normalizeHelpSearch(
               `${feature.number} ${feature.title} ${feature.purpose} ${group.title}`,
@@ -334,39 +322,17 @@ export class HelpCenterPageComponent {
           .map(feature => ({
             id: feature.number,
             number: feature.number,
+            chapter: group.title,
             title: feature.title,
             purpose: feature.purpose,
-          })),
-      }))
-      .filter(chapter => chapter.guides.length > 0);
+            ...look,
+          }));
+      });
   });
-  /** The chapters of the manual; the hand-written guides are a flat list, with no chapters. */
-  readonly chapters = computed<readonly HelpChapterView[]>(() =>
-    this.manualMode ? this.manualChapters() : [],
+  /** The guides the list pages through: the manual's, or the hand-written ones. */
+  readonly items = computed<readonly HelpGuideItemView[]>(() =>
+    this.manualMode ? this.manualItems() : this.guideItems(),
   );
-  /** Guides the list shows after search and filters. */
-  readonly visibleCount = computed(() =>
-    this.chapters().reduce((total, chapter) => total + chapter.guides.length, 0),
-  );
-  readonly hasContent = computed(() =>
-    this.manualMode ? this.manualState() === 'ready' : this.guides().length > 0,
-  );
-
-  /**
-   * Without a search, only the chapters the person opened. A search opens every chapter that has a
-   * match; closing one lasts until the search changes.
-   */
-  readonly openChapterKeys = computed<ReadonlySet<string>>(() => {
-    const keys = this.chapters().map(chapter => chapter.key);
-    const query = this.query().trim();
-    if (!query) {
-      const opened = this.openedChapters();
-      return new Set(keys.filter(key => opened.has(key)));
-    }
-    const searched = this.closedWhileSearching();
-    const closed = searched.query === query ? searched.keys : new Set<string>();
-    return new Set(keys.filter(key => !closed.has(key)));
-  });
 
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
@@ -410,41 +376,6 @@ export class HelpCenterPageComponent {
     queueMicrotask(() => {
       if (this.pageSize() === size) this.listTop()?.nativeElement.focus();
     });
-  }
-
-  toggleChapter(change: HelpChapterToggle): void {
-    const toggle = (closed: ReadonlySet<string>): ReadonlySet<string> => {
-      const next = new Set(closed);
-      if (change.open) next.delete(change.key);
-      else next.add(change.key);
-      return next;
-    };
-    // A toggle while searching only lasts for that search, so clearing it restores the person's choice.
-    const query = this.query().trim();
-    if (query) {
-      this.closedWhileSearching.update(state => ({
-        query,
-        keys: toggle(state.query === query ? state.keys : new Set()),
-      }));
-      return;
-    }
-    this.openedChapters.update(opened => {
-      const next = new Set(opened);
-      if (change.open) next.add(change.key);
-      else next.delete(change.key);
-      return next;
-    });
-  }
-
-  /** True while every chapter shown is open: the single button then offers to collapse. */
-  readonly allOpen = computed(() => this.openChapterKeys().size === this.chapters().length);
-  readonly isSearching = computed(() => this.query().trim() !== '');
-
-  /** One button for both directions: it does the opposite of what the list shows now. */
-  toggleAll(): void {
-    this.openedChapters.set(
-      this.allOpen() ? new Set() : new Set(this.chapters().map(chapter => chapter.key)),
-    );
   }
 
   reloadManual(): void {

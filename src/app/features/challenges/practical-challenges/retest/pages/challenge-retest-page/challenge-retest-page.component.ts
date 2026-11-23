@@ -16,7 +16,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, rxResource } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal, rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 
 import {
@@ -45,11 +45,20 @@ import {
 
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { generateUuidV4 } from '../../../../../../core/utils/secure-random-uuid';
 import { CohortRosterService } from '../../../../../courses/data-access/cohort-roster.service';
-import { authoringReturnQueryParams } from '../../../../utils/challenge-authoring-context.util';
+import { cohortDisplayName } from '../../../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../../../courses/data-access/courses.service';
+import {
+  authoringReturnQueryParams,
+  readChallengeAuthoringContext,
+} from '../../../../utils/challenge-authoring-context.util';
 
 import {
   CreateRetestRequest,
@@ -293,14 +302,33 @@ export class ChallengeRetestPageComponent {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
+  private readonly courses = inject(CoursesService);
 
   /** The challenge, from the route. */
   readonly challengeId = input.required<string>();
 
+  private readonly queryParams = toSignal(this.route.queryParamMap, {
+    initialValue: this.route.snapshot.queryParamMap,
+  });
+
+  private readonly authoringContext = computed(() =>
+    readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  private readonly courseCohortId = computed(
+    () => this.authoringContext().courseCohortId ?? this.cohortIds()[0] ?? undefined,
+  );
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId(),
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
   /** The editor of the challenge, with the way back it was opened with so leaving it still reaches the course. */
   protected readonly backLink = computed<UrlTree>(() =>
     this.router.createUrlTree(['/challenges', 'practical', 'edit', this.challengeId()], {
-      queryParams: authoringReturnQueryParams(this.route.snapshot.queryParamMap),
+      queryParams: authoringReturnQueryParams(this.queryParams()),
     }),
   );
 
@@ -516,6 +544,26 @@ export class ChallengeRetestPageComponent {
   private ready = false;
 
   constructor() {
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      this.i18n.lang();
+      const courseId = this.courseCohortId();
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const crumbs: PageCrumb[] = [];
+      if (courseId) {
+        crumbs.push({ label: this.i18n.t('navbar.items.courses'), path: '/courses' });
+        if (course?.id === courseId) {
+          crumbs.push({
+            label: cohortDisplayName(course),
+            path: `/courses/${encodeURIComponent(courseId)}/general`,
+          });
+        }
+      }
+      crumbs.push({
+        label: this.i18n.t('challengeForm.practical.editorTitle'),
+        path: this.router.serializeUrl(this.backLink()),
+      });
+      return crumbs;
+    });
     effect(() => {
       const id = this.challengeId();
       untracked(() => {

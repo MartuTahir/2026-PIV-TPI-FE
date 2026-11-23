@@ -9,6 +9,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  type WritableSignal,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -22,7 +23,6 @@ import {
   GenericIcon,
   GenericItemIcon,
   GenericSectionCard,
-  GenericPageLoading,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -62,6 +62,7 @@ import type {
 } from '../../data-access/accounting-movements';
 import type {
   BackendEquipSelectionItem,
+  BackendHistoryPage,
   BackendOwnMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { MAX_PAGES_PER_READ } from '../../data-access/read-all-pages';
@@ -93,9 +94,11 @@ import {
 } from '../../data-access/movement-item';
 import type { MarketOrderIndex } from '../../data-access/movement-item';
 import { aiCreditsAvailable } from '../../data-access/ai-credits-balance';
+import { shownDecimalText } from '../../data-access/shown-figure';
 import { CourseAiCreditsService } from '../../../courses/data-access/course-ai-credits.service';
 import { formatCreditDecimal } from '../../../../shared/ai-credits/data-access/ai-credit-format';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
+import { AccountingSkeletonComponent } from '../../ui/accounting-skeleton/accounting-skeleton.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { isBagRow, type BagRow } from '../../data-access/equip-layout';
 import { economyPath } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -206,6 +209,30 @@ function markMoreBelowSeen(): void {
 /** Section of Economía a route of this page shows. */
 type AccountingView = 'wallet' | 'movements' | 'inventory';
 
+/** One read of the own movements; undefined while none has come. */
+type MovementsRead = BackendHistoryPage<BackendOwnMovement> | undefined;
+
+/**
+ * A read of the movements that outlives its resource while the course stays the same: the new read
+ * replaces it as soon as it comes, and changing course drops it. It is kept per course only, not
+ * per period, although the reads ask for `periodQuery()`: after changing the period in the
+ * movements, coming back to the wallet shows the rows of the former period for a moment, until the
+ * new read replaces them.
+ * @param courseId course on screen
+ * @param read current value of the resource, undefined while it reads or when it is off
+ */
+function keptForCourse(
+  courseId: () => string | undefined,
+  read: () => MovementsRead,
+): WritableSignal<MovementsRead> {
+  return linkedSignal<{ courseId: string | undefined; read: MovementsRead }, MovementsRead>({
+    source: () => ({ courseId: courseId(), read: read() }),
+    computation: (current, previous) =>
+      current.read ??
+      (previous && previous.source.courseId === current.courseId ? previous.value : undefined),
+  });
+}
+
 /**
  * Container page: economy of the current user. A course switcher drives the
  * lives / coins / XP strip, the wallet (latest movements and auctions + compact inventory),
@@ -226,7 +253,7 @@ type AccountingView = 'wallet' | 'movements' | 'inventory';
     GenericItemIcon,
     GenericSectionCard,
     AccountingLoadErrorComponent,
-    GenericPageLoading,
+    AccountingSkeletonComponent,
     GenericSkeleton,
     GenericTitle,
     EconomyInventoryComponent,
@@ -743,6 +770,18 @@ export class AccountingPageComponent {
       : undefined;
   });
   /**
+   * The last read of each card, kept for the course while it reads again (see `keptForCourse`).
+   * Leaving the wallet (to the movements or the backpack) turns both reads off, so coming back
+   * would blank the cards into skeletons for a moment; they keep what they showed and update in
+   * place instead.
+   */
+  private readonly recentRead = keptForCourse(this.activeCourseId, () =>
+    valueOr(this.recentResource, undefined),
+  );
+  private readonly auctionsRead = keptForCourse(this.activeCourseId, () =>
+    valueOr(this.auctionsResource, undefined),
+  );
+  /**
    * Latest transactions with an item, whatever the period, for the drawer beside the equipment.
    * Each comes whole, so the coins that say where an item came from come with it.
    */
@@ -808,10 +847,16 @@ export class AccountingPageComponent {
   private readonly aiCreditsSummary = inject(CourseAiCreditsService).myCreditsResource(() =>
     this.isWallet() ? this.activeCourseId() : undefined,
   );
-  /** Credits the student can use now, formatted, or null when LLM gives no figure to trust. */
+  /**
+   * Credits the student can use now, as the cell shows them (past the cap they read "999.999+"),
+   * or null when LLM gives no figure to trust. The cap reads the text, never a number.
+   */
   protected readonly aiCredits = computed(() => {
     const available = aiCreditsAvailable(valueOr(this.aiCreditsSummary, undefined));
-    return available === null ? null : formatCreditDecimal(available, this.i18n.locale());
+    const locale = this.i18n.locale();
+    return available === null
+      ? null
+      : shownDecimalText(available, text => formatCreditDecimal(text, locale));
   });
   /** "Mis créditos de IA" of the course on screen, where LLM explains the figure. */
   protected readonly aiCreditsLink = computed(() => {
@@ -914,7 +959,7 @@ export class AccountingPageComponent {
 
   /** Latest movements of the wallet, newest first; a life purchase is one of them, not two. */
   protected readonly recentMovements = computed(() => {
-    const read = valueOr(this.recentResource, undefined);
+    const read = this.recentRead();
     if (!read) return [];
     const xp = xpForPage(read.content, this.xpMovements(), {
       from: read.totalPages > 1 ? oldestStart(read.content) : undefined,
@@ -929,7 +974,7 @@ export class AccountingPageComponent {
   });
   /** Latest auctions paid, newest first. */
   protected readonly recentAuctions = computed(() => {
-    const { coins } = splitLedgers(valueOr(this.auctionsResource, undefined)?.content ?? []);
+    const { coins } = splitLedgers(this.auctionsRead()?.content ?? []);
     const movements = toWalletMovements(coins, [], (key, params) => this.label(key, params));
     return scopeMovements(movements, 'auctions').slice(0, RECENT_COUNT);
   });
@@ -1034,9 +1079,14 @@ export class AccountingPageComponent {
       : xp.data.length;
   });
 
-  /** The two cards of the wallet wait for each other. */
+  /**
+   * The two cards of the wallet wait for each other, only the first time: with an earlier read of
+   * the course they keep it on screen while the new one comes.
+   */
   protected readonly movementsLoading = computed(
-    () => this.recentResource.isLoading() || this.auctionsResource.isLoading(),
+    () =>
+      (this.recentResource.isLoading() && !this.recentRead()) ||
+      (this.auctionsResource.isLoading() && !this.auctionsRead()),
   );
   protected readonly movementsError = computed(
     () => !!this.recentResource.error() || !!this.auctionsResource.error(),

@@ -329,7 +329,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       if (!asking) return undefined;
       return options.driven ? options.driven.value() : answer(asking);
     });
-    const failed = (): boolean => !!query() && !!state.error;
+    const failed = (): boolean => !!query() && (!!state.error || !!options.driven?.error());
     return {
       value: () => {
         if (failed()) throw new Error('Resource is currently in an error state');
@@ -337,7 +337,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
       },
       hasValue: () => !failed() && value() !== undefined,
       isLoading: () => !!query() && (options.driven?.isLoading() ?? state.loading ?? false),
-      error: () => (query() ? failureOf(state) : undefined),
+      error: () => (query() ? (options.driven?.error() ?? failureOf(state)) : undefined),
       reload: () => {
         const asking = query();
         if (asking) reloaded(asking);
@@ -513,7 +513,7 @@ describe('AccountingPageComponent', () => {
       const { harness, host } = await open('/accounting', { balancesState: { loading: true } });
 
       expect(await shownCourse(harness)).toBeNull();
-      expect(host.querySelector('generic-page-loading')).not.toBeNull();
+      expect(host.querySelector('app-accounting-skeleton')).not.toBeNull();
     });
 
     it('prefers the course opened last over the one with the most coins', async () => {
@@ -1905,10 +1905,10 @@ describe('AccountingPageComponent', () => {
       }
     });
 
-    it('shows the kit page loading, with its text, while the courses load', async () => {
+    it('shows the cards of the wallet, with the loading text, while the courses load', async () => {
       const { host } = await open('/accounting', { cohorts: { loading: true } });
 
-      expect(host.querySelector('generic-page-loading')?.textContent).toContain(
+      expect(host.querySelector('app-accounting-skeleton')?.textContent).toContain(
         'Cargando tus cursos...',
       );
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
@@ -1937,11 +1937,11 @@ describe('AccountingPageComponent', () => {
       });
     });
 
-    it('shows the loading text while the picked course loads', async () => {
+    it('shows the cards of the wallet, with the loading text, while the picked course loads', async () => {
       const { host } = await open('/accounting', { accounting: { loading: true } });
 
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
-      expect(host.querySelector('generic-page-loading')?.textContent).toContain(
+      expect(host.querySelector('app-accounting-skeleton')?.textContent).toContain(
         'Cargando tu economía...',
       );
       expect(host.querySelector('app-economy-stats')).toBeNull();
@@ -2360,6 +2360,23 @@ describe('AccountingPageComponent', () => {
       );
     });
 
+    it('caps a huge figure at "999.999+", reading the text, with the whole one for screen readers', async () => {
+      const { host } = await open('/accounting', { aiCredits: '1234567.5' });
+      const figure = host.querySelector('app-economy-stats .res.ai app-shown-figure');
+
+      expect(figure?.querySelector('[aria-hidden="true"]')?.textContent).toBe('999.999+');
+      expect(figure?.querySelector('.tpi-sr-only')?.textContent).toContain('1.234.567');
+      expect(figure?.getAttribute('title')).toContain('1.234.567');
+    });
+
+    it('writes the figure whole under the cap', async () => {
+      const { host } = await open('/accounting', { aiCredits: '999999' });
+      const figure = host.querySelector('app-economy-stats .res.ai app-shown-figure');
+
+      expect(figure?.textContent?.trim()).toBe('999.999');
+      expect(figure?.hasAttribute('title')).toBe(false);
+    });
+
     it('leaves the cell out when LLM gives no figure', async () => {
       const { host } = await open('/accounting');
 
@@ -2374,5 +2391,98 @@ describe('AccountingPageComponent', () => {
         expect(asked.aiCredits()).toBeUndefined();
       });
     }
+  });
+
+  // The two cards of the wallet keep their last read of the course while they read again.
+  describe('the latest movements, kept between visits', () => {
+    const [first, second] = COURSES_FIXTURE;
+    /** Movements the test answers by hand, with a failure it can set. */
+    const drivenMovements = (): {
+      ref: HttpResourceRef<OwnPage | undefined>;
+      answer(page: OwnPage): void;
+      ask(): void;
+      fail(): void;
+    } => {
+      const value = signal<OwnPage | undefined>(undefined);
+      const loading = signal(true);
+      const error = signal<Error | undefined>(undefined);
+      return {
+        ref: {
+          value,
+          isLoading: loading,
+          error,
+          hasValue: () => value() !== undefined,
+          reload: vi.fn<() => void>(),
+        } as unknown as HttpResourceRef<OwnPage | undefined>,
+        answer: (page: OwnPage): void => {
+          value.set(page);
+          loading.set(false);
+        },
+        ask: (): void => {
+          value.set(undefined);
+          loading.set(true);
+        },
+        fail: (): void => {
+          value.set(undefined);
+          loading.set(false);
+          error.set(new Error('Accounting is down'));
+        },
+      };
+    };
+    const settle = async (harness: RouterTestingHarness): Promise<void> => {
+      TestBed.tick();
+      await new Promise(resolve => setTimeout(resolve));
+      harness.detectChanges();
+    };
+    const skeleton = (host: HTMLElement): Element | null => host.querySelector('.recent-state');
+
+    it('shows no skeleton when the student comes back to the wallet, only the last rows', async () => {
+      const ledger = drivenMovements();
+      const { harness, host } = await open(`/accounting?course=${first.courseId}`, {
+        driven: ledger.ref,
+      });
+      ledger.answer(movementsPage(ownRows([coin('a')]), 1));
+      await settle(harness);
+      expect(host.querySelectorAll('.recent-row').length).toBeGreaterThan(0);
+
+      await harness.navigateByUrl(`/accounting/movements?course=${first.courseId}`);
+      ledger.ask();
+      await harness.navigateByUrl(`/accounting?course=${first.courseId}`);
+      await settle(harness);
+
+      expect(skeleton(host)).toBeNull();
+      expect(host.querySelectorAll('.recent-row').length).toBeGreaterThan(0);
+    });
+
+    it('drops the rows of the former course when the student changes course', async () => {
+      const ledger = drivenMovements();
+      const { harness, host } = await open(`/accounting?course=${first.courseId}`, {
+        driven: ledger.ref,
+      });
+      ledger.answer(movementsPage(ownRows([coin('a')]), 1));
+      await settle(harness);
+
+      ledger.ask();
+      await harness.navigateByUrl(`/accounting?course=${second.courseId}`);
+      await settle(harness);
+
+      expect(skeleton(host)).not.toBeNull();
+      expect(host.querySelectorAll('.recent-row').length).toBe(0);
+    });
+
+    it('shows the error, not the kept rows, when the new read fails', async () => {
+      const ledger = drivenMovements();
+      const { harness, host } = await open(`/accounting?course=${first.courseId}`, {
+        driven: ledger.ref,
+      });
+      ledger.answer(movementsPage(ownRows([coin('a')]), 1));
+      await settle(harness);
+
+      ledger.fail();
+      await settle(harness);
+
+      expect(host.querySelectorAll('.recent-row').length).toBe(0);
+      expect(host.textContent).toContain('Reintentar');
+    });
   });
 });

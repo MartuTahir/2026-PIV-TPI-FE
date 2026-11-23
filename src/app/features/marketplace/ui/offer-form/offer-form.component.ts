@@ -325,7 +325,7 @@ let nextLegendGroup = 0;
                       #nameInput
                       class="name-input"
                       [label]="'marketplace.offerForm.nameLabel' | t"
-                      [placeholder]="'marketplace.offerForm.namePlaceholder' | t"
+                      [placeholder]="namePlaceholder()"
                       [required]="true"
                       [maxlength]="maxNameLength"
                       [value]="customName()"
@@ -540,53 +540,76 @@ let nextLegendGroup = 0;
                   <div class="tpi-form-grid">
                     @switch (itemType()) {
                       @case ('SHIELD') {
-                        <generic-input
-                          [label]="'marketplace.offerForm.chargesTerm' | t"
-                          type="text"
-                          inputmode="numeric"
-                          class="tpi-num"
-                          [appCodeField]="digitChar"
-                          [maxlength]="fieldLength.charges"
-                          [hint]="'marketplace.offerForm.chargesHint' | t"
-                          [required]="true"
-                          [value]="charges()"
-                          (valueChange)="onIntFieldChange('charges', charges, $event)"
-                          [error]="visibleError('charges', chargesRawError())"
-                        />
+                        <!-- Every parameter of the mechanics explains itself the same way: its title
+                           carries an "i" with the explanation, and only errors go under the box. -->
+                        <div class="tip-field">
+                          <app-field-tip
+                            [label]="'marketplace.offerForm.chargesTerm' | t"
+                            [tip]="'marketplace.offerForm.tips.charges' | t"
+                            [required]="true"
+                          />
+                          <generic-input
+                            [label]="'marketplace.offerForm.chargesTerm' | t"
+                            [labelHidden]="true"
+                            type="text"
+                            inputmode="numeric"
+                            class="tpi-num"
+                            [appCodeField]="digitChar"
+                            [maxlength]="fieldLength.charges"
+                            [required]="true"
+                            [value]="charges()"
+                            (valueChange)="onIntFieldChange('charges', charges, $event)"
+                            [error]="visibleError('charges', chargesRawError())"
+                          />
+                        </div>
                         <ng-container [ngTemplateOutlet]="challengeScopeFields" />
                       }
                       @case ('LIFE') {
-                        <generic-input
-                          [label]="'marketplace.offerForm.livesTerm' | t"
-                          type="text"
-                          inputmode="numeric"
-                          class="tpi-num"
-                          [appCodeField]="digitChar"
-                          [maxlength]="fieldLength.lives"
-                          [hint]="'marketplace.offerForm.livesHint' | t"
-                          [required]="true"
-                          [value]="livesGranted()"
-                          (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
-                          [error]="visibleError('livesGranted', livesGrantedRawError())"
-                        />
+                        <div class="tip-field">
+                          <app-field-tip
+                            [label]="'marketplace.offerForm.livesTerm' | t"
+                            [tip]="'marketplace.offerForm.tips.lives' | t"
+                            [required]="true"
+                          />
+                          <generic-input
+                            [label]="'marketplace.offerForm.livesTerm' | t"
+                            [labelHidden]="true"
+                            type="text"
+                            inputmode="numeric"
+                            class="tpi-num"
+                            [appCodeField]="digitChar"
+                            [maxlength]="fieldLength.lives"
+                            [required]="true"
+                            [value]="livesGranted()"
+                            (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
+                            [error]="visibleError('livesGranted', livesGrantedRawError())"
+                          />
+                        </div>
                       }
                       @case ('AI_CREDITS') {
-                        <generic-input
-                          #creditsQuantityInput
-                          [label]="'marketplace.offerForm.aiCreditsTerm' | t"
-                          type="text"
-                          inputmode="numeric"
-                          class="tpi-num"
-                          [maxlength]="fieldLength.aiCredits"
-                          [hint]="aiCreditsHint()"
-                          [required]="true"
-                          [value]="creditsQuantity()"
-                          (keydown)="creditsQuantityField.onKeydown($event)"
-                          (paste)="creditsQuantityField.onPaste($event)"
-                          (beforeinput)="creditsQuantityField.onBeforeInput($event)"
-                          (input)="creditsQuantityField.onInput($event)"
-                          [error]="creditsQuantityError()"
-                        />
+                        <div class="tip-field">
+                          <app-field-tip
+                            [label]="'marketplace.offerForm.aiCreditsTerm' | t"
+                            [tip]="aiCreditsHint()"
+                            [required]="true"
+                          />
+                          <generic-input
+                            #creditsQuantityInput
+                            [label]="'marketplace.offerForm.aiCreditsTerm' | t"
+                            [labelHidden]="true"
+                            type="text"
+                            inputmode="numeric"
+                            class="tpi-num"
+                            [maxlength]="fieldLength.aiCredits"
+                            [required]="true"
+                            [value]="creditsQuantity()"
+                            (keydown)="creditsQuantityField.onKeydown($event)"
+                            (paste)="creditsQuantityField.onPaste($event)"
+                            (beforeinput)="creditsQuantityField.onBeforeInput($event)"
+                            (input)="creditsQuantityField.onInput($event)"
+                            [error]="creditsQuantityError()"
+                          />
+                        </div>
                         <p class="tpi-sr-only sr-only" role="status" aria-live="polite">
                           {{ creditsQuantityRejection() }}
                         </p>
@@ -604,33 +627,47 @@ let nextLegendGroup = 0;
                           >
                             {{ aiCreditsPoolText() }}
                           </generic-callout>
-                          <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
+                          @if (!single()) {
+                            <ng-container [ngTemplateOutlet]="aiCreditsReserveNotice" />
+                          }
                         }
                       }
                       @default {
-                        <generic-input
-                          [label]="
-                            (itemType() === 'BOOST_XP'
-                              ? 'marketplace.offerForm.xpMultiplierTerm'
-                              : 'marketplace.offerForm.coinsMultiplierTerm'
-                            ) | t
-                          "
-                          type="text"
-                          inputmode="decimal"
-                          class="tpi-num"
-                          [appCodeField]="decimalChar"
-                          [maxlength]="fieldLength.multiplier"
-                          [hint]="
-                            itemType() === 'BOOST_XP'
-                              ? ('marketplace.offerForm.multiplierHint' | t)
-                              : ('marketplace.offerForm.coinsMultiplierHint' | t)
-                          "
-                          [required]="true"
-                          [value]="multiplier()"
-                          (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
-                          (focusout)="onDecimalFieldBlur(multiplier)"
-                          [error]="visibleError('multiplier', multiplierRawError())"
-                        />
+                        <div class="tip-field">
+                          <app-field-tip
+                            [label]="
+                              (itemType() === 'BOOST_XP'
+                                ? 'marketplace.offerForm.xpMultiplierTerm'
+                                : 'marketplace.offerForm.coinsMultiplierTerm'
+                              ) | t
+                            "
+                            [tip]="
+                              itemType() === 'BOOST_XP'
+                                ? ('marketplace.offerForm.tips.multiplier' | t)
+                                : ('marketplace.offerForm.tips.coinsMultiplier' | t)
+                            "
+                            [required]="true"
+                          />
+                          <generic-input
+                            [label]="
+                              (itemType() === 'BOOST_XP'
+                                ? 'marketplace.offerForm.xpMultiplierTerm'
+                                : 'marketplace.offerForm.coinsMultiplierTerm'
+                              ) | t
+                            "
+                            [labelHidden]="true"
+                            type="text"
+                            inputmode="decimal"
+                            class="tpi-num"
+                            [appCodeField]="decimalChar"
+                            [maxlength]="fieldLength.multiplier"
+                            [required]="true"
+                            [value]="multiplier()"
+                            (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
+                            (focusout)="onDecimalFieldBlur(multiplier)"
+                            [error]="visibleError('multiplier', multiplierRawError())"
+                          />
+                        </div>
                         <div class="tip-field">
                           <app-field-tip
                             [label]="'marketplace.offerForm.boostModeLabel' | t"
@@ -649,36 +686,50 @@ let nextLegendGroup = 0;
                           />
                         </div>
                         @if (boostMode() === 'TTL') {
-                          <generic-input
-                            [label]="'marketplace.offerForm.durationLabel' | t"
-                            type="text"
-                            inputmode="numeric"
-                            class="tpi-num"
-                            [appCodeField]="digitChar"
-                            [maxlength]="fieldLength.boostDuration"
-                            [hint]="'marketplace.offerForm.durationHint' | t"
-                            [required]="true"
-                            [value]="durationMinutes()"
-                            (valueChange)="
-                              onIntFieldChange('durationMinutes', durationMinutes, $event)
-                            "
-                            [error]="visibleError('durationMinutes', durationMinutesRawError())"
-                          />
+                          <div class="tip-field">
+                            <app-field-tip
+                              [label]="'marketplace.offerForm.durationLabel' | t"
+                              [tip]="'marketplace.offerForm.tips.duration' | t"
+                              [required]="true"
+                            />
+                            <generic-input
+                              [label]="'marketplace.offerForm.durationLabel' | t"
+                              [labelHidden]="true"
+                              type="text"
+                              inputmode="numeric"
+                              class="tpi-num"
+                              [appCodeField]="digitChar"
+                              [maxlength]="fieldLength.boostDuration"
+                              [required]="true"
+                              [value]="durationMinutes()"
+                              (valueChange)="
+                                onIntFieldChange('durationMinutes', durationMinutes, $event)
+                              "
+                              [error]="visibleError('durationMinutes', durationMinutesRawError())"
+                            />
+                          </div>
                         }
                         @if (boostMode() === 'PER_EXAM') {
-                          <generic-input
-                            [label]="'marketplace.offerForm.attemptsLabel' | t"
-                            type="text"
-                            inputmode="numeric"
-                            class="tpi-num"
-                            [appCodeField]="digitChar"
-                            [maxlength]="fieldLength.attempts"
-                            [hint]="'marketplace.offerForm.attemptsHint' | t"
-                            [required]="true"
-                            [value]="attempts()"
-                            (valueChange)="onIntFieldChange('attempts', attempts, $event)"
-                            [error]="visibleError('attempts', attemptsRawError())"
-                          />
+                          <div class="tip-field">
+                            <app-field-tip
+                              [label]="'marketplace.offerForm.attemptsLabel' | t"
+                              [tip]="'marketplace.offerForm.tips.attempts' | t"
+                              [required]="true"
+                            />
+                            <generic-input
+                              [label]="'marketplace.offerForm.attemptsLabel' | t"
+                              [labelHidden]="true"
+                              type="text"
+                              inputmode="numeric"
+                              class="tpi-num"
+                              [appCodeField]="digitChar"
+                              [maxlength]="fieldLength.attempts"
+                              [required]="true"
+                              [value]="attempts()"
+                              (valueChange)="onIntFieldChange('attempts', attempts, $event)"
+                              [error]="visibleError('attempts', attemptsRawError())"
+                            />
+                          </div>
                           <div class="tip-field">
                             <app-field-tip
                               [label]="'marketplace.offerForm.ruleLabel' | t"
@@ -801,12 +852,18 @@ let nextLegendGroup = 0;
           [error]="visibleError('applicableChallenges', applicableChallengesRawError())"
         />
       </div>
-      <generic-switch
-        [label]="'marketplace.offerForm.usableInExamsTerm' | t"
-        [hint]="'marketplace.offerForm.usableInExamsHint' | t"
-        [checked]="usableInExams()"
-        (checkedChange)="usableInExams.set($event)"
-      />
+      <!-- The question is the field's title with its "i", like the others; the switch answers it. -->
+      <div class="tip-field">
+        <app-field-tip
+          [label]="'marketplace.offerForm.usableInExamsTerm' | t"
+          [tip]="'marketplace.offerForm.tips.usableInExams' | t"
+        />
+        <generic-switch
+          [label]="'marketplace.offerForm.usableInExamsSwitch' | t"
+          [checked]="usableInExams()"
+          (checkedChange)="usableInExams.set($event)"
+        />
+      </div>
     </ng-template>
 
     <ng-template #challengeScopeSummary>
@@ -1015,6 +1072,11 @@ export class OfferFormComponent {
    */
   readonly aiCreditsSimulated = input(false);
   /**
+   * Item type the single layout opens on when it can be sold, e.g. AI credits when the teacher
+   * comes from Créditos. Falls back to the first type on offer; ignored when editing.
+   */
+  readonly preferredType = input<ItemType | null>(null);
+  /**
    * What the course pool allows an AI credits package: the credits left to reserve and whether the
    * course may sell them. `null` while unknown, which blocks nothing.
    */
@@ -1196,6 +1258,15 @@ export class OfferFormComponent {
   );
 
   readonly templateId = signal('');
+  /** Example name of the offer: the one of AI credits packages once that type is chosen. */
+  protected readonly namePlaceholder = computed(() => {
+    this.i18n.lang();
+    return this.i18n.t(
+      this.itemType() === 'AI_CREDITS'
+        ? 'marketplace.offerForm.namePlaceholderAiCredits'
+        : 'marketplace.offerForm.namePlaceholder',
+    );
+  });
   readonly itemType = signal<ItemType>('SHIELD');
   /** Kit sprite of the item type, whose shapes and colours the icon picker offers. */
   readonly itemKind = computed(() => TYPE_KINDS[this.itemType()]);
@@ -2049,7 +2120,14 @@ export class OfferFormComponent {
     // is there from the start. It is the form's own starting point, not an edit: the form stays clean.
     effect(() => {
       if (!this.single() || this.isEdit() || this.templateId()) return;
-      const first = this.cards().find(card => !card.unavailableReason);
+      const available = this.cards().filter(card => !card.unavailableReason);
+      const preferred = this.preferredType();
+      const first =
+        available.find(
+          card =>
+            preferred !== null &&
+            this.templates().find(t => t.templateId === card.id)?.itemType === preferred,
+        ) ?? available[0];
       if (!first) return;
       untracked(() => {
         const template = this.templates().find(t => t.templateId === first.id);

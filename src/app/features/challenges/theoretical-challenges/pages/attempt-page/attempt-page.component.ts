@@ -52,6 +52,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { NavigationHistoryService } from '../../../../../core/layout/navigation/navigation-history.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../../core/http/user-error-message';
@@ -73,6 +74,8 @@ import {
   awaitsManualCorrection,
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
+  lifeOutcomePendingTitleKey,
+  lifeOutcomeRetryLabelKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { spentBreakdownItems } from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
@@ -555,7 +558,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
            the screen reader announces. Once the delivery is in, the wait for the items can be
            skipped: the result shows without their recap. In the arcade it sits over the scene. -->
       <ng-template #lifeOutcomeWait>
-        <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
+        <generic-callout tone="info" [title]="lifePendingTitleKey() | t">
           {{
             (lifeGateLoading()
               ? 'practicalReview.states.lifePending.body'
@@ -566,7 +569,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           }}
           @if (!lifeGateLoading() && canRetryLife()) {
             <generic-button action variant="secondary" (click)="retryLifeOutcome()">
-              {{ 'common.actions.retry' | t }}
+              {{ lifeRetryLabelKey() | t }}
             </generic-button>
           }
         </generic-callout>
@@ -636,9 +639,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   genericButton
                   variant="quiet"
                   iconOnly
-                  [routerLink]="returnLink?.target ?? attemptsLink()"
-                  [queryParams]="returnLink ? null : attemptsQuery()"
-                  [attr.aria-label]="(returnLink ? backLabelKey : attemptsBackKey()) | t"
+                  [routerLink]="navigationOrigin()?.tree ?? returnLink?.target ?? attemptsLink()"
+                  [queryParams]="navigationOrigin() || returnLink ? null : attemptsQuery()"
+                  [attr.aria-label]="
+                    navigationOrigin()
+                      ? ('common.actions.backTo' | t: { name: navigationOrigin()?.label ?? '' })
+                      : ((returnLink ? backLabelKey : attemptsBackKey()) | t)
+                  "
                   data-testid="review-back"
                 >
                   <generic-icon name="arrow-left" [size]="20" label="" />
@@ -1612,6 +1619,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptPageComponent {
+  readonly navigationOrigin = inject(NavigationHistoryService).challengeOrigin;
+
   protected readonly reviewHelp = PRACTICAL_REVIEW_HELP_TOPICS.review;
   private readonly attempts = inject(StudentAttemptService);
   private readonly integrity = inject(IntegrityTelemetryService);
@@ -1801,6 +1810,12 @@ export class AttemptPageComponent {
     const outcome = this.resolvedLifeOutcome();
     return outcome ? canRetryLifeOutcome(outcome) : true;
   });
+  readonly lifeRetryLabelKey = computed(() => lifeOutcomeRetryLabelKey(this.resolvedLifeOutcome()));
+  readonly lifePendingTitleKey = computed(() =>
+    this.lifeGateLoading() || this.reward()?.kind === 'pending-manual'
+      ? 'practicalReview.states.lifePending.title'
+      : lifeOutcomePendingTitleKey(this.resolvedLifeOutcome()),
+  );
   readonly lifePendingBodyKey = computed(() =>
     this.reward()?.kind === 'pending-manual'
       ? 'attemptResult.reward.pendingManual'

@@ -456,3 +456,65 @@ describe('OfferFormComponent with AI credits', () => {
     );
   });
 });
+
+describe('OfferFormComponent opening type (#2959)', () => {
+  const SHIELD_TEMPLATE: BaseTemplate = {
+    ...AI_CREDITS_TEMPLATE,
+    templateId: 'tpl-shield-base',
+    itemType: 'SHIELD',
+    name: 'Escudo Base',
+  };
+
+  function open(preferred: 'AI_CREDITS' | null): ComponentFixture<OfferFormComponent> {
+    const fixture = TestBed.createComponent(OfferFormComponent);
+    fixture.componentRef.setInput('layout', 'single');
+    fixture.componentRef.setInput('cohortEndDate', '2099-11-30');
+    fixture.componentRef.setInput('templates', [SHIELD_TEMPLATE, AI_CREDITS_TEMPLATE]);
+    fixture.componentRef.setInput('preferredType', preferred);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OfferFormComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+  });
+
+  it('opens on AI credits when the teacher comes from Créditos', () => {
+    const fixture = open('AI_CREDITS');
+
+    expect(fixture.componentInstance.itemType()).toBe('AI_CREDITS');
+    expect(fixture.componentInstance.templateId()).toBe('tpl-ai-credits');
+  });
+
+  it('keeps the first type on offer in the generic flow', () => {
+    const fixture = open(null);
+
+    expect(fixture.componentInstance.itemType()).toBe('SHIELD');
+  });
+
+  it('suggests a package name, not a shield, as the example once AI credits is chosen', () => {
+    const fixture = open('AI_CREDITS');
+    const placeholders = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('input'),
+    ).map(input => input.placeholder);
+
+    expect(placeholders).toContain('Por ejemplo: Paquete de 100 créditos de IA');
+    expect(placeholders).not.toContain('Por ejemplo: Escudo rúnico de laboratorio');
+  });
+
+  it('shows the reserve notice once in the single layout, not again under the credits field', () => {
+    const fixture = open('AI_CREDITS');
+    fixture.componentRef.setInput('aiCreditsPool', { distributable: 100, salesEnabled: true });
+    fixture.componentInstance.packages.set('50');
+    fixture.componentInstance.creditsQuantity.set('50');
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    const matches = text.match(/Vas a reservar/g) ?? [];
+
+    expect(matches.length).toBeLessThanOrEqual(1);
+  });
+});

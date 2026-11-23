@@ -57,6 +57,8 @@ import {
   awaitsManualCorrection,
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
+  lifeOutcomePendingTitleKey,
+  lifeOutcomeRetryLabelKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { isDevAttempt } from '../../data-access/dev-attempts';
@@ -253,7 +255,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             </generic-callout>
           }
         } @else if (!feedbackConfirmed()) {
-          <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
+          <generic-callout tone="info" [title]="lifePendingTitleKey() | t">
             {{
               (lifeOutcome.isLoading()
                 ? 'practicalReview.states.lifePending.body'
@@ -264,7 +266,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
             }}
             @if (!lifeOutcome.isLoading() && canRetryLife()) {
               <generic-button action variant="secondary" (click)="retryLifeOutcome()">
-                {{ 'common.actions.retry' | t }}
+                {{ lifeRetryLabelKey() | t }}
               </generic-button>
             }
           </generic-callout>
@@ -570,6 +572,14 @@ export class AttemptReviewPageComponent {
   /** A failed read can be retried; a settled-but-unusable state (e.g. forbidden) cannot change. */
   readonly canRetryLife = computed(() =>
     this.lifeOutcome.hasValue() ? canRetryLifeOutcome(this.lifeOutcome.value()) : true,
+  );
+  readonly lifeRetryLabelKey = computed(() =>
+    lifeOutcomeRetryLabelKey(this.lifeOutcome.hasValue() ? this.lifeOutcome.value() : null),
+  );
+  readonly lifePendingTitleKey = computed(() =>
+    this.lifeOutcome.isLoading()
+      ? 'practicalReview.states.lifePending.title'
+      : lifeOutcomePendingTitleKey(this.lifeOutcome.hasValue() ? this.lifeOutcome.value() : null),
   );
   readonly lifePendingBodyKey = computed(() =>
     lifeOutcomePendingBodyKey(this.lifeOutcome.hasValue() ? this.lifeOutcome.value() : null),

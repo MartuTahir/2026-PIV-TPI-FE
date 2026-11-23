@@ -108,7 +108,7 @@ const ownAttempts = (settled: boolean): Record<string, unknown> => ({
   ],
 });
 
-const ATTEMPTS_URL = '/api/engine-challenge/attempts/me?page=0&size=10';
+const ATTEMPTS_URL = '/api/engine-challenge/attempts/me?page=0&size=48';
 const SUMMARY_URL = '/api/engine-challenge/attempts/attempt-1/summary';
 
 describe('NodeFeedbackService', () => {

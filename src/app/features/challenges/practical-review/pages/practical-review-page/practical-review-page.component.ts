@@ -41,6 +41,11 @@ import {
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 
+import { NavigationHistoryService } from '../../../../../core/layout/navigation/navigation-history.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../core/organization/organization-route.util';
 import { RegionalFormatService } from '../../../../../core/format';
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -85,6 +90,7 @@ import {
   AttemptLifeOutcomeState,
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
+  lifeOutcomePendingTitleKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
 import { consumedItemsFromLedger } from '../../../data-access/consumed-item-ledger';
@@ -387,6 +393,8 @@ function isGlobalGrade(change: GradeChannelChange): change is GradeChange {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PracticalReviewPageComponent {
+  readonly navigationOrigin = inject(NavigationHistoryService).challengeOrigin;
+
   protected readonly help = PRACTICAL_REVIEW_HELP_TOPICS;
   protected readonly challengeType = ChallengeType;
   private readonly route = inject(ActivatedRoute);
@@ -426,11 +434,14 @@ export class PracticalReviewPageComponent {
   readonly isTeacher = this.route.snapshot.data['reviewMode'] === 'teacher';
 
   readonly backUrl = computed(() => {
-    if (this.isTeacher) return this.teacherBack().url;
+    const prefix = organizationPathPrefix(this.router.url);
+    if (this.isTeacher) return scopeOrganizationPath(prefix, this.teacherBack().url);
     const courseId = this.current()?.courseId;
-    return this.query().get('courseId') === courseId && courseId
-      ? `/courses/${encodeURIComponent(courseId)}/progress/attempts`
-      : REVIEW_BACK_URL;
+    const target =
+      this.query().get('courseId') === courseId && courseId
+        ? `/courses/${encodeURIComponent(courseId)}/progress/attempts`
+        : REVIEW_BACK_URL;
+    return scopeOrganizationPath(prefix, target);
   });
   readonly backQuery = computed(() => {
     if (this.isTeacher) return this.teacherBack().query;
@@ -1228,6 +1239,14 @@ export class PracticalReviewPageComponent {
     return value;
   });
   readonly canRetryLife = computed(() => canRetryLifeOutcome(this.lifeOutcomeState()));
+  readonly lifePendingTitleKey = computed(() =>
+    lifeOutcomePendingTitleKey(
+      this.economicBreakdownResource.isLoading() ||
+        (this.isLegacyEconomicFallback() && this.lifeOutcomeResource.isLoading())
+        ? null
+        : this.lifeOutcomeState(),
+    ),
+  );
   readonly lifePendingBodyKey = computed(() =>
     lifeOutcomePendingBodyKey(
       this.economicBreakdownResource.isLoading() ||
@@ -1576,6 +1595,10 @@ export class PracticalReviewPageComponent {
     const error = this.aiUsageFeedback.error();
     return error ? readFailure(error) : null;
   });
+  /** The student's feedback is on its way: the card holds its place with a skeleton meanwhile. */
+  readonly aiUsageFeedbackPending = computed(
+    () => !this.isTeacher && this.aiUsageFeedback.isLoading(),
+  );
   /** Whether the section is shown: the feedback, or a failure worth a retry (not a 404). */
   readonly aiUsageFeedbackShown = computed(() => {
     if (this.isTeacher || this.aiUsageFeedback.isLoading()) return false;

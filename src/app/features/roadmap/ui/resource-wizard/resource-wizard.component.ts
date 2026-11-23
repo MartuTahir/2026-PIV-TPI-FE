@@ -64,6 +64,7 @@ import {
   type UploadStatus,
 } from './resource-wizard.batch';
 import { type ResourceEditSeed } from './resource-wizard.edit';
+import { ResourceWizardStepsComponent } from './resource-wizard-steps.component';
 import { type TextView, effectiveTextView, watchWideWindow } from './resource-wizard.text-view';
 import {
   RESOURCE_KINDS,
@@ -158,6 +159,7 @@ interface ItemStatus {
     GenericTextarea,
     HtmlPageFrameComponent,
     NgTemplateOutlet,
+    ResourceWizardStepsComponent,
     TPipe,
   ],
   host: {
@@ -200,6 +202,8 @@ export class ResourceWizardComponent {
   readonly uploadPort = input<ResourceUploadPort | null>(null);
   /** «add» builds the resources of a unit; «edit» changes the one resource of `editSeed`. */
   readonly mode = input<'add' | 'edit'>('add');
+  /** Shown as a page: the page draws the title and the way back, so the wizard leaves its own out. */
+  readonly onPage = input(false);
   /** Edit mode: the resource as Courses holds it, with its node. Applied once, when it arrives. */
   readonly editSeed = input<ResourceEditSeed | null>(null);
   readonly allowInteractiveHtml = input(false);
@@ -322,7 +326,7 @@ export class ResourceWizardComponent {
     return this.batch.state;
   }
 
-  protected readonly steps = STEP_KEYS.map((key, index) => ({
+  readonly steps = STEP_KEYS.map((key, index) => ({
     number: (index + 1) as WizardStep,
     key,
   }));
@@ -1020,7 +1024,7 @@ export class ResourceWizardComponent {
    * Moves the stepper. Leaving the content step while another kind is kept asks first, as the boceto
    * does: the leftovers are dropped only when the teacher confirms.
    */
-  protected goTo(step: WizardStep): void {
+  goTo(step: WizardStep): void {
     if (step > this.state.step() && this.state.step() === 1 && this.batch.leftovers().length > 0) {
       this.leftoverTarget.set(step);
       return;

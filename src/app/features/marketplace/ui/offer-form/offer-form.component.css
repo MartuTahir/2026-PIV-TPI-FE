@@ -420,9 +420,17 @@ app-template-picker {
   min-width: 0;
 }
 
-/* The single layout (side panel): the sections stack on one screen under their own titles, tight
-   enough that the common case needs no scroll, and the actions stay pinned at the bottom of the
-   panel. The form lets its content overflow so the actions can stick to the panel, not to the form. */
+/* A switch answering its field's title sits as tall as the boxes beside it, so the row lines up. */
+.tip-field generic-switch {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+/* The single layout (side panel): the sections stack on one screen under their own titles, with
+   room to breathe but still short enough that the common case needs no scroll, and the actions stay
+   pinned at the bottom of the panel. The form lets its content overflow so the actions can stick to
+   the panel, not to the form. */
 .offer-form.is-single {
   display: flex;
   flex-direction: column;
@@ -433,7 +441,7 @@ app-template-picker {
 }
 
 .offer-form.is-single .offer-pane {
-  padding: var(--space-1) 0;
+  padding: var(--space-2) 0 var(--space-3);
 }
 
 .offer-form.is-single .offer-pane:first-of-type {
@@ -452,19 +460,21 @@ app-template-picker {
 
 .offer-form.is-single .pane-title,
 :host-context([data-appearance='sober']) .offer-form.is-single .pane-title {
-  margin-bottom: 0;
+  margin-bottom: var(--space-2);
   font-size: var(--fs-body);
   line-height: 1.3;
 }
 
 .offer-form.is-single .tpi-form-grid {
-  row-gap: var(--space-2);
+  row-gap: var(--space-3);
 }
 
-/* Wide enough for it, the mechanics take three columns: a boost fits in two rows, not four. */
-@container (width >= 40rem) {
+/* Wide enough for it, the mechanics take two columns: each parameter keeps a box wide enough for
+   its title and value, and a boost reads in pairs (multiplier and mode, duration and where). */
+@container (width >= 30rem) {
   .offer-form.is-single .mechanics-pane .tpi-form-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-4);
   }
 }
 
@@ -489,12 +499,15 @@ app-template-picker {
   padding: var(--space-2) 0 var(--space-3);
 }
 
+/* Pinned to the very bottom of the panel: it reaches down through the panel's own bottom padding
+   (`--editor-pad-bottom`), so the form never shows under it while it scrolls. */
 .offer-form.is-single .offer-actions {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--editor-pad-bottom, 0px));
   z-index: 1;
   margin-top: auto;
-  padding: var(--space-2) 0;
+  margin-bottom: calc(-1 * var(--editor-pad-bottom, 0px));
+  padding: var(--space-2) 0 calc(var(--space-2) + var(--editor-pad-bottom, 0px));
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface);
 }

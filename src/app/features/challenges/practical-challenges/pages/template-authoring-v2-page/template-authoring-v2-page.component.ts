@@ -37,6 +37,7 @@ import {
   GenericCallout,
   GenericBadge,
   GenericDisclosure,
+  GenericIcon,
   GenericPageLoading,
   GenericInput,
   GenericMenuItem,
@@ -236,6 +237,7 @@ import {
   refactoringSourceHash,
 } from '../../data-access/refactoring-source-hash';
 import {
+  authoringParentCrumbs,
   nodeHandBackState,
   returnsToNode,
   readChallengeAuthoringContext,
@@ -267,6 +269,7 @@ import {
 } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
+import { rebalanceProposedWeights } from '../../auto-grading/data-access/grading-yaml.util';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
@@ -388,6 +391,27 @@ const COMPONENT_ADD_WARNING_KEYS: Readonly<Record<string, string>> = {
   [COMPONENT_STARTER_ONLY]: 'componentStarterOnly',
 };
 
+/**
+ * Shares the test weights of the `grading.yml` a proposal brings, so the new suites do not leave them
+ * away from 100.
+ * @param files files of the proposal
+ * @param currentGrading `grading.yml` of the draft before the proposal, or null when it has none
+ * @returns the files with the balanced `grading.yml`, and whether any weight changed
+ */
+function shareProposedWeights(
+  files: readonly { path: string; content: string }[],
+  currentGrading: string | null,
+): { files: { path: string; content: string }[]; weightsShared: boolean } {
+  let weightsShared = false;
+  const shared = files.map(file => {
+    if (file.path !== GRADING_YAML_PATH) return file;
+    const content = rebalanceProposedWeights(currentGrading, file.content);
+    weightsShared = content !== file.content;
+    return { ...file, content };
+  });
+  return { files: shared, weightsShared };
+}
+
 /** Keys that undo an addition, as the undo button names them on this platform. */
 function undoShortcut(): string {
   return typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
@@ -430,6 +454,7 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
     RouterLink,
     GenericBadge,
     GenericDisclosure,
+    GenericIcon,
     GenericPageLoading,
     GenericTitle,
     GenericTooltip,
@@ -469,6 +494,63 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
           <div class="challenge-top">
             <div class="challenge-heading">
               <div class="title-line">
+                @if (exitBlocked()) {
+                  <!-- The exit is held by the pending prompt: explain it and offer the way out. -->
+                  <div
+                    class="exit-blocked"
+                    data-testid="exit-without-saving"
+                    (mouseenter)="exitHelpOpen.set(true)"
+                    (focusin)="exitHelpOpen.set(true)"
+                  >
+                    <generic-popover
+                      [triggerLabel]="
+                        exitLabel() + ' · ' + ('practicalAuthoringV2.exitBlockedPrompt' | t)
+                      "
+                      [panelLabel]="'practicalAuthoringV2.exitBlockedTitle' | t"
+                      placement="bottom"
+                      alignment="start"
+                      [width]="360"
+                      [(open)]="exitHelpOpen"
+                    >
+                      <span popoverTrigger class="exit-trigger exit-trigger-blocked">
+                        <generic-icon name="arrow-left" [size]="16" />
+                        {{ exitLabel() }}
+                      </span>
+                      <div class="exit-help">
+                        <p>{{ 'practicalAuthoringV2.exitBlockedPrompt' | t }}</p>
+                        @if (evaluationEditable()) {
+                          <generic-button
+                            variant="primary"
+                            size="sm"
+                            data-testid="exit-go-to-prompt"
+                            (click)="goToPromptApproval()"
+                          >
+                            {{ 'practicalAuthoringV2.exitBlockedAction' | t }}
+                          </generic-button>
+                        } @else if (baseEditorLink(); as link) {
+                          <a genericButton variant="secondary" size="sm" [routerLink]="link">
+                            {{ 'practicalAuthoringV2.exitBlockedOpenBase' | t }}
+                          </a>
+                        }
+                      </div>
+                    </generic-popover>
+                  </div>
+                } @else {
+                  <!-- Also opened from «Contenido»: without it, a teacher who does not save
+                       has no way back to the wizard (#2736). A landed commit still asks. -->
+                  <generic-tooltip position="bottom" [text]="exitHint()">
+                    <generic-button
+                      data-testid="exit-without-saving"
+                      variant="ghost"
+                      size="md"
+                      [disabled]="headerSaving()"
+                      (click)="cancelHeader()"
+                    >
+                      <generic-icon name="arrow-left" [size]="16" />
+                      {{ exitLabel() }}
+                    </generic-button>
+                  </generic-tooltip>
+                }
                 <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
                 <div class="action-group action-group-status" data-testid="action-group-status">
                   @if (frontendBadgeText(); as badge) {
@@ -728,61 +810,6 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
               }
               <div class="save-block">
                 <div class="action-group action-group-save" data-testid="action-group-save">
-                  @if (exitBlocked()) {
-                    <!-- The exit is held by the pending prompt: explain it and offer the way out. -->
-                    <div
-                      class="exit-blocked"
-                      data-testid="exit-without-saving"
-                      (mouseenter)="exitHelpOpen.set(true)"
-                      (focusin)="exitHelpOpen.set(true)"
-                    >
-                      <generic-popover
-                        [triggerLabel]="
-                          exitLabel() + ' · ' + ('practicalAuthoringV2.exitBlockedPrompt' | t)
-                        "
-                        [panelLabel]="'practicalAuthoringV2.exitBlockedTitle' | t"
-                        placement="bottom"
-                        alignment="end"
-                        [width]="360"
-                        [(open)]="exitHelpOpen"
-                      >
-                        <span popoverTrigger class="exit-trigger exit-trigger-blocked">
-                          {{ exitLabel() }}
-                        </span>
-                        <div class="exit-help">
-                          <p>{{ 'practicalAuthoringV2.exitBlockedPrompt' | t }}</p>
-                          @if (evaluationEditable()) {
-                            <generic-button
-                              variant="primary"
-                              size="sm"
-                              data-testid="exit-go-to-prompt"
-                              (click)="goToPromptApproval()"
-                            >
-                              {{ 'practicalAuthoringV2.exitBlockedAction' | t }}
-                            </generic-button>
-                          } @else if (baseEditorLink(); as link) {
-                            <a genericButton variant="secondary" size="sm" [routerLink]="link">
-                              {{ 'practicalAuthoringV2.exitBlockedOpenBase' | t }}
-                            </a>
-                          }
-                        </div>
-                      </generic-popover>
-                    </div>
-                  } @else {
-                    <!-- Also opened from «Contenido»: without it, a teacher who does not save
-                         has no way back to the wizard (#2736). A landed commit still asks. -->
-                    <generic-tooltip position="bottom" [text]="exitHint()">
-                      <generic-button
-                        data-testid="exit-without-saving"
-                        variant="ghost"
-                        size="md"
-                        [disabled]="headerSaving()"
-                        (click)="cancelHeader()"
-                      >
-                        {{ exitLabel() }}
-                      </generic-button>
-                    </generic-tooltip>
-                  }
                   @if (canOpenCloneDrawer()) {
                     <generic-button
                       data-testid="open-git-local-clone"
@@ -3709,17 +3736,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const courseId = this.calibrationCourseId();
       const course = this.course.hasValue() ? this.course.value() : undefined;
       if (!courseId || course?.id !== courseId) return null;
-      const returnPath = this.authoringContext().returnUrl ?? `/courses/${courseId}/general`;
-      return [
-        {
-          label: this.i18n.t('navbar.items.courses'),
-          path: '/courses',
-        },
-        {
-          label: cohortDisplayName(course),
-          path: returnPath,
-        },
-      ];
+      return authoringParentCrumbs(
+        courseId,
+        cohortDisplayName(course),
+        this.authoringContext().returnUrl,
+        this.i18n,
+      );
     });
 
     effect(onCleanup => {
@@ -5908,9 +5930,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     sentDraft: ReadonlyMap<string, string>,
     stateBeforeInitial: UndoState | null,
   ): boolean {
-    const proposed = outcome.files;
     const removed = new Set(outcome.deletedPaths);
     const current = new Map(this.draftFiles().map(file => [file.path, file.content]));
+    // The new starter suite must not leave the test weights away from 100: they are shared here, in
+    // the file the draft, the undo snapshot and the save all read.
+    const { files: proposed, weightsShared } = shareProposedWeights(
+      outcome.files,
+      current.get(GRADING_YAML_PATH) ?? null,
+    );
     // The proposal was built from the copies sent with the request: every document it rebuilds,
     // replaces or moves must still be that same copy, or an edit made meanwhile would be lost.
     const touched = [
@@ -5974,6 +6001,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.i18n.t('practicalAuthoringV2.componentAdd.notice.added', { name: intent.name }),
       6000,
     );
+    if (weightsShared) {
+      this.toast.show(
+        'info',
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.title'),
+        this.i18n.t('practicalAuthoringV2.componentAdd.notice.weightsShared'),
+        8000,
+      );
+    }
     if (removed.size > 0) {
       // The original project now lives in its own folder; the save sends the old paths as deleted.
       this.toast.show(

@@ -49,6 +49,7 @@ export interface BackendRankingRow {
   } | null;
   xpTotal: number;
   position: number;
+  displayPosition?: number;
   percentile: number;
   zone: BackendZone;
   /** First row past a zone cutoff; supplied on the default server-paged staff order. */

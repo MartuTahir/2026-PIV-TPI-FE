@@ -25,6 +25,19 @@ describe('BackLinkComponent', () => {
     expect(host.querySelector('generic-icon[name="arrow-left"]')).not.toBeNull();
   });
 
+  it('preserves an explicit fragment alongside the destination path', () => {
+    const host = render({
+      to: '/o/tup/courses/c/general',
+      fragment: 'section-1',
+      label: 'Volver al curso',
+    });
+
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(
+      '/o/tup/courses/c/general#section-1',
+    );
+    expect(host.querySelector('a')?.textContent).toContain('Volver al curso');
+  });
+
   it('names the action for screen readers, keeping the visible text in the name', () => {
     const host = render({
       to: '/attempts',
@@ -56,5 +69,25 @@ describe('BackLinkComponent', () => {
     expect(host.querySelector('a')?.getAttribute('href')).toBe(
       '/profile?tab=security&section=sessions',
     );
+  });
+
+  it('parses a string destination containing a query string into a UrlTree', () => {
+    const host = render({
+      to: '/roadmap/teacher/course/c1/map?roadmap=rm-2&group=g1',
+      label: 'Volver al mapa',
+    });
+
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(
+      '/roadmap/teacher/course/c1/map?roadmap=rm-2&group=g1',
+    );
+  });
+
+  it('parses a string destination containing a fragment into a UrlTree', () => {
+    const host = render({
+      to: '/courses/c1/general#section-1',
+      label: 'Volver',
+    });
+
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/courses/c1/general#section-1');
   });
 });

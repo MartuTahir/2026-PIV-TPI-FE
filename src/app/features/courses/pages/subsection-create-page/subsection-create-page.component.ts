@@ -302,7 +302,7 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
         '__end',
         created => {
           this.created.set(true);
-          this.savePrerequisites(created.id, value.prerequisiteIds, () =>
+          this.savePrerequisites(created.id, value.prerequisiteIds, value.minXp, () =>
             this.leaveAfterCreate(created.id),
           );
         },
@@ -324,7 +324,9 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
           this.i18n.t('courses.general.created', { entity, title: section.title }),
         );
         const ids = value.prerequisiteIds;
-        if (!ids?.length && !this.isMapReturn()) {
+        const minXp = value.minXp;
+        const hasRule = (ids?.length ?? 0) > 0 || minXp !== undefined;
+        if (!hasRule && !this.isMapReturn()) {
           this.leaveTo(this.exitUrl());
           return;
         }
@@ -332,15 +334,20 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
         // only then can the rule be attached to it.
         this.store.syncSections({
           quiet: true,
+          includeSecondary: true,
           onOk: () => {
             const unit = this.store.unitOfCourseSection(section.title, section.id);
             if (!unit) {
-              this.prerequisitesNotSaved();
+              if (hasRule) this.prerequisitesNotSaved();
+              else this.leaveTo(this.exitUrl());
               return;
             }
-            this.savePrerequisites(unit.id, ids, () => this.leaveAfterCreate(unit.id));
+            this.savePrerequisites(unit.id, ids, minXp, () => this.leaveAfterCreate(unit.id));
           },
-          onError: () => this.prerequisitesNotSaved(),
+          onError: () => {
+            if (hasRule) this.prerequisitesNotSaved();
+            else this.leaveTo(this.exitUrl());
+          },
         });
       },
       error: (error: unknown) => {
@@ -378,23 +385,26 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
   private savePrerequisites(
     unitId: string,
     prerequisiteIds: readonly string[] | undefined,
+    minXp: number | undefined,
     done: () => void,
   ): void {
-    if (!prerequisiteIds?.length) {
+    const ids = prerequisiteIds ?? [];
+    if (!ids.length && minXp === undefined) {
       done();
       return;
     }
-    // A node of another section cannot travel in the flat list of sections: with one picked, the
-    // rule is saved as a tree whose leaves say which are nodes and which are sections.
+    // A node of another section or a minimum XP cannot travel in the flat list of sections: save
+    // the rule as a tree so typed leaves and minXp are preserved (same path as SectionEditPage).
     const nodes = this.nodeIds();
-    const operands: RuleNode[] = prerequisiteIds.map(id =>
+    const operands: RuleNode[] = ids.map(id =>
       nodes.has(id) ? { elementId: id, elementType: 'NODE' } : ruleLeaf(id),
     );
-    const rule = prerequisiteIds.some(id => nodes.has(id)) ? ruleGroup('AND', operands) : undefined;
+    const needsTree = minXp !== undefined || ids.some(id => nodes.has(id));
+    const rule = needsTree ? ruleGroup('AND', operands, minXp) : undefined;
     // When the rule is refused the store already tells why: the page only goes back.
     this.store.saveUnitRules(
       unitId,
-      { mode: 'AND', prerequisiteIds: [...prerequisiteIds], ...(rule ? { rule } : {}) },
+      { mode: 'AND', prerequisiteIds: [...ids], ...(rule ? { rule } : {}) },
       done,
       () => {
         this.creating.set(false);
@@ -422,7 +432,10 @@ export class SubsectionCreatePageComponent implements LeaveConfirmable {
     const form = this.form();
     if (!form || this.leaveConfirmed) return false;
     return (
-      !!form.title().trim() || !!form.description().trim() || form.prerequisiteIds().length > 0
+      !!form.title().trim() ||
+      !!form.description().trim() ||
+      form.prerequisiteIds().length > 0 ||
+      !!form.minXpText().trim()
     );
   }
 

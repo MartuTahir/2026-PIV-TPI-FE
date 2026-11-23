@@ -27,11 +27,17 @@
   /* Fixed, so every slide has the size of the tallest one (the goal, with its progress bar);
      long texts are clamped below. */
   height: 20rem;
+
+  /* The kit's `tpi-card tpi-studs` classes give the border, radius, fill, studs and depth shadow;
+     the copy and the art bring their own padding. The overflow clips the art, not the shadow. */
+  padding: 0;
   overflow: hidden;
-  border: var(--border-width) solid var(--tpi-border);
-  border-radius: var(--radius-card);
-  background: var(--bg-surface);
   color: var(--text-primary);
+}
+
+/* The sober appearance keeps the hero flat, as it was before the kit frame. */
+:host-context([data-appearance='sober']) .hero {
+  box-shadow: none;
 }
 
 .hero[data-kind='goal'] {

@@ -8,9 +8,13 @@
         genericButton
         variant="quiet"
         iconOnly
-        [routerLink]="backUrl()"
-        [queryParams]="backQuery()"
-        [attr.aria-label]="backLabelKey() | t"
+        [routerLink]="navigationOrigin()?.tree ?? backUrl()"
+        [queryParams]="navigationOrigin() ? null : backQuery()"
+        [attr.aria-label]="
+          navigationOrigin()
+            ? ('common.actions.backTo' | t: { name: navigationOrigin()?.label ?? '' })
+            : (backLabelKey() | t)
+        "
         data-testid="review-back"
       >
         <generic-icon name="arrow-left" [size]="20" label="" />
@@ -261,13 +265,9 @@
           />
         }
         @if (view() === 'lifePending' && tab.id !== 'telemetry') {
-          <section
-            role="status"
-            aria-live="polite"
-            [attr.aria-label]="'practicalReview.states.lifePending.title' | t"
-          >
+          <section role="status" aria-live="polite" [attr.aria-label]="lifePendingTitleKey() | t">
             <generic-empty-state
-              [title]="'practicalReview.states.lifePending.title' | t"
+              [title]="lifePendingTitleKey() | t"
               [description]="lifePendingBodyKey() | t"
             />
           </section>
@@ -928,6 +928,56 @@
           />
         }
       </app-result-outcome>
+      <!-- How the AI was used, right after the result and before its evaluation: formative, it never changes the grade.
+           The card is laid out while its request runs, so the evaluation below does not jump when it answers. -->
+      @if (aiUsageFeedbackShown() || aiUsageFeedbackPending()) {
+        <section
+          id="ai-usage-feedback-section"
+          aria-labelledby="ai-usage-feedback-title"
+          data-testid="ai-usage-feedback"
+          [attr.aria-busy]="aiUsageFeedbackPending() ? 'true' : null"
+        >
+          <generic-card padding="md">
+            <div class="ai-usage-panel">
+              <div class="title-row">
+                <generic-title id="ai-usage-feedback-title" [level]="2" tabindex="-1">
+                  {{ 'practicalReview.aiUsageFeedback.title' | t }}
+                </generic-title>
+                <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
+                <app-help-hint
+                  [title]="'practicalReview.aiUsageFeedback.title' | t"
+                  [steps]="['practicalReview.aiUsageFeedback.subtitle' | t]"
+                />
+              </div>
+              <div class="card-body">
+                @if (aiUsageFeedbackPending()) {
+                  <p class="visually-hidden" role="status">
+                    {{ 'practicalReview.aiUsageFeedback.loading' | t }}
+                  </p>
+                  <generic-skeleton variant="text" [lines]="3" />
+                } @else if (aiUsageFeedbackData(); as usage) {
+                  <app-ai-usage-feedback [feedback]="usage" />
+                } @else {
+                  <generic-callout
+                    tone="warning"
+                    [title]="'practicalReview.aiUsageFeedback.failed' | t"
+                  >
+                    {{ 'practicalReview.aiUsageFeedback.failedBody' | t }}
+                    <generic-button
+                      action
+                      variant="secondary"
+                      size="sm"
+                      (click)="aiUsageFeedback.reload()"
+                    >
+                      {{ 'practicalReview.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                }
+              </div>
+            </div>
+          </generic-card>
+        </section>
+      }
       <div class="ai-disclosure">
         <generic-disclosure
           id="ai-evaluation-section"
@@ -991,46 +1041,6 @@
           [topic]="help.aiEvaluation"
         />
       </div>
-      <!-- Formative and separate from the grade and from the AI-use evaluation above. -->
-      @if (aiUsageFeedbackShown()) {
-        <section
-          id="ai-usage-feedback-section"
-          class="block subsection"
-          aria-labelledby="ai-usage-feedback-title"
-          data-testid="ai-usage-feedback"
-        >
-          <div class="title-row">
-            <generic-title id="ai-usage-feedback-title" [level]="2" tabindex="-1">
-              {{ 'practicalReview.aiUsageFeedback.title' | t }}
-            </generic-title>
-            <!-- ui-review: title is an app-help-hint input, not a native title tooltip. -->
-            <app-help-hint
-              [title]="'practicalReview.aiUsageFeedback.title' | t"
-              [steps]="['practicalReview.aiUsageFeedback.subtitle' | t]"
-            />
-          </div>
-          <div class="card-body">
-            @if (aiUsageFeedbackData(); as usage) {
-              <app-ai-usage-feedback [feedback]="usage" />
-            } @else {
-              <generic-callout
-                tone="warning"
-                [title]="'practicalReview.aiUsageFeedback.failed' | t"
-              >
-                {{ 'practicalReview.aiUsageFeedback.failedBody' | t }}
-                <generic-button
-                  action
-                  variant="secondary"
-                  size="sm"
-                  (click)="aiUsageFeedback.reload()"
-                >
-                  {{ 'practicalReview.retry' | t }}
-                </generic-button>
-              </generic-callout>
-            }
-          </div>
-        </section>
-      }
     </div>
   </ng-template>
   <ng-template #runContent>
