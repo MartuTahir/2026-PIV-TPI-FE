@@ -282,6 +282,77 @@ describe('TechnologySelectionStore', () => {
     expect(store.disabledReason(limited)).toBe('No template');
   });
 
+  it('offers every entry under a VPCR challenge so the incompatible ones read as disabled', () => {
+    fakeLanguageCatalog().options.set([
+      option('java', { language: 'JAVA' }),
+      option('sql', { language: 'SQL', kind: 'neutral' }),
+      option('angular', { kind: 'frontend' }),
+      option('h2', { kind: 'persistence' }),
+    ]);
+    store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+
+    expect(store.offeredOptions().map(entry => entry.id)).toEqual(['java', 'sql', 'angular', 'h2']);
+    const [java, sql, angular, h2] = store.options();
+    expect(store.disabledReason(java)).toBeNull();
+    expect(store.disabledReason(sql)).toBeNull();
+    expect(store.disabledReason(angular)).toBe('technologySelector.vpcrNotAllowed');
+    expect(store.disabledReason(h2)).toBe('technologySelector.vpcrNotAllowed');
+  });
+
+  it('keeps the catalog reason of an unavailable entry over the VPCR one', () => {
+    const unavailableJava = option('java', {
+      language: 'JAVA',
+      available: false,
+      reason: 'The base image is not published',
+    });
+    store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+
+    expect(store.disabledReason(unavailableJava)).toBe('The base image is not published');
+  });
+
+  describe('under a VPCR challenge', () => {
+    const LANGUAGES = [
+      option('java', { language: 'JAVA' }),
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+      option('angular', { language: 'TYPESCRIPT', framework: 'angular', kind: 'frontend' }),
+    ];
+
+    beforeEach(() => fakeLanguageCatalog().options.set(LANGUAGES));
+
+    it('replaces the pick instead of adding a second base language', async () => {
+      store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+      store.toggle('java', true);
+      await settle();
+      http.match(URL);
+
+      store.toggle('javascript', true);
+      await settle();
+
+      expect(store.selection()).toEqual(['javascript']);
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['javascript'],
+        challenge_type: 'VIRTUAL_PEER_CODE_REVIEW',
+      });
+    });
+
+    it('keeps the first standalone language when the type becomes VPCR', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settle();
+      http.match(URL);
+      expect(store.selection()).toEqual(['java', 'angular']);
+
+      store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+      await settle();
+      http.match(URL);
+
+      expect(store.selection()).toEqual(['java']);
+      expect(store.dropped()).toEqual(['angular']);
+    });
+  });
+
   describe('technology and modality picked together', () => {
     const JAVA = option('java', {
       language: 'JAVA',
@@ -869,6 +940,38 @@ describe('TechnologySelectionStore', () => {
         store.challengeType.set('BUG_HUNTING');
         expect(ids()).toEqual(['aspnet-core', 'aspnet-core-efcore-sqlite']);
         http.match(URL);
+      });
+
+      it('draws no stack for a VPCR challenge and drops one a previous modality chose', async () => {
+        store.challengeType.set('ALGORITHMS');
+        await readStacks(BOTH);
+        store.toggle('java', true);
+        await settle();
+        http.match(URL);
+        store.chooseStack('spring-boot');
+        expect(store.chosenStackId()).toBe('spring-boot');
+
+        store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+        await settle();
+        http.match(URL);
+
+        expect(ids()).toEqual([]);
+        expect(store.chosenStackId()).toBeNull();
+        // The selector still draws, with only its "no specific stack" card.
+        expect(store.stackSelectorVisible()).toBe(true);
+      });
+
+      it('shows the stack selector only when a stack can be offered or the challenge is VPCR', async () => {
+        // Nothing read yet and not a VPCR challenge: there is nothing to draw.
+        store.challengeType.set('ALGORITHMS');
+        await settle();
+        http.match(URL);
+        expect(store.stackSelectorVisible()).toBe(false);
+
+        store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+        await settle();
+        http.match(URL);
+        expect(store.stackSelectorVisible()).toBe(true);
       });
 
       it('hides every stack of another technology under refactoring once C# is ticked', async () => {
