@@ -1,6 +1,7 @@
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { GenericCheckbox, GenericConfirmModal, GenericTooltip } from '@2026-p4-fe/ui';
 import { NO_ERRORS_SCHEMA, computed, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -25,6 +26,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CREATE_SETTINGS } from '../../../challenges/data-access/challenge-draft-form';
@@ -73,6 +75,7 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CatalogManageService } from '../../../marketplace/data-access/catalog-manage.service';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
+import { ChallengeCopyService } from '../../data-access/challenge-copy/challenge-copy.service';
 import { CourseParametersStore } from '../../data-access/course-parameters/course-parameters.store';
 import { BASE_DIFFICULTY_OPTIONS } from '../../data-access/course-parameters/course-parameters.models';
 import type {
@@ -239,6 +242,71 @@ const EXISTING_CHALLENGES: Readonly<
 
 const editChallengeLoadingStub = signal(false);
 const editChallengeErrorStub = signal<unknown>(undefined);
+/** State of the read-only preview of a linked challenge. */
+const previewLoading = signal(false);
+const previewError = signal<unknown>(undefined);
+/** Resources the page opens for an authored challenge; the id function tells what it reads. */
+const versionsResource = vi.fn((id?: () => string | undefined): unknown => ({
+  value: computed(() => {
+    const target = id?.();
+    const version = target ? EXISTING_CHALLENGES[target]?.version : undefined;
+    return [
+      version ?? {
+        id: 'version-1',
+        versionNumber: 1,
+        title: CREATED.title,
+        description: '',
+        difficulty: 'MEDIUM',
+        mandatory: true,
+        retries: 2,
+        approvalThreshold: 60,
+        changedFields: [],
+        createdBy: 'author-1',
+        createdAt: CREATED.createdAt,
+      },
+    ];
+  }),
+  isLoading: signal(false),
+  error: signal(undefined),
+}));
+const openingResource = vi.fn((_id?: () => string | undefined): unknown => ({
+  value: signal({ opensAt: null }),
+  isLoading: signal(false),
+  error: signal(undefined),
+}));
+const previewResource = vi.fn((id?: () => string | undefined): unknown => ({
+  value: computed(() => {
+    const target = id?.();
+    const challenge = target ? EXISTING_CHALLENGES[target]?.catalog : undefined;
+    return challenge
+      ? {
+          challengeId: challenge.id,
+          title: challenge.title,
+          description: challenge.description,
+          type: challenge.type,
+          difficulty: challenge.difficulty,
+          status: challenge.status,
+          currentVersion: challenge.currentVersion ?? 1,
+          contentReference: null,
+          dueDate: null,
+          approvalThreshold: challenge.approvalThreshold,
+          mandatory: true,
+          retries: challenge.retries,
+          settings: EXISTING_CHALLENGES[target!]?.version.settings,
+          theoreticalContent: null,
+        }
+      : undefined;
+  }),
+  isLoading: previewLoading,
+  error: previewError,
+}));
+/** Cohort context shared by the page and the tests that need an assignment (or its absence). */
+const facadeCohort = signal<unknown>(null);
+const facadeMembership = signal<unknown>(null);
+const facadeLoading = signal(false);
+const facadeError = signal<string | null>(null);
+const facadeArchived = signal(false);
+const facadeCanWrite = signal(true);
 
 const EMPTY_POOL: ChallengePoolCatalog = {
   PRACTICAL: { status: 'ready', challenges: [] },
@@ -291,8 +359,23 @@ const recoveryJobs = signal<readonly RecoveryJob[]>([]);
 const recoveryJobsSettled = signal(true);
 const beginGeneration = vi.fn<(jobId: string) => void>();
 const getChallengeVersions = vi.fn((_id: string, _options?: unknown) => of<ChallengeVersion[]>([]));
+const copyToCohort = vi.fn(
+  (challengeId: string, cohortId: string, _key?: string): Observable<unknown> =>
+    of({
+      operationId: `copy-${challengeId}`,
+      status: 'COMPLETED',
+      destinationId: `${challengeId}-copy`,
+      sourceChallengeId: challengeId,
+      sourceVersion: 1,
+      error: null,
+      destinationCourseCohortId: cohortId,
+    }),
+);
+const copyOperation = vi.fn((operationId: string): Observable<unknown> => of({ operationId }));
 /** What a test changes in the catalog entry of the edited challenge, e.g. to make it a published practical one. */
 const catalogOverride = signal<Partial<Challenge>>({});
+/** Whether the catalog read returns the challenge: the real page never reads it for a linked one. */
+const catalogReads = signal(true);
 
 /**
  * Builds the page with every service it reads stubbed. `realTemplate` keeps the shipped markup,
@@ -324,13 +407,39 @@ async function createPage(
   recoveryJobsSettled.set(options.recovery?.jobsSettled ?? true);
   beginGeneration.mockReset();
   getChallengeVersions.mockReset().mockReturnValue(of([]));
+  copyToCohort.mockClear();
+  copyOperation.mockClear();
+  copyToCohort.mockReset().mockImplementation((challengeId: string, cohortId: string) =>
+    of({
+      operationId: `copy-${challengeId}`,
+      status: 'COMPLETED',
+      destinationId: `${challengeId}-copy`,
+      sourceChallengeId: challengeId,
+      sourceVersion: 1,
+      error: null,
+      destinationCourseCohortId: cohortId,
+    }),
+  );
+  copyOperation.mockReset().mockImplementation((operationId: string) => of({ operationId }));
+  versionsResource.mockClear();
+  openingResource.mockClear();
+  previewResource.mockClear();
   updateChallenge.mockClear();
   getChallenge.mockReset().mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
   success.mockReset();
   warning.mockReset();
   editChallengeLoadingStub.set(false);
   editChallengeErrorStub.set(undefined);
+  previewLoading.set(false);
+  previewError.set(undefined);
+  facadeCohort.set(null);
+  facadeMembership.set(null);
+  facadeLoading.set(false);
+  facadeError.set(null);
+  facadeArchived.set(false);
+  facadeCanWrite.set(true);
   catalogOverride.set({});
+  catalogReads.set(true);
   sessionStorage.clear();
 
   // The shipped markup, with everything it mounts treated as unknown: only the stack selector
@@ -350,6 +459,7 @@ async function createPage(
             GenericSegmented,
             GenericTooltip,
             TPipe,
+            ErrorStateComponent,
             ...(mountStep1
               ? [
                   PageComponent,
@@ -437,6 +547,7 @@ async function createPage(
           getChallengeResource: (id?: () => string | undefined): unknown => ({
             value: computed(() => {
               const target = id?.();
+              if (!catalogReads()) return undefined;
               const catalog =
                 (target ? EXISTING_CHALLENGES[target]?.catalog : undefined) ?? CREATED;
               return { ...catalog, ...catalogOverride() };
@@ -444,34 +555,9 @@ async function createPage(
             isLoading: editChallengeLoadingStub,
             error: editChallengeErrorStub,
           }),
-          getChallengeVersionsResource: (id?: () => string | undefined): unknown => ({
-            value: computed(() => {
-              const target = id?.();
-              const version = target ? EXISTING_CHALLENGES[target]?.version : undefined;
-              return [
-                version ?? {
-                  id: 'version-1',
-                  versionNumber: 1,
-                  title: CREATED.title,
-                  description: '',
-                  difficulty: 'MEDIUM',
-                  mandatory: true,
-                  retries: 2,
-                  approvalThreshold: 60,
-                  changedFields: [],
-                  createdBy: 'author-1',
-                  createdAt: CREATED.createdAt,
-                },
-              ];
-            }),
-            isLoading: signal(false),
-            error: signal(undefined),
-          }),
-          getChallengeOpeningResource: (): unknown => ({
-            value: signal({ opensAt: null }),
-            isLoading: signal(false),
-            error: signal(undefined),
-          }),
+          getChallengeVersionsResource: versionsResource,
+          getChallengeOpeningResource: openingResource,
+          getChallengePreviewResource: previewResource,
           updateChallenge,
         },
       },
@@ -491,8 +577,16 @@ async function createPage(
       },
       {
         provide: CohortContextFacade,
-        useValue: { cohort: signal(null), canWrite: signal(true) },
+        useValue: {
+          cohort: facadeCohort,
+          canWrite: facadeCanWrite,
+          isLoading: facadeLoading,
+          error: facadeError,
+          isArchived: facadeArchived,
+          membership: facadeMembership,
+        },
       },
+      { provide: ChallengeCopyService, useValue: { copyToCohort, copyOperation } },
       {
         provide: SectionsService,
         useValue: {
@@ -672,6 +766,10 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     fixture.componentRef.setInput('nodeId', node.id);
     fixture.detectChanges();
     await settle();
+    // A node that links a challenge opens link-only; these tests edit the challenge itself.
+    page.setSource('new');
+    fixture.detectChanges();
+    await settle();
     fixture.detectChanges();
   });
 
@@ -844,6 +942,23 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.nodeEffectsTouched()).toBe(false);
   });
 
+  it('saves the node of a linked challenge even after the challenge rules were opened', async () => {
+    // A linked challenge is never read for editing (its definition belongs to its own editor), so
+    // the «challenge not loaded» guard must not stop a save that only touches the node.
+    catalogReads.set(false);
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+    page.setRuleScope('challenge');
+    page.form.retries.set('3');
+
+    page.submit();
+    await settle();
+
+    expect(page.errorMessage()).toBe('');
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(updateChallenge).not.toHaveBeenCalled();
+  });
+
   it('sends an empty list when items are turned off for this node', async () => {
     page.setSource('existing');
     page.setNodeItemsAllowed('off');
@@ -864,6 +979,34 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
       (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
         .allowedItemEffects,
     ).toEqual([ITEM_EFFECTS[1]]);
+  });
+
+  it('lets a node enable items its challenge locks, for this node only', async () => {
+    page.setSource('existing');
+    page.form.settings.update(settings => ({
+      ...settings,
+      itemsAllowed: false,
+      allowedItemEffects: [],
+    }));
+    expect(page.itemEffects()).toEqual([]);
+
+    page.setNodeItemEffects([ITEM_EFFECTS[1]]);
+
+    expect(page.nodeEffects()).toEqual([ITEM_EFFECTS[1]]);
+    expect(page.nodeEffectsAvailable()).toEqual([ITEM_EFFECTS[1]]);
+    expect(page.nodeWidensItems()).toBe(true);
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toEqual([ITEM_EFFECTS[1]]);
+  });
+
+  it('does not warn while the node inherits the items of its challenge', () => {
+    page.setSource('existing');
+
+    expect(page.nodeWidensItems()).toBe(false);
   });
 
   it('does not change item effects when the node card is untouched', async () => {
@@ -903,7 +1046,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     await settle();
     expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
       type: 'practical-challenge',
-      challengeId: 'practical-1',
+      challengeId: 'practical-1-copy',
     });
     expect(updateChallenge).not.toHaveBeenCalled();
   });
@@ -1209,6 +1352,22 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(store.saveNodeEdit).not.toHaveBeenCalled();
     page.confirmTurnOff();
     await settle();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+
+  it('asks before turning off a required node, and only then copies the new linked challenge', async () => {
+    store.requirersOf.mockReturnValue([{ ...node, id: 'dependent', name: 'Dependent' }]);
+    page.publishVisible.set(false);
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    expect(page.pendingTurnOff()).toBe(true);
+    expect(copyToCohort).not.toHaveBeenCalled();
+    page.confirmTurnOff();
+    await settle();
+    expect(copyToCohort).toHaveBeenCalledOnce();
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
   });
 
@@ -2743,7 +2902,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.nodeNameError()).not.toBe('');
   });
 
-  it('keeps Rules available for an existing challenge', () => {
+  it('keeps the Rules step for a linked challenge so the node overrides stay editable', () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
 
@@ -2751,6 +2910,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('rules');
     expect(page.steps().find(step => step.id === 'rules')?.locked).toBe(false);
+    expect(page.steps().find(step => step.id === 'content')?.locked).toBe(true);
   });
 
   it('defaults the scope to this node and keeps the selector hidden for a new challenge', () => {
@@ -3249,7 +3409,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(createChallenge).not.toHaveBeenCalled();
     expect(publishChallenge).not.toHaveBeenCalled();
     expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
-      challengeId: 'existing-1',
+      challengeId: 'existing-1-copy',
       available: true,
       allowedItemEffects: null,
     });
@@ -3561,12 +3721,16 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(lives()).not.toMatch(/\d/);
   });
 
-  it('goes back from Rules to the existing challenge selector', () => {
+  it('goes from a linked challenge through Rules and Course, and back', () => {
     page.setSource('existing');
     page.existingId.set('existing-1');
     page.next();
     expect(page.step()).toBe('rules');
+    page.next();
+    expect(page.step()).toBe('course');
 
+    page.back();
+    expect(page.step()).toBe('rules');
     page.back();
 
     expect(page.step()).toBe('challenge');
@@ -3592,7 +3756,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     return composer;
   }
 
-  it('goes through five steps, and an existing challenge skips only its content', () => {
+  it('goes through five steps, and a linked challenge skips its content', () => {
     fillTheoretical();
     expect(page.steps().map(step => step.id)).toEqual([
       'challenge',
@@ -4442,6 +4606,50 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     const sentDto = (): Record<string, unknown> =>
       store.addActivityAfterPrevious.mock.calls[0][1] as unknown as Record<string, unknown>;
+
+    /** Answers the cohort read with the full AI facts of the course. */
+    async function answerCourse(course: Record<string, unknown>): Promise<void> {
+      TestBed.tick();
+      TestBed.inject(HttpTestingController)
+        .match(request => request.url.endsWith(`/course-cohorts/${COHORT_ID}`))
+        .forEach(request => request.flush({ id: COHORT_ID, ...course }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      TestBed.tick();
+      fixture.detectChanges();
+    }
+
+    it('tells why the node cannot set its AI when the course asked for it but is not calibrated', async () => {
+      await answerCourse({ aiEnabled: false, calibrationStatus: 'PENDING' });
+
+      expect(page.nodeAiEligibility()).toEqual({ allowed: false, reason: 'not-calibrated' });
+      expect(page.nodeAiUnavailable()).toBe(true);
+      expect(page.nodeAiBlockedText()).toContain('calibrad');
+    });
+
+    it('lets the node set its AI on a calibrated course', async () => {
+      await answerCourse({ aiEnabled: true, calibrationStatus: 'APPROVED' });
+
+      expect(page.nodeAiEligibility()).toEqual({ allowed: true, reason: null });
+      expect(page.nodeAiUnavailable()).toBe(false);
+      expect(page.nodeAiBlockedText()).toBe('');
+    });
+
+    it('does not block anything while the course is still being read', () => {
+      expect(page.nodeAiUnavailable()).toBe(false);
+    });
+
+    it('never sends a node AI of its own when the course cannot give it', async () => {
+      await answerCourse({ aiEnabled: false, calibrationStatus: 'PENDING' });
+      page.setSource('existing');
+      page.existingId.set('existing-1');
+      page.nodeAi.set('on');
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(sentDto()['usesAi']).not.toBe(true);
+    });
 
     it('never sends false for an existing challenge, even when its AI is on in the Motor', async () => {
       await answerCohort(true);
@@ -7015,7 +7223,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
 
   it('shows loading spinner in the read-only card and a danger callout if loading the existing challenge fails', async () => {
     await createPage({ mountStep1: true });
-    editChallengeLoadingStub.set(true);
+    previewLoading.set(true);
 
     buttonByText('Usar uno existente').click();
     fixture.detectChanges();
@@ -7032,8 +7240,8 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     expect((basicsCardDe.componentInstance as ChallengeBasicsCardComponent).loading()).toBe(true);
     expect(host().querySelector('app-challenge-basics-card generic-spinner')).not.toBeNull();
 
-    editChallengeLoadingStub.set(false);
-    editChallengeErrorStub.set(new Error('network error'));
+    previewLoading.set(false);
+    previewError.set(new Error('network error'));
     fixture.detectChanges();
 
     const callouts = fixture.debugElement.queryAll(By.directive(GenericCallout));
@@ -7042,7 +7250,7 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     );
     expect(failureCallout).not.toBeUndefined();
     expect((failureCallout!.nativeElement as HTMLElement).textContent).toContain(
-      'El desafío y su nodo se guardaron, pero las preguntas no',
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.challengeUnreadable'),
     );
   });
 
@@ -7141,6 +7349,9 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     };
     store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
     fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    page.setSource('new');
     fixture.detectChanges();
     await settle();
     fixture.detectChanges();
@@ -7867,6 +8078,322 @@ describe('ChallengeNodeCreatePageComponent linked-challenge notice', () => {
     expect(store.addActivityAt).not.toHaveBeenCalled();
     page.existingId.set('another-challenge');
     expect(page.existingLinkedNode()).toBeUndefined();
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — GESTOR authoring and linked-challenge copy', () => {
+  /** A node of the unit that already links a challenge: the page opens it in link-only mode. */
+  const linkedNode: Activity = {
+    id: 'node-linked',
+    name: 'Listas enlazadas',
+    type: 'theoretical-challenge',
+    challengeId: 'existing-1',
+    isMandatory: true,
+    positionX: 0,
+    positionY: 0,
+    available: true,
+  };
+
+  const operation = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+    operationId: 'copy-op',
+    status: 'COMPLETED',
+    destinationId: 'existing-1-copy',
+    sourceChallengeId: 'existing-1',
+    sourceVersion: 1,
+    error: null,
+    destinationCourseCohortId: COHORT_ID,
+    ...overrides,
+  });
+
+  it('copies the linked challenge into the cohort before creating the node', async () => {
+    await createPage();
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    expect(copyToCohort).toHaveBeenCalledTimes(1);
+    const [sourceId, cohortId, key] = copyToCohort.mock.calls[0];
+    expect(sourceId).toBe('existing-1');
+    expect(cohortId).toBe(COHORT_ID);
+    expect(key?.length).toBeGreaterThanOrEqual(8);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
+      challengeId: 'existing-1-copy',
+    });
+    expect(page.copyStatus()).toBe('completed');
+  });
+
+  it('warns that the linked challenge will be copied before the node is confirmed', async () => {
+    await createPage({ realTemplate: true });
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const notice = root.querySelector('[data-testid="copy-to-cohort-notice"]');
+    expect(notice?.textContent).toContain('Se copiará a este curso');
+    expect(copyToCohort).not.toHaveBeenCalled();
+  });
+
+  it('shows the copy progress while it waits, whichever step the save started from', async () => {
+    await createPage({ realTemplate: true });
+    copyToCohort.mockReturnValueOnce(of(operation({ status: 'PENDING', destinationId: null })));
+    copyOperation.mockReturnValue(of(operation({ status: 'PENDING', destinationId: null })));
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(page.copyPending()).toBe(true);
+    expect(page.step()).toBe('challenge');
+    expect(root.querySelector('.cn-wizard')).not.toBeNull();
+    expect(root.querySelector('[data-testid="copy-pending"]')?.textContent).toContain(
+      'Estamos copiando el desafío a este curso',
+    );
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
+  it('waits for a PENDING copy and creates the node with the destination it returns', async () => {
+    vi.useFakeTimers();
+    try {
+      await createPage();
+      copyToCohort.mockReturnValueOnce(of(operation({ status: 'PENDING', destinationId: null })));
+      copyOperation
+        .mockReturnValueOnce(of(operation({ status: 'PENDING', destinationId: null })))
+        .mockReturnValueOnce(of(operation({ destinationId: 'copy-after-poll' })));
+
+      page.setSource('existing');
+      page.chooseExisting('existing-1');
+      page.submit();
+
+      expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+      expect(page.copyPending()).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(copyOperation).toHaveBeenCalledTimes(2);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious.mock.calls[0][1]).toMatchObject({
+        challengeId: 'copy-after-poll',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not create the node when the copy failed', async () => {
+    await createPage();
+    copyToCohort.mockReturnValueOnce(
+      of(operation({ status: 'FAILED', destinationId: null, error: 'boom' })),
+    );
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(page.copyStatus()).toBe('failed');
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.copyFailed'),
+    );
+  });
+
+  it('explains a 403 copy as a missing assignment and retries with the same key', async () => {
+    await createPage();
+    copyToCohort.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'forbidden',
+              title: 'Forbidden',
+              status: 403,
+              detail: '',
+              instance: '',
+              requestId: '',
+            },
+            null,
+          ),
+      ),
+    );
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    const firstKey = copyToCohort.mock.calls[0][2];
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.copyForbidden'),
+    );
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+
+    page.submit();
+
+    expect(copyToCohort).toHaveBeenCalledTimes(2);
+    expect(copyToCohort.mock.calls[1][2]).toBe(firstKey);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains a 503 copy as a service to retry, without creating the node', async () => {
+    await createPage();
+    copyToCohort.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.copyUnavailable'),
+    );
+    expect(page.copyStatus()).toBe('failed');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
+  it('keeps the generic copy message for an unknown failure, without a backend detail', async () => {
+    await createPage();
+    copyToCohort.mockReturnValueOnce(throwError(() => ({ status: 500, detail: 'boom' })));
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    expect(page.errorMessage()).toBe(
+      TestBed.inject(I18nPort).t('challengeNodeCreate.errors.copyFailed'),
+    );
+    expect(page.errorMessage()).not.toContain('boom');
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+  });
+
+  it('starts a new copy after a failed operation instead of reusing its key', async () => {
+    await createPage();
+    copyToCohort.mockReturnValueOnce(
+      of(operation({ status: 'FAILED', destinationId: null, error: 'boom' })),
+    );
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+    const failedKey = copyToCohort.mock.calls[0][2];
+
+    page.submit();
+
+    expect(copyToCohort).toHaveBeenCalledTimes(2);
+    expect(copyToCohort.mock.calls[1][2]).not.toBe(failedKey);
+    expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not copy twice when the node failed after the copy', async () => {
+    await createPage();
+    store.failNode = true;
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+    expect(copyToCohort).toHaveBeenCalledTimes(1);
+    expect(page.errorMessage()).not.toBe('');
+
+    store.failNode = false;
+    page.submit();
+
+    expect(copyToCohort).toHaveBeenCalledTimes(1);
+    expect(store.addActivityAfterPrevious.mock.calls[1][1]).toMatchObject({
+      challengeId: 'existing-1-copy',
+    });
+  });
+
+  it('does not read the versions or the opening of a linked challenge', async () => {
+    await createPage();
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+    fixture.detectChanges();
+
+    const versionsId = versionsResource.mock.calls.at(-1)?.[0];
+    const openingId = openingResource.mock.calls.at(-1)?.[0];
+    const previewId = previewResource.mock.calls.at(-1)?.[0];
+    expect(versionsId?.()).toBeUndefined();
+    expect(openingId?.()).toBeUndefined();
+    expect(previewId?.()).toBe('existing-1');
+  });
+
+  it('opens a node that links a challenge link-only without stepStart, never reading versions or opening', async () => {
+    await createPage();
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [linkedNode] }]);
+    fixture.componentRef.setInput('nodeId', linkedNode.id);
+    fixture.detectChanges();
+
+    expect(page.source()).toBe('existing');
+    expect(page.linkOnly()).toBe(true);
+    expect(versionsResource.mock.calls.at(-1)?.[0]?.()).toBeUndefined();
+    expect(openingResource.mock.calls.at(-1)?.[0]?.()).toBeUndefined();
+    expect(previewResource.mock.calls.at(-1)?.[0]?.()).toBe('existing-1');
+  });
+
+  it('keeps the node overrides in the Rules step of a linked challenge', async () => {
+    await createPage();
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [linkedNode] }]);
+    fixture.componentRef.setInput('nodeId', linkedNode.id);
+    fixture.detectChanges();
+
+    page.goTo(1);
+
+    expect(page.step()).toBe('rules');
+    expect(page.isNodeRuleScope()).toBe(true);
+  });
+
+  it('does not update the general rules nor the quiz when saving a linked node', async () => {
+    await createPage();
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [linkedNode] }]);
+    fixture.componentRef.setInput('nodeId', linkedNode.id);
+    fixture.componentRef.setInput('stepStart', 'challenge');
+    fixture.detectChanges();
+
+    expect(page.source()).toBe('existing');
+    page.submit();
+
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(store.saveNodeEdit).toHaveBeenCalledTimes(1);
+    expect(copyToCohort).not.toHaveBeenCalled();
+  });
+
+  it('tells a GESTOR without a teaching assignment, and keeps the page for the assigned one', async () => {
+    await createPage({ realTemplate: true });
+    facadeCohort.set({ id: COHORT_ID, status: 'ACTIVE' });
+    facadeMembership.set({ courseCohortId: COHORT_ID, role: 'GESTOR', canWrite: false });
+    fixture.detectChanges();
+    expect(page.teachingAssignmentMissing()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('asignado a esta cohorte');
+
+    facadeMembership.set({ courseCohortId: COHORT_ID, role: 'GESTOR', canWrite: true });
+    fixture.detectChanges();
+    expect(page.teachingAssignmentMissing()).toBe(false);
+    expect(page.canWrite()).toBe(true);
+  });
+
+  it('keeps a PROFESSOR and an ADMIN working, and tells a read-only teacher', async () => {
+    await createPage();
+    facadeCohort.set({ id: COHORT_ID, status: 'ACTIVE' });
+    facadeMembership.set({ courseCohortId: COHORT_ID, role: 'PROFESSOR', canWrite: true });
+    fixture.detectChanges();
+    expect(page.teachingAssignmentMissing()).toBe(false);
+
+    facadeMembership.set({
+      courseCohortId: COHORT_ID,
+      role: 'PROFESSOR_READ_ONLY',
+      canWrite: false,
+    });
+    fixture.detectChanges();
+    // A read-only teacher is assigned: the missing-assignment message is not theirs.
+    expect(page.teachingAssignmentMissing()).toBe(false);
+
+    // An ADMIN outside the roster (no membership) is never told it is unassigned.
+    facadeMembership.set(null);
+    facadeCanWrite.set(false);
+    fixture.detectChanges();
+    expect(page.teachingAssignmentMissing()).toBe(false);
   });
 });
 

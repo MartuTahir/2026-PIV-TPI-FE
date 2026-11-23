@@ -98,7 +98,8 @@
       "nodeFailed": "O recurso foi enviado, mas não foi possível adicioná-lo à unidade: {{ reason }}. Tente de novo: não será enviado outra vez.",
       "uploadFailed": "Não foi possível enviar o arquivo: {{ reason }}. Escolha-o de novo.",
       "partialDone": "Foram adicionados {{ created }} de {{ total }}.",
-      "itemFailed": "“{{ name }}”:"
+      "itemFailed": "“{{ name }}”:",
+      "duplicateName": "Já existe um recurso com esse nome na unidade. Escolha outro nome."
     },
     "file": {
       "heading": "Arquivo",
@@ -1011,7 +1012,10 @@
       "insufficient_cohort_capacity": "O curso não tem créditos disponíveis suficientes. Reduza a quantidade ou peça mais créditos a um administrador.",
       "cohort_capacity_restricted": "Os créditos disponíveis do curso ainda não podem ser usados no Mercado. Tente mais tarde ou peça ajuda a um administrador.",
       "credit_checkpoint_conflict": "Este curso já tem uma configuração de créditos diferente, então não foi possível habilitar a venda. Avise a equipe de LLM.",
-      "credit_checkpoint_organization_unverified": "O curso ainda não terminou de se registrar no serviço de IA. Tente novamente em alguns minutos."
+      "credit_checkpoint_organization_unverified": "O curso ainda não terminou de se registrar no serviço de IA. Tente novamente em alguns minutos.",
+      "COURSE_IMPORT_RECOVERY_SYSTEM_MANAGED": "Os desafios de recuperação de vida são gerados pela plataforma: este desafio do JSON é ignorado. Remova-o do documento ou use outra política de vidas.",
+      "COURSE_IMPORT_RECOVERY_ARCHIVE_FAILED": "Não foi possível arquivar o desafio de recuperação criado por uma importação anterior. Arquive-o pelo curso.",
+      "COURSE_IMPORT_RECOVERY_RECONCILE_FAILED": "Não foi possível verificar as recuperações de vida. Abra o curso e tente de novo pelo roadmap."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -22598,7 +22602,17 @@
           "continue": "Continuar sem os práticos"
         },
         "routeLeaveMessage": "Há uma importação em andamento. Se você sair agora, ela fica incompleta e pode ser retomada depois pelo curso.",
-        "routeLeaveConfirm": "Sair mesmo assim"
+        "routeLeaveConfirm": "Sair mesmo assim",
+        "recovery": {
+          "title": "Recuperação de vida",
+          "failed": "Não foi possível verificar as recuperações de vida. Abra o curso e tente de novo pelo roadmap.",
+          "summary": "{{ count }} seções ficaram com recuperação de vida (criada ou em preparação).",
+          "reasons": {
+            "no-published-challenge": "{{ count }} seção(ões) sem recuperação: publique pelo menos um desafio da unidade.",
+            "section-hidden": "{{ count }} seção(ões) sem recuperação porque estão ocultas: mostre-as para que seja gerada.",
+            "courses-unavailable": "{{ count }} seção(ões) sem recuperação porque o Courses não respondeu: abra o curso de novo e tente outra vez."
+          }
+        }
       },
       "agent": {
         "title": "O assistente preparou este curso",
@@ -31972,6 +31986,8 @@
     "removeConfirmLead": "O nó é removido do mapa. O recurso, se tiver, permanece no curso e você pode adicioná-lo novamente.",
     "removeConfirmAria": "Confirmar a exclusão do nó {{ name }}",
     "removeConfirm": "Excluir nó",
+    "removeRecoveryConfirmLead": "Os estudantes que ficarem sem vidas poderão recuperá-las a partir deste nó. Se você removê-lo, esse caminho some da unidade.",
+    "removeLastRecoveryConfirmLead": "É o único nó de recuperação do curso. Sem ele, os estudantes que ficarem sem vidas não poderão recuperá-las. Os trabalhos de recuperação pendentes da unidade são cancelados.",
     "removeNodeWithResourceConfirmLead": "O nó e o recurso anexado a ele serão excluídos. Os alunos deixarão de vê-los e não será possível recuperá-los daqui.",
     "removeNodeWithResourceConfirmAria": "Confirmar a exclusão do nó e do seu recurso {{ name }}",
     "removeNodeWithResourceConfirm": "Excluir nó e recurso",
@@ -32234,7 +32250,7 @@
     "levelFailed": "Não foi possível atualizar seu nível e XP.",
     "networkFailed": "A conexão não pôde ser estabelecida. Verifique sua conexão e tente a ação novamente.",
     "courseManagement": "Os cursos são gerenciados em Meus cursos. Retorne a essa tela para criar ou gerenciar um curso.",
-    "lastRecoveryNode": "O curso precisa de pelo menos um nó de recuperação: você não pode removê-lo nem mudar o perfil.",
+    "lastRecoveryNode": "O curso precisa de pelo menos um nó de recuperação: você não pode mudar o perfil dele nem excluir a unidade.",
     "recoveryRulesFailed": "O nó ficou como recuperação, mas não foi possível remover seus pré-requisitos. Revise as regras da unidade e tente novamente.",
     "templateOk": "Roteiro criado a partir do template",
     "templateFailed": "Não foi possível criar o roteiro a partir do template. Atualize a página para verificar se foi criado antes de tentar de novo.",
@@ -43862,6 +43878,7 @@
     "backToRoadmap": "Voltar ao roadmap"
   },
   "recovery": {
+    "noAiHint": "Sem IA calibrada, a recuperação alterna entre os desafios desta seção. Os que você adicionar depois entram sozinhos.",
     "nodeTitle": "Recuperação de vida",
     "drawerTitle": "Recuperação de vida",
     "drawerSubtitle": "Os desafios desta seção rotacionam quando o aluno já concluiu o ativo ou depois de uma tentativa de recuperação.",
@@ -43931,7 +43948,12 @@
       "deferred": "Omitido por agora",
       "publishing": "Publicando recuperação…",
       "failed": "Não foi possível gerar"
-    }
+    },
+    "pendingNode": "Recuperação pendente de revisão",
+    "pickChallenge": "Escolher um desafio da seção",
+    "emptyReason": "Esta seção ainda não tem desafios na rotação de recuperação.",
+    "emptyJob": "Há uma recuperação no estado \"{{ status }}\" que ainda não tem desafio. Revise-a para publicá-la.",
+    "poolFailed": "Não foi possível ler a rotação de recuperação. Tente de novo ou escolha um desafio da seção."
   },
   "recoveryRequired": {
     "short": "{{ count }} seções precisam de um nó de recuperação",
@@ -45785,6 +45807,11 @@
     }
   },
   "challengeNodeCreate": {
+    "ai": {
+      "blocked": {
+        "not-calibrated": "A IA deste curso foi solicitada, mas ainda não está calibrada: este nó não pode definir sua própria IA até a calibração ser aprovada."
+      }
+    },
     "courseStep": {
       "title": "Quando é liberado",
       "description": "Por padrão o aluno o vê e pode começá-lo assim que você o publica.",
@@ -45892,10 +45919,18 @@
       "loadError": "Não conseguimos carregar seus desafios. Tente de novo.",
       "required": "Escolha o desafio que você vai adicionar.",
       "pickHint": "Busque pelo nome: ele entra na seção com o ícone que você escolheu.",
+      "linkOnly": "Seu conteúdo e suas regras não são editados aqui: ele só é copiado para este curso e o nó é configurado.",
       "filterLabel": "Filtrar por tipo",
       "filters": {
         "all": "Todos"
       }
+    },
+    "copy": {
+      "noticeTitle": "Será copiado para este curso",
+      "notice": "O desafio é copiado para este curso ao adicioná-lo: o original e seus outros cursos não mudam.",
+      "pendingTitle": "Copiando o desafio",
+      "pending": "Estamos copiando o desafio para este curso. O nó é criado assim que terminar.",
+      "completed": "O desafio já foi copiado para este curso."
     },
     "icon": {
       "title": "Ícone no mapa",
@@ -46115,11 +46150,17 @@
       "enableFailed": "O desafio foi publicado, mas o nó não foi habilitado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "hideFailed": "O desafio foi publicado, mas o nó não pôde ser ocultado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
+      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo.",
+      "noAssignment": "Você não está atribuído a esta coorte. Peça a um administrador que o atribua como docente para adicionar desafios.",
+      "challengeUnreadable": "Não conseguimos ler este desafio: ele pode não existir mais ou você pode não ter acesso. Escolha outro.",
+      "copyFailed": "Não conseguimos copiar o desafio para este curso. Tente novamente.",
+      "copyForbidden": "Você não pode copiar este desafio para a coorte: não está atribuído a ela ou não é o autor do original.",
+      "copyUnavailable": "O serviço de desafios não está disponível agora. Tente novamente em alguns minutos.",
+      "copyStillPending": "A cópia ainda está em andamento. Aguarde um momento e tente novamente.",
       "theoryServiceUnavailable": "O desafio e seu nó foram salvos, mas o serviço de perguntas não está disponível no momento. Toque em «Tentar novamente» em alguns minutos: nenhum outro desafio é criado.",
       "editNotLoaded": "O desafio não foi carregado para edição. Recarregue a página e tente de novo. Nada foi salvo.",
       "editContentPartial": "O desafio foi salvo, mas as perguntas não: {{ reason }}",
-      "editGeneralPartial": "O nó foi salvo, mas os dados gerais do desafio não: {{ reason }}",
-      "draftFailed": "O navegador não deixou guardar a página para voltar a ela. Tente de novo."
+      "editGeneralPartial": "O nó foi salvo, mas os dados gerais do desafio não: {{ reason }}"
     },
     "leaveDraft": "O desafio já foi criado como rascunho e não é adicionado à seção. Ele fica no «Catálogo de Desafios», onde você pode continuar editando ou arquivá-lo.",
     "toast": {
@@ -46138,6 +46179,7 @@
       "on": "Ativos",
       "off": "Inativos",
       "nodeHint": "Esta seleção se aplica somente a este nó; ela não altera as configurações do desafio.",
+      "nodeWidens": "O desafio não permite estes itens. Eles são habilitados só neste nó e não mudam o desafio.",
       "offHint": "Neste desafio os alunos não podem usar itens da loja.",
       "effectsRequired": "Escolha pelo menos um item ou desative o uso de itens."
     },

@@ -16,11 +16,16 @@
 
   @if (showRecoveryPending()) {
     <div class="recovery-pending-row">
-      <span class="recovery-pending-title">{{ 'recovery.nodeTitle' | t }}</span>
+      <span class="recovery-pending-title">{{ 'recovery.pendingNode' | t }}</span>
       <generic-badge tone="danger" size="sm">{{ 'recovery.pendingReview' | t }}</generic-badge>
       <generic-button variant="primary" size="sm" (click)="reviewRecovery(recoveryJob())">
         {{ 'recovery.review' | t }}
       </generic-button>
+      @if (!aiEnabled()) {
+        <generic-button variant="secondary" size="sm" (click)="createRecoveryChallenge()">
+          {{ 'recovery.newChallenge' | t }}
+        </generic-button>
+      }
     </div>
   }
 
@@ -408,6 +413,15 @@
   [(open)]="recoveryOpen"
   [sectionId]="unit()?.id ?? ''"
   [aiEnabled]="aiEnabled()"
+  [canPick]="!!recoveryEmptyNode()"
   (review)="reviewRecovery($event.job, $event.challengeId)"
   (createChallengeNode)="createRecoveryChallenge()"
+  (pickChallenge)="recoveryPickOpen.set(true)"
+/>
+<app-existing-challenge-drawer
+  [(open)]="recoveryPickOpen"
+  [items]="recoveryPoolItems()"
+  [status]="recoveryPoolStatus()"
+  (chosen)="pickRecoveryChallenge($event)"
+  (retry)="challengePoolStore.reload()"
 />

@@ -65,6 +65,11 @@ export class RecoveryDrawerComponent {
   /** Without AI, "Nuevo desafío" opens the normal challenge-node creation. */
   readonly createChallengeNode = output<void>();
 
+  /** Whether the section has a recovery node whose challenge can be chosen by hand. */
+  readonly canPick = input(false);
+  /** The teacher wants to choose the challenge of the section's recovery node. */
+  readonly pickChallenge = output<void>();
+
   /** Last failure of a read or action, already translated; null while everything works. */
   readonly error = this.store.error;
 
@@ -81,6 +86,15 @@ export class RecoveryDrawerComponent {
   /** Rotation rows that already belong to the pool. */
   readonly rotation = computed<readonly RecoveryRotationItem[]>(() => this.pool()?.rotation ?? []);
 
+  /** Why the rotation is empty: the state of a recovery job that has no challenge yet, or the plain fact. */
+  readonly emptyReason = computed(() => {
+    this.i18n.lang();
+    const job = this.activeJobs()[0];
+    return job
+      ? this.i18n.t('recovery.emptyJob', { status: this.i18n.t(recoveryJobLabel(job)) })
+      : this.i18n.t('recovery.emptyReason');
+  });
+
   constructor() {
     effect(() => {
       if (this.open() && this.sectionId()) {
@@ -92,6 +106,11 @@ export class RecoveryDrawerComponent {
   /** Reads the section's pool again after a failure; clears the error as it starts. */
   retry(): void {
     this.store.loadPool(this.sectionId());
+  }
+
+  /** Asks the host to open its challenge picker; the drawer stays open behind it. */
+  pick(): void {
+    this.pickChallenge.emit();
   }
 
   /** Text of the modality badge. */

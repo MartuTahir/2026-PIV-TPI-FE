@@ -972,6 +972,26 @@ describe('GraphEditorPageComponent roadmap context', () => {
     expect(options?.queryParams?.['returnUrl']).toBe(router.url);
   });
 
+  it('asks before removing a recovery node from the graph, even with nothing depending on it', () => {
+    const { page, sectionsSignal } = mount({});
+    sectionsSignal.update(sections =>
+      sections.map(section => ({
+        ...section,
+        activities: section.activities.map(activity =>
+          activity.id === 'D' ? { ...activity, livesPolicy: 'RECOVERY' as const } : activity,
+        ),
+      })),
+    );
+
+    page.nodeAction({ id: 'D', action: 'delete' });
+
+    expect(page.recoveryDeleteOpen()).toBe(true);
+    expect(page.deletingNodeId()).toBe('D');
+    page.cancelNodeDelete();
+    expect(page.recoveryDeleteOpen()).toBe(false);
+    expect(page.deletingNodeId()).toBeNull();
+  });
+
   it('opens change on the challenge step, and edits a reading as content', () => {
     const { page } = mount({});
     const router = TestBed.inject(Router);

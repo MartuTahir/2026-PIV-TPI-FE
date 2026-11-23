@@ -63,6 +63,12 @@
         [retryLabel]="'teacherCatalog.retry' | t"
         (retry)="reloadReadOnly()"
       />
+    } @else if (teachingAssignmentMissing()) {
+      <app-error-state [description]="'challengeNodeCreate.errors.noAssignment' | t">
+        <generic-button stateAction variant="ghost" (click)="cancel()">
+          {{ 'challengeNodeCreate.backToCourse' | t }}
+        </generic-button>
+      </app-error-state>
     } @else if (!isReadOnly() && !canWrite()) {
       <generic-callout tone="info" [title]="'challengeNodeCreate.readOnlyTitle' | t">
         <p>{{ 'challengeNodeCreate.readOnly' | t }}</p>
@@ -115,6 +121,17 @@
                 {{ 'challengeNodeCreate.reviewStep.automaticGrading' | t }}
               </generic-button>
             }
+          </generic-callout>
+        }
+        <!-- The copy belongs to the save, not to one step: saving from an edit may start it on any
+             step, and the teacher has to see what the wait is for. -->
+        @if (copyPending()) {
+          <generic-callout
+            tone="info"
+            data-testid="copy-pending"
+            [title]="'challengeNodeCreate.copy.pendingTitle' | t"
+          >
+            <p>{{ 'challengeNodeCreate.copy.pending' | t }}</p>
           </generic-callout>
         }
 
@@ -182,9 +199,29 @@
                   (restoreLinked)="setSource('new')"
                   (changeIcon)="!isReadOnly() && iconDrawerOpen.set(true)"
                 />
+                @if (!isReadOnly() && copyOnSave()) {
+                  <generic-callout
+                    tone="info"
+                    density="compact"
+                    [live]="false"
+                    data-testid="copy-to-cohort-notice"
+                  >
+                    <p>{{ 'challengeNodeCreate.copy.noticeTitle' | t }}</p>
+                    <p>{{ 'challengeNodeCreate.copy.notice' | t }}</p>
+                  </generic-callout>
+                }
+                @if (!isReadOnly() && linkOnly()) {
+                  <p class="cn-existing-note">{{ 'challengeNodeCreate.existing.linkOnly' | t }}</p>
+                }
                 @if (!isReadOnly() && (existingError() || editChallengeFailed())) {
                   <generic-callout tone="danger">
-                    {{ existingError() || ('challengeNodeCreate.errors.contentFailed' | t) }}
+                    {{
+                      existingError() ||
+                        ((linkOnly()
+                          ? 'challengeNodeCreate.errors.challengeUnreadable'
+                          : 'challengeNodeCreate.errors.contentFailed'
+                        ) | t)
+                    }}
                   </generic-callout>
                 }
               } @else {
@@ -228,9 +265,21 @@
                     (createNew)="createNew()"
                     (changeIcon)="iconDrawerOpen.set(true)"
                   />
+                  <!-- The same warning as when editing a node: the pick is copied, never linked. -->
+                  @if (copyOnSave()) {
+                    <generic-callout
+                      tone="info"
+                      density="compact"
+                      [live]="false"
+                      data-testid="copy-to-cohort-notice"
+                    >
+                      <p>{{ 'challengeNodeCreate.copy.noticeTitle' | t }}</p>
+                      <p>{{ 'challengeNodeCreate.copy.notice' | t }}</p>
+                    </generic-callout>
+                  }
                   @if (editChallengeFailed()) {
                     <generic-callout tone="danger">
-                      {{ 'challengeNodeCreate.errors.contentFailed' | t }}
+                      {{ 'challengeNodeCreate.errors.challengeUnreadable' | t }}
                     </generic-callout>
                   }
                 } @else {
@@ -374,7 +423,7 @@
                   [retriesShown]="livesShown() !== 'NONE'"
                   [itemsAllowed]="nodeItemsAllowed()"
                   [itemsSummaryText]="nodeItemsSummary()"
-                  [itemsLocked]="isReadOnly() || examOn() || !form.settings().itemsAllowed"
+                  [itemsLocked]="isReadOnly() || examOn()"
                   [aiShown]="!aiHidden()"
                   [disabled]="isReadOnly() || saving()"
                   [resetLabel]="'challengeNodeCreate.scope.inheritAll'"
@@ -392,6 +441,11 @@
                       [selected]="nodeEffectsAvailable()"
                       (selectedChange)="setNodeItemEffects($event)"
                     />
+                    @if (nodeWidensItems()) {
+                      <generic-callout tone="warning" density="compact" [live]="false">
+                        <p>{{ 'challengeNodeCreate.items.nodeWidens' | t }}</p>
+                      </generic-callout>
+                    }
                   </div>
                   <generic-select
                     rulesLives
@@ -402,6 +456,11 @@
                     [disabled]="isReadOnly() || saving() || examOn() || recoveryOnly() === '1'"
                     (valueChange)="setLivesMode($event)"
                   />
+                  @if (nodeAiBlockedText(); as blocked) {
+                    <generic-callout rulesAi tone="warning" density="compact" [live]="false">
+                      <p>{{ blocked }}</p>
+                    </generic-callout>
+                  }
                   <app-challenge-rules-card
                     rulesAi
                     fieldsShown="ai"
@@ -1675,6 +1734,11 @@
             }
 
             @case ('review') {
+              @if (copyApplied()) {
+                <generic-callout tone="success" density="compact" [live]="false">
+                  <p>{{ 'challengeNodeCreate.copy.completed' | t }}</p>
+                </generic-callout>
+              }
               <!-- The wizard review (Figma 2.9a–d): shared by creation and node editing; shows
                    visibility/publish status, the node on the map, and one block per step. -->
               @if (wizardLayout()) {

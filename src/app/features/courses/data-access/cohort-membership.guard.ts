@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { Observable, catchError, map, of } from 'rxjs';
 
+import { TokenStoreService } from '../../../core/services/token-store.service';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
 import { CohortContextFacade } from './cohort-context.facade';
@@ -47,6 +48,7 @@ export const cohortMembershipGuard: CanActivateFn = route => {
   const router = inject(Router);
   const logger = inject(LoggerService);
   const permissions = inject(PermissionsService);
+  const tokenStore = inject(TokenStoreService);
 
   const cohortId = route.paramMap.get(COHORT_ID_PARAM);
   if (!cohortId) {
@@ -64,14 +66,19 @@ export const cohortMembershipGuard: CanActivateFn = route => {
   }
 
   const childPath = route.firstChild?.routeConfig?.path ?? '';
-  if (
+  // A GESTOR is not global for content: the authoring pages need the teaching assignment, so their
+  // membership is resolved even though they hold `roadmap.graph.write` (F-09). A PROFESSOR or an
+  // ADMIN keeps the fast path: the membership read answers 403 to an ADMIN outside the roster.
+  const authoringPath =
     /^general\/(?:sections\/:sectionId\/)?(?:(?:content|challenge|subsection)\/new|(?:content|challenge)\/:nodeId\/edit)$/.test(
       childPath,
-    ) &&
-    permissions.can('editRoadmap')
-  ) {
-    cohortFacade.loadCohort(cohortId);
-    return true;
+    );
+  const gestor = authoringPath && tokenStore.roles().includes('GESTOR');
+  if (authoringPath) {
+    if (!gestor && permissions.can('editRoadmap')) {
+      cohortFacade.loadCohort(cohortId);
+      return true;
+    }
   }
 
   return membershipService.getMembership(cohortId).pipe(
@@ -82,6 +89,18 @@ export const cohortMembershipGuard: CanActivateFn = route => {
     }),
     catchError((error: unknown): Observable<boolean | ReturnType<Router['parseUrl']>> => {
       if (isMembershipAccessDenied(error)) {
+        if (gestor && errorStatus(error) === 403) {
+          // A GESTOR without a teaching assignment gets the page's actionable message, not the
+          // generic access-denied one: a read-only membership makes the page explain it.
+          cohortFacade.setMembership({
+            courseCohortId: cohortId,
+            role: 'GESTOR',
+            canRead: true,
+            canWrite: false,
+          });
+          cohortFacade.loadCohort(cohortId);
+          return of(true);
+        }
         return of(router.parseUrl(ACCESS_DENIED_PATH));
       }
       // A server or network failure is not a missing permission: open the cohort so its layout
