@@ -8193,6 +8193,9 @@ describe('ChallengeNodeCreatePageComponent — GESTOR authoring and linked-chall
     facadeCanWrite.set(false);
     fixture.detectChanges();
     expect(page.teachingAssignmentMissing()).toBe(false);
+  });
+});
+
 describe('ChallengeNodeCreatePageComponent — draft persistence and reload recovery (R2-5)', () => {
   beforeEach(async () => {
     await createPage();
