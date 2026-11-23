@@ -3,7 +3,7 @@ import type { RegionalFormatService } from '../../../../core/format';
 import { aiCreditsStock, type AiCreditsStock } from '../../data-access/ai-credits-stock.text';
 import {
   MarketplaceOffer,
-  isAiCreditsPoolEmpty,
+  isMarketplaceOfferSoldOut,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
 import { itemIconOf } from '../../data-access/item-icon';
@@ -66,8 +66,7 @@ export function toShopOffer(
   ownedSkin = false,
 ): ShopOffer {
   // An AI credits offer also runs out when LLM has no package left in its pool.
-  const soldOut =
-    (offer.limitedStock && (offer.availableStock ?? 0) <= 0) || isAiCreditsPoolEmpty(offer);
+  const soldOut = isMarketplaceOfferSoldOut(offer);
   const unavailable = !soldOut && !isMarketplaceOfferAvailable(offer);
   const stock = stockOf(i18n, offer, soldOut);
   const expiry = format ? formatPublicationExpiry(i18n, format, offer.publicationExpiresAt) : null;

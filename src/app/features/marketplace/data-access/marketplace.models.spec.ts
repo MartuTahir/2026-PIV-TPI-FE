@@ -1,6 +1,7 @@
 import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
+  isMarketplaceOfferSoldOut,
   isMarketplaceOfferPublished,
 } from './marketplace.models';
 
@@ -68,5 +69,32 @@ describe('storefront publication visibility', () => {
   it('hides explicitly expired and inactive publications', () => {
     expect(isMarketplaceOfferPublished(createOffer({ status: 'EXPIRED' }))).toBe(false);
     expect(isMarketplaceOfferPublished(createOffer({ status: 'INACTIVE' }))).toBe(false);
+  });
+});
+
+describe('isMarketplaceOfferSoldOut', () => {
+  it('is true for a limited offer with no units left', () => {
+    expect(isMarketplaceOfferSoldOut(createOffer({ limitedStock: true, availableStock: 0 }))).toBe(
+      true,
+    );
+  });
+  it('is false while units remain or stock is unlimited', () => {
+    expect(isMarketplaceOfferSoldOut(createOffer({ limitedStock: true, availableStock: 2 }))).toBe(
+      false,
+    );
+    expect(isMarketplaceOfferSoldOut(createOffer({ limitedStock: false }))).toBe(false);
+  });
+  it('is true for AI credits whose pool holds no package, even with unlimited stock', () => {
+    const empty = createOffer({
+      itemType: 'AI_CREDITS',
+      limitedStock: false,
+      configuration: { packagesAvailable: 0 },
+    });
+    expect(isMarketplaceOfferSoldOut(empty)).toBe(true);
+  });
+  it('is false for AI credits whose pool could not be asked', () => {
+    expect(
+      isMarketplaceOfferSoldOut(createOffer({ itemType: 'AI_CREDITS', limitedStock: false })),
+    ).toBe(false);
   });
 });
