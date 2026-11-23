@@ -33,6 +33,7 @@ import { safeReturnUrl } from '../../utils/safe-return-url';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { valueOr } from '../../http';
 import { AccountingService } from '../../../features/accounting/data-access/accounting.service';
+import { MarketReturnService } from '../../../features/marketplace/data-access/market-return.service';
 import { CohortContextFacade } from '../../../features/courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../features/courses/data-access/cohort-settings.models';
 import { AgentChatBubbleService } from '../../../features/courses/ui/course-agent-chat/agent-chat-bubble.service';
@@ -533,6 +534,7 @@ export class MainLayoutComponent {
   private readonly notifications = inject(NotificationsService);
   private readonly cohortContext = inject(CohortContextFacade);
   private readonly accounting = inject(AccountingService);
+  private readonly marketReturn = inject(MarketReturnService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly agentBubble = inject(AgentChatBubbleService);
@@ -627,6 +629,9 @@ export class MainLayoutComponent {
       const helpUrl = scopeOrganizationPath(this.organizationRoutePrefix(), '/help');
       return this.toBackOrigin(this.i18n.t('helpCenter.back'), helpUrl);
     }
+    // A market opened from the roadmap shows its own "back to the roadmap" link instead.
+    const marketCourseId = /^\/courses\/([^/]+)\/market(?:\/|$)/.exec(currentClean)?.[1];
+    if (marketCourseId && this.marketReturn.returnUrlFor(marketCourseId)) return null;
     if (this.goesBackToHome(currentClean, trail.length)) {
       const home = this.homePath();
       return this.toBackOrigin(this.i18n.t('courses.layout.backToHome'), home);
