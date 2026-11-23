@@ -5005,6 +5005,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.finish();
   }
 
+  /**
+   * The composer asks something before saving (a draw that changes nothing, questions still to
+   * review). Its dialog lives in «Contenido»: a save launched from «Revisión» would wait on a dialog
+   * nobody sees, with the button stuck on «Guardando…». The save goes on when the professor answers.
+   */
+  onContentHeld(): void {
+    if (!this.awaitingContent) return;
+    this.saving.set(false);
+    this.show('content');
+  }
+
   /** The quiz did not save: its reason is in the composer, so «Contenido» opens to show it. */
   onContentFailed(): void {
     if (!this.awaitingContent) return;
