@@ -295,14 +295,15 @@ describe('ModerationAuditTableComponent', () => {
         .componentInstance as GenericPagination;
     }
 
-    it('offers the dense page sizes (20, 50, 100 and custom), with the current size selected', () => {
+    it('offers the dense page sizes (20, 50 and custom), with the current size selected', () => {
       renderPager(0);
 
       expect(
         pager()
           .sizeOptions()
           .map(option => option.value),
-      ).toEqual(['20', '50', '100', 'custom']);
+      ).toEqual(['20', '50', 'custom']);
+      expect(pager().maxPageSize()).toBe(50);
       expect(pager().pageSize()).toBe(20);
     });
 

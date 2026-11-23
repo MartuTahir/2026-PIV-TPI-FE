@@ -3041,6 +3041,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.isDirty()).toBe(true);
     });
 
+    it('puts each help button right after the action it explains', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing();
+      const host = fixture.nativeElement as HTMLElement;
+      const preview = host.querySelector('button.rerun-baseline')!;
+      const previewHelp = host.querySelector('[data-testid="preview-help"]')!;
+      const retryHelp = host.querySelector('[data-testid="retry-stored-help"]')!;
+
+      expect(preview.nextElementSibling).toBe(previewHelp);
+      expect(previewHelp.querySelector('button')?.getAttribute('aria-label')).toContain(
+        'Probar el borrador corre los tests',
+      );
+      expect(retryHelp.previousElementSibling?.textContent?.trim()).toBe(
+        'Reintentar validación guardada',
+      );
+      expect(retryHelp.querySelector('button')?.getAttribute('aria-label')).toContain(
+        'Vuelve a correr la validación guardada',
+      );
+    });
+
     it('drops the answer of a saved-validation retry once the page is gone', () => {
       const answer = new Subject<{ status: string }>();
       api.retryStoredBugFixBaseline.mockReturnValueOnce(answer);

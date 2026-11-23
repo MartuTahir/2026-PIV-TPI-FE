@@ -7,7 +7,6 @@ import {
   model,
   output,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -45,7 +44,7 @@ export interface SummaryIssue {
 /**
  * Right column of the grading plan: the passing grade, how the grade is split (bar, legend, total
  * and the "keep at 100 %" switch), what is still missing before saving, what saving does, the
- * simulation, the advanced options and the way to recalculate earlier attempts. Presentational.
+ * simulation and the advanced options. Presentational.
  */
 @Component({
   selector: 'app-grading-plan-summary',
@@ -57,7 +56,6 @@ export interface SummaryIssue {
     GenericSwitch,
     NumericFieldDirective,
     PlanTotalComponent,
-    RouterLink,
     RubricSplitSummaryComponent,
     TPipe,
   ],
@@ -185,20 +183,6 @@ export interface SummaryIssue {
           [hint]="'rubricAuthoring.gradingPlan.summary.advancedHint' | t"
           [(checked)]="advanced"
         />
-        @if (recalculationLink(); as link) {
-          <div class="recalc">
-            <a
-              genericButton
-              variant="link"
-              size="sm"
-              [routerLink]="link"
-              queryParamsHandling="preserve"
-            >
-              {{ 'rubricAuthoring.gradingPlan.summary.recalculate' | t }}
-            </a>
-            <p class="note">{{ 'rubricAuthoring.gradingPlan.summary.recalculateHint' | t }}</p>
-          </div>
-        }
       </section>
     </aside>
   `,
@@ -225,8 +209,6 @@ export class GradingPlanSummaryComponent {
   readonly canSimulate = input(false);
   /** A saved prompt waits for the teacher: the checklist offers to review it. */
   readonly promptAction = input(false);
-  /** Route of the grade recalculation, when the teacher may use it. */
-  readonly recalculationLink = input<string | null>(null);
   /** Keep the total at 100 when a weight moves. */
   readonly autoBalance = model(true);
   /** Show the advanced options (priority) of every row. */

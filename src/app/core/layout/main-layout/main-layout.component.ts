@@ -586,6 +586,7 @@ export class MainLayoutComponent {
       ).test(cleanPath) ||
       new RegExp(`^/marketplace(?:/${marketTab})?/?$`).test(cleanPath) ||
       /^\/accounting(?:\/[^/]+)?\/?$/.test(cleanPath) ||
+      /^\/admin\/.+/.test(cleanPath) ||
       /^\/help\/?$/.test(cleanPath)
     );
   }

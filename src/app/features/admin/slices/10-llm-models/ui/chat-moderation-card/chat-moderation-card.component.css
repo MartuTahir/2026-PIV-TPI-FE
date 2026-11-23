@@ -196,24 +196,63 @@ section {
   padding: var(--space-4);
 }
 
-.drawer-head-custom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--tpi-border);
+.summary-drawer {
+  gap: var(--space-5);
 }
 
-.drawer-title-row {
+.summary-section {
+  height: auto;
+  gap: var(--space-3);
+}
+
+.summary-section-head {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.summary-section-title {
+  margin: 0;
+  font-size: var(--fs-h3);
+  color: var(--tpi-text);
+}
+
+.summary-help {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.credential-mode {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
-.drawer-title {
+.credential-icon {
+  color: var(--tpi-primary);
+  flex-shrink: 0;
+}
+
+.credential-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.credential-title,
+.credential-description {
   margin: 0;
-  font-size: var(--fs-h2);
+}
+
+.credential-title {
+  font-size: var(--fs-ui);
+  font-weight: 600;
   color: var(--tpi-text);
+}
+
+.credential-description {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
 }
 
 generic-select {
@@ -222,33 +261,8 @@ generic-select {
   min-width: 0;
 }
 
-.pipeline {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.pipeline-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.pipeline-title {
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text);
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-}
-
-.pipeline-tiers {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.tier-card {
+.principal-box,
+.backup-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -256,100 +270,71 @@ generic-select {
   background: var(--bg-surface-alt);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-control);
-  transition: border-color 0.15s ease;
 }
 
-.tier-card.tier-primary {
-  border-color: color-mix(in srgb, var(--tpi-primary) 30%, var(--tpi-border));
-}
-
-.tier-card-head {
+.backup-list {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.tier-badge-label {
+.backup-head {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
-.tier-label {
+.backup-title {
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--tpi-text);
 }
 
 .tier-remove-btn {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
-.tier-card-body {
+.left-actions {
   display: flex;
-  flex-direction: column;
-}
-
-.tier-card-foot {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  min-height: 2rem;
-  padding-top: var(--space-2);
-  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
+  justify-content: flex-start;
+  gap: var(--space-2);
 }
 
 .tier-test-btn {
-  margin-left: auto;
   flex-shrink: 0;
 }
 
-.tier-connector {
+.tier-add-btn {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  padding: var(--space-2) 0;
-}
-
-.connector-line {
-  flex: 1;
-  height: 1px;
-  background: var(--tpi-border);
-}
-
-.connector-badge {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 2px var(--space-2);
-  font-size: var(--fs-micro);
-  color: var(--tpi-text-secondary);
-  background: var(--bg-surface-alt);
-  border: 1px solid var(--tpi-border);
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px dashed var(--tpi-border);
   border-radius: var(--radius-control);
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
 }
 
-.connector-arrow {
-  color: var(--tpi-primary);
+.tier-add-btn:hover {
+  color: var(--tpi-text);
+  border-color: var(--tpi-primary);
+}
+
+.tier-add-icon {
+  font-size: var(--fs-ui);
   font-weight: 700;
-}
-
-.connector-text {
-  font-size: var(--fs-micro);
 }
 
 .hint {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
-}
-
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
 }
 
 .foot {

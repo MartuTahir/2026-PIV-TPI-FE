@@ -24,6 +24,7 @@ import {
   ProfessorTaskKind,
   professorTasks,
   professorTotals,
+  runningCoursesFirst,
 } from '../../data-access/professor-overview.models';
 import { ProfessorOverviewService } from '../../data-access/professor-overview.service';
 
@@ -35,6 +36,12 @@ const VISIBLE_ROWS = 5;
 
 const DAY_MS = 86_400_000;
 
+/** Today as `YYYY-MM-DD` in the professor's time zone. */
+function localDay(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 /** One number of the summary strip. */
 interface SummaryStat {
   readonly key: string;
@@ -44,6 +51,8 @@ interface SummaryStat {
   readonly hint?: string;
   /** Where the number leads: the first task of its kind. None when there is nothing to do. */
   readonly link: readonly string[] | null;
+  /** Query of that link, as the task line uses it. */
+  readonly queryParams?: Readonly<Record<string, string>> | null;
 }
 
 /** One row of "Tus cursos". */
@@ -85,12 +94,22 @@ export class ProfessorHomeComponent {
   readonly cohorts = input.required<readonly CourseCohortItem[]>();
   readonly totalCourses = input.required<number>();
 
-  protected readonly visible = computed(() => this.cohorts().slice(0, VISIBLE_COURSES));
+  /** The courses read: the ones being taught today first, so the next term does not hide them. */
+  protected readonly visible = computed(() =>
+    runningCoursesFirst(this.cohorts(), localDay(new Date())).slice(0, VISIBLE_COURSES),
+  );
   protected readonly overview = inject(ProfessorOverviewService).overview(this.visible);
   protected readonly courses = computed(() =>
     this.overview.hasValue() ? (this.overview.value() ?? []) : [],
   );
-  protected readonly tasks = computed(() => professorTasks(this.courses()));
+  protected readonly tasks = computed(() =>
+    professorTasks(this.courses(), { submissions: this.permissions.can('authorChallenges') }),
+  );
+  /**
+   * The lines of "Para atender": the alerts stay in their number on top. They are signals to look
+   * at, not work to finish, and one line per course would push the corrections out of the list.
+   */
+  protected readonly todo = computed(() => this.tasks().filter(task => task.kind !== 'alerts'));
   protected readonly firstCourse = computed(() => {
     const [only] = this.courses();
     // Only a confirmed empty course: a count that could not be read (`null`) is unknown, not zero.
@@ -111,13 +130,14 @@ export class ProfessorHomeComponent {
           course.enrolled === null &&
           course.pendingChallenges === null &&
           course.appeals === null &&
+          course.alerts === null &&
           course.requests === null,
       )
     );
   });
 
-  protected readonly shownTasks = computed(() => this.tasks().slice(0, VISIBLE_ROWS));
-  protected readonly moreTasks = computed(() => this.tasks().length - this.shownTasks().length);
+  protected readonly shownTasks = computed(() => this.todo().slice(0, VISIBLE_ROWS));
+  protected readonly moreTasks = computed(() => this.todo().length - this.shownTasks().length);
   protected readonly canOpenPanel = computed(() => this.permissions.can('viewTeacherPanel'));
 
   protected readonly totals = computed(() => professorTotals(this.courses()));
@@ -136,7 +156,14 @@ export class ProfessorHomeComponent {
       hint: string,
     ): void => {
       if (value === null) return;
-      stats.push({ key, value, hint: value > 0 ? hint : none, link: firstOf(kind)?.link ?? null });
+      const task = firstOf(kind);
+      stats.push({
+        key,
+        value,
+        hint: value > 0 ? hint : none,
+        link: task?.link ?? null,
+        queryParams: task?.queryParams ?? null,
+      });
     };
     add(
       'challenges',
@@ -147,6 +174,7 @@ export class ProfessorHomeComponent {
         : '',
     );
     add('appeals', 'appeals', totals.appeals, '');
+    add('alerts', 'alerts', totals.alerts, '');
     add('requests', 'requests', totals.requests, '');
     if (totals.active !== null && totals.enrolled) {
       stats.push({
@@ -164,7 +192,7 @@ export class ProfessorHomeComponent {
   protected readonly courseRows = computed<CourseRow[]>(() => {
     const cohorts = new Map(this.visible().map(cohort => [cohort.id, cohort]));
     const pending = new Map<string, number>();
-    for (const task of this.tasks()) {
+    for (const task of this.todo()) {
       pending.set(task.courseId, (pending.get(task.courseId) ?? 0) + 1);
     }
     return this.courses()

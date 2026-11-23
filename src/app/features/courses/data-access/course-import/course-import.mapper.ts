@@ -15,6 +15,7 @@ import type {
   CourseImportCreateRequest,
   CourseImportElementKind,
   CourseImportPayload,
+  CourseImportPayloadUnit,
   CourseImportSubjectRef,
 } from './course-import.api.models';
 import { ROADMAP_SYNC_STEP_KEY, stepKeys } from './course-import.api.models';
@@ -363,9 +364,12 @@ function challengePayload(challenge: ImportChallenge): ImportChallenge {
   });
 }
 
-/** A unit of the payload, with its sections and its challenges. */
-function unitPayload(unit: ImportUnit): ImportUnit {
-  return dropUndefined<ImportUnit>({
+/**
+ * A unit of the payload, with its sections and its challenges. The unit's own materials and pending
+ * files are left out: Courses does not know them, the front creates them after the import.
+ */
+function unitPayload(unit: ImportUnit): CourseImportPayloadUnit {
+  return dropUndefined<CourseImportPayloadUnit>({
     ref: unit.ref,
     name: unit.name,
     description: unit.description,
@@ -414,6 +418,9 @@ export function documentOfPayload(payload: CourseImportPayload): CourseImportDoc
     units: payload.units.map(unit => ({
       ...unit,
       isVisible: unit.isVisible ?? true,
+      // Courses does not keep the unit's own materials or pending files: they are not in the payload.
+      materials: [],
+      pendingFiles: [],
       challenges: unit.challenges ?? [],
       sections: (unit.sections ?? []).map(section => ({
         ...section,

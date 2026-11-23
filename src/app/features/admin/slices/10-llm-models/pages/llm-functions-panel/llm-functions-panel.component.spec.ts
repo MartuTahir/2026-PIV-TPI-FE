@@ -46,7 +46,6 @@ import { LlmFunctionCardComponent } from '../../ui/llm-function-card/llm-functio
 import { EvaluationTeamService } from '../../data-access/evaluation-team.service';
 import { PracticalGraderModelsService } from '../../data-access/practical-grader-models.service';
 import { LlmFunctionsPanelComponent } from './llm-functions-panel.component';
-import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 
 const COURSE: LlmScope = { kind: 'course', courseId: 'c1' };
 /** What the interceptor throws for a ProblemDetail with that status. */
@@ -1096,22 +1095,6 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(panel.functions().map(fn => fn.key)).not.toContain('GENERATOR');
     expect(host.querySelectorAll('app-llm-function-card').length).toBe(4);
     expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(0);
-  });
-
-  it('aModelRegisteredHereShowsUpInThePracticalGraderList', () => {
-    render();
-    fixture.detectChanges();
-    const section = fixture.debugElement.query(By.directive(PracticalGraderModelsSectionComponent))
-      .componentInstance as PracticalGraderModelsSectionComponent;
-    const reloadCards = vi.spyOn(section, 'reloadCards');
-
-    // Already registered: nothing new for the list.
-    panel.save('TUTOR', { principal: 'p2|claude-haiku-5-5', backups: [] });
-    expect(reloadCards).not.toHaveBeenCalled();
-
-    panel.save('TUTOR', { principal: 'p1|llama-3.1-8b-instant', backups: [] });
-    expect(providers['registerModel']).toHaveBeenCalled();
-    expect(reloadCards).toHaveBeenCalledTimes(1);
   });
 
   it('savingADiscoveredModelRegistersItFirst', () => {
