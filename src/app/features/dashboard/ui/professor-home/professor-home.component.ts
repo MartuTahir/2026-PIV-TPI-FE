@@ -56,6 +56,7 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import {
   ALL_COURSES,
   HomeCourseFilterService,
+  type HomeFilterCourse,
 } from '../../../../core/layout/home-course-filter.service';
 
 /** Courses the home reads at most: each one costs several requests (see the service). */
@@ -161,18 +162,22 @@ export class ProfessorHomeComponent {
    */
   private readonly homeFilter = inject(HomeCourseFilterService);
   protected readonly courseFilter = this.homeFilter.selected;
+  private published: readonly HomeFilterCourse[] | null = null;
   private readonly publishCourses = effect(() => {
     const cohorts = this.visible();
-    this.homeFilter.courses.set(
+    this.published =
       cohorts.length > 1
         ? [
             { id: ALL_COURSES, name: this.i18n.t('homeSummary.professor.allCourses') },
             ...cohorts.map(cohort => ({ id: cohort.id, name: cohortDisplayName(cohort) })),
           ]
-        : null,
-    );
+        : null;
+    this.homeFilter.courses.set(this.published);
   });
+  // Only its own list: a new home can be created before the old one is destroyed (a reload of the
+  // same route), and clearing then would hide the new home's filter.
   private readonly unpublishCourses = inject(DestroyRef).onDestroy(() => {
+    if (this.homeFilter.courses() !== this.published) return;
     this.homeFilter.courses.set(null);
     this.homeFilter.selected.set(null);
   });
