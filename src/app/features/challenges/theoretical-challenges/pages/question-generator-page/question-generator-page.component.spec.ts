@@ -758,19 +758,20 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     });
 
     it.each([
-      ['PENDING', '1', 'En cola'],
-      ['GENERATING', '2', 'Generando'],
+      ['PENDING', '30'],
+      ['GENERATING', '99'],
     ] as const)(
-      '%s fills %s of the three steps and is named like the history',
-      (status, value, label) => {
+      '%s shows a percentage that waits at most at %s %%, named like the history',
+      (status, ceiling) => {
         const fixture = render();
         fillAndSubmit(fixture);
+        // The mocked request is old, so the bar is already at the most its status allows.
         follow(fixture, status);
 
-        expect(bar(fixture)?.getAttribute('aria-valuenow')).toBe(value);
-        expect(bar(fixture)?.getAttribute('aria-valuemax')).toBe('3');
-        expect(bar(fixture)?.getAttribute('aria-valuetext')).toBe(label);
-        expect(bar(fixture)?.getAttribute('aria-label')).toBe('Avance del pedido');
+        expect(bar(fixture)?.getAttribute('aria-valuenow')).toBe(ceiling);
+        expect(bar(fixture)?.getAttribute('aria-valuemax')).toBe('100');
+        expect(text(fixture)).toContain(`${ceiling}%`);
+        expect(bar(fixture)?.getAttribute('aria-labelledby')).not.toBeNull();
       },
     );
 
@@ -796,7 +797,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       follow(fixture, 'FAILED');
       follow(fixture, 'PENDING');
 
-      expect(bar(fixture)?.getAttribute('aria-valuenow')).toBe('1');
+      expect(bar(fixture)?.getAttribute('aria-valuenow')).toBe('30');
     });
   });
 
@@ -908,12 +909,26 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       // The notice and its progress go together, in the section of the followed request.
       expect(host(fixture).querySelector('#followed-heading')).toBeNull();
       expect(host(fixture).querySelector('.followed')).toBeNull();
-      expect(focused()).toBe('generator-tabs-tab-new');
+      // Sending takes the professor to «Tus pedidos», so that is the tab the focus goes back to.
+      expect(focused()).toBe('generator-tabs-tab-history');
 
       followed.value.set(request({ status: 'READY' }));
       fixture.detectChanges();
 
       expect(text(fixture)).toContain('Las preguntas están listas para revisar.');
+    });
+
+    it('takes the professor to «Tus pedidos» with the request just sent lit up', () => {
+      // What the service lists once the list is read again after sending.
+      requests.value.set({ items: [request()] });
+      const fixture = render();
+      fillAndSubmit(fixture);
+      fixture.detectChanges();
+
+      // The form, whose button invited to send the same request again, stays behind.
+      expect(fixture.debugElement.query(By.directive(GenerationRequestFormComponent))).toBeNull();
+      expect(host(fixture).querySelector('app-generation-request-list')).not.toBeNull();
+      expect(host(fixture).querySelector('.request.just-created')).not.toBeNull();
     });
 
     it('shows a closed status again when its request is picked from the history', () => {
@@ -1674,6 +1689,8 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       await adjust(fixture);
       form(fixture).submitted.emit();
       fixture.detectChanges();
+      // Sending moved to «Tus pedidos»: back to the form to see that its notice is gone.
+      form(fixture);
 
       expect(text(fixture)).not.toContain(INSUFFICIENT_HINT);
       expect(heading(fixture).hasAttribute('aria-describedby')).toBe(false);

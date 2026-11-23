@@ -24,11 +24,23 @@ import { CourseAiConsumptionService } from '../../data-access/course-ai-consumpt
 import type { CourseAiRoster } from '../../data-access/course-ai-consumption.models';
 import summary from '../../testing/credits/professor-summary.json';
 import students from '../../testing/credits/professor-students.json';
+
 import student from '../../testing/credits/professor-student.json';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
+const RECORDS = [
+  ...students.items.map(record => ({ student_id: record.student_id, record })),
+  { student_id: 'student-without-records', record: null },
+];
+
+function rosterPage(items = RECORDS, number = 0, total = items.length, size = 20) {
+  return {
+    items,
+    page: { number, size, total_items: total, total_pages: Math.ceil(total / size) },
+  };
+}
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
 @Component({ selector: 'app-course-ai-header', template: '' })
 class HeaderStub {}
@@ -209,7 +221,7 @@ describe('CohortAiCreditsPageComponent', () => {
   async function load(): Promise<void> {
     tick();
     request(BASE).flush(summary);
-    request(BASE + '/students').flush(students);
+    request(BASE + '/roster').flush(rosterPage());
     await settle();
   }
   function summaryWithConsumed(exactCredits: string): typeof summary {
@@ -272,22 +284,22 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     request(BASE).flush(summaryWithConsumed('7000.000'));
     await pending();
-    const olderSnapshot = request(BASE + '/students');
+    const olderSnapshot = request(BASE + '/roster');
     page.refreshSummary();
     tick();
     request(BASE).flush(summaryWithConsumed('8000.000'));
     await pending();
-    http.expectNone(req => req.url === BASE + '/students');
-    olderSnapshot.flush(students);
+    http.expectNone(req => req.url === BASE + '/roster');
+    olderSnapshot.flush(rosterPage());
     let latestSnapshot: ReturnType<typeof request> | undefined;
     await vi.waitFor(() => {
       tick();
-      latestSnapshot ??= http.match(req => req.url === BASE + '/students')[0];
+      latestSnapshot ??= http.match(req => req.url === BASE + '/roster')[0];
       expect(latestSnapshot).toBeDefined();
     });
-    latestSnapshot!.flush(students);
+    latestSnapshot!.flush(rosterPage());
     await settle();
-    expect(page.allLoaded()).toBe(true);
+    expect(page.students.hasValue()).toBe(true);
     page.refreshSummary();
     tick();
     request(BASE).flush(summaryWithConsumed('8000.000'));
@@ -301,7 +313,7 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     request(BASE).flush(summaryWithConsumed('7000.000'));
     await pending();
-    const olderSnapshot = request(BASE + '/students');
+    const olderSnapshot = request(BASE + '/roster');
     page.refreshSummary();
     tick();
     request(BASE).flush(summaryWithConsumed('8000.000'));
@@ -312,10 +324,8 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(olderSnapshot.cancelled).toBe(true);
     const otherBase = '/api/llm/courses/other/ai-consumption/credits';
     request(otherBase).flush({ ...summary, course_cohort_id: 'other' });
-    request(otherBase + '/students').flush({
-      ...students,
-      course_cohort_id: 'other',
-      items: [],
+    request(otherBase + '/roster').flush({
+      ...rosterPage([]),
     });
     await settle();
     http.expectNone(() => true);
@@ -327,7 +337,7 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     request(BASE).flush(summaryWithConsumed('7000.000'));
     await pending();
-    const olderSnapshot = request(BASE + '/students');
+    const olderSnapshot = request(BASE + '/roster');
     page.refreshSummary();
     tick();
     request(BASE).flush(summaryWithConsumed('8000.000'));
@@ -336,10 +346,10 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     expect(olderSnapshot.cancelled).toBe(true);
     request(BASE).flush(summaryWithConsumed('9000.000'));
-    request(BASE + '/students').flush(students);
+    request(BASE + '/roster').flush(rosterPage());
     await settle();
     http.expectNone(() => true);
-    expect(page.allLoaded()).toBe(true);
+    expect(page.students.hasValue()).toBe(true);
   });
   it('reads the summary again after a write even when a poll was already reading it', async () => {
     await load();
@@ -358,7 +368,7 @@ describe('CohortAiCreditsPageComponent', () => {
     afterWrite[0].flush(summaryWithConsumed('5000.000'));
     for (let round = 0; round < 4; round++) {
       await pending();
-      for (const req of http.match(r => r.url === BASE + '/students')) req.flush(students);
+      for (const req of http.match(r => r.url === BASE + '/roster')) req.flush(rosterPage());
     }
     await settle();
     expect(page.summary.value()?.financial.balance.consumed.exactCredits).toBe('5000.000');
@@ -372,22 +382,11 @@ describe('CohortAiCreditsPageComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('app-course-credit-administration form'),
     ).toBeNull();
   });
-  it('lists every course student once all pages are loaded, telling apart states without zeros', async () => {
-    tick();
-    request(BASE).flush(summary);
-    request(BASE + '/students').flush({ ...students, items: [], next_cursor: 'opaque' });
-    await pending();
-    // A student may be on a page not loaded yet: the table waits for the last page, read alone.
-    expect(fixture.componentInstance.allLoaded()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-table')).toBeNull();
-    expect(text()).not.toContain('Ver más');
-    const next = request(BASE + '/students');
-    expect(next.request.params.get('cursor')).toBe('opaque');
-    next.flush(students);
-    await settle();
-    const rows = fixture.componentInstance.filtered();
-    const byId = new Map(rows.map(row => [row.id, row]));
-    expect(rows).toHaveLength(3);
+  it('shows the current page with amounts, and sends numeric sorting to LLM', async () => {
+    await load();
+    const page = fixture.componentInstance;
+    const byId = new Map(page.rows().map(row => [row['id'], row]));
+    expect(page.rows()).toHaveLength(3);
     expect(byId.get(student.student_id)).toMatchObject({
       name: 'Ana Pérez',
       allocated: '50.000',
@@ -401,20 +400,15 @@ describe('CohortAiCreditsPageComponent', () => {
       consumed: '—',
       available: '—',
     });
-    // No technical states: only what each student received, used and has.
     expect(text()).not.toContain('Estado');
-    // Students without records stay last whatever the credit order.
-    const page = fixture.componentInstance;
-    page.onSort({ key: 'availableRank', direction: 'asc' });
-    expect(page.sort()).toEqual({ key: 'availableRank', direction: 'desc' });
-    expect(page.filtered().map(row => row.id)).toEqual([
-      student.student_id,
-      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-      'student-without-records',
-    ]);
-    page.onSort({ key: 'availableRank', direction: 'desc' });
-    expect(page.filtered().at(-1)?.id).toBe('student-without-records');
+    page.onSort({ key: 'available', direction: 'asc' });
+    tick();
+    const sorted = request(BASE + '/roster');
+    expect(sorted.request.params.get('sort')).toBe('available,desc');
+    sorted.flush(rosterPage());
+    await settle();
   });
+
   it('offers to add credits from each row, only to active students, choosing them alone', async () => {
     canWrite.set(true);
     await load();
@@ -591,40 +585,49 @@ describe('CohortAiCreditsPageComponent', () => {
     ).componentInstance as CourseCreditAdministrationComponent;
     expect(administration.recipients()).toEqual([student.student_id]);
   });
-  it('pages the credit table twenty students at a time and goes back to the first page on search', async () => {
+  it('requests only the selected page and resets it when filters change', async () => {
     tick();
     request(BASE).flush(summary);
-    const many = Array.from({ length: 24 }, (_, index) => ({
-      ...students.items[0],
-      student_id: 'student-' + String(index).padStart(2, '0'),
-    }));
-    request(BASE + '/students').flush({ ...students, items: many });
+    const first = request(BASE + '/roster');
+    expect(first.request.params.get('size')).toBe('20');
+    first.flush(rosterPage(RECORDS.slice(0, 1), 0, 21));
     await settle();
     const page = fixture.componentInstance;
-    // Ana and Bruno are roster students without records here.
-    expect(page.filtered()).toHaveLength(26);
-    expect(page.rows()).toHaveLength(20);
-    expect(
-      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
-    ).not.toBeNull();
-    page.page.set(1);
-    tick();
-    expect(page.rows()).toHaveLength(6);
-    page.search.set('bruno');
-    tick();
-    expect(page.page()).toBe(0);
-    expect(page.rows().map(row => row['name'])).toEqual(['Bruno Díaz']);
+    expect(page.rosterTable.total()).toBe(21);
+    expect(page.rows()).toHaveLength(1);
+    http.expectNone(req => req.url === BASE + '/roster');
 
     page.page.set(1);
+    tick();
+    const next = request(BASE + '/roster');
+    expect(next.request.params.get('page')).toBe('1');
+    next.flush(rosterPage(RECORDS.slice(2), 1, 21));
+    await settle();
+    expect(page.rows().map(row => row['name'])).toEqual(['Bruno Díaz']);
+
+    page.search.set('bruno diaz');
+    const matching = await vi.waitFor(() => {
+      tick();
+      return request(BASE + '/roster');
+    });
+    expect(matching.request.params.get('page')).toBe('0');
+    expect(matching.request.params.get('q')).toBe('bruno diaz');
+    matching.flush(rosterPage(RECORDS.slice(2)));
+    await settle();
+
     page.pageSize.set(10);
     tick();
-    expect(page.pageSize()).toBe(10);
-    expect(page.page()).toBe(0);
+    const resized = request(BASE + '/roster');
+    expect(resized.request.params.get('page')).toBe('0');
+    expect(resized.request.params.get('size')).toBe('10');
+    resized.flush(rosterPage(RECORDS.slice(2), 0, 1, 10));
+    await settle();
   });
+
   it('cancels old requests on cohort change and pauses on logout or explicitly disabled AI', async () => {
     tick();
     const old = request(BASE);
-    const oldStudents = request(BASE + '/students');
+    const oldStudents = request(BASE + '/roster');
     cohort.set({ id: 'other', aiEnabled: true });
     params.next(convertToParamMap({ cohortId: 'other' }));
     tick();
@@ -640,48 +643,34 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     expect(text()).toContain('Este curso no tiene IA habilitada');
   });
-  it('warns about a progressively loaded roster and clamps the page after it shrinks', async () => {
+  it('warns when Cursos has not finished loading the roster used for credit allocations', async () => {
     await load();
     const value = roster.value()!;
-    roster.value.set({
-      ...value,
-      complete: false,
-      pendingPages: 1,
-      students: [
-        ...value.students,
-        ...Array.from({ length: 25 }, (_, i) => ({
-          id: 'm' + i,
-          userId: 's' + i,
-          fullName: 'Student ' + i,
-          email: '',
-          role: 'STUDENT' as const,
-          status: 'ACTIVE',
-        })),
-      ],
-    });
+    roster.value.set({ ...value, complete: false, pendingPages: 1 });
     tick();
     expect(fixture.componentInstance.rosterIncomplete()).toBe(true);
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
-    fixture.componentInstance.page.set(2);
-    tick();
-    expect(fixture.componentInstance.page()).toBe(2);
+    http.expectNone(req => req.url === BASE + '/roster');
     roster.value.set(value);
     tick();
-    expect(fixture.componentInstance.page()).toBe(0);
     expect(fixture.componentInstance.rosterIncomplete()).toBe(false);
   });
-  it('searches students by name ignoring accents and says when nobody matches', async () => {
+
+  it('shows the filtered empty state when LLM returns no matches', async () => {
     await load();
     const page = fixture.componentInstance;
-    page.search.set('ana perez');
-    tick();
-    expect(page.filtered().map(row => row.name)).toEqual(['Ana Pérez']);
     page.search.set('zzz');
-    tick();
-    expect(page.filtered()).toEqual([]);
+    (
+      await vi.waitFor(() => {
+        tick();
+        return request(BASE + '/roster');
+      })
+    ).flush(rosterPage([]));
+    await settle();
+    expect(page.rows()).toEqual([]);
     expect(text()).toContain('Ningún alumno de la lista coincide');
-    http.expectNone(() => true);
   });
+
   it('refreshes only the summary automatically and leaves the roster and student pages alone', async () => {
     await load();
     const page = fixture.componentInstance;
@@ -690,25 +679,25 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     request(BASE).flush(summary);
     await settle();
-    http.expectNone(req => req.url === BASE + '/students');
+    http.expectNone(req => req.url === BASE + '/roster');
     expect(roster.reload).not.toHaveBeenCalled();
-    expect(page.allLoaded()).toBe(true);
+    expect(page.students.hasValue()).toBe(true);
   });
   it('retries an unavailable student table on the next poll even with an unchanged summary', async () => {
     tick();
     request(BASE).flush(summary);
-    request(BASE + '/students').flush({}, { status: 503, statusText: 'Unavailable' });
+    request(BASE + '/roster').flush({}, { status: 503, statusText: 'Unavailable' });
     await settle();
     const page = fixture.componentInstance;
-    expect(page.allLoaded()).toBe(false);
+    expect(page.students.hasValue()).toBe(false);
 
     page.refreshSummary();
     tick();
     request(BASE).flush(summary);
-    request(BASE + '/students').flush(students);
+    request(BASE + '/roster').flush(rosterPage());
     await settle();
 
-    expect(page.allLoaded()).toBe(true);
+    expect(page.students.hasValue()).toBe(true);
     expect(text()).toContain('Ana Pérez');
   });
 
@@ -745,10 +734,10 @@ describe('CohortAiCreditsPageComponent', () => {
     });
     // The re-read of the students stays open, so the test cannot wait for a stable page yet.
     await pending();
-    request(BASE + '/students').flush(students);
+    request(BASE + '/roster').flush(rosterPage());
     await settle();
     expect(roster.reload).not.toHaveBeenCalled();
-    expect(page.allLoaded()).toBe(true);
+    expect(page.students.hasValue()).toBe(true);
   });
   it('reads the course pool and the Market pools again when the polled balance changed', async () => {
     await load();
@@ -767,7 +756,7 @@ describe('CohortAiCreditsPageComponent', () => {
     tick();
     request(BASE).flush(summaryWithConsumed('424242.000'));
     await pending();
-    request(BASE + '/students').flush(students);
+    request(BASE + '/roster').flush(rosterPage());
     await settle();
 
     expect(poolReads).toBeGreaterThan(pool);
@@ -787,17 +776,15 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(poolReads).toBeGreaterThan(pool);
     expect(marketReads).toBeGreaterThan(market);
   });
-  it('ends loading with an error when the backend repeats a student cursor', async () => {
+  it('displays a non-retryable page error without issuing a second request', async () => {
     tick();
     request(BASE).flush(summary);
-    request(BASE + '/students').flush({ ...students, next_cursor: 'loop' });
-    await pending();
-    request(BASE + '/students').flush({ ...students, next_cursor: 'loop' });
+    request(BASE + '/roster').flush({}, { status: 422, statusText: 'Invalid filters' });
     await settle();
-    expect(fixture.componentInstance.cursor.studentsPage.error()).toBeTruthy();
-    expect(fixture.componentInstance.cursor.studentsPage.isLoading()).toBe(false);
-    http.expectNone(req => req.url === BASE + '/students');
-    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).not.toBeNull();
+    expect(fixture.componentInstance.students.error()).toBeTruthy();
+    expect(fixture.componentInstance.students.isLoading()).toBe(false);
+    http.expectNone(req => req.url === BASE + '/roster');
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).not.toBeNull();
   });
 
   describe('course credits and Market packages (LF3)', () => {
@@ -931,7 +918,7 @@ describe('CohortAiCreditsPageComponent', () => {
       // The page reads the course credits and the students again after the write.
       await pending();
       request(BASE).flush(summary);
-      request(BASE + '/students').flush(students);
+      request(BASE + '/roster').flush(rosterPage());
       await settle();
     });
 

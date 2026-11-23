@@ -194,7 +194,9 @@ describe('TheoryItemFormComponent', () => {
     component.statement.set('Sin espacios');
     component.setClozeText('Un texto sin espacios');
 
-    expect(component.validationError()).toContain('El texto no tiene espacios');
+    expect(component.validationError()).toContain(
+      'El texto no tiene espacios: escribí ___ donde va cada espacio.',
+    );
 
     component.setClozeText('Un texto con ___');
     expect(component.validationError()).toContain(
@@ -861,6 +863,202 @@ describe('TheoryItemFormComponent', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.textContent).not.toContain('✕');
       expect(el.querySelector('[aria-label="Eliminar la respuesta 2"]')).not.toBeNull();
+    });
+  });
+
+  describe('R2-3, R2-M2, R2-M4 validation rules', () => {
+    it('rejects braced variables and syntax errors in calculated formulas without duplicate errors', () => {
+      const braced = render('CALCULATED').component;
+      braced.statement.set('Resultado con {pasos}');
+      braced.updateCalcVariable(0, { name: 'pasos', min: '1', max: '10', type: 'INTEGER' });
+      braced.calcFormula.set('{pasos} * 2');
+      expect(braced.problems()).toEqual([
+        'Escribí las variables sin llaves, por ejemplo pasos * 2.',
+      ]);
+      expect(braced.validationError()).toBe(
+        'Escribí las variables sin llaves, por ejemplo pasos * 2.',
+      );
+
+      const bracketed = render('CALCULATED').component;
+      bracketed.statement.set('Resultado con {x}');
+      bracketed.updateCalcVariable(0, { name: 'x', min: '1', max: '10', type: 'INTEGER' });
+      bracketed.calcFormula.set('[x] * 2');
+      expect(bracketed.validationError()).toBe(
+        'Escribí las variables sin llaves, por ejemplo pasos * 2.',
+      );
+
+      const syntax = render('CALCULATED').component;
+      syntax.statement.set('Resultado con {pasos}');
+      syntax.updateCalcVariable(0, { name: 'pasos', min: '1', max: '10', type: 'INTEGER' });
+      syntax.calcFormula.set('pasos -');
+      expect(syntax.problems()).toEqual([
+        'La fórmula tiene un error de sintaxis. Revisá operadores y paréntesis.',
+      ]);
+      expect(syntax.validationError()).toBe(
+        'La fórmula tiene un error de sintaxis. Revisá operadores y paréntesis.',
+      );
+
+      const unknownFn = render('CALCULATED').component;
+      unknownFn.statement.set('Resultado con {pasos}');
+      unknownFn.updateCalcVariable(0, { name: 'pasos', min: '1', max: '10', type: 'INTEGER' });
+      unknownFn.calcFormula.set('foo(pasos)');
+      expect(unknownFn.problems()).toEqual([
+        'La fórmula usa «foo», que no es una variable declarada.',
+      ]);
+    });
+
+    it('rejects non-finite formulas, out-of-limit variable bounds, and non-linear CALCULATED_SIMPLE formulas', () => {
+      const divZero = render('CALCULATED').component;
+      divZero.statement.set('Inverso de {x}');
+      divZero.updateCalcVariable(0, { name: 'x', min: '0', max: '5', type: 'DECIMAL' });
+      divZero.calcFormula.set('1 / x');
+      divZero.calcTolerance.set('0.1');
+      expect(divZero.problems()).toEqual([
+        'La fórmula no da un número válido con algunos valores de las variables (por ejemplo, divide por cero).',
+      ]);
+      expect(divZero.validationError()).toContain('no da un número válido');
+
+      const outOfBounds = render('CALCULATED').component;
+      outOfBounds.statement.set('Doble de {x}');
+      outOfBounds.updateCalcVariable(0, {
+        name: 'x',
+        min: '1',
+        max: '2000000000',
+        type: 'INTEGER',
+      });
+      outOfBounds.calcFormula.set('x * 2');
+      expect(outOfBounds.problems()).toEqual([
+        'Los límites de la variable 1 son demasiado grandes (hasta 1.000.000.000).',
+      ]);
+
+      const nonLinear = render('CALCULATED_SIMPLE').component;
+      nonLinear.statement.set('Cuadrado de {pasos}');
+      nonLinear.updateCalcVariable(0, { name: 'pasos', min: '1', max: '10', type: 'INTEGER' });
+      nonLinear.calcFormula.set('pasos * pasos');
+      expect(nonLinear.problems()).toEqual([
+        'En la calculada simple la fórmula tiene que ser lineal (por ejemplo, 2 * x + 1).',
+      ]);
+      expect(nonLinear.validationError()).toBe(
+        'En la calculada simple la fórmula tiene que ser lineal (por ejemplo, 2 * x + 1).',
+      );
+
+      const linear = render('CALCULATED_SIMPLE').component;
+      linear.statement.set('Lineal con {pasos}');
+      linear.updateCalcVariable(0, { name: 'pasos', min: '1', max: '10', type: 'INTEGER' });
+      linear.calcFormula.set('2 * pasos + 1');
+      expect(linear.problems()).toEqual([]);
+      expect(linear.validationError()).toBeNull();
+    });
+
+    it('detects normalized duplicate concepts in MATCHING in both problems() and validationError()', () => {
+      const { component } = render('MATCHING');
+      component.statement.set('Emparejá');
+      // Empty concepts must not trigger duplicate errors or block question-editor-page backend checks.
+      expect(component.validationError()).toBeNull();
+
+      component.matchingLeft.set(['  TCP  ', 'tcp']);
+      component.matchingRight.set(['Confiable', 'También confiable']);
+      expect(component.problems()).toContain('Hay conceptos repetidos.');
+      expect(component.validationError()).toBe('Hay conceptos repetidos.');
+
+      component.matchingLeft.set(['TCP  IP', 'tcp ip']);
+      expect(component.validationError()).toBe('Hay conceptos repetidos.');
+
+      component.matchingLeft.set(['TCP', 'UDP']);
+      expect(component.problems()).toEqual([]);
+      expect(component.validationError()).toBeNull();
+    });
+
+    it('detects normalized duplicate items in ORDERING in both problems() and validationError()', () => {
+      const { component } = render('ORDERING');
+      component.statement.set('Ordená');
+      expect(component.validationError()).toBeNull();
+
+      component.orderingItems.set(['Paso 1', '  paso   1  ']);
+      expect(component.problems()).toContain('Hay elementos repetidos.');
+      expect(component.validationError()).toBe('Hay elementos repetidos.');
+
+      component.orderingItems.set(['Paso 1', 'Paso 2']);
+      expect(component.problems()).toEqual([]);
+      expect(component.validationError()).toBeNull();
+    });
+
+    it('detects SHORT_ANSWER duplicates using case, accent, and edge-space normalization without collapsing internal spaces', () => {
+      const { component } = render('SHORT_ANSWER');
+      component.statement.set('Respondé');
+      expect(component.validationError()).toBeNull();
+
+      component.saAnswers.set(['Saga', 'saga']);
+      expect(component.problems()).toContain(
+        'Hay respuestas repetidas (no se distinguen mayúsculas ni tildes).',
+      );
+      expect(component.validationError()).toBe(
+        'Hay respuestas repetidas (no se distinguen mayúsculas ni tildes).',
+      );
+
+      component.saAnswers.set(['  Diseño  ', 'diseno']);
+      expect(component.validationError()).toContain('Hay respuestas repetidas');
+
+      component.saAnswers.set(['Pingüino', 'pinguino']);
+      expect(component.validationError()).toContain('Hay respuestas repetidas');
+
+      // Internal whitespace is significant in backend ShortAnswerCorrector.normalize.
+      component.saAnswers.set(['hola  mundo', 'hola mundo']);
+      expect(component.problems()).toEqual([]);
+      expect(component.validationError()).toBeNull();
+    });
+
+    it('keeps ñ distinct from n when editing a SHORT_ANSWER with preserve_enye: true', () => {
+      const itemWithPreserveEnye: TheoryItem = {
+        itemId: 33,
+        itemVersionId: 330,
+        versionNumber: 1,
+        statement: 'Palabra',
+        type: 'SHORT_ANSWER',
+        authorId: 'prof-1',
+        totalVersions: 1,
+        createdAt: '2026-10-01T10:00:00Z',
+        payload: {},
+        criterion: { answers: ['diseño', 'diseno'], preserve_enye: true },
+      };
+      const { component } = render('SHORT_ANSWER', itemWithPreserveEnye);
+      expect(component.problems()).toEqual([]);
+      expect(component.validationError()).toBeNull();
+
+      component.saAnswers.set(['Diseño', 'diseño']);
+      expect(component.validationError()).toContain('Hay respuestas repetidas');
+
+      component.saAnswers.set(['Pingüino', 'pinguino']);
+      expect(component.validationError()).toContain('Hay respuestas repetidas');
+    });
+
+    it('detects duplicate answers in CLOZE SHORT_ANSWER blanks in both problems() and validationError()', () => {
+      const { component } = render('CLOZE');
+      component.statement.set('Completá');
+      component.setClozeText('La respuesta es ___');
+      component.updateClozeBlank(0, {
+        type: 'SHORT_ANSWER',
+        points: '100',
+        answers: ['Diseño', 'diseno'],
+      });
+      expect(component.problems()).toContain(
+        'Espacio 1: Hay respuestas repetidas (no se distinguen mayúsculas ni tildes).',
+      );
+      expect(component.validationError()).toContain(
+        'Espacio 1: Hay respuestas repetidas (no se distinguen mayúsculas ni tildes).',
+      );
+
+      component.updateClozeBlank(0, { answers: ['hola  mundo', 'hola mundo'] });
+      expect(component.problems()).toEqual([]);
+      expect(component.validationError()).toBeNull();
+    });
+
+    it('renders the visible comparison rule hint in SHORT_ANSWER', () => {
+      const { fixture } = render('SHORT_ANSWER');
+      const hint = (fixture.nativeElement as HTMLElement).querySelector('.answer-hint');
+      expect(hint?.textContent?.trim()).toBe(
+        'No distingue mayúsculas ni tildes; se ignoran los espacios al principio y al final.',
+      );
     });
   });
 });

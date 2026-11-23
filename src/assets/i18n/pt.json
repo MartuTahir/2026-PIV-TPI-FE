@@ -2701,6 +2701,8 @@
       "opensAfterDeadline": "A abertura deve ser anterior ao prazo.",
       "titleRequired": "O título é obrigatório e não pode ficar vazio.",
       "titleTooLong": "O título não pode exceder 100 caracteres.",
+      "titleNoHtml": "O título não pode conter tags HTML.",
+      "titleDuplicate": "Já existe um desafio com este título. Escolha outro.",
       "descriptionTooLong": "A descrição não pode exceder 500 caracteres.",
       "typeRequired": "Selecione um tipo de desafio válido.",
       "difficultyRequired": "Selecione uma dificuldade válida.",
@@ -8362,24 +8364,21 @@
     "tabStudents": "Alunos",
     "search": "Buscar por sobrenome e nome",
     "clearSearch": "Limpar busca",
-    "groupsEmpty": "Esta turma ainda não tem grupos. Você pode criá-los em «Criar ou editar grupos do curso».",
+    "groupsEmpty": "Esta turma ainda não tem grupos. Você pode criá-los com «Gerenciar grupos».",
     "studentsEmpty": "Nenhum aluno corresponde.",
-    "chosen": "Escolhidos",
-    "removeNamed": "Remover {{ name }} da audiência",
-    "unknownGroup": "Grupo (não existe mais)",
     "remove": "Remover",
+    "staleNotice": "{{ count }} escolhidos não estão mais na turma.",
+    "nounGroups": "grupos",
+    "nounStudents": "alunos",
     "loadFailedTitle": "Não conseguimos carregar grupos e alunos",
     "loadFailedBody": "Recarregue a página para escolher de novo.",
-    "unknownStudent": "Aluno (não está mais na turma)",
-    "loadingStudent": "Carregando aluno…",
-    "unidentifiedStudent": "Não foi possível identificar o aluno",
     "save": "Salvar audiência",
     "saveFailed": "Não conseguimos salvar quem pode fazer. Você pode tentar de novo em Audiência.",
     "restrictedLocked": "Este desafio está habilitado apenas para alguns alunos do curso. Se você acha que é um erro, consulte seu professor.",
     "action": "Audiência",
     "actionTooltip": "Escolha quais alunos podem começar este desafio",
     "nobodyPicked": "Escolha pelo menos um grupo ou aluno, ou volte para «Todos».",
-    "manageGroups": "Criar ou editar grupos do curso",
+    "manageGroups": "Gerenciar grupos",
     "drawerTitle": "Quem pode fazer",
     "drawerDescription": "Escolha os grupos e alunos que podem começar este desafio, ou deixe em Todos os alunos.",
     "continue": "Continuar",
@@ -8779,6 +8778,7 @@
       "incomplete": "Complete as perguntas {{ positions }} antes de salvar.",
       "problems": "Dados pendentes da pergunta",
       "saveError": "Não foi possível salvar a pergunta {{ position }} em seu banco: {{ reason }}",
+      "saveErrorsSummary": "Não foi possível salvar {{ count }} perguntas ({{ positions }}). Revise os erros marcados e tente novamente.",
       "reviewFields": "Verifique os campos marcados."
     },
     "leave": {
@@ -8898,7 +8898,9 @@
       "backendOver": "As pontuações somam {{ sum }} de {{ total }}: sobram {{ amount }}.",
       "wizardArcade": "O questionário do mago exige o modo clássico. Escolha esse modo para continuar.",
       "replacedMeanwhile": "Outro salvamento alterou este questionário enquanto você o editava e não o sobrescrevemos. Abra-o de novo para ver a versão vigente.",
-      "conflict": "Não foi possível salvar o questionário no estado atual. Abra-o novamente pelo desafio para consultar seu estado."
+      "conflict": "Não foi possível salvar o questionário no estado atual. Abra-o novamente pelo desafio para consultar seu estado.",
+      "serviceUnavailable": "O serviço de perguntas não está disponível no momento. Tente novamente em alguns minutos.",
+      "serviceUnavailableRetryAfter": "O serviço não está disponível; tente novamente em {{ seconds }} segundos."
     },
     "draw": {
       "label": "Sortear perguntas por aluno",
@@ -18493,19 +18495,13 @@
         }
       },
       "team": {
-        "title": "Equipe de avaliação e calibração",
-        "lede": "Os modelos que corrigem o uso de IA dos alunos e ajudam os docentes a calibrar. Valem para todos os cursos da organização.",
         "members": {
-          "evaluator": {
-            "name": "Avaliador principal",
-            "role": "Corrige o uso de IA de cada tentativa. É o modelo que a calibração certifica."
-          },
           "evaluator_b": {
-            "name": "Segundo avaliador",
+            "name": "Segundo avaliador (Modelo B)",
             "role": "Corrige a mesma tentativa separadamente, sem ver o principal, para contrastar a nota. Convém que seja de outra família de modelos."
           },
           "evaluator_arbiter": {
-            "name": "Árbitro",
+            "name": "Árbitro de avaliação",
             "role": "Só intervém onde os dois avaliadores não coincidem de nível: escolhe um citando uma regra ou declara dúvida."
           },
           "calibration_copilot": {
@@ -18529,10 +18525,6 @@
           "title": "Mesma família do avaliador principal",
           "body": "Dois modelos da mesma família tendem a errar igual, e o contraste vale menos. Dá para salvar, mas convém escolher um de outra família."
         },
-        "principal": {
-          "changeNote": "Muda-se propondo outro modelo no cartão Avaliador, e segue a calibração. Quando muda, as calibrações que o certificaram são suspensas.",
-          "change": "Mudar o avaliador principal"
-        },
         "save": "Salvar",
         "readOnly": "Você pode ver a equipe, mas só um administrador pode alterá-la.",
         "loadError": "Não foi possível carregar a equipe",
@@ -18545,11 +18537,6 @@
           "recalibrate": "Os docentes dos cursos com calibração vigente vão receber um aviso para recalibrar.",
           "action": "Mudar",
           "copilotNote": "A mudança vale a partir da próxima conversa do copiloto."
-        },
-        "empty": {
-          "title": "Ainda não há credenciais",
-          "body": "Adicione uma credencial com um modelo de chat para montar a equipe.",
-          "action": "Ir para Provedores"
         }
       },
       "policy": {
@@ -18590,7 +18577,11 @@
           "cancelConfirmTitle": "Cancelar a mudança programada?",
           "cancelConfirmBody": "A função continua como está. A mudança fica no histórico como cancelada.",
           "cancelled": "A mudança programada foi cancelada",
-          "none": "Não há mudança programada para cancelar."
+          "none": "Não há mudança programada para cancelar.",
+          "fallbackOn": "Com a reserva da organização, sem limite.",
+          "fallbackCapped": "Com a reserva da organização, até {{ amount }} USD {{ period }}.",
+          "fallbackOff": "Sem a reserva da organização.",
+          "replacedOnSave": "Se você salvar outra alteração, ela substitui esta."
         },
         "fallback": {
           "title": "Reserva com a API key da organização",
@@ -18771,7 +18762,7 @@
         "fallbackDialog": {
           "title": "Reserva da organização",
           "hint": "Se a key do docente estiver ausente, falhar ou ficar sem saldo, usa-se a da organização, que paga esse uso.",
-          "hintReadOnly": "Para alterar a reserva, aplique a alteração «Agora».",
+          "hintScheduled": "Com uma data, a reserva e o seu limite mudam junto com a credencial, nessa data.",
           "switch": "Usar a key da organização como reserva",
           "capLabel": "Limite por curso",
           "capPlaceholder": "Sem limite",
@@ -29163,7 +29154,8 @@
     "points": "Pontos",
     "markCorrectOption": "Marcar como opção correta",
     "blankCorrectAnswer": "Resposta correta da lacuna",
-    "acceptedAny": "Qualquer uma destas respostas é aceita, sem distinção de letras maiúsculas.",
+    "acceptedAny": "Qualquer uma destas respostas é aceita. Não diferencia maiúsculas nem acentos; os espaços no início e no fim são ignorados.",
+    "saComparisonHint": "Não diferencia maiúsculas nem acentos; os espaços no início e no fim são ignorados.",
     "removeAnswer": "Excluir resposta {{ n }}",
     "addAcceptedAnswer": "+ Adicionar resposta",
     "expectedValue": "Valor esperado",
@@ -29250,6 +29242,7 @@
       "varNameRepeated": "A variável {{ n }} repete o nome {{ name }}.",
       "varBoundsNumbers": "Os limites da variável {{ n }} precisam ser números.",
       "varMinMax": "A variável {{ n }} deve ter um mínimo menor que seu máximo.",
+      "varBoundsLimit": "Os limites da variável {{ n }} são muito grandes (até 1.000.000.000).",
       "varIntegerBounds": "A variável {{ n }} é inteira: seus limites devem ser inteiros.",
       "varDecimalBounds": "A variável {{ n }} é decimal: seus limites permitem até 2 casas decimais.",
       "blankPoints": "A lacuna {{ n }} deve valer uma quantidade de pontos maior que 0, com até 2 casas decimais.",
@@ -29263,15 +29256,23 @@
       "calcMaxVars": "Pode ter no máximo {{ max }} variáveis.",
       "calcNoFormula": "Falta a fórmula.",
       "calcFormulaLong": "A fórmula é muito longa (máximo de {{ max }} caracteres).",
+      "calcFormulaBraces": "Escreva as variáveis sem chaves, por exemplo passos * 2.",
+      "calcFormulaSyntax": "A fórmula tem um erro de sintaxe. Revise operadores e parênteses.",
       "calcFormulaUnknown": "A fórmula usa \"{{ name }}\", que não é uma variável declarada.",
       "calcVarUnused": "A variável «{{ name }}» não é usada na fórmula.",
+      "calcVariablesInvalid": "Revise as variáveis declaradas e seus intervalos.",
+      "calcFormulaNotFinite": "A fórmula não fornece um número válido para alguns valores das variáveis (por exemplo, divisão por zero).",
+      "calcFormulaNotLinear": "Na calculada simples a fórmula precisa ser linear (por exemplo, 2 * x + 1).",
       "calcStatementUnknown": "O enunciado usa {{ marker }}, que não é uma variável declarada.",
       "calcDistractors": "O número de distratores deve ser um número inteiro de {{ min }} a {{ max }}.",
       "calcTolerance": "A tolerância deve ser um número maior ou igual a 0.",
       "missingStatement": "Falta o enunciado.",
       "needTwoOptions": "Precisa de pelo menos 2 opções.",
+      "matchingDuplicateLeft": "Há conceitos repetidos.",
       "needTwoItems": "Precisa de pelo menos 2 elementos.",
+      "orderingDuplicateItems": "Há itens repetidos.",
       "saNeedAnswer": "Informe pelo menos uma resposta válida.",
+      "saDuplicateAnswers": "Há respostas repetidas (não diferencia maiúsculas nem acentos).",
       "numExpected": "Informe um número como valor esperado.",
       "numToleranceInvalid": "Informe um número maior ou igual a 0 como tolerância.",
       "numToleranceNegative": "A tolerância não pode ser negativa.",
@@ -29282,7 +29283,7 @@
       "mwGapMinOptions": "A lacuna {{ n }} precisa de pelo menos 2 opções.",
       "mwGapBlank": "Na lacuna {{ n }}, faltam completar opções.",
       "clozeMissingText": "Falta o texto com as lacunas.",
-      "clozeNoBlanks": "O texto não tem lacunas: escreva _ onde fica cada lacuna.",
+      "clozeNoBlanks": "O texto não tem lacunas: escreva ___ onde fica cada lacuna.",
       "clozeCountMismatch": "Lacunas no texto: {{ count }}; lacunas configuradas: {{ rows }}. Revise o texto.",
       "clozeSum": "As lacunas somam {{ sum }} pontos e devem somar {{ total }}.",
       "scoringCorrectRequired": "Marque pelo menos uma opção correta.",
@@ -29686,6 +29687,8 @@
     "historyLoading": "Carregando histórico...",
     "errorTitle": "Não foi possível concluir a correção",
     "settledTitle": "Correção salva",
+    "settledInline": "Nota registrada",
+    "lockedInline": "Prazo de correção encerrado",
     "historyLoadError": "Não foi possível carregar o histórico desta correção. Tente consultar novamente.",
     "historyEmptyTitle": "Sem histórico registrado",
     "historyEmptyDescription": "Esta correção não registra mudanças de nota anteriores.",
@@ -35241,6 +35244,7 @@
       "errors": {
         "noTests": "A execução não retornou nenhum teste. Revise as suítes e os seletores de tests/grading.yml e valide novamente.",
         "executionIncomplete": "A execução não concluiu todos os testes ou alguma suíte. Revise os limites de tempo e os resultados antes de validar novamente.",
+        "executionIncompleteMissingSelectors": "Não foram encontrados os testes indicados em tests/grading.yml: {{ selectors }}. Revise os nomes das suítes ou métodos e valide novamente.",
         "timeout": "O tempo de espera da validação esgotou. Suas alterações continuam no editor. Consulte o estado antes de tentar novamente; a execução pode continuar em andamento.",
         "executionUnavailable": "O Sandbox não conseguiu iniciar a execução. Suas alterações continuam no editor. Tente novamente quando o serviço estiver disponível.",
         "tooLarge": "A solicitação excede o tamanho permitido. Testar o rascunho admite até 100 arquivos e 512 KiB; os salvamentos também estão sujeitos ao limite do servidor. Reduza o conteúdo e tente novamente.",
@@ -35534,6 +35538,10 @@
     "fileName": "Nome do arquivo",
     "folderName": "Caminho da pasta",
     "createIn": "Criar em {{ directory }}",
+    "creationInDirectory": "Será criado em {{ dir }}/",
+    "creationInRoot": "Será criado na raiz do projeto.",
+    "creationPathPreview": "Caminho a criar: {{ path }}",
+    "creationUseRoot": "Usar raiz",
     "contextActions": "Ações do explorador",
     "resizeExplorer": "Redimensionar o explorador de arquivos",
     "resizeCopilot": "Redimensionar o painel do copiloto de autoria",
@@ -41642,7 +41650,7 @@
     "contentError": "Não foi possível carregar o questionário deste desafio.",
     "loading": "Buscando respostas avaliadas...",
     "loadErrorTitle": "Não foi possível carregar as respostas",
-    "expiredBody": "O prazo para modificar esta resposta venceu. A nota anterior é mantida e a retificação não foi salva.",
+    "expiredBody": "O prazo de correção desta entrega encerrou, então suas notas não podem mais ser alteradas. Esta retificação não foi salva e a nota atual é mantida.",
     "bulk": {
       "openButton": "Retificar as {{ count }} respostas",
       "confirmButton": "Retificar {{ count }} respostas",
@@ -45638,6 +45646,8 @@
       "title": "Regras do desafio",
       "description": "Já vêm com valores padrão. Mude só o que precisar.",
       "resetDefaults": "Voltar aos valores padrão",
+      "resetToast": "Os valores padrão das regras foram restaurados.",
+      "undoReset": "Desfazer",
       "difficultyLabel": "Dificuldade",
       "difficulty": {
         "BASIC": "Fácil",
@@ -45938,6 +45948,7 @@
       "enableFailed": "O desafio foi publicado, mas o nó não foi habilitado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "hideFailed": "O desafio foi publicado, mas o nó não pôde ser ocultado. Toque em «Tentar novamente»: ele não é criado nem publicado de novo.",
       "contentFailed": "O desafio e seu nó foram salvos, mas não as perguntas: revise-as em «Conteúdo» e tente de novo.",
+      "theoryServiceUnavailable": "O desafio e seu nó foram salvos, mas o serviço de perguntas não está disponível no momento. Toque em «Tentar novamente» em alguns minutos: nenhum outro desafio é criado.",
       "editNotLoaded": "O desafio não foi carregado para edição. Recarregue a página e tente de novo. Nada foi salvo.",
       "editContentPartial": "O desafio foi salvo, mas as perguntas não: {{ reason }}",
       "editGeneralPartial": "O nó foi salvo, mas os dados gerais do desafio não: {{ reason }}",
@@ -45946,6 +45957,10 @@
     "leaveDraft": "O desafio já foi criado como rascunho e não é adicionado à seção. Ele fica no «Catálogo de Desafios», onde você pode continuar editando ou arquivá-lo.",
     "toast": {
       "added": "«{{ name }}» foi adicionado à seção."
+    },
+    "draftRestored": {
+      "message": "Recuperamos seu rascunho não salvo.",
+      "discard": "Começar do zero"
     },
     "node": {
       "title": "Origem do desafio e ícone",

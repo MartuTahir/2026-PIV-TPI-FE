@@ -52,7 +52,11 @@ export const GENERATION_STATUS_TONES: Record<
       [attr.aria-label]="'theoretical.generator.list.label' | t"
     >
       @for (request of requests(); track request.id) {
-        <li class="request" [class.followed]="request.id === followedId()">
+        <li
+          class="request"
+          [class.followed]="request.id === followedId()"
+          [class.just-created]="request.id === highlightId()"
+        >
           <!-- ui-review: a variable of the template, not a text. -->
           @let about = aboutOf(request);
           @if (about.title) {
@@ -128,6 +132,8 @@ export class GenerationRequestListComponent {
   readonly view = input<ViewMode>('list');
   /** The request whose status the page is following, if any. */
   readonly followedId = input<string | undefined>(undefined);
+  /** The request just sent: its card comes in with a short animation so the eye finds it. */
+  readonly highlightId = input<string | undefined>(undefined);
   /** The professor wants to follow a request. */
   readonly followed = output<GenerationRequest>();
   /** The professor wants to review the draft of a ready request (HU86). */
