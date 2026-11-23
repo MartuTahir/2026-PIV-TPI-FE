@@ -7,6 +7,8 @@ import type {
 import type { ItemLedgerEntry } from './item-ledger';
 import {
   MARKET_CHEST_XP_KIND,
+  XP_BONUS_KIND,
+  isBonusPart,
   isOrderRef,
   joinTransactions,
   mergeParts,
@@ -562,7 +564,7 @@ export function toWalletMovements(
       .map((entry, index) => {
         const kind = xpMovementKind(entry);
         if (kind === 'MARKET_CHEST') {
-          return chestXpMovement(entry, name(XP_KIND_KEYS[kind]), index);
+          return [chestXpMovement(entry, name(XP_KIND_KEYS[kind]), index)];
         }
         const title = challengeTitles.get(entry.idAttempt?.toLowerCase() ?? '');
         const challengeKey =
@@ -573,7 +575,7 @@ export function toWalletMovements(
           kind !== 'OTHER' && title !== undefined
             ? translate(challengeKey, { challenge: title })
             : name(XP_KIND_KEYS[kind]);
-        return {
+        const movement: WalletMovement = {
           // Roadmap sends no row id: the attempt and its revision identify the movement, and
           // the index keeps the key unique for the rows recorded before the attempt was kept.
           id: `xp-${entry.idAttempt ?? 'legacy'}-${entry.resultRevision ?? 0}-${index}`,
@@ -589,9 +591,40 @@ export function toWalletMovements(
           balanceAfter: null,
           occurredAt: new Date(entry.recordedAt),
         };
-      }),
+        return withXpBonus(movement, entry.bonusXp);
+      })
+      .flat(),
   ];
   return rows.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+}
+
+/**
+ * The XP of a challenge split in what the challenge gave and the daily goal or streak bonus that
+ * Roadmap reports inside it (tpi-roadmap#518), as two parts of the same transaction. Without a
+ * bonus, or with one that does not fit inside the XP (not the same sign, or larger), the movement
+ * stays whole. When the bonus is all the XP, only the bonus part is left.
+ */
+function withXpBonus(
+  movement: WalletMovement,
+  bonusXp: number | null | undefined,
+): WalletMovement[] {
+  const bonus = bonusXp ?? 0;
+  const fits =
+    Number.isFinite(bonus) &&
+    bonus !== 0 &&
+    Math.sign(bonus) === Math.sign(movement.amount) &&
+    Math.abs(bonus) <= Math.abs(movement.amount);
+  if (!fits) {
+    return [movement];
+  }
+  const bonusPart: WalletMovement = {
+    ...movement,
+    id: `${movement.id}-bonus`,
+    amount: bonus,
+    kind: XP_BONUS_KIND,
+  };
+  const rest = movement.amount - bonus;
+  return rest === 0 ? [bonusPart] : [{ ...movement, amount: rest }, bonusPart];
 }
 
 /**
@@ -695,7 +728,7 @@ export function joinWalletTransactions(
       return head;
     }
     // A reversal of a challenge writes one coins entry per credit it undoes: they read as one.
-    const [first, ...joined] = joinLegs([head, ...legs]);
+    const [first, ...joined] = joinLegs([head, ...bonusAfterItsResource(legs)]);
     return {
       ...first,
       title: isOrderRef(head.transactionRef)
@@ -706,6 +739,21 @@ export function joinWalletTransactions(
       legs: joined,
     };
   });
+}
+
+/**
+ * The legs in the order they came, each bonus moved right after the last leg of its resource, so
+ * a row reads "+250 XP · +1 XP de bono · +100 monedas · +114 monedas de bono" whatever the order
+ * the ledgers wrote them in. With no leg of its resource the bonus goes first, right after the
+ * head, which is then the part it belongs to or the XP of the challenge.
+ */
+function bonusAfterItsResource(legs: readonly WalletMovement[]): WalletMovement[] {
+  const ordered = legs.filter(leg => !isBonusPart(leg.kind));
+  for (const bonus of legs.filter(leg => isBonusPart(leg.kind))) {
+    const last = ordered.map(leg => leg.resource).lastIndexOf(bonus.resource);
+    ordered.splice(last + 1, 0, bonus);
+  }
+  return ordered;
 }
 
 /** True when two legs move the same thing: the same item, or the same resource without one. */

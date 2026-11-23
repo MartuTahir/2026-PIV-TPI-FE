@@ -11,6 +11,7 @@ import {
 
 import {
   GenericButton,
+  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
@@ -52,6 +53,7 @@ import type {
 } from '../../data-access/accounting-movements';
 import type { ItemArt } from '../../data-access/item-art';
 import type { MovementItem } from '../../data-access/movement-item';
+import { isBonusPart } from '../../data-access/movement-transactions';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { RegionalFormatService } from '../../../../core/format';
@@ -87,6 +89,7 @@ interface DayView extends MovementDayGroup {
   imports: [
     AnnouncePaginationDirective,
     TPipe,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -363,7 +366,25 @@ export class WalletMovementsComponent {
       const count = Math.abs(movement.amount) === 1 ? 'One' : 'Other';
       return this.text(`accounting.itemLedger.units.${movement.item.unit}${count}`);
     }
+    // A daily goal or streak bonus says it beside its amount: "+114 monedas de bono".
+    if (isBonusPart(movement.kind)) {
+      if (movement.resource === 'xp') {
+        return this.text('accounting.movements.units.xpBonus');
+      }
+      const one = Math.abs(movement.amount) === 1;
+      return this.text(`accounting.movements.units.${one ? 'coinBonusOne' : 'coinBonusOther'}`);
+    }
     return this.unitOf(movement.resource, movement.amount);
+  }
+
+  /** True when the part is a daily goal or streak bonus: it carries a visible "Bono" tag. */
+  protected isBonus(part: WalletMovement): boolean {
+    return isBonusPart(part.kind);
+  }
+
+  /** True when some part of the row is a daily goal or streak bonus, which the detail explains. */
+  protected hasBonus(movement: WalletMovement): boolean {
+    return movementParts(movement).some(part => isBonusPart(part.kind));
   }
 
   /** What a row moved, one entry per resource: the coins of a purchase and the item it gave. */

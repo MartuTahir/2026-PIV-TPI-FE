@@ -21677,7 +21677,9 @@
         "movedItem": "Item",
         "usesLeft": "Usos restantes",
         "note": "Motivo",
-        "balance": "Saldo total"
+        "balance": "Saldo total",
+        "bonus": "Bônus",
+        "bonusValue": "Por meta diária ou sequência"
       },
       "resource": "Recurso",
       "resources": {
@@ -21747,7 +21749,10 @@
         "lifeOther": "vidas",
         "lifeLostOne": "vida perdida",
         "lifeLostOther": "vidas perdidas",
-        "xp": "XP"
+        "xp": "XP",
+        "coinBonusOne": "moeda de bônus",
+        "coinBonusOther": "moedas de bônus",
+        "xpBonus": "XP de bônus"
       },
       "withChallenge": {
         "gradeCorrection": "Correção de nota - {{ challenge }}",
@@ -33815,7 +33820,8 @@
         "noXp": "Sem XP",
         "coinsUnit": "moedas",
         "noCoins": "Sem moedas",
-        "noItems": "Nenhum item consumido"
+        "noItems": "Nenhum item consumido",
+        "bonus": "Bônus"
       },
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",

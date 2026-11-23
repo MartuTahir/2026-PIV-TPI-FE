@@ -17,6 +17,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericButtonStyle,
   GenericEmptyState,
@@ -66,6 +67,7 @@ import type {
   BackendOwnMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
 import { MAX_PAGES_PER_READ } from '../../data-access/read-all-pages';
+import { isBonusPart } from '../../data-access/movement-transactions';
 import { oldestStart, splitLedgers, xpForPage } from '../../data-access/wallet-page';
 import type { XpStretch } from '../../data-access/wallet-page';
 import {
@@ -246,6 +248,7 @@ function keptForCourse(
     TPipe,
     NgTemplateOutlet,
     RouterLink,
+    GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericEmptyState,
@@ -1157,13 +1160,24 @@ export class AccountingPageComponent {
     return movementParts(movement);
   }
 
+  /** True when the part is a daily goal or streak bonus: it carries a visible "Bono" tag. */
+  protected isBonus(movement: WalletMovement): boolean {
+    return isBonusPart(movement.kind);
+  }
+
   /** Unit written after the amount of a movement, in singular or plural. */
   protected movementUnit(movement: WalletMovement): string {
+    const one = Math.abs(movement.amount) === 1;
+    // A bonus says so to a screen reader too: "monedas de bono", "XP de bono".
+    if (this.isBonus(movement)) {
+      return movement.resource === 'xp'
+        ? this.label('accounting.movements.units.xpBonus')
+        : this.label(`accounting.movements.units.${one ? 'coinBonusOne' : 'coinBonusOther'}`);
+    }
     // XP is XP, one or many; the other two have a singular and a plural.
     if (movement.resource === 'xp') {
       return this.label('accounting.movements.units.xp');
     }
-    const one = Math.abs(movement.amount) === 1;
     const unit = movement.resource === 'lives' ? 'life' : 'coin';
     return this.label(`accounting.movements.units.${unit}${one ? 'One' : 'Other'}`);
   }

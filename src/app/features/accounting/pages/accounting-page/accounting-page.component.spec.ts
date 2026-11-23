@@ -1384,6 +1384,42 @@ describe('AccountingPageComponent', () => {
       expect(rows[0].querySelectorAll('.recent-amount app-resource-amount').length).toBe(2);
     });
 
+    it('tags each bonus of a challenge in the latest movements, beside its amount', async () => {
+      const { host } = await open('/accounting', {
+        coins: movementsPage(
+          [
+            { ...coin('c1'), amount: 100, sourceReferenceId: 'a-1' },
+            {
+              ...coin('c2'),
+              amount: 137,
+              movementType: 'CHALLENGE_BONUS_CREDIT',
+              sourceReferenceId: 'a-1',
+            },
+          ],
+          2,
+        ),
+        xp: [xpRow('a-1', { xp: 251, bonusXp: 1, recordedAt: '2026-10-07T10:00:05' })],
+      });
+      const [, latest] = Array.from(host.querySelectorAll('generic-section-card'));
+      const parts = Array.from(latest.querySelectorAll('.recent-row .recent-part'));
+      const text = (element: Element | null): string | null =>
+        element?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+
+      // Each bonus right after what the challenge gave of its resource, with its tag.
+      expect(parts.map(part => text(part.querySelector('app-resource-amount')))).toEqual([
+        '+250 XP',
+        '+1 XP de bono',
+        '+100 monedas',
+        '+137 monedas de bono',
+      ]);
+      expect(parts.map(part => text(part.querySelector('.bonus-tag')))).toEqual([
+        null,
+        'Bono',
+        null,
+        'Bono',
+      ]);
+    });
+
     it('leaves movements worth 0 out of the latest movements', async () => {
       const { host } = await open('/accounting', {
         coins: movementsPage([{ ...coin('zero'), amount: 0 }, coin('c1')], 2),
