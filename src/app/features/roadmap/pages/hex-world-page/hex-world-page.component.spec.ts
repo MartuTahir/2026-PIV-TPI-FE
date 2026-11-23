@@ -3517,7 +3517,7 @@ describe('PlayComponent', () => {
       openMarket!.click();
       await settle();
 
-      expect(navigate).toHaveBeenCalledWith(['/marketplace', 'course', COURSE_SEED_ID], {
+      expect(navigate).toHaveBeenCalledWith(['/courses', COURSE_SEED_ID, 'market'], {
         queryParams: { returnTo: router.url },
       });
     });
@@ -3531,7 +3531,7 @@ describe('PlayComponent', () => {
 
       fixture.componentInstance.goToMarket();
 
-      expect(navigate).toHaveBeenCalledWith(['/o/tup/marketplace', 'course', COURSE_SEED_ID], {
+      expect(navigate).toHaveBeenCalledWith(['/o/tup/courses', COURSE_SEED_ID, 'market'], {
         queryParams: { returnTo: world },
       });
     });

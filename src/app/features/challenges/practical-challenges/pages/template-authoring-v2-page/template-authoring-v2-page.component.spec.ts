@@ -140,6 +140,9 @@ import { LlmGradingRubricService } from '../../data-access/llm-grading-rubric.se
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
+import { RevisionPublicationComponent } from '../../retest/ui/revision-publication/revision-publication.component';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import type { ChallengeCatalog } from '../../../types/challenge-response';
 import {
   ChallengeCalibrationService,
   CourseCalibrationRunsService,
@@ -2521,6 +2524,158 @@ describe('TemplateAuthoringV2PageComponent', () => {
     }
   });
 
+  describe('publishing the new revision when the editor is left', () => {
+    const openStandalone = (): void => {
+      params.next(convertToParamMap({ origin: 'course', returnUrl: RETURN_URL }));
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    };
+    const openFromWizard = (): void => {
+      params.next(
+        convertToParamMap({ origin: 'course', returnUrl: RETURN_URL, returnTo: 'content' }),
+      );
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render([{ path: 'Main.java', content: 'class Main {}' }]);
+    };
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    let freezePublication: MockInstance<ChallengesService['freezePublication']>;
+    let getChallenge: MockInstance<ChallengesService['getChallenge']>;
+    let navigateByUrl: MockInstance<Router['navigateByUrl']>;
+
+    const commit = (): void => {
+      fixture.componentInstance.editContent('class Main { int answer = 42; }');
+      saveWithPrompt();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      const catalog = TestBed.inject(ChallengesService);
+      freezePublication = vi.spyOn(catalog, 'freezePublication').mockReturnValue(of(undefined));
+      getChallenge = vi
+        .spyOn(catalog, 'getChallenge')
+        .mockReturnValue(of({ type: 'PRACTICAL', status: 'PUBLISHED' } as ChallengeCatalog));
+      navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    });
+
+    it('freezes once, shows the dialog and leaves only when it ends, after a commit', () => {
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+      expect(freezePublication).toHaveBeenCalledWith('challenge-1');
+      expect(host().querySelector('tpi-revision-publication')).not.toBeNull();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+
+      (
+        fixture.debugElement.query(By.directive(RevisionPublicationComponent))
+          .componentInstance as RevisionPublicationComponent
+      ).finished.emit();
+      fixture.detectChanges();
+
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+    });
+
+    it('does not freeze twice for the same edit flow', () => {
+      openStandalone();
+      commit();
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave('/elsewhere')).toBe(true);
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not freeze when nothing was committed in the session', () => {
+      openStandalone();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(getChallenge).not.toHaveBeenCalled();
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not freeze when it was opened from the wizard, which freezes with its final save', () => {
+      openFromWizard();
+      commit();
+      fixture.componentInstance.leaveAfterCommit();
+      fixture.detectChanges();
+
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('freezes by itself when the wizard editor is left without the hand-back (browser back)', () => {
+      openFromWizard();
+      commit();
+
+      expect(fixture.componentInstance.canLeave(RETURN_URL)).toBe(false);
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+      expect(host().querySelector('tpi-revision-publication')).not.toBeNull();
+      // Asked once: the same flow does not freeze again.
+      expect(fixture.componentInstance.canLeave(RETURN_URL)).toBe(true);
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the commit of the last challenge when the page is reused for another one', () => {
+      openStandalone();
+      commit();
+
+      fixture.componentRef.setInput('challengeId', 'challenge-variant');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave('/elsewhere')).toBe(true);
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+    });
+
+    it('freezes the revision of the base when the page leaves it for a variant', () => {
+      openStandalone();
+      commit();
+
+      // The router asks the guard before the reused page gets the new param.
+      expect(
+        fixture.componentInstance.canLeave('/challenges/practical/edit/challenge-variant'),
+      ).toBe(false);
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledWith('challenge-1');
+    });
+
+    it('does not freeze a challenge that is not published', () => {
+      getChallenge.mockReturnValue(of({ type: 'PRACTICAL', status: 'DRAFT' } as ChallengeCatalog));
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the editor and offers to try again when the freeze fails', () => {
+      freezePublication.mockReturnValueOnce(throwError(() => new Error('boom')));
+      openStandalone();
+      commit();
+
+      fixture.componentInstance.cancelHeader();
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('la versión nueva no se pudo publicar');
+      expect(host().textContent).toContain('Reintentar');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+  });
+
   describe('commit message before a file save', () => {
     const popoverPanel = (): HTMLElement | null =>
       document.body
@@ -3775,6 +3930,51 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.componentInstance.backendRoot()).toBe('components/api');
+    });
+
+    // A private test created at the classic path of a stack challenge reached no component and the publication
+    // refused the template with HIDDEN_TEST_OUTSIDE_COMPONENT (2026-11-22).
+    it('creates the private tests of a stack challenge under its backend component', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({
+        ...challenge,
+        stackId: 'spring-boot',
+        componentsLayout: true,
+      });
+      api.templateFiles.hasValue = (): boolean => true;
+      api.templateFiles.value = (): unknown => [
+        { path: 'components/api/pom.xml', content: '<project/>' },
+      ];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+      const page = fixture.componentInstance;
+
+      expect(page.privateTestsDirectory()).toBe(
+        'tests/components/api/src/test/java/ar/edu/utn/hidden',
+      );
+      page.beginCreation('template');
+      page.chooseTemplate('private-test');
+      page.newName.set('ExtraHiddenTest.java');
+      page.createEntry();
+
+      const paths = page.draftFiles().map(file => file.path);
+      expect(paths).toContain(
+        'tests/components/api/src/test/java/ar/edu/utn/hidden/ExtraHiddenTest.java',
+      );
+      expect(paths.some(path => path.startsWith('tests/src/'))).toBe(false);
+    });
+
+    it('keeps the classic private tests folder of a challenge without a stack', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      api.challenge.hasValue = (): boolean => true;
+      api.challenge.value = (): unknown => ({ ...challenge, stackId: null });
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.privateTestsDirectory()).toBe(
+        'tests/src/test/java/ar/edu/utn/hidden',
+      );
     });
 
     it('detects a legacy stack tree under the backend component root', () => {

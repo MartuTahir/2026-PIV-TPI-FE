@@ -133,6 +133,39 @@ export function buildTemplateSyncRequest(
 }
 
 /**
+ * Whether two template reads show the same commits of `main` and `tests`: the branches did not move
+ * between them.
+ * @param before the read the sync body was built from
+ * @param after a later read of the same template
+ * @returns true when both commits are the same
+ */
+export function sameTemplateRefs(
+  before: { readonly mainSha: string; readonly testsSha: string },
+  after: { readonly mainSha: string; readonly testsSha: string },
+): boolean {
+  return before.mainSha === after.mainSha && before.testsSha === after.testsSha;
+}
+
+/**
+ * Whether the files of a template read already hold the code and tests of the document: a sync that
+ * landed before its answer was lost, or an earlier run that wrote the same files.
+ * @param files the files of the read
+ * @param template the code and tests of the document
+ * @returns true when every incoming file has the same content and no stale test file remains
+ */
+export function isTemplateInPlace(
+  files: readonly WorkspaceFileDto[],
+  template: ImportPracticalTemplate,
+): boolean {
+  const current = new Map(files.map(file => [file.path, file.content]));
+  const incoming = composeTemplateFiles([], template);
+  return (
+    incoming.every(file => current.get(file.path) === file.content) &&
+    staleTestPaths(files, template).length === 0
+  );
+}
+
+/**
  * A UUID-shaped id derived from a seed, the same for the same seed. Four 32-bit FNV-1a hashes with
  * different offsets make the 128 bits; the version and variant bits are set as for a v4 UUID. It is
  * an idempotency id, not a secret, so a fast hash is enough and keeps the step synchronous.
