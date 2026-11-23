@@ -659,6 +659,15 @@ function baseFailureOf(
         otherMethod: true,
         reload: false,
       };
+    case 'SERVICE_UNAVAILABLE':
+      // The step was reverted because its opening could not be enqueued: the same move can go again.
+      return {
+        tone: 'danger',
+        text: translate('calibrationCopilot.notices.serviceUnavailable'),
+        retry: true,
+        otherMethod: false,
+        reload: false,
+      };
     default:
       return {
         tone: 'warning',

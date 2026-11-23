@@ -292,6 +292,11 @@ export class CopilotStore {
   /** The key of the rehearsal in progress or of its last retriable failure. */
   private rehearseKey: { intent: string; key: string } | null = null;
   /**
+   * The stage move a 503 could not prepare. The server reverted the stage, so Retry reads the
+   * session again and asks for the same move with the revision that came back.
+   */
+  private retryStage: CopilotStage | null = null;
+  /**
    * Why the last edit of the skills was rejected, one entry per skill. The skills task marks each row
    * with it, so the failure is told once and `notice` stays empty.
    */
@@ -366,6 +371,7 @@ export class CopilotStore {
     this.handoffKey = null;
     this.generateCasesKey = null;
     this.rehearseKey = null;
+    this.retryStage = null;
     this.optimisticText.set(null);
     this.notice.set(null);
     this.openingFailed.set(false);
@@ -456,6 +462,14 @@ export class CopilotStore {
    * answer instead of starting a second one. Also asks again after the poll gave up waiting.
    */
   retry(): void {
+    const stage = this.retryStage;
+    if (stage !== null && this.notice() === 'SERVICE_UNAVAILABLE') {
+      this.retryStage = null;
+      this.notice.set(null);
+      // The failed move was reverted, so the revision changed: read the session, then ask again.
+      this.reload(() => this.goToStage(stage));
+      return;
+    }
     const pending = this.pendingTurn();
     if (pending && (this.followingId === null || this.notice() === 'STILL_THINKING')) {
       this.notice.set(null);
@@ -486,6 +500,7 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.failedTurn.set(null);
+    this.retryStage = null;
     this.intent = null;
     this.skillProblems.set([]);
     this.caseProblems.set([]);
@@ -503,6 +518,7 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.failedTurn.set(null);
+    this.retryStage = null;
     this.skillProblems.set([]);
     this.caseProblems.set([]);
     this.fieldProblems.set([]);
@@ -540,10 +556,14 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.failedTurn.set(null);
+    this.retryStage = null;
     this.skillProblems.set([]);
     this.caseProblems.set([]);
     this.fieldProblems.set([]);
-    this.mutate(this.api.goToStage(this.course, session.id, stage, session.revision));
+    this.retryStage = stage;
+    this.mutate(this.api.goToStage(this.course, session.id, stage, session.revision), () => {
+      this.retryStage = null;
+    });
   }
 
   /**
@@ -627,6 +647,7 @@ export class CopilotStore {
     if (!session || !this.course || this.handingOff()) return;
     this.notice.set(null);
     this.failedTurn.set(null);
+    this.retryStage = null;
     const intent = `${session.id}|${session.revision}`;
     if (this.handoffKey?.intent !== intent) {
       this.handoffKey = { intent, key: newIdempotencyKey() };
@@ -703,6 +724,7 @@ export class CopilotStore {
     this.notice.set(null);
     this.resumedFrom.set(null);
     this.failedTurn.set(null);
+    this.retryStage = null;
     this.skillProblems.set([]);
     this.caseProblems.set([]);
     this.fieldProblems.set([]);
@@ -724,14 +746,21 @@ export class CopilotStore {
       });
   }
 
-  /** Reads the session again (after a conflict, or when the poll gave up). */
-  reload(): void {
+  /**
+   * Reads the session again (after a conflict, or when the poll gave up).
+   *
+   * @param onRead runs after the session was adopted, with the revision it brought back
+   */
+  reload(onRead?: () => void): void {
     if (!this.course || !this.sessionId) return;
     this.api
       .session(this.course, this.sessionId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: session => this.adopt(session),
+        next: session => {
+          this.adopt(session);
+          onRead?.();
+        },
         error: failure => this.onFailure(failure),
       });
   }
@@ -778,6 +807,7 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.failedTurn.set(null);
+    this.retryStage = null;
     this.skillProblems.set([]);
     this.caseProblems.set([]);
     this.fieldProblems.set([]);
@@ -802,6 +832,7 @@ export class CopilotStore {
     this.notice.set(null);
     this.openingFailed.set(false);
     this.failedTurn.set(null);
+    this.retryStage = null;
     this.skillProblems.set([]);
     this.caseProblems.set([]);
     this.fieldProblems.set([]);
@@ -971,6 +1002,7 @@ export class CopilotStore {
    */
   private onFailure(failure: unknown): void {
     const code = copilotCodeOf(failure);
+    if (code !== 'SERVICE_UNAVAILABLE') this.retryStage = null;
     this.skillProblems.set([]);
     this.caseProblems.set([]);
     this.fieldProblems.set([]);

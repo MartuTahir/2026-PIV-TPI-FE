@@ -1134,6 +1134,28 @@ describe('CopilotStore', () => {
       expect(store.turnNotice()).toBe('CASES_NOT_IN_STAGE');
     });
 
+    it('tells a step the service could not prepare, and retries it with the reverted revision', () => {
+      setUp();
+      api.activeSession.mockReturnValue(of(sessionView({ stage: 'SCOPE', revision: 2 })));
+      store.enter('c-1');
+      api.goToStage.mockReturnValueOnce(
+        throwError(() => copilotFailure(503, 'SERVICE_UNAVAILABLE')),
+      );
+
+      store.goToStage('FOCUS');
+      expect(store.notice()).toBe('SERVICE_UNAVAILABLE');
+
+      // The server reverted the stage, so the session comes back with a newer revision.
+      api.session.mockReturnValue(of(sessionView({ stage: 'SCOPE', revision: 3 })));
+      api.goToStage.mockReturnValue(of(sessionView({ stage: 'FOCUS', revision: 4 })));
+      store.retry();
+
+      expect(api.session).toHaveBeenCalledWith('c-1', 'session-1');
+      expect(api.goToStage).toHaveBeenLastCalledWith('c-1', 'session-1', 'FOCUS', 3);
+      expect(store.notice()).toBeNull();
+      expect(store.stage()).toBe('FOCUS');
+    });
+
     it('drops the failed turn before saving an edit, moving a stage or handing off', () => {
       setUp();
       store.enter('c-1');

@@ -47826,7 +47826,8 @@
       "network": "There is no connection to the server. Your text is still in the message box.",
       "stillThinking": "I'm still thinking. You can wait or ask again.",
       "unexpected": "Something did not go as expected. Try again in a moment.",
-      "casesNotInStage": "Conversations are generated in the Conversations step."
+      "casesNotInStage": "Conversations are generated in the Conversations step.",
+      "serviceUnavailable": "We could not prepare this step. It is not something you did; try again in a few seconds."
     },
     "actions": {
       "send": "Send",

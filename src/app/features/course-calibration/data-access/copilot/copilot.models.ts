@@ -161,6 +161,9 @@ export const COPILOT_ERROR_CODES = [
   // 422 of a draft edit: a challenge chose to inherit the skills of a course with no active
   // calibration. Sent in `errors[]` with path `/patch/{i}/inherit` (see the store).
   'SKILLS_NOT_INHERITABLE',
+  // 503 of a stage move: the stage was applied but its opening could not be enqueued, so the server
+  // reverted it and the teacher can ask for it again.
+  'SERVICE_UNAVAILABLE',
 ] as const;
 export type CopilotErrorCode = (typeof COPILOT_ERROR_CODES)[number];
 

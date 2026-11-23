@@ -47826,7 +47826,8 @@
       "network": "Sem conexão com o servidor. Seu texto continua na caixa de mensagem.",
       "stillThinking": "Ainda estou pensando. Você pode esperar ou consultar de novo.",
       "unexpected": "Algo não saiu como esperávamos. Tente de novo em instantes.",
-      "casesNotInStage": "As conversas são geradas na etapa Conversas."
+      "casesNotInStage": "As conversas são geradas na etapa Conversas.",
+      "serviceUnavailable": "Não conseguimos preparar esta etapa. Não é algo que você tenha feito; tente de novo em alguns segundos."
     },
     "actions": {
       "send": "Enviar",

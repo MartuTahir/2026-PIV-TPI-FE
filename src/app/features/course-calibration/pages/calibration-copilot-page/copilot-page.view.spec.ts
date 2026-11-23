@@ -81,8 +81,8 @@ describe('copilot page view builders', () => {
   describe('failures', () => {
     it('shows the errors.byCode text of every copilot code, never the backend detail', () => {
       for (const code of COPILOT_ERROR_CODES) {
-        // The conflict has its own sentence (tested on its own below).
-        if (code === 'COPILOT_REVISION_CONFLICT') continue;
+        // These have their own sentence (tested on their own below).
+        if (code === 'COPILOT_REVISION_CONFLICT' || code === 'SERVICE_UNAVAILABLE') continue;
         const view = failureOf(code, translate);
         expect(view?.text, code).toBe(`errors.byCode.${code}`);
       }
@@ -108,6 +108,16 @@ describe('copilot page view builders', () => {
       });
       expect(failureOf('COPILOT_TURN_IN_PROGRESS', translate)).toMatchObject({
         retry: false,
+        otherMethod: false,
+        reload: false,
+      });
+    });
+
+    it('tells a step the service could not prepare, with its own text, and offers retrying it', () => {
+      expect(failureOf('SERVICE_UNAVAILABLE', translate)).toMatchObject({
+        tone: 'danger',
+        text: 'calibrationCopilot.notices.serviceUnavailable',
+        retry: true,
         otherMethod: false,
         reload: false,
       });
@@ -192,9 +202,10 @@ describe('copilot page view builders', () => {
 
     it('covers every code the contract lists', () => {
       const codes: CopilotErrorCode[] = [...COPILOT_ERROR_CODES];
-      // 15 at contract v1, COPILOT_STAGE_INVALID and COPILOT_SESSION_FINISHED (phase 3), and the three
-      // codes of D5: the two a turn of cases can end with and SKILLS_NOT_INHERITABLE (422 of a draft edit).
-      expect(codes.length).toBe(20);
+      // 15 at contract v1, COPILOT_STAGE_INVALID and COPILOT_SESSION_FINISHED (phase 3), the three
+      // codes of D5 (two a turn of cases can end with, SKILLS_NOT_INHERITABLE of a draft edit), and
+      // SERVICE_UNAVAILABLE (503 of a stage move whose opening could not be enqueued).
+      expect(codes.length).toBe(21);
     });
   });
 
