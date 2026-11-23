@@ -34230,8 +34230,6 @@
         "simulate": "Probar con un estudiante de ejemplo",
         "advanced": "Mostrar opciones avanzadas",
         "advancedHint": "Prioridad de cada evaluación.",
-        "recalculate": "Recalcular notas de intentos anteriores",
-        "recalculateHint": "Vuelve a calcular las notas ya publicadas con la versión en uso. No vuelve a ejecutar el código ni la IA, ni genera devoluciones nuevas.",
         "checks": {
           "what": "Qué se mira",
           "whatOne": "1 cosa para corregir",
