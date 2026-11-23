@@ -70,6 +70,11 @@ import type { NodeRow } from './unit-node-list.component';
         <generic-button variant="ghost" (click)="dismissed.emit()">
           {{ 'common.actions.close' | t }}
         </generic-button>
+        @if (row()?.readable; as readable) {
+          <generic-button variant="primary" (click)="read.emit(row()!.id)">
+            {{ (readable.reread ? 'nodeMenu.reread' : 'nodeMenu.read') | t }}
+          </generic-button>
+        }
         @if (row()?.action ?? row()?.locate; as action) {
           <generic-button variant="success" (click)="navigate.emit(action.targetId)">
             {{ (action.button ? 'nodeMenu.goPrerequisite' : 'nodeMenu.go') | t }}
@@ -85,4 +90,6 @@ export class NodeMenuDetailComponent {
   readonly names = input<ReadonlyMap<string, string>>(new Map());
   readonly dismissed = output<void>();
   readonly navigate = output<string>();
+  /** The student asks to read this content node: the world walks there and opens the reading. */
+  readonly read = output<string>();
 }

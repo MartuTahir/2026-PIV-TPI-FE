@@ -32451,6 +32451,7 @@
   "roadmapShell": {
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
+    "streakBestShort": "best {{ n }}",
     "streakLost": "No streak yet"
   },
   "teacherHome": {
@@ -43632,7 +43633,9 @@
     "goNamed": "Go to {{ name }}",
     "details": "More details",
     "detailsNamed": "More details about {{ name }}",
-    "goPrerequisite": "Go to prerequisite"
+    "goPrerequisite": "Go to prerequisite",
+    "read": "Read",
+    "reread": "Read again"
   },
   "worldMenu": {
     "sections": "Menu sections",

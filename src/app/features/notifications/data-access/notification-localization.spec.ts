@@ -135,5 +135,27 @@ describe('notification-localization', () => {
         active: 'true',
       });
     });
+
+    it('also offers camelCase keys in snake_case, as the dictionary writes its placeholders', () => {
+      expect(formatParams({ courseName: 'Programación 3' })).toEqual({
+        courseName: 'Programación 3',
+        course_name: 'Programación 3',
+      });
+    });
+
+    it('fills the course name of a wellbeing notice that arrived in camelCase', () => {
+      const wellbeing = new FakeI18nPort({
+        'notifications.codes.WELLBEING_STATE_CHANGED.body':
+          'Tu estado de bienestar cambió en {{ course_name }}.',
+      });
+      const item = makeNotification({
+        category: 'WELLBEING',
+        notificationType: 'WELLBEING_STATE_CHANGED',
+        params: { courseName: 'Programación 3' },
+      });
+      expect(resolveNotificationBody(item, wellbeing)).toBe(
+        'Tu estado de bienestar cambió en Programación 3.',
+      );
+    });
   });
 });
