@@ -16,7 +16,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AppDateTimePipe } from '../../../../core/format';
-import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
+import { PAGE_SIZE } from '../../../../core/pagination';
+import {
+  COMMUNITY_MAX_PAGE_SIZE,
+  COMMUNITY_TABLE_PAGE_SIZES,
+} from '../../data-access/community.models';
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 import type { ModeratorRow, ModeratorStatus } from '../../data-access/cohort-moderators.store';
 
@@ -96,7 +100,8 @@ export class ModeratorsHistoryTableComponent {
   /** Another rows-per-page choice was picked in the pager. */
   readonly pageSizeChange = output<number>();
 
-  protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
+  protected readonly pageSizeOptions = COMMUNITY_TABLE_PAGE_SIZES;
+  protected readonly maxPageSize = COMMUNITY_MAX_PAGE_SIZE;
 
   /** Same order as the other tabs: date, person, detail, status, more detail, reason, actions. */
   protected readonly columns = computed<GenericTableColumn[]>(() => {

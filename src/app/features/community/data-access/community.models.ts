@@ -552,6 +552,9 @@ export const MAX_MODERATION_REASON_LENGTH = 500;
 /** Longest resolution note the backend accepts. */
 export const MAX_RESOLUTION_NOTES_LENGTH = 500;
 
+/** Maximum page size accepted by the community service endpoints. */
+export const COMMUNITY_MAX_PAGE_SIZE = 50;
+
 /** Reports shown per page of the tray. */
 export const MODERATION_PAGE_SIZE: number = PAGE_SIZE.dense;
 
@@ -560,9 +563,11 @@ export const MODERATION_AUDIT_PAGE_SIZE: number = PAGE_SIZE.dense;
 
 /**
  * Sizes the pagers of the moderation tables offer (reports, audit and moderators history),
- * following the kit standard; each table starts on its own default size.
+ * following the kit standard up to the backend cap (50); each table starts on its own default size.
  */
-export const COMMUNITY_TABLE_PAGE_SIZES: readonly number[] = PAGE_SIZE_OPTIONS.dense;
+export const COMMUNITY_TABLE_PAGE_SIZES: number[] = PAGE_SIZE_OPTIONS.dense.filter(
+  size => size <= COMMUNITY_MAX_PAGE_SIZE,
+);
 
 // --- Moderation audit (HU-C6.6) ----------------------------------------------------
 
