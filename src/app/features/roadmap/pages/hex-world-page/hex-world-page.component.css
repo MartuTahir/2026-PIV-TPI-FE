@@ -316,6 +316,12 @@
   color: var(--tpi-text-secondary);
 }
 
+/* The text of a start or end sign keeps the teacher's line breaks. */
+.hud-boundary-text {
+  white-space: pre-line;
+  text-align: start;
+}
+
 /* The note under the title of the node list reads centered, like the title */
 .hud-panel-contents .hud-text {
   text-align: center;

@@ -10,6 +10,8 @@ import { missingRuleOf } from '../../domain/missing-rule';
 import { blockReasonOf } from '../../domain/unlock-rules';
 import {
   Activity,
+  type BoundaryText,
+  type NodeBoundary,
   Student,
   Connection,
   CourseMaterials,
@@ -380,6 +382,47 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     return of(structuredClone(activity));
   }
 
+  updateBoundaryText(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    text: BoundaryText,
+  ): Observable<Activity> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    const activity = section?.activities.find(a => a.id === activityId && a.boundary);
+    if (!roadmap || !activity)
+      return throwError(() => new RoadmapApiError(`Node ${activityId} not found`, 404));
+    activity.name = text.name;
+    activity.description = text.description || undefined;
+    this.save(roadmap);
+    return of(structuredClone(activity));
+  }
+
+  restoreBoundaries(courseCohortId: string, sectionId: string): Observable<Activity[]> {
+    const roadmap = this.roadmapOf(courseCohortId);
+    const section = roadmap && this.section(roadmap, sectionId);
+    if (!roadmap || !section)
+      return throwError(() => new RoadmapApiError(`Section ${sectionId} not found`, 404));
+    const defaults: Record<NodeBoundary, string> = { start: 'Bienvenidos', end: 'Felicitaciones' };
+    const created = (['start', 'end'] as const)
+      .filter(boundary => !section.activities.some(activity => activity.boundary === boundary))
+      .map((boundary): Activity => ({
+        id: `${sectionId}-${boundary}-${Date.now().toString(36)}`,
+        name: defaults[boundary],
+        boundary,
+        isMandatory: false,
+        positionX: 0,
+        positionY: 0,
+        sortOrder: 0,
+      }));
+    const start = created.find(activity => activity.boundary === 'start');
+    const end = created.find(activity => activity.boundary === 'end');
+    section.activities = [...(start ? [start] : []), ...section.activities, ...(end ? [end] : [])];
+    this.save(roadmap);
+    return of(structuredClone(created));
+  }
+
   removeActivity(courseCohortId: string, sectionId: string, activityId: string): Observable<void> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
@@ -589,7 +632,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const activity =
       roadmap && this.section(roadmap, sectionId)?.activities.find(a => a.id === activityId);
     if (!roadmap || !activity)
-      return throwError(() => new RoadmapApiError(`No existe el nodo ${activityId}`, 404));
+      return throwError(() => new RoadmapApiError(`Node ${activityId} not found`, 404));
     activity.positionX = x;
     activity.positionY = y;
     this.save(roadmap);

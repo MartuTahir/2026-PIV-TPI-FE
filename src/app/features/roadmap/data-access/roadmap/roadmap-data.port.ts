@@ -6,6 +6,7 @@ import { Observable } from 'rxjs';
 
 import {
   Activity,
+  BoundaryText,
   CatalogRelationType,
   Student,
   Connection,
@@ -147,6 +148,21 @@ export abstract class RoadmapDataPort {
     activityId: string,
     dto: NewActivity,
   ): Observable<Activity>;
+  /**
+   * Renames the start or end node of a unit (HU-64) and replaces its text. Only those two fields
+   * are the teacher's on a boundary: the backend refuses any other change to it.
+   */
+  abstract updateBoundaryText(
+    courseCohortId: string,
+    sectionId: string,
+    activityId: string,
+    text: BoundaryText,
+  ): Observable<Activity>;
+  /**
+   * Creates again the start and the end the teacher deleted from a unit (HU-64), with their
+   * default name and no text. Returns the nodes created; none when the unit had both.
+   */
+  abstract restoreBoundaries(courseCohortId: string, sectionId: string): Observable<Activity[]>;
   abstract removeActivity(
     courseCohortId: string,
     sectionId: string,

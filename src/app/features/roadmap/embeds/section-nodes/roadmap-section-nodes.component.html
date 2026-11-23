@@ -24,6 +24,34 @@
     </div>
   }
 
+  @if (un && boundaries().start; as start) {
+    <app-boundary-node-card
+      #startCard
+      class="boundary-node"
+      boundary="start"
+      [node]="start"
+      [canWrite]="canWrite()"
+      [saving]="boundarySaving() === 'start'"
+      [error]="boundaryError().start ?? ''"
+      [removing]="boundaryRemoving() === 'start'"
+      (save)="saveBoundary('start', start, $event, startCard)"
+      (remove)="removeBoundary('start', start)"
+    />
+  }
+  @if (un && canWrite() && missingBoundaries() && missingBoundaries() !== 'end') {
+    <div class="boundary-restore">
+      <generic-button
+        variant="secondary"
+        size="sm"
+        icon="undo"
+        [disabled]="boundariesRestoring()"
+        (click)="restoreBoundaries()"
+      >
+        {{ 'roadmapNodes.boundary.restore.' + missingBoundaries() | t }}
+      </generic-button>
+    </div>
+  }
+
   <div class="node-list">
     <ul>
       @for (row of rows(); track rowKey(row)) {
@@ -256,6 +284,34 @@
       }
     </ul>
   </div>
+
+  @if (un && boundaries().end; as end) {
+    <app-boundary-node-card
+      #endCard
+      class="boundary-node"
+      boundary="end"
+      [node]="end"
+      [canWrite]="canWrite()"
+      [saving]="boundarySaving() === 'end'"
+      [error]="boundaryError().end ?? ''"
+      [removing]="boundaryRemoving() === 'end'"
+      (save)="saveBoundary('end', end, $event, endCard)"
+      (remove)="removeBoundary('end', end)"
+    />
+  }
+  @if (un && canWrite() && missingBoundaries() === 'end') {
+    <div class="boundary-restore">
+      <generic-button
+        variant="secondary"
+        size="sm"
+        icon="undo"
+        [disabled]="boundariesRestoring()"
+        (click)="restoreBoundaries()"
+      >
+        {{ 'roadmapNodes.boundary.restore.' + missingBoundaries() | t }}
+      </generic-button>
+    </div>
+  }
 </section>
 
 <!--

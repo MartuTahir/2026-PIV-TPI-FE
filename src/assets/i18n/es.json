@@ -30485,7 +30485,11 @@
     "reservedLifeOne": "Tenés 1 vida reservada en «{{ title }}». Terminá ese intento para poder usarla.",
     "reservedLifeMany": "Tenés {{ count }} vidas reservadas en «{{ title }}». Terminá esos intentos para poder usarlas.",
     "reservedLifeUnknownOne": "Tenés 1 vida reservada por un intento abierto. Terminá ese intento para poder usarla.",
-    "reservedLifeUnknownMany": "Tenés {{ count }} vidas reservadas por intentos abiertos. Terminá esos intentos para poder usarlas."
+    "reservedLifeUnknownMany": "Tenés {{ count }} vidas reservadas por intentos abiertos. Terminá esos intentos para poder usarlas.",
+    "boundary": {
+      "startFallback": "Este es el comienzo de la unidad. Seguí el camino para descubrir sus contenidos y desafíos.",
+      "endFallback": "Llegaste al final del camino de esta unidad."
+    }
   },
   "roadmapLabels": {
     "biome": {
@@ -31872,6 +31876,33 @@
         "embeddingUnavailable": "Hubo un problema del sistema.",
         "unknown": "No se pudo preparar este material."
       }
+    },
+    "boundary": {
+      "startKind": "Inicio",
+      "endKind": "Fin",
+      "startAria": "Inicio: {{ name }}",
+      "endAria": "Fin: {{ name }}",
+      "startGuide": "Así empieza la sección. Para sumar nodos usá «+ Añadir a la sección» y elegí un recurso, un repositorio de GitHub, un desafío o una subsección. Cada nodo que agregues aparece en esta lista, entre el inicio y el fin, y podés arrastrarlo para cambiar su orden.",
+      "endGuide": "Así termina la sección. Los nodos que sumes con «+ Añadir a la sección» quedan antes de este cierre. Podés cambiar este texto por un mensaje para tus alumnos.",
+      "edit": "Editar",
+      "editAria": "Editar «{{ name }}»",
+      "nameLabel": "Nombre",
+      "nameRange": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
+      "textLabel": "Texto",
+      "textHint": "Si lo dejás vacío se muestra la guía para sumar nodos.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "remove": "Borrar",
+      "removeAria": "Borrar «{{ name }}»",
+      "removeTitle": "¿Borrar «{{ name }}»?",
+      "removeLead": "Se quita de la sección y deja de verse en el modo aventura. Después podés restaurarlo, pero vuelve con su nombre y texto por defecto.",
+      "removeConfirm": "Borrar",
+      "restore": {
+        "start": "Restaurar inicio",
+        "end": "Restaurar fin",
+        "both": "Restaurar inicio y fin"
+      }
     }
   },
   "islandCard": {
@@ -32083,7 +32114,9 @@
     "lastRecoveryNode": "El curso necesita al menos un nodo de recuperación: no podés quitarlo ni cambiarle el perfil.",
     "recoveryRulesFailed": "El nodo quedó como recuperación, pero no pudimos quitar sus prerrequisitos. Revisá las reglas de la unidad y volvé a intentar.",
     "templateOk": "Roadmap creado a partir de la plantilla",
-    "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo."
+    "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo.",
+    "boundariesRestored": "Se restauraron el inicio y el fin de la sección.",
+    "boundariesRestoreFailed": "No se pudieron restaurar el inicio y el fin. Probá de nuevo en un momento."
   },
   "rulesWizard": {
     "discard": {

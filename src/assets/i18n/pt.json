@@ -30466,7 +30466,11 @@
     "reservedLifeOne": "Você tem 1 vida reservada em «{{ title }}». Termine essa tentativa para poder usá-la.",
     "reservedLifeMany": "Você tem {{ count }} vidas reservadas em «{{ title }}». Termine essas tentativas para poder usá-las.",
     "reservedLifeUnknownOne": "Você tem 1 vida reservada por uma tentativa aberta. Termine-a para poder usá-la.",
-    "reservedLifeUnknownMany": "Você tem {{ count }} vidas reservadas por tentativas abertas. Termine-as para poder usá-las."
+    "reservedLifeUnknownMany": "Você tem {{ count }} vidas reservadas por tentativas abertas. Termine-as para poder usá-las.",
+    "boundary": {
+      "startFallback": "Este é o começo da unidade. Siga o caminho para descobrir seus conteúdos e desafios.",
+      "endFallback": "Você chegou ao fim do caminho desta unidade."
+    }
   },
   "roadmapLabels": {
     "biome": {
@@ -31853,6 +31857,33 @@
         "embeddingUnavailable": "Houve um problema no sistema.",
         "unknown": "Não foi possível preparar este material."
       }
+    },
+    "boundary": {
+      "startKind": "Início",
+      "endKind": "Fim",
+      "startAria": "Início: {{ name }}",
+      "endAria": "Fim: {{ name }}",
+      "startGuide": "Assim começa a seção. Para adicionar nós, use «+ Adicionar à seção» e escolha um recurso, um repositório do GitHub, um desafio ou uma subseção. Cada nó que você adicionar aparece nesta lista, entre o início e o fim, e você pode arrastá-lo para mudar a ordem.",
+      "endGuide": "Assim termina a seção. Os nós que você adicionar com «+ Adicionar à seção» ficam antes deste fechamento. Você pode trocar este texto por uma mensagem para seus alunos.",
+      "edit": "Editar",
+      "editAria": "Editar «{{ name }}»",
+      "nameLabel": "Nome",
+      "nameRange": "O nome deve ter entre {{ min }} e {{ max }} caracteres.",
+      "textLabel": "Texto",
+      "textHint": "Se você deixar vazio, é mostrado o guia para adicionar nós.",
+      "cancel": "Cancelar",
+      "save": "Salvar",
+      "saving": "Salvando…",
+      "remove": "Excluir",
+      "removeAria": "Excluir «{{ name }}»",
+      "removeTitle": "Excluir «{{ name }}»?",
+      "removeLead": "É removido da seção e deixa de aparecer no modo aventura. Você pode restaurá-lo depois, mas ele volta com o nome e o texto padrão.",
+      "removeConfirm": "Excluir",
+      "restore": {
+        "start": "Restaurar início",
+        "end": "Restaurar fim",
+        "both": "Restaurar início e fim"
+      }
     }
   },
   "islandCard": {
@@ -32064,7 +32095,9 @@
     "lastRecoveryNode": "O curso precisa de pelo menos um nó de recuperação: você não pode removê-lo nem mudar o perfil.",
     "recoveryRulesFailed": "O nó ficou como recuperação, mas não foi possível remover seus pré-requisitos. Revise as regras da unidade e tente novamente.",
     "templateOk": "Roteiro criado a partir do template",
-    "templateFailed": "Não foi possível criar o roteiro a partir do template. Atualize a página para verificar se foi criado antes de tentar de novo."
+    "templateFailed": "Não foi possível criar o roteiro a partir do template. Atualize a página para verificar se foi criado antes de tentar de novo.",
+    "boundariesRestored": "O início e o fim da seção foram restaurados.",
+    "boundariesRestoreFailed": "Não foi possível restaurar o início e o fim. Tente novamente em instantes."
   },
   "rulesWizard": {
     "discard": {

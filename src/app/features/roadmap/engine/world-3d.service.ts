@@ -5,6 +5,8 @@ import { RewardChest, REWARD_CHEST_MODEL } from './reward-chest';
 import { RewardChestAura } from './reward-chest-aura';
 import { ClickDestinationMarker } from './click-destination-marker';
 import { InteractionMarker } from './interaction-marker';
+import { BoundarySign, type BoundarySignSpec } from './boundary-sign';
+import type { NodeBoundary } from '../data-access/roadmap/roadmap.models';
 import type { WorldInteractionTarget } from '../domain/world-interaction';
 import type { MinimapPoint, WorldMinimapSnapshot } from '../domain/world-minimap';
 import { findDesertDuelSite } from './desert-duel-site';
@@ -659,6 +661,8 @@ export interface WorldCallbacks {
   onNearTower: (tower: ModulePlaced | null) => void;
   onNearMarket: (market: ModulePlaced | null) => void;
   onAtCastle: (atCastle: boolean) => void;
+  /** The student came close to, or left, the sign of the unit's start or end (HU-64); null = none. */
+  onNearBoundary?: (boundary: NodeBoundary | null) => void;
   /** The student came close to, or left, the portal to a zone of the unit (HU-58); null = none. */
   onNearPortal?: (portal: PortalPlaced | null) => void;
   /** The student entered/left the talking range of a character (space only); null = none. */
@@ -1061,6 +1065,10 @@ export class World3dService {
   private readonly portals = new Map<string, PlacedPortal>();
   private lastNearPortalId: string | null = null;
   private lastAtCastle = false;
+  /** Signs of the unit's start and end (HU-64), with the name each one shows. */
+  private readonly boundarySigns = new Map<NodeBoundary, BoundarySign>();
+  private boundarySpecs: Partial<Record<NodeBoundary, BoundarySignSpec>> = {};
+  private lastNearBoundary: NodeBoundary | null = null;
 
   // Navigation ring around character's legs/feet pointing to the next section/tower/annex
   private guideIndicator: {
@@ -1320,6 +1328,125 @@ export class World3dService {
   /** Resets the reward chest animation state between game rounds. */
   resetRewardChest(): void {
     this.rewardChest?.reset();
+  }
+
+  /**
+   * Start and end nodes of the unit (HU-64): each one present gets a sign with its name, tied to a
+   * node of the route (`anchorId`: the first one for the start, the last one for the end). Without
+   * an anchor, or when the anchor is not drawn, the start stands by the spawn and the end in front
+   * of the final castle. An absent one (a zone uses its unit's) gets none. Safe to call before or
+   * after the world is built.
+   */
+  setBoundarySigns(signs: Partial<Record<NodeBoundary, BoundarySignSpec>>): void {
+    this.boundarySpecs = { ...signs };
+    if (this.layout && this.charController?.char && !this.isDestroyed) this.placeBoundarySigns();
+  }
+
+  private disposeBoundarySigns(): void {
+    for (const sign of this.boundarySigns.values()) sign.dispose();
+    this.boundarySigns.clear();
+    this.lastNearBoundary = null;
+  }
+
+  /** Builds the signs for the current specs where the student can walk up to them. */
+  private placeBoundarySigns(): void {
+    this.disposeBoundarySigns();
+    const layout = this.layout;
+    if (!layout || !this.charController?.char) return;
+    const [spawnX, spawnZ] = this.ax(layout.spawn.q, layout.spawn.r);
+    for (const boundary of ['start', 'end'] as const) {
+      const spec = this.boundarySpecs[boundary];
+      const label = spec?.label.trim();
+      if (!spec || !label) continue;
+      const spot =
+        this.boundaryAnchorSpot(spec.anchorId, spawnX, spawnZ) ??
+        this.boundaryFallbackSpot(boundary, spawnX, spawnZ);
+      if (spot) this.addBoundarySign(boundary, label, spot, spawnX, spawnZ);
+    }
+  }
+
+  /**
+   * Beside the node the sign is tied to, on the side the student comes from (the spawn), far
+   * enough that walking up to the node still selects the node and not the sign.
+   */
+  private boundaryAnchorSpot(
+    anchorId: string | undefined,
+    spawnX: number,
+    spawnZ: number,
+  ): { x: number; z: number } | null {
+    const anchor = anchorId ? this.nodeSpots.get(anchorId) : undefined;
+    if (!anchor) return null;
+    return this.boundarySignSpot(anchor.x, anchor.z, spawnX, spawnZ, anchor.half + this.sx * 1.5);
+  }
+
+  /** Without a drawn anchor: the start by the spawn, the end in front of the final castle. */
+  private boundaryFallbackSpot(
+    boundary: NodeBoundary,
+    spawnX: number,
+    spawnZ: number,
+  ): { x: number; z: number } | null {
+    const { x: castleX, z: castleZ } = this.castleXZ;
+    if (boundary === 'start') {
+      return this.boundarySignSpot(spawnX, spawnZ, castleX, castleZ, this.sx * 1.3);
+    }
+    const castle = this.colliders.find(c => Math.hypot(c.x - castleX, c.z - castleZ) < 0.01);
+    const reach = (castle?.r ?? this.sx) + this.sx * 1.1;
+    return this.boundarySignSpot(castleX, castleZ, spawnX, spawnZ, reach);
+  }
+
+  /**
+   * A free, walkable point at `reach` world units from (x, z), trying first the direction of (towardX,
+   * towardZ) and then turning around it; null when the island has no room.
+   */
+  private boundarySignSpot(
+    x: number,
+    z: number,
+    towardX: number,
+    towardZ: number,
+    reach: number,
+  ): { x: number; z: number } | null {
+    const base = Math.atan2(towardZ - z, towardX - x);
+    const clearance = this.sx * 0.45;
+    const ctl = this.charController;
+    for (const turn of [0.6, -0.6, 1.2, -1.2, 0, 1.8, -1.8, Math.PI]) {
+      const angle = base + turn;
+      const px = x + Math.cos(angle) * reach;
+      const pz = z + Math.sin(angle) * reach;
+      const free = this.colliders.every(c => Math.hypot(px - c.x, pz - c.z) > c.r + clearance);
+      const walkable = this.layout?.city === true || !ctl || this.walk.has(ctl.hexAt(px, pz));
+      if (free && walkable) return { x: px, z: pz };
+    }
+    return null;
+  }
+
+  private addBoundarySign(
+    boundary: NodeBoundary,
+    label: string,
+    spot: { x: number; z: number },
+    faceX: number,
+    faceZ: number,
+  ): void {
+    const sign = new BoundarySign(boundary, label);
+    const ground = this.groundY(spot.x, spot.z) + (this.layout?.city ? 0 : this.tileTop);
+    sign.group.position.set(spot.x, ground, spot.z);
+    // The board faces the way the student comes from.
+    sign.group.rotation.y = Math.atan2(faceX - spot.x, faceZ - spot.z);
+    this.scene.add(sign.group);
+    this.boundarySigns.set(boundary, sign);
+  }
+
+  /** The sign the student stands next to, if any. */
+  private nearestBoundarySign(from: GroundPoint): NodeBoundary | null {
+    let nearest: NodeBoundary | null = null;
+    let best = this.sx * 0.8;
+    for (const [boundary, sign] of this.boundarySigns) {
+      const d = Math.hypot(from.x - sign.group.position.x, from.z - sign.group.position.z);
+      if (d < best) {
+        best = d;
+        nearest = boundary;
+      }
+    }
+    return nearest;
   }
 
   /** Cached even before the GLB loads; proximity never controls readiness. */
@@ -2589,6 +2716,7 @@ export class World3dService {
     initialTheme: EnvironmentTheme = 'tabletop',
   ): Promise<void> {
     this.disposeRewardChest();
+    this.disposeBoundarySigns();
     this.disposeCityTerrain();
     this.layout = layout;
     this.nodeBarriers.dispose();
@@ -3482,6 +3610,7 @@ export class World3dService {
       }
     }
     this.charController.char?.position.set(sx0, this.groundY(sx0, sz0), sz0);
+    this.placeBoundarySigns();
     this.initGuideIndicator();
     // Eyes for first person: 90% of the character's normalized height.
     if (this.camController) this.camController.eyeHeight = this.sx * 0.5625 * 0.9;
@@ -4220,6 +4349,9 @@ export class World3dService {
           break;
         case 'castle':
           object = this.interactionBuildings.get('castle') ?? null;
+          break;
+        case 'boundary':
+          object = this.boundarySigns.get(target.id as NodeBoundary)?.group ?? null;
           break;
         case 'portal':
           object = this.portals.get(target.id)?.group ?? null;
@@ -5312,6 +5444,13 @@ export class World3dService {
       if (isAtCastle !== this.lastAtCastle) {
         this.lastAtCastle = isAtCastle;
         this.ngZone.run(() => this.callbacks?.onAtCastle(isAtCastle));
+      }
+
+      // Signs of the unit's start and end
+      const nearBoundary = this.nearestBoundarySign(char.position);
+      if (nearBoundary !== this.lastNearBoundary) {
+        this.lastNearBoundary = nearBoundary;
+        this.ngZone.run(() => this.callbacks?.onNearBoundary?.(nearBoundary));
       }
 
       // Unlock celebration ring (magenta pulse over a just-unlocked node)
@@ -7800,6 +7939,7 @@ export class World3dService {
     this.setSelectedNode(null);
     this.isDestroyed = true;
     this.disposeRewardChest();
+    this.disposeBoundarySigns();
     this.motionPreference = null;
     this.rewardChestAvailable = false;
     this.lastNearRewardChest = false;
