@@ -175,6 +175,30 @@ describe('GoalContributionFormComponent', () => {
     expect(fixture.componentInstance.raw()).toBe('100');
   });
 
+  it('keeps what the student typed when the same goal reloads as a new object', () => {
+    type('50');
+    setGoal({ confirmedAmount: 450, contributorsCount: 4 });
+    expect(fixture.componentInstance.raw()).toBe('50');
+    expect(field()?.value).toBe('50');
+  });
+
+  it('keeps the error shown after a submit when the same goal reloads', () => {
+    type('5');
+    submit();
+    const shownError = native().querySelector('.tpi-err')?.textContent;
+    expect(shownError).toBeTruthy();
+
+    setGoal({ confirmedAmount: 450 });
+
+    expect(native().querySelector('.tpi-err')?.textContent).toBe(shownError);
+  });
+
+  it('keeps the adjustment notice when the same goal reloads with the same limits', () => {
+    type('500');
+    setGoal({ contributorsCount: 4 });
+    expect(native().textContent).toContain('Lo ajustamos a 200 monedas');
+  });
+
   describe('available balance (Task-11814)', () => {
     const setAvailable = (available: number | null | undefined): void => {
       fixture.componentRef.setInput('available', available);
