@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -27,6 +28,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { reloadAfterWrite } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ApiError, httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { generateUuidV4 } from '../../../../../core/utils/secure-random-uuid';
@@ -988,6 +990,7 @@ export class ReviewAuthoringWorkbenchComponent {
   private readonly authoringService = inject(ReviewChallengeAuthoringService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   readonly authoring = this.authoringService.getAuthoring(() => this.challengeId());
 
@@ -1701,7 +1704,7 @@ export class ReviewAuthoringWorkbenchComponent {
       return next;
     });
     this.touch();
-    // Validación en tiempo real del archivo (extensión vs lenguaje, etc.)
+    // The file rules on screen as the path is typed: extension against the challenge language.
     this.reportFileProblems();
   }
 
@@ -1998,7 +2001,7 @@ export class ReviewAuthoringWorkbenchComponent {
             this.clearLocalDrafts(response.contentVersionId ?? null);
           }
           this.showMessage('vpcr.authoring.draftSaved', 'success');
-          this.authoring.reload();
+          reloadAfterWrite(this.authoring, this.injector);
         },
         error: (error: unknown) => {
           if (httpStatusOf(error) === 409) {
@@ -2006,7 +2009,7 @@ export class ReviewAuthoringWorkbenchComponent {
             // edits keep the stale version, so a save cannot overwrite the other author's
             // work without the author asking for it.
             this.conflictOpen.set(true);
-            this.authoring.reload();
+            reloadAfterWrite(this.authoring, this.injector);
             this.showMessage('vpcr.errors.conflict', 'danger');
             return;
           }
@@ -2085,7 +2088,7 @@ export class ReviewAuthoringWorkbenchComponent {
             // edits keep the stale version, so a save cannot overwrite the other author's
             // work without the author asking for it.
             this.conflictOpen.set(true);
-            this.authoring.reload();
+            reloadAfterWrite(this.authoring, this.injector);
             this.showMessage('vpcr.errors.conflict', 'danger');
             return;
           }
@@ -2115,7 +2118,7 @@ export class ReviewAuthoringWorkbenchComponent {
           this.showMessage('vpcr.authoring.published', 'success');
           // The badge and the READY branch of the local draft read the authoring aggregate:
           // without this read the header stayed on DRAFT and the autosave came back.
-          this.authoring.reload();
+          reloadAfterWrite(this.authoring, this.injector);
         },
         error: (error: unknown) => this.showError(error, 'vpcr.errors.ready'),
       });

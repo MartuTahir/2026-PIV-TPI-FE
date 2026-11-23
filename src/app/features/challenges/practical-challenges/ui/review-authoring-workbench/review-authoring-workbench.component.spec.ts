@@ -32,7 +32,8 @@ function resourceOf<T>(value: T | undefined, error?: unknown): unknown {
     isLoading: () => false,
     error: () => error,
     status: () => (error === undefined ? 'resolved' : 'error'),
-    reload: vi.fn(),
+    // A real resource starts the read and answers true, so `reloadAfterWrite` does not queue another.
+    reload: vi.fn(() => true),
   };
 }
 
