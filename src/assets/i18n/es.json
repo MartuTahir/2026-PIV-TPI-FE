@@ -33687,7 +33687,8 @@
         "noXp": "Sin XP",
         "coinsUnit": "monedas",
         "noCoins": "Sin monedas",
-        "noItems": "Sin ítems consumidos"
+        "noItems": "Sin ítems consumidos",
+        "bonus": "Bono"
       },
       "durationFormat": {
         "hms": "{{ hours }} h {{ minutes }} min {{ seconds }} s",
