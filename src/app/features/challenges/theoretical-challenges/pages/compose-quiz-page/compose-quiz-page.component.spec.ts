@@ -1340,6 +1340,100 @@ describe('ComposeQuizPageComponent', () => {
       expect(footerConfirm()?.disabled).toBe(false);
     });
 
+    it('keeps «Añadir al desafío» off for an open question the AI corrects until its last step', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse(true);
+      const form = editorForm();
+      form.aiCorrection.set(true);
+      form.statement.set('Explicá la inversión de dependencias.');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(form.stepCount()).toBe(4);
+      expect(page.writtenBeforeLastStep()).toBe(true);
+      expect(footerConfirm()?.disabled).toBe(true);
+
+      form.goToStep(3);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(page.writtenBeforeLastStep()).toBe(false);
+      expect(footerConfirm()?.disabled).toBe(false);
+
+      form.goToStep(1);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(page.writtenBeforeLastStep()).toBe(true);
+      expect(footerConfirm()?.disabled).toBe(true);
+    });
+
+    it('waits for the last step the moment the AI turns on, without the steps announced yet', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse(true);
+      const form = editorForm();
+      form.statement.set('Explicá la inversión de dependencias.');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(page.writtenBeforeLastStep()).toBe(false);
+
+      // No change detection in between: the form's effect has not told the page the four steps.
+      form.aiCorrection.set(true);
+      expect(page.writtenBeforeLastStep()).toBe(true);
+    });
+
+    it('does not add an open question before its last step, even if «Añadir al desafío» is reached', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse(true);
+      const form = editorForm();
+      form.aiCorrection.set(true);
+      form.statement.set('Explicá la inversión de dependencias.');
+      form.goToStep(1);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      page.confirmPicked();
+      fixture.detectChanges();
+
+      expect(page.selected()).toEqual([]);
+      expect(page.addOpen()).toBe(true);
+      expect(page.addTab()).toBe('write');
+    });
+
+    it('lets «Banco» add its picks while the open question waits for its steps, keeping it in «Escribir»', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse(true);
+      const form = editorForm();
+      form.aiCorrection.set(true);
+      form.statement.set('Explicá la inversión de dependencias.');
+      form.goToStep(1);
+      page.onAddTab('bank');
+      page.onBankCheck(firstQuestion, true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Only the bank pick counts here, and nothing waits for the steps on this tab.
+      expect(footerConfirm()?.textContent).toContain('Añadir al desafío (1)');
+      expect(footerConfirm()?.disabled).toBe(false);
+      expect(element.querySelector('app-quiz-add-panel .add-foot-hint')).toBeNull();
+
+      page.confirmPicked();
+      fixture.detectChanges();
+
+      expect(page.selected().map(selection => selection.kind)).toEqual(['bank']);
+      // The open question is not thrown away: the panel stays in «Escribir», on the same step.
+      expect(page.addOpen()).toBe(true);
+      expect(page.addTab()).toBe('write');
+      expect(editorForm().statement()).toBe('Explicá la inversión de dependencias.');
+      expect(editorForm().stepIndex()).toBe(1);
+    });
+
     /** Types into a real control of the open form, the way a person does. */
     function typeInto(control: HTMLInputElement | HTMLTextAreaElement, value: string): void {
       control.value = value;

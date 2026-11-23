@@ -15,6 +15,14 @@
   flex-wrap: wrap;
 }
 
+/* A name and its help «i»: together, and the name never shrinks under the button. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
 h3,
 h4,
 p {

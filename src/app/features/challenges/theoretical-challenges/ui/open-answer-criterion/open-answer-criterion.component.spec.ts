@@ -456,6 +456,20 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
       expect(state?.getAttribute('aria-live')).toBeNull();
     });
 
+    it('explains what the AI looks at and «Mejorar con IA» with a help beside each, never inside', () => {
+      setup();
+      const titleHelp = host().querySelector(
+        '.section-head .title-row button[aria-label="Ayuda: Qué mira la IA"]',
+      );
+      const improveHelp = host().querySelector(
+        '.assistant .improve-row button[aria-label="Ayuda: Mejorar con IA"]',
+      );
+
+      expect(titleHelp).not.toBeNull();
+      expect(titleHelp!.closest('h3')).toBeNull();
+      expect(improveHelp).not.toBeNull();
+    });
+
     it('puts the predefined rubric first, then the text, then the assistant', () => {
       setup();
       const order = [
