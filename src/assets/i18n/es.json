@@ -35085,6 +35085,7 @@
         "multiServiceUnavailable": "Esta composición ya tiene el máximo de servicios HTTP, y el componente que querés agregar también lo sería. Quitá uno de esos servicios o cambiá su función, y volvé a intentar.",
         "initialPathExists": "La primera composición reemplazaría archivos que tu borrador ya tiene con otro contenido. No se cambió nada: renombrá o quitá esos archivos y probá de nuevo.",
         "rootMoved": "El proyecto original se movió a su propia carpeta para que el nuevo componente quede a su lado. Revisá los archivos movidos y guardá para aplicar el cambio.",
+        "weightsShared": "Se repartieron los pesos de los tests para que sumen 100 %.",
         "rootMoveUnsaved": "Algunos archivos del proyecto original todavía no tienen contenido guardado, así que no se puede mover el proyecto. Guardá tu borrador primero y volvé a agregar el componente.",
         "rootPathConflict": "El proyecto original no se puede mover a su propia carpeta porque esa carpeta ya existe. Renombrala o quitala y probá de nuevo.",
         "gradingStackRequired": "Un componente seleccionado para corregir no tiene stack y ejecutaría otro lenguaje distinto al del desafío. Tu borrador no cambió; elegí un stack para ese componente e intentá de nuevo.",

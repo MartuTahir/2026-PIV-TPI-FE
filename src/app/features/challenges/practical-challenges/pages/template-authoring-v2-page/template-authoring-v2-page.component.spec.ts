@@ -1,3 +1,5 @@
+import { parse } from 'yaml';
+
 import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
@@ -8332,6 +8334,110 @@ describe('TemplateAuthoringV2PageComponent', () => {
       });
     });
 
+    describe('the test weights when a proposal brings a starter suite', () => {
+      const GRADING = 'tests/grading.yml';
+      const gradingOf = (suites: readonly { id: string; points: number }[]): string =>
+        `schemaVersion: 1\nprofile: java21-junit\nsuites:\n${suites
+          .map(s => `  - id: ${s.id}\n    points: ${s.points}\n    scoring: tests\n`)
+          .join('')}`;
+      const weights = (): number[] => {
+        const text =
+          fixture.componentInstance.draftFiles().find(file => file.path === GRADING)?.content ?? '';
+        return (parse(text, { version: '1.1' }) as { suites: { points: number }[] }).suites.map(
+          s => s.points,
+        );
+      };
+      const begin = (before: readonly { id: string; points: number }[]): void => {
+        fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+        render([
+          { path: 'Main.java', content: 'class Main {}' },
+          { path: COMPOSITION, content: '{}' },
+          { path: GRADING, content: gradingOf(before) },
+        ]);
+        preview({
+          status: 'PROPOSED',
+          proposedFiles: [
+            { path: COMPOSITION, content: '{"components":2}' },
+            { path: 'components/web-2/package.json', content: '{}' },
+            { path: GRADING, content: gradingOf([...before, { id: 'web-2-starter', points: 1 }]) },
+          ],
+        });
+      };
+
+      it('leaves a test of 100 and the starter at 50 each, so the sum stays 100', () => {
+        begin([{ id: 'a', points: 100 }]);
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(weights()).toEqual([50, 50]);
+      });
+
+      it('shares the weights equally whatever uneven weights the professor chose', () => {
+        begin([
+          { id: 'a', points: 50 },
+          { id: 'b', points: 30 },
+          { id: 'c', points: 20 },
+        ]);
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(weights()).toEqual([25, 25, 25, 25]);
+      });
+
+      it('undoes the weights together with the files, in the same step', () => {
+        begin([{ id: 'a', points: 100 }]);
+        const before = fixture.componentInstance
+          .draftFiles()
+          .find(file => file.path === GRADING)?.content;
+        fixture.componentInstance.addComponent(intent);
+
+        fixture.componentInstance.undoComponentAdd();
+
+        expect(weights()).toEqual([100]);
+        expect(
+          fixture.componentInstance.draftFiles().find(file => file.path === GRADING)?.content,
+        ).toBe(before);
+      });
+
+      it('says that the weights were shared, in neutral Spanish', () => {
+        begin([{ id: 'a', points: 100 }]);
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(toast.show).toHaveBeenCalledWith(
+          'info',
+          spanishI18n().t('practicalAuthoringV2.componentAdd.notice.title'),
+          spanishI18n().t('practicalAuthoringV2.componentAdd.notice.weightsShared'),
+          8000,
+        );
+        expect(spanishI18n().t('practicalAuthoringV2.componentAdd.notice.weightsShared')).toBe(
+          'Se repartieron los pesos de los tests para que sumen 100 %.',
+        );
+      });
+
+      it('does not announce or change weights when the proposal brings no new suite', () => {
+        begin([{ id: 'a', points: 60 }]);
+        vi.mocked(fixture.componentInstance.componentAdd.preview).mockReturnValue(
+          of({
+            status: 'PROPOSED',
+            proposedFiles: [
+              { path: COMPOSITION, content: '{"components":2}' },
+              { path: 'components/web-2/package.json', content: '{}' },
+            ],
+          } as ScaffoldPreviewWire),
+        );
+
+        fixture.componentInstance.addComponent(intent);
+
+        expect(weights()).toEqual([60]);
+        expect(toast.show).not.toHaveBeenCalledWith(
+          'info',
+          expect.anything(),
+          spanishI18n().t('practicalAuthoringV2.componentAdd.notice.weightsShared'),
+          expect.anything(),
+        );
+      });
+    });
     describe('undoing an addition', () => {
       const draft = [
         { path: 'src/Main.java', content: 'edited' },
