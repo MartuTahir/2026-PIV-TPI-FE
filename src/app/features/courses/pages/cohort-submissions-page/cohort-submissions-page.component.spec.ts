@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
@@ -15,8 +16,15 @@ import {
 } from '../../../challenges/practical-challenges/retest/data-access/challenge-retest.models';
 import { ChallengeRetestService } from '../../../challenges/practical-challenges/retest/data-access/challenge-retest.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
-import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { GradebookColumn } from '../../data-access/cohort-grades.models';
+import {
+  CourseGradesSummaryView,
+  GradesSummaryChallenge,
+} from '../../data-access/cohort-grades-summary.models';
+import {
+  CohortGradesSummaryService,
+  CohortSubmissionsData,
+} from '../../data-access/cohort-grades-summary.service';
 import type {
   PracticalIntegritySummary,
   TheorySubmissionsSummary,
@@ -34,56 +42,70 @@ const retestEntry = (over: Partial<CohortRetestEntry> = {}): CohortRetestEntry =
   ...over,
 });
 
-const snapshot = (): GradebookSnapshot => ({
-  columns: [
-    {
-      challengeId: 'c1',
-      title: 'Loops TP',
-      sectionId: 's1',
-      sectionName: 'Unit 1',
-      mandatory: true,
-      approvalThreshold: null,
-      contentType: 'PRACTICAL',
-    },
-    {
-      challengeId: 'c2',
-      title: 'Theory quiz',
-      sectionId: 's1',
-      sectionName: 'Unit 1',
-      mandatory: true,
-      approvalThreshold: null,
-      contentType: 'THEORETICAL',
-    },
-  ],
-  students: [
-    { userId: 'a', fullName: 'Ana', studentNumber: null, groupIds: [] },
-    { userId: 'b', fullName: 'Beto', studentNumber: null, groupIds: [] },
-  ],
-  matrix: {
-    courseId: 'cohort-1',
-    calculatedAt: null,
-    rule: 'AVERAGE_MANDATORY',
-    approvalThreshold: 60,
-    challenges: [],
-    rows: [
-      {
-        studentId: 'a',
-        status: 'IN_PROGRESS',
-        finalScore: null,
-        cells: [
-          {
-            challengeId: 'c2',
-            countedScore: null,
-            countedAttemptId: null,
-            verdict: null,
-            status: 'IN_PROGRESS',
-            attemptsUsed: 1,
-            pendingCorrection: true,
-          },
-        ],
-      },
-    ],
+const challengeFigures = (
+  challengeId: string,
+  title: string,
+  over: Partial<GradesSummaryChallenge> = {},
+): GradesSummaryChallenge => ({
+  challengeId,
+  title,
+  mandatory: true,
+  approvalRatePct: null,
+  averageAttempts: null,
+  avgResolutionSeconds: null,
+  lateSubmissions: null,
+  pendingCorrection: 0,
+  submitted: 0,
+  passed: 0,
+  failed: 0,
+  annulledAttempts: null,
+  ...over,
+});
+
+const column = (
+  challengeId: string,
+  title: string,
+  contentType: 'PRACTICAL' | 'THEORETICAL',
+): GradebookColumn => ({
+  challengeId,
+  title,
+  sectionId: 's1',
+  sectionName: 'Unit 1',
+  mandatory: true,
+  approvalThreshold: null,
+  contentType,
+});
+
+const summaryOf = (challenges: GradesSummaryChallenge[]): CourseGradesSummaryView => ({
+  courseId: 'cohort-1',
+  generatedAt: null,
+  status: 'AVAILABLE',
+  source: 'engine',
+  rule: 'AVERAGE_MANDATORY',
+  approvalThreshold: 60,
+  students: {
+    total: 2,
+    approved: 0,
+    failed: 0,
+    inProgress: 1,
+    notStarted: 1,
+    pendingCorrectionAttempts: 1,
   },
+  finalScore: {
+    average: null,
+    median: null,
+    distribution: { '0-19': 0, '20-39': 0, '40-59': 0, '60-79': 0, '80-100': 0 },
+  },
+  challenges,
+});
+
+/** The summary of the course as the page reads it: the theory quiz has one attempt to correct. */
+const snapshot = (): CohortSubmissionsData => ({
+  columns: [column('c1', 'Loops TP', 'PRACTICAL'), column('c2', 'Theory quiz', 'THEORETICAL')],
+  summary: summaryOf([
+    challengeFigures('c1', 'Loops TP'),
+    challengeFigures('c2', 'Theory quiz', { submitted: 1, pendingCorrection: 1 }),
+  ]),
 });
 
 /** What the retest column holds when the challenge has nothing to say. */
@@ -91,7 +113,7 @@ const noRetest = { retest: '', retestKind: null, retestBatch: null };
 
 describe('CohortSubmissionsPageComponent', () => {
   let fixture: ComponentFixture<CohortSubmissionsPageComponent>;
-  const value = signal<GradebookSnapshot | undefined>(undefined);
+  const value = signal<CohortSubmissionsData | undefined>(undefined);
   const status = signal<'loading' | 'resolved' | 'error'>('loading');
   const reload = vi.fn();
   let granted = new Set<string>();
@@ -126,9 +148,9 @@ describe('CohortSubmissionsPageComponent', () => {
           useValue: { can: (capability: string): boolean => granted.has(capability) },
         },
         {
-          provide: CohortGradesService,
+          provide: CohortGradesSummaryService,
           useValue: {
-            gradebook: (): object => ({
+            submissionsResource: (): object => ({
               hasValue: (): boolean => value() !== undefined,
               value,
               status,
@@ -525,13 +547,11 @@ describe('CohortSubmissionsPageComponent', () => {
   });
 
   it('pages the challenges twenty at a time', () => {
-    const base = snapshot();
-    const columns = Array.from({ length: 24 }, (_, i) => ({
-      ...base.columns[0],
-      challengeId: 'c' + i,
-      title: 'Challenge ' + i,
-    }));
-    value.set({ ...base, columns, matrix: null });
+    const ids = Array.from({ length: 24 }, (_, i) => 'c' + i);
+    value.set({
+      columns: ids.map(id => column(id, 'Challenge ' + id, 'PRACTICAL')),
+      summary: summaryOf(ids.map(id => challengeFigures(id, 'Challenge ' + id))),
+    });
     status.set('resolved');
     fixture.detectChanges();
 
@@ -539,7 +559,7 @@ describe('CohortSubmissionsPageComponent', () => {
   });
 
   it('says so when the course has no challenges', () => {
-    value.set({ ...snapshot(), columns: [] });
+    value.set({ columns: [], summary: summaryOf([]) });
     status.set('resolved');
     fixture.detectChanges();
 
@@ -664,11 +684,20 @@ describe('CohortSubmissionsPageComponent', () => {
     });
   });
 
-  it('offers a retry when the gradebook cannot be read', () => {
+  it('offers a retry when the summary cannot be read', () => {
     status.set('error');
     fixture.detectChanges();
 
     const alert = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('No se pudieron cargar las entregas');
+  });
+
+  it('reads the summary again when the retry is pressed', () => {
+    status.set('error');
+    fixture.detectChanges();
+
+    fixture.debugElement.query(By.css('app-error-state')).triggerEventHandler('retry');
+
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

@@ -11,6 +11,7 @@ import {
   HELP_GUIDES,
   HelpGuide,
   availableHelpGuides,
+  chapterLook,
   guideAreas,
   guideIcon,
   guideScheme,
@@ -272,5 +273,34 @@ describe('help guide translations', () => {
         }
       }
     }
+  });
+});
+
+describe('chapterLook', () => {
+  it('takes the look of the category the chapter title names', () => {
+    expect(chapterLook('Gestión de cursos y cohortes')).toEqual({
+      tone: 'info',
+      icon: 'book',
+      scheme: 'category-courses.svg',
+    });
+    expect(chapterLook('Usuarios de la plataforma').scheme).toBe('category-users.svg');
+  });
+
+  it('picks the category named first, ignoring accents and case', () => {
+    expect(chapterLook('Desafíos teóricos: elegir los modelos de IA').scheme).toBe(
+      'category-challenges.svg',
+    );
+    expect(chapterLook('MONITOREO, reportes, configuración e inteligencia artificial').scheme).toBe(
+      'category-monitoring.svg',
+    );
+  });
+
+  it('matches whole words only', () => {
+    // "materias" holds "ia" but is not about AI: it is a course word.
+    expect(chapterLook('Materias del plan').scheme).toBe('category-courses.svg');
+  });
+
+  it('falls back to a neutral look without illustration when no word is known', () => {
+    expect(chapterLook('Primeros pasos')).toEqual({ tone: 'info', icon: 'book', scheme: null });
   });
 });

@@ -23,7 +23,8 @@ export interface VpcrStudentDraft {
   readonly comments: readonly VpcrCommentDraft[];
   /** The comment being written, so the text is not lost when the tab is reloaded. */
   readonly pendingComment?: VpcrCommentDraft | null;
-  readonly decision: VpcrDecision;
+  /** The decision the student picked, or null while they have not picked one yet. */
+  readonly decision: VpcrDecision | null;
   readonly summary: string;
   readonly activeFile: string;
   readonly updatedAt: string;
@@ -170,7 +171,7 @@ function isStudentDraft(value: unknown): value is VpcrStudentDraft {
     (value['pendingComment'] === undefined ||
       value['pendingComment'] === null ||
       isStudentComment(value['pendingComment'])) &&
-    isVpcrDecision(value['decision']) &&
+    (value['decision'] === null || isVpcrDecision(value['decision'])) &&
     isString(value['summary']) &&
     isString(value['activeFile']) &&
     isString(value['updatedAt'])

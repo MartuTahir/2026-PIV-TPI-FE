@@ -18,13 +18,6 @@
   }
 }
 
-/* First load of the page: the kit's loading sits in the middle of the content area, not on top. */
-generic-page-loading {
-  display: grid;
-  align-content: center;
-  min-block-size: 50vh;
-}
-
 /* A little air above the title (under the tabs of the course) and under the row, so the title
    and its switch do not sit on the tabs nor on the card below. */
 .page-header {
@@ -127,16 +120,24 @@ generic-page-loading {
 }
 
 /*
- * Latest auctions beside the equipment, latest movements beside the XP. Both columns are exact
- * halves and both rows share one height, so the four cards measure the same. The kit card is a
- * div inside generic-card, so it is only reached through ::ng-deep (as the admin dashboard does).
+ * Latest auctions beside the backpack, and the latest movements on a row of their own. The two
+ * cards of the first row are exact halves and share the height of the taller one, so their feet
+ * line up; each row is only as tall as its cards, so a short list leaves no empty band above its
+ * foot. The kit card is a div inside generic-card, so it is only reached through ::ng-deep (as the
+ * admin dashboard does).
  */
 .wallet {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 1fr;
   gap: var(--space-4);
   align-items: stretch;
+
+  /*
+   * Room for the assistant chat launcher, fixed in the bottom-right corner, under the last card of
+   * the wallet, so its foot is not under the launcher. It is kept out of the cards: inside the
+   * Mochila card it lifted "Ver mochila" above the foot of the latest auctions beside it.
+   */
+  padding-block-end: var(--assistant-chat-reserve);
 }
 
 .wallet > * {
@@ -233,6 +234,13 @@ generic-page-loading {
   white-space: nowrap;
 }
 
+/* One resource of the row, with its "Bono" tag beside it when it is a bonus. */
+.recent-part {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .recent-state {
   margin-top: var(--space-3);
 }
@@ -282,6 +290,5 @@ generic-page-loading {
 @media (width < 1100px) {
   .wallet {
     grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: auto;
   }
 }

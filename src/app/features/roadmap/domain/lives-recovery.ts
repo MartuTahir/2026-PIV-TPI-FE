@@ -28,6 +28,16 @@ export function spendsLives(
 }
 
 /**
+ * Whether a node is a recovery node, whatever it holds. The backend counts every one of them when
+ * it decides whether the last one can go, so the front counts them the same way.
+ * @param activity node to classify
+ * @returns true when its lives policy is recovery
+ */
+export function isRecoveryNode(activity: Pick<Activity, 'livesPolicy'>): boolean {
+  return activity.livesPolicy === 'RECOVERY';
+}
+
+/**
  * The first recovery node of the roadmap, preferring the unit the student is in.
  *
  * A course must offer one, so the world uses it to lead the student out of «no lives»: a recovery
@@ -41,12 +51,12 @@ export function recoveryNodeOf(
   currentSectionId?: string | null,
 ): RecoveryNode | null {
   const units = withSubsections([...sections]);
-  // A recovery node only counts when it can be taken: a policy without a challenge has
-  // nothing to open. Same rule as `RoadmapStore.isLastRecoveryNode`, so the banner, the
-  // guard and the way out never disagree.
+  // A recovery node only offers a way out when it can be taken: a policy without a challenge has
+  // nothing to open. `RoadmapStore.isLastRecoveryNode` counts the empty ones too, because that is
+  // what the backend counts when it decides whether a node can be removed.
   const candidates = units.flatMap(section =>
     section.activities
-      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId)
+      .filter(activity => isRecoveryNode(activity) && !!activity.challengeId)
       .map(activity => ({ nodeId: activity.id, sectionId: section.id })),
   );
   if (candidates.length === 0) return null;

@@ -273,9 +273,9 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     fixture.componentRef.setInput('attemptResource', attemptResource.asRef());
     fixture.componentRef.setInput('challengeResource', challengeResource.asRef());
     fixture.detectChanges();
-    const skip = query('[data-testid="wizard-skip"]');
-    if (!firstStage && skip) {
-      skip.click();
+    const stage2 = query<HTMLButtonElement>('[data-testid="level-2"]');
+    if (!firstStage && stage2) {
+      stage2.click();
       fixture.detectChanges();
       // The wizard moved focus to the stage heading, as it does for a student; these tests start
       // from a page nobody has touched.
@@ -357,7 +357,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(requestCode).toHaveBeenCalledTimes(1);
     });
 
-    it('SWF-003: requests a code and shows the docker pull and the docker run with that code', () => {
+    it('SWF-003: requests a code and shows the docker run with that code', () => {
       render();
       click('request-command');
 
@@ -366,9 +366,6 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(text).toContain('docker run --rm --name tpi-desktop');
       expect(text).toContain('-e TPI_PAIRING_CODE=7KQ2-M9XP');
       expect(text).not.toContain('docker pull');
-
-      openStage(2);
-      expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
     });
 
     it('requests the VM runtime when macOS is selected', () => {
@@ -446,38 +443,12 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       });
     });
 
-    it('shows the platform docker pull before requesting a pairing code', () => {
-      render();
-      openStage(2);
-
-      expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
-      expect(requestCode).not.toHaveBeenCalled();
-    });
-
     it('does not invent a docker pull while the public environment has no image', () => {
       environmentResource.answer.set(undefined);
       render();
       openStage(2);
 
       expect(textOf(fixture)).not.toContain('docker pull');
-    });
-
-    it('falls back to the image of the pairing code when the public environment has none', () => {
-      environmentResource.answer.set(undefined);
-      render();
-      click('request-command');
-      openStage(2);
-
-      expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
-    });
-
-    it('falls back to the image of the pairing code when the public environment answers null', () => {
-      environmentResource.answer.set({ imageRef: null });
-      render();
-      click('request-command');
-      openStage(2);
-
-      expect(textOf(fixture)).toContain(`docker pull '${IMAGE}'`);
     });
 
     it('reads the macOS installer only when macOS is the selected system', () => {
@@ -490,19 +461,16 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(enableInstallCommand).toHaveBeenCalled();
     });
 
-    it('switching the terminal changes both commands', () => {
+    it('switching the terminal changes the command', () => {
       render();
       click('request-command');
       expect(query('[data-testid="run-command"]')?.textContent).toContain(`'${IMAGE}'`);
 
+      openHelp();
       selectShell(1);
 
       expect(query('[data-testid="run-command"]')?.textContent).toContain(` ${IMAGE}`);
       expect(query('[data-testid="run-command"]')?.textContent).not.toContain(`'${IMAGE}'`);
-
-      openStage(2);
-      expect(textOf(fixture)).toContain(`docker pull ${IMAGE}`);
-      expect(textOf(fixture)).not.toContain(`'${IMAGE}'`);
     });
 
     it('SWF-004: another code replaces the one in the command', () => {
@@ -510,7 +478,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       click('request-command');
       requestCode.mockReturnValue(of(code('ABCD-EFGH')));
 
-      click('request-command');
+      click('request-another');
 
       expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=ABCD-EFGH');
       expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
@@ -587,7 +555,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('empty: invites to open the app and offers the one primary action', () => {
       render();
 
-      expect(textOf(fixture)).toContain('El código y el comando aparecen acá');
+      expect(textOf(fixture)).toContain('El código de vinculación aparecerá acá al generarlo.');
       expect(query('[data-testid="request-command"]')).not.toBeNull();
       expect(query('.steps')).toBeNull();
       expect(query('[data-testid="run-command"]')).toBeNull();
@@ -678,7 +646,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(textOf(fixture)).not.toContain('Seguí en la ventana de la app');
-      expect(textOf(fixture)).toContain('El código y el comando aparecen acá');
+      expect(textOf(fixture)).toContain('El código de vinculación aparecerá acá al generarlo.');
     });
 
     it('SWF-005: an attempt closed while a code is shown stops offering the command', () => {
@@ -724,7 +692,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
       click('request-command');
 
-      const another = query('[data-testid="request-command"] button');
+      const another = query('[data-testid="request-another"] button');
       expect(another).not.toBeNull();
       expect(getComputedStyle(another!).display).not.toBe('none');
     });
@@ -793,7 +761,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(textOf(fixture)).not.toContain('7KQ2-M9XP');
       expect(textOf(fixture)).not.toContain('docker run');
-      expect(textOf(fixture)).toContain('El código y el comando aparecen acá');
+      expect(textOf(fixture)).toContain('El código de vinculación aparecerá acá al generarlo.');
       expect(statusResource.id()).toBe(OTHER);
 
       fixture.componentRef.setInput('attemptId', ATTEMPT);
@@ -850,7 +818,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.detectChanges();
 
       expect(textOf(fixture)).not.toContain('LATE-CODE');
-      expect(textOf(fixture)).toContain('El código y el comando aparecen acá');
+      expect(textOf(fixture)).toContain('El código de vinculación aparecerá acá al generarlo.');
     });
 
     it('clears the pending rate-limit timer when the page is destroyed', () => {
@@ -979,7 +947,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(textOf(fixture)).toContain('No pudimos cargar la consigna');
       expect(query('[data-testid="statement"]')).toBeNull();
 
-      openStage(3);
+      openStage(2);
       click('request-command');
       expect(textOf(fixture)).toContain('docker run');
     });
@@ -1072,7 +1040,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query(H1)?.textContent?.trim()).toBe('Suma de números pares');
       expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
       expect(textOf(fixture)).not.toContain('No pudimos cargar la consigna');
-      openStage(3);
+      openStage(2);
       click('request-command');
       expect(textOf(fixture)).toContain('docker run');
     });
@@ -1524,14 +1492,14 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="workspace-chip"]')?.textContent?.trim()).toBe(
         'Repositorio: preparando',
       );
-      expect(query('[data-testid="request-command"]')).not.toBeNull();
+      expect(shownCode()).not.toBeNull();
     });
 
     it('lets the student pair while the repository is still being prepared', () => {
       statusResource.answer.set(pending({ workspaceStatus: 'PROVISIONING' }));
       render();
 
-      click('request-command');
+      expect(shownCode()).not.toBeNull();
 
       expect(requestCode).toHaveBeenCalledWith(ATTEMPT, undefined);
       expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=7KQ2-M9XP');
@@ -1554,7 +1522,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('announces the activation explanation alongside the status badges', () => {
       statusResource.answer.set(pending({ workspaceStatus: 'READY' }));
       render();
-      click('request-command');
+      expect(shownCode()).not.toBeNull();
 
       expect(note()).toContain('El repositorio está listo');
       expect(note()).toContain('la app de evaluación se conecte');
@@ -2092,7 +2060,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(query('[data-testid="motor-preparing"]')).toBeNull();
       expect(query('app-launch-wizard')).not.toBeNull();
-      expect(query('[data-testid="request-command"]')).not.toBeNull();
+      expect(shownCode()).not.toBeNull();
       expect(textOf(fixture)).toContain('cronómetro académico no está corriendo');
     });
 
@@ -2344,7 +2312,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       expect(requestCode).toHaveBeenCalledTimes(1);
-      click('request-command');
+      click('request-another');
 
       expect(requestCode).toHaveBeenCalledTimes(2);
       expect(requestCode).toHaveBeenLastCalledWith(ATTEMPT, undefined);

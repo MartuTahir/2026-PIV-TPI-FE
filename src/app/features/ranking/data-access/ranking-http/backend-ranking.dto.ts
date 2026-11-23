@@ -14,6 +14,7 @@ export type BackendTiebreak =
 export interface BackendRankingStats {
   /** null when Backoffice (level curve) did not answer. */
   level: number | null;
+  levelProgressPct?: number | null;
   badges: number;
   /** null = not available yet (P-28). It never means zero. */
   lostLives: number | null;
@@ -49,6 +50,7 @@ export interface BackendRankingRow {
   } | null;
   xpTotal: number;
   position: number;
+  displayPosition?: number;
   percentile: number;
   zone: BackendZone;
   /** First row past a zone cutoff; supplied on the default server-paged staff order. */

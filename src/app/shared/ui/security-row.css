@@ -56,6 +56,13 @@
   width: 12rem;
 }
 
+/* The footer of a row's drawer: its buttons on the right, apart from each other. */
+.srow-drawer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
 /* A step that needs the whole row (a code field, a failure) goes under the label. */
 .srow-full {
   grid-column: 2 / -1;

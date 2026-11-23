@@ -204,6 +204,16 @@ describe('CohortCardComponent', () => {
       expect(compiled.textContent).not.toContain('Clonar');
     });
 
+    it('offers to clone an unassigned course to someone who may write any course', () => {
+      fixture.componentRef.setInput('cohort', mockCohortDraft);
+      fixture.componentRef.setInput('canClone', true);
+      fixture.componentRef.setInput('canCloneAnyCohort', true);
+      fixture.detectChanges();
+
+      expect(compiled.textContent).toContain('Clonar');
+      expect(compiled.querySelector('.read-only-indicator')).toBeFalsy();
+    });
+
     it('shows solo lectura indicator for PROFESSOR_READ_ONLY role', () => {
       fixture.componentRef.setInput('cohort', mockCohortDraft);
       fixture.detectChanges();

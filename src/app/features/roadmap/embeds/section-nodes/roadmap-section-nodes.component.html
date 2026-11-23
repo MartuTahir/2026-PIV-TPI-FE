@@ -16,10 +16,43 @@
 
   @if (showRecoveryPending()) {
     <div class="recovery-pending-row">
-      <span class="recovery-pending-title">{{ 'recovery.nodeTitle' | t }}</span>
+      <span class="recovery-pending-title">{{ 'recovery.pendingNode' | t }}</span>
       <generic-badge tone="danger" size="sm">{{ 'recovery.pendingReview' | t }}</generic-badge>
       <generic-button variant="primary" size="sm" (click)="reviewRecovery(recoveryJob())">
         {{ 'recovery.review' | t }}
+      </generic-button>
+      @if (!aiEnabled()) {
+        <generic-button variant="secondary" size="sm" (click)="createRecoveryChallenge()">
+          {{ 'recovery.newChallenge' | t }}
+        </generic-button>
+      }
+    </div>
+  }
+
+  @if (un && boundaries().start; as start) {
+    <app-boundary-node-card
+      #startCard
+      class="boundary-node"
+      boundary="start"
+      [node]="start"
+      [canWrite]="canWrite()"
+      [saving]="boundarySaving() === 'start'"
+      [error]="boundaryError().start ?? ''"
+      [removing]="boundaryRemoving() === 'start'"
+      (save)="saveBoundary('start', start, $event, startCard)"
+      (remove)="removeBoundary('start', start)"
+    />
+  }
+  @if (un && canWrite() && missingBoundaries() && missingBoundaries() !== 'end') {
+    <div class="boundary-restore">
+      <generic-button
+        variant="secondary"
+        size="sm"
+        icon="undo"
+        [disabled]="boundariesRestoring()"
+        (click)="restoreBoundaries()"
+      >
+        {{ 'roadmapNodes.boundary.restore.' + missingBoundaries() | t }}
       </generic-button>
     </div>
   }
@@ -256,6 +289,34 @@
       }
     </ul>
   </div>
+
+  @if (un && boundaries().end; as end) {
+    <app-boundary-node-card
+      #endCard
+      class="boundary-node"
+      boundary="end"
+      [node]="end"
+      [canWrite]="canWrite()"
+      [saving]="boundarySaving() === 'end'"
+      [error]="boundaryError().end ?? ''"
+      [removing]="boundaryRemoving() === 'end'"
+      (save)="saveBoundary('end', end, $event, endCard)"
+      (remove)="removeBoundary('end', end)"
+    />
+  }
+  @if (un && canWrite() && missingBoundaries() === 'end') {
+    <div class="boundary-restore">
+      <generic-button
+        variant="secondary"
+        size="sm"
+        icon="undo"
+        [disabled]="boundariesRestoring()"
+        (click)="restoreBoundaries()"
+      >
+        {{ 'roadmapNodes.boundary.restore.' + missingBoundaries() | t }}
+      </generic-button>
+    </div>
+  }
 </section>
 
 <!--
@@ -346,25 +407,21 @@
       />
     }
   }
-
-  @if (resourceWizardOpen() && unit(); as un) {
-    <app-resource-wizard-host
-      [unitId]="un.id"
-      [courseSectionId]="roadmapOnly() ? '' : courseSectionId()"
-      [unitRows]="wizardPanelRows()"
-      [edit]="resourceEdit()"
-      (finished)="onResourceWizardFinished()"
-      (progressed)="onResourceUploaded()"
-      (closed)="closeResourceWizard()"
-      (deleteRequested)="onResourceEditDelete()"
-    />
-  }
 </ng-template>
 
 <app-recovery-drawer
   [(open)]="recoveryOpen"
   [sectionId]="unit()?.id ?? ''"
   [aiEnabled]="aiEnabled()"
+  [canPick]="!!recoveryEmptyNode()"
   (review)="reviewRecovery($event.job, $event.challengeId)"
   (createChallengeNode)="createRecoveryChallenge()"
+  (pickChallenge)="recoveryPickOpen.set(true)"
+/>
+<app-existing-challenge-drawer
+  [(open)]="recoveryPickOpen"
+  [items]="recoveryPoolItems()"
+  [status]="recoveryPoolStatus()"
+  (chosen)="pickRecoveryChallenge($event)"
+  (retry)="challengePoolStore.reload()"
 />

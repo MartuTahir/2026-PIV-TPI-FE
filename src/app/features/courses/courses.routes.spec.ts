@@ -99,6 +99,9 @@ describe('COURSES_ROUTES', () => {
         'questions/:itemId/edit',
         'import',
       ]);
+      for (const path of ['questions/new', 'questions/:itemId/edit', 'import']) {
+        expect(bankRoute()?.children?.find(child => child.path === path)?.canMatch?.length).toBe(1);
+      }
     });
 
     it.each([

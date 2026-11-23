@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n, provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { VpcrDiffFile } from '../../data-access/review-challenge.models';
@@ -47,11 +47,15 @@ describe('VpcrDiffViewerComponent', () => {
     return (component as unknown as Record<string, (...values: unknown[]) => T>)[name](...args);
   }
 
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'elementFromPoint');
+  });
+
   it('emits the line side and numbers without inventing missing values', () => {
     const emitted = vi.fn();
-    component.linePicked.subscribe(emitted);
+    component.lineToggled.subscribe(emitted);
 
-    call('pick', 'src/Main.java', file.hunks[0].lines[1]);
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
     expect(emitted).toHaveBeenCalledWith({
       filePath: 'src/Main.java',
@@ -92,7 +96,175 @@ describe('VpcrDiffViewerComponent', () => {
     expect(call('statusKey', 'ADDED')).toBe('vpcr.fileStatusAdded');
     expect(call('statusTone', 'DELETED')).toBe('danger');
   });
+
+  it('toggles the pressed line when the composer asks for it', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const toggled = vi.fn();
+    component.lineToggled.subscribe(toggled);
+
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+
+    expect(toggled).toHaveBeenCalledWith({
+      filePath: 'src/Main.java',
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
+  });
+
+  it('sends the exact range a drag covers, from the pressed line to the hovered one', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const ranges = vi.fn();
+    component.rangePicked.subscribe(ranges);
+
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(0, 30));
+
+    expect(ranges).toHaveBeenCalledWith({
+      filePath: 'src/Main.java',
+      startLine: 1,
+      endLine: 2,
+    });
+    call('onDragEnd', mouseEvent(0, 30, row));
+  });
+
+  it('swallows the click that ends a drag on its own row, so the line is not toggled twice', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const toggled = vi.fn();
+    component.lineToggled.subscribe(toggled);
+
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(0, 30));
+    call('onDragEnd', mouseEvent(0, 30, row));
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+
+    expect(toggled).not.toHaveBeenCalled();
+  });
+
+  it('still toggles on the keyboard right after a drag, which no pointer click ends', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const toggled = vi.fn();
+    component.lineToggled.subscribe(toggled);
+
+    // The drag ends over another row, so no click reaches the pressed line: nothing is armed,
+    // and the next activation, which comes from the keyboard (detail 0), goes through.
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(0, 30));
+    call('onDragEnd', mouseEvent(0, 30, row, 1, lineRow()));
+    call('onLineClick', mouseEvent(0, 0, undefined, 0), 'src/Main.java', file.hunks[0].lines[1]);
+
+    expect(toggled).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the first pointer click after a drag that ended over another row', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const toggled = vi.fn();
+    component.lineToggled.subscribe(toggled);
+
+    // That release closed on the container, not on a line: there is no tail click to swallow,
+    // so the next pointer click on any line is a fresh toggle, not a wasted one.
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(0, 30));
+    call('onDragEnd', mouseEvent(0, 30, row, 1, lineRow()));
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+
+    expect(toggled).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays a click while the pointer barely moves', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const ranges = vi.fn();
+    const toggled = vi.fn();
+    component.rangePicked.subscribe(ranges);
+    component.lineToggled.subscribe(toggled);
+
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(1, 1));
+    call('onDragEnd', mouseEvent(1, 1, row));
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+
+    expect(ranges).not.toHaveBeenCalled();
+    expect(toggled).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops the drag when no button is down, after a release outside the window', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const ranges = vi.fn();
+    component.rangePicked.subscribe(ranges);
+
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(0, 30));
+    expect(ranges).toHaveBeenCalledTimes(1);
+
+    // The release happened outside the window, so no mouseup reaches the document: the next move
+    // arrives with no button down and must not keep moving the range on hover.
+    call('onDragMove', { ...mouseEvent(0, 60), buttons: 0 });
+    call('onDragMove', mouseEvent(0, 90));
+
+    expect(ranges).toHaveBeenCalledTimes(1);
+  });
 });
+
+/** A detached row-shaped element: `closest('button.line')` must resolve it, as on screen. */
+function lineRow(): HTMLElement {
+  const row = document.createElement('button');
+  row.className = 'line';
+  return row;
+}
+
+/** A detached row with the attributes the drag reads, standing in for the one under the pointer. */
+function rowAt(filePath: string, newLine: number): HTMLElement {
+  const row = document.createElement('button');
+  row.dataset['filePath'] = filePath;
+  row.dataset['newLine'] = String(newLine);
+  return row;
+}
+
+/**
+ * The mouse event shape beginDrag, onDragMove, onDragEnd and onLineClick read. `detail` is 1 for
+ * a pointer click and 0 for the click a keyboard activation produces; `target` is what the
+ * pointer released over, the pressed row itself when it stays on it.
+ */
+function mouseEvent(
+  clientX: number,
+  clientY: number,
+  currentTarget?: HTMLElement,
+  detail = 1,
+  target?: HTMLElement,
+): MouseEvent {
+  const element = currentTarget ?? document.createElement('button');
+  return {
+    clientX,
+    clientY,
+    detail,
+    currentTarget: element,
+    target: target ?? element,
+    preventDefault: () => undefined,
+  } as unknown as MouseEvent;
+}
+
+/**
+ * jsdom has no elementFromPoint, so the drag's hover lookup is pointed at a known row for the
+ * duration of the test.
+ */
+function stubElementFromPoint(row: HTMLElement | null): void {
+  Object.defineProperty(document, 'elementFromPoint', {
+    configurable: true,
+    value: () => row,
+  });
+}
 
 describe('VpcrDiffViewerComponent focus', () => {
   let fixture: ComponentFixture<VpcrDiffViewerComponent>;
@@ -136,5 +308,28 @@ describe('VpcrDiffViewerComponent focus', () => {
     expect(added.textContent).toContain('Agregada');
     // The sign stays out of the name: the word carries the meaning.
     expect(deleted.querySelector('[aria-hidden="true"]')?.textContent).toBe('-');
+  });
+
+  it('marks each line with the + or − of its click, in toggle mode', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    fixture.componentRef.setInput('allowedSides', ['NEW']);
+    fixture.detectChanges();
+
+    const [deleted, added, context] = buttons();
+    const mark = (line: HTMLButtonElement): string | null | undefined =>
+      line.querySelector('.line-toggle')?.textContent?.trim();
+    // The deleted line is not pickable on the modified side: its mark stays empty, not a lie.
+    expect(mark(deleted)).toBe('');
+    expect(mark(added)).toBe('+');
+    expect(mark(context)).toBe('+');
+
+    fixture.componentRef.setInput('selection', {
+      filePath: 'src/Main.java',
+      side: 'NEW',
+      startLine: 1,
+      endLine: 1,
+    });
+    fixture.detectChanges();
+    expect(mark(added)).toBe('−');
   });
 });

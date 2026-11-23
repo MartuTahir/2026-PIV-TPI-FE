@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,10 +39,16 @@ const group = (item: HistoryRun): ScopeGroup => ({
 
 function render(groups: ScopeGroup[] | undefined) {
   const history = signal(groups);
+  const coordinates = signal({ page: 0, size: 20 });
   const courseHistory = vi.fn(() => fakeResource(undefined));
   const scope = fakePlatformScope(fakePlatformFlow(), {
     runs: {
-      groups: history,
+      groups: computed(() => {
+        const { page, size } = coordinates();
+        return history()?.slice(page * size, (page + 1) * size);
+      }),
+      total: computed(() => history()?.length),
+      setPage: vi.fn((page: number, size: number) => coordinates.set({ page, size })),
       isLoading: signal(false),
       error: signal<unknown>(undefined),
       reload: vi.fn(),
@@ -112,16 +118,20 @@ describe('CalibrationHistoryPageComponent for the platform', () => {
     expect(page.canReactivate(row)).toBe(false);
   });
 
-  it('cuts the runs into pages as the course backend does', () => {
+  it('shows the page returned by the institutional history', () => {
     const many = Array.from({ length: 25 }, (_, index) =>
       group(run(`r${index}`, 'FAILED', { mae_final: 9 })),
     );
-    const { page } = render(many);
+    const { page, fixture, scope } = render(many);
     page.setPageSize(10);
+    fixture.detectChanges();
+    expect(scope.runs.setPage).toHaveBeenLastCalledWith(0, 10);
     expect(page.items()).toHaveLength(10);
     expect(page.total()).toBe(25);
     page.setPage(2);
-    expect(page.items()).toHaveLength(5);
+    fixture.detectChanges();
+    expect(scope.runs.setPage).toHaveBeenLastCalledWith(2, 10);
+    expect(page.items().map(item => item.id)).toEqual(['r20', 'r21', 'r22', 'r23', 'r24']);
   });
 
   it('says it is loading until the first answer and shows an empty history', () => {

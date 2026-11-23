@@ -801,3 +801,99 @@ describe('createChallengeDraftForm tutor type', () => {
     expect(form.settings()).toEqual(CHALLENGE_SETTINGS_DEFAULTS);
   });
 });
+
+describe('createChallengeDraftForm title validation', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideFakeLanguageCatalog([], { options: CATALOG }),
+        TechnologySelectionStore,
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: I18nPort,
+          useValue: { lang: signal('es'), t: (key: string): string => key },
+        },
+      ],
+    });
+  });
+
+  const build = (): ReturnType<typeof createChallengeDraftForm> =>
+    TestBed.runInInjectionContext(() => createChallengeDraftForm());
+
+  it('rejects HTML tags in titleError and definitionValid', () => {
+    for (const invalidTitle of [
+      '<img src=x onerror=alert(1)><b>Saga</b>',
+      '<b>Saga</b>',
+      '  <script>alert(1)</script>  ',
+      'Texto con <br> salto',
+      '<div>Hola</div>',
+      '<custom-tag attr=1>',
+      'Hola </foo>',
+      'Salto <br/> de línea',
+      '<svg onload=alert(1)>',
+      'Hola<img src=x onerror=alert(1)>',
+      '<script async>',
+      '<input disabled>',
+    ]) {
+      const form = build();
+      form.title.set(invalidTitle);
+
+      expect(form.definitionValid()).toBe(false);
+      expect(form.titleError()).toBe('');
+
+      form.hasSubmitted.set(true);
+      expect(form.titleError()).toBe('challengeForm.validation.titleNoHtml');
+    }
+  });
+
+  it('allows valid mathematical comparisons using < in the title', () => {
+    for (const validTitle of [
+      'Complejidad O(n) < O(n²)',
+      'x < 10',
+      'x < 10 y y > 5',
+      'A < B',
+      'Si a <b y c> d',
+    ]) {
+      const form = build();
+      form.title.set(validTitle);
+      form.hasSubmitted.set(true);
+
+      expect(form.definitionValid()).toBe(true);
+      expect(form.titleError()).toBe('');
+    }
+  });
+
+  it('allows generic type syntax in the title', () => {
+    for (const validTitle of [
+      'List<T>',
+      'Optional<String>',
+      'Pila<T> genérica',
+      'Map<K, V>',
+      'Set<S>',
+      'List<A>',
+      'Array<number>',
+      'Optional<Option>',
+      'Ordenar con <T extends Comparable<T>>',
+    ]) {
+      const form = build();
+      form.title.set(validTitle);
+      form.hasSubmitted.set(true);
+
+      expect(form.definitionValid()).toBe(true);
+      expect(form.titleError()).toBe('');
+    }
+  });
+
+  it('checks required and max length before HTML tag validation', () => {
+    const form = build();
+    form.hasSubmitted.set(true);
+
+    form.title.set('   ');
+    expect(form.titleError()).toBe('challengeCreate.ui.validation.titleRequired');
+
+    form.title.set(`<b>${'a'.repeat(100)}</b>`);
+    expect(form.titleError()).toBe('challengeForm.validation.titleTooLong');
+  });
+});

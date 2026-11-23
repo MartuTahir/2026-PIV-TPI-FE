@@ -7,6 +7,8 @@ import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
+import { shownFigure } from '../../data-access/shown-figure';
+import { ShownFigureComponent } from '../shown-figure/shown-figure.component';
 
 /**
  * Highlighted card with the coins of the student in one course: the ones available, and the
@@ -19,18 +21,25 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
  */
 @Component({
   selector: 'app-student-wallet-hero',
-  imports: [TPipe, RouterLink, GenericButtonStyle, GenericIcon, GenericItemIcon, HelpHintComponent],
+  imports: [
+    TPipe,
+    RouterLink,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericItemIcon,
+    HelpHintComponent,
+    ShownFigureComponent,
+  ],
   template: `
     <section class="hero" [attr.aria-label]="'accounting.wallet.heroLabel' | t">
       <div class="available">
-        <p class="course">{{ courseName() }}</p>
         <div class="name">
           <h2 class="label">{{ 'accounting.stats.coins' | t }}</h2>
           <app-help-hint [topic]="help.coins" />
         </div>
         <p class="amount">
           <generic-item-icon kind="coin" [size]="32" />
-          <span class="num">{{ coinsText() }}</span>
+          <span class="num"><app-shown-figure [figure]="coinsText()" /></span>
         </p>
         <p class="note">{{ 'accounting.wallet.onlyHere' | t: { course: courseName() } }}</p>
       </div>
@@ -45,7 +54,7 @@ import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
               <h2 class="label">{{ 'accounting.stats.reservedCoins' | t }}</h2>
               <app-help-hint [topic]="help.auctionCoins" />
             </div>
-            <p class="num reserved-num">{{ reservedText() }}</p>
+            <p class="num reserved-num"><app-shown-figure [figure]="reservedText()" /></p>
           </div>
         </div>
 
@@ -83,9 +92,11 @@ export class StudentWalletHeroComponent {
 
   private readonly regionalFormat = inject(RegionalFormatService);
 
-  /** Numbers follow the language the user picked. */
-  protected readonly coinsText = computed(() => this.regionalFormat.number(this.coins()));
+  /** Numbers follow the language the user picked; past the cap they read "999.999+". */
+  protected readonly coinsText = computed(() =>
+    shownFigure(this.coins(), value => this.regionalFormat.number(value)),
+  );
   protected readonly reservedText = computed(() =>
-    this.regionalFormat.number(this.reservedCoins()),
+    shownFigure(this.reservedCoins(), value => this.regionalFormat.number(value)),
   );
 }

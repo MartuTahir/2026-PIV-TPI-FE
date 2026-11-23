@@ -2,27 +2,33 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   computed,
   effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, finalize, switchMap } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericInput,
   GenericPageLoading,
   GenericSelect,
   type GenericSelectOption,
+  GenericTabItem,
+  GenericTabs,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { reloadAfterWrite } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ApiError, httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { generateUuidV4 } from '../../../../../core/utils/secure-random-uuid';
@@ -38,7 +44,6 @@ import {
 import {
   DEFAULT_VPCR_LANGUAGE,
   VPCR_LANGUAGE_EXTENSIONS,
-  VPCR_LANGUAGES,
   VPCR_MAX_FILES,
   VPCR_PR_STATES,
   VPCR_SEVERITIES,
@@ -48,8 +53,12 @@ import {
   VpcrLanguage,
   VpcrPrState,
   VpcrReviewChallengeAuthoringResponse,
+  VpcrReviewChallengePreviewResponse,
   VpcrReviewChallengeRequest,
+  VpcrSeverity,
   VpcrSide,
+  isIncompleteVpcrFinding,
+  isVpcrFileChanged,
   isVpcrLanguage,
   isVpcrPrState,
   isVpcrSeverity,
@@ -61,6 +70,7 @@ import {
   VpcrDiffSelection,
   VpcrDiffViewerComponent,
 } from '../../ui/vpcr-diff-viewer/vpcr-diff-viewer.component';
+import { vpcrSeverityLabelKey, vpcrSeverityTone } from '../../ui/vpcr-severity';
 
 type VpcrSampleFiles = readonly [VpcrFileInput, VpcrFileInput, VpcrFileInput];
 
@@ -73,6 +83,9 @@ const PREVIEW_WARNING_KEYS: Readonly<Record<string, string>> = {
   modified_has_no_final_newline: 'vpcr.authoring.warningNoFinalNewlineModified',
   'file has no changes': 'vpcr.authoring.warningNoChanges',
 };
+
+/** Quiet period after the last file edit before the diff is fetched again. */
+const PREVIEW_DEBOUNCE_MS = 400;
 
 const SAMPLE_FILES_BY_LANGUAGE: Record<VpcrLanguage, VpcrSampleFiles> = {
   JAVA: [
@@ -333,6 +346,50 @@ public sealed class DiscountServiceTests
 `,
     },
   ],
+  SQL: [
+    {
+      path: 'db/queries/discount_totals.sql',
+      originalContent: `SELECT
+    customer_id,
+    SUM(subtotal) AS total
+FROM orders
+GROUP BY customer_id;
+`,
+      modifiedContent: `SELECT
+    customer_id,
+    SUM(subtotal) AS total,
+    COUNT(*) AS order_count
+FROM orders
+GROUP BY customer_id
+HAVING SUM(subtotal) >= 100;
+`,
+    },
+    {
+      path: 'db/tables/discount_policies.sql',
+      originalContent: null,
+      modifiedContent: `CREATE TABLE discount_policies (
+    id BIGINT PRIMARY KEY,
+    minimum_subtotal NUMERIC(10, 2) NOT NULL,
+    standard_rate NUMERIC(4, 3) NOT NULL,
+    member_rate NUMERIC(4, 3) NOT NULL
+);
+
+INSERT INTO discount_policies (id, minimum_subtotal, standard_rate, member_rate)
+VALUES (1, 100.00, 0.100, 0.150);
+`,
+    },
+    {
+      path: 'db/tests/discount_totals_test.sql',
+      originalContent: null,
+      modifiedContent: `-- Standard customer: above the minimum, no member rate applied.
+SELECT SUM(subtotal) AS total, COUNT(*) AS order_count
+FROM orders
+WHERE customer_id = 42
+GROUP BY customer_id
+HAVING SUM(subtotal) >= 100;
+`,
+    },
+  ],
 };
 
 /** Virtual peer code review authoring workbench: three stages (PR/files, findings, READY). */
@@ -343,9 +400,11 @@ public sealed class DiscountServiceTests
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericInput,
     GenericPageLoading,
     GenericSelect,
+    GenericTabs,
     GenericTextarea,
     TPipe,
     VpcrDiffViewerComponent,
@@ -360,6 +419,9 @@ public sealed class DiscountServiceTests
             <h1>{{ 'vpcr.authoring.title' | t }}</h1>
             <div class="status-line">
               <generic-badge [tone]="statusTone()">{{ statusText() | t }}</generic-badge>
+              @if (dirty()) {
+                <generic-badge tone="gold">{{ 'vpcr.authoring.unsavedChanges' | t }}</generic-badge>
+              }
               @if (versionNumber() !== null) {
                 <span class="muted">{{ 'vpcr.version' | t }} {{ versionNumber() }}</span>
               }
@@ -379,30 +441,6 @@ public sealed class DiscountServiceTests
               [disabled]="!canWrite() || saving() || markingReady()"
             >
               {{ 'vpcr.authoring.loadExample' | t }}
-            </generic-button>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              (click)="preview()"
-              [disabled]="!canWrite() || previewing() || saving() || markingReady()"
-            >
-              {{ 'vpcr.authoring.preview' | t }}
-            </generic-button>
-            <generic-button
-              variant="primary"
-              size="sm"
-              (click)="saveDraft()"
-              [disabled]="!canWrite() || saving() || markingReady()"
-            >
-              {{ 'common.actions.save' | t }}
-            </generic-button>
-            <generic-button
-              variant="success"
-              size="sm"
-              (click)="markReady()"
-              [disabled]="!canWrite() || saving() || markingReady()"
-            >
-              {{ 'vpcr.markReady' | t }}
             </generic-button>
           </div>
         </header>
@@ -471,78 +509,78 @@ public sealed class DiscountServiceTests
         } @else if (localDraftState() === 'saved') {
           <p aria-live="polite">{{ 'vpcr.localDraft.saved' | t }}</p>
         }
-        @if (problemKeys().length) {
-          <generic-callout tone="danger" [title]="'vpcr.authoring.problemsTitle' | t">
-            <ul class="problem-list">
-              @for (problem of problemKeys(); track problem) {
-                <li>{{ problem | t }}</li>
-              }
-            </ul>
-          </generic-callout>
-        }
 
-        <section class="section">
-          <h2>{{ 'vpcr.authoring.basicInfo' | t }}</h2>
-          <div class="grid two">
-            <generic-input
-              [label]="'vpcr.authoring.titleLabel' | t"
-              [value]="title()"
-              (valueChange)="setTitle($event)"
+        <generic-tabs
+          idPrefix="vpcr-authoring"
+          [tabs]="tabs()"
+          [activeId]="activeTab()"
+          (activeIdChange)="selectTab($event)"
+        />
+        <section
+          class="tab-panel"
+          id="vpcr-authoring-panel-data"
+          role="tabpanel"
+          aria-labelledby="vpcr-authoring-tab-data"
+          [hidden]="activeTab() !== 'data'"
+        >
+          <section class="section">
+            <h2>{{ 'vpcr.authoring.basicInfo' | t }}</h2>
+            <!-- The challenge identity (title, statement, language) is authored on the creation
+                 screen and only arrives with the aggregate: this screen edits its content. -->
+            <generic-textarea
+              [label]="'vpcr.authoring.conventionsLabel' | t"
+              [hint]="'vpcr.authoring.conventionsHint' | t"
+              [value]="conventionsText()"
+              (valueChange)="setConventions($event)"
+              [rows]="4"
               [disabled]="!canWrite()"
             />
-            <generic-select
-              [label]="'vpcr.authoring.languageLabel' | t"
-              [options]="languageOptions()"
-              [value]="language()"
-              (valueChange)="setLanguage($event)"
-              [disabled]="!canSelectLanguage()"
-            />
-          </div>
-          <generic-textarea
-            [label]="'vpcr.authoring.statementLabel' | t"
-            [value]="statement()"
-            (valueChange)="setStatement($event)"
-            [rows]="6"
-            [disabled]="!canWrite()"
-          />
-          <generic-textarea
-            [label]="'vpcr.authoring.conventionsLabel' | t"
-            [hint]="'vpcr.authoring.conventionsHint' | t"
-            [value]="conventionsText()"
-            (valueChange)="setConventions($event)"
-            [rows]="4"
-            [disabled]="!canWrite()"
-          />
-        </section>
+          </section>
 
-        <section class="section">
-          <h2>{{ 'vpcr.pullRequest' | t }}</h2>
-          <div class="grid three">
-            <generic-input
-              [label]="'vpcr.prTitle' | t"
-              [value]="prTitle()"
-              (valueChange)="setPrTitle($event)"
-              [disabled]="!canWrite()"
-            />
+          <section class="section">
+            <h2>{{ 'vpcr.pullRequest' | t }}</h2>
+            <div class="grid three">
+              <generic-input
+                [label]="'vpcr.prTitle' | t"
+                [value]="prTitle()"
+                (valueChange)="setPrTitle($event)"
+                [disabled]="!canWrite()"
+              />
+              <generic-input
+                [label]="'vpcr.authoring.prNumberLabel' | t"
+                type="number"
+                [value]="prNumber()"
+                (valueChange)="setPrNumber($event)"
+                [disabled]="!canWrite()"
+                class="short-field"
+              />
+              <generic-input
+                [label]="'vpcr.authoring.prAuthorLabel' | t"
+                [value]="prAuthor()"
+                (valueChange)="setPrAuthor($event)"
+                [disabled]="!canWrite()"
+                class="short-field"
+              />
+            </div>
+            <div class="grid two">
+              <generic-input
+                [label]="'vpcr.headBranch' | t"
+                [value]="headBranch()"
+                (valueChange)="setHeadBranch($event)"
+                [disabled]="!canWrite()"
+              />
+              <generic-input
+                [label]="'vpcr.baseBranch' | t"
+                [value]="baseBranch()"
+                (valueChange)="setBaseBranch($event)"
+                [disabled]="!canWrite()"
+              />
+            </div>
             <generic-select
               [label]="'vpcr.prStateLabel' | t"
               [options]="prStateOptions()"
               [value]="prState()"
               (valueChange)="setPrState($event)"
-              [disabled]="!canWrite()"
-            />
-            <generic-input
-              [label]="'vpcr.headBranch' | t"
-              [value]="headBranch()"
-              (valueChange)="setHeadBranch($event)"
-              [disabled]="!canWrite()"
-            />
-          </div>
-          <div class="grid two">
-            <generic-input
-              [label]="'vpcr.baseBranch' | t"
-              [value]="baseBranch()"
-              (valueChange)="setBaseBranch($event)"
               [disabled]="!canWrite()"
             />
             <generic-textarea
@@ -552,332 +590,385 @@ public sealed class DiscountServiceTests
               [rows]="3"
               [disabled]="!canWrite()"
             />
-          </div>
-          <div class="grid two">
-            <generic-input
-              [label]="'vpcr.prNumber' | t"
-              type="number"
-              [value]="prNumber()"
-              (valueChange)="setPrNumber($event)"
-              [disabled]="!canWrite()"
-              class="short-field"
-            />
-            <generic-input
-              [label]="'vpcr.prAuthor' | t"
-              [value]="prAuthor()"
-              (valueChange)="setPrAuthor($event)"
-              [disabled]="!canWrite()"
-              class="short-field"
-            />
-          </div>
-        </section>
+          </section>
 
-        <section class="section">
-          <div class="section-heading">
-            <h2>{{ 'vpcr.files' | t }}</h2>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              (click)="addFile()"
-              [disabled]="!canWrite() || files().length >= maxFiles"
-            >
-              {{ 'vpcr.authoring.addFile' | t }}
-            </generic-button>
-          </div>
-          <p class="muted">{{ 'vpcr.authoring.filesHint' | t }}</p>
-          @for (file of files(); track $index; let index = $index) {
-            <article class="card">
-              <div class="card-heading">
-                <strong>{{ file.path || ('vpcr.untitled' | t) }}</strong>
-                @if (fileWarning(file); as warning) {
-                  <span class="warning">{{ warning | t }}</span>
-                }
-                <generic-button
-                  variant="ghost"
-                  size="sm"
-                  (click)="removeFile(index)"
-                  [disabled]="!canWrite()"
-                  [ariaLabel]="removeFileLabel(file.path)"
-                >
-                  {{ 'common.actions.delete' | t }}
-                </generic-button>
-              </div>
-              <generic-input
-                [label]="'vpcr.authoring.filePath' | t"
-                [value]="file.path"
-                (valueChange)="updateFilePath(index, $event)"
-                [disabled]="!canWrite()"
-              />
-              <div class="grid two">
-                <generic-textarea
-                  [label]="'vpcr.authoring.originalContent' | t"
-                  [value]="file.originalContent ?? ''"
-                  (valueChange)="updateFileOriginal(index, $event)"
-                  [rows]="8"
-                  [disabled]="!canWrite()"
-                />
-                <generic-textarea
-                  [label]="'vpcr.authoring.modifiedContent' | t"
-                  [value]="file.modifiedContent ?? ''"
-                  (valueChange)="updateFileModified(index, $event)"
-                  [rows]="8"
-                  [disabled]="!canWrite()"
-                />
-              </div>
-            </article>
-          } @empty {
-            <generic-callout tone="info" [title]="'vpcr.authoring.noFiles' | t">
-              {{ 'vpcr.authoring.noFilesHint' | t }}
-            </generic-callout>
-          }
-        </section>
-
-        <section class="section">
-          <div class="section-heading">
-            <h2>{{ 'vpcr.authoring.preview' | t }}</h2>
-          </div>
-          @if (previewStale()) {
-            <generic-callout tone="warning" [title]="'vpcr.authoring.previewStale' | t">
-              {{ 'vpcr.authoring.previewStaleHint' | t }}
-            </generic-callout>
-          }
-          @if (previewWarnings().length) {
-            <generic-callout tone="warning" [title]="'vpcr.authoring.warnings' | t">
-              <ul>
-                @for (warning of previewWarningKeys(); track warning) {
-                  <li>{{ warning | t }}</li>
+          <section class="section">
+            <div class="section-heading">
+              <h2>
+                {{ 'vpcr.files' | t }}
+                <generic-badge tone="neutral">
+                  {{ 'vpcr.programmingLanguage.' + language().toLowerCase() | t }}
+                </generic-badge>
+              </h2>
+              <generic-button
+                variant="secondary"
+                size="sm"
+                (click)="addFile()"
+                [disabled]="!canWrite() || files().length >= maxFiles"
+              >
+                {{ 'vpcr.authoring.addFile' | t }}
+              </generic-button>
+            </div>
+            <p class="muted">{{ 'vpcr.authoring.filesHint' | t }}</p>
+            @if (files().length) {
+              <ul class="pill-list" role="list">
+                @for (file of files(); track $index; let index = $index) {
+                  <li>
+                    <button
+                      type="button"
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      class="pill"
+                      [class.pill-active]="index === selectedFileIndex()"
+                      [attr.aria-pressed]="index === selectedFileIndex()"
+                      (click)="selectFile(index)"
+                    >
+                      {{ file.path || ('vpcr.untitled' | t) }}
+                    </button>
+                  </li>
                 }
               </ul>
-            </generic-callout>
-          }
-          @if (previewFiles().length) {
-            <app-vpcr-diff-viewer
-              [files]="previewFiles()"
-              [interactive]="canWrite()"
-              [allowedSides]="[anchorSide()]"
-              [selection]="anchorSelection()"
-              (linePicked)="pickLine($event)"
-            />
-            @if (findings().length) {
-              <div class="anchor-builder">
-                <h3>{{ 'vpcr.authoring.anchorTitle' | t }}</h3>
-                <div class="grid three">
-                  <generic-select
-                    [label]="'vpcr.expectedFindings' | t"
-                    [options]="findingOptions()"
-                    [value]="anchorFindingId()"
-                    (valueChange)="anchorFindingId.set($event)"
+              @if (selectedFile(); as file) {
+                <article class="card">
+                  @if (fileWarning(file); as warning) {
+                    <div class="warning">{{ warning | t }}</div>
+                  }
+                  <generic-input
+                    [label]="'vpcr.authoring.filePath' | t"
+                    [value]="file.path"
+                    (valueChange)="updateFilePath(selectedFileIndex(), $event)"
+                    [disabled]="!canWrite()"
                   />
-                  <generic-select
-                    [label]="'vpcr.side' | t"
-                    [options]="sideOptions()"
-                    [value]="anchorSide()"
-                    (valueChange)="setAnchorSide($event)"
+                  <generic-textarea
+                    [label]="'vpcr.authoring.originalContent' | t"
+                    [value]="file.originalContent ?? ''"
+                    (valueChange)="updateFileOriginal(selectedFileIndex(), $event)"
+                    [rows]="8"
+                    [disabled]="!canWrite()"
                   />
-                  <div class="anchor-range">
-                    @if (anchorSelection(); as selection) {
-                      {{ selection.filePath }}:{{ selection.startLine }}-{{ selection.endLine }} [{{
-                        selection.side
-                      }}]
-                    } @else {
-                      {{ 'vpcr.authoring.anchorHint' | t }}
-                    }
+                  <generic-textarea
+                    [label]="'vpcr.authoring.modifiedContent' | t"
+                    [value]="file.modifiedContent ?? ''"
+                    (valueChange)="updateFileModified(selectedFileIndex(), $event)"
+                    [rows]="8"
+                    [disabled]="!canWrite()"
+                  />
+                  <div class="file-actions">
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
+                      (click)="requestRemoveFile(selectedFileIndex())"
+                      [disabled]="!canWrite()"
+                    >
+                      {{ 'vpcr.authoring.removeFileAction' | t }}
+                    </generic-button>
                   </div>
-                </div>
+                </article>
+                @if (selectedFileDiff(); as diffFile) {
+                  <app-vpcr-diff-viewer [files]="[diffFile]" [interactive]="false" />
+                } @else if (!hasFileContent(file)) {
+                  <p class="muted">{{ 'vpcr.authoring.nothingToCompare' | t }}</p>
+                } @else if (isFileUnchanged(file)) {
+                  <p class="muted">{{ 'vpcr.authoring.warningNoChanges' | t }}</p>
+                } @else if (previewError(); as previewErrorText) {
+                  <generic-callout tone="danger" [title]="previewErrorText">
+                    <generic-button variant="secondary" size="sm" (click)="retryPreview()">
+                      {{ 'common.actions.retry' | t }}
+                    </generic-button>
+                  </generic-callout>
+                } @else if (awaitingDiff()) {
+                  <p class="muted" aria-live="polite">{{ 'vpcr.authoring.diffUpdating' | t }}</p>
+                }
+              }
+            } @else {
+              <generic-callout tone="info" [title]="'vpcr.authoring.noFiles' | t">
+                {{ 'vpcr.authoring.noFilesHint' | t }}
+              </generic-callout>
+            }
+            <generic-confirm-modal
+              destructive
+              [open]="removeFileOpen()"
+              (openChange)="removeFileOpen.set($event)"
+              [title]="'vpcr.authoring.removeFileAction' | t"
+              [message]="removeFileMessage()"
+              [confirmLabel]="'common.actions.delete' | t"
+              [cancelLabel]="'common.actions.cancel' | t"
+              (confirmed)="confirmRemoveFile()"
+            />
+          </section>
+        </section>
+
+        <section
+          class="tab-panel"
+          id="vpcr-authoring-panel-findings"
+          role="tabpanel"
+          aria-labelledby="vpcr-authoring-tab-findings"
+          [hidden]="activeTab() !== 'findings'"
+        >
+          <section class="section">
+            <div class="section-heading">
+              <h2>{{ 'vpcr.expectedFindings' | t }}</h2>
+              <div class="heading-actions">
                 <generic-button
                   variant="secondary"
                   size="sm"
-                  (click)="attachAnchor()"
-                  [disabled]="!canWrite() || attaching()"
+                  (click)="openFindingPicker()"
+                  [disabled]="!canWrite()"
                 >
-                  {{ 'vpcr.authoring.attachAnchor' | t }}
+                  {{ 'vpcr.authoring.addFinding' | t }}
                 </generic-button>
-              </div>
-            }
-          } @else {
-            <generic-callout tone="info" [title]="'vpcr.authoring.noPreview' | t">
-              {{ 'vpcr.authoring.previewHint' | t }}
-            </generic-callout>
-          }
-        </section>
-
-        <section class="section">
-          <div class="section-heading">
-            <h2>{{ 'vpcr.expectedFindings' | t }}</h2>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              (click)="addFinding()"
-              [disabled]="!canWrite()"
-            >
-              {{ 'vpcr.authoring.addFinding' | t }}
-            </generic-button>
-          </div>
-          <p class="muted">{{ 'vpcr.authoring.findingsHint' | t }}</p>
-          @for (finding of findings(); track finding.id; let index = $index) {
-            <article class="card">
-              <div class="card-heading">
-                <strong>{{ finding.title || ('vpcr.untitled' | t) }}</strong>
                 <generic-button
                   variant="ghost"
                   size="sm"
-                  (click)="removeFinding(index)"
-                  [disabled]="!canWrite()"
-                  [ariaLabel]="removeFindingLabel(finding.title)"
+                  (click)="removeSelectedFinding()"
+                  [disabled]="!canWrite() || !selectedFinding()"
                 >
-                  {{ 'common.actions.delete' | t }}
+                  {{ 'vpcr.authoring.removeFindingAction' | t }}
                 </generic-button>
               </div>
-              <div class="grid three">
-                <generic-input
-                  [label]="'vpcr.authoring.findingTitle' | t"
-                  [value]="finding.title"
-                  (valueChange)="updateFinding(index, { title: $event })"
-                  [disabled]="!canWrite()"
-                />
-                <generic-select
-                  [label]="'vpcr.severity' | t"
-                  [options]="severityOptions()"
-                  [value]="finding.severity"
-                  (valueChange)="updateFindingSeverity(index, $event)"
-                  [disabled]="!canWrite()"
-                />
-                <generic-select
-                  [label]="'vpcr.file' | t"
-                  [options]="fileOptions()"
-                  [value]="finding.filePath"
-                  (valueChange)="updateFinding(index, { filePath: $event })"
-                  [disabled]="!canWrite()"
-                />
-              </div>
-              <generic-textarea
-                [label]="'vpcr.authoring.findingExplanation' | t"
-                [value]="finding.explanation"
-                (valueChange)="updateFinding(index, { explanation: $event })"
-                [rows]="2"
-                [disabled]="!canWrite()"
-              />
-              <div class="anchors">
-                @for (anchor of finding.anchors; track $index) {
-                  <span class="anchor-chip">
-                    {{ finding.filePath }}:{{ anchor.startLine }}-{{ anchor.endLine }} [{{
-                      anchor.side
-                    }}]
-                  </span>
-                } @empty {
-                  <span class="muted">{{ 'vpcr.authoring.noAnchors' | t }}</span>
+            </div>
+            <p class="muted">{{ 'vpcr.authoring.findingsHint' | t }}</p>
+            @if (previewWarnings().length) {
+              <generic-callout tone="warning" [title]="'vpcr.authoring.warnings' | t">
+                <ul>
+                  @for (warning of previewWarningKeys(); track warning) {
+                    <li>{{ warning | t }}</li>
+                  }
+                </ul>
+              </generic-callout>
+            }
+            @if (findingPickerOpen()) {
+              @if (fileOptions().length > 0) {
+                <generic-callout tone="info" [title]="'vpcr.authoring.pickFindingFile' | t">
+                  <div class="heading-actions">
+                    @for (option of fileOptions(); track option.value) {
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        (click)="addFindingTo(option.value)"
+                        [disabled]="!canWrite()"
+                      >
+                        {{ option.label }}
+                      </generic-button>
+                    }
+                    <generic-button variant="ghost" size="sm" (click)="cancelFindingPicker()">
+                      {{ 'common.actions.cancel' | t }}
+                    </generic-button>
+                  </div>
+                </generic-callout>
+              } @else {
+                <p class="muted">{{ 'vpcr.authoring.noFilesForFinding' | t }}</p>
+                <generic-button variant="ghost" size="sm" (click)="cancelFindingPicker()">
+                  {{ 'common.actions.cancel' | t }}
+                </generic-button>
+              }
+            }
+            @if (findings().length) {
+              <ul class="finding-list" role="list">
+                @for (finding of findings(); track finding.id) {
+                  <li>
+                    <button
+                      type="button"
+                      genericButton
+                      variant="secondary"
+                      size="sm"
+                      class="finding-item"
+                      [class.pill-active]="finding.id === selectedFindingId()"
+                      [attr.aria-pressed]="finding.id === selectedFindingId()"
+                      (click)="selectFinding(finding.id)"
+                    >
+                      <strong>{{ finding.title || ('vpcr.untitled' | t) }}</strong>
+                      <generic-badge [tone]="severityTone(finding.severity)">
+                        {{ severityLabel(finding.severity) }}
+                      </generic-badge>
+                      <span class="muted">
+                        {{ finding.filePath || ('vpcr.untitled' | t) }}
+                        @if (findingLines(finding); as lines) {
+                          · {{ lines }}
+                        }
+                      </span>
+                    </button>
+                  </li>
                 }
-              </div>
-            </article>
-          } @empty {
-            <generic-callout tone="info" [title]="'vpcr.authoring.noFindings' | t">
-              {{ 'vpcr.authoring.noFindingsHint' | t }}
-            </generic-callout>
-          }
+              </ul>
+            } @else if (!findingPickerOpen()) {
+              <generic-callout tone="info" [title]="'vpcr.authoring.noFindings' | t">
+                {{ 'vpcr.authoring.noFindingsHint' | t }}
+              </generic-callout>
+            }
+            @if (selectedFinding(); as finding) {
+              <article class="card finding-editor">
+                <div class="grid three">
+                  <generic-input
+                    [label]="'vpcr.authoring.findingTitle' | t"
+                    [value]="finding.title"
+                    (valueChange)="updateFinding(selectedFindingIndex(), { title: $event })"
+                    [disabled]="!canWrite()"
+                  />
+                  <generic-select
+                    [label]="'vpcr.file' | t"
+                    [options]="fileOptions()"
+                    [value]="finding.filePath"
+                    (valueChange)="updateFinding(selectedFindingIndex(), { filePath: $event })"
+                    [disabled]="!canWrite()"
+                  />
+                  <generic-select
+                    [label]="'vpcr.severity' | t"
+                    [options]="severityOptions()"
+                    [value]="finding.severity"
+                    (valueChange)="updateFindingSeverity(selectedFindingIndex(), $event)"
+                    [disabled]="!canWrite()"
+                  />
+                </div>
+                <generic-textarea
+                  [label]="'vpcr.authoring.findingExplanation' | t"
+                  [value]="finding.explanation"
+                  (valueChange)="updateFinding(selectedFindingIndex(), { explanation: $event })"
+                  [rows]="2"
+                  [disabled]="!canWrite()"
+                />
+                <!-- The finding's own file, so its lines can be anchored without leaving it. -->
+                @if (findingDiff(); as findingDiffFile) {
+                  <div class="anchor-builder">
+                    <h3>{{ 'vpcr.authoring.anchorTitle' | t }}</h3>
+                    <app-vpcr-diff-viewer
+                      [files]="[findingDiffFile]"
+                      [interactive]="canWrite()"
+                      [toggleMode]="true"
+                      [allowedSides]="[anchorSide()]"
+                      [selection]="anchorSelection()"
+                      (lineToggled)="toggleAnchorLine($event)"
+                      (rangePicked)="setAnchorRange($event)"
+                    />
+                    <div class="anchor-range">
+                      @if (anchorSelection(); as selection) {
+                        {{ selection.filePath }}:{{ selection.startLine }}-{{
+                          selection.endLine
+                        }}
+                        [{{ selection.side }}]
+                      } @else {
+                        {{ 'vpcr.authoring.anchorHint' | t }}
+                      }
+                    </div>
+                    <generic-button
+                      variant="secondary"
+                      size="sm"
+                      (click)="attachAnchor()"
+                      [disabled]="!canWrite() || attaching()"
+                    >
+                      {{ 'vpcr.authoring.attachAnchor' | t }}
+                    </generic-button>
+                  </div>
+                } @else if (selectedFindingFile(); as findingFile) {
+                  @if (!hasFileContent(findingFile)) {
+                    <p class="muted">{{ 'vpcr.authoring.nothingToCompare' | t }}</p>
+                  } @else if (isFileUnchanged(findingFile)) {
+                    <p class="muted">{{ 'vpcr.authoring.warningNoChanges' | t }}</p>
+                  } @else if (previewError(); as previewErrorText) {
+                    <generic-callout tone="danger" [title]="previewErrorText">
+                      <generic-button variant="secondary" size="sm" (click)="retryPreview()">
+                        {{ 'common.actions.retry' | t }}
+                      </generic-button>
+                    </generic-callout>
+                  } @else if (awaitingDiff()) {
+                    <p class="muted" aria-live="polite">{{ 'vpcr.authoring.diffUpdating' | t }}</p>
+                  }
+                }
+                <div class="anchors">
+                  @for (anchor of finding.anchors; track $index) {
+                    <span class="anchor-chip">
+                      {{ finding.filePath }}:{{ anchor.startLine }}-{{ anchor.endLine }} [{{
+                        anchor.side
+                      }}]
+                    </span>
+                  } @empty {
+                    <span class="muted">{{ 'vpcr.authoring.noAnchors' | t }}</span>
+                  }
+                </div>
+              </article>
+            }
+          </section>
+        </section>
+
+        <section
+          class="tab-panel"
+          id="vpcr-authoring-panel-publish"
+          role="tabpanel"
+          aria-labelledby="vpcr-authoring-tab-publish"
+          [hidden]="activeTab() !== 'publish'"
+        >
+          <section class="section">
+            <h2>{{ 'vpcr.authoring.tabPublish' | t }}</h2>
+            @if (publishOk()) {
+              <p class="muted">{{ 'vpcr.authoring.checklistAllOk' | t }}</p>
+            } @else {
+              <p class="muted">
+                {{
+                  'vpcr.authoring.checklistSummary'
+                    | t: { errors: publishErrors().length, warnings: publishWarnings().length }
+                }}
+              </p>
+            }
+            <ul class="checklist" role="list">
+              @for (check of publishChecks(); track check.key) {
+                <li class="check" [class.check-ok]="check.ok" [class.check-fail]="!check.ok">
+                  <generic-badge [tone]="check.ok ? 'success' : check.error ? 'danger' : 'gold'">
+                    {{
+                      check.ok
+                        ? ('vpcr.checklist.ok' | t)
+                        : check.error
+                          ? ('vpcr.checklist.error' | t)
+                          : ('vpcr.checklist.warning' | t)
+                    }}
+                  </generic-badge>
+                  <span class="check-label">{{ check.key | t }}</span>
+                  @if (!check.ok && check.detail) {
+                    <!-- What failed, named: the paths or the findings the rule is about. -->
+                    <strong class="check-detail">{{ check.detail }}</strong>
+                  }
+                  @if (!check.ok) {
+                    <generic-button variant="ghost" size="sm" (click)="goToTab(check.step)">
+                      {{
+                        'vpcr.authoring.goToStep'
+                          | t: { step: check.step === 'data' ? tabs()[0].label : tabs()[1].label }
+                      }}
+                    </generic-button>
+                  }
+                </li>
+              }
+            </ul>
+            @if (problemKeys().length) {
+              <generic-callout tone="danger" [title]="'vpcr.authoring.problemsTitle' | t">
+                <ul class="problem-list">
+                  @for (problem of problemKeys(); track problem) {
+                    <li>{{ problem | t }}</li>
+                  }
+                </ul>
+              </generic-callout>
+            }
+            <div class="page-actions">
+              <generic-button
+                variant="primary"
+                (click)="saveDraft()"
+                [disabled]="!canWrite() || saving() || markingReady()"
+              >
+                {{ 'common.actions.save' | t }}
+              </generic-button>
+              <generic-button
+                variant="success"
+                (click)="markReady()"
+                [disabled]="!canWrite() || saving() || markingReady()"
+              >
+                {{ 'vpcr.markReady' | t }}
+              </generic-button>
+            </div>
+          </section>
         </section>
       </section>
     }
   `,
-  styles: `
-    .page {
-      max-width: 78rem;
-      margin: 0 auto;
-      padding: 1.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-    .page-header,
-    .section-heading,
-    .card-heading {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    .page-header h1,
-    .section h2 {
-      margin: 0;
-    }
-    .page-actions {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-    .status-line {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-top: 0.5rem;
-      flex-wrap: wrap;
-    }
-    .section {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    .grid {
-      display: grid;
-      gap: 0.75rem;
-    }
-    .two {
-      grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-    }
-    .three {
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-    }
-    .card {
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-card);
-      background: var(--bg-surface);
-      padding: 0.75rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    .muted {
-      color: var(--text-secondary);
-      font-size: var(--fs-sm);
-    }
-    .hash {
-      font-family: var(--font-mono);
-      overflow-wrap: anywhere;
-    }
-    .warning {
-      color: var(--accent-warning);
-      font-size: var(--fs-sm);
-    }
-    .problem-list {
-      margin: 0;
-      padding-left: 1.25rem;
-    }
-    .anchors {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-    .anchor-chip,
-    .anchor-range {
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-card);
-      background: var(--bg-surface-alt);
-      padding: 0.35rem 0.5rem;
-      font-family: var(--font-mono);
-      font-size: var(--fs-sm);
-    }
-    .anchor-builder {
-      border-top: 1px solid var(--border-subtle);
-      padding-top: 0.75rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    .anchor-range {
-      align-self: end;
-      min-height: 2.5rem;
-    }
-  `,
+  styleUrls: ['./review-authoring-workbench.component.css', '../vpcr-layout.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewAuthoringWorkbenchComponent {
@@ -889,6 +980,7 @@ export class ReviewAuthoringWorkbenchComponent {
   private readonly authoringService = inject(ReviewChallengeAuthoringService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   readonly authoring = this.authoringService.getAuthoring(() => this.challengeId());
 
@@ -908,8 +1000,16 @@ export class ReviewAuthoringWorkbenchComponent {
 
   readonly previewFiles = signal<readonly VpcrDiffFile[]>([]);
   readonly previewWarnings = signal<readonly string[]>([]);
-  readonly previewStale = signal(false);
   readonly hasCurrentPreview = signal(false);
+  /**
+   * The sentence the failed preview tells where the diff lives, null while no failure is shown.
+   * The request itself is quiet (`inlineErrors()`), so this section is the one that tells it.
+   */
+  readonly previewError = signal<string | null>(null);
+  /** Whether the last diff decision saw an invalid PR number, so only the change of validity moves it. */
+  private previewPrNumberWasInvalid = false;
+  /** Fires on every change of the files; the pipeline behind it debounces and cancels. */
+  private readonly previewTrigger = new Subject<void>();
   readonly anchorSide = signal<VpcrSide>('NEW');
   readonly anchorFindingId = signal('');
   readonly anchorSelection = signal<VpcrDiffSelection | null>(null);
@@ -918,7 +1018,6 @@ export class ReviewAuthoringWorkbenchComponent {
   readonly versionNumber = signal<number | null>(null);
   readonly contentHash = signal<string | null>(null);
   readonly saving = signal(false);
-  readonly previewing = signal(false);
   readonly attaching = signal(false);
   readonly markingReady = signal(false);
   readonly message = signal<string | null>(null);
@@ -992,12 +1091,371 @@ export class ReviewAuthoringWorkbenchComponent {
   });
   readonly canWrite = computed(() => !this.loading() && this.loadError() === null);
 
-  readonly languageOptions = computed<GenericSelectOption[]>(() =>
-    VPCR_LANGUAGES.map(lang => ({
-      value: lang,
-      label: this.i18n.t(`vpcr.programmingLanguage.${lang.toLowerCase()}`),
-    })),
+  /** The step of the authoring flow the screen shows: data, findings, or review and publish. */
+  protected readonly activeTab = signal<'data' | 'findings' | 'publish'>('data');
+  protected readonly tabs = computed<GenericTabItem[]>(() => [
+    { id: 'data', label: this.i18n.t('vpcr.authoring.tabData') },
+    { id: 'findings', label: this.i18n.t('vpcr.authoring.tabFindings') },
+    { id: 'publish', label: this.i18n.t('vpcr.authoring.tabPublish') },
+  ]);
+
+  /** Moves the screen to a tab, used by the checklist's "go to step" buttons. */
+  protected goToTab(tab: 'data' | 'findings'): void {
+    this.activeTab.set(tab);
+  }
+
+  /** Applies the tab the strip selected; unknown ids are not a step of this flow. */
+  protected selectTab(id: string): void {
+    if (id === 'data' || id === 'findings' || id === 'publish') this.activeTab.set(id);
+  }
+
+  /** The file the single-file editor shows; the pills pick it. */
+  protected readonly selectedFileIndex = signal(0);
+  protected readonly selectedFile = computed(() => this.files()[this.selectedFileIndex()] ?? null);
+  protected selectFile(index: number): void {
+    this.selectedFileIndex.set(index);
+  }
+
+  /** The file awaiting confirmation of its removal, null when no removal is pending. */
+  private readonly removeFileIndex = signal<number | null>(null);
+  protected readonly removeFileOpen = signal(false);
+  protected readonly removeFileMessage = computed(() => {
+    const path = this.files()[this.removeFileIndex() ?? -1]?.path ?? '';
+    return this.i18n.t('vpcr.authoring.removeFileConfirmMessage', { path });
+  });
+  protected requestRemoveFile(index: number): void {
+    this.removeFileIndex.set(index);
+    this.removeFileOpen.set(true);
+  }
+  protected confirmRemoveFile(): void {
+    const index = this.removeFileIndex();
+    this.removeFileIndex.set(null);
+    this.removeFileOpen.set(false);
+    if (index !== null) this.removeFile(index);
+  }
+
+  /** The finding the editor shows; the list picks it. */
+  protected readonly selectedFindingId = signal<string | null>(null);
+  protected readonly selectedFinding = computed(
+    () => this.findings().find(finding => finding.id === this.selectedFindingId()) ?? null,
   );
+  protected readonly selectedFindingIndex = computed(() =>
+    this.findings().findIndex(finding => finding.id === this.selectedFindingId()),
+  );
+  protected selectFinding(id: string): void {
+    if (this.anchorFindingId() !== id) {
+      // The selected range belongs to the finding the composer was targeting, not the next one.
+      this.anchorSelection.set(null);
+    }
+    this.selectedFindingId.set(id);
+    // The anchor composer targets the finding the editor shows.
+    this.anchorFindingId.set(id);
+  }
+
+  /** Whether the file picker of a new finding is open; picking a file creates the finding. */
+  protected readonly findingPickerOpen = signal(false);
+  protected openFindingPicker(): void {
+    this.findingPickerOpen.set(true);
+  }
+  protected cancelFindingPicker(): void {
+    this.findingPickerOpen.set(false);
+  }
+  protected addFindingTo(filePath: string): void {
+    const id = generateUuidV4();
+    this.findings.update(findings => [
+      ...findings,
+      { id, title: '', severity: 'MAJOR', filePath, explanation: '', anchors: [] },
+    ]);
+    this.selectedFindingId.set(id);
+    this.anchorFindingId.set(id);
+    // A new finding starts without lines: nothing selected for it yet.
+    this.anchorSelection.set(null);
+    this.findingPickerOpen.set(false);
+    this.touch();
+  }
+  /** Removes the finding the editor shows. */
+  protected removeSelectedFinding(): void {
+    const index = this.selectedFindingIndex();
+    if (index >= 0) this.removeFinding(index);
+  }
+
+  /** Semantic colour of a severity badge: the four levels in descending weight. */
+  protected readonly severityTone = vpcrSeverityTone;
+
+  /** Translated name of a severity, the same words the select offers. */
+  protected severityLabel(severity: VpcrSeverity): string {
+    return this.i18n.t(vpcrSeverityLabelKey(severity));
+  }
+
+  /** Lines of a finding, as the list shows them under its file. */
+  protected findingLines(finding: VpcrExpectedFindingDraft): string {
+    return finding.anchors.map(anchor => `${anchor.startLine}-${anchor.endLine}`).join(', ');
+  }
+
+  /**
+   * Every rule of the publish checklist with its live state. The errors block the publication;
+   * the warnings only inform. Each rule names the tab that can fix it, and a failing rule carries
+   * the bold detail of what failed — the paths or the findings affected — so the author sees the
+   * names without leaving the checklist.
+   */
+  protected readonly publishChecks = computed(() => {
+    const files = this.files();
+    const findings = this.findings();
+    const fileProblems = vpcrFileProblems(files, this.language());
+    const fileIssues = new Set(fileProblems.map(p => p.message));
+    const readyIssues = new Set(
+      vpcrReadyProblems(files, findings, this.hasCurrentPreview(), this.language()),
+    );
+    const head = this.headBranch().trim();
+    const base = this.baseBranch().trim();
+    /** The paths the given file problems point at, without repeats or empty names. */
+    const problemPaths = (...messages: readonly string[]): string =>
+      [
+        ...new Set(
+          fileProblems
+            .filter(problem => messages.includes(problem.message) && problem.path.trim())
+            .map(problem => problem.path.trim()),
+        ),
+      ].join(', ');
+    const unchangedPaths = files
+      .filter(file => !isVpcrFileChanged(file))
+      .map(file => file.path.trim())
+      .filter(path => path !== '')
+      .join(', ');
+    const draftPaths = new Set(files.map(file => file.path.trim()));
+    const incompleteFindings = findings
+      .filter(finding => isIncompleteVpcrFinding(finding, draftPaths))
+      .map(finding => finding.title.trim() || this.i18n.t('vpcr.untitled'))
+      .join(', ');
+    const routesOk =
+      !fileIssues.has('vpcr.validation.duplicatePath') &&
+      !fileIssues.has('vpcr.validation.invalidFileExtension') &&
+      !fileIssues.has('vpcr.validation.filesLimit');
+    const contentOk =
+      !fileIssues.has('vpcr.validation.fileContentRequired') &&
+      !fileIssues.has('vpcr.validation.fileBytes') &&
+      !fileIssues.has('vpcr.validation.fileLines');
+    const changedOk = !readyIssues.has('vpcr.validation.fileChangeRequired');
+    const incompleteOk = !readyIssues.has('vpcr.validation.findingIncomplete');
+    const allChangedOk = files.length > 0 && files.every(file => isVpcrFileChanged(file));
+    // The detail is only built for the rule that fails: a passing row never carries names.
+    return [
+      {
+        key: 'vpcr.checklist.prTitle',
+        ok: this.prTitle().trim() !== '',
+        error: true,
+        step: 'data' as const,
+        detail: '',
+      },
+      {
+        key: 'vpcr.checklist.prBranches',
+        ok: head !== '' && base !== '' && head !== base,
+        error: true,
+        step: 'data' as const,
+        detail: '',
+      },
+      {
+        key: 'vpcr.validation.filesRequired',
+        ok: !fileIssues.has('vpcr.validation.filesRequired'),
+        error: true,
+        step: 'data' as const,
+        detail: '',
+      },
+      {
+        key: 'vpcr.checklist.filePaths',
+        ok: routesOk,
+        error: true,
+        step: 'data' as const,
+        detail: routesOk
+          ? ''
+          : problemPaths(
+              'vpcr.validation.duplicatePath',
+              'vpcr.validation.invalidFileExtension',
+              'vpcr.validation.filesLimit',
+            ),
+      },
+      {
+        key: 'vpcr.checklist.fileContent',
+        ok: contentOk,
+        error: true,
+        step: 'data' as const,
+        detail: contentOk
+          ? ''
+          : problemPaths(
+              'vpcr.validation.fileContentRequired',
+              'vpcr.validation.fileBytes',
+              'vpcr.validation.fileLines',
+            ),
+      },
+      {
+        key: 'vpcr.validation.fileChangeRequired',
+        ok: changedOk,
+        error: true,
+        step: 'data' as const,
+        detail: changedOk ? '' : unchangedPaths,
+      },
+      {
+        key: 'vpcr.validation.previewRequired',
+        ok: !readyIssues.has('vpcr.validation.previewRequired'),
+        error: true,
+        step: 'data' as const,
+        detail: '',
+      },
+      {
+        key: 'vpcr.validation.findingIncomplete',
+        ok: incompleteOk,
+        error: true,
+        step: 'findings' as const,
+        detail: incompleteOk ? '' : incompleteFindings,
+      },
+      {
+        key: 'vpcr.validation.findingRequired',
+        ok: !readyIssues.has('vpcr.validation.findingRequired'),
+        error: true,
+        step: 'findings' as const,
+        detail: '',
+      },
+      {
+        key: 'vpcr.checklist.allFilesChanged',
+        ok: allChangedOk,
+        error: false,
+        step: 'data' as const,
+        detail: allChangedOk ? '' : unchangedPaths,
+      },
+      {
+        key: 'vpcr.checklist.strongFinding',
+        ok: findings.some(
+          finding => finding.severity === 'BLOCKER' || finding.severity === 'MAJOR',
+        ),
+        error: false,
+        step: 'findings' as const,
+        detail: '',
+      },
+    ];
+  });
+  protected readonly publishErrors = computed(() =>
+    this.publishChecks().filter(check => check.error && !check.ok),
+  );
+  protected readonly publishWarnings = computed(() =>
+    this.publishChecks().filter(check => !check.error && !check.ok),
+  );
+  protected readonly publishOk = computed(
+    () => this.publishErrors().length === 0 && this.publishWarnings().length === 0,
+  );
+
+  /**
+   * Whether a diff of the current files is on its way: the content differs, nothing blocks the
+   * fetch, and it has not landed yet. The empty states show while it is false.
+   */
+  protected readonly awaitingDiff = computed(() => {
+    if (this.hasCurrentPreview()) return false;
+    if (this.previewError()) return false;
+    const files = this.files();
+    if (!files.length) return false;
+    if (this.prNumberInvalid()) return false;
+    if (vpcrFileProblems(files, this.language()).length) return false;
+    return files.some(file => isVpcrFileChanged(file));
+  });
+
+  /** Whether either side of the file carries text: there is something to compare. */
+  protected hasFileContent(file: VpcrFileInput): boolean {
+    return (file.originalContent ?? '').length > 0 || (file.modifiedContent ?? '').length > 0;
+  }
+
+  /** Whether both sides of the file are the same text: the diff of this file would be empty. */
+  protected isFileUnchanged(file: VpcrFileInput): boolean {
+    return !isVpcrFileChanged(file);
+  }
+
+  /** The diff of the file the editor shows, when it carries changes to review. */
+  protected readonly selectedFileDiff = computed(() => {
+    // While a refresh is on its way there is no current diff: showing the previous one would
+    // read as if it belonged to the content now on screen.
+    if (!this.hasCurrentPreview()) return null;
+    const file = this.selectedFile();
+    if (!file) return null;
+    return (
+      this.previewFiles().find(
+        previewed => previewed.path === file.path && previewed.hunks.length > 0,
+      ) ?? null
+    );
+  });
+
+  /** The file the selected finding points at, when it is still in the draft. */
+  protected readonly selectedFindingFile = computed(() => {
+    const finding = this.selectedFinding();
+    if (!finding) return null;
+    return this.files().find(file => file.path === finding.filePath) ?? null;
+  });
+
+  /** The diff of the selected finding's file, the one its lines are anchored on. */
+  protected readonly findingDiff = computed(() => {
+    // Same rule as the file editor: the anchor composer never plants on a diff that is not current.
+    if (!this.hasCurrentPreview()) return null;
+    const file = this.selectedFindingFile();
+    if (!file) return null;
+    return (
+      this.previewFiles().find(
+        previewed => previewed.path === file.path && previewed.hunks.length > 0,
+      ) ?? null
+    );
+  });
+
+  /**
+   * The inclusive range the anchor composer sends, built line by line: a click on an unselected
+   * line grows the range, a click on a selected one shrinks it from that end — or clears it when
+   * the line sits in the middle, because a range cannot split in two.
+   */
+  protected toggleAnchorLine(pick: VpcrDiffLinePick): void {
+    const number = pick.newLine;
+    if (number === null) return;
+    const current = this.anchorSelection();
+    if (current?.filePath !== pick.filePath) {
+      this.anchorSelection.set({
+        filePath: pick.filePath,
+        side: 'NEW',
+        startLine: number,
+        endLine: number,
+      });
+      return;
+    }
+    if (number < current.startLine || number > current.endLine) {
+      this.anchorSelection.set({
+        ...current,
+        startLine: Math.min(current.startLine, number),
+        endLine: Math.max(current.endLine, number),
+      });
+      return;
+    }
+    if (current.startLine === current.endLine) {
+      this.anchorSelection.set(null);
+      return;
+    }
+    if (number === current.startLine) {
+      this.anchorSelection.set({ ...current, startLine: current.startLine + 1 });
+      return;
+    }
+    if (number === current.endLine) {
+      this.anchorSelection.set({ ...current, endLine: current.endLine - 1 });
+      return;
+    }
+    this.anchorSelection.set(null);
+  }
+
+  /** The range a drag selected: exact, from the pressed line to the hovered one. */
+  protected setAnchorRange(range: {
+    readonly filePath: string;
+    readonly startLine: number;
+    readonly endLine: number;
+  }): void {
+    this.anchorSelection.set({
+      filePath: range.filePath,
+      side: 'NEW',
+      startLine: range.startLine,
+      endLine: range.endLine,
+    });
+  }
+
   readonly prStateOptions = computed<GenericSelectOption[]>(() =>
     VPCR_PR_STATES.map(state => ({
       value: state,
@@ -1007,18 +1465,11 @@ export class ReviewAuthoringWorkbenchComponent {
   readonly severityOptions = computed<GenericSelectOption[]>(() =>
     VPCR_SEVERITIES.map(severity => ({
       value: severity,
-      label: this.i18n.t(`vpcr.severity${this.capitalize(severity)}`),
+      label: this.i18n.t(vpcrSeverityLabelKey(severity)),
     })),
   );
-  readonly sideOptions = computed<GenericSelectOption[]>(() => [
-    { value: 'OLD', label: this.i18n.t('vpcr.sideOld') },
-    { value: 'NEW', label: this.i18n.t('vpcr.sideNew') },
-  ]);
   readonly fileOptions = computed<GenericSelectOption[]>(() =>
     this.files().map(file => ({ value: file.path, label: file.path })),
-  );
-  readonly findingOptions = computed<GenericSelectOption[]>(() =>
-    this.findings().map(finding => ({ value: finding.id, label: finding.title })),
   );
   /**
    * The warnings of the preview as translation keys. The backend reports conditions, not text
@@ -1031,6 +1482,72 @@ export class ReviewAuthoringWorkbenchComponent {
   );
 
   constructor() {
+    // The single-file editor follows the list: a shorter draft keeps the selection in range.
+    effect(() => {
+      const last = this.files().length - 1;
+      if (this.selectedFileIndex() > last) this.selectedFileIndex.set(Math.max(last, 0));
+    });
+    // The diff belongs to the files: a change of any other field keeps it current. A change of
+    // the content invalidates it at once and schedules the fetch that lands once typing pauses.
+    effect(() => {
+      const files = this.files();
+      const canWrite = this.canWrite();
+      const language = this.language();
+      this.hasCurrentPreview.set(false);
+      this.anchorSelection.set(null);
+      if (!files.length) {
+        this.previewFiles.set([]);
+        this.previewWarnings.set([]);
+        return;
+      }
+      if (!canWrite) return;
+      if (vpcrFileProblems(files, language).length) {
+        // No valid diff to fetch: the file warnings say why; it returns once they are fixed.
+        this.clearPreview();
+        return;
+      }
+      this.previewTrigger.next();
+    });
+    // The PR number is data of the review, not of the diff: an invalid one hides the diff without a
+    // request, and the diff comes back when the number is valid again. Only the change of validity
+    // moves it, so typing a valid number never fetches the diff again.
+    effect(() => {
+      const invalid = this.prNumberInvalid();
+      untracked(() => {
+        const wasInvalid = this.previewPrNumberWasInvalid;
+        this.previewPrNumberWasInvalid = invalid;
+        if (invalid === wasInvalid) return;
+        if (invalid) {
+          this.clearPreview();
+          return;
+        }
+        // From invalid to valid: the content is unchanged but its diff is still waiting.
+        if (this.files().length) this.previewTrigger.next();
+      });
+    });
+    // One fetch at a time: a new change cancels the one in flight, so the last content wins and
+    // an answer can never land over a newer one. A failed fetch empties the state, never the stream.
+    this.previewTrigger
+      .pipe(
+        debounceTime(PREVIEW_DEBOUNCE_MS),
+        switchMap(() => {
+          if (this.prNumberInvalid()) {
+            // An invalid number never travels: the diff waits for a valid one.
+            this.clearPreview();
+            return EMPTY;
+          }
+          // A new attempt is under way: the panel waits instead of showing the previous failure.
+          this.previewError.set(null);
+          return this.authoringService.preview(this.challengeId(), this.request()).pipe(
+            catchError((error: unknown) => {
+              this.previewFailure(error);
+              return EMPTY;
+            }),
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(response => this.applyPreview(response));
     effect(() => {
       const challengeId = this.challengeId();
       const response = this.authoring.value();
@@ -1118,33 +1635,6 @@ export class ReviewAuthoringWorkbenchComponent {
     });
   }
 
-  protected setTitle(value: string): void {
-    this.title.set(value);
-    this.touch();
-  }
-
-  protected setStatement(value: string): void {
-    this.statement.set(value);
-    this.touch();
-  }
-
-  protected setLanguage(value: string): void {
-    if (isVpcrLanguage(value)) {
-      this.language.set(value);
-      // The language is available now: the unsupported one is forgotten.
-      this.unsupportedLanguage.set(null);
-      this.touch();
-      // The extensions of the files belong to the language they were written for.
-      this.reportFileProblems();
-    }
-  }
-
-  protected canSelectLanguage(): boolean {
-    // The select stays enabled: the teacher picks one of the available languages and the
-    // unsupported one is forgotten.
-    return this.canWrite();
-  }
-
   protected setConventions(value: string): void {
     this.conventionsText.set(value);
     this.touch();
@@ -1194,7 +1684,7 @@ export class ReviewAuthoringWorkbenchComponent {
       return next;
     });
     this.touch();
-    // Validación en tiempo real del archivo (extensión vs lenguaje, etc.)
+    // The file rules on screen as the path is typed: extension against the challenge language.
     this.reportFileProblems();
   }
 
@@ -1238,20 +1728,23 @@ export class ReviewAuthoringWorkbenchComponent {
   }
 
   protected removeFile(index: number): void {
+    const removed = this.files()[index];
     this.files.update(files => files.filter((_, i) => i !== index));
+    if (removed) {
+      const path = removed.path.trim();
+      // The findings of a removed file go with it: one that points at a file no longer in the
+      // draft can never be completed, and the publication would only fail later.
+      this.findings.update(findings =>
+        findings.filter(finding => finding.filePath.trim() !== path),
+      );
+      if (this.anchorFindingId() && !this.findings().some(f => f.id === this.anchorFindingId())) {
+        this.anchorFindingId.set('');
+      }
+    }
+    if (this.selectedFileIndex() >= this.files().length) {
+      this.selectedFileIndex.set(Math.max(this.files().length - 1, 0));
+    }
     this.touch();
-  }
-
-  /** The name the screen reader reads for the button that removes a file. */
-  protected removeFileLabel(path: string): string {
-    return this.i18n.t('vpcr.authoring.removeFile', { path: path || this.i18n.t('vpcr.untitled') });
-  }
-
-  /** The name the screen reader reads for the button that removes a finding. */
-  protected removeFindingLabel(title: string): string {
-    return this.i18n.t('vpcr.authoring.removeFinding', {
-      title: title || this.i18n.t('vpcr.untitled'),
-    });
   }
 
   protected fileWarning(file: VpcrFileInput): string | null {
@@ -1262,21 +1755,6 @@ export class ReviewAuthoringWorkbenchComponent {
       return 'vpcr.validation.fileNoChange';
     }
     return null;
-  }
-
-  protected addFinding(): void {
-    this.findings.update(findings => [
-      ...findings,
-      {
-        id: generateUuidV4(),
-        title: '',
-        severity: 'MAJOR',
-        filePath: '',
-        explanation: '',
-        anchors: [],
-      },
-    ]);
-    this.touch();
   }
 
   protected updateFinding(index: number, patch: Partial<VpcrExpectedFindingDraft>): void {
@@ -1303,16 +1781,17 @@ export class ReviewAuthoringWorkbenchComponent {
     const removedId = this.findings()[index]?.id;
     this.findings.update(findings => findings.filter((_, i) => i !== index));
     if (removedId !== undefined && this.anchorFindingId() === removedId) {
-      // The anchor composer must not keep pointing at a finding that is gone.
+      // The anchor composer must not keep pointing at a finding that is gone, nor at its range.
       this.anchorFindingId.set('');
+      this.anchorSelection.set(null);
     }
     this.touch();
   }
 
   protected loadExample(): void {
     const sampleFiles = SAMPLE_FILES_BY_LANGUAGE[this.language()];
-    this.title.set(this.i18n.t('vpcr.authoring.exampleTitle'));
-    this.statement.set(this.i18n.t('vpcr.authoring.exampleStatement'));
+    // Never the challenge identity (title, statement): it belongs to the creation screen, and
+    // the example only fills the content this screen authors.
     this.conventionsText.set(this.i18n.t('vpcr.authoring.exampleConventions'));
     this.prTitle.set(this.i18n.t('vpcr.authoring.examplePrTitle'));
     this.prDescription.set(this.i18n.t('vpcr.authoring.examplePrDescription'));
@@ -1340,71 +1819,63 @@ export class ReviewAuthoringWorkbenchComponent {
     ]);
     this.previewFiles.set([]);
     this.previewWarnings.set([]);
-    this.previewStale.set(false);
     this.hasCurrentPreview.set(false);
     // The example brings findings of its own: the anchor composer starts over with them.
     this.anchorFindingId.set('');
     this.anchorSelection.set(null);
+    this.selectedFileIndex.set(0);
+    this.selectedFindingId.set(null);
+    this.findingPickerOpen.set(false);
     this.markDirty();
   }
 
+  /**
+   * Fetches and shows the structured preview right away. The screen schedules the same fetch by
+   * itself a moment after the files change; this entry exists for that pipeline's sibling, the
+   * specs. Quiet on purpose: the file problems belong to the file warnings and to the publish
+   * step, never to a background refresh.
+   */
   protected preview(): void {
-    if (!this.canWrite() || this.previewing()) return;
-    if (this.hasInvalidPrNumber()) {
-      this.showProblems(['vpcr.validation.prNumberInvalid']);
-      return;
-    }
-    const problems = vpcrFileProblems(this.files(), this.language());
-    if (problems.length) {
-      this.showProblems(problems.map(problem => problem.message));
-      return;
-    }
-    this.previewing.set(true);
-    this.problemKeys.set([]);
+    this.previewError.set(null);
     this.authoringService
       .preview(this.challengeId(), this.request())
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.previewing.set(false)),
-      )
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: response => {
-          this.previewFiles.set(response.files);
-          this.previewWarnings.set(response.warnings);
-          this.previewStale.set(false);
-          this.hasCurrentPreview.set(true);
-          this.anchorSelection.set(null);
-        },
-        error: (error: unknown) => this.showError(error, 'vpcr.errors.preview'),
+        next: response => this.applyPreview(response),
+        error: (error: unknown) => this.previewFailure(error),
       });
   }
 
-  protected pickLine(pick: VpcrDiffLinePick): void {
-    const side = this.anchorSide();
-    const number = side === 'OLD' ? pick.oldLine : pick.newLine;
-    if (number === null) return;
-    const current = this.anchorSelection();
-    if (current?.filePath !== pick.filePath || current.side !== side) {
-      this.anchorSelection.set({
-        filePath: pick.filePath,
-        side,
-        startLine: number,
-        endLine: number,
-      });
-      return;
-    }
-    this.anchorSelection.set({
-      ...current,
-      startLine: Math.min(current.startLine, number),
-      endLine: Math.max(current.endLine, number),
-    });
+  /** Asks for the diff again after a failure: the pipeline clears the message when it starts. */
+  protected retryPreview(): void {
+    this.previewTrigger.next();
   }
 
-  protected setAnchorSide(value: string): void {
-    if (value === 'OLD' || value === 'NEW') {
-      this.anchorSide.set(value);
-      this.anchorSelection.set(null);
-    }
+  /** The preview of the current content is on screen. */
+  private applyPreview(response: VpcrReviewChallengePreviewResponse): void {
+    this.previewFiles.set(response.files);
+    this.previewWarnings.set(response.warnings);
+    this.hasCurrentPreview.set(true);
+    this.previewError.set(null);
+    this.anchorSelection.set(null);
+  }
+
+  /** Empties the diff state: there is no current preview to show. */
+  private clearPreview(): void {
+    this.previewFiles.set([]);
+    this.previewWarnings.set([]);
+    this.hasCurrentPreview.set(false);
+    this.previewError.set(null);
+  }
+
+  /**
+   * The fetch failed: the request is quiet (`inlineErrors()`), so this section is where the
+   * failure is told — the agreed sentence of `vpcr.errors.preview`, resolved like every other
+   * failure — and the retry takes over from there.
+   */
+  private previewFailure(error: unknown): void {
+    this.clearPreview();
+    this.previewError.set(this.describeError(error, 'vpcr.errors.preview'));
   }
 
   protected attachAnchor(): void {
@@ -1480,7 +1951,7 @@ export class ReviewAuthoringWorkbenchComponent {
 
   protected saveDraft(): void {
     if (!this.canWrite() || this.saving()) return;
-    if (this.hasInvalidPrNumber()) {
+    if (this.prNumberInvalid()) {
       this.showProblems(['vpcr.validation.prNumberInvalid']);
       return;
     }
@@ -1511,7 +1982,7 @@ export class ReviewAuthoringWorkbenchComponent {
             this.clearLocalDrafts(response.contentVersionId ?? null);
           }
           this.showMessage('vpcr.authoring.draftSaved', 'success');
-          this.authoring.reload();
+          reloadAfterWrite(this.authoring, this.injector);
         },
         error: (error: unknown) => {
           if (httpStatusOf(error) === 409) {
@@ -1519,7 +1990,7 @@ export class ReviewAuthoringWorkbenchComponent {
             // edits keep the stale version, so a save cannot overwrite the other author's
             // work without the author asking for it.
             this.conflictOpen.set(true);
-            this.authoring.reload();
+            reloadAfterWrite(this.authoring, this.injector);
             this.showMessage('vpcr.errors.conflict', 'danger');
             return;
           }
@@ -1530,15 +2001,18 @@ export class ReviewAuthoringWorkbenchComponent {
 
   protected markReady(): void {
     if (!this.canWrite() || this.markingReady() || this.saving()) return;
-    if (this.hasInvalidPrNumber()) {
+    if (this.prNumberInvalid()) {
       this.showProblems(['vpcr.validation.prNumberInvalid']);
       return;
     }
-    // The service refuses a publication without a title or a statement: say it here, where the
-    // author still has both fields in front of them.
+    // The PR title and its two distinct branches are the data of the review itself; the author
+    // and the number stay optional. Whether the challenge identity (title, statement) is complete
+    // is the service's answer, not this screen's: it is authored on the creation screen.
     const required: string[] = [];
-    if (!this.title().trim()) required.push('vpcr.validation.titleRequired');
-    if (!this.statement().trim()) required.push('vpcr.validation.statementRequired');
+    if (!this.prTitle().trim()) required.push('vpcr.checklist.prTitle');
+    const head = this.headBranch().trim();
+    const base = this.baseBranch().trim();
+    if (!head || !base || head === base) required.push('vpcr.checklist.prBranches');
     if (required.length) {
       this.showProblems(required);
       return;
@@ -1593,7 +2067,7 @@ export class ReviewAuthoringWorkbenchComponent {
             // edits keep the stale version, so a save cannot overwrite the other author's
             // work without the author asking for it.
             this.conflictOpen.set(true);
-            this.authoring.reload();
+            reloadAfterWrite(this.authoring, this.injector);
             this.showMessage('vpcr.errors.conflict', 'danger');
             return;
           }
@@ -1623,7 +2097,7 @@ export class ReviewAuthoringWorkbenchComponent {
           this.showMessage('vpcr.authoring.published', 'success');
           // The badge and the READY branch of the local draft read the authoring aggregate:
           // without this read the header stayed on DRAFT and the autosave came back.
-          this.authoring.reload();
+          reloadAfterWrite(this.authoring, this.injector);
         },
         error: (error: unknown) => this.showError(error, 'vpcr.errors.ready'),
       });
@@ -1657,11 +2131,13 @@ export class ReviewAuthoringWorkbenchComponent {
     this.files.set(draft.files);
     this.findings.set(draft.findings);
     this.anchorFindingId.set(draft.activeFindingId);
-    this.anchorSide.set(draft.anchorSide);
-    this.anchorSelection.set(draft.anchorSelection);
+    // The composer plants on the modified side only: a draft written before that change may
+    // carry the removed OLD side, whose numbers would not match the lines of the current diff.
+    const savedSelection = draft.anchorSelection;
+    this.anchorSide.set('NEW');
+    this.anchorSelection.set(savedSelection?.side === 'NEW' ? savedSelection : null);
     this.pendingLocalDraft.set(null);
     this.markDirty();
-    this.invalidatePreview();
   }
 
   protected discardLocalDraft(): void {
@@ -1675,7 +2151,6 @@ export class ReviewAuthoringWorkbenchComponent {
 
   private touch(): void {
     this.markDirty();
-    this.invalidatePreview();
   }
 
   private markDirty(): void {
@@ -1686,12 +2161,6 @@ export class ReviewAuthoringWorkbenchComponent {
     this.problemKeys.set([]);
   }
 
-  private invalidatePreview(): void {
-    if (this.previewFiles().length) this.previewStale.set(true);
-    this.hasCurrentPreview.set(false);
-    this.anchorSelection.set(null);
-  }
-
   /** The PR number as the backend accepts it: a whole positive number, or nothing at all. */
   private prNumberValue(): number | null {
     const raw = this.prNumber().trim();
@@ -1700,10 +2169,13 @@ export class ReviewAuthoringWorkbenchComponent {
     return Number.isInteger(value) && value > 0 ? value : null;
   }
 
-  /** A PR number that is not a whole positive number: it would travel as null or as a 400. */
-  private hasInvalidPrNumber(): boolean {
-    return this.prNumber().trim() !== '' && this.prNumberValue() === null;
-  }
+  /**
+   * A PR number that is not a whole positive number: it would travel as null or as a 400. It is a
+   * computed so the diff only reacts to the change of validity, never to every digit typed.
+   */
+  private readonly prNumberInvalid = computed(
+    () => this.prNumber().trim() !== '' && this.prNumberValue() === null,
+  );
 
   private request(): VpcrReviewChallengeRequest {
     return {
@@ -1789,7 +2261,6 @@ export class ReviewAuthoringWorkbenchComponent {
     this.findings.set([]);
     this.previewFiles.set([]);
     this.previewWarnings.set([]);
-    this.previewStale.set(false);
     this.hasCurrentPreview.set(false);
     this.anchorSelection.set(null);
     this.anchorFindingId.set('');
@@ -1911,9 +2382,5 @@ export class ReviewAuthoringWorkbenchComponent {
     if (key !== fallbackKey) return this.i18n.t(key);
     if (error instanceof ApiError && error.message) return error.message;
     return this.i18n.t(fallbackKey);
-  }
-
-  private capitalize(value: string): string {
-    return value.charAt(0) + value.slice(1).toLowerCase();
   }
 }

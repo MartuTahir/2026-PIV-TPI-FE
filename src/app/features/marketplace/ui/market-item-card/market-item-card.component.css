@@ -302,8 +302,9 @@ generic-card {
   }
 }
 
-/* Hover: sober lifts the card with a light shadow; arcade shifts the hard offset shadow and
-   lights the icon frame. Only with motion allowed, and without moving the layout. */
+/* Hover: sober lifts the card with a light shadow; arcade lifts it 3px (vertical only, like
+   every market card), keeps its card shadow and lights the icon frame. Only with motion
+   allowed, and without moving the layout. */
 @media (prefers-reduced-motion: no-preference) {
   :host {
     transition:
@@ -316,8 +317,7 @@ generic-card {
   }
 
   :host(:not(.is-static):hover) {
-    transform: translate(-2px, -2px);
-    filter: drop-shadow(2px 2px 0 var(--arcade-outline));
+    transform: translateY(-3px);
   }
 
   :host-context([data-appearance='sober']):not(.is-static):hover {

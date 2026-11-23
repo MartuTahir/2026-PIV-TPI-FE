@@ -31,13 +31,11 @@
     />
   </fieldset>
 
-  <!--
-    Code belongs to the practical challenges, so a theoretical question no longer adds it. A
-    question saved with code still shows it, so the professor can edit or remove it.
-  -->
+  <!-- Code the student reads to answer: it travels inside the statement as a fence, never run. -->
   @if (hasCode()) {
     <fieldset class="form-section statement-code">
-      <legend class="section-legend">{{ 'theoryForm.code' | t }}</legend>
+      <!-- Read by screen readers only: it names the group; on screen the language and source say it. -->
+      <legend class="tpi-sr-only">{{ 'theoryForm.code' | t }}</legend>
       <div class="code-toolbar">
         <generic-select
           [label]="'theoryForm.language' | t"
@@ -57,6 +55,10 @@
         (valueChange)="codeSource.set($event)"
       />
     </fieldset>
+  } @else {
+    <generic-button class="add-code" variant="ghost" size="sm" icon="plus" (click)="addCode()">
+      {{ 'theoryForm.addCode' | t }}
+    </generic-button>
   }
 </div>
 
@@ -81,7 +83,7 @@
         [weights]="mcWeights()"
         [correctIndexes]="mcCorrectSet()"
         [correctIndex]="mcCorrectIndex()"
-        [errors]="fieldErrors()"
+        [errors]="activeFieldErrors()"
         (kindChanged)="setMcKind($event)"
         (partialChanged)="setMcPartial($event)"
         (splitWeights)="splitMcWeightsEvenly()"
@@ -160,7 +162,7 @@
         [pairIds]="matchingPairIds()"
         [distractorIds]="matchingDistractorIds()"
         [right]="matchingRight()"
-        [errors]="fieldErrors()"
+        [errors]="activeFieldErrors()"
         (pairAdded)="addMatchingPair()"
         (pairRemoved)="removeMatchingPair($event)"
         (conceptChanged)="updateMatchingLeft($event.index, $event.value)"
@@ -176,7 +178,7 @@
       <app-theory-ordering-editor
         [items]="orderingItems()"
         [itemIds]="orderingIds()"
-        [errors]="fieldErrors()"
+        [errors]="activeFieldErrors()"
         (addItem)="addOrderingItem()"
         (removeItem)="removeOrderingItem($event)"
         (itemChanged)="updateOrderingItem($event.index, $event.value)"
@@ -201,6 +203,7 @@
             <p>{{ getFieldError('criterion.answers') || getFieldError('criterion') }}</p>
           </generic-callout>
         }
+        <p class="answer-hint">{{ 'theoryForm.saComparisonHint' | t }}</p>
         <ol class="row-list">
           @for (id of saAnswerIds(); track id) {
             @let answer = saAnswers()[$index];
@@ -456,6 +459,14 @@
             (valueChange)="openRubric.set($event)"
             [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
           />
+          <div class="check-help-row lexical-note">
+            <p class="open-hint">{{ 'theoryForm.rubricLexicalNote' | t }}</p>
+            <app-help-hint
+              [iconSize]="18"
+              [title]="'theoryForm.lexicalCorrectorTitle' | t"
+              [steps]="['theoryForm.lexicalCorrectorHelp' | t]"
+            />
+          </div>
           <!-- Only a course with AI has a corrector to ask; a new question starts with it off. -->
           @if (courseHasAi()) {
             <generic-switch
@@ -510,7 +521,7 @@
               [(rubricRef)]="openRubricRef"
               [(savedRubricRef)]="openSavedRubricRef"
               [otherRows]="effectivePenalties()"
-              [errors]="fieldErrors()"
+              [errors]="activeFieldErrors()"
             />
           </app-open-answer-criterion>
         }
@@ -526,7 +537,7 @@
               [(criteria)]="openPenalties"
               [(savedRubricRef)]="openSavedPenaltySetRef"
               [otherRows]="effectiveCriteria()"
-              [errors]="fieldErrors()"
+              [errors]="activeFieldErrors()"
             />
             @if (
               getFieldError('criterion.penalties') ||
@@ -550,7 +561,7 @@
         [typeOptions]="clozeBlankTypeOptions()"
         [pointsSum]="clozePointsSum()"
         [totalPoints]="clozeTotalPoints"
-        [errors]="fieldErrors()"
+        [errors]="activeFieldErrors()"
         [blankErrors]="clozeBlankErrors()"
         (textChanged)="setClozeText($event)"
         (splitPoints)="splitClozePointsEvenly()"

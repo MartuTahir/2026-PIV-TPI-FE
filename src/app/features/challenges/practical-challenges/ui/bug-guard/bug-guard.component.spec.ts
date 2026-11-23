@@ -53,6 +53,21 @@ describe('BugGuardComponent', () => {
     expect(host().querySelector('button')).toBeTruthy();
   });
 
+  it('fills its container when requested and keeps the default aspect ratio otherwise', () => {
+    fixture = TestBed.createComponent(BugGuardComponent);
+    fixture.detectChanges();
+    const game = host().querySelector<HTMLElement>('.game');
+    if (game === null) throw new Error('Game is not rendered');
+
+    expect(game.style.aspectRatio).toBe('4 / 3');
+    expect(game.classList.contains('fill')).toBe(false);
+
+    fixture.componentRef.setInput('fill', true);
+    fixture.detectChanges();
+    expect(game.style.aspectRatio).toBe('');
+    expect(game.classList.contains('fill')).toBe(true);
+  });
+
   it('starts and focuses the game when Play is activated', () => {
     fixture = TestBed.createComponent(BugGuardComponent);
     fixture.detectChanges();

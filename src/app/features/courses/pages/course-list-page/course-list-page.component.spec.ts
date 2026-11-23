@@ -334,7 +334,11 @@ describe('CourseListPageComponent', () => {
     };
     subjectsPermission = signal(true);
     permissions = {
-      can: vi.fn((capability: string) => capability === 'createSubject' && subjectsPermission()),
+      can: vi.fn(
+        (capability: string) =>
+          capability === 'createCourseCohort' ||
+          (capability === 'createSubject' && subjectsPermission()),
+      ),
     };
     await TestBed.configureTestingModule({
       imports: [CourseListPageComponent],
@@ -466,7 +470,10 @@ describe('CourseListPageComponent', () => {
 
     it('links whoever may write subjects to the subjects screen', () => {
       // The permission is read once when the page is built: grant it before building a new one.
-      permissions.can.mockImplementation((capability: string) => capability === 'createSubject');
+      permissions.can.mockImplementation(
+        (capability: string) =>
+          capability === 'createSubject' || capability === 'createCourseCohort',
+      );
       fixture = TestBed.createComponent(CourseListPageComponent);
       fixture.detectChanges();
       compiled = fixture.nativeElement as HTMLElement;

@@ -562,8 +562,9 @@
     (tabChange)="onAddTab($event)"
     [aiAvailable]="canCreateAiQuiz()"
     [picked]="pickedLines()"
-    [written]="writtenAdded() + pendingWritten()"
+    [written]="writtenCount()"
     [adding]="addingPicked()"
+    [confirmBlocked]="addConfirmBlocked()"
     (closed)="requestCloseAdd()"
     (confirm)="confirmPicked()"
     (remove)="removePicked($event)"
@@ -925,7 +926,7 @@
             type="button"
             size="sm"
             [attr.aria-label]="'myQuiz.composer.closeEditorProblems' | t"
-            (click)="editorProblems.set([])"
+            (click)="dismissEditorProblems()"
           >
             <generic-icon name="close" [size]="16" />
           </button>

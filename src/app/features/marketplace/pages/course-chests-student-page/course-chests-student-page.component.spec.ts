@@ -227,12 +227,14 @@ describe('CourseChestsStudentPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('renders loading state when resource is loading', () => {
+  it('renders loading state when resource is loading on first load', () => {
     chestsSignal.set(undefined);
     isLoadingSignal.set(true);
-    fixture.detectChanges();
+    const fresh = TestBed.createComponent(CourseChestsStudentPageComponent);
+    fresh.componentRef.setInput('courseId', 'course-1');
+    fresh.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
+    const root = fresh.nativeElement as HTMLElement;
     expect(root.querySelector('.loading-grid')).toBeTruthy();
   });
 
@@ -266,11 +268,14 @@ describe('CourseChestsStudentPageComponent', () => {
     expect(root.querySelector('.open-view')).toBeTruthy();
   });
 
-  it('renders error state with retry on failure', () => {
+  it('renders error state with retry on first-load failure', () => {
+    chestsSignal.set(undefined);
     errorSignal.set(new Error('Network error'));
-    fixture.detectChanges();
+    const fresh = TestBed.createComponent(CourseChestsStudentPageComponent);
+    fresh.componentRef.setInput('courseId', 'course-1');
+    fresh.detectChanges();
 
-    const root = fixture.nativeElement as HTMLElement;
+    const root = fresh.nativeElement as HTMLElement;
     expect(root.querySelector('app-error-state')).toBeTruthy();
   });
 
@@ -1006,6 +1011,57 @@ describe('CourseChestsStudentPageComponent', () => {
       reloadChests.mockClear();
       vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
       expect(reloadChests).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the last good chests without error or skeletons when a background tick fails and retries', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      const root = page.nativeElement as HTMLElement;
+      expect(root.querySelectorAll('app-chest-card')).toHaveLength(2);
+
+      // Background poll fails with 500.
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      chestsSignal.set(undefined);
+      errorSignal.set(new Error('500'));
+      page.detectChanges();
+
+      expect(root.querySelectorAll('app-chest-card')).toHaveLength(2);
+      expect(root.querySelector('app-error-state')).toBeNull();
+
+      // Next background tick reloads from error: still keeps chests and shows no skeletons.
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      errorSignal.set(undefined);
+      isLoadingSignal.set(true);
+      page.detectChanges();
+
+      expect(root.querySelectorAll('app-chest-card')).toHaveLength(2);
+      expect(root.querySelector('.loading-grid')).toBeNull();
+      expect(root.querySelector('generic-skeleton')).toBeNull();
+
+      // Recovery updates the list.
+      chestsSignal.set([{ ...mockChests[0], name: 'Cofre actualizado' }]);
+      isLoadingSignal.set(false);
+      page.detectChanges();
+
+      expect(root.querySelectorAll('app-chest-card')).toHaveLength(1);
+      expect(root.textContent).toContain('Cofre actualizado');
+    });
+
+    it('keeps an open chest on screen when a background tick fails', () => {
+      vi.useFakeTimers();
+      const page = pollingPage();
+      const root = page.nativeElement as HTMLElement;
+      page.componentInstance.selectChest(mockChests[0]);
+      page.detectChanges();
+      expect(root.querySelector('.open-view')).toBeTruthy();
+
+      vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+      chestsSignal.set(undefined);
+      errorSignal.set(new Error('500'));
+      page.detectChanges();
+
+      expect(root.querySelector('.open-view')).toBeTruthy();
+      expect(root.querySelector('app-error-state')).toBeNull();
     });
   });
 });

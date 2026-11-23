@@ -111,6 +111,7 @@
       chevron="start"
       [title]="'challengeNodeCreate.rulesStep.attemptsTitle' | t"
       [summary]="attemptsSummary()"
+      [(open)]="attemptsOpen"
     >
       <div class="row row-attempts">
         @if (showLives()) {
@@ -139,8 +140,13 @@
             [placeholder]="'challengeNodeCreate.rulesStep.time.none' | t"
             [min]="1"
             [step]="1"
-            [hint]="timeError() ? '' : ('challengeNodeCreate.rulesStep.time.hint' | t)"
-            [error]="timeError()"
+            [required]="timeLimitRequired()"
+            [hint]="
+              shownTimeError() || timeLimitRequired()
+                ? ''
+                : ('challengeNodeCreate.rulesStep.time.hint' | t)
+            "
+            [error]="shownTimeError()"
             [disabled]="controlsDisabled()"
             [value]="timeAmount()"
             (valueChange)="setTimeAmount($event)"

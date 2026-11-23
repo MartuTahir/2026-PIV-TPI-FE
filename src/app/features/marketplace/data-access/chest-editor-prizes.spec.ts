@@ -71,6 +71,23 @@ describe('chestEditorPrizeItems (US-14145, #14154)', () => {
     });
   });
 
+  it('draws a saved prize with the icon its offer shows today, keeping the copy otherwise', () => {
+    const savedShield = saved({
+      sourceOfferId: 146,
+      name: 'Escudo teoricos',
+      itemType: 'SHIELD',
+      iconShape: 1,
+      iconVariant: 'default',
+    });
+    const today = new Map([[146, { shape: 1, variant: 'crimson' as const }]]);
+
+    const [recoloured] = chestEditorPrizeItems([prize(1, 146)], [savedShield], [], i18n, today);
+    const [unknown] = chestEditorPrizeItems([prize(1, 146)], [savedShield], [], i18n, new Map());
+
+    expect(recoloured).toMatchObject({ name: 'Escudo teoricos', icon: { variant: 'crimson' } });
+    expect(unknown.icon).toEqual({ shape: 1, variant: 'default' });
+  });
+
   it('keeps a saved prize whose offer left the catalog', () => {
     const [item] = chestEditorPrizeItems([prize(1, 9)], [saved({ sourceOfferId: 9 })], [], i18n);
 

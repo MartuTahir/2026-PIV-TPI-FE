@@ -11,6 +11,7 @@ import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.m
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { ChallengeNodeCreatePageComponent } from '../../../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component';
 import {
+  authoringParentCrumbs,
   readChallengeAuthoringContext,
   returnsToNode,
 } from '../../utils/challenge-authoring-context.util';
@@ -88,18 +89,21 @@ export class ChallengeCreatePageComponent {
       const courseId = this.courseCohortId();
       if (!courseId) return null;
       const course = this.cohortResource.hasValue() ? this.cohortResource.value() : undefined;
-      const returnPath = context.returnUrl ?? `/courses/${courseId}/general`;
       if (course?.id === courseId) {
-        return [
-          { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
-          { label: cohortDisplayName(course), path: returnPath },
-        ];
+        return authoringParentCrumbs(
+          courseId,
+          cohortDisplayName(course),
+          context.returnUrl,
+          this.i18n,
+        );
       }
       if (this.cohortResource.error()) {
-        return [
-          { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
-          { label: this.i18n.t('challengeForm.courseCrumb'), path: returnPath },
-        ];
+        return authoringParentCrumbs(
+          courseId,
+          this.i18n.t('challengeForm.courseCrumb'),
+          context.returnUrl,
+          this.i18n,
+        );
       }
       return null;
     });

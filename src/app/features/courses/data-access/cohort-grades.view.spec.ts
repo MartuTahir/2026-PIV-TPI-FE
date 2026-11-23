@@ -12,7 +12,6 @@ import {
   GradebookStudent,
 } from './cohort-grades.models';
 import {
-  challengeSubmissions,
   formatGradeScore,
   gradebookCsv,
   gradeCellState,
@@ -537,81 +536,6 @@ describe('gradebookCsv', () => {
     expect(csv.startsWith('﻿')).toBe(true);
     expect(csv.endsWith('\r\n')).toBe(true);
     expect(csv.slice(1).split('\r\n')[0]).toBe('Alumno;Legajo;Node c1;Nota final;Estado');
-  });
-});
-
-describe('challengeSubmissions', () => {
-  it('counts per challenge who submitted, passed and waits for a correction, most pending first', () => {
-    const rows = challengeSubmissions({
-      columns: [column('c1'), { ...column('c2'), contentType: 'THEORETICAL' }],
-      students: [student('a'), student('b'), student('c')],
-      matrix: matrix({
-        rows: [
-          {
-            studentId: 'a',
-            status: 'IN_PROGRESS',
-            finalScore: null,
-            cells: [
-              cell({ challengeId: 'c1', verdict: 'PASSED', status: 'COMPLETED', attemptsUsed: 1 }),
-              cell({ challengeId: 'c2', status: 'IN_PROGRESS', pendingCorrection: true }),
-            ],
-          },
-          {
-            studentId: 'b',
-            status: 'IN_PROGRESS',
-            finalScore: null,
-            cells: [
-              cell({ challengeId: 'c1', verdict: 'FAILED', status: 'FAILED', attemptsUsed: 2 }),
-              cell({ challengeId: 'c2', status: 'IN_PROGRESS', attemptsUsed: 1 }),
-            ],
-          },
-          // Not in the roster any more: never counted.
-          {
-            studentId: 'gone',
-            status: 'IN_PROGRESS',
-            finalScore: null,
-            cells: [cell({ challengeId: 'c2', pendingCorrection: true })],
-          },
-        ],
-      }),
-    });
-
-    expect(rows).toEqual([
-      {
-        challengeId: 'c2',
-        title: 'Node c2',
-        contentType: 'THEORETICAL',
-        students: 3,
-        submitted: 1,
-        passed: 0,
-        pendingCorrection: 1,
-      },
-      {
-        challengeId: 'c1',
-        title: 'Node c1',
-        contentType: null,
-        students: 3,
-        submitted: 2,
-        passed: 1,
-        pendingCorrection: 0,
-      },
-    ]);
-  });
-
-  it('keeps every challenge at zero before anyone starts', () => {
-    expect(
-      challengeSubmissions({ columns: [column('c1')], students: [student('a')], matrix: null }),
-    ).toEqual([
-      {
-        challengeId: 'c1',
-        title: 'Node c1',
-        contentType: null,
-        students: 1,
-        submitted: 0,
-        passed: 0,
-        pendingCorrection: 0,
-      },
-    ]);
   });
 });
 

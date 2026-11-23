@@ -279,7 +279,9 @@
 /* A transaction that moved several resources stacks one line per resource, right-aligned. */
 .amount .part {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 /* The total balance (or "Sin cambios") under the amount: secondary, so the amount reads first. */
@@ -306,7 +308,9 @@
 /* One line per resource, each with the symbol of what moved. */
 .amount-field dd {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--space-2);
 }
 
 .more {

@@ -41,6 +41,9 @@ const UNREADABLE_AMOUNT = '—';
       [columns]="columns()"
       [rows]="rows()"
       [searchable]="false"
+      [manualSort]="true"
+      [sortKey]="sortKey()"
+      [sortDir]="sort()?.direction ?? 'asc'"
       [pageSize]="pageSize()"
       [caption]="'admin.aiConsumption.users.coursesCaption' | t"
       rowKey="key"
@@ -90,6 +93,12 @@ export class CoursesTableComponent {
 
   /** Courses of the page, already in the order the page sorted them. */
   readonly courses = input.required<CourseConsumption[]>();
+
+  readonly sort = input<UsersSort | null>(null);
+  protected readonly sortKey = computed(() => {
+    const key = this.sort()?.key;
+    return key ?? '';
+  });
 
   /** Rows per page; the page passes exactly one page, so the table never pages on its own. */
   readonly pageSize = input<number>(PAGE_SIZE.dense);

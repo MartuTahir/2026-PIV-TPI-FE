@@ -62,6 +62,12 @@ describe('ChestRouletteComponent', () => {
     fixture.detectChanges();
   });
 
+  it('draws the strip window with the kit frame, depth shadow and studs', () => {
+    const track = (fixture.nativeElement as HTMLElement).querySelector('.roulette')!;
+    expect(track.classList.contains('tpi-card')).toBe(true);
+    expect(track.classList.contains('tpi-studs')).toBe(true);
+  });
+
   it('keeps the stored free tint on the winning roulette tile', () => {
     fixture.componentRef.setInput('round', {
       winner: { ...mockWinner, iconVariant: '#e03131' },

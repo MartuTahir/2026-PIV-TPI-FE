@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -10,6 +11,7 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 
 import {
@@ -55,6 +57,34 @@ export interface StaffMovementRow extends StaffMovement {
 
 /** Always this pattern, on a 24-hour clock: the handoff fixes it for this screen. */
 const DATE_TIME = 'dd/MM/yyyy HH:mm';
+/** The same pattern split in two, so the date cell takes two short lines instead of one long one. */
+const DAY = 'dd/MM/yyyy';
+const TIME = 'HH:mm';
+
+/** A side of the amounts of a row: what came in, what went out, or both in one column. */
+type AmountSide = 'in' | 'out' | 'all';
+
+/**
+ * How much the table shows, by its own width rather than the window's: on a desktop it shares the
+ * page with the column of the cards, and the history of a student opens in a narrow drawer.
+ * - `wide` (a desktop): every column, "Entrada" and "Salida" apart. Below `ROOMY_MIN` "Más info"
+ *   keeps only its chevron on screen, and the stylesheet drops the avatar a little earlier.
+ * - `medium` (a tablet): what came in and what went out share one "Monto" column.
+ * - `narrow` (a phone): the day goes under the name of the student, and the balance into the
+ *   detail; the movement and the amount keep their columns, so nothing scrolls sideways.
+ */
+type TableLayout = 'wide' | 'medium' | 'narrow';
+
+/** Least width, in px, of the table that holds every column, the avatar and the text gone. */
+const WIDE_MIN = 700;
+/** Least width, in px, of the table that holds the medium layout without scrolling. */
+const MEDIUM_MIN = 520;
+/** Least width, in px, where "Más info" shows its text beside every column. */
+const ROOMY_MIN = 1040;
+/** Least width, in px, where the avatar fits beside the name with "Entrada" and "Salida" apart. */
+const AVATAR_MIN = 820;
+/** About what the column of the student takes: a list without it fits in that much less. */
+const STUDENT_COLUMN = 140;
 
 /** Roles a reversal can be asked by; another one leaves the field out. */
 const REQUESTERS: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN', 'GESTOR']);
@@ -83,6 +113,12 @@ const REQUESTERS: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN', 'GESTOR']
   templateUrl: './staff-movements-table.component.html',
   styleUrl: './staff-movements-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The stylesheet decides with the same widths as the columns (`room`), never with a breakpoint of
+  // its own: in the list of one student the room is wider than the box, by the student column.
+  host: {
+    '[class.narrow]': "layout() === 'narrow'",
+    '[class.no-avatar]': '!avatarFits()',
+  },
 })
 export class StaffMovementsTableComponent {
   private readonly i18n = inject(I18nPort);
@@ -104,6 +140,40 @@ export class StaffMovementsTableComponent {
   readonly opened = output<StaffMovementRow | null>();
   /** Asks for every movement of the student of a row, from the button of its detail. */
   readonly studentPicked = output<StaffMovementRow>();
+
+  /** Width of the host in px; null until the browser measures it, and then the table shows it all. */
+  private readonly width = signal<number | null>(null);
+
+  /** The width the columns have: a list without the student column fits in that much less. */
+  private readonly room = computed(() => {
+    const width = this.width();
+    return width === null ? null : width + (this.showStudent() ? 0 : STUDENT_COLUMN);
+  });
+
+  protected readonly layout = computed<TableLayout>(() => {
+    const room = this.room();
+    if (room === null || room >= WIDE_MIN) return 'wide';
+    return room >= MEDIUM_MIN ? 'medium' : 'narrow';
+  });
+
+  /** True while "Más info" fits with its text beside every column. */
+  protected readonly roomy = computed(() => {
+    const room = this.room();
+    return room === null || room >= ROOMY_MIN;
+  });
+
+  /** True while the avatar fits beside the name; below it the name keeps its room. */
+  protected readonly avatarFits = computed(() => {
+    const room = this.room();
+    return room === null || room >= AVATAR_MIN;
+  });
+
+  /** Columns of the detail grid: fewer as the table narrows, so no value is squeezed. */
+  protected readonly detailColumns = computed(() => {
+    const layout = this.layout();
+    if (layout === 'wide') return 4;
+    return layout === 'medium' ? 3 : 2;
+  });
 
   private readonly movementIds = computed(() =>
     this.movements()
@@ -134,17 +204,42 @@ export class StaffMovementsTableComponent {
   protected readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`accounting.staffEconomy.col.${key}`);
+    const layout = this.layout();
+    const amount: GenericTableColumn = { key: 'amount', header: header('amount'), align: 'right' };
+    // The button of each row names itself: the column needs no title on screen.
+    const more: GenericTableColumn = { key: 'more', header: '', align: 'right' };
+    const movement: GenericTableColumn = { key: 'movement', header: header('movement') };
+    if (layout === 'narrow') {
+      // The day rides under the name; in the list of one student it keeps its own column.
+      const who: GenericTableColumn = this.showStudent()
+        ? { key: 'summary', header: header('student') }
+        : { key: 'date', header: header('date') };
+      return [who, movement, amount, more];
+    }
+    const sides: GenericTableColumn[] =
+      layout === 'wide'
+        ? [
+            { key: 'in', header: header('in'), align: 'right' },
+            { key: 'out', header: header('out'), align: 'right' },
+          ]
+        : [amount];
     return [
       { key: 'date', header: header('date') },
       ...(this.showStudent() ? [{ key: 'student', header: header('student') }] : []),
-      { key: 'movement', header: header('movement') },
-      { key: 'in', header: header('in'), align: 'right' },
-      { key: 'out', header: header('out'), align: 'right' },
+      movement,
+      ...sides,
       { key: 'balance', header: header('balance'), align: 'right' },
-      // The button of each row names itself: the column needs no title on screen.
-      { key: 'more', header: '', align: 'right' },
+      more,
     ];
   });
+
+  constructor() {
+    if (typeof ResizeObserver === 'undefined') return;
+    const host = this.host.nativeElement;
+    const observer = new ResizeObserver(() => this.width.set(host.clientWidth));
+    observer.observe(host);
+    inject(DestroyRef).onDestroy(() => observer.disconnect());
+  }
 
   /** Only the keys: the cells read each movement by its key, so the same ones keep the same rows. */
   protected readonly rows = computed<GenericTableRow[]>(() => {
@@ -315,8 +410,16 @@ export class StaffMovementsTableComponent {
       : this.i18n.t(`accounting.staffEconomy.linked.${kind}`);
   }
 
-  protected when(movement: StaffMovementRow): string {
-    return formatInstant(movement.occurredAt, DATE_TIME, this.i18n.locale(), ARGENTINA_TIME_ZONE);
+  protected when(movement: StaffMovementRow, pattern = DATE_TIME): string {
+    return formatInstant(movement.occurredAt, pattern, this.i18n.locale(), ARGENTINA_TIME_ZONE);
+  }
+
+  protected day(movement: StaffMovementRow): string {
+    return this.when(movement, DAY);
+  }
+
+  protected time(movement: StaffMovementRow): string {
+    return this.when(movement, TIME);
   }
 
   /** Name and file number, the full text of a student cell that may be cut. */
@@ -350,15 +453,20 @@ export class StaffMovementsTableComponent {
     return [...parts].sort((a, b) => staffPartRank(a) - staffPartRank(b));
   }
 
-  /** What came in (above 0) or what went out (below 0), coins first. */
+  /**
+   * What came in (above 0), what went out (below 0), or both (`all`, the "Monto" column of the
+   * narrower layouts), coins first.
+   */
   protected sideParts(
     movement: StaffMovementRow,
-    side: 'in' | 'out',
+    side: AmountSide,
     inline = false,
   ): readonly StaffMovement[] {
-    return this.parts(movement, inline).filter(part =>
-      side === 'in' ? (part.amount ?? 0) > 0 : (part.amount ?? 0) < 0,
-    );
+    return this.parts(movement, inline).filter(part => {
+      const amount = part.amount ?? 0;
+      if (side === 'all') return amount !== 0;
+      return side === 'in' ? amount > 0 : amount < 0;
+    });
   }
 
   /** The parts neither side shows: an amount of 0, or none at all (a type the front does not know). */
@@ -371,7 +479,7 @@ export class StaffMovementsTableComponent {
    * (below 0). The coins on top, everything else below; without coins the first amount takes the
    * top line. The row never grows past two lines, and a side that moved nothing has none.
    */
-  protected lines(movement: StaffMovementRow, side: 'in' | 'out'): (readonly StaffMovement[])[] {
+  protected lines(movement: StaffMovementRow, side: AmountSide): (readonly StaffMovement[])[] {
     const parts = this.sideParts(movement, side, true);
     if (!parts.length) return [];
     const coins = parts.filter(part => part.resource === 'coins');

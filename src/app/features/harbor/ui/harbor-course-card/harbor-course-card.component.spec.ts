@@ -41,9 +41,21 @@ describe('HarborCourseCardComponent', () => {
   const link = (): HTMLAnchorElement =>
     (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('a[href]')!;
 
-  it('draws the course like My courses: subject and a link to its roadmap', () => {
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Programación IV');
+  it('draws the course like My courses: course name and a link to its roadmap', () => {
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Programación IV - 2026');
     expect(link().getAttribute('href')).toBe('/roadmap/play/c-1?from=harbor');
+  });
+
+  it('titles the card with the course name, not the subject name', () => {
+    fixture.componentRef.setInput(
+      'course',
+      makeStudentCourse({ name: 'Comisión 3 - Mañana', subject: 'Programación IV' }),
+    );
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Comisión 3 - Mañana');
+    expect(text).not.toContain('Programación IV');
   });
 
   it('opens the roadmap on a plain click', () => {

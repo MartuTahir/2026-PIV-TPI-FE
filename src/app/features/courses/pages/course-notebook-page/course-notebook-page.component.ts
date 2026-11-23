@@ -171,7 +171,8 @@ export function blockedInstant(detail: NotebookFailureDetail, now: Date): string
 
 /** The calls "Guardar" of the settings makes, and the conversation they apply to. */
 export interface NotebookSettingsTarget {
-  readonly api: Pick<NotebookService, 'setKeyChoice' | 'saveProfile' | 'resetProfile'>;
+  readonly api: Pick<NotebookService, 'setKeyChoice' | 'saveProfile' | 'resetProfile'> &
+    Partial<Pick<NotebookService, 'setKeyModel'>>;
   readonly cohortId: string;
   /** The conversation on screen; none for the default one. */
   readonly conversationId?: string;
@@ -182,12 +183,15 @@ export interface NotebookSettingsEffects {
   /** The key was chosen: the notebook is read again. */
   readonly keySaved: () => void;
   readonly profileSaved: (profile: NotebookProfile) => void;
+  /** The model of the own key was picked: the models and the notebook are read again. */
+  readonly modelSaved?: () => void;
 }
 
 /**
  * The requests of "Guardar", in order: the key first, so a key that cannot be chosen (422) saves
- * nothing else; then the profile, or what "Restablecer de cero" drops: the profile of the
- * conversation, so it inherits the default again, and the default too when asked. A conversation
+ * nothing else; then the model of the own key, when the API can pick it; then the profile, or
+ * what "Restablecer de cero" drops: the profile of the conversation, so it inherits the default
+ * again, and the default too when asked. A conversation
  * that inherits the default has no profile of its own to drop. Run them one after another.
  */
 export function notebookSettingsSteps(
@@ -199,6 +203,11 @@ export function notebookSettingsSteps(
   const steps: Observable<unknown>[] = [];
   if (changes.key) {
     steps.push(api.setKeyChoice(cohortId, changes.key).pipe(tap(() => effects.keySaved())));
+  }
+  if (changes.model && api.setKeyModel) {
+    steps.push(
+      api.setKeyModel(cohortId, changes.model.deploymentId).pipe(tap(() => effects.modelSaved?.())),
+    );
   }
   if (changes.profile) {
     steps.push(
@@ -232,6 +241,36 @@ export function keyRejection(error: unknown): NotebookKeyReason | null {
   if (!(error instanceof ApiError)) return null;
   const reason = error.errors.find(item => item.field === 'source')?.params['reason'];
   return KEY_REJECTIONS.find(known => known === reason) ?? null;
+}
+
+const MODEL_FIELDS: readonly string[] = ['deployment_id', 'deploymentId'];
+
+/** Why `PUT .../key/model` refused the model: it is no longer one the own key can use. */
+export type NotebookModelRejection = 'MODEL_NOT_AVAILABLE';
+
+/**
+ * Why `PUT .../key/model` refused the model: the 422 names `deployment_id` (or its Java name,
+ * `deploymentId`) with the reason.
+ * @param error what the request failed with
+ * @returns the reason, or null for any other failure
+ */
+export function modelRejection(error: unknown): NotebookModelRejection | null {
+  if (!(error instanceof ApiError)) return null;
+  const rejected = error.errors.some(
+    item => MODEL_FIELDS.includes(item.field) && item.params['reason'] === 'MODEL_NOT_AVAILABLE',
+  );
+  return rejected ? 'MODEL_NOT_AVAILABLE' : null;
+}
+
+/**
+ * The providers a key of which works in the course: the course model ones first, then the ones
+ * of the models the teacher pinned for own keys, each once and in that order.
+ */
+export function notebookKeyProviders(
+  courseProviders: readonly string[],
+  pinnedProviders: readonly string[],
+): string[] {
+  return [...new Set([...courseProviders, ...pinnedProviders])];
 }
 
 /** Identifies what an add sends, so only the same file or link reuses a key. */
@@ -358,6 +397,8 @@ export class CourseNotebookPageComponent {
   // Reads: the first answer of each one fills the state; later ones (polling) refresh it.
   private readonly requestCohortId = (): string | undefined => this.cohortId() || undefined;
   protected readonly info = this.service.info(this.requestCohortId);
+  /** Models the own key can answer with; a backend without them fails quietly and none show. */
+  protected readonly keyModels = this.service.keyModels(this.requestCohortId);
   protected readonly sourcesRef = this.service.sources(this.requestCohortId);
   protected readonly conversationId = signal(NO_CONVERSATION);
   protected readonly history = this.service.history(
@@ -558,8 +599,22 @@ export class CourseNotebookPageComponent {
     }
     return parts.join(' · ');
   });
+  private readonly keyModelsValue = computed(() =>
+    this.keyModels.hasValue() ? (this.keyModels.value() ?? undefined) : undefined,
+  );
+  protected readonly keyModelList = computed(() => this.keyModelsValue()?.models ?? []);
+  /**
+   * The student's choice for the own key, never the model that answers: a backend that does not
+   * send it yet leaves "Predeterminado".
+   */
+  protected readonly chosenKeyModel = computed(
+    () => this.keyModelsValue()?.chosenDeploymentId ?? null,
+  );
   protected readonly courseProviders = computed(() =>
-    (this.infoValue()?.key?.courseProviders ?? []).join(', '),
+    notebookKeyProviders(
+      this.infoValue()?.key?.courseProviders ?? [],
+      this.keyModelsValue()?.pinnedProviders ?? [],
+    ).join(', '),
   );
   /**
    * "mañana 00:00", "lunes 00:00" or "1 de diciembre": when the interactions start over, only as
@@ -1516,9 +1571,10 @@ export class CourseNotebookPageComponent {
   }
 
   /**
-   * "Guardar": the key first (`PUT .../key`), then the assistant of the conversation on screen
-   * (or the default one), and closes. A key that cannot be chosen saves nothing else; a profile
-   * that fails after the key leaves the key saved, the drawer open and the error on it.
+   * "Guardar": the key first (`PUT .../key`), then the model of the own key (`PUT .../key/model`),
+   * then the assistant of the conversation on screen (or the default one), and closes. A key that
+   * cannot be chosen saves nothing else; a step that fails after the key leaves what came before
+   * saved, the drawer open and the error on it. A model no longer available reads the list again.
    */
   protected saveSettings(changes: NotebookSettingsChanges): void {
     const steps = notebookSettingsSteps(
@@ -1530,6 +1586,7 @@ export class CourseNotebookPageComponent {
       changes,
       {
         keySaved: () => this.keySaved(),
+        modelSaved: () => this.modelSaved(),
         profileSaved: profile => this.profileRef.set(profile),
       },
     );
@@ -1549,6 +1606,12 @@ export class CourseNotebookPageComponent {
         },
         error: (error: unknown) => {
           this.settingsBusy.set(false);
+          if (modelRejection(error)) {
+            // The model stopped serving since the list was read: read it again, say so.
+            this.keyModels.reload();
+            this.settingsError.set(this.i18n.t('courses.notebook.settings.key.modelUnavailable'));
+            return;
+          }
           const rejected = keyRejection(error);
           // The own key stopped serving since the notebook was read: read it again, say why.
           if (rejected) this.info.reload();
@@ -1580,6 +1643,12 @@ export class CourseNotebookPageComponent {
   private keySaved(): void {
     this.info.reload();
     if (this.state.failure() === 'studentKeyFailed') this.state.failure.set(null);
+  }
+
+  /** The model of the own key was picked: the models and the notebook are read again. */
+  private modelSaved(): void {
+    this.keyModels.reload();
+    this.info.reload();
   }
 
   /** Leaves for the student's keys in their profile; what was not saved is dropped. */

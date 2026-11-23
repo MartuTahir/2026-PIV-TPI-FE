@@ -7,6 +7,7 @@ import type {
   BackendSectionResponse,
 } from '../../../roadmap/data-access/roadmap-http/backend-roadmap.dto';
 import {
+  RESOURCE_ENABLE_FAILED_KEY,
   RESOURCE_LINK_FAILED_KEY,
   RESOURCE_MATERIAL_FAILED_KEY,
   RESOURCE_NODE_FAILED_KEY,
@@ -79,6 +80,7 @@ function fakeSteps(sections: BackendSectionResponse[] = []): ResourceNodesClient
   readRoadmap: ReturnType<typeof vi.fn>;
   createContentNode: ReturnType<typeof vi.fn>;
   linkNodeContent: ReturnType<typeof vi.fn>;
+  setNodeAvailable: ReturnType<typeof vi.fn>;
 } {
   let counter = 0;
   return {
@@ -88,6 +90,7 @@ function fakeSteps(sections: BackendSectionResponse[] = []): ResourceNodesClient
       return of({ data: { id: `node-${counter}` } } as unknown as CourseImportNodeEnvelope);
     }),
     linkNodeContent: vi.fn(() => of({})),
+    setNodeAvailable: vi.fn(() => of({})),
   };
 }
 
@@ -152,10 +155,15 @@ describe('createResourceNodes', () => {
       name: 'Guia',
       sortOrder: 1,
       mandatory: true,
-      available: true,
+      available: false,
     });
     expect(key).toBe(`imp-${IMPORT_ID}-content-m1-cn`);
     expect(steps.linkNodeContent).toHaveBeenCalledWith('node-1', 'content-m1');
+    // Enabled only after its material is linked: the roadmap refuses an available node without one.
+    expect(steps.setNodeAvailable).toHaveBeenCalledWith('node-1');
+    expect(steps.linkNodeContent.mock.invocationCallOrder[0]).toBeLessThan(
+      steps.setNodeAvailable.mock.invocationCallOrder[0],
+    );
     expect(result).toEqual({ total: 1, created: 1, failed: [] });
   });
 
@@ -261,6 +269,35 @@ describe('createResourceNodes', () => {
     );
 
     expect(result.failed).toEqual([{ title: 'Apunte', messageKey: RESOURCE_LINK_FAILED_KEY }]);
+    expect(result.created).toBe(0);
+  });
+
+  it('does not enable a node whose content could not be linked', async () => {
+    const steps = fakeSteps([roadmapSection('unit-r', 'unit-c')]);
+    steps.linkNodeContent.mockImplementationOnce(() => throwError(() => new Error('400')));
+    await lastValueFrom(
+      createResourceNodes(
+        steps,
+        fakeMaterials(),
+        input({ files: [{ contentId: 'f1', title: 'Apunte', courseSectionId: 'unit-c' }] }),
+      ),
+    );
+
+    expect(steps.setNodeAvailable).not.toHaveBeenCalled();
+  });
+
+  it('reports a linked node that could not be enabled', async () => {
+    const steps = fakeSteps([roadmapSection('unit-r', 'unit-c')]);
+    steps.setNodeAvailable.mockImplementationOnce(() => throwError(() => new Error('409')));
+    const result = await lastValueFrom(
+      createResourceNodes(
+        steps,
+        fakeMaterials(),
+        input({ files: [{ contentId: 'f1', title: 'Apunte', courseSectionId: 'unit-c' }] }),
+      ),
+    );
+
+    expect(result.failed).toEqual([{ title: 'Apunte', messageKey: RESOURCE_ENABLE_FAILED_KEY }]);
     expect(result.created).toBe(0);
   });
 

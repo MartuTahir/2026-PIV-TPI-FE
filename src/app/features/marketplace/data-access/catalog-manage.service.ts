@@ -307,8 +307,10 @@ export class CatalogManageService {
 
   /**
    * Every manage offer of a course, all pages walked. For the screens outside the market that
-   * still need the whole list (sales, selectors of Accounting and Roadmap); the market screens
-   * page with {@link catalogPageResource} or read one offer with {@link catalogOfferResource}.
+   * still need the whole list (sales, selectors of Accounting and Roadmap), and for the auction
+   * form, whose lot can copy any shield or boost and has no listing `purpose` to page with; the
+   * other market screens page with {@link catalogPageResource} or read one offer with
+   * {@link catalogOfferResource}.
    * Re-fetches when `courseId()` changes.
    */
   catalogResource(courseId: () => string | undefined): ResourceRef<RawManageOffer[] | undefined> {

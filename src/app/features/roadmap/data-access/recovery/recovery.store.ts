@@ -2,6 +2,7 @@ import { computed, effect, inject, Injectable, signal, untracked } from '@angula
 import type { Observable } from 'rxjs';
 
 import { I18nPort } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { roadmapErrorMessage } from '../roadmap/roadmap-error-message';
 import { RoadmapStore } from '../roadmap/roadmap.store';
@@ -26,6 +27,7 @@ export class RecoveryStore {
   private readonly i18n = inject(I18nPort);
   private readonly events = inject(RecoveryEventsService);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
 
   /** Jobs de la cohorte abierta. */
   readonly jobs = signal<readonly RecoveryJob[]>([]);
@@ -52,6 +54,9 @@ export class RecoveryStore {
     effect(() => {
       const courseId = this.roadmap.courseCohortId();
       if (!courseId || courseId === this.courseCohortId) return;
+      // The jobs are the teacher's: the endpoint answers 403 to a student, so it is not even asked.
+      // Reading the capability here re-runs this once the snapshot of a late session arrives.
+      if (!this.permissions.can('editRoadmap')) return;
       this.courseCohortId = courseId;
       this.jobsSettled.set(false);
       this.reload();

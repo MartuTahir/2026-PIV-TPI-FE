@@ -18,6 +18,14 @@
   overflow: hidden;
 }
 
+/* Highlight on hover and focus, no lift: the same as the catalog list rows (ui/shop-offer-card).
+   background-color, not the shorthand, so the arcade studs (a background-image) stay. */
+.row:hover,
+.row:focus-within {
+  background-color: var(--bg-surface-alt);
+  border-color: var(--border-highlight);
+}
+
 .art {
   display: flex;
   align-items: center;

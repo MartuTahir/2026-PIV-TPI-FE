@@ -1,6 +1,6 @@
 <section class="tracking" aria-labelledby="tracking-title" [attr.aria-busy]="loadingInFront()">
   <div class="breadcrumb">
-    <app-back-link [to]="backTree()" [label]="'submissionTracking.back' | t" />
+    <app-back-link [to]="backTree()" [label]="backLinkLabel()" [ariaLabel]="backLinkAriaLabel()" />
   </div>
   <header>
     <generic-title id="tracking-title" #heading tabindex="-1" [level]="1">

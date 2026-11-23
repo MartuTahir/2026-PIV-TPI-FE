@@ -10,6 +10,8 @@ import {
   addPayload,
   blockedInstant,
   keyRejection,
+  modelRejection,
+  notebookKeyProviders,
   notebookSettingsSteps,
   pdfFileName,
   pdfKeyFor,
@@ -132,6 +134,56 @@ describe('notebookSettingsSteps', () => {
     expect(notebookSettingsSteps(target, { restore: inherited }, on)).toEqual([]);
     expect(notebookSettingsSteps(target, {}, on)).toEqual([]);
   });
+
+  /** The fake API plus `setKeyModel`, which logs the model and reads the list again. */
+  function withModel(): FakeApi & { readonly models: { saved: number } } {
+    const fake = api();
+    const models = { saved: 0 };
+    const target: NotebookSettingsTarget = {
+      ...fake.target,
+      api: {
+        ...fake.target.api,
+        setKeyModel: (_, deploymentId) =>
+          defer(() => {
+            fake.calls.push(`model ${deploymentId}`);
+            return of({ pinnedProviders: [], models: [], selectedDeploymentId: deploymentId });
+          }),
+      },
+    };
+    const on: NotebookSettingsEffects = {
+      ...fake.on,
+      modelSaved: (): void => {
+        models.saved++;
+      },
+    };
+    return { ...fake, target, on, models };
+  }
+
+  it('picks the model after the key and before the profile, and reads the models again', () => {
+    const { calls, target, on, models } = withModel();
+    const steps = notebookSettingsSteps(
+      target,
+      { key: 'student', model: { deploymentId: 'd1' }, profile: { tone: 'formal' } },
+      on,
+    );
+    expect(run(steps)).toBeNull();
+    expect(calls).toEqual(['key student', 'model d1', 'profile k1 {"tone":"formal"}']);
+    expect(models.saved).toBe(1);
+
+    run(notebookSettingsSteps(target, { model: { deploymentId: null } }, on));
+    expect(calls.at(-1)).toBe('model null');
+  });
+
+  it('sends no model when none was picked, or when the API cannot pick it', () => {
+    const { calls, target, on } = withModel();
+    run(notebookSettingsSteps(target, { key: 'course' }, on));
+    expect(calls).toEqual(['key course']);
+
+    const old = api();
+    expect(notebookSettingsSteps(old.target, { model: { deploymentId: 'd1' } }, old.on)).toEqual(
+      [],
+    );
+  });
 });
 
 describe('keyRejection', () => {
@@ -163,6 +215,52 @@ describe('keyRejection', () => {
       keyRejection(problem([{ field: 'source', code: 'X', params: { reason: 'NEW' } }])),
     ).toBeNull();
     expect(keyRejection(new HttpErrorResponse({ status: 422 }))).toBeNull();
+  });
+});
+
+describe('modelRejection', () => {
+  const problem = (errors: ProblemDetails['errors']): ApiError =>
+    new ApiError(
+      {
+        type: 'about:blank',
+        title: 'x',
+        status: 422,
+        detail: 'x',
+        instance: '/key/model',
+        requestId: 'r1',
+        code: 'VALIDATION_ERROR',
+        errors,
+      },
+      'validation',
+    );
+
+  it('tells a model that is no longer available from the item of deployment_id', () => {
+    const refused = (field: string): ApiError =>
+      problem([{ field, code: 'X', params: { reason: 'MODEL_NOT_AVAILABLE' } }]);
+    expect(modelRejection(refused('deployment_id'))).toBe('MODEL_NOT_AVAILABLE');
+    expect(modelRejection(refused('deploymentId'))).toBe('MODEL_NOT_AVAILABLE');
+  });
+
+  it('says nothing for another field, another reason or another error', () => {
+    expect(
+      modelRejection(
+        problem([{ field: 'source', code: 'X', params: { reason: 'MODEL_NOT_AVAILABLE' } }]),
+      ),
+    ).toBeNull();
+    expect(
+      modelRejection(problem([{ field: 'deployment_id', code: 'X', params: { reason: 'NEW' } }])),
+    ).toBeNull();
+    expect(modelRejection(new HttpErrorResponse({ status: 422 }))).toBeNull();
+  });
+});
+
+describe('notebookKeyProviders', () => {
+  it('lists the course providers first, then the pinned ones, each once', () => {
+    expect(notebookKeyProviders(['opencode'], ['groq', 'opencode', 'groq'])).toEqual([
+      'opencode',
+      'groq',
+    ]);
+    expect(notebookKeyProviders([], [])).toEqual([]);
   });
 });
 

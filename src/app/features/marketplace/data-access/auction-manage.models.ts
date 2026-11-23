@@ -171,9 +171,15 @@ export interface AuctionAiCreditsConfiguration {
   readonly creditsQuantity?: number;
 }
 
-/** Swagger `AuctionLaunchLot`: base template plus a strict override for this auction only. */
+/**
+ * Swagger `AuctionLaunchLot`: a base template plus a strict override for this auction only, or a
+ * course offer (`sourceOfferId`) whose item tpi-market copies as it is: only the name and the
+ * description of such a lot can change, and it takes no template, mechanics or icon.
+ */
 export interface AuctionLaunchLot {
-  readonly templateId: string;
+  readonly templateId?: string;
+  /** Course catalog offer the lot copies (`lot.source_offer_id`); never with `templateId`. */
+  readonly sourceOfferId?: number;
   /** Up to 150 characters. */
   readonly name?: string;
   /** Up to 500 characters. */
@@ -190,7 +196,7 @@ export interface AuctionLaunchLot {
 
 /**
  * Swagger `AuctionLaunchDto`: body of `POST /auctions` (opens now) and `POST /drafts`. A draft
- * only needs `mode` and `lot.templateId`; the direct launch needs `durationMinutes` too
+ * only needs `mode` and `lot.templateId` or `lot.sourceOfferId`; the direct launch needs `durationMinutes` too
  * (60 to 20160). `finalPhaseMinutes` and `minIncrement` only apply to a visible auction.
  */
 export interface AuctionLaunchRequest {
@@ -204,10 +210,27 @@ export interface AuctionLaunchRequest {
   readonly allowRebidAfterWithdrawal?: boolean;
 }
 
-/** The lot of a merge patch: `null` clears an emptied name or description, absent keeps it. */
-export interface AuctionPatchLot extends Omit<AuctionLaunchLot, 'name' | 'description'> {
+/**
+ * The lot of a merge patch: `null` clears a field, absent keeps it. Switching the source of the
+ * lot clears the other one (`templateId` and its mechanics and icon, or `sourceOfferId`).
+ */
+export interface AuctionPatchLot extends Omit<
+  AuctionLaunchLot,
+  | 'name'
+  | 'description'
+  | 'templateId'
+  | 'sourceOfferId'
+  | 'configuration'
+  | 'iconShape'
+  | 'iconVariant'
+> {
   readonly name?: string | null;
   readonly description?: string | null;
+  readonly templateId?: string | null;
+  readonly sourceOfferId?: number | null;
+  readonly configuration?: AuctionLaunchLot['configuration'] | null;
+  readonly iconShape?: number | null;
+  readonly iconVariant?: string | null;
 }
 
 /**
@@ -218,6 +241,12 @@ export interface AuctionPatchLot extends Omit<AuctionLaunchLot, 'name' | 'descri
 export interface AuctionPatchRequest {
   readonly version: number;
   readonly lot?: AuctionPatchLot;
+  /**
+   * Top-level copy of the lot's source offer that tpi-market keeps in the draft. Sent as `null`
+   * so a lot switched to a template does not keep pointing at the old offer; tpi-market reads the
+   * offer of the lot first.
+   */
+  readonly sourceOfferId?: number | null;
   readonly mode?: AuctionMode;
   readonly durationMinutes?: number | null;
   readonly finalPhaseMinutes?: number | null;

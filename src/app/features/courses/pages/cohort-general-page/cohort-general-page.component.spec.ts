@@ -12,6 +12,8 @@ import { expect, vi } from 'vitest';
 import { GenericIcon } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { withFragment } from '../../../../core/utils/with-fragment';
+import { ResourceWizardHandoffService } from '../../../roadmap/ui/resource-wizard/resource-wizard-handoff.service';
 import {
   ApiError,
   ProblemDetails,
@@ -2015,6 +2017,205 @@ describe('CohortGeneralPageComponent', () => {
       component.openSectionInRoadmap(targetSection);
       expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'cohort-200', 'sec-1'], {
         queryParams: { group: 'group-1' },
+      });
+    });
+
+    describe('onAssistantChosen (N-14)', () => {
+      it('routes all five kinds for a Courses-backed unit and an OWN unit on the primary roadmap', () => {
+        const router = TestBed.inject(Router);
+        const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        const store = TestBed.inject(RoadmapStore);
+        const handoffService = TestBed.inject(ResourceWizardHandoffService);
+        const component = fixture.componentInstance;
+        vi.spyOn(store, 'sectionById').mockImplementation(id => {
+          if (id === 'unit-courses') {
+            return {
+              id: 'unit-courses',
+              name: 'Unidad Courses',
+              courseSectionId: 'sec-courses',
+              xpThreshold: 0,
+              order: 1,
+              activities: [
+                {
+                  id: 'act-1',
+                  name: 'Apunte 1',
+                  type: 'theory',
+                  isMandatory: true,
+                  positionX: 0,
+                  positionY: 0,
+                },
+              ],
+            };
+          }
+          if (id === 'unit-own') {
+            return {
+              id: 'unit-own',
+              name: 'Unidad OWN',
+              xpThreshold: 0,
+              order: 2,
+              activities: [
+                {
+                  id: 'act-own',
+                  name: 'Lectura OWN',
+                  type: 'theory',
+                  isMandatory: true,
+                  positionX: 0,
+                  positionY: 0,
+                },
+              ],
+            };
+          }
+          return undefined;
+        });
+
+        component.onAssistantChosen({ kind: 'section', sectionId: '' });
+        const [sectionCommands, sectionExtras] = navigateSpy.mock.calls.at(-1) ?? [];
+        expect(sectionCommands).toEqual(['/courses', 'cohort-200', 'general', 'section', 'new']);
+        expect(sectionExtras?.queryParams?.['returnUrl']).toBe(router.url);
+
+        // Resource: Courses-backed vs OWN -> shared resource-wizard page with handoff (N-19)
+        component.onAssistantChosen({ kind: 'resource', sectionId: 'unit-courses' });
+        const coursesHandoff = handoffService.take();
+        expect(coursesHandoff?.edit).toBeNull();
+        expect(coursesHandoff?.unitRows.map(row => row.id)).toEqual(['act-1']);
+        expect(navigateSpy).toHaveBeenLastCalledWith(
+          ['/courses', 'cohort-200', 'general', 'sections', 'sec-courses', 'resource-wizard'],
+          {
+            queryParams: {
+              nodeUnitId: 'unit-courses',
+              roadmapId: store.roadmapId(),
+              group: store.selectedGroupId(),
+              returnUrl: withFragment(router.url, 'section-sec-courses'),
+            },
+            state: coursesHandoff,
+          },
+        );
+
+        component.onAssistantChosen({ kind: 'resource', sectionId: 'unit-own' });
+        const ownHandoff = handoffService.take();
+        expect(ownHandoff?.edit).toBeNull();
+        expect(ownHandoff?.unitRows.map(row => row.id)).toEqual(['act-own']);
+        expect(navigateSpy).toHaveBeenLastCalledWith(
+          ['/courses', 'cohort-200', 'general', 'resource-wizard'],
+          {
+            queryParams: {
+              nodeUnitId: 'unit-own',
+              roadmapId: store.roadmapId(),
+              group: store.selectedGroupId(),
+              returnUrl: withFragment(router.url, 'section-unit-own'),
+            },
+            state: ownHandoff,
+          },
+        );
+
+        // Repository: Courses-backed vs OWN (even on primary roadmap)
+        component.onAssistantChosen({ kind: 'repository', sectionId: 'unit-courses' });
+        expect(navigateSpy).toHaveBeenLastCalledWith(
+          ['/courses', 'cohort-200', 'general', 'sections', 'sec-courses', 'repository'],
+          { queryParams: { returnUrl: router.url } },
+        );
+
+        component.onAssistantChosen({ kind: 'repository', sectionId: 'unit-own' });
+        expect(navigateSpy).toHaveBeenLastCalledWith(
+          ['/courses', 'cohort-200', 'general', 'repository'],
+          {
+            queryParams: {
+              returnUrl: router.url,
+              roadmapId: store.roadmapId(),
+              nodeUnitId: 'unit-own',
+            },
+          },
+        );
+
+        // Challenge: Courses-backed vs OWN
+        component.onAssistantChosen({ kind: 'challenge', sectionId: 'unit-courses' });
+        expect(navigateSpy).toHaveBeenLastCalledWith(
+          ['/courses', 'cohort-200', 'general', 'sections', 'sec-courses', 'challenge', 'new'],
+          {
+            queryParams: {
+              nodeUnitId: 'unit-courses',
+              roadmapId: store.roadmapId(),
+              group: store.selectedGroupId(),
+              returnUrl: router.url,
+            },
+          },
+        );
+
+        component.onAssistantChosen({ kind: 'challenge', sectionId: 'unit-own' });
+        expect(navigateSpy).toHaveBeenLastCalledWith(
+          ['/courses', 'cohort-200', 'general', 'challenge', 'new'],
+          {
+            queryParams: {
+              nodeUnitId: 'unit-own',
+              roadmapId: store.roadmapId(),
+              group: store.selectedGroupId(),
+              returnUrl: router.url,
+            },
+          },
+        );
+
+        // Subsection: Courses-backed vs OWN
+        component.onAssistantChosen({ kind: 'subsection', sectionId: 'unit-courses' });
+        expect(navigateSpy).toHaveBeenLastCalledWith(
+          ['/courses', 'cohort-200', 'general', 'sections', 'sec-courses', 'subsection', 'new'],
+          {
+            queryParams: {
+              nodeUnitId: 'unit-courses',
+              roadmapId: store.roadmapId(),
+              group: store.selectedGroupId(),
+              returnUrl: router.url,
+            },
+          },
+        );
+
+        component.onAssistantChosen({ kind: 'subsection', sectionId: 'unit-own' });
+        expect(navigateSpy).toHaveBeenLastCalledWith(
+          ['/courses', 'cohort-200', 'general', 'subsection', 'new'],
+          {
+            queryParams: {
+              nodeUnitId: 'unit-own',
+              roadmapId: store.roadmapId(),
+              group: store.selectedGroupId(),
+              returnUrl: router.url,
+            },
+          },
+        );
+      });
+
+      it('adds roadmapId and nodeUnitId when opening repository for a Courses-backed unit in a non-primary roadmap', () => {
+        roadmapsList.set([PRIMARY_ROADMAP, PRACTICE_ROADMAP]);
+        queryParamsSubject.next(convertToParamMap({ roadmap: 'r-2' }));
+        mockActivatedRoute.snapshot.queryParamMap = convertToParamMap({ roadmap: 'r-2' });
+        const store = TestBed.inject(RoadmapStore);
+        store.open('cohort-200', 'r-2');
+        fixture.detectChanges();
+
+        const router = TestBed.inject(Router);
+        const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+        vi.spyOn(store, 'sectionById').mockReturnValue({
+          id: 'unit-mirrored',
+          name: 'Unidad espejo',
+          courseSectionId: 'sec-courses',
+          xpThreshold: 0,
+          order: 1,
+          activities: [],
+        });
+
+        fixture.componentInstance.onAssistantChosen({
+          kind: 'repository',
+          sectionId: 'unit-mirrored',
+        });
+
+        expect(navigateSpy).toHaveBeenCalledWith(
+          ['/courses', 'cohort-200', 'general', 'sections', 'sec-courses', 'repository'],
+          {
+            queryParams: {
+              returnUrl: router.url,
+              roadmapId: 'r-2',
+              nodeUnitId: 'unit-mirrored',
+            },
+          },
+        );
       });
     });
   });

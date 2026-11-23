@@ -95,7 +95,15 @@
 
 .add-foot {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
   width: 100%;
+}
+
+/* Why «Añadir al desafío» is off: at the start of the row, the buttons stay at the end. */
+.add-foot-hint {
+  margin: 0 auto 0 0;
+  color: var(--tpi-text-secondary);
 }

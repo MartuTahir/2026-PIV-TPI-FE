@@ -215,7 +215,7 @@ export class AttendanceExitPageComponent {
   readonly cohortId = input<string>();
 
   protected readonly detail = this.attendance.classDetail(() => this.classId());
-  protected readonly canWrite = this.facade.canWrite;
+  protected readonly canWrite = this.facade.canWriteAttendance;
   protected readonly activeTab = signal('panel');
   protected readonly isChangingStatus = signal(false);
   protected readonly closeConfirmOpen = signal(false);

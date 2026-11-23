@@ -28,6 +28,7 @@ describe('SubsectionCreatePageComponent', () => {
   const syncSections = vi.fn();
   const unitOfCourseSection = vi.fn();
   const saveUnitRules = vi.fn();
+  const editSection = vi.fn();
 
   const store = {
     roadmapStatus: signal('ready'),
@@ -41,6 +42,7 @@ describe('SubsectionCreatePageComponent', () => {
     syncSections,
     unitOfCourseSection,
     saveUnitRules,
+    editSection,
   };
 
   function mount(inputs: Record<string, string> = {}): void {
@@ -62,6 +64,7 @@ describe('SubsectionCreatePageComponent', () => {
       syncSections,
       unitOfCourseSection,
       saveUnitRules,
+      editSection,
     ]) {
       fn.mockReset();
     }
@@ -166,6 +169,107 @@ describe('SubsectionCreatePageComponent', () => {
       expect.any(Function),
       expect.any(Function),
     );
+  });
+
+  describe('a section created from the roadmap map', () => {
+    const MAP_URL = `/teacher/course/${COHORT_ID}/map`;
+    const unit = { id: 'unit-new', name: 'Unidad 2', xpThreshold: 0 };
+
+    it('asks for the biome only for a section made from the map', () => {
+      const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+      mount({ kind: 'section', sectionId: '', returnUrl: MAP_URL });
+      expect(fixture.componentInstance.mapSection()).toBe(true);
+      expect(text()).toContain('Bioma');
+
+      mount({ kind: 'section', sectionId: '' });
+      expect(fixture.componentInstance.mapSection()).toBe(false);
+      expect(text()).not.toContain('Bioma');
+
+      mount({ returnUrl: MAP_URL });
+      expect(fixture.componentInstance.mapSection()).toBe(false);
+    });
+
+    it('saves the chosen biome on the synced unit, then goes back to the map', () => {
+      mount({ kind: 'section', sectionId: '', returnUrl: MAP_URL });
+      syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+      unitOfCourseSection.mockReturnValue(unit);
+      editSection.mockImplementation((_id: string, _dto: unknown, done: () => void): void =>
+        done(),
+      );
+
+      fixture.componentInstance.create({
+        title: 'Unidad 2',
+        description: '',
+        isVisible: true,
+        biome: 'Desert',
+      });
+
+      // Courses keeps title, description and visibility; the biome is the roadmap unit's.
+      expect(createSection).toHaveBeenCalledWith(COHORT_ID, {
+        title: 'Unidad 2',
+        description: '',
+        isVisible: true,
+      });
+      expect(editSection).toHaveBeenCalledWith(
+        'unit-new',
+        { name: 'Unidad 2', xpThreshold: 0, biome: 'Desert' },
+        expect.any(Function),
+        expect.any(Function),
+      );
+      expect(navigateByUrl).toHaveBeenCalledWith(`${MAP_URL}?select=unit-new`);
+    });
+
+    it('does not touch the synced unit when the default biome is kept', () => {
+      mount({ kind: 'section', sectionId: '', returnUrl: MAP_URL });
+      syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+      unitOfCourseSection.mockReturnValue(unit);
+
+      fixture.componentInstance.create({
+        title: 'Unidad 2',
+        description: '',
+        isVisible: true,
+        biome: 'Forest',
+      });
+
+      expect(editSection).not.toHaveBeenCalled();
+      expect(navigateByUrl).toHaveBeenCalledWith(`${MAP_URL}?select=unit-new`);
+    });
+
+    it('creates the unit of a secondary roadmap with its biome', () => {
+      mount({ kind: 'section', sectionId: '', roadmapId: 'rm-2', returnUrl: MAP_URL });
+
+      fixture.componentInstance.create({
+        title: 'Unidad propia',
+        description: '',
+        isVisible: true,
+        biome: 'Snow',
+      });
+
+      expect(createSection).not.toHaveBeenCalled();
+      expect(addSection).toHaveBeenCalledWith(
+        { name: 'Unidad propia', description: '', xpThreshold: 0, biome: 'Snow' },
+        '__end',
+        expect.any(Function),
+        expect.any(Function),
+      );
+    });
+
+    it('says the biome is pending when the map has not got the unit yet', () => {
+      mount({ kind: 'section', sectionId: '', returnUrl: MAP_URL });
+      syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+      unitOfCourseSection.mockReturnValue(undefined);
+
+      fixture.componentInstance.create({
+        title: 'Unidad 2',
+        description: '',
+        isVisible: true,
+        biome: 'Desert',
+      });
+
+      expect(editSection).not.toHaveBeenCalled();
+      expect(JSON.stringify(toast.mock.calls)).toContain('el bioma y los prerrequisitos');
+      expect(navigateByUrl).toHaveBeenCalledWith(MAP_URL);
+    });
   });
 
   it('attaches the prerequisites once the roadmap knows the new subsection', () => {
@@ -328,6 +432,109 @@ describe('SubsectionCreatePageComponent', () => {
       },
     });
     store.sections.set([]);
+  });
+
+  it('saves a minimum-XP-only rule when creating a top-level section', () => {
+    mount({ kind: 'section', sectionId: '' });
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Unidad XP',
+      description: '',
+      isVisible: true,
+      minXp: 300,
+    });
+
+    expect(syncSections).toHaveBeenCalledTimes(1);
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-new',
+      {
+        mode: 'AND',
+        prerequisiteIds: [],
+        rule: { op: 'AND', operands: [], minXp: 300 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('saves minimum XP together with prerequisite elements for a subsection', () => {
+    mount();
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Subsección XP',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+      minXp: 150,
+    });
+
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-new',
+      {
+        mode: 'AND',
+        prerequisiteIds: ['unit-1'],
+        rule: { op: 'AND', operands: [{ elementId: 'unit-1' }], minXp: 150 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('saves minimum XP on a roadmap-only section without calling Courses', () => {
+    mount({ kind: 'section', sectionId: '', roadmapId: 'rm-2' });
+    addSection.mockImplementation(
+      (_dto: unknown, _position: string, onOk: (section: { id: string }) => void): void =>
+        onOk({ id: 'unit-own' }),
+    );
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Unidad propia XP',
+      description: '',
+      isVisible: true,
+      minXp: 200,
+    });
+
+    expect(createSection).not.toHaveBeenCalled();
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-own',
+      {
+        mode: 'AND',
+        prerequisiteIds: [],
+        rule: { op: 'AND', operands: [], minXp: 200 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('skips saving a rule when neither prerequisites nor minimum XP are provided', () => {
+    mount({ kind: 'section', sectionId: '' });
+
+    fixture.componentInstance.create({
+      title: 'Unidad sin regla',
+      description: '',
+      isVisible: false,
+    });
+
+    expect(syncSections).not.toHaveBeenCalled();
+    expect(saveUnitRules).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
   });
 
   it('leaves right away when nothing was typed', () => {

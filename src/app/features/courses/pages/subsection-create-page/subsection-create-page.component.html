@@ -27,7 +27,7 @@
               [variant]="
                 i === activeIndex() ? 'primary' : i < activeIndex() ? 'secondary' : 'ghost'
               "
-              [disabled]="creating()"
+              [disabled]="creating() || (i > activeIndex() && !f.canAdvance())"
               [attr.aria-current]="i === activeIndex() ? 'step' : null"
               [attr.aria-label]="
                 'challengeNodeCreate.steps.goTo' | t: { number: i + 1, name: item.label }
@@ -69,6 +69,7 @@
           [entityKind]="kind()"
           presentation="inline"
           [showPrerequisites]="true"
+          [showMapFields]="mapSection()"
           [prerequisiteOptions]="prerequisiteOptions()"
           [submitting]="creating()"
           [requestError]="errorMessage()"

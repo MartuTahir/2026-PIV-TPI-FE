@@ -29,10 +29,14 @@ import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
-import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { THEORY_HELP_TOPICS } from '../../help-topics';
 import {
@@ -473,21 +477,39 @@ export class IntegrityReviewPageComponent {
   protected readonly columns = signal(1);
 
   constructor() {
-    // Opened from a course, the crumb above the page goes back to where the professor came from: the
-    // tracking of the challenge in that course, or the Entregas tab of the course.
+    // Load the course on cold entry so the breadcrumb carries the real course name.
+    effect(() => {
+      const cohortId = this.cohortId();
+      if (cohortId && this.cohortContext.cohort()?.id !== cohortId) {
+        untracked(() => this.cohortContext.loadCohort(cohortId));
+      }
+    });
+    // Opened from a course, the crumbs above the page mirror the full course hierarchy.
     inject(BreadcrumbService).bindParentCrumb(() => {
       const cohortId = this.cohortId();
       if (!cohortId) return null;
+      const cohort = this.cohortContext.cohort();
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (cohort?.id === cohortId) {
+        crumbs.push({
+          label: cohortDisplayName(cohort),
+          path: `/courses/${encodeURIComponent(cohortId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t(this.courseTab.labelKey),
+        path: `/courses/${encodeURIComponent(cohortId)}/${this.courseTab.segment}`,
+      });
       const challengeId = this.originChallengeId();
-      return challengeId
-        ? {
-            label: this.i18n.t('submissionTracking.title'),
-            path: `/challenges/${challengeId}/tracking?cohortId=${cohortId}`,
-          }
-        : {
-            label: this.i18n.t(this.courseTab.labelKey),
-            path: `/courses/${cohortId}/${this.courseTab.segment}`,
-          };
+      if (challengeId) {
+        crumbs.push({
+          label: this.i18n.t('submissionTracking.title'),
+          path: `/challenges/${encodeURIComponent(challengeId)}/tracking?cohortId=${encodeURIComponent(cohortId)}`,
+        });
+      }
+      return crumbs;
     });
     // The service outlives the page: every visit says which course and challenge it is about.
     this.query.pipe(takeUntilDestroyed()).subscribe(params => {

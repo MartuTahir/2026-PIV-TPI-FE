@@ -399,7 +399,10 @@ export class TechnologySelectorComponent {
     const reason = this.reasons()[option.id];
     this.i18n.lang();
     if (reason == null) return this.i18n.t('technologySelector.unavailable');
-    return reason || this.i18n.t('technologySelector.notOffered');
+    if (!reason) return this.i18n.t('technologySelector.notOffered');
+    // A reason that is an i18n key (a client-side rule such as the VPCR base languages) is
+    // translated here; the free text the backend publishes is shown as it arrived.
+    return this.i18n.has(reason) ? this.i18n.t(reason) : reason;
   }
   /** Why the current pick leaves no room for the entry, in words. */
   private blockText(option: TechnologyOption): string {

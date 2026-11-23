@@ -32,7 +32,7 @@ import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
+import { MARKET_LIST_POLL_MS, retainedResource } from '../../data-access/market-list-live-refresh';
 import {
   ChestStudentPrize,
   ChestStudentView,
@@ -138,13 +138,13 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
       }
 
       <ng-template #body>
-        @if (chestsResource.isLoading() && !chestsResource.hasValue()) {
+        @if (loadingFirstTime()) {
           <div class="loading-grid">
             @for (_ of [1, 2, 3, 4, 5, 6]; track $index) {
               <generic-skeleton height="260px" />
             }
           </div>
-        } @else if (chestsResource.error()) {
+        } @else if (loadError()) {
           <app-error-state
             [title]="'marketplace.chests.student.errorTitle' | t"
             [description]="loadErrorMessage()"
@@ -225,6 +225,9 @@ export class CourseChestsStudentPageComponent {
   protected readonly showInventory = this.context.canSeeOwnInventory;
 
   protected readonly chestsResource = this.chestsService.chests(() => this.courseId());
+  private readonly chestsState = retainedResource(this.chestsResource, () => this.courseId());
+  protected readonly loadingFirstTime = this.chestsState.isFirstLoading;
+  protected readonly loadError = this.chestsState.initialError;
 
   private readonly wallet = computed(() => this.headerData.walletOf(this.courseId()));
   protected readonly balance = computed(() => this.wallet()?.available ?? 0);
@@ -235,9 +238,9 @@ export class CourseChestsStudentPageComponent {
   protected readonly pageSize = persistedPageSize(PAGE_SIZE.cards);
   protected readonly page = signal(0);
 
-  protected readonly totalChests = computed(() => this.chestsResource.value()?.length ?? 0);
+  protected readonly totalChests = computed(() => this.chestsState.value()?.length ?? 0);
   protected readonly pageChests = computed(() => {
-    const list = this.chestsResource.value() ?? [];
+    const list = this.chestsState.value() ?? [];
     const start = this.page() * this.pageSize();
     return list.slice(start, start + this.pageSize());
   });
@@ -250,9 +253,9 @@ export class CourseChestsStudentPageComponent {
   /** The chests list: where the back link of an open chest goes. */
   protected readonly chestsLink = computed(() => this.marketLink(this.courseId(), 'chests'));
   readonly selected = computed(() => {
-    if (this.chestsResource.error()) return null;
+    if (this.loadError()) return null;
     const id = this.selectedChestId();
-    return this.chestsResource.value()?.find(chest => chest.chestId === id) ?? null;
+    return this.chestsState.value()?.find(chest => chest.chestId === id) ?? null;
   });
   readonly purchasing = signal(false);
   readonly tracking = signal(false);
@@ -351,7 +354,7 @@ export class CourseChestsStudentPageComponent {
   );
 
   protected readonly loadErrorMessage = computed(() => {
-    const err = this.chestsResource.error();
+    const err = this.loadError();
     return marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.chests.student.errorTitle'));
   });
 

@@ -13,8 +13,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, UrlTree } from '@angular/router';
+import { catchError, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -35,9 +36,15 @@ import {
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../../core/pagination';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import {
   authoringReturnQueryParams,
   readChallengeAuthoringContext,
@@ -140,6 +147,7 @@ export class GradingRecalculationPageComponent {
 
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly courses = inject(CoursesService);
 
   /** The row to recalculate, from the route. */
   readonly challengeId = input.required<string>();
@@ -148,9 +156,19 @@ export class GradingRecalculationPageComponent {
     initialValue: this.route.snapshot.queryParamMap,
   });
 
+  private readonly authoringContext = computed(() =>
+    readChallengeAuthoringContext(this.queryParams()),
+  );
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.authoringContext().courseCohortId ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
   /** Opened from the course grades page, which keeps its way back: it goes straight there. */
   private readonly gradesUrl = computed(() => {
-    const context = readChallengeAuthoringContext(this.queryParams());
+    const context = this.authoringContext();
     return context.returnTo === 'grades' ? (context.returnUrl ?? null) : null;
   });
 
@@ -294,6 +312,34 @@ export class GradingRecalculationPageComponent {
   });
 
   constructor() {
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      this.i18n.lang();
+      const courseId = this.authoringContext().courseCohortId;
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const crumbs: PageCrumb[] = [];
+      if (courseId) {
+        crumbs.push({ label: this.i18n.t('navbar.items.courses'), path: '/courses' });
+        if (course?.id === courseId) {
+          crumbs.push({
+            label: cohortDisplayName(course),
+            path: `/courses/${encodeURIComponent(courseId)}/general`,
+          });
+        }
+      }
+      const gradesUrl = this.gradesUrl();
+      if (gradesUrl) {
+        crumbs.push({
+          label: this.i18n.t('courses.routes.grades.title'),
+          path: gradesUrl,
+        });
+      } else {
+        crumbs.push({
+          label: this.i18n.t('challengeForm.practical.editorTitle'),
+          path: this.router.serializeUrl(this.backLink()),
+        });
+      }
+      return crumbs;
+    });
     effect(() => {
       const id = this.challengeId();
       untracked(() => this.load(id));

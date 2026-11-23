@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { routeCohortId } from '../../data-access/course-bank';
 import {
@@ -71,6 +72,7 @@ const RUBRIC_ERRORS_KEY = 'theoretical.rubric.errors';
     GenericSelect,
     GenericSpinner,
     GenericTextarea,
+    HelpHintComponent,
     TPipe,
   ],
   templateUrl: './open-answer-criterion.component.html',

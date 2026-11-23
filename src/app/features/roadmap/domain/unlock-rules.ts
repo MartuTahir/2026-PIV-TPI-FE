@@ -322,6 +322,8 @@ function nodeGateReason(
   const policy = activity.livesPolicy ?? 'STANDARD';
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
+  // A recovery node without a challenge has nothing to open: it is not offered until it has one.
+  if (policy === 'RECOVERY' && !activity.challengeId) return 'node_unavailable';
   // The node is on but its challenge is still a draft: it opens once the challenge is published.
   if (activity.challengePublished === false) return 'challenge_not_published';
   // Starting an attempt is decided with the lives the student can put in play: one held by an open

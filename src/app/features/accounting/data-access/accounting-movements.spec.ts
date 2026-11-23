@@ -759,6 +759,65 @@ describe('XP movements', () => {
   it('accepts the XP as a resource filter of the list', () => {
     expect(isMovementResourceFilter('xp')).toBe(true);
   });
+
+  describe('bonus XP (tpi-roadmap#518)', () => {
+    const parts = (rows: WalletMovement[]): (string | number | undefined)[][] =>
+      rows.map(row => [row.kind, row.amount]);
+
+    it('splits the bonus Roadmap reports inside the XP into a part of the same transaction', () => {
+      const rows = toWalletMovements([], [], translateEs, new Map(), [
+        xpMovement(251, at, { bonusXp: 1 }),
+      ]);
+
+      expect(parts(rows)).toEqual([
+        ['XP', 250],
+        ['XP_BONUS', 1],
+      ]);
+      expect(new Set(rows.map(row => row.transactionRef))).toEqual(new Set(['attempt:a-1']));
+      expect(new Set(rows.map(row => row.id)).size).toBe(2);
+      // The split never changes how much XP the period moved.
+      expect(rows.reduce((sum, row) => sum + row.amount, 0)).toBe(251);
+    });
+
+    it('keeps the XP whole without a bonus, as before Roadmap sent it', () => {
+      for (const bonusXp of [undefined, null, 0]) {
+        const rows = toWalletMovements([], [], translateEs, new Map(), [
+          xpMovement(50, at, { bonusXp }),
+        ]);
+
+        expect(parts(rows)).toEqual([['XP', 50]]);
+      }
+    });
+
+    it('keeps the XP whole when the bonus does not fit inside it', () => {
+      for (const bonusXp of [60, -5]) {
+        const rows = toWalletMovements([], [], translateEs, new Map(), [
+          xpMovement(50, at, { bonusXp }),
+        ]);
+
+        expect(parts(rows)).toEqual([['XP', 50]]);
+      }
+    });
+
+    it('leaves only the bonus part when the bonus is all the XP', () => {
+      const rows = toWalletMovements([], [], translateEs, new Map(), [
+        xpMovement(30, at, { bonusXp: 30 }),
+      ]);
+
+      expect(parts(rows)).toEqual([['XP_BONUS', 30]]);
+    });
+
+    it('splits a correction that takes the bonus back, with its sign', () => {
+      const rows = toWalletMovements([], [], translateEs, new Map(), [
+        xpMovement(-251, at, { resultRevision: 2, previousResultRevision: 1, bonusXp: -1 }),
+      ]);
+
+      expect(parts(rows)).toEqual([
+        ['XP', -250],
+        ['XP_BONUS', -1],
+      ]);
+    });
+  });
 });
 
 describe('one row per transaction', () => {
@@ -822,6 +881,27 @@ describe('one row per transaction', () => {
         ['Desafío resuelto', 20],
       ]),
     );
+  });
+
+  it('puts each bonus right after what the challenge gave of the same resource', () => {
+    const at = '2026-10-10T10:00:00Z';
+    // The ledgers write the bonus first here: the row still reads it after its credit.
+    const coins = [
+      { ...coin('c2', 114, at, null, 'CHALLENGE_BONUS_CREDIT'), sourceReferenceId: 'a-1' },
+      { ...coin('c1', 100, at), sourceReferenceId: 'a-1' },
+    ];
+    const rows = joinWalletTransactions(
+      toWalletMovements(coins, [], translateEs, new Map(), [xpMovement(251, at, { bonusXp: 1 })]),
+      translateEs,
+    );
+
+    expect(rows).toHaveLength(1);
+    expect([rows[0], ...(rows[0].legs ?? [])].map(part => [part.kind, part.amount])).toEqual([
+      ['XP', 250],
+      ['XP_BONUS', 1],
+      ['CHALLENGE_CREDIT', 100],
+      ['CHALLENGE_BONUS_CREDIT', 114],
+    ]);
   });
 
   it('reads several units of one item as one leg', () => {
