@@ -208,6 +208,14 @@
     overflow: hidden auto;
   }
 
+  /* Room inside the host's clip for the shadow of the right-most cards: the padding keeps it in,
+     the negative margin leaves the page where it was (both appearances, visually neutral). Declared
+     after the reset above so it wins. */
+  :host-context(main.content) {
+    padding: 0 var(--space-2) var(--space-2);
+    margin: 0 calc(var(--space-2) * -1) calc(var(--space-2) * -1);
+  }
+
   .auctions-page {
     display: flex;
     flex-direction: column;
@@ -239,10 +247,15 @@
     min-height: 0;
   }
 
+  /* The cards scroll inside this box, which clips: the padding and the matching negative margin
+     keep the lift (3px) and the shadow of the first row, the last row and the right-most column
+     inside the clip while the layout stays as it was. */
   .cards,
   .list-rows {
     flex: 1;
     min-height: 0;
+    padding: var(--space-1) var(--space-2) var(--space-2);
+    margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1) calc(var(--space-2) * -1);
     overflow-y: auto;
   }
 
