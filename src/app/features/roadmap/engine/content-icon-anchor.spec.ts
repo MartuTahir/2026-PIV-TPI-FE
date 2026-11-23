@@ -10,9 +10,10 @@ function boxAt(
   x: number,
   y: number,
   z = 0,
+  segments = 1,
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(width, height, depth),
+    new THREE.BoxGeometry(width, height, depth, segments, segments, segments),
     new THREE.MeshBasicMaterial(),
   );
   mesh.position.set(x, y, z);
@@ -33,13 +34,14 @@ describe('iconAnchorOf', () => {
 
   it('does not let a lone chimney pull the icon off a wide roof', () => {
     const building = new THREE.Group();
-    // A 4-wide block with a 1-wide stack on its left corner that is only just taller.
-    building.add(boxAt(4, 1.6, 2, 0, 0.8), boxAt(0.4, 0.5, 0.4, -1.8, 1.85));
+    // The mean is taken over vertices, as a real roof has far more of them than a chimney: the roof
+    // here is a 4-wide block cut into a mesh, with a small stack on its left corner just taller.
+    building.add(boxAt(4, 1.6, 2, 0, 0.8, 0, 8), boxAt(0.4, 0.5, 0.4, -1.8, 1.85));
 
     const anchor = iconAnchorOf(building);
 
     expect(anchor.y).toBeCloseTo(2.1, 5);
-    expect(Math.abs(anchor.x)).toBeLessThan(1);
+    expect(Math.abs(anchor.x)).toBeLessThan(0.6);
   });
 
   it('follows the building where it stands in the world', () => {
