@@ -8828,8 +8828,8 @@
       "targetCoins": "the coins",
       "multiplies": "Multiplies {{ target }} you earn by {{ factor }}",
       "whenApplies": "When it applies",
-      "duringOne": "For {{ n }} minute from when you activate it",
-      "duringMany": "For {{ n }} minutes from when you activate it",
+      "duringOne": "For {{ n }} minute from when you equip it",
+      "duringMany": "For {{ n }} minutes from when you equip it",
       "nextExam": "On your next attempt",
       "nextExams": "On your next {{ n }} attempts",
       "consumptionLabel": "Usage",
@@ -9191,7 +9191,7 @@
       "pricePlaceholder": "E.g. {{ n }}",
       "tips": {
         "where": "Which challenges the item works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. Exams are chosen separately.",
-        "boostMode": "By time: it multiplies for the minutes you set, from when the student activates it. By attempts: it multiplies in the student's next attempts, in the challenges where it applies, as many as you set.",
+        "boostMode": "By time: it multiplies for the minutes you set, from when the student equips it. By attempts: it multiplies in the student's next attempts, in the challenges where it applies, as many as you set.",
         "rule": "Used up on every attempt: each finished attempt uses one, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
       }
     },
@@ -21023,6 +21023,13 @@
     },
     "inventory": {
       "uses": "{{ left }} of {{ max }} uses left",
+      "ttlNotActivatedOne": "Activates when equipped · lasts {{ n }} minute",
+      "ttlNotActivatedMany": "Activates when equipped · lasts {{ n }} minutes",
+      "ttlActivated": "Expires {{ date }}",
+      "ttlConfirm": {
+        "title": "Equip {{ name }}?",
+        "message": "It starts running now and lasts {{ n }} min; it does not pause even if you unequip it."
+      },
       "backpackOf": "{{ course }} backpack",
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Search an item",

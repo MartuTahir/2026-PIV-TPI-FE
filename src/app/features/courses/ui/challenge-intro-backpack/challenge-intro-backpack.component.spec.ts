@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
-import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { provideFakeI18n, spanishSubset } from '../../../../core/i18n/i18n-testing';
 import type { CourseAccountingRef } from '../../../accounting/data-access/course-accounting.service';
 import type {
   AccountingItem,
@@ -57,7 +57,7 @@ describe('ChallengeIntroBackpackComponent', () => {
     };
     TestBed.configureTestingModule({
       imports: [ChallengeIntroBackpackComponent],
-      providers: [provideRouter([]), provideFakeI18n()],
+      providers: [provideRouter([]), provideFakeI18n(spanishSubset('accounting'))],
     });
     const fixture = TestBed.createComponent(ChallengeIntroBackpackComponent);
     fixture.componentRef.setInput('courseId', 'course-1');
@@ -136,7 +136,7 @@ describe('ChallengeIntroBackpackComponent equipment save', () => {
     };
     TestBed.configureTestingModule({
       imports: [ChallengeIntroBackpackComponent],
-      providers: [provideRouter([]), provideFakeI18n()],
+      providers: [provideRouter([]), provideFakeI18n(spanishSubset('accounting'))],
     });
     const fixture = TestBed.createComponent(ChallengeIntroBackpackComponent);
     fixture.componentRef.setInput('courseId', 'course-1');
@@ -216,5 +216,28 @@ describe('ChallengeIntroBackpackComponent equipment save', () => {
     const { root } = setup();
     const link = root.querySelector<HTMLAnchorElement>('[data-testid="intro-backpack-full"]')!;
     expect(link.getAttribute('href')).toContain('returnTo=%2Fcourses%2Fcourse-1%2Fintro');
+  });
+
+  it('formats tooltip for not-activated and activated TTL items', () => {
+    const { fixture } = setup();
+    const comp = fixture.componentInstance as unknown as { tip: (item: AccountingItem) => string };
+    const notActivatedItem: AccountingItem = {
+      id: 'boost',
+      name: 'Poción de XP',
+      art: { kind: 'xp-boost', tier: 1 },
+      scope: 'ALL',
+      quantity: 1,
+      durationMinutes: 30,
+      expiresAt: null,
+    };
+    expect(comp.tip(notActivatedItem)).toBe(
+      'Poción de XP: Se activa al equiparlo · dura 30 minutos',
+    );
+
+    const activatedItem: AccountingItem = {
+      ...notActivatedItem,
+      expiresAt: '2026-11-22T18:00:00Z',
+    };
+    expect(comp.tip(activatedItem)).toContain('Poción de XP: Vence');
   });
 });
