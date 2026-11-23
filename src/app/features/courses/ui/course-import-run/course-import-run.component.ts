@@ -624,13 +624,17 @@ export class CourseImportRunComponent implements OnInit {
   readonly skippedText = computed(() => {
     this.i18n.lang();
     const count = this.skippedCount();
-    return count > 0 ? this.i18n.t(`${RUN_KEYS}.skipped`, { count }) : '';
+    if (count === 0) return '';
+    return this.i18n.t(`${RUN_KEYS}.${count === 1 ? 'skippedOne' : 'skipped'}`, { count });
   });
 
   readonly visibilityText = computed(() => {
     this.i18n.lang();
     const count = this.visibilityFailures();
-    return count > 0 ? this.i18n.t(`${RUN_KEYS}.visibilityFailed`, { count }) : '';
+    if (count === 0) return '';
+    return this.i18n.t(`${RUN_KEYS}.${count === 1 ? 'visibilityFailedOne' : 'visibilityFailed'}`, {
+      count,
+    });
   });
 
   readonly fatalMessage = computed(() => {
@@ -909,7 +913,8 @@ export class CourseImportRunComponent implements OnInit {
 
   /**
    * Reads the import once the run stopped: the SKIPPED steps for the summary, and for an import an
-   * agent prepared, the visibility its document asks for. The run is reported finished after that.
+   * agent prepared that completed, the visibility its document asks for. The run is reported finished
+   * after that.
    */
   private settleRun(): void {
     const phase = this.state().phase;
@@ -928,7 +933,8 @@ export class CourseImportRunComponent implements OnInit {
 
   private applyStoppedImport(response: CourseImportResponse): void {
     this.skippedCount.set(response.steps.filter(step => step.status === 'SKIPPED').length);
-    if (!response.createdByAgent || !response.payload) {
+    // Only a completed run shows what the agent prepared: a run that stopped halfway keeps it hidden.
+    if (!response.createdByAgent || !response.payload || this.state().phase !== 'completed') {
       this.finished.emit(this.state());
       return;
     }
@@ -941,12 +947,14 @@ export class CourseImportRunComponent implements OnInit {
    * backend until the teacher finishes it, so this is the step that shows what the document asks for.
    */
   private applyDocumentVisibility(response: CourseImportResponse, doc: CourseImportDocument): void {
-    const targets = doc.units.flatMap(unit => [unit, ...unit.sections]);
+    // A unit or section that was not created has nothing to show: it is skipped, not a failure.
+    const targets = doc.units
+      .flatMap(unit => [unit, ...unit.sections])
+      .filter(target => !!response.sectionIds[target.ref]);
     from(targets)
       .pipe(
         concatMap(target => {
           const courseSectionId = response.sectionIds[target.ref];
-          if (!courseSectionId) return of(false);
           return this.sections.readSection(courseSectionId).pipe(
             switchMap(section =>
               section.isVisible === target.isVisible

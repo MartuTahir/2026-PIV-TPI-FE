@@ -594,6 +594,32 @@ describe('CourseImportRunComponent', () => {
       expect(textOf()).toContain('courses.import.run.visibilityFailed');
     });
 
+    it('keeps an agent import hidden when the run stopped incomplete', () => {
+      api.get.mockReturnValue(of(stoppedImport({ createdByAgent: true })));
+      const finished = vi.fn();
+      render({ resumeImportId: 'imp-9', resumePublish: true });
+      fixture.componentInstance.finished.subscribe(finished);
+
+      orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+      orchestrator.current.complete();
+
+      expect(sections.readSection).not.toHaveBeenCalled();
+      expect(sections.updateSection).not.toHaveBeenCalled();
+      expect(finished).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the units and sections that were never created instead of counting them as failures', () => {
+      api.get.mockReturnValue(of(stoppedImport({ createdByAgent: true, sectionIds: {} })));
+      render({ resumeImportId: 'imp-9', resumePublish: true });
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(sections.readSection).not.toHaveBeenCalled();
+      expect(textOf()).not.toContain('courses.import.run.visibilityFailed');
+    });
+
     it('never touches the visibility of an import a teacher created', () => {
       api.get.mockReturnValue(of(stoppedImport()));
       render({ submission: SUBMISSION });

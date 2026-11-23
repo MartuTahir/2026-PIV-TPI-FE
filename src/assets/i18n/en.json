@@ -22493,7 +22493,9 @@
         "blockedMessage": "Not created because it depends on an element that failed or is still pending.",
         "githubRateLimited": "GitHub limited the requests, so the repository was not created yet.",
         "skipped": "{{ count }} steps were left out on purpose, for example challenges not published because publication was off.",
+        "skippedOne": "1 step was left out on purpose, for example a challenge not published because publication was off.",
         "visibilityFailed": "Visibility could not be applied to {{ count }} units or sections. Adjust it from the course.",
+        "visibilityFailedOne": "Visibility could not be applied to 1 unit or section. Adjust it from the course.",
         "unknownError": "Something unexpected happened. Retry or check the element in the course.",
         "detailLabel": "Server detail",
         "codeLabel": "Code",
@@ -22539,7 +22541,8 @@
         "title": "The assistant prepared this course",
         "body": "The AI assistant created it from the document you asked for. Units and sections stay hidden until you complete the import; completing it shows them as the document says.",
         "summary": "Units: {{ units }} · Sections: {{ sections }} · Theoretical challenges: {{ theoretical }} · Practical challenges: {{ practical }}.",
-        "complete": "Complete and publish challenges"
+        "complete": "Complete and publish challenges",
+        "completeNoPublish": "Complete import"
       },
       "banner": {
         "title": "Import incomplete",

@@ -22493,7 +22493,9 @@
         "blockedMessage": "No se creó porque depende de un elemento que falló o quedó pendiente.",
         "githubRateLimited": "GitHub limitó las solicitudes, así que el repositorio todavía no se creó.",
         "skipped": "{{ count }} pasos quedaron omitidos a propósito, por ejemplo los desafíos que no se publicaron porque la publicación estaba apagada.",
+        "skippedOne": "1 paso quedó omitido a propósito, por ejemplo un desafío que no se publicó porque la publicación estaba apagada.",
         "visibilityFailed": "No se pudo aplicar la visibilidad de {{ count }} unidades o secciones. Ajustala desde el curso.",
+        "visibilityFailedOne": "No se pudo aplicar la visibilidad de 1 unidad o sección. Ajustala desde el curso.",
         "unknownError": "Pasó algo que no esperábamos. Reintentá o revisá el elemento en el curso.",
         "detailLabel": "Detalle del servidor",
         "codeLabel": "Código",
@@ -22539,7 +22541,8 @@
         "title": "El asistente preparó este curso",
         "body": "Lo creó el asistente con el documento que pediste. Las unidades y secciones quedan ocultas hasta que completes la importación; al completarla se muestran según el documento.",
         "summary": "Unidades: {{ units }} · Secciones: {{ sections }} · Desafíos teóricos: {{ theoretical }} · Desafíos prácticos: {{ practical }}.",
-        "complete": "Completar y publicar desafíos"
+        "complete": "Completar y publicar desafíos",
+        "completeNoPublish": "Completar importación"
       },
       "banner": {
         "title": "Importación incompleta",

@@ -277,7 +277,12 @@ const STUDENT_REVALIDATION_MS = 45_000;
                 size="sm"
                 (click)="resumeAgentImport(openImport.importId)"
               >
-                {{ 'courses.import.agent.complete' | t }}
+                {{
+                  (agentPublish()
+                    ? 'courses.import.agent.complete'
+                    : 'courses.import.agent.completeNoPublish'
+                  ) | t
+                }}
               </generic-button>
             </generic-callout>
           } @else {
@@ -1524,7 +1529,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   /** Publication switch the resume carries: set by the agent banner's button, null otherwise. */
   readonly resumePublish = signal<boolean | null>(null);
   /** The switch of the agent banner: publish the challenges when the teacher completes the import. */
-  readonly agentPublish = signal(true);
+  readonly agentPublish = signal(false);
   /** What an import an agent prepared holds, as the banner reads it: counts from its payload. */
   readonly agentSummary = computed(() => {
     this.i18n.lang();

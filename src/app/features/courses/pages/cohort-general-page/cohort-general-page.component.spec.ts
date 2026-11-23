@@ -2469,16 +2469,28 @@ describe('CohortGeneralPageComponent course import banner', () => {
       expect(fixture.debugElement.query(By.css('app-course-import-run'))).toBeNull();
     });
 
+    it('starts with the publication off and a button that does not promise to publish', async () => {
+      const { fixture } = await render({ flag: true, open: [agentImport] });
+
+      expect(fixture.componentInstance.agentPublish()).toBe(false);
+      const button = fixture.debugElement.query(By.css('.course-import-agent generic-button'));
+      expect((button.nativeElement as HTMLElement).textContent).not.toContain('publicar');
+
+      fixture.componentInstance.agentPublish.set(true);
+      fixture.detectChanges();
+      expect((button.nativeElement as HTMLElement).textContent).toContain('publicar');
+    });
+
     it('starts the run from its complete button, with the publication switch of the banner', async () => {
       const { fixture, orchestrator } = await render({ flag: true, open: [agentImport] });
-      fixture.componentInstance.agentPublish.set(false);
+      fixture.componentInstance.agentPublish.set(true);
       fixture.detectChanges();
 
       const button = fixture.debugElement.query(By.css('.course-import-agent generic-button'));
       (button.nativeElement as HTMLElement).click();
       fixture.detectChanges();
 
-      expect(orchestrator.resume).toHaveBeenCalledWith('imp-agent', { publish: false });
+      expect(orchestrator.resume).toHaveBeenCalledWith('imp-agent', { publish: true });
       expect(fixture.debugElement.query(By.css('app-course-import-run'))).not.toBeNull();
     });
   });

@@ -778,6 +778,8 @@ describe('documentCounts', () => {
       name: `Unidad ${ref}`,
       isVisible: true,
       challenges,
+      materials: [],
+      pendingFiles: [],
       sections: [
         {
           ref: `${ref}-s1`,
