@@ -56,6 +56,9 @@ import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh'
 /** How often the clock moves, so a deadline that passes is noticed within seconds. */
 const CLOCK_TICK_MS = 5000;
 
+/** Number of recommended offers shared between the hero item slide and the embedded showcase. */
+const DASHBOARD_SHOWCASE_LIMIT = 3;
+
 /**
  * A read with nothing to show yet. A background read keeps its last value, so it never counts:
  * the teasers stay in place and nothing is announced while the poll runs.
@@ -211,8 +214,9 @@ function loadingFirstTime(read: { isLoading(): boolean; hasValue(): boolean }): 
         <app-catalog-page
           [courseId]="courseId()"
           [showcase]="true"
-          [showcaseLimit]="3"
+          [showcaseLimit]="showcaseLimit"
           [showHeading]="false"
+          [sharedCatalog]="storefront"
           [emptyTitle]="'marketplace.dashboard.noFeaturedTitle' | t"
           [emptyDescription]="'marketplace.dashboard.noFeaturedDescription' | t"
           (resourcesChanged)="retryResources()"
@@ -272,6 +276,7 @@ function loadingFirstTime(read: { isLoading(): boolean; hasValue(): boolean }): 
 })
 export class MarketDashboardPageComponent {
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
+  protected readonly showcaseLimit = DASHBOARD_SHOWCASE_LIMIT;
   protected readonly catalog = viewChild(CatalogPageComponent);
   readonly marketLink = injectStudentMarketLink();
   private readonly headerData = inject(MarketHeaderDataService);
@@ -299,10 +304,13 @@ export class MarketDashboardPageComponent {
     sort: 'PROGRESS',
   }));
   protected readonly chests = inject(ChestStudentService).chests(this.ownCourse);
+  // Shared with the embedded showcase so both the hero item slide and the recommended cards
+  // read from a single storefront query instead of polling `/catalog` twice per tick.
   protected readonly storefront = inject(MarketplaceService).catalog({
     courseId: this.ownCourse,
+    sort: () => 'featured',
     page: () => 0,
-    size: () => 1,
+    size: () => DASHBOARD_SHOWCASE_LIMIT,
   });
 
   /** The teasers are still on their first read: announced once, never on a background read. */
@@ -550,7 +558,9 @@ export class MarketDashboardPageComponent {
         this.auctions.reload();
         this.goals.reload();
         this.chests.reload();
-        this.storefront.reload();
+        if (!this.catalog()?.isPurchaseRunning()) {
+          this.storefront.reload();
+        }
       },
       {
         intervalMs: MARKET_LIST_POLL_MS,

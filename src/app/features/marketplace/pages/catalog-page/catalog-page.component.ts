@@ -53,7 +53,7 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
+import { MARKET_LIST_POLL_MS, retainedResource } from '../../data-access/market-list-live-refresh';
 
 const VIEW_KEY = 'tpi.view.marketplace';
 
@@ -67,8 +67,12 @@ import {
   MarketplaceOffer,
   isMarketplaceOfferAvailable,
 } from '../../data-access/marketplace.models';
-import { MarketplaceService, StorefrontSort } from '../../data-access/marketplace.service';
-import { clampToLastPage, debouncedTerm, lastLoaded } from '../../data-access/catalog-paging';
+import {
+  MarketplaceService,
+  StorefrontPage,
+  StorefrontSort,
+} from '../../data-access/marketplace.service';
+import { clampToLastPage, debouncedTerm } from '../../data-access/catalog-paging';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import {
   cancelOrderErrorMessage,
@@ -127,6 +131,15 @@ export interface PurchaseView {
   readonly processing: boolean;
   readonly disabled: boolean;
   readonly errorMessage: string | null;
+}
+
+/** Storefront resource surface shared when a parent page already reads the catalog (e.g. dashboard). */
+export interface SharedCatalogResource {
+  hasValue(): boolean;
+  value(): StorefrontPage | undefined;
+  isLoading(): boolean;
+  error(): unknown;
+  reload(): boolean | void;
 }
 
 const ALL_TYPES = 'ALL';
@@ -406,7 +419,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
             </ng-container>
             <ng-container toolbar>
               <p class="count" role="status">
-                @if (!firstLoading() && !catalog.error()) {
+                @if (!firstLoading() && !catalogError()) {
                   {{ 'marketplace.catalog.store.results' | t: { n: total() } }}
                 }
               </p>
@@ -463,7 +476,7 @@ function perCourseState<T>(courseId: Signal<string | undefined>, initial: T): Wr
                 </div>
                 <p class="tpi-sr-only" role="status">{{ 'marketplace.catalog.opening' | t }}</p>
               </div>
-            } @else if (catalog.error()) {
+            } @else if (catalogError()) {
               @if (catalogEnrollmentNotice(); as notice) {
                 <app-course-enrollment-notice
                   [status]="notice.status"
@@ -641,6 +654,8 @@ export class CatalogPageComponent {
   readonly emptyDescription = input<string | null>(null);
   /** The course shell already supplies its heading and navigation. */
   readonly embedded = input(false);
+  /** Shared storefront read owned by the parent (e.g. dashboard) so the showcase avoids a duplicate poll. */
+  readonly sharedCatalog = input<SharedCatalogResource | null>(null);
   /** Lets the showcase refresh its independent account and inventory queries. */
   readonly resourcesChanged = output<void>();
 
@@ -676,6 +691,9 @@ export class CatalogPageComponent {
       itemTypeOf(value),
     ),
   );
+  private readonly typeTotalStates = this.typeTotals.map(total =>
+    retainedResource(total, this.courseId),
+  );
 
   /**
    * Each type with how many published offers it has, whatever the other filters say. AI credits
@@ -684,8 +702,8 @@ export class CatalogPageComponent {
   readonly typeOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
     return TYPE_VALUES.flatMap((value, index) => {
-      const total = this.typeTotals[index];
-      const count = total.hasValue() ? total.value().page.totalElements : 0;
+      const total = this.typeTotalStates[index].value();
+      const count = total ? total.page.totalElements : 0;
       // Skins and AI credits only show as a filter once the course sells them (or it is picked).
       const sellsOnDemand = value === 'AI_CREDITS' || value === 'ROBOT_SKIN';
       if (sellsOnDemand && count === 0 && this.typeFilter() !== value) return [];
@@ -792,8 +810,8 @@ export class CatalogPageComponent {
   readonly page = computed(() => this.requestedPage());
 
   /** One server page: it filters, orders and pages; "Me alcanza" is a ceiling on the price. */
-  readonly catalog = this.marketplace.catalog({
-    courseId: this.courseId,
+  private readonly ownCatalog = this.marketplace.catalog({
+    courseId: () => (this.sharedCatalog() ? undefined : this.courseId()),
     itemType: () => itemTypeOf(this.typeFilter()),
     q: this.appliedSearch,
     sort: () => SORT_PARAM[this.sort()],
@@ -805,17 +823,44 @@ export class CatalogPageComponent {
     size: this.pageSize,
   });
 
-  /** The last page that arrived, kept while the next one loads so the list does not flicker. */
-  private readonly loaded = lastLoaded(this.catalog, this.courseId);
+  private activeCatalog(): SharedCatalogResource {
+    return this.sharedCatalog() ?? this.ownCatalog;
+  }
 
-  /** Offers of the page shown, empty while nothing arrived or the request failed. */
+  /** Active storefront read: the parent's shared resource when embedded, or this page's own query. */
+  readonly catalog: SharedCatalogResource = {
+    hasValue: () => this.activeCatalog().hasValue(),
+    value: () => this.activeCatalog().value(),
+    isLoading: () => this.activeCatalog().isLoading(),
+    error: () => this.activeCatalog().error(),
+    reload: () => this.activeCatalog().reload(),
+  };
+
+  /** Retained catalog state: keeps the last good page across background reloads and transient failures. */
+  /** Parameters of the page asked for: a failure of a new page or filter is shown, not hidden. */
+  private readonly catalogRequest = computed(() =>
+    this.sharedCatalog()
+      ? 'shared'
+      : `${this.typeFilter()}|${this.appliedSearch()}|${this.affordableOnly() ? this.balance() : ''}|${this.sort()}|${this.requestedPage()}|${this.pageSize()}`,
+  );
+  private readonly catalogState = retainedResource(
+    this.catalog,
+    this.courseId,
+    this.catalogRequest,
+  );
+  private readonly loaded = this.catalogState.value;
+
+  /** Offers of the page shown, empty while nothing arrived or the first request failed. */
   readonly offers = computed(() => this.loaded()?.content ?? []);
 
   /** Offers the filters leave across all pages, as the server counts them. */
   readonly total = computed(() => this.loaded()?.page.totalElements ?? 0);
 
   /** Skeletons only before the first answer: a new page or a reload keeps the list in place. */
-  protected readonly firstLoading = computed(() => this.catalog.isLoading() && !this.loaded());
+  protected readonly firstLoading = this.catalogState.isFirstLoading;
+
+  /** Error only when no previous good data exists for this course. */
+  protected readonly catalogError = this.catalogState.initialError;
 
   /** The course sells nothing at all: no offers and no filter to blame. */
   protected readonly catalogEmpty = computed(() => this.total() === 0 && !this.hasFilters());
@@ -830,13 +875,13 @@ export class CatalogPageComponent {
 
   readonly errorMessage = computed(() => {
     this.i18n.lang();
-    return catalogErrorMessage(this.i18n, this.catalog.error());
+    return catalogErrorMessage(this.i18n, this.catalogError());
   });
 
   /** Parsed enrollment notice when the catalog query fails due to enrollment checks. */
   readonly catalogEnrollmentNotice = computed(() => {
     this.i18n.lang();
-    return parseEnrollmentError(this.i18n, this.catalog.error());
+    return parseEnrollmentError(this.i18n, this.catalogError());
   });
 
   /** Account state (lives and limits) of this course from Accounting. */
@@ -869,7 +914,7 @@ export class CatalogPageComponent {
    */
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
-  private readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
+  readonly isPurchaseRunning = computed(() => isRunning(this.purchaseState()));
   /**
    * Offer open in the modal with its purchase view, or `null`. Derived here so the
    * modal's `@if` keeps the `[footer]` wrapper as its only root node, which
@@ -908,18 +953,23 @@ export class CatalogPageComponent {
   constructor() {
     // The store's catalog and per-type totals reload silently in the background
     // so new items or changes made by professors appear without pressing F5.
+    // When a parent shares its own storefront resource (e.g. dashboard), it owns the poll.
     pollEvery(
       () => {
+        if (this.sharedCatalog()) return;
         this.catalog.reload();
-        for (const total of this.typeTotals) {
-          total.reload();
+        if (!this.showcase()) {
+          for (const total of this.typeTotals) {
+            total.reload();
+          }
         }
       },
       {
         intervalMs: MARKET_LIST_POLL_MS,
         isBusy: () =>
+          this.sharedCatalog() !== null ||
           this.catalog.isLoading() ||
-          this.typeTotals.some(t => t.isLoading()) ||
+          (!this.showcase() && this.typeTotals.some(t => t.isLoading())) ||
           this.isPurchaseRunning(),
       },
     );
@@ -929,7 +979,10 @@ export class CatalogPageComponent {
     });
     clampToLastPage(
       this.requestedPage,
-      () => (this.catalog.hasValue() ? this.catalog.value().page.totalElements : undefined),
+      () =>
+        !this.catalog.error() && this.catalog.hasValue()
+          ? this.catalog.value()?.page.totalElements
+          : undefined,
       this.pageSize,
     );
     const canMeasure = (): boolean =>
