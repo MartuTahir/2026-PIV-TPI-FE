@@ -33545,6 +33545,7 @@
     "unsupportedType": "Tipo de pregunta no disponible"
   },
   "attemptResult": {
+    "refreshResult": "Actualizar resultado",
     "summary": {
       "ofLimit": "de {{ limit }}"
     },

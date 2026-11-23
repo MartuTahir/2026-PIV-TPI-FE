@@ -74,6 +74,7 @@ import {
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
   lifeOutcomePendingTitleKey,
+  lifeOutcomeRetryLabelKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { spentBreakdownItems } from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
@@ -567,7 +568,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           }}
           @if (!lifeGateLoading() && canRetryLife()) {
             <generic-button action variant="secondary" (click)="retryLifeOutcome()">
-              {{ 'common.actions.retry' | t }}
+              {{ lifeRetryLabelKey() | t }}
             </generic-button>
           }
         </generic-callout>
@@ -1802,6 +1803,7 @@ export class AttemptPageComponent {
     const outcome = this.resolvedLifeOutcome();
     return outcome ? canRetryLifeOutcome(outcome) : true;
   });
+  readonly lifeRetryLabelKey = computed(() => lifeOutcomeRetryLabelKey(this.resolvedLifeOutcome()));
   readonly lifePendingTitleKey = computed(() =>
     this.lifeGateLoading() || this.reward()?.kind === 'pending-manual'
       ? 'practicalReview.states.lifePending.title'

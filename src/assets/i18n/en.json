@@ -33545,6 +33545,7 @@
     "unsupportedType": "Unavailable question type"
   },
   "attemptResult": {
+    "refreshResult": "Refresh result",
     "summary": {
       "ofLimit": "of {{ limit }}"
     },

@@ -10,6 +10,7 @@ import {
   isLifeOutcomeConfirmed,
   lifeOutcomePendingBodyKey,
   lifeOutcomePendingTitleKey,
+  lifeOutcomeRetryLabelKey,
   parseAttemptLifeOutcome,
 } from './attempt-life-outcome.models';
 import { SKIP_CASE_CONVERSION } from '../../../core/interceptors/case-converter.interceptor';
@@ -88,7 +89,10 @@ describe('parseAttemptLifeOutcome', () => {
           ? 'practicalReview.states.hidden.title'
           : 'practicalReview.states.lifePending.title',
       );
-      expect(canRetryLifeOutcome(state)).toBe(reason !== 'RESULTS_HIDDEN');
+      expect(canRetryLifeOutcome(state)).toBe(true);
+      expect(lifeOutcomeRetryLabelKey(state)).toBe(
+        reason === 'RESULTS_HIDDEN' ? 'attemptResult.refreshResult' : 'common.actions.retry',
+      );
     }
   });
 

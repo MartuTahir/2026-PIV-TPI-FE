@@ -783,7 +783,12 @@
           } @else if (towerDisplayState(nearTower()!.moduleId) === 'pending') {
             <div role="status">
               <generic-callout tone="info">
-                {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
+                {{
+                  (countedAttemptState(nearTower()!) === 'RESULTS_HIDDEN'
+                    ? 'studentNodeStatus.resultPending'
+                    : 'hexWorld.feedback.state.PENDING_CORRECTION'
+                  ) | t
+                }}
               </generic-callout>
             </div>
             @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {

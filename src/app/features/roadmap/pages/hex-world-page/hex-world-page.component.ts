@@ -2342,6 +2342,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Known backend states mapped to translation keys, with safe copy for future values. */
   feedbackStateKey(state: string): string {
+    if (state === 'RESULTS_HIDDEN') {
+      return 'hexWorld.feedback.state.WITHHELD_BY_POLICY';
+    }
     const knownStates = [
       'AVAILABLE',
       'IN_PROGRESS',
@@ -3258,6 +3261,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private isPendingCountedAttempt(attempt: NodeCountedAttempt): boolean {
     return (
       attempt.state === 'PENDING_CORRECTION' ||
+      attempt.state === 'RESULTS_HIDDEN' ||
       (attempt.state === 'COUNTED' && attempt.verdict === 'PENDING')
     );
   }
@@ -3269,7 +3273,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const activity = this.activityOf(nodeId);
       return (
         this.isPendingCountedAttempt(attempt) &&
-        (activity?.type === 'practical-challenge' || activity?.type === 'theoretical-challenge') &&
+        (activity?.type === 'practical-challenge' ||
+          activity?.type === 'theoretical-challenge' ||
+          activity?.type === 'boss') &&
         !!activity.challengeId
       );
     });
@@ -3288,7 +3294,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
                 quiet: true,
               }),
             );
-            if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
+            if (
+              attempt.state === 'IN_PROGRESS' ||
+              attempt.state === 'PENDING_CORRECTION' ||
+              attempt.state === 'RESULTS_HIDDEN'
+            ) {
+              return;
+            }
             const safe = await this.countedForDisplay(attempt);
             if (this.worldPageDestroyed) return;
             this.countedAttempts.update(current => new Map(current).set(nodeId, safe));

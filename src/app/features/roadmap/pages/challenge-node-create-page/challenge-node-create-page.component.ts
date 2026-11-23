@@ -4886,7 +4886,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       description: current.description ?? '',
       nodeType: this.examOn()
         ? 'boss'
-        : changedChallenge || current.type === 'boss'
+        : changedChallenge || (current.type === 'boss' && this.examAvailable())
           ? this.form.type() === 'PRACTICAL'
             ? 'practical-challenge'
             : 'theoretical-challenge'

@@ -285,13 +285,23 @@ export function isLifeOutcomeResultsHidden(
 }
 
 export function canRetryLifeOutcome(state: AttemptLifeOutcomeState | null | undefined): boolean {
-  if (!state || state.kind === 'confirmed' || isLifeOutcomeResultsHidden(state)) {
+  if (!state || state.kind === 'confirmed') {
     return false;
   }
   if (state.kind === 'pending') {
     return true;
   }
   return state.retryable;
+}
+
+/** Action label for re-checking a pending or unconfirmed outcome. */
+export function lifeOutcomeRetryLabelKey(
+  state: AttemptLifeOutcomeState | null | undefined,
+): string {
+  if (isLifeOutcomeResultsHidden(state)) {
+    return 'attemptResult.refreshResult';
+  }
+  return 'common.actions.retry';
 }
 
 /** What {@link awaitsManualCorrection} reads of an attempt result. */

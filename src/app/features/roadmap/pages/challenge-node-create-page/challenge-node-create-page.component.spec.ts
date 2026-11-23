@@ -7514,6 +7514,83 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(page.rulesStepValid()).toBe(false);
   });
 
+  it('keeps type boss when editing a boss node from Cambiar desafio without replacing its challenge', async () => {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'exam-node',
+            name: 'Parcial 1',
+            type: 'boss',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            timeLimitMinutes: 90,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('stepStart', 'challenge');
+    fixture.componentRef.setInput('nodeId', 'exam-node');
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.source()).toBe('existing');
+    expect(page.examAvailable()).toBe(false);
+    expect(page.examOn()).toBe(false);
+
+    page.next();
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'boss',
+      timeLimitMinutes: 90,
+    });
+  });
+
+  it('converts an edited boss node to a regular challenge when the teacher turns exam mode off', async () => {
+    store.sections.set([
+      {
+        id: UNIT_ID,
+        name: 'Unidad 1',
+        activities: [
+          {
+            id: 'exam-node',
+            name: 'Parcial 1',
+            type: 'boss',
+            challengeId: CREATED.id,
+            isMandatory: true,
+            timeLimitMinutes: 90,
+            positionX: 0,
+            positionY: 0,
+          },
+        ],
+      },
+    ]);
+    fixture.componentRef.setInput('nodeId', 'exam-node');
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.examAvailable()).toBe(true);
+    expect(page.examOn()).toBe(true);
+
+    page.setExamMode(false);
+    expect(page.examOn()).toBe(false);
+
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit.mock.calls[0][2]).toMatchObject({
+      type: 'theoretical-challenge',
+    });
+  });
+
   describe('availability date-time clearing (ui-kit#605)', () => {
     const queryDateFieldDebugs = (): DebugElement[] =>
       fixture.debugElement.queryAll(By.directive(GenericDateTimeField));

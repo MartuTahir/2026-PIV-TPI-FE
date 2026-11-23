@@ -247,20 +247,41 @@ describe('resolveStudentNodeStatus', () => {
       });
     });
 
-    it('returns resultPending badge for pending exam (boss) nodes instead of toGrade', () => {
+    it('returns toGrade badge for boss nodes when correction is pending', () => {
       expect(
         resolveStudentNodeStatus({
           nodeType: 'boss',
           countedAttempt: {
-            verdict: 'PENDING',
+            state: 'PENDING_CORRECTION',
+            verdict: null,
           },
         }),
       ).toEqual({
         kind: 'toGrade',
-        labelKey: 'studentNodeStatus.resultPending',
+        labelKey: 'studentNodeStatus.toGrade',
         tone: 'gold',
         icon: 'clock',
       });
+    });
+
+    it('returns resultPending badge when state is RESULTS_HIDDEN (boss or regular challenge)', () => {
+      for (const nodeType of ['boss', 'theoretical-challenge', 'practical-challenge']) {
+        expect(
+          resolveStudentNodeStatus({
+            nodeType,
+            countedAttempt: {
+              state: 'RESULTS_HIDDEN',
+              verdict: null,
+              countedScore: null,
+            },
+          }),
+        ).toEqual({
+          kind: 'toGrade',
+          labelKey: 'studentNodeStatus.resultPending',
+          tone: 'gold',
+          icon: 'clock',
+        });
+      }
     });
 
     it('returns toGrade badge when state is PENDING_CORRECTION', () => {
