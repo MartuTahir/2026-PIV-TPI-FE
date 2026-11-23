@@ -129,7 +129,7 @@
           [hint]="'courses.notebook.settings.key.modelHint' | t"
           [options]="modelOptions()"
           [value]="modelDraft()"
-          (valueChange)="modelDraft.set($event)"
+          (valueChange)="pickModel($event)"
         />
       }
       <div class="keys-box">

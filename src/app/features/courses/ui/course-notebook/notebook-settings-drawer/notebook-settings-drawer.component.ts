@@ -254,11 +254,17 @@ export class NotebookSettingsDrawerComponent {
   );
   /** The model picked; '' stands for the default one. */
   protected readonly modelDraft = signal('');
-  /** Another model was picked for the own key than the one it answers with. */
+  /** The student picked a model since opening; until then the draft follows the saved one. */
+  private modelPicked = false;
+  /**
+   * Another model was picked for the own key than the one it answers with. Only while the list
+   * shows: without models there is nothing to pick, and nothing is sent.
+   */
   protected readonly modelChanged = computed(
     () =>
       this.keyChoiceEnabled() &&
       this.keyDraft() === 'student' &&
+      this.studentModels().length > 0 &&
       this.modelDraft() !== (this.selectedModelId() ?? ''),
   );
   protected readonly resetOpen = signal(false);
@@ -378,11 +384,20 @@ export class NotebookSettingsDrawerComponent {
           const start = this.ownBlocked() ? 'course' : this.keySource();
           this.keyStart.set(start);
           this.keyDraft.set(start);
+          this.modelPicked = false;
           this.modelDraft.set(this.selectedModelId() ?? '');
         }
         if (this.draft() === null && profile) {
           this.draft.set(draftFromProfile(profile, this.inConversation()));
         }
+      });
+    });
+    // The saved model can arrive (or change) after opening: the draft follows it until the student
+    // picks one, so "Guardar" never sends "Predeterminado" in place of a model nobody touched.
+    effect(() => {
+      const selected = this.selectedModelId();
+      untracked(() => {
+        if (!this.modelPicked) this.modelDraft.set(selected ?? '');
       });
     });
   }
@@ -455,6 +470,12 @@ export class NotebookSettingsDrawerComponent {
     if (value === 'course' || (value === 'student' && !this.ownBlocked())) {
       this.keyDraft.set(value);
     }
+  }
+
+  /** The model of the own key picked in the list; '' is "Predeterminado". */
+  protected pickModel(value: string): void {
+    this.modelPicked = true;
+    this.modelDraft.set(value);
   }
 
   /** Confirmed "Restablecer de cero": only the draft changes, until "Guardar". */

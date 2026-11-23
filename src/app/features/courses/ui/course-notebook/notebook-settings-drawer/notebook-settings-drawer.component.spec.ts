@@ -503,6 +503,26 @@ describe('NotebookSettingsDrawerComponent', () => {
     expect(changes).toEqual([{ model: { deploymentId: null } }]);
   });
 
+  it('follows a saved model that arrives after opening, and sends no model nobody picked', () => {
+    render({ ...usable, keySource: 'student', profile: undefined });
+    const changes = saves();
+    click('Key y modelo');
+    fixture.componentRef.setInput('studentModels', [groq]);
+    fixture.componentRef.setInput('selectedModelId', 'd-groq');
+    fixture.detectChanges();
+    expect(modelSelect()?.value()).toBe('d-groq');
+    expect(buttonNamed('Guardar')?.disabled).toBe(true);
+
+    pickModel('');
+    // A later read of the list does not undo what the student picked.
+    fixture.componentRef.setInput('studentModels', [groq, opencode]);
+    fixture.componentRef.setInput('selectedModelId', 'd-open');
+    fixture.detectChanges();
+    expect(modelSelect()?.value()).toBe('');
+    click('Guardar');
+    expect(changes).toEqual([{ model: { deploymentId: null } }]);
+  });
+
   it('sends the key and its model together, and no model when the course key is chosen', () => {
     render({ ...usable, keySource: 'course', studentModels: [groq] });
     const both = saves();

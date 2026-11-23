@@ -189,8 +189,9 @@ export interface NotebookSettingsEffects {
 
 /**
  * The requests of "Guardar", in order: the key first, so a key that cannot be chosen (422) saves
- * nothing else; then the model of the own key, when the API can pick it; then the profile, or what "Restablecer de cero" drops: the profile of the
- * conversation, so it inherits the default again, and the default too when asked. A conversation
+ * nothing else; then the model of the own key, when the API can pick it; then the profile, or
+ * what "Restablecer de cero" drops: the profile of the conversation, so it inherits the default
+ * again, and the default too when asked. A conversation
  * that inherits the default has no profile of its own to drop. Run them one after another.
  */
 export function notebookSettingsSteps(
@@ -1566,9 +1567,10 @@ export class CourseNotebookPageComponent {
   }
 
   /**
-   * "Guardar": the key first (`PUT .../key`), then the assistant of the conversation on screen
-   * (or the default one), and closes. A key that cannot be chosen saves nothing else; a profile
-   * that fails after the key leaves the key saved, the drawer open and the error on it.
+   * "Guardar": the key first (`PUT .../key`), then the model of the own key (`PUT .../key/model`),
+   * then the assistant of the conversation on screen (or the default one), and closes. A key that
+   * cannot be chosen saves nothing else; a step that fails after the key leaves what came before
+   * saved, the drawer open and the error on it. A model no longer available reads the list again.
    */
   protected saveSettings(changes: NotebookSettingsChanges): void {
     const steps = notebookSettingsSteps(
