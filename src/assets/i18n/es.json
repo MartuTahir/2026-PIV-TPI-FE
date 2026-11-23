@@ -35096,6 +35096,7 @@
       "previewSuiteSpansComponents": "No se pudo probar el borrador porque una suite de tests/grading.yml tiene clases en más de un componente. Mové esas clases o dividí la suite en una por componente, y volvé a probar el borrador.",
       "previewSuiteWithoutComponent": "No se pudo probar el borrador porque una suite de tests/grading.yml selecciona clases que no están en la carpeta de ningún componente. Movelas a la carpeta de tests ocultos del componente y volvé a probar el borrador.",
       "previewSuiteInSupportComponent": "No se pudo probar el borrador porque una suite de tests/grading.yml tiene sus clases en un componente que no está seleccionado para evaluación. Seleccioná ese componente o mové las clases, y volvé a probar el borrador.",
+      "previewSuiteMapUnwritable": "No se pudo probar el borrador porque no se pudo escribir con seguridad el mapa de suites a componentes en tests/grading.yml. Dejalo como un bloque simple de primer nivel, quitá el que tenga otra forma, y volvé a probar el borrador.",
       "hiddenTestsUnselected": "Hay tests privados del componente {{component}}, que la evaluación no selecciona: volvé a seleccionarlo o quitá esos tests y su suite.",
       "hiddenTestsUnselectedUnnamed": "Hay tests privados de un componente que la evaluación no selecciona: volvé a seleccionarlo o quitá esos tests y su suite.",
       "previewNoPrivateTests": "No se ejecutó ningún test privado. Revisá su selección en tests/grading.yml y volvé a validar.",

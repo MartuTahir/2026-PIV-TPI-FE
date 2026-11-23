@@ -35096,6 +35096,7 @@
       "previewSuiteSpansComponents": "The draft could not be tested because a suite in tests/grading.yml has classes in more than one component. Move those classes or split the suite into one per component, then test the draft again.",
       "previewSuiteWithoutComponent": "The draft could not be tested because a suite in tests/grading.yml selects classes that are not inside any component folder. Move them into the component hidden-tests folder and test the draft again.",
       "previewSuiteInSupportComponent": "The draft could not be tested because a suite in tests/grading.yml has its classes in a component that is not selected for evaluation. Select that component or move the classes, then test the draft again.",
+      "previewSuiteMapUnwritable": "The draft could not be tested because the suite-to-component map in tests/grading.yml could not be written safely. Keep it as a plain top-level block, remove any other form of it, and test the draft again.",
       "hiddenTestsUnselected": "There are private tests of the {{component}} component, which the evaluation does not select: select it again or remove those tests and their suite.",
       "hiddenTestsUnselectedUnnamed": "There are private tests of a component that the evaluation does not select: select it again or remove those tests and their suite.",
       "previewNoPrivateTests": "No private test ran. Check their selection in tests/grading.yml and validate again.",
