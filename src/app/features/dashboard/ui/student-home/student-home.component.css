@@ -41,6 +41,11 @@
   padding-inline: calc(var(--space-6) + var(--space-5));
 }
 
+/* A single course lines up with the title instead of floating in the middle. */
+.courses:has(.track > li:only-child) {
+  margin-inline: 0;
+}
+
 /* A scroller clips at its padding box: the side padding keeps the card's border, shadow and focus
    ring in view, and the negative margin keeps the first card lined up with the title. */
 .track {
@@ -129,4 +134,12 @@
   .arrow {
     transition: none;
   }
+}
+
+/* The widget's drawing area is wide and short; the viewer is square, so it takes the height. */
+.backpack-3d {
+  display: block;
+  block-size: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
 }

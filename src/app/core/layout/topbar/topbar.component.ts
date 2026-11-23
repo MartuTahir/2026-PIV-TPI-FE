@@ -31,6 +31,7 @@ import {
 } from '../../organization/organization-route.util';
 import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { HomeCoursePillComponent } from './home-course-pill/home-course-pill.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { AssistantKeyFacade } from '../../../features/profile/data-access/assistant-key.facade';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
@@ -65,6 +66,7 @@ export interface TopbarUser {
   standalone: true,
   imports: [
     RouterLink,
+    HomeCoursePillComponent,
     ChatPanelPageComponent,
     CountBubbleDirective,
     GenericBadge,
@@ -106,6 +108,7 @@ export class TopbarComponent {
   protected readonly chatExpanded = signal(false);
   private readonly injector = inject(Injector);
   private readonly tokenStore = inject(TokenStoreService);
+  /** Course filter of the professor home: drawn here while that home is on screen. */
   private chatPolling: ChatUnreadPollingService | null = null;
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);

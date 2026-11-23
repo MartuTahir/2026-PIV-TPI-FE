@@ -37,6 +37,8 @@ const FLOAT_GAP = 0.12;
 /** How far and how fast the model floats up and down: subtle, about 4 seconds a cycle. */
 const FLOAT_AMPLITUDE = 0.05;
 const FLOAT_SPEED = 1.5;
+/** Turn of a spinning model: one full turn every 4 seconds. */
+const SPIN_RADIANS_PER_MS = (2 * Math.PI) / 4000;
 
 /**
  * Name of the part of a model that swings open when something is stored in it, e.g. the flap
@@ -169,6 +171,12 @@ export class ItemStage {
   private openTurnFrom = 0;
   private finishOpen: (() => void) | null = null;
   private continuous = true;
+  /** Whether the model turns around on its own (see `setSpin`). */
+  private spinning = false;
+  /** The spin stopped and the model turns back to the front, the short way. */
+  private spinReturning = false;
+  /** Time of the last frame that turned the model, so the turn follows the clock. */
+  private lastSpinTime: number | null = null;
   private frame = 0;
   private onScreen = true;
   /** Bumped on every load, so a slow load that was replaced never shows. */
@@ -203,6 +211,18 @@ export class ItemStage {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.draw();
+  }
+
+  /**
+   * Turns the model around while `on`; never with reduced motion. Turned off, the model goes
+   * back to the front it had before.
+   */
+  setSpin(on: boolean): void {
+    const wasSpinning = this.spinning;
+    this.spinning = on && this.motion;
+    this.spinReturning = !this.spinning && (wasSpinning || this.spinReturning);
+    this.lastSpinTime = null;
+    this.play();
   }
 
   /** Pauses the animation while the stage is scrolled out of view. */
@@ -414,7 +434,13 @@ export class ItemStage {
 
   private play(): void {
     if (this.frame !== 0 || !this.onScreen || !this.model) return;
-    if (!(this.motion && this.continuous) && this.openStart === null && this.openTurnStart === null)
+    if (
+      !(this.motion && this.continuous) &&
+      !this.spinning &&
+      !this.spinReturning &&
+      this.openStart === null &&
+      this.openTurnStart === null
+    )
       return;
     this.frame = requestAnimationFrame(this.tick);
   }
@@ -427,6 +453,19 @@ export class ItemStage {
   private readonly tick = (time: number): void => {
     if (this.motion && this.continuous) {
       this.pivot.position.y = FLOAT_AMPLITUDE * Math.sin((time / 1000) * FLOAT_SPEED);
+    }
+    if (this.spinning || this.spinReturning) {
+      const elapsed = this.lastSpinTime === null ? 0 : time - this.lastSpinTime;
+      this.lastSpinTime = time;
+      if (this.spinning) {
+        this.pivot.rotation.y += elapsed * SPIN_RADIANS_PER_MS;
+      } else {
+        // Back to the front the short way, twice as fast as the spin.
+        const angle = Math.atan2(Math.sin(this.pivot.rotation.y), Math.cos(this.pivot.rotation.y));
+        const step = elapsed * SPIN_RADIANS_PER_MS * 2;
+        this.pivot.rotation.y = Math.abs(angle) <= step ? 0 : angle - Math.sign(angle) * step;
+        if (this.pivot.rotation.y === 0) this.spinReturning = false;
+      }
     }
     this.animateStash(time);
     const opening = this.openStart !== null;

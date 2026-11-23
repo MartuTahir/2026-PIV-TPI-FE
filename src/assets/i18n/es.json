@@ -38258,7 +38258,6 @@
     },
     "student": {
       "coursesTitle": "Mis cursos",
-      "summaryTitle": "Mi resumen",
       "view": {
         "group": "Vista de los cursos",
         "cards": "Tarjeta",
@@ -38277,66 +38276,56 @@
         "emptyDescription": "Cuando te inscribas en un curso, va a aparecer acá."
       },
       "widgets": {
-        "grid": "Widgets de mi resumen",
-        "empty": "Hacé clic acá para agregar widgets",
-        "add": "Agregar widgets",
-        "menu": "Opciones de {{ title }}",
-        "resize": "Cambiar tamaño",
-        "remove": "Quitar widget",
-        "loading": "Cargando {{ title }}",
-        "sizeGroup": "Tamaño de {{ title }}",
-        "sizes": {
-          "mini": "Chico",
-          "medium": "Mediano",
-          "large": "Grande"
-        },
-        "addOne": "Agregar",
-        "addFor": "Agregar {{ title }} en tamaño {{ size }}",
-        "allAdded": "Ya agregaste todos los widgets.",
-        "move": "Mover {{ title }}, posición {{ position }} de {{ total }}. Arrastralo o usá las flechas.",
-        "moved": "{{ title }} quedó en la posición {{ position }} de {{ total }}.",
-        "removed": "Quitaste {{ title }}.",
-        "preview": {
-          "course": "Programación IV",
-          "grade1": "Parcial de normalización",
-          "grade2": "Trabajo práctico 2",
-          "survey": "Encuesta de cursada",
-          "item1": "Poción de vida",
-          "item2": "Pergamino de pista"
+        "calendar": {
+          "title": "Calendario",
+          "description": "Cierres de desafíos y encuestas de tus cursos",
+          "surveyCloses": "Cierra la encuesta"
         },
         "grades": {
           "title": "Calificaciones",
           "description": "Las notas de tus últimos desafíos",
-          "action": "Ver intentos",
-          "delivered": "Entregado",
-          "empty": "Todavía no tenés desafíos calificados.",
-          "untitled": "Desafío sin título"
+          "action": "Ver intentos"
         },
         "attendance": {
           "title": "Asistencia",
-          "description": "Tu asistencia en cada curso",
-          "detail": "{{ absences }} faltas de {{ classes }} clases",
-          "barFor": "Asistencia en {{ course }}",
-          "empty": "Todavía no se tomó asistencia en tus cursos."
+          "description": "Tu asistencia en cada curso"
         },
         "surveys": {
           "title": "Encuestas pendientes",
-          "description": "Las encuestas que te faltan responder",
-          "action": "Ver encuestas",
-          "pending": "Pendiente",
-          "subtitle": "Encuestas por responder",
-          "empty": "No tenés encuestas por responder."
+          "description": "Las encuestas que te faltan responder"
         },
         "backpack": {
           "title": "Mochila",
-          "description": "Los ítems que tenés en cada curso",
-          "action": "Ver inventario",
-          "total": "{{ count }} ítems",
-          "more": "+ {{ count }} cursos más",
-          "itemsOf": "Ítems de {{ course }}",
-          "empty": "Tu mochila está vacía."
+          "description": "Los ítems que tenés en cada curso"
         }
       }
+    },
+    "widgets": {
+      "title": "Mi resumen",
+      "grid": "Widgets de mi resumen",
+      "empty": "Hacé clic acá para agregar widgets",
+      "add": "Agregar widgets",
+      "resize": "Cambiar tamaños",
+      "resizeDone": "Listo",
+      "pickerHint": "Arrastrá la vista previa a tu resumen o tocá Agregar.",
+      "sizeGroup": "Tamaño de {{ title }}",
+      "sizes": {
+        "1x1": "Chico",
+        "2x1": "Ancho",
+        "1x2": "Alto",
+        "2x2": "Grande",
+        "4x1": "Panorámico",
+        "4x2": "Panel completo"
+      },
+      "addOne": "Agregar",
+      "addFor": "Agregar {{ title }} en tamaño {{ size }}",
+      "allAdded": "Ya agregaste todos los widgets.",
+      "added": "Agregaste {{ title }}.",
+      "removed": "Quitaste {{ title }}.",
+      "removeTitle": "¿Quitar {{ title }} de tu resumen?",
+      "removeMessage": "Lo podés volver a agregar cuando quieras desde Agregar widgets.",
+      "remove": "Quitar",
+      "cancel": "Cancelar"
     },
     "professor": {
       "retry": "Reintentar",
@@ -38356,27 +38345,6 @@
         "attendanceHint": "Cuando empiecen las clases",
         "attendanceAction": "Ver asistencia"
       },
-      "tasks": {
-        "title": "Para atender",
-        "doneBody": "No hay nada para corregir ni responder.",
-        "answers": "Desafíos sin corregir: {{ count }}",
-        "appeals": "Apelaciones: {{ count }}",
-        "requests": "Solicitudes de inscripción: {{ count }}",
-        "answersAction": "Corregir",
-        "appealsAction": "Revisar",
-        "requestsAction": "Ver",
-        "due": "Vence {{ when }}",
-        "overdue": "Venció el {{ date }}",
-        "more": "Y {{ count }} más."
-      },
-      "dashboard": {
-        "title": "Tus cursos",
-        "panel": "Panel docente",
-        "active": "{{ active }} de {{ enrolled }} activos",
-        "noStudents": "Sin alumnos inscriptos",
-        "noActivity": "Sin actividad esta semana",
-        "more": "Y {{ count }} más en Mis cursos"
-      },
       "activeCourses": "Cursos activos",
       "flagged": "Alumnos con alerta",
       "pending": "Solicitudes pendientes",
@@ -38391,28 +38359,49 @@
       "reviewAttendance": "Ver asistencias",
       "reviewGrades": "Ver calificaciones",
       "summary": {
-        "title": "Resumen del día",
-        "youHave": "Tenés",
-        "challengesOne": "1 desafío sin corregir",
-        "challengesOther": "{{ count }} desafíos sin corregir",
-        "firstDue": "el primero vence",
-        "otherPending": "Tenés pendientes en tus cursos.",
-        "clear": "Estás al día en tus {{ count }} cursos.",
-        "active": "Esta semana participaron {{ active }} de {{ enrolled }} alumnos."
+        "title": "Resumen del día"
       },
-      "stats": {
-        "challenges": "Desafíos sin corregir",
-        "appeals": "Apelaciones",
-        "requests": "Solicitudes de inscripción",
+      "widgets": {
+        "today-class": {
+          "title": "Clase de hoy",
+          "description": "Tu clase de hoy, presentes y QR de asistencia"
+        },
+        "to-grade": {
+          "title": "Para corregir",
+          "description": "Entregas pendientes y cuándo corrige la IA",
+          "action": "Ir a corregir",
+          "untitled": "Desafío sin nombre"
+        },
+        "calendar": {
+          "title": "Calendario",
+          "description": "Clases, cierres de desafíos y fechas de corrección de la IA",
+          "classOf": "Clase · {{ course }}",
+          "aiGrades": "La IA corrige · {{ title }}"
+        },
+        "at-risk": {
+          "title": "Alumnos en riesgo",
+          "description": "Riesgo alto y medio, vidas y última actividad",
+          "action": "Ver panel docente",
+          "unnamed": "Alumno sin nombre"
+        },
+        "to-resolve": {
+          "title": "Por resolver",
+          "description": "Apelaciones y solicitudes de inscripción",
+          "action": "Ver apelaciones"
+        }
+      },
+      "kpis": {
+        "ungraded": "Entregas a corregir",
+        "ungradedIn": "en {{ count }} desafíos",
+        "closing": "Cierran esta semana",
         "active": "Alumnos activos esta semana",
-        "firstDue": "el primero vence {{ when }}",
-        "none": "nada pendiente"
+        "appeals": "Apelaciones",
+        "oldestAppeal": "la más antigua espera desde hace {{ days }} días",
+        "activeShare": "{{ percent }} % de los inscriptos",
+        "oldestAppealOneDay": "la más antigua espera desde hace 1 día",
+        "oldestAppealToday": "la más antigua es de hoy"
       },
-      "when": {
-        "today": "hoy",
-        "tomorrow": "mañana",
-        "date": "el {{ date }}"
-      }
+      "allCourses": "Todos los cursos"
     },
     "manager": {
       "pendingAccess": "Solicitudes de acceso",

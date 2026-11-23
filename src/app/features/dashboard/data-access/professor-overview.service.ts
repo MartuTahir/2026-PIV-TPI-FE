@@ -99,6 +99,8 @@ export class ProfessorOverviewService {
           nextDueAt: dues[0] ?? null,
           appeals: appeals?.length ?? null,
           requests: summary ? (summary.enrollments.byStatus.PENDING ?? 0) : null,
+          pendingByContent: answers,
+          pendingAppeals: appeals,
         };
       }),
     );
