@@ -117,7 +117,7 @@ import {
   ContentIndexingNoticeComponent,
   type IndexingRepositoryLink,
 } from '../../ui/content-indexing-notice/content-indexing-notice.component';
-import { newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
+import { editedNodeWith, newNodeFromEditor } from '../../ui/entity-editor-dialog/editor-mappers';
 import {
   type EditorResult,
   type PendingLink,
@@ -459,14 +459,20 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     const item = this.recoveryPoolItems().find(entry => entry.challengeId === challengeId);
     if (!node || !unit || !item) return;
-    this.store.editActivity(unit.id, node.id, {
-      name: node.name,
-      type: item.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
-      isMandatory: node.isMandatory,
-      challengeId,
-      livesPolicy: 'RECOVERY',
-    });
-    this.recoveryPickOpen.set(false);
+    if (!isEditableActivity(node)) return;
+    // From the node as it is saved: the full PUT would otherwise clear its description, icon,
+    // window, limits and availability.
+    this.store.editActivity(
+      unit.id,
+      node.id,
+      {
+        ...editedNodeWith(node, { name: node.name, isMandatory: node.isMandatory }),
+        type: item.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge',
+        challengeId,
+        livesPolicy: 'RECOVERY',
+      },
+      () => this.recoveryPickOpen.set(false),
+    );
   }
 
   /** Job pendiente de la sección, si hay uno. */

@@ -4977,11 +4977,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.saveChallenge();
       return;
     }
-    // A linked challenge reaches this course as its copy: the node points at the copy, never the source.
-    if (this.needsCopy()) {
-      this.copyLinkedChallenge();
-      return;
-    }
+    // Asked before the copy: coming back from it saves as confirmed, so the dialog would be skipped.
     if (
       !confirmed &&
       !this.publishVisible() &&
@@ -4989,6 +4985,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.store.requirersOf(current.id).length
     ) {
       this.pendingTurnOff.set(true);
+      return;
+    }
+    // A linked challenge reaches this course as its copy: the node points at the copy, never the source.
+    if (this.needsCopy()) {
+      this.copyLinkedChallenge();
       return;
     }
     if (

@@ -1355,6 +1355,22 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
   });
 
+  it('asks before turning off a required node, and only then copies the new linked challenge', async () => {
+    store.requirersOf.mockReturnValue([{ ...node, id: 'dependent', name: 'Dependent' }]);
+    page.publishVisible.set(false);
+    page.setSource('existing');
+    page.chooseExisting('existing-1');
+
+    page.submit();
+
+    expect(page.pendingTurnOff()).toBe(true);
+    expect(copyToCohort).not.toHaveBeenCalled();
+    page.confirmTurnOff();
+    await settle();
+    expect(copyToCohort).toHaveBeenCalledOnce();
+    expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+
   describe('saving an edited node: name, order of writes and one message', () => {
     const other = (id: string, name: string, challengeId: string): Activity =>
       ({

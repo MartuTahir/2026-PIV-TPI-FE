@@ -883,13 +883,14 @@ export class ResourceWizardHostComponent implements OnInit {
     published: PublishedResource,
   ): EditableActivity | undefined {
     const name = submission.draft.title.trim().toLowerCase();
+    // Only a node of a content this wizard published: the same name and address on a node that
+    // was already there is somebody else's, and patching it would orphan its own content.
+    const own = new Set([...this.ownContentIdsOf(submission), published.contentId]);
     return unit.activities
       .filter(isEditableActivity)
       .find(
         node =>
-          node.name.trim().toLowerCase() === name &&
-          (node.contentId === published.contentId ||
-            (!!published.resourceUrl && node.resourceUrl === published.resourceUrl)),
+          node.name.trim().toLowerCase() === name && !!node.contentId && own.has(node.contentId),
       );
   }
 
@@ -901,11 +902,10 @@ export class ResourceWizardHostComponent implements OnInit {
   private duplicateNameOf(unit: Section, submission: BatchItemSubmission): boolean {
     const title = submission.draft.title.trim().toLowerCase();
     const ownContentIds = this.ownContentIdsOf(submission);
-    const ownUrl = resourceUrlOf(submission.draft);
     return unit.activities.filter(isEditableActivity).some(node => {
       if (node.name.trim().toLowerCase() !== title) return false;
-      if (node.contentId && ownContentIds.has(node.contentId)) return false;
-      return !ownUrl || node.resourceUrl !== ownUrl;
+      // A node of the same name is a duplicate unless it reads a content this wizard published.
+      return !(node.contentId && ownContentIds.has(node.contentId));
     });
   }
 
@@ -979,11 +979,4 @@ function requirementIds(rule: RuleGroup | undefined): string[] {
   return rule
     ? rule.operands.flatMap(operand => ('elementId' in operand ? [operand.elementId] : []))
     : [];
-}
-
-/** The address a draft carries, for the node that reads it: the link or the external video. */
-function resourceUrlOf(draft: ResourceDraft): string | undefined {
-  if (draft.kind === 'link') return draft.linkUrl.trim() || undefined;
-  if (draft.kind === 'video') return draft.videoUrl.trim() || undefined;
-  return undefined;
 }

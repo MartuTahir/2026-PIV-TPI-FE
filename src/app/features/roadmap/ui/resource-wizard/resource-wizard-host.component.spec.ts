@@ -520,6 +520,33 @@ describe('ResourceWizardHostComponent', () => {
     });
   });
 
+  it('refuses a link with the name and address of a node that was already there, and writes nothing', () => {
+    const existing = {
+      ...node('c'),
+      name: 'Guía de SQL',
+      resourceUrl: 'https://example.com/sql',
+      contentId: 'content-of-another-node',
+    } as Activity;
+    const before = unit.activities;
+    unit.activities = [...before, existing];
+    try {
+      const fixture = create();
+
+      submitOne(fixture, submission({ id: 1, draft: linkDraft() }));
+
+      expect(addActivityAt).not.toHaveBeenCalled();
+      expect(saveNodeEdit).not.toHaveBeenCalled();
+      const wizard = fixture.debugElement.query(By.directive(ResourceWizardComponent))
+        .componentInstance as ResourceWizardComponent;
+      expect(wizard.state.serverError()).toEqual({
+        field: 'title',
+        message: 'resourceWizard.errors.duplicateName',
+      });
+    } finally {
+      unit.activities = before;
+    }
+  });
+
   it('lets the teacher pick prerequisites from earlier units when adding a resource to a subsection', () => {
     const sub3: Section = {
       id: 'sub-3',

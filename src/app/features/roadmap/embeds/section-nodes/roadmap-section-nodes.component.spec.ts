@@ -1073,6 +1073,35 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).not.toContain(node.id);
   });
 
+  it('keeps the rest of the recovery node when a challenge is picked for it', () => {
+    const { fixture, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+    const recovery = {
+      ...node,
+      livesPolicy: 'RECOVERY' as const,
+      description: 'Texto del nodo',
+      iconKey: 'generic_star' as const,
+      allowedRetries: 2,
+    };
+    vi.spyOn(component, 'recoveryEmptyNode').mockReturnValue(recovery);
+    vi.spyOn(component, 'recoveryPoolItems').mockReturnValue([
+      { challengeId: 'pick-1', type: 'THEORETICAL' },
+    ] as never);
+    const edit = vi.spyOn(store(), 'editActivity').mockImplementation(() => undefined);
+
+    component.pickRecoveryChallenge('pick-1');
+
+    expect(edit).toHaveBeenCalledOnce();
+    expect(edit.mock.calls[0][2]).toMatchObject({
+      challengeId: 'pick-1',
+      livesPolicy: 'RECOVERY',
+      type: 'theoretical-challenge',
+      description: 'Texto del nodo',
+      iconKey: 'generic_star',
+      allowedRetries: 2,
+    });
+  });
+
   it('warns that lives cannot be recovered when the node removed is a recovery one', () => {
     const { fixture, node } = nodeWithDependents(false);
     const component = fixture.componentInstance;
