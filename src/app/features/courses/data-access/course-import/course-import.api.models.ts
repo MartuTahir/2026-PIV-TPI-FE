@@ -33,6 +33,7 @@ export type CourseImportElementKind =
   | 'theory-item'
   | 'theory-content'
   | 'practical'
+  | 'template'
   | 'roadmap-node'
   | 'publish';
 
@@ -176,6 +177,8 @@ export const stepKeys = {
   theoryItem: (questionRef: string): string => `theory-item:${questionRef}`,
   theoryContent: (challengeRef: string): string => `theory-content:${challengeRef}`,
   practical: (challengeRef: string): string => `practical:${challengeRef}`,
+  /** Loads the code and tests of a practical into its repository; runs after `practical:{ref}`. */
+  template: (challengeRef: string): string => `template:${challengeRef}`,
   roadmapNode: (challengeRef: string): string => `roadmap-node:${challengeRef}`,
   /** Publishes the challenge in the Motor and enables its node; runs after `roadmap-node`. */
   publish: (challengeRef: string): string => `publish:${challengeRef}`,
