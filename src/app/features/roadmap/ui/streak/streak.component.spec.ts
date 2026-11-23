@@ -42,9 +42,9 @@ describe('StreakComponent', () => {
 
   it('shows the best streak only when there is one', () => {
     const withBest = render(4, 9);
-    expect((withBest.nativeElement as HTMLElement).querySelector('.streak-max')?.textContent).toBe(
-      '9',
-    );
+    expect(
+      (withBest.nativeElement as HTMLElement).querySelector('.streak-max')?.textContent?.trim(),
+    ).toBe('máx. 9');
 
     const withoutBest = render(4, 0);
     expect((withoutBest.nativeElement as HTMLElement).querySelector('.streak-max')).toBeNull();
@@ -79,7 +79,7 @@ describe('StreakComponent', () => {
 
     const expected = '3 day streak. Best streak: 7 days';
     expect(host.querySelector('generic-streak-flame')?.getAttribute('aria-label')).toBe(expected);
-    expect(host.querySelector('.streak-max')?.textContent).toBe('7');
+    expect(host.querySelector('.streak-max')?.textContent?.trim()).toBe('best 7');
   });
 
   it('updates the flame and the best streak when the inputs change', () => {
@@ -91,9 +91,20 @@ describe('StreakComponent', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     expect(flameOf(fixture)?.textContent).toContain('6');
-    expect(host.querySelector('.streak-max')?.textContent).toBe('12');
+    expect(host.querySelector('.streak-max')?.textContent?.trim()).toBe('máx. 12');
     expect(host.querySelector('generic-streak-flame')?.getAttribute('aria-label')).toBe(
       '6 días de racha. Racha máxima: 12 días',
+    );
+  });
+
+  it('keeps the best streak out of the line in compact use, and still announces it', () => {
+    const fixture = render(2, 2);
+    fixture.componentRef.setInput('compact', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.streak-max')).toBeNull();
+    expect(host.querySelector('generic-streak-flame')?.getAttribute('aria-label')).toContain(
+      'Racha máxima: 2 días',
     );
   });
 });

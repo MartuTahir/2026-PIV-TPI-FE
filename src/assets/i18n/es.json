@@ -32446,6 +32446,7 @@
   "roadmapShell": {
     "streak": "{{ n }} días de racha",
     "streakBest": "Racha máxima: {{ n }} días",
+    "streakBestShort": "máx. {{ n }}",
     "streakLost": "Sin racha"
   },
   "teacherHome": {

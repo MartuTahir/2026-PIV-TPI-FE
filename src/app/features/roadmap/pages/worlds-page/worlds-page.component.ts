@@ -187,7 +187,12 @@ function supportsWebgl(): boolean {
             <div class="worlds-status">
               <app-level-hud class="worlds-level" [level]="level()" [xpTotal]="xpTotal()" />
               @if (store.progress()) {
-                <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
+                <app-streak
+                  class="worlds-streak"
+                  [compact]="true"
+                  [current]="streak()"
+                  [max]="maxStreak()"
+                />
               }
             </div>
             @if (!professor()) {

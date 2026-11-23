@@ -32446,6 +32446,7 @@
   "roadmapShell": {
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
+    "streakBestShort": "best {{ n }}",
     "streakLost": "No streak yet"
   },
   "teacherHome": {
