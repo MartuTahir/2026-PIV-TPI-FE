@@ -31,6 +31,7 @@ import {
 } from '../../organization/organization-route.util';
 import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
 import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import { HomeCoursePillComponent } from './home-course-pill/home-course-pill.component';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { AssistantKeyFacade } from '../../../features/profile/data-access/assistant-key.facade';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
@@ -65,6 +66,7 @@ export interface TopbarUser {
   standalone: true,
   imports: [
     RouterLink,
+    HomeCoursePillComponent,
     ChatPanelPageComponent,
     CountBubbleDirective,
     GenericBadge,
