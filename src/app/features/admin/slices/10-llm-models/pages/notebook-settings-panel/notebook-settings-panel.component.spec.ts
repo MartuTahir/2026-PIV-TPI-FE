@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -10,6 +11,7 @@ import type {
   NotebookSettingsValues,
 } from '../../data-access/notebook-settings.models';
 import { NotebookSettingsService } from '../../data-access/notebook-settings.service';
+import { NotebookPdfSettingsSectionComponent } from '../notebook-pdf-settings-section/notebook-pdf-settings-section.component';
 import { NotebookSettingsPanelComponent } from './notebook-settings-panel.component';
 
 const values: NotebookSettingsValues = {
@@ -59,11 +61,18 @@ type Panel = NotebookSettingsPanelComponent & {
 };
 
 describe('NotebookSettingsPanelComponent', () => {
-  let service: { settings: ReturnType<typeof vi.fn>; save: ReturnType<typeof vi.fn> };
+  let service: {
+    settings: ReturnType<typeof vi.fn>;
+    save: ReturnType<typeof vi.fn>;
+    pdfSettings: ReturnType<typeof vi.fn>;
+    savePdf: ReturnType<typeof vi.fn>;
+  };
 
-  async function render(
-    dictionary: Record<string, string> = {},
-  ): Promise<{ panel: Panel; element: HTMLElement }> {
+  async function render(dictionary: Record<string, string> = {}): Promise<{
+    panel: Panel;
+    element: HTMLElement;
+    fixture: ComponentFixture<NotebookSettingsPanelComponent>;
+  }> {
     TestBed.configureTestingModule({
       imports: [NotebookSettingsPanelComponent],
       providers: [
@@ -78,11 +87,17 @@ describe('NotebookSettingsPanelComponent', () => {
     return {
       panel: fixture.componentInstance as Panel,
       element: fixture.nativeElement as HTMLElement,
+      fixture,
     };
   }
 
   beforeEach(() => {
-    service = { settings: vi.fn(() => of(stored)), save: vi.fn() };
+    service = {
+      settings: vi.fn(() => of(stored)),
+      save: vi.fn(),
+      pdfSettings: vi.fn(() => of({ pdfEnabled: false, pdfMaxPages: 10 })),
+      savePdf: vi.fn(),
+    };
   });
 
   it('shows the stored values and names the courses with their own values', async () => {
@@ -323,5 +338,50 @@ describe('NotebookSettingsPanelComponent', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain(
       'admin.llm.notebookSettings.loadError',
     );
+  });
+
+  describe('PDF summaries', () => {
+    type PdfSection = NotebookPdfSettingsSectionComponent & {
+      setEnabled: (checked: boolean) => void;
+      setMaxPages: (value: string) => void;
+    };
+
+    function pdfSectionOf(fixture: ComponentFixture<NotebookSettingsPanelComponent>): PdfSection {
+      return fixture.debugElement.query(By.directive(NotebookPdfSettingsSectionComponent))
+        .componentInstance as PdfSection;
+    }
+
+    it('shows the PDF section below the notebook actions', async () => {
+      const { element } = await render();
+
+      expect(element.querySelector('.column app-notebook-pdf-settings-section')).toBeTruthy();
+      expect(service.pdfSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts an edit of the PDF alone as unsaved, without enabling the notebook save', async () => {
+      const { panel, fixture } = await render();
+
+      pdfSectionOf(fixture).setMaxPages('6');
+      fixture.detectChanges();
+
+      expect(panel.dirty()).toBe(true);
+      panel.save();
+      expect(service.save).not.toHaveBeenCalled();
+    });
+
+    it('sums the PDF summaries up in the side summary, following the edits', async () => {
+      const { element, fixture } = await render({
+        'admin.llm.notebookSettings.pdf.preview.pages': 'Hasta {{ pages }} hojas',
+      });
+
+      const side = (): string => element.querySelector('.preview')?.textContent ?? '';
+      expect(side()).toContain('admin.llm.notebookSettings.pdf.preview.off');
+
+      pdfSectionOf(fixture).setEnabled(true);
+      pdfSectionOf(fixture).setMaxPages('8');
+      fixture.detectChanges();
+
+      expect(side()).toContain('Hasta 8 hojas');
+    });
   });
 });

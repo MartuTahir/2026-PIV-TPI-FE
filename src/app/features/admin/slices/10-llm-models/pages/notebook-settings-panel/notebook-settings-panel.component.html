@@ -281,17 +281,19 @@
         </generic-callout>
       }
       <div class="actions">
-        <generic-button variant="ghost" [disabled]="!dirty() || saving()" (click)="discard()">
+        <generic-button variant="ghost" [disabled]="!mainDirty() || saving()" (click)="discard()">
           {{ 'admin.llm.notebookSettings.discard' | t }}
         </generic-button>
         <generic-button
           variant="primary"
-          [disabled]="!dirty() || invalid() || saving()"
+          [disabled]="!mainDirty() || invalid() || saving()"
           (click)="save()"
         >
           {{ (saving() ? 'common.actions.saving' : 'common.actions.save') | t }}
         </generic-button>
       </div>
+
+      <app-notebook-pdf-settings-section />
     </div>
 
     <aside class="side" [attr.aria-label]="'admin.llm.notebookSettings.preview.title' | t">
@@ -344,6 +346,21 @@
             <dt>{{ 'admin.llm.notebookSettings.preview.renews' | t }}</dt>
             <dd>{{ resetText() }}</dd>
           </div>
+          @if (pdfPreview(); as pdf) {
+            <div>
+              <dt>{{ 'admin.llm.notebookSettings.pdf.preview.label' | t }}</dt>
+              <dd>
+                @if (pdf.enabled) {
+                  {{
+                    'admin.llm.notebookSettings.pdf.preview.pages'
+                      | t: { pages: text(pdf.maxPages) }
+                  }}
+                } @else {
+                  {{ 'admin.llm.notebookSettings.pdf.preview.off' | t }}
+                }
+              </dd>
+            </div>
+          }
         </dl>
       </generic-card>
       <p class="hint">
