@@ -66,6 +66,7 @@ import { ChestEditorAction } from '../../data-access/chest-manage-display';
 import { chestWarningTexts } from '../../data-access/chest-warning.text';
 import { toChestOfferOption } from '../../data-access/chest-prize-offers';
 import { ChestResponse } from '../../data-access/chest.models';
+import { ItemIcon } from '../../data-access/item-icon';
 import { OfferPicker } from '../../data-access/offer-picker';
 import { publicationState } from '../../data-access/offer-publication';
 import { toCatalogOfferView } from '../catalog-offer/catalog-offer-view';
@@ -135,6 +136,11 @@ export class ChestEditorComponent {
 
   readonly courseId = input.required<string>();
   readonly initialChest = input<ChestResponse | null>(null);
+  /**
+   * The icon each offer of the course shows today in the shop, by offer id: a saved prize is drawn
+   * with it instead of the icon the chest kept, so a recoloured offer reads as it is now.
+   */
+  readonly offerIcons = input<ReadonlyMap<number, ItemIcon>>(new Map());
   readonly serverErrors = input<ApiFieldErrors>({});
   readonly isFrozen = input(false);
   /**
@@ -266,6 +272,7 @@ export class ChestEditorComponent {
       this.initialChest()?.prizes ?? [],
       this.offerInfos(),
       this.i18n,
+      this.offerIcons(),
     ),
   );
 

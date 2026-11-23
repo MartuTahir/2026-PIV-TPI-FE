@@ -10,6 +10,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
+import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { ChestResponse } from '../../data-access/chest.models';
 import { ChestDetailManagePageComponent } from './chest-detail-manage-page.component';
@@ -98,6 +99,17 @@ describe('ChestDetailManagePageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: ChestManageService, useValue: chestService },
+        // The whole course catalog, for the icon each offer shows today: none here.
+        {
+          provide: CatalogManageService,
+          useValue: {
+            catalogResource: vi.fn(() => ({
+              value: signal([]),
+              isLoading: signal(false),
+              error: signal(undefined),
+            })),
+          },
+        },
         courseMarketContextDouble(signal(false), {
           name: signal('Curso de Prueba'),
         }),
