@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -76,6 +77,16 @@ const MOVEMENTS = {
   size: 10,
   totalElements: 1,
   totalPages: 1,
+};
+
+/** What the page watched on the push channel; the specs fire the change themselves. */
+let watched: { resource: string; scope: () => unknown; onChange: () => void } | undefined;
+/** The push channel, stubbed: jsdom has no `EventSource`. */
+const invalidation = {
+  watch: (resource: string, scope: () => unknown, onChange: () => void): (() => void) => {
+    watched = { resource, scope, onChange };
+    return () => undefined;
+  },
 };
 
 describe('StaffEconomyPageComponent', () => {
@@ -187,6 +198,7 @@ describe('StaffEconomyPageComponent', () => {
         }),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         { provide: ExportService, useValue: exporter },
+        { provide: ResourceInvalidationService, useValue: invalidation },
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
@@ -646,6 +658,22 @@ describe('StaffEconomyPageComponent', () => {
         `${tomorrow.toISOString().slice(0, 10)}T00:00:00-03:00`,
       );
     }
+  });
+
+  it('reads the movements and the totals again, keeping the rows, when the attempts of the course change', async () => {
+    await answer(backend);
+    expect(watched?.resource).toBe('course-attempts');
+    expect(watched?.scope()).toEqual({ courseId: 'c1' });
+    const rowsBefore = host().querySelectorAll('app-staff-movements-table tbody tr').length;
+    expect(rowsBefore).toBeGreaterThan(0);
+
+    watched?.onChange();
+    await settle();
+    const urls = http.match(() => true).map(request => request.request.url);
+    expect(urls.some(url => url.endsWith('/economy/movements'))).toBe(true);
+    expect(urls.some(url => url.endsWith('/economy/summary'))).toBe(true);
+    // The rows stay on screen while the new read is out: no blank table, no spinner instead.
+    expect(host().querySelectorAll('app-staff-movements-table tbody tr').length).toBe(rowsBefore);
   });
 
   describe('filters', () => {
@@ -1365,6 +1393,7 @@ describe('StaffEconomyPageComponent credit adjustment', () => {
         provideRouter([]),
         provideFakeI18n(),
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: ResourceInvalidationService, useValue: invalidation },
         {
           provide: CohortContextFacade,
           useValue: { cohort: signal({ id: 'c1' }), isArchived: archived },

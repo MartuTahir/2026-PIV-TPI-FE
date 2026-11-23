@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -37,10 +38,11 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { formatInstant } from '../../../../core/format';
-import { valueOr } from '../../../../core/http';
+import { reloadAfterWrite, valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -235,6 +237,7 @@ export class StaffEconomyPageComponent {
   private readonly exporter = inject(ExportService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
@@ -899,6 +902,21 @@ export class StaffEconomyPageComponent {
   protected readonly totalsEarned = computed(() => this.summaryValue()?.coins.earned ?? null);
   protected readonly totalsSpent = computed(() => this.summaryValue()?.coins.spent ?? null);
 
+  /**
+   * The movements change while the page is open: a challenge pays coins or spends a life. When the
+   * back says the attempts of the course changed, the page reads the table, its cards and the open
+   * history again in the background, keeping its page, filters and the rows on screen meanwhile.
+   * No polling: the shared stream pushes the change (and reloads once after a reconnection).
+   */
+  private readonly watchChanges = inject(ResourceInvalidationService).watch(
+    'course-attempts',
+    () => {
+      const courseId = this.course();
+      return courseId ? { courseId } : null;
+    },
+    () => this.reloadInBackground(),
+  );
+
   protected readonly catalog = this.catalogService.catalogResource(this.course);
   protected readonly catalogFailed = computed(
     () => !!this.catalog.error() && !isMarketForbidden(this.catalog.error()),
@@ -1039,6 +1057,21 @@ export class StaffEconomyPageComponent {
     this.history.reload();
     this.historySummary.reload();
     this.historySales.reload();
+  }
+
+  /**
+   * Reads again what a pushed change may have moved. A read already in flight finishes first and
+   * then reads once more (`reloadAfterWrite`), so a change that lands mid-read is never lost.
+   */
+  private reloadInBackground(): void {
+    for (const resource of [this.movements, this.sales, this.summary]) {
+      reloadAfterWrite(resource, this.injector);
+    }
+    if (this.historyStudent()) {
+      for (const resource of [this.history, this.historySales, this.historySummary]) {
+        reloadAfterWrite(resource, this.injector);
+      }
+    }
   }
 
   protected reloadSales(): void {
