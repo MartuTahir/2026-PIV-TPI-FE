@@ -959,6 +959,15 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(updateChallenge.mock.calls[0][1].title).toBe('Updated challenge');
   });
 
+  it('saves zero retries on an existing node set to no lives', async () => {
+    page.setLivesMode('NONE');
+    expect(page.nodeRetries()).toBe('0');
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit.mock.calls.at(-1)?.[2]).toMatchObject({ allowedRetries: 0 });
+  });
+
   it('unlocks every step and returns to the first invalid one on save', () => {
     expect(page.steps().every(step => !step.locked)).toBe(true);
     page.goTo(4);
@@ -1431,6 +1440,15 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
       timeLimitMinutes: 30,
       aiLocked: true,
     };
+
+    it('keeps zero free attempts on «inherit all» for a saved node without lives', async () => {
+      await edit(locked);
+      page.setLivesMode('NONE');
+
+      page.inheritNodeRules();
+
+      expect(page.nodeRetries()).toBe('0');
+    });
 
     it('resets the other rules on «inherit all» and leaves every AI field as it was', async () => {
       await edit(locked);
@@ -6720,6 +6738,105 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(page.livesShown()).toBe('NONE');
     expect(page.form.settings().itemsAllowed).toBe(false);
     expect(page.form.retries()).toBe('0');
+  });
+
+  it('keeps an exam mandatory and its items off, whatever was chosen before', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.isMandatory.set(false);
+    page.setExamMode(true);
+
+    expect(page.mandatoryEffective()).toBe(true);
+    page.setItemsAllowed('on');
+    expect(page.form.settings().itemsAllowed).toBe(false);
+
+    // Back to a plain challenge the earlier choice is still there.
+    page.setExamMode(false);
+    expect(page.mandatoryEffective()).toBe(false);
+  });
+
+  it("empties the node's own items and attempts for an exam, and gives them back when it is turned off", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setNodeRetries('3');
+    expect(page.nodeEffectsInherited()).toBe(true);
+
+    page.setExamMode(true);
+    expect(page.nodeRetries()).toBe('');
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsInherited()).toBe(false);
+    page.setNodeItemEffects(['XP_MULTIPLIER']);
+    page.setItemEffects(['XP_MULTIPLIER']);
+    expect(page.nodeEffects()).toEqual([]);
+
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
+    expect(page.nodeEffects().length).toBeGreaterThan(0);
+    expect(page.nodeRetries()).toBe('3');
+  });
+
+  it('keeps zero attempts for an exam through «Heredar todas», with the same criterion as clearRetries', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setExamMode(true);
+
+    page.inheritNodeRules();
+
+    // A new node reads the form's retries (0 for an exam); `clearRetries` leaves it blank too.
+    expect(page.nodeRetries()).toBe('');
+    expect(page.form.retries()).toBe('0');
+    expect(page.nodeEffects()).toEqual([]);
+  });
+
+  it("gives back the challenge's item switch and attempt rules when the exam is turned off", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setItemsAllowed('on');
+    page.form.retries.set('3');
+    page.form.settings.update(settings => ({
+      ...settings,
+      cooldownMinutes: 30,
+      retryPenaltyPercent: 10,
+      countedAttempt: 'LAST',
+    }));
+    const before = page.form.settings();
+
+    page.setExamMode(true);
+    expect(page.form.settings().itemsAllowed).toBe(false);
+    expect(page.form.settings().cooldownMinutes).toBe(0);
+
+    page.setExamMode(false);
+    const after = page.form.settings();
+    expect(after.itemsAllowed).toBe(true);
+    expect(after.allowedItemEffects).toEqual(before.allowedItemEffects);
+    expect(after.cooldownMinutes).toBe(30);
+    expect(after.retryPenaltyPercent).toBe(10);
+    expect(after.countedAttempt).toBe('LAST');
+    expect(page.form.retries()).toBe('3');
+  });
+
+  it("empties the node's own items when an exam comes back from a draft", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    const internals = page as unknown as {
+      writeDraft(): boolean;
+      readDraft(): unknown;
+      restoreDraft(draft: unknown): void;
+    };
+    page.setExamMode(true);
+    expect(internals.writeDraft()).toBe(true);
+    const draft = internals.readDraft();
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
+
+    internals.restoreDraft(draft);
+
+    expect(page.examOn()).toBe(true);
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsInherited()).toBe(false);
+    // And turning it off afterwards gives the node its items back.
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
   });
 
   it('drops the free attempts when «No consume vida» is chosen', () => {

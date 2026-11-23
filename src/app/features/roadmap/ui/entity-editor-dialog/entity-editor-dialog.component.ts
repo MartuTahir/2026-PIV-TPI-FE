@@ -1685,6 +1685,9 @@ export class EntityEditorDialogComponent implements OnInit {
     // empty one) is kept as it is.
     const initialEffects = this.initialItemEffects();
     this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
+    this.itemEffectsBeforeExam = null;
+    // A node that opens as an exam never keeps items, whatever it was saved with.
+    this.syncExamItems(false, this.isExam());
     if (this.isExam() && !this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
       this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
     }
@@ -2949,7 +2952,9 @@ export class EntityEditorDialogComponent implements OnInit {
    * challenge; going back to the saved type restores the saved one.
    */
   changeNodeType(type: NodeType): void {
+    const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(type);
+    this.syncExamItems(wasExam, type === 'boss');
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
     if (type === 'boss') {
@@ -3022,7 +3027,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (hasMandatoryChoice(this.nodeType())) {
       parts.push(
         this.i18n.t(
-          this.isMandatory()
+          this.isMandatory() || this.isExam()
             ? 'entityEditor.nodeOptions.summaryMandatory'
             : 'entityEditor.nodeOptions.summaryOptional',
         ),
@@ -3238,12 +3243,33 @@ export class EntityEditorDialogComponent implements OnInit {
   setExam(isExam: boolean): void {
     const target: NodeType = isExam ? 'boss' : this.challengeModality();
     if (this.nodeType() === target) return;
+    const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(target);
+    this.syncExamItems(wasExam, isExam);
     if (isExam) {
       this.livesPolicy.set('STANDARD');
       if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
         this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
       }
+    }
+  }
+
+  /** The items the node allowed before it became an exam, for when it stops being one. */
+  private itemEffectsBeforeExam: ItemEffect[] | null = null;
+
+  /**
+   * An exam allows no items. Emptying the list (not just hiding the picker) is what keeps a node
+   * that inherited the whole catalogue from saving «no restriction». It runs wherever the type
+   * becomes or stops being an exam (the switch, the type selector, a node loaded as an exam), so
+   * no path leaves the items on; the earlier choice comes back when the type leaves the exam.
+   */
+  private syncExamItems(wasExam: boolean, isExam: boolean): void {
+    if (isExam && !wasExam) {
+      this.itemEffectsBeforeExam = this.itemEffects();
+      this.itemEffects.set([]);
+    } else if (!isExam && wasExam) {
+      if (this.itemEffectsBeforeExam) this.itemEffects.set(this.itemEffectsBeforeExam);
+      this.itemEffectsBeforeExam = null;
     }
   }
 
@@ -3366,6 +3392,8 @@ export class EntityEditorDialogComponent implements OnInit {
    * @param effects effects ticked in the picker
    */
   setItemEffects(effects: ItemEffect[]): void {
+    // An exam allows no items: it only takes the empty list.
+    if (this.isExam() && effects.length > 0) return;
     const inherited = this.inheritedItemEffects();
     const same =
       effects.length === inherited.length && inherited.every(effect => effects.includes(effect));
@@ -3380,7 +3408,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.retriesOrigin() === 'own') groups.push('retries');
     if (this.difficultyOrigin() === 'own') groups.push('difficulty');
     if (this.supportsAiConfig() && this.aiOrigin() === 'own') groups.push('ai');
-    if (!this.itemEffectsInherited()) groups.push('items');
+    if (!this.isExam() && !this.itemEffectsInherited()) groups.push('items');
     return groups;
   });
 
@@ -3586,7 +3614,7 @@ export class EntityEditorDialogComponent implements OnInit {
         this.setAiOrigin('inherit');
         break;
       case 'items':
-        this.itemEffects.set([...ITEM_EFFECTS]);
+        if (!this.isExam()) this.itemEffects.set([...ITEM_EFFECTS]);
         break;
       case 'lives':
         break;
@@ -3599,7 +3627,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.setRetriesOrigin('inherit');
     this.setDifficultyOrigin('inherit');
     this.setAiOrigin('inherit');
-    this.itemEffects.set([...ITEM_EFFECTS]);
+    if (!this.isExam()) this.itemEffects.set([...ITEM_EFFECTS]);
   }
 
   // ------------------------------------------------------------------ challenge selection
@@ -4581,7 +4609,7 @@ export class EntityEditorDialogComponent implements OnInit {
       url: this.url(),
       nodeType: this.nodeType(),
       challengeId: this.challengeId(),
-      isMandatory: this.isMandatory(),
+      isMandatory: this.isMandatory() || this.isExam(),
       livesPolicy: this.livesPolicy(),
       available: this.available(),
       iconKey: this.iconKey(),

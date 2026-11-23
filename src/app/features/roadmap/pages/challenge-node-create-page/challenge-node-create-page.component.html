@@ -558,8 +558,9 @@
                         <generic-checkbox
                           [label]="'challengeNodeCreate.courseStep.mandatory' | t"
                           [description]="'challengeNodeCreate.courseStep.mandatoryHint' | t"
-                          [disabled]="isReadOnly() || saving()"
-                          [(checked)]="isMandatory"
+                          [disabled]="isReadOnly() || saving() || examOn()"
+                          [checked]="mandatoryEffective()"
+                          (checkedChange)="isMandatory.set($event)"
                         />
                         <generic-checkbox
                           [label]="'challengeNodeCreate.course.visible' | t"
@@ -732,8 +733,9 @@
                       <generic-checkbox
                         [label]="'entityEditor.challengeMandatory' | t"
                         [description]="'entityEditor.challengeMandatoryHint' | t"
-                        [disabled]="saving()"
-                        [(checked)]="isMandatory"
+                        [disabled]="saving() || examOn()"
+                        [checked]="mandatoryEffective()"
+                        (checkedChange)="isMandatory.set($event)"
                       />
                       <generic-checkbox
                         [label]="'challengeNodeCreate.course.visible' | t"
