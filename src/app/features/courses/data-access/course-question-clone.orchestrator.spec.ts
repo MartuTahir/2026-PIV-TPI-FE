@@ -5,9 +5,11 @@ import type {
   TheoryItem,
   TheoryItemSummary,
 } from '../../challenges/theoretical-challenges/data-access/theory-bank.models';
+import type { ItemCategory } from '../../challenges/theoretical-challenges/data-access/item-category.models';
 
 import {
   cloneSelectedCourseQuestions,
+  type CourseQuestionCategoryClonePort,
   type CourseQuestionClonePort,
 } from './course-question-clone.orchestrator';
 
@@ -33,9 +35,30 @@ function detail(itemId: number): TheoryItem {
   };
 }
 
+function categoryPort(
+  sourceCategories: ItemCategory[] = [{ id: 7, name: 'Basics', itemCount: 1 }],
+  destinationCategories: ItemCategory[] = [{ id: 70, name: 'Basics', itemCount: 0 }],
+): CourseQuestionCategoryClonePort & {
+  listForCourse: ReturnType<typeof vi.fn>;
+  createForCourse: ReturnType<typeof vi.fn>;
+} {
+  let nextId = 300;
+  return {
+    listForCourse: vi.fn((cohortId: string) =>
+      of(cohortId === 'origin' ? sourceCategories : destinationCategories),
+    ),
+    createForCourse: vi.fn((cohortId: string, name: string, parentId?: number) => {
+      const created: ItemCategory = { id: nextId++, name, itemCount: 0, parentId };
+      destinationCategories.push(created);
+      return of(created);
+    }),
+  };
+}
+
 describe('cloneSelectedCourseQuestions', () => {
   it('copies only selected questions, preserving their content and categories', async () => {
     const getItem = vi.fn((itemId: number) => of(detail(itemId)));
+    const categories = categoryPort();
     const reload = vi.fn();
     const progress: { completed: number; total: number }[] = [];
     const createItem = vi.fn(
@@ -49,6 +72,8 @@ describe('cloneSelectedCourseQuestions', () => {
     const copied = await firstValueFrom(
       cloneSelectedCourseQuestions(
         { getItem, createItem, reload },
+        categories,
+        'origin',
         sourceQuestions,
         new Set([1, 3]),
         'destination',
@@ -66,7 +91,7 @@ describe('cloneSelectedCourseQuestions', () => {
         payload: { options: ['A', 'B'] },
         criterion: { correctIndex: 1 },
         aiCorrection: false,
-        categoryIds: [7],
+        categoryIds: [70],
       },
       'destination',
       false,
@@ -77,10 +102,13 @@ describe('cloneSelectedCourseQuestions', () => {
       { completed: 2, total: 2 },
     ]);
     expect(reload).toHaveBeenCalledTimes(1);
+    expect(categories.listForCourse.mock.calls).toEqual([['origin'], ['destination']]);
+    expect(categories.createForCourse).not.toHaveBeenCalled();
   });
 
   it('makes no requests when every question is excluded', async () => {
     const getItem = vi.fn((itemId: number) => of(detail(itemId)));
+    const categories = categoryPort();
     const createItem = vi.fn(
       (
         request: Parameters<CourseQuestionClonePort['createItem']>[0],
@@ -92,6 +120,8 @@ describe('cloneSelectedCourseQuestions', () => {
     const copied = await firstValueFrom(
       cloneSelectedCourseQuestions(
         { getItem, createItem },
+        categories,
+        'origin',
         sourceQuestions,
         new Set(),
         'destination',
@@ -101,16 +131,20 @@ describe('cloneSelectedCourseQuestions', () => {
     expect(copied).toBe(0);
     expect(getItem).not.toHaveBeenCalled();
     expect(createItem).not.toHaveBeenCalled();
+    expect(categories.listForCourse).not.toHaveBeenCalled();
   });
 
   it('stops copying after a failed creation so the caller can report a partial clone', async () => {
     const getItem = vi.fn((itemId: number) => of(detail(itemId)));
+    const categories = categoryPort();
     const createItem = vi.fn(() => throwError(() => new Error('Question creation failed')));
 
     try {
       await firstValueFrom(
         cloneSelectedCourseQuestions(
           { getItem, createItem },
+          categories,
+          'origin',
           sourceQuestions,
           new Set([1, 2]),
           'destination',
@@ -131,6 +165,7 @@ describe('cloneSelectedCourseQuestions', () => {
       categories: [],
     } as TheoryItem;
     const getItem = vi.fn(() => of(item));
+    const categories = categoryPort();
     const createItem = vi.fn(
       (
         _request: Parameters<CourseQuestionClonePort['createItem']>[0],
@@ -140,7 +175,14 @@ describe('cloneSelectedCourseQuestions', () => {
     );
 
     await firstValueFrom(
-      cloneSelectedCourseQuestions({ getItem, createItem }, sourceQuestions, new Set([1]), 'copy'),
+      cloneSelectedCourseQuestions(
+        { getItem, createItem },
+        categories,
+        'origin',
+        sourceQuestions,
+        new Set([1]),
+        'copy',
+      ),
     );
 
     expect(createItem).toHaveBeenCalledWith(
@@ -148,10 +190,12 @@ describe('cloneSelectedCourseQuestions', () => {
       'copy',
       false,
     );
+    expect(categories.createForCourse).not.toHaveBeenCalled();
   });
 
   it('stops before creating a copy when loading a source question fails', async () => {
     const getItem = vi.fn(() => throwError(() => new Error('Question unavailable')));
+    const categories = categoryPort();
     const createItem = vi.fn();
 
     let failure: unknown;
@@ -159,6 +203,8 @@ describe('cloneSelectedCourseQuestions', () => {
       await firstValueFrom(
         cloneSelectedCourseQuestions(
           { getItem, createItem },
+          categories,
+          'origin',
           sourceQuestions,
           new Set([1, 2]),
           'copy',
@@ -171,5 +217,101 @@ describe('cloneSelectedCourseQuestions', () => {
     expect(failure).toEqual(new Error('Question unavailable'));
     expect(getItem).toHaveBeenCalledTimes(1);
     expect(createItem).not.toHaveBeenCalled();
+  });
+
+  it('creates missing parent and child categories in order and reuses them for later questions', async () => {
+    const sourceCategories: ItemCategory[] = [
+      { id: 176, name: 'Topics', itemCount: 2 },
+      { id: 177, name: 'Algebra', itemCount: 2, parentId: 176 },
+    ];
+    const categories = categoryPort(sourceCategories, []);
+    const getItem = vi.fn((itemId: number) =>
+      of({ ...detail(itemId), categories: [{ id: 177, name: 'Algebra' }] }),
+    );
+    const createItem = vi.fn((request: Parameters<CourseQuestionClonePort['createItem']>[0]) =>
+      of({ ...detail(1), ...request }),
+    );
+
+    await firstValueFrom(
+      cloneSelectedCourseQuestions(
+        { getItem, createItem },
+        categories,
+        'origin',
+        sourceQuestions,
+        new Set([1, 2]),
+        'destination',
+      ),
+    );
+
+    expect(categories.createForCourse.mock.calls).toEqual([
+      ['destination', 'Topics', undefined],
+      ['destination', 'Algebra', 300],
+    ]);
+    expect(createItem.mock.calls.map(([request]) => request.categoryIds)).toEqual([[301], [301]]);
+  });
+
+  it('matches equal subcategory names only under their mapped destination parent', async () => {
+    const sourceCategories: ItemCategory[] = [
+      { id: 1, name: 'First', itemCount: 1 },
+      { id: 2, name: 'Second', itemCount: 1 },
+      { id: 3, name: 'Shared', itemCount: 1, parentId: 1 },
+      { id: 4, name: 'Shared', itemCount: 1, parentId: 2 },
+    ];
+    const categories = categoryPort(sourceCategories, [
+      { id: 101, name: 'First', itemCount: 0 },
+      { id: 102, name: 'Second', itemCount: 0 },
+      { id: 103, name: 'Shared', itemCount: 0, parentId: 101 },
+    ]);
+    const question = {
+      ...detail(1),
+      categories: [
+        { id: 3, name: 'Shared' },
+        { id: 4, name: 'Shared' },
+      ],
+    };
+    const createItem = vi.fn((request: Parameters<CourseQuestionClonePort['createItem']>[0]) =>
+      of({ ...question, ...request }),
+    );
+
+    await firstValueFrom(
+      cloneSelectedCourseQuestions(
+        { getItem: vi.fn(() => of(question)), createItem },
+        categories,
+        'origin',
+        sourceQuestions,
+        new Set([1]),
+        'destination',
+      ),
+    );
+
+    expect(categories.createForCourse).toHaveBeenCalledTimes(1);
+    expect(categories.createForCourse).toHaveBeenCalledWith('destination', 'Shared', 102);
+    expect(createItem.mock.calls[0]?.[0].categoryIds).toEqual([103, 300]);
+  });
+
+  it('does not create a question when a required source category is missing', async () => {
+    const categories = categoryPort([]);
+    const getItem = vi.fn(() => of(detail(1)));
+    const createItem = vi.fn();
+
+    let failure: unknown;
+    try {
+      await firstValueFrom(
+        cloneSelectedCourseQuestions(
+          { getItem, createItem },
+          categories,
+          'origin',
+          sourceQuestions,
+          new Set([1, 2]),
+          'destination',
+        ),
+      );
+    } catch (error) {
+      failure = error;
+    }
+
+    expect(failure).toEqual(new Error('Source category 7 was not found'));
+    expect(createItem).not.toHaveBeenCalled();
+    expect(getItem).toHaveBeenCalledTimes(1);
   });
 });
