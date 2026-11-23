@@ -437,6 +437,34 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     expect(component.hasCurrentPreview()).toBe(true);
   });
 
+  it('forgets the selected range when the composer moves to another finding', () => {
+    call<void>('loadExample');
+    call<void>('preview');
+    const [first, second] = component.findings();
+
+    component.anchorFindingId.set(first.id);
+    call<void>('toggleAnchorLine', {
+      filePath: first.filePath,
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
+    expect(component.anchorSelection()).not.toBeNull();
+
+    call<void>('selectFinding', second.id);
+    expect(component.anchorSelection()).toBeNull();
+
+    // Picking the finding the composer already targets keeps the range it has.
+    component.anchorSelection.set({
+      filePath: second.filePath,
+      side: 'NEW',
+      startLine: 1,
+      endLine: 1,
+    });
+    call<void>('selectFinding', second.id);
+    expect(component.anchorSelection()).not.toBeNull();
+  });
+
   it('anchors on the modified side of the current preview', () => {
     call<void>('loadExample');
     call<void>('preview');

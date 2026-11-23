@@ -113,7 +113,7 @@ import { vpcrCommentLocation } from '../vpcr-comment-location';
       font-size: var(--fs-small);
     }
     .grade-value {
-      font-size: var(--fs-lg);
+      font-size: var(--fs-lead);
       font-weight: 600;
     }
   `,

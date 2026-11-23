@@ -135,7 +135,8 @@ describe('VpcrDiffViewerComponent', () => {
     component.rangePicked.subscribe(ranges);
 
     stubElementFromPoint(rowAt('src/Main.java', 2));
-    call('beginDrag', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
     call('onDragMove', mouseEvent(0, 30));
 
     expect(ranges).toHaveBeenCalledWith({
@@ -143,18 +144,19 @@ describe('VpcrDiffViewerComponent', () => {
       startLine: 1,
       endLine: 2,
     });
-    call('onDragEnd');
+    call('onDragEnd', mouseEvent(0, 30, row));
   });
 
-  it('swallows the click that ends a drag, so the line is not toggled twice', () => {
+  it('swallows the click that ends a drag on its own row, so the line is not toggled twice', () => {
     fixture.componentRef.setInput('toggleMode', true);
     const toggled = vi.fn();
     component.lineToggled.subscribe(toggled);
 
     stubElementFromPoint(rowAt('src/Main.java', 2));
-    call('beginDrag', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
     call('onDragMove', mouseEvent(0, 30));
-    call('onDragEnd');
+    call('onDragEnd', mouseEvent(0, 30, row));
     call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
     expect(toggled).not.toHaveBeenCalled();
@@ -165,13 +167,31 @@ describe('VpcrDiffViewerComponent', () => {
     const toggled = vi.fn();
     component.lineToggled.subscribe(toggled);
 
-    // The drag ends over another row, so no click reaches the pressed line: the flag it leaves
-    // behind must not swallow the next activation, which comes from the keyboard (detail 0).
+    // The drag ends over another row, so no click reaches the pressed line: nothing is armed,
+    // and the next activation, which comes from the keyboard (detail 0), goes through.
     stubElementFromPoint(rowAt('src/Main.java', 2));
-    call('beginDrag', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
     call('onDragMove', mouseEvent(0, 30));
-    call('onDragEnd');
+    call('onDragEnd', mouseEvent(0, 30, row, 1, lineRow()));
     call('onLineClick', mouseEvent(0, 0, undefined, 0), 'src/Main.java', file.hunks[0].lines[1]);
+
+    expect(toggled).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes the first pointer click after a drag that ended over another row', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const toggled = vi.fn();
+    component.lineToggled.subscribe(toggled);
+
+    // That release closed on the container, not on a line: there is no tail click to swallow,
+    // so the next pointer click on any line is a fresh toggle, not a wasted one.
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(0, 30));
+    call('onDragEnd', mouseEvent(0, 30, row, 1, lineRow()));
+    call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
     expect(toggled).toHaveBeenCalledTimes(1);
   });
@@ -184,15 +204,23 @@ describe('VpcrDiffViewerComponent', () => {
     component.lineToggled.subscribe(toggled);
 
     stubElementFromPoint(rowAt('src/Main.java', 2));
-    call('beginDrag', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
     call('onDragMove', mouseEvent(1, 1));
-    call('onDragEnd');
+    call('onDragEnd', mouseEvent(1, 1, row));
     call('onLineClick', mouseEvent(0, 0), 'src/Main.java', file.hunks[0].lines[1]);
 
     expect(ranges).not.toHaveBeenCalled();
     expect(toggled).toHaveBeenCalledTimes(1);
   });
 });
+
+/** A detached row-shaped element: `closest('button.line')` must resolve it, as on screen. */
+function lineRow(): HTMLElement {
+  const row = document.createElement('button');
+  row.className = 'line';
+  return row;
+}
 
 /** A detached row with the attributes the drag reads, standing in for the one under the pointer. */
 function rowAt(filePath: string, newLine: number): HTMLElement {
@@ -203,20 +231,24 @@ function rowAt(filePath: string, newLine: number): HTMLElement {
 }
 
 /**
- * The mouse event shape beginDrag, onDragMove and onLineClick read. `detail` is 1 for a pointer
- * click and 0 for the click a keyboard activation produces.
+ * The mouse event shape beginDrag, onDragMove, onDragEnd and onLineClick read. `detail` is 1 for
+ * a pointer click and 0 for the click a keyboard activation produces; `target` is what the
+ * pointer released over, the pressed row itself when it stays on it.
  */
 function mouseEvent(
   clientX: number,
   clientY: number,
   currentTarget?: HTMLElement,
   detail = 1,
+  target?: HTMLElement,
 ): MouseEvent {
+  const element = currentTarget ?? document.createElement('button');
   return {
     clientX,
     clientY,
     detail,
-    currentTarget: currentTarget ?? document.createElement('button'),
+    currentTarget: element,
+    target: target ?? element,
     preventDefault: () => undefined,
   } as unknown as MouseEvent;
 }

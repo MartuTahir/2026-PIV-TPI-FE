@@ -1143,6 +1143,10 @@ export class ReviewAuthoringWorkbenchComponent {
     this.findings().findIndex(finding => finding.id === this.selectedFindingId()),
   );
   protected selectFinding(id: string): void {
+    if (this.anchorFindingId() !== id) {
+      // The selected range belongs to the finding the composer was targeting, not the next one.
+      this.anchorSelection.set(null);
+    }
     this.selectedFindingId.set(id);
     // The anchor composer targets the finding the editor shows.
     this.anchorFindingId.set(id);
@@ -1164,6 +1168,8 @@ export class ReviewAuthoringWorkbenchComponent {
     ]);
     this.selectedFindingId.set(id);
     this.anchorFindingId.set(id);
+    // A new finding starts without lines: nothing selected for it yet.
+    this.anchorSelection.set(null);
     this.findingPickerOpen.set(false);
     this.touch();
   }
@@ -1770,8 +1776,9 @@ export class ReviewAuthoringWorkbenchComponent {
     const removedId = this.findings()[index]?.id;
     this.findings.update(findings => findings.filter((_, i) => i !== index));
     if (removedId !== undefined && this.anchorFindingId() === removedId) {
-      // The anchor composer must not keep pointing at a finding that is gone.
+      // The anchor composer must not keep pointing at a finding that is gone, nor at its range.
       this.anchorFindingId.set('');
+      this.anchorSelection.set(null);
     }
     this.touch();
   }

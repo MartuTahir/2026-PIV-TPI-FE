@@ -286,10 +286,16 @@ export class VpcrDiffViewerComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** The press a drag started on, null while no drag is in progress. */
-  private dragStart: { filePath: string; number: number; x: number; y: number } | null = null;
+  private dragStart: {
+    filePath: string;
+    number: number;
+    x: number;
+    y: number;
+    element: HTMLElement;
+  } | null = null;
   /** Whether the pointer travelled far enough during the press to count as a drag. */
   private dragMoved = false;
-  /** Swallows the click that ends a drag, so it does not toggle the line a second time. */
+  /** Swallows the click that ends a drag on its own row, so it does not toggle the line twice. */
   private clickAfterDrag = false;
 
   constructor() {
@@ -418,7 +424,13 @@ export class VpcrDiffViewerComponent {
     event.preventDefault();
     (event.currentTarget as HTMLElement).focus();
     if (!this.interactive() || !this.isLinePickable(line) || line.newLine === null) return;
-    this.dragStart = { filePath, number: line.newLine, x: event.clientX, y: event.clientY };
+    this.dragStart = {
+      filePath,
+      number: line.newLine,
+      x: event.clientX,
+      y: event.clientY,
+      element: event.currentTarget as HTMLElement,
+    };
     this.dragMoved = false;
     this.clickAfterDrag = false;
   }
@@ -445,10 +457,17 @@ export class VpcrDiffViewerComponent {
   }
 
   /** The release ends the drag; a press that never travelled still counts as a click. */
-  @HostListener('document:mouseup')
-  protected onDragEnd(): void {
-    if (!this.dragStart) return;
-    this.clickAfterDrag = this.dragMoved;
+  /**
+   * Only a release over the pressed row closes with a click on that row: a drag that ends over
+   * another row closes on their common container, where there is no click to swallow — arming
+   * anyway would eat the next pointer click on any line.
+   */
+  @HostListener('document:mouseup', ['$event'])
+  protected onDragEnd(event: MouseEvent): void {
+    const start = this.dragStart;
+    if (!start) return;
+    const releasedOn = event.target instanceof Element ? event.target.closest('button.line') : null;
+    this.clickAfterDrag = this.dragMoved && releasedOn === start.element;
     this.dragStart = null;
   }
 
