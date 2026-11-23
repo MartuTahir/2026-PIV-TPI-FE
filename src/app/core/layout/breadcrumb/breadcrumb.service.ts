@@ -22,6 +22,7 @@ import {
 } from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
+import { NavigationHistoryService } from '../navigation/navigation-history.service';
 import {
   ROLE_HOME_PATHS,
   isNavItemActive,
@@ -66,6 +67,7 @@ export interface PageCrumb {
  */
 @Injectable({ providedIn: 'root' })
 export class BreadcrumbService {
+  private readonly history = inject(NavigationHistoryService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
@@ -144,13 +146,47 @@ export class BreadcrumbService {
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
     const prefix = organizationPathPrefix(url);
-    return trail
+    const named = trail
       .filter((crumb, index) => crumb.label !== trail[index - 1]?.label)
       .map(crumb =>
         crumb.path?.startsWith('/')
           ? { ...crumb, path: scopeOrganizationPath(prefix, crumb.path) }
           : crumb,
       );
+    // A grouping route can have the current screen's URL under a different title.
+    // It is not a parent: linking to it would reopen the editor instead of leaving it.
+    const resolved = this.history.isChallengeScreen()
+      ? named.filter(
+          (crumb, index) =>
+            index === named.length - 1 ||
+            !crumb.path ||
+            stripOrganizationRoutePrefix(crumb.path) !== stripOrganizationRoutePrefix(url),
+        )
+      : named;
+    const origin = this.history.challengeOrigin();
+    if (!origin || resolved.length === 0) {
+      if (resolved.length === 0) return resolved;
+      const collapsed = this.collapseLocationTrail(
+        resolved.slice(0, -1),
+        resolved[resolved.length - 1],
+        url,
+      );
+      const returnUrl = this.history.isChallengeScreen() ? this.history.explicitReturnUrl() : null;
+      if (!returnUrl || collapsed.length < 2) return collapsed;
+      const returnClean = stripOrganizationRoutePrefix(returnUrl);
+      return collapsed.map((crumb, index) =>
+        index < collapsed.length - 1 &&
+        crumb.path &&
+        stripOrganizationRoutePrefix(crumb.path) === returnClean
+          ? { ...crumb, path: returnUrl }
+          : crumb,
+      );
+    }
+    const ancestors = [
+      ...(origin.trail?.slice(0, -1) ?? resolved.slice(0, Math.max(0, resolved.length - 2))),
+      { label: origin.label, path: origin.url },
+    ];
+    return this.collapseLocationTrail(ancestors, resolved[resolved.length - 1], url);
   });
 
   /** Items for `generic-breadcrumb`; empty on the section's own home page and on unknown routes. */
@@ -203,6 +239,37 @@ export class BreadcrumbService {
 
   private isCrumbList(crumb: NonNullable<ParentCrumb>): crumb is readonly PageCrumb[] {
     return Array.isArray(crumb);
+  }
+
+  /**
+   * Keeps the challenge breadcrumb as a location hierarchy rather than a navigation log: cuts
+   * before any ancestor that already represents the current screen and collapses repeated
+   * `(path, label)` loops while preserving distinct crumbs that legitimately share a route
+   * (such as a course name and its General tab).
+   */
+  private collapseLocationTrail(
+    ancestors: readonly PageCrumb[],
+    current: PageCrumb,
+    currentUrl: string,
+  ): PageCrumb[] {
+    const currentClean = stripOrganizationRoutePrefix(currentUrl);
+    const collapsed: PageCrumb[] = [];
+    for (const crumb of ancestors) {
+      const cleanPath = crumb.path ? stripOrganizationRoutePrefix(crumb.path) : null;
+      if (cleanPath && cleanPath === currentClean) break;
+      const existingIndex = collapsed.findIndex(
+        entry =>
+          entry.label === crumb.label &&
+          (entry.path ? stripOrganizationRoutePrefix(entry.path) : null) === cleanPath,
+      );
+      if (existingIndex >= 0) {
+        collapsed.splice(existingIndex, collapsed.length - existingIndex, crumb);
+      } else if (collapsed.at(-1)?.label !== crumb.label) {
+        collapsed.push(crumb);
+      }
+    }
+    if (collapsed.at(-1)?.label === current.label) collapsed.pop();
+    return [...collapsed, current];
   }
 
   /**

@@ -36,7 +36,6 @@ import {
 } from '@angular/router';
 import {
   BreadcrumbService,
-  PageCrumb,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LoggerService } from '../../../../../core/logger/logger.service';
@@ -222,6 +221,7 @@ import { QuestionTypeChoice } from '../../ui/question-type-picker/question-type-
 import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
 import {
+  authoringParentCrumbs,
   ChallengeAuthoringContext,
   nodeHandBackState,
   readChallengeAuthoringContext,
@@ -535,20 +535,14 @@ export class ComposeQuizPageComponent {
     if (courseId) {
       const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
       const courseLabel = course ? cohortDisplayName(course) : null;
-      const returnPath =
-        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
-      const crumbs: PageCrumb[] = [
-        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
-      ];
-      if (courseLabel) {
-        crumbs.push({
-          label: courseLabel,
-          path: returnPath,
-        });
-      }
-      return crumbs;
+      return authoringParentCrumbs(
+        courseId,
+        courseLabel,
+        this.authoringContext().returnUrl,
+        this.i18n,
+      );
     }
-    return null;
+    return { label: this.i18n.t('navbar.items.courses'), path: '/courses' };
   });
   private previousChallengeId: string | undefined;
   private draftSequence = 0;
@@ -1770,7 +1764,7 @@ export class ComposeQuizPageComponent {
       const courseId = this.courseCohortId();
       if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
     });
-    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
+    this.breadcrumbs.bindParentCrumb(() => (this.embedded() ? null : this.parentCrumb()));
     effect(() => {
       this.i18n.lang();
       // Embedded, the page that holds it names the tab; otherwise the real title when the

@@ -8,9 +8,13 @@
         genericButton
         variant="quiet"
         iconOnly
-        [routerLink]="backUrl()"
-        [queryParams]="backQuery()"
-        [attr.aria-label]="backLabelKey() | t"
+        [routerLink]="navigationOrigin()?.tree ?? backUrl()"
+        [queryParams]="navigationOrigin() ? null : backQuery()"
+        [attr.aria-label]="
+          navigationOrigin()
+            ? ('common.actions.backTo' | t: { name: navigationOrigin()?.label ?? '' })
+            : (backLabelKey() | t)
+        "
         data-testid="review-back"
       >
         <generic-icon name="arrow-left" [size]="20" label="" />

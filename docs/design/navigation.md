@@ -76,6 +76,39 @@ Leaving a flow (cancel, exit, previous step) is **not** a back link: it is an ac
 
 ## How to give a screen its breadcrumb
 
+### Challenge entry screens
+
+Challenge screens use `NavigationHistoryService` for the actual screen that opened them.
+The service captures the outgoing URL, label and breadcrumb trail at `NavigationStart`,
+and records the entry only after successful navigation. This prevents an editor's
+new title from becoming the label of the course URL it was opened from.
+
+The challenge's immediate parent crumb and back arrow honor an explicit, validated
+same-organization `returnUrl` first (preserving its query and section fragment),
+falling back to `NavigationHistoryService` when no `returnUrl` is carried.
+Nested challenge screens unwind the stack to any revisited location instead of
+bouncing between editors, navigating up from a cold-loaded child to an ancestor
+does not push the child onto the stack, transient `replaceUrl` redirects are not
+pushed, and breadcrumbs collapse repeated locations on both warm and cold loads
+so they always represent location rather than a navigation log. Course-level
+sections (such as `question-bank`, `settings`, `groups`, and `grades/appeals`)
+always show their location hierarchy and return to their logical parent rather
+than to a previously visited sibling tab. Course crumbs always link to
+`/courses/:cohortId/general` (preserving `#section-...` when `returnUrl` is that
+page), and any crumb or back link targeting a different `returnUrl` names that
+actual destination. Shared `<app-back-link>` targets are scoped to the active
+`/o/:slug` organization prefix. Query-only changes do not create another screen;
+cancelled navigation does not change the stack, and changing organization clears it.
+
+This applies to challenge creation, editing, tracking, theory and practical content,
+attempt reviews, and question-bank sub-screens / manual correction screens. Shared
+back links and the review pages' own arrows consume the same origin. Internal wizard
+steps, undo actions, and confirmations for unsaved work keep their own behavior.
+
+On a direct link or browser reload there is no in-memory entry screen: keep the
+existing explicit return context or parent route as the fallback. A crumb whose
+URL is the current challenge page is never treated as its own parent.
+
 The service builds the trail from the section of the shell menu that owns the URL, then every route of the active branch that has a `title`, then the crumbs a page binds.
 
 1. **Give the route a `title`**: `title: () => inject(I18nPort).t('feature.screen.title')`. It is resolved on each navigation, so it follows the language.

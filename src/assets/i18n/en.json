@@ -2672,6 +2672,7 @@
   "challengeForm": {
     "practical": {
       "title": "Practical challenge settings",
+      "editorTitle": "Practical editor",
       "destinationRequired": "We couldn't find a course to attach the practical challenge to. If you already have one assigned, retry the lookup.",
       "bugFixingHint": "The starter code must carry the bug: when you save the content, the platform runs the hidden tests against that code, and the ones that fail are what the student must fix.",
       "refactoringHint": "The starter code must work: when you save the content, the platform runs the hidden tests against that code, freezes its metrics and the student must improve maintainability without changing behavior.",

@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { NavigationEnd, provideRouter, Router } from '@angular/router';
+import { filter, firstValueFrom, Observable, of, take } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
@@ -260,6 +260,38 @@ describe('MainLayoutComponent', () => {
     TestBed.resetTestingModule();
     create('PROFESSOR');
     expect(host.querySelector('app-shell-crumbs')).not.toBeNull();
+  });
+
+  it('returns from challenge editing to the course that opened it, with the correct label and context', async () => {
+    create('PROFESSOR');
+    router.resetConfig([
+      ...router.config,
+      { path: 'courses/:cohortId/general', component: PageStub, title: 'General' },
+      {
+        path: 'courses/:cohortId/general/challenge/:nodeId/edit',
+        component: PageStub,
+        title: 'Edit challenge',
+      },
+    ]);
+    const course = '/courses/c/general?roadmap=map-2#unit-1';
+    await router.navigateByUrl(course);
+    fixture.detectChanges();
+    await router.navigateByUrl('/courses/c/general/challenge/n/edit');
+    fixture.detectChanges();
+
+    const back = host.querySelector<HTMLAnchorElement>('.shell-back-link a');
+    expect(back?.getAttribute('href')).toBe(course);
+    expect(back?.textContent).toContain('Volver al curso');
+    expect(back?.textContent).not.toContain('Edit challenge');
+    const returned = firstValueFrom(
+      router.events.pipe(
+        filter(event => event instanceof NavigationEnd),
+        take(1),
+      ),
+    );
+    back?.click();
+    await returned;
+    expect(router.url).toBe(course);
   });
 
   it('pins the help center at the bottom of the rail for an organization session', () => {

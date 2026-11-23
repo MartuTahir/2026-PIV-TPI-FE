@@ -1,5 +1,8 @@
 import { DefaultUrlSerializer, ParamMap } from '@angular/router';
 
+import type { I18nPort } from '../../../core/i18n';
+import type { PageCrumb } from '../../../core/layout/breadcrumb/breadcrumb.service';
+import { stripOrganizationRoutePrefix } from '../../../core/organization/organization-route.util';
 import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 
 /**
@@ -195,4 +198,53 @@ export function handsBackSavedContent(state: unknown, challengeId: string): bool
   const handBack = (state as Record<string, unknown>)[CREATED_CHALLENGE_STATE_KEY] as
     Partial<CreatedChallengeForNode> | undefined;
   return handBack?.contentSaved === true && handBack.challengeId === challengeId;
+}
+
+/**
+ * Builds the cold-load parent breadcrumbs for a challenge authoring/view screen:
+ * `Mis cursos › <Course>` (always linking to `/courses/:id/general`, preserving `#section-...`
+ * when `returnUrl` itself is the course General page), plus an explicit destination crumb when
+ * `returnUrl` points to a distinct screen (such as the challenge node wizard or the roadmap map).
+ */
+export function authoringParentCrumbs(
+  courseId: string,
+  courseLabel: string | null,
+  returnUrl: string | undefined,
+  i18n: Pick<I18nPort, 't'>,
+): PageCrumb[] {
+  const generalPath = `/courses/${encodeURIComponent(courseId)}/general`;
+  const returnClean = returnUrl ? stripOrganizationRoutePrefix(returnUrl) : null;
+  const returnsToGeneral =
+    returnClean !== null && /^\/courses\/[^/]+\/general\/?$/.test(returnClean);
+  const crumbs: PageCrumb[] = [{ label: i18n.t('navbar.items.courses'), path: '/courses' }];
+  if (courseLabel) {
+    crumbs.push({
+      label: courseLabel,
+      path: returnsToGeneral && returnUrl ? returnUrl : generalPath,
+    });
+  }
+  if (returnUrl && returnClean && !returnsToGeneral) {
+    let destinationLabel: string | null = null;
+    if (
+      /^\/courses\/[^/]+\/general\/(?:sections\/[^/]+\/)?challenge\/[^/]+\/edit\/?$/.test(
+        returnClean,
+      )
+    ) {
+      destinationLabel = i18n.t('challengeNodeCreate.editTitle');
+    } else if (
+      /^\/courses\/[^/]+\/general\/(?:sections\/[^/]+\/)?challenge\/new\/?$/.test(returnClean)
+    ) {
+      destinationLabel = i18n.t('challengeNodeCreate.title');
+    } else if (/^\/roadmap\/teacher\/course\/[^/]+\/(?:map|graph)\/?$/.test(returnClean)) {
+      destinationLabel = i18n.t('graphEditor.title');
+    } else if (/^\/roadmap\/teacher\/course\/[^/]+\/roadmaps\/?$/.test(returnClean)) {
+      destinationLabel = i18n.t('courseEditor.tabRoadmaps');
+    } else if (/^\/roadmap\/teacher\/course\/[^/]+\/badges\/?$/.test(returnClean)) {
+      destinationLabel = i18n.t('breadcrumb.badge');
+    }
+    if (destinationLabel) {
+      crumbs.push({ label: destinationLabel, path: returnUrl });
+    }
+  }
+  return crumbs;
 }
