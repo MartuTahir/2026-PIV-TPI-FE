@@ -2014,6 +2014,93 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(handoff.progress()?.retryIsSecondary).toBe(true);
     });
 
+    it.each([
+      ['DRAFT', 'borrador'],
+      ['ARCHIVED', 'archivado'],
+    ])(
+      'names an unavailable challenge in status %s instead of a generic wait, and demotes the retry',
+      async (challengeStatus, word) => {
+        openConfirmed(command);
+        await Promise.resolve();
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        httpTesting.expectOne(intentos).flush(
+          {
+            type: 'https://tpi.utn.frc/errors/challenge-unavailable',
+            title: 'Conflict',
+            status: 409,
+            code: 'ENGINE_CHALLENGE_UNAVAILABLE',
+            params: { challengeStatus },
+          },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+        expect(handoff.progress()?.failure).toContain(word);
+        expect(handoff.progress()?.retryIsSecondary).toBe(true);
+      },
+    );
+
+    it('says a challenge has not opened yet, and demotes the retry', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/challenge-not-open-yet',
+          title: 'Conflict',
+          status: 409,
+          code: 'ENGINE_CHALLENGE_NOT_OPEN_YET',
+          params: {},
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(handoff.progress()?.failure).toBe(
+        'Este desafío todavía no abrió. Vas a poder empezarlo a partir de su fecha de apertura.',
+      );
+      expect(handoff.progress()?.retryIsSecondary).toBe(true);
+    });
+
+    it('tells when the cooldown ends with the instant the Motor sends', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/attempt-cooldown-active',
+          title: 'Conflict',
+          status: 409,
+          code: 'ENGINE_ATTEMPT_COOLDOWN_ACTIVE',
+          params: { availableAt: '2026-11-23T18:30:00Z' },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      // Default system settings: dd/MM/yyyy HH:mm in Córdoba (UTC-3).
+      expect(handoff.progress()?.failure).toBe(
+        'Todavía no podés abrir otro intento. Vas a poder volver a probar desde el 23/11/2026 15:30.',
+      );
+    });
+
+    it('keeps the generic cooldown text when the Motor sends no readable instant', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/attempt-cooldown-active',
+          title: 'Conflict',
+          status: 409,
+          code: 'ENGINE_ATTEMPT_COOLDOWN_ACTIVE',
+          params: { availableAt: 'soon' },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(handoff.progress()?.failure).toBe(
+        'Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.',
+      );
+    });
+
     it('keeps the retry as the main action for an unknown 409 code', async () => {
       openConfirmed(command);
       await Promise.resolve();
