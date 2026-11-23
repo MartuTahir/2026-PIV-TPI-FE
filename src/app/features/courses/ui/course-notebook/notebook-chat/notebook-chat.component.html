@@ -331,7 +331,7 @@
        shows near the limit, and the questions left are already in the header. -->
   @if (suggestPdf()) {
     <div class="command-hint" role="status">
-      <generic-button variant="quiet" size="sm" icon="pdf" (click)="submit()">
+      <generic-button variant="quiet" size="sm" icon="pdf" (click)="runPdfCommand()">
         {{ 'courses.notebook.chat.pdfCommand' | t }}
       </generic-button>
       <span class="command-hint-text">{{ 'courses.notebook.chat.pdfCommandHint' | t }}</span>
@@ -358,7 +358,7 @@
       variant="primary"
       icon="arrow-right"
       iconPosition="end"
-      [disabled]="!canSend() && !suggestPdf()"
+      [disabled]="pdfCommandTyped() ? sending() : !canSend() || suggestPdf()"
       (click)="submit()"
     >
       {{ 'courses.notebook.chat.send' | t }}

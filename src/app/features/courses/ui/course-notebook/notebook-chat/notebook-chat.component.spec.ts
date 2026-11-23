@@ -262,4 +262,26 @@ describe('NotebookChatComponent /pdf command', () => {
     expect(events).toEqual(['pdf']);
     expect(fixture.componentInstance.draft()).toBe('');
   });
+
+  it('a partial /p neither runs the command nor asks; the hint button runs it', () => {
+    fixture = TestBed.createComponent(NotebookChatComponent);
+    fixture.componentRef.setInput('messages', []);
+    fixture.componentRef.setInput('canSend', true);
+    fixture.componentRef.setInput('draft', '/p');
+    fixture.detectChanges();
+    const events: string[] = [];
+    fixture.componentInstance.pdfCommand.subscribe(() => events.push('pdf'));
+    fixture.componentInstance.send.subscribe(() => events.push('send'));
+
+    const element = fixture.nativeElement as HTMLElement;
+    const send = element.querySelector<HTMLButtonElement>('.composer-send button');
+    expect(send?.disabled).toBe(true);
+    send?.click();
+    expect(events).toEqual([]);
+    expect(fixture.componentInstance.draft()).toBe('/p');
+
+    element.querySelector<HTMLButtonElement>('.command-hint button')?.click();
+    expect(events).toEqual(['pdf']);
+    expect(fixture.componentInstance.draft()).toBe('');
+  });
 });

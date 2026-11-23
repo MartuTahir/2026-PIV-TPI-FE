@@ -232,12 +232,19 @@ export class NotebookChatComponent {
 
   /** Sends the question, or runs `/pdf`, which needs no interactions nor a source ticked. */
   protected submit(): void {
-    if (this.pdfCommandTyped() || this.suggestPdf()) {
-      if (this.sending()) return;
-      this.draft.set('');
-      this.pdfCommand.emit();
+    if (this.pdfCommandTyped()) {
+      this.runPdfCommand();
       return;
     }
+    // A partial `/p` is neither the command nor a question worth an interaction.
+    if (this.suggestPdf()) return;
     if (this.canSend()) this.send.emit();
+  }
+
+  /** The hint button, or the exact `/pdf`: a partial `/p` typed and sent does not run it. */
+  protected runPdfCommand(): void {
+    if (this.sending()) return;
+    this.draft.set('');
+    this.pdfCommand.emit();
   }
 }
