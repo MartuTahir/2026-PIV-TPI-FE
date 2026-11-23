@@ -2,9 +2,6 @@
   "src/app/core/layout/bottom-nav/bottom-nav.component.ts": {
     "button": 1
   },
-  "src/app/core/layout/topbar/home-course-pill/home-course-pill.component.html": {
-    "button": 1
-  },
   "src/app/core/layout/topbar/topbar.component.html": {
     "button": 1
   },
