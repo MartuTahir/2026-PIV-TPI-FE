@@ -27435,7 +27435,8 @@
           "link": "Link",
           "video": "Video",
           "other": "Other",
-          "note": "Note"
+          "note": "Note",
+          "pdf": "PDF"
         },
         "state": {
           "queued": "Queued",
@@ -27453,13 +27454,18 @@
         "viewOwn": "View",
         "tabs": {
           "course": "Course · {{ used }}/{{ total }}",
-          "own": "Mine · {{ used }}/{{ total }}"
+          "own": "Mine · {{ used }}/{{ total }}",
+          "summary": "Summary · v{{ version }}"
         },
         "inUse": "Asking about {{ used }} of {{ total }} sources",
         "unitInUse": "{{ used }} of {{ total }} in use",
         "wholeUnit": "The whole unit",
         "filesCount": "Files {{ used }}/{{ max }} · up to {{ mb }} MB per file",
-        "linksAndNotesCount": "Links and notes {{ used }}/{{ max }}"
+        "linksAndNotesCount": "Links and notes {{ used }}/{{ max }}",
+        "generatingPdf": "Generating PDF…",
+        "pages": "Pages: {{ count }}",
+        "download": "Download",
+        "downloadPdf": "Download PDF"
       },
       "drawer": {
         "open": "Sources ({{ selected }}/{{ total }})",
@@ -27515,7 +27521,9 @@
           "invalid_key": "Your {{ provider }} key was rejected. Check it or remove it.",
           "rate_limited": "Your {{ provider }} key is rate limited by the provider. Try again in a while.",
           "quota_exhausted": "Your {{ provider }} key ran out of balance."
-        }
+        },
+        "pdfCommand": "/pdf · Create a PDF of the latest summary",
+        "pdfCommandHint": "Uses no interactions: it opens the document settings."
       },
       "add": {
         "title": "Add source",
@@ -27779,6 +27787,120 @@
         "empty": "There is no text read from this source yet.",
         "failed": "We could not open the text of the source. Try again.",
         "close": "Close"
+      },
+      "summary": {
+        "region": "Summary and plan",
+        "versionBadge": "Summary v{{ version }}",
+        "sourcesCount": "Based on {{ count }} chosen sources",
+        "editHelp": "Reorder, rename or remove sections here at no cost. To change the content, ask the tutor in the chat.",
+        "titleLabel": "Document",
+        "goal": "For: {{ goal }}",
+        "levelLabel": "Level",
+        "levels": {
+          "basic": "Basic",
+          "intermediate": "Intermediate",
+          "advanced": "Advanced"
+        },
+        "depth": {
+          "brief": "Brief",
+          "normal": "Normal",
+          "deep": "Deep"
+        },
+        "sectionsLabel": "Sections",
+        "sectionsCount": "{{ count }} of {{ max }}",
+        "rename": "Rename \"{{ title }}\"",
+        "renameLabel": "New title for \"{{ title }}\"",
+        "renameSave": "Save",
+        "renameCancel": "Cancel",
+        "remove": "Remove \"{{ title }}\"",
+        "uncovered": "No material",
+        "uncoveredDesc": "Your sources do not cover \"{{ title }}\": the PDF will say so in that section.",
+        "emphasisLabel": "Focus on",
+        "excludeLabel": "Leave out",
+        "draftTitle": "Draft of summary v{{ version }}",
+        "draftNote": "This is the chat text. The PDF expands it to the pages you choose.",
+        "noPlan": "This summary came without its plan. Ask the tutor to make it again to create the PDF.",
+        "createPdf": "Create PDF",
+        "commandTip": "or type /pdf in the chat",
+        "blocked": {
+          "noPlan": "Without a plan the PDF cannot be created: ask the tutor to make the summary again.",
+          "disabled": "PDFs are not enabled in this course.",
+          "noSources": "Choose at least one source to create the PDF.",
+          "busy": "Saving the changes to the plan…"
+        },
+        "errors": {
+          "conflict": "The plan changed while you were editing it. We loaded the current version: check it and try again.",
+          "notLatest": "There is a newer summary in the conversation: changes go on that one.",
+          "blocked": "One of the texts cannot be used. Try other words.",
+          "failed": "We could not save the changes to the plan. Try again in a moment."
+        },
+        "needsSummary": "To create a PDF, first ask the tutor for a summary in the chat.",
+        "tagsHint": "Up to {{ max }}. Type and press Enter; it saves at no cost.",
+        "emphasisPlaceholder": "E.g.: examples of an online store",
+        "excludePlaceholder": "E.g.: Docker",
+        "echo": "You chose {{ count }} PDF(s) made from a summary: the new one will repeat what you already summed up. Better choose the original sources."
+      },
+      "pdfModal": {
+        "title": "Create PDF",
+        "subtitle": "{{ title }} · summary v{{ version }}",
+        "description": "Built from the plan of summary v{{ version }} and your {{ sources }} chosen sources. It stays in \"Mine\" to download.",
+        "nameLabel": "Document name",
+        "nameHint": "The file will be called \"{{ name }}.pdf\".",
+        "pagesLabel": "Number of pages (approx.)",
+        "pagesHint": "Up to {{ max }} pages, ±1.",
+        "pagesHintOwnKey": "Approximate, ±1. With your key, the usage is on you.",
+        "pageSizeLabel": "Page size",
+        "sizes": {
+          "a4": "A4",
+          "letter": "Letter"
+        },
+        "fontSizeLabel": "Font size",
+        "fonts": {
+          "normal": "Normal (11 pt)",
+          "large": "Large (13 pt)"
+        },
+        "includeLabel": "Include",
+        "coverLabel": "Cover",
+        "indexLabel": "Table of contents",
+        "indexDesc": "From {{ min }} pages.",
+        "sourcesLabel": "Sources consulted at the end",
+        "sourcesDesc": "The [n] citations always stay in the text.",
+        "tagsLabel": "Labels",
+        "summary": {
+          "costLabel": "Cost",
+          "interactionsWithTotal": "It will use {{ cost }} interactions (you have {{ remaining }} of {{ total }} left).",
+          "interactionsSimple": "It will use {{ cost }} interactions.",
+          "studentKeyCost": "With your key: the usage is on you.",
+          "storageLabel": "Room",
+          "filesUsed": "Takes 1 of your {{ max }} files ({{ left }} left).",
+          "filesUnknown": "Takes 1 place among your files.",
+          "sourcesLabel": "Sources",
+          "sourcesCount": "{{ count }} chosen",
+          "sectionsLabel": "Sections",
+          "sectionsSimple": "{{ count }} in the plan",
+          "sectionsWithUncovered": "{{ count }} in the plan ({{ uncovered }} without material)"
+        },
+        "blocked": {
+          "name": "The name needs at least {{ min }} characters.",
+          "pages": "Type a number of pages, from 1.",
+          "overTeacherMax": "This course allows up to {{ max }} pages per PDF.",
+          "overTechnicalMax": "Technical maximum: {{ technical }} pages per PDF.",
+          "noFileRoom": "You already use your {{ files }} files. Delete one from \"Mine\" to make room.",
+          "noInteractions": "You have {{ remaining }} interactions left and this PDF uses {{ cost }}. Try fewer pages."
+        },
+        "errors": {
+          "disabled": "PDFs are not enabled in this course right now.",
+          "inProgress": "A PDF is already being generated. Wait for it to finish before asking for another.",
+          "fileLimit": "You have no room for another file. Delete one from \"Mine\" and try again.",
+          "planEmpty": "The summary has no plan or no sources are chosen in the conversation.",
+          "pages": "You can ask for up to {{ max }} pages. Lower the number and try again.",
+          "interactions": "You do not have enough interactions for this PDF. Try fewer pages or later.",
+          "unavailable": "The notebook is not available in this course right now.",
+          "failed": "We could not ask for the PDF. Nothing was spent: try again in a moment."
+        },
+        "cancel": "Cancel",
+        "submit": "Create PDF",
+        "submitting": "Asking for the PDF…"
       }
     },
     "indexing": {
@@ -47660,6 +47782,25 @@
       "onDay": "{{ day }} at {{ time }}",
       "foot": "What you do not change follows the institution values.",
       "links": "Links and notes"
+    },
+    "pdf": {
+      "title": "PDF summaries",
+      "description": "Students turn a notebook summary into a downloadable PDF. Each PDF takes one of their file places and, with the course key, uses one interaction every two pages.",
+      "enabled": "Allow creating PDFs",
+      "enabledHint": "When off, students cannot use \"Create PDF\".",
+      "maxPages": "Most pages per PDF",
+      "pagesUnit": "pages",
+      "maxFiles": "Files per student (PDFs included)",
+      "hintOwnKey": "With your key you set the pages you want.",
+      "hintCeiling": "With the institution key, up to {{ max }}.",
+      "restrictOnly": "The course answers with the institution key: you can turn PDFs off or lower the limits, not raise them.",
+      "adminOff": "The institution turned PDFs off: they cannot be turned on from the course.",
+      "loadError": "We could not read the PDF settings.",
+      "save": "Save PDF settings",
+      "saved": "PDF settings saved.",
+      "errors": {
+        "min": "A number greater than 0."
+      }
     }
   },
   "vpcr": {

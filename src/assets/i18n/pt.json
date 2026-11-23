@@ -27435,7 +27435,8 @@
           "link": "Link",
           "video": "Vídeo",
           "other": "Outro",
-          "note": "Nota"
+          "note": "Nota",
+          "pdf": "PDF"
         },
         "state": {
           "queued": "Na fila",
@@ -27453,13 +27454,18 @@
         "viewOwn": "Ver",
         "tabs": {
           "course": "Do curso · {{ used }}/{{ total }}",
-          "own": "Minhas · {{ used }}/{{ total }}"
+          "own": "Minhas · {{ used }}/{{ total }}",
+          "summary": "Resumo · v{{ version }}"
         },
         "inUse": "Perguntando sobre {{ used }} de {{ total }} fontes",
         "unitInUse": "{{ used }} de {{ total }} em uso",
         "wholeUnit": "A unidade inteira",
         "filesCount": "Arquivos {{ used }}/{{ max }} · máx. {{ mb }} MB por arquivo",
-        "linksAndNotesCount": "Links e notas {{ used }}/{{ max }}"
+        "linksAndNotesCount": "Links e notas {{ used }}/{{ max }}",
+        "generatingPdf": "Gerando PDF…",
+        "pages": "Páginas: {{ count }}",
+        "download": "Baixar",
+        "downloadPdf": "Baixar PDF"
       },
       "drawer": {
         "open": "Fontes ({{ selected }}/{{ total }})",
@@ -27515,7 +27521,9 @@
           "invalid_key": "Sua key de {{ provider }} foi recusada. Revise-a ou remova-a.",
           "rate_limited": "Sua key de {{ provider }} está limitada pelo provedor. Tente daqui a pouco.",
           "quota_exhausted": "Sua key de {{ provider }} ficou sem saldo."
-        }
+        },
+        "pdfCommand": "/pdf · Criar PDF do último resumo",
+        "pdfCommandHint": "Não gasta interações: abre a configuração do documento."
       },
       "add": {
         "title": "Adicionar fonte",
@@ -27779,6 +27787,120 @@
         "empty": "Ainda não há texto lido desta fonte.",
         "failed": "Não conseguimos abrir o texto da fonte. Tente de novo.",
         "close": "Fechar"
+      },
+      "summary": {
+        "region": "Resumo e plano",
+        "versionBadge": "Resumo v{{ version }}",
+        "sourcesCount": "Baseado em {{ count }} fontes escolhidas",
+        "editHelp": "Ordene, renomeie ou remova seções aqui, sem gastar. Para mudar o conteúdo, peça ao professor no chat.",
+        "titleLabel": "Documento",
+        "goal": "Para: {{ goal }}",
+        "levelLabel": "Nível",
+        "levels": {
+          "basic": "Básico",
+          "intermediate": "Intermediário",
+          "advanced": "Avançado"
+        },
+        "depth": {
+          "brief": "Breve",
+          "normal": "Normal",
+          "deep": "Profundo"
+        },
+        "sectionsLabel": "Seções",
+        "sectionsCount": "{{ count }} de {{ max }}",
+        "rename": "Renomear «{{ title }}»",
+        "renameLabel": "Novo título de «{{ title }}»",
+        "renameSave": "Salvar",
+        "renameCancel": "Cancelar",
+        "remove": "Remover «{{ title }}»",
+        "uncovered": "Sem material",
+        "uncoveredDesc": "Suas fontes não cobrem «{{ title }}»: o PDF vai dizer isso nessa seção.",
+        "emphasisLabel": "Focar em",
+        "excludeLabel": "Deixar de fora",
+        "draftTitle": "Rascunho do resumo v{{ version }}",
+        "draftNote": "É o texto do chat. O PDF o desenvolve até as páginas que você escolher.",
+        "noPlan": "Este resumo veio sem o plano. Peça ao professor para montá-lo de novo para criar o PDF.",
+        "createPdf": "Criar PDF",
+        "commandTip": "ou escreva /pdf no chat",
+        "blocked": {
+          "noPlan": "Sem plano não dá para criar o PDF: peça ao professor para montar o resumo de novo.",
+          "disabled": "Os PDFs não estão habilitados neste curso.",
+          "noSources": "Escolha pelo menos uma fonte para criar o PDF.",
+          "busy": "Salvando as mudanças do plano…"
+        },
+        "errors": {
+          "conflict": "O plano mudou enquanto você o editava. Já trouxemos a versão atual: revise e tente de novo.",
+          "notLatest": "Há um resumo mais novo na conversa: as mudanças vão sobre ele.",
+          "blocked": "Um dos textos não pode ser usado. Tente com outras palavras.",
+          "failed": "Não conseguimos salvar as mudanças do plano. Tente de novo em instantes."
+        },
+        "needsSummary": "Para criar um PDF, primeiro peça um resumo ao professor no chat.",
+        "tagsHint": "Até {{ max }}. Escreva e aperte Enter; salva sem gastar.",
+        "emphasisPlaceholder": "Ex.: exemplos de uma loja online",
+        "excludePlaceholder": "Ex.: Docker",
+        "echo": "Você escolheu {{ count }} PDF(s) feito(s) a partir de um resumo: o novo vai repetir o que você já resumiu. Melhor escolher as fontes originais."
+      },
+      "pdfModal": {
+        "title": "Criar PDF",
+        "subtitle": "{{ title }} · resumo v{{ version }}",
+        "description": "É montado com o plano do resumo v{{ version }} e suas {{ sources }} fontes escolhidas. Fica em «Minhas» para baixar.",
+        "nameLabel": "Nome do documento",
+        "nameHint": "O arquivo vai se chamar «{{ name }}.pdf».",
+        "pagesLabel": "Quantidade de páginas (aprox.)",
+        "pagesHint": "Até {{ max }} páginas, ±1.",
+        "pagesHintOwnKey": "Aproximada, ±1. Com sua key, o consumo é por sua conta.",
+        "pageSizeLabel": "Tamanho da página",
+        "sizes": {
+          "a4": "A4",
+          "letter": "Carta"
+        },
+        "fontSizeLabel": "Tamanho da letra",
+        "fonts": {
+          "normal": "Normal (11 pt)",
+          "large": "Grande (13 pt)"
+        },
+        "includeLabel": "Incluir",
+        "coverLabel": "Capa",
+        "indexLabel": "Índice",
+        "indexDesc": "A partir de {{ min }} páginas.",
+        "sourcesLabel": "Fontes consultadas no final",
+        "sourcesDesc": "As citações [n] ficam sempre no texto.",
+        "tagsLabel": "Etiquetas",
+        "summary": {
+          "costLabel": "Custo",
+          "interactionsWithTotal": "Vai usar {{ cost }} interações (restam {{ remaining }} de {{ total }}).",
+          "interactionsSimple": "Vai usar {{ cost }} interações.",
+          "studentKeyCost": "Com sua key: o consumo é por sua conta.",
+          "storageLabel": "Espaço",
+          "filesUsed": "Ocupa 1 dos seus {{ max }} arquivos (restam {{ left }}).",
+          "filesUnknown": "Ocupa 1 lugar dos seus arquivos.",
+          "sourcesLabel": "Fontes",
+          "sourcesCount": "{{ count }} escolhidas",
+          "sectionsLabel": "Seções",
+          "sectionsSimple": "{{ count }} do plano",
+          "sectionsWithUncovered": "{{ count }} do plano ({{ uncovered }} sem material)"
+        },
+        "blocked": {
+          "name": "O nome precisa de pelo menos {{ min }} caracteres.",
+          "pages": "Escreva uma quantidade de páginas, a partir de 1.",
+          "overTeacherMax": "Neste curso o máximo é {{ max }} páginas por PDF.",
+          "overTechnicalMax": "Máximo técnico: {{ technical }} páginas por PDF.",
+          "noFileRoom": "Você já usou seus {{ files }} arquivos. Apague um de «Minhas» para abrir espaço.",
+          "noInteractions": "Restam {{ remaining }} interações e este PDF usa {{ cost }}. Tente com menos páginas."
+        },
+        "errors": {
+          "disabled": "Os PDFs não estão habilitados neste curso agora.",
+          "inProgress": "Já há um PDF sendo gerado. Espere terminar para pedir outro.",
+          "fileLimit": "Você não tem mais espaço para outro arquivo. Apague um de «Minhas» e tente de novo.",
+          "planEmpty": "O resumo não tem plano ou não há fontes escolhidas na conversa.",
+          "pages": "Dá para pedir até {{ max }} páginas. Diminua a quantidade e tente de novo.",
+          "interactions": "Suas interações não bastam para este PDF. Tente com menos páginas ou mais tarde.",
+          "unavailable": "O caderno não está disponível neste curso agora.",
+          "failed": "Não conseguimos pedir o PDF. Nada foi gasto: tente de novo em instantes."
+        },
+        "cancel": "Cancelar",
+        "submit": "Criar PDF",
+        "submitting": "Pedindo o PDF…"
       }
     },
     "indexing": {
@@ -47660,6 +47782,25 @@
       "onDay": "{{ day }} às {{ time }}",
       "foot": "O que você não mudar segue os valores da instituição.",
       "links": "Links e notas"
+    },
+    "pdf": {
+      "title": "Resumos em PDF",
+      "description": "Os alunos transformam um resumo do caderno em um PDF para baixar. Cada PDF ocupa um lugar dos seus arquivos e, com a key do curso, usa uma interação a cada duas páginas.",
+      "enabled": "Permitir criar PDF",
+      "enabledHint": "Desligado, os alunos não podem usar «Criar PDF».",
+      "maxPages": "Máximo de páginas por PDF",
+      "pagesUnit": "páginas",
+      "maxFiles": "Arquivos por aluno (inclui os PDFs)",
+      "hintOwnKey": "Com sua key você define as páginas que quiser.",
+      "hintCeiling": "Com a key da instituição, até {{ max }}.",
+      "restrictOnly": "O curso responde com a key da instituição: você pode desligar os PDFs ou baixar os limites, não aumentá-los.",
+      "adminOff": "A instituição desligou os PDFs: não dá para ligá-los pelo curso.",
+      "loadError": "Não conseguimos ler a configuração dos PDFs.",
+      "save": "Salvar PDF",
+      "saved": "Configuração de PDF salva.",
+      "errors": {
+        "min": "Um número maior que 0."
+      }
     }
   },
   "vpcr": {
