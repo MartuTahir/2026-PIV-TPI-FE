@@ -64,6 +64,7 @@ const GROUP_OF: Readonly<Record<CourseImportElementKind, ElementGroupKey>> = {
   'theory-item': 'challenges',
   'theory-content': 'challenges',
   practical: 'challenges',
+  template: 'challenges',
   publish: 'challenges',
 };
 

@@ -870,6 +870,8 @@
       "COURSE_IMPORT_GITHUB_UNRESOLVED": "The repository could not be created because its material or its section is missing. Create the repository from the course.",
       "COURSE_IMPORT_ROADMAP_UNPLACED": "The challenge was not placed in the roadmap. Place it from the course roadmap editor.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
+      "COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE": "The practical content is not complete in its repository yet. What is missing is listed below: complete it in the challenge editor and press Retry.",
+      "COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED": "The engine did not accept the code or the tests of the practical. The detail it returned is shown below; fix the JSON and import again.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "The practical challenge's repository is still being prepared. Press “Retry” in a few minutes to publish it and enable its node.",
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "The challenge is still being prepared. Try publishing it again in a few minutes.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
@@ -21893,7 +21895,7 @@
       "errors": {
         "INVALID_JSON": "The text is not valid JSON. Check commas, quotes and braces.",
         "INVALID_JSON_AT": "The text is not valid JSON at line {{ line }}, column {{ column }}. Check commas, quotes and braces.",
-        "DOCUMENT_TOO_LARGE": "The document exceeds the maximum size of 1 MB.",
+        "DOCUMENT_TOO_LARGE": "The document exceeds the maximum size of 1 MB. The code and tests of the practicals count toward that limit, and in JSON each escaped quote or line break takes more bytes.",
         "TOO_DEEP": "The document is nested too deeply.",
         "UNSUPPORTED_FORMAT": "The document format is not supported. Use \"format\": \"tpi.course-create/v1\".",
         "DUPLICATE_KEY": "The key \"{{ key }}\" appears more than once in the same object. Keep only one.",
@@ -21931,7 +21933,15 @@
         "OUT_OF_RANGE_MAX": "The value must be at most {{ max }}.",
         "MISSING_QUESTIONS": "The theoretical challenge needs at least one question.",
         "MISSING_CORRECT_OPTION": "Mark at least one option as correct.",
-        "INCOMPATIBLE_PRACTICAL_SETUP": "This combination of language, stack, frontend or persistence is not supported. Check the field {{ field }}."
+        "INCOMPATIBLE_PRACTICAL_SETUP": "This combination of language, stack, frontend or persistence is not supported. Check the field {{ field }}.",
+        "PRACTICAL_TEMPLATE_UNSUPPORTED_SETUP": "The template is only supported in Java algorithm challenges with automatic tests, without stack, frontend or persistence.",
+        "PRACTICAL_TEMPLATE_INVALID_PATH": "The path is not valid. Base code goes in src/main/java/ar/edu/utn/, visible tests in src/test/java/ar/edu/utn/visible/ and hidden tests in tests/src/test/java/ar/edu/utn/hidden/.",
+        "PRACTICAL_TEMPLATE_DUPLICATE_PATH": "Two files of the template have the same path. Each file needs its own path.",
+        "PRACTICAL_TEMPLATE_FILE_TOO_LARGE": "The file is larger than the maximum of {{ max }} bytes.",
+        "PRACTICAL_TEMPLATE_TOO_LARGE": "The whole template is larger than the maximum of {{ max }} bytes.",
+        "PRACTICAL_TEMPLATE_TOO_MANY_FILES": "There are more files than allowed. The maximum is {{ max }}.",
+        "PRACTICAL_TEMPLATE_HIDDEN_TESTS_REQUIRED": "The challenge needs at least one hidden test in tests/src/test/java/ar/edu/utn/hidden/.",
+        "PRACTICAL_TEMPLATE_INVALID_CONTENT": "The file content is not valid: it must have content, declare the package of its folder, have a test annotation (@Test, @ParameterizedTest, @RepeatedTest, @TestFactory or @TestTemplate, outside comments) if it is a test and, if it is hidden, declare the class with the name of the file."
       },
       "run": {
         "aria": "Course import",
@@ -21988,6 +21998,7 @@
           "theory-content": "Theory content",
           "publish": "Publication",
           "practical": "Practical",
+          "template": "Practical code and tests",
           "material": "Material",
           "quiz": "Quiz"
         },

@@ -359,6 +359,7 @@ function challengePayload(challenge: ImportChallenge): ImportChallenge {
     frontend: challenge.frontend,
     persistence: challenge.persistence,
     practicalType: challenge.practicalType,
+    template: challenge.template,
   });
 }
 
@@ -522,6 +523,9 @@ function challengeSteps(challenge: ImportChallenge, unitRef: string): CourseImpo
     });
   } else {
     steps.push({ stepKey: stepKeys.practical(ref), kind: 'practical', ref, challengeRef: ref });
+    if (challenge.template !== undefined) {
+      steps.push({ stepKey: stepKeys.template(ref), kind: 'template', ref, challengeRef: ref });
+    }
   }
   steps.push({
     stepKey: stepKeys.roadmapNode(ref),
