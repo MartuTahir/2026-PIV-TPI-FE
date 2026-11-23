@@ -237,7 +237,6 @@ describe('AttemptSettlementService', () => {
       livesNow: null,
       maxLives: null,
       xp: 0,
-      legacyItems: { consumed: [], pending: false },
     });
     expect(reload).not.toHaveBeenCalled();
   });

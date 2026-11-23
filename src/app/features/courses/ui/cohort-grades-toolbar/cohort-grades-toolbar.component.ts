@@ -9,7 +9,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, UrlTree } from '@angular/router';
 
 import {
   GenericBadge,
@@ -166,7 +166,7 @@ export class CohortGradesToolbarComponent {
   /** Challenge options, the first one meaning "every challenge"; hidden when there are no challenges. */
   readonly challengeOptions = input.required<GenericSelectOption[]>();
   /** Link to recalculate the grades of the challenge the toolbar filters; null hides it. */
-  readonly recalculationLink = input<string | null>(null);
+  readonly recalculationLink = input<string | UrlTree | null>(null);
   /** False when the filters leave no student, so there is nothing to export. */
   readonly canExport = input(true);
   /** True while walking roster pages and generating the CSV. */

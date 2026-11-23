@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router, UrlTree } from '@angular/router';
+import { ActivatedRouteSnapshot, provideRouter, Router, UrlTree } from '@angular/router';
 
 import { describe, beforeEach, expect, it } from 'vitest';
 
@@ -162,20 +162,18 @@ describe('practical challenge authorization', () => {
     expect(runGuard(guards[0])).toBeInstanceOf(UrlTree);
   });
 
-  it('restricts the challenge rubric page to the professors who author challenges and loads it lazily', () => {
+  it('sends the old rubric address to the rubric tab of the editor', () => {
     const rubricRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'rubric/:challengeId',
     );
-    const guards = rubricRoute?.canMatch ?? [];
-    expect(guards).toHaveLength(1);
-    expect(rubricRoute?.loadComponent).toBeDefined();
-    expect(rubricRoute?.canDeactivate).toEqual([unsavedChangesGuard]);
+    const redirect = rubricRoute?.redirectTo as (route: Partial<ActivatedRouteSnapshot>) => UrlTree;
+    const tree = TestBed.runInInjectionContext(() =>
+      redirect({ params: { challengeId: 'c1' }, queryParams: { returnUrl: '/courses/x' } }),
+    );
 
-    role.set('PROFESSOR');
-    expect(runGuard(guards[0])).toBe(true);
-
-    role.set('STUDENT');
-    expect(runGuard(guards[0])).toBeInstanceOf(UrlTree);
+    expect(TestBed.inject(Router).serializeUrl(tree)).toBe(
+      '/challenges/practical/edit/c1?returnUrl=%2Fcourses%2Fx&tab=rubric',
+    );
   });
 
   it('asks the setup page before leaving it with unsaved work', () => {

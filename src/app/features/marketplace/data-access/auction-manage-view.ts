@@ -432,3 +432,10 @@ export function auctionMenuItems(
 export function auctionMenuAction(item: GenericMenuItem): AuctionMenuAction | null {
   return item.id === 'edit' || item.id === 'discard' ? item.id : null;
 }
+
+/** Route of the editor of an auction, from the route of its detail: the editor is its `edit` child. */
+export function auctionEditLink(
+  detailLink: readonly unknown[] | string,
+): readonly unknown[] | string {
+  return typeof detailLink === 'string' ? `${detailLink}/edit` : [...detailLink, 'edit'];
+}

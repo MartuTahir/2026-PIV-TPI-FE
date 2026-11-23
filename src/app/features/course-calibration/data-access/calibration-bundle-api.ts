@@ -185,14 +185,23 @@ export class CourseCalibrationBundleService {
    * Calibrates from the draft (202: the run is queued). The key belongs to one press of the
    * button, so a retry after a lost answer replays the same run instead of starting another.
    */
-  startRun(courseId: string, draftId: string, idempotencyKey: string): Observable<CalibrationRun> {
-    return this.http.post<CalibrationRun>(`${draftPath(courseId, draftId)}/runs`, null, {
-      ...QUIET_WIRE,
-      headers: new HttpHeaders({
-        'Idempotency-Key': idempotencyKey,
-        'X-Request-Id': crypto.randomUUID(),
-      }),
-    });
+  startRun(
+    courseId: string,
+    draftId: string,
+    idempotencyKey: string,
+    deploymentId: string,
+  ): Observable<CalibrationRun> {
+    return this.http.post<CalibrationRun>(
+      `${draftPath(courseId, draftId)}/runs`,
+      { deployment_id: deploymentId },
+      {
+        ...QUIET_WIRE,
+        headers: new HttpHeaders({
+          'Idempotency-Key': idempotencyKey,
+          'X-Request-Id': crypto.randomUUID(),
+        }),
+      },
+    );
   }
 }
 

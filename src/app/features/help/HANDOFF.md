@@ -89,6 +89,18 @@ not save changes or enable student attempts.
   affected nested lists and placed headings beside descriptions.
 - Decorative previews remain below the selected instructions. The text must stand on its own.
 
+## Where the guides come from
+
+Since 2026-11-22 the Help Center reads the manual of the person's audience from `llm-service`
+(`/api/llm/v1/help/features`), switched by `helpFromManual` in `src/environments/` (token
+`HELP_FROM_MANUAL`, `data-access/help-source.config.ts`). With it on, the hand-written guides
+described below are not shown: an audience with no active manual sees the "no manual yet" state.
+Setting it to `false` brings the hand-written guides back. Each role reads its own manual: in local
+dev, `proxy.conf.cjs` (the proxy of `npm run dev`) sends `/api/llm/v1/help` with the id and role of
+the person signed in, not the fixed docente of the `/api/llm` entry. `npm run dev:help-mock` serves the manual
+from the mock server (`npm run mock:auth`) through `proxy.conf.help-mock.cjs`. The migration plan
+and what is left of it are in `docs/SPEC-help-center-manual-sections.md` §9.
+
 ## Files and content model
 
 - `data-access/help-guides.ts`: `HELP_GUIDES` registers article IDs, categories, required

@@ -81,7 +81,7 @@ function lotNameOf(auction: StudentAuctionItem): string {
   return auction.lot?.name ?? auction.lot?.templateId ?? '';
 }
 
-const VIEW_PREF_KEY = 'tpi.view.marketplace.auctions-student';
+const VIEW_PREF_KEY = 'tpi.view.marketplace';
 const RESERVED_NOTICE_FEATURE = 'marketplace';
 
 function reservedNoticeKey(userId: string): string {

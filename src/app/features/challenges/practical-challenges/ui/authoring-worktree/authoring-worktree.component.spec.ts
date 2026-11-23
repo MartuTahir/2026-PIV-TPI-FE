@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
+import { RiskyPathMatch } from '../../data-access/risky-paths';
+
 import { AuthoringWorktreeComponent } from './authoring-worktree.component';
 
 describe('AuthoringWorktreeComponent', () => {
@@ -182,5 +184,51 @@ describe('AuthoringWorktreeComponent', () => {
     expect(nested.querySelector('[data-worktree-hidden-tests]')).toBeNull();
     expect(sourceTests.querySelector('[data-worktree-hidden-tests]')).toBeNull();
     expect(rows[2].querySelector('.worktree-status')?.textContent).toBe('Modificado');
+  });
+
+  it('flags risky files with a warning icon toned by level and a labelled row', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput(
+      'risks',
+      new Map<string, RiskyPathMatch>([
+        [
+          '.tpi/composition.json',
+          {
+            ruleId: 'compositionJson',
+            level: 'critical',
+            messageKey: 'practicalAuthoringV2.risk.rules.compositionJson',
+          },
+        ],
+        [
+          'pom.xml',
+          { ruleId: 'pom', level: 'caution', messageKey: 'practicalAuthoringV2.risk.rules.pom' },
+        ],
+      ]),
+    );
+    host.insertAdjacentHTML(
+      'beforeend',
+      `<monaco-tree-file>
+        <div class="monaco-tree-row"><div class="monaco-tree-name">.tpi/composition.json</div></div>
+      </monaco-tree-file>
+      <monaco-tree-file>
+        <div class="monaco-tree-row"><div class="monaco-tree-name">pom.xml</div></div>
+      </monaco-tree-file>
+      <monaco-tree-file>
+        <div class="monaco-tree-row"><div class="monaco-tree-name">README.md</div></div>
+      </monaco-tree-file>`,
+    );
+    (fixture.componentInstance as unknown as { decorateRows(): void }).decorateRows();
+
+    const rows = host.querySelectorAll<HTMLElement>('.monaco-tree-row');
+    const critical = rows[0].querySelector<HTMLElement>('.codicon-warning[data-worktree-risk]');
+    expect(critical?.classList.contains('worktree-risk-critical')).toBe(true);
+    expect(critical?.getAttribute('role')).toBe('img');
+    expect(critical?.getAttribute('aria-label')).toContain('Archivo crítico');
+    expect(critical?.title).toBe(critical?.getAttribute('aria-label') ?? undefined);
+    expect(rows[0].getAttribute('aria-label')).toContain('Archivo crítico');
+    const caution = rows[1].querySelector<HTMLElement>('[data-worktree-risk]');
+    expect(caution?.classList.contains('worktree-risk-caution')).toBe(true);
+    expect(rows[1].getAttribute('aria-label')).toContain('Archivo sensible');
+    expect(rows[2].querySelector('[data-worktree-risk]')).toBeNull();
   });
 });

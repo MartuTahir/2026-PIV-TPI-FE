@@ -260,7 +260,7 @@ export const COURSES_ROUTES: Routes = [
       // «Añadir a la sección → Desafío»: the challenge and its node set once, the content last.
       {
         path: 'general/sections/:sectionId/challenge/:nodeId/edit',
-        title: titleOf('challengeNodeCreate.title'),
+        title: titleOf('challengeNodeCreate.editTitle'),
         canMatch: [permissionGuard('editRoadmap')],
         canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
@@ -285,7 +285,7 @@ export const COURSES_ROUTES: Routes = [
       // The same page for a unit that exists only in its roadmap.
       {
         path: 'general/challenge/:nodeId/edit',
-        title: titleOf('challengeNodeCreate.title'),
+        title: titleOf('challengeNodeCreate.editTitle'),
         canMatch: [permissionGuard('editRoadmap')],
         canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
@@ -1254,15 +1254,14 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.aiConsumption.description',
         },
       },
-      // Course parameters remain a dedicated screen; each parameter saves on its own.
+      // Course parameters remain a dedicated screen; each parameter saves on its own. A read-only
+      // professor opens it too: the page locks the editor, and cohortProfessorGuard keeps students out.
       {
         path: 'parameters',
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
           cohortProfessorGuard,
-          cohortCapabilityGuard('configureCohortParameters', 'participants', {
-            requireWriteRole: true,
-          }),
+          cohortCapabilityGuard('configureCohortParameters', 'participants'),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

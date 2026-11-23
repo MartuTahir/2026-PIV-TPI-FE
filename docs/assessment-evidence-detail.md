@@ -621,7 +621,7 @@ remains unverified.
 
 `check:fast`, TypeScript and `git diff --check` pass. Full `npm run verify` reaches the
 repository-wide token gate and stops on literal font sizes already present at HEAD
-in `challenge-create-page.component.css`, `challenge-detail-page.component.css` and
+in `challenge-create-page.component.css`, `challenge-detail-page.component.css` (page removed on 2026-11-22) and
 `ui/field-help/field-help.component.css` outside the evidence slice. Those files have
 no working-tree changes. This is not a successful full-repository verification; its
 remaining stages, including the complete repository test suite, have not run.

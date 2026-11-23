@@ -29,7 +29,6 @@ const DRAFT_REVIEW_PATH = 'generator/:cohortId/requests/:requestId';
 const EXPECTED_TITLES: Record<string, string> = {
   generator: 'Generar preguntas con IA',
   'generator/:cohortId/requests/:requestId': 'Revisar preguntas generadas',
-  quizzes: 'Mis desafíos teóricos',
   'authoring/:challengeId': 'Mi cuestionario',
   'attempts/:attemptId': 'Desafío teórico',
   'attempts/practica': 'Desafío de práctica',
@@ -238,12 +237,10 @@ describe('theoretical challenge authorization', () => {
     expect(paths).toContain('generator/:cohortId/requests/:requestId');
   });
 
-  it('keeps the shortcut to a new quiz behind the professor guard of the authoring route', () => {
+  it('sends the old shortcut to a new quiz to the courses: quizzes are created from their node', () => {
     const shortcut = ROUTES.find(route => route.path === 'quizzes/new');
-    const authoring = ROUTES.find(route => route.path === 'authoring/:challengeId');
 
-    expect(shortcut?.redirectTo).toMatch(/^authoring\//);
-    expect(authoring?.canMatch?.length).toBe(1);
+    expect(shortcut?.redirectTo).toBe('/courses');
   });
 
   it('sends the crumb of each group to a screen the group contains', () => {

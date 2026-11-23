@@ -214,6 +214,14 @@ describe('CohortAttemptsPageComponent', () => {
     vi.useRealTimers();
   });
 
+  it('refreshes the history on its own every 15 seconds, and not before', () => {
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(14_999);
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it('groups the course history by challenge, hides unattempted challenges and paginates', () => {
     const page = fixture.componentInstance;
     expect(page.cohortId()).toBe('course-1');

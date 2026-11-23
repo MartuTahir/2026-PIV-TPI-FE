@@ -43,11 +43,9 @@ describe('breadcrumb of the challenge screens', () => {
     const seen: Record<string, string[]> = {};
 
     for (const url of [
-      '/challenges/new',
-      '/challenges/x/edit',
       '/challenges/practical/setup/x',
       '/challenges/practical/edit/x',
-      '/challenges/theoretical/quizzes',
+      '/challenges/theoretical/history/x',
     ]) {
       await router.navigateByUrl(url);
       seen[url] = breadcrumbs.items().map(item => item.label);

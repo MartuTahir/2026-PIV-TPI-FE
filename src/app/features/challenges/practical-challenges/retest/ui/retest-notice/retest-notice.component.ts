@@ -39,6 +39,7 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
           genericButton
           variant="secondary"
           [routerLink]="['/challenges', 'practical', 'retest', challengeId()]"
+          queryParamsHandling="preserve"
         >
           {{ 'challengeRetest.notice.action' | t }}
         </a>
@@ -49,6 +50,7 @@ import { ChallengeRetestService } from '../../data-access/challenge-retest.servi
         variant="link"
         size="sm"
         [routerLink]="['/challenges', 'practical', 'retest', challengeId()]"
+        queryParamsHandling="preserve"
       >
         {{ 'challengeRetest.notice.open' | t }}
       </a>

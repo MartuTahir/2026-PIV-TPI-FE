@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
 
@@ -35,6 +43,8 @@ export class QuizQuestionRowComponent {
 
   /** Whether the question is the last one, so the menu does not offer to move it down. */
   readonly last = input(false);
+  /** Read-only view: disables points editing and hides row actions. */
+  readonly readOnly = input(false, { transform: booleanAttribute });
 
   /** The menu moved the question one place up (-1) or down (1). */
   readonly move = output<-1 | 1>();
@@ -58,6 +68,7 @@ export class QuizQuestionRowComponent {
 
   /** Runs the entry picked in the ⋮ menu. */
   onMenuSelect(item: GenericMenuItem): void {
+    if (this.readOnly()) return;
     if (item.id === 'edit') this.edit.emit();
     else if (item.id === 'up') this.move.emit(-1);
     else if (item.id === 'down') this.move.emit(1);
