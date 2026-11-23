@@ -888,6 +888,7 @@
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "Não foi possível gerar o repositório do prático. Escreva os testes e o starter no editor de modelos.",
       "COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE": "O conteúdo do prático ainda não está completo no seu repositório. O que falta aparece abaixo: complete-o no editor do desafio e toque em «Tentar novamente».",
       "COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED": "O motor não aceitou o código ou os testes do prático. O detalhe devolvido aparece abaixo; corrija o JSON e importe de novo.",
+      "COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE": "O template do prático mudou no repositório enquanto era carregado. Tente a importação de novo para carregá-lo.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "O repositório do desafio prático ainda está sendo preparado. Toque em “Tentar novamente” em alguns minutos para publicá-lo e habilitar seu nó.",
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "O desafio ainda está sendo preparado. Toque em “Tentar novamente” em alguns minutos para publicá-lo.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "Não foi possível criar o repositório do desafio prático. Tente novamente; se continuar falhando, revise-o no editor do desafio.",
@@ -22129,6 +22130,8 @@
         },
         "blockedMessage": "Não foi criado porque depende de um elemento que falhou ou ainda está pendente.",
         "githubRateLimited": "O GitHub limitou as solicitações, então o repositório ainda não foi criado.",
+        "skipped": "{{ count }} etapas ficaram de fora de propósito, por exemplo os desafios não publicados porque a publicação estava desligada.",
+        "visibilityFailed": "Não foi possível aplicar a visibilidade de {{ count }} unidades ou seções. Ajuste pelo curso.",
         "unknownError": "Aconteceu algo inesperado. Tente de novo ou verifique o elemento no curso.",
         "detailLabel": "Detalhe do servidor",
         "codeLabel": "Código",
@@ -22169,6 +22172,12 @@
         },
         "routeLeaveMessage": "Há uma importação em andamento. Se você sair agora, ela fica incompleta e pode ser retomada depois pelo curso.",
         "routeLeaveConfirm": "Sair mesmo assim"
+      },
+      "agent": {
+        "title": "O assistente preparou este curso",
+        "body": "Ele foi criado pelo assistente com o documento que você pediu. Unidades e seções ficam ocultas até você concluir a importação; ao concluir, aparecem conforme o documento.",
+        "summary": "Unidades: {{ units }} · Seções: {{ sections }} · Desafios teóricos: {{ theoretical }} · Desafios práticos: {{ practical }}.",
+        "complete": "Concluir e publicar desafios"
       },
       "banner": {
         "title": "Importação incompleta",

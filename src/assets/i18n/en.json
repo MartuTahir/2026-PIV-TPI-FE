@@ -888,6 +888,7 @@
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
       "COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE": "The practical content is not complete in its repository yet. What is missing is listed below: complete it in the challenge editor and press Retry.",
       "COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED": "The engine did not accept the code or the tests of the practical. The detail it returned is shown below; fix the JSON and import again.",
+      "COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE": "The practical's template changed in its repository while it was loading. Retry the import to load it again.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "The practical challenge's repository is still being prepared. Press “Retry” in a few minutes to publish it and enable its node.",
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "The challenge is still being prepared. Try publishing it again in a few minutes.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
@@ -22129,6 +22130,8 @@
         },
         "blockedMessage": "Not created because it depends on an element that failed or is still pending.",
         "githubRateLimited": "GitHub limited the requests, so the repository was not created yet.",
+        "skipped": "{{ count }} steps were left out on purpose, for example challenges not published because publication was off.",
+        "visibilityFailed": "Visibility could not be applied to {{ count }} units or sections. Adjust it from the course.",
         "unknownError": "Something unexpected happened. Retry or check the element in the course.",
         "detailLabel": "Server detail",
         "codeLabel": "Code",
@@ -22169,6 +22172,12 @@
         },
         "routeLeaveMessage": "An import is running. If you leave now, it stays incomplete and you can resume it later from the course.",
         "routeLeaveConfirm": "Leave anyway"
+      },
+      "agent": {
+        "title": "The assistant prepared this course",
+        "body": "The AI assistant created it from the document you asked for. Units and sections stay hidden until you complete the import; completing it shows them as the document says.",
+        "summary": "Units: {{ units }} · Sections: {{ sections }} · Theoretical challenges: {{ theoretical }} · Practical challenges: {{ practical }}.",
+        "complete": "Complete and publish challenges"
       },
       "banner": {
         "title": "Import incomplete",

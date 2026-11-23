@@ -8,6 +8,7 @@ import { idempotencyKey, IDEMPOTENCY_KEY_MAX_LENGTH } from './course-import.api.
 import {
   buildCourseImportRequest,
   buildExpectedSteps,
+  documentCounts,
   documentOfPayload,
   mapChallengeToMotor,
   mapDocumentToForm,
@@ -727,5 +728,52 @@ describe('practical template in the payload', () => {
       courseCohortId: 'cohort-1',
     });
     expect(body).not.toHaveProperty('template');
+  });
+});
+
+describe('documentCounts', () => {
+  it('counts units, sections and challenges by type, for the summary of an agent import', () => {
+    const unit = (
+      ref: string,
+      challenges: CourseImportDocument['units'][number]['challenges'],
+    ): CourseImportDocument['units'][number] => ({
+      ref,
+      name: `Unidad ${ref}`,
+      isVisible: true,
+      challenges,
+      sections: [
+        {
+          ref: `${ref}-s1`,
+          name: 'Sección 1',
+          isVisible: true,
+          materials: [],
+          quizzes: [],
+          pendingFiles: [],
+        },
+        {
+          ref: `${ref}-s2`,
+          name: 'Sección 2',
+          isVisible: true,
+          materials: [],
+          quizzes: [],
+          pendingFiles: [],
+        },
+      ],
+    });
+    const theory = DOC.units[0].challenges.find(challenge => challenge.type === 'THEORETICAL');
+    const practical = DOC.units[0].challenges.find(challenge => challenge.type === 'PRACTICAL');
+    if (!theory || !practical) throw new Error('the fixture has both challenge types');
+
+    const counts = documentCounts({
+      ...DOC,
+      units: [unit('u1', [theory, practical]), unit('u2', [])],
+    });
+
+    expect(counts).toEqual({
+      units: 2,
+      sections: 4,
+      theoreticalChallenges: 1,
+      practicalChallenges: 1,
+    });
   });
 });

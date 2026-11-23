@@ -31,6 +31,7 @@ import {
   GenericIcon,
   GenericMenuItem,
   GenericSelect,
+  GenericSwitch,
   type GenericSelectOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
@@ -106,6 +107,7 @@ import type { CourseImportResponse } from '../../data-access/course-import/cours
 import { COURSE_JSON_IMPORT_ENABLED } from '../../data-access/course-import/course-import.flag';
 import {
   buildExpectedSteps,
+  documentCounts,
   documentOfPayload,
 } from '../../data-access/course-import/course-import.mapper';
 import {
@@ -157,6 +159,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
     GenericIcon,
     GenericSelect,
     GenericSpinner,
+    GenericSwitch,
     CourseImportRunComponent,
     CourseTabHeaderComponent,
     SectionDeleteConfirmModalComponent,
@@ -254,25 +257,51 @@ const STUDENT_REVALIDATION_MS = 45_000;
       <section class="general-page-container" [attr.aria-label]="'courses.general.aria' | t">
         <!-- An import of this course that stopped halfway: any teacher who can edit it may resume it. -->
         @if (incompleteImport(); as openImport) {
-          <generic-callout
-            class="course-import-banner"
-            tone="warning"
-            [title]="importBannerTitle()"
-          >
-            <p>{{ 'courses.import.banner.body' | t }}</p>
-            <generic-button
-              action
-              variant="primary"
-              size="sm"
-              (click)="resumeImport(openImport.importId)"
+          @if (openImport.createdByAgent) {
+            <!-- An import the teacher's AI assistant prepared: the teacher reviews it and publishes its challenges. -->
+            <generic-callout
+              class="course-import-banner course-import-agent"
+              tone="warning"
+              [title]="'courses.import.agent.title' | t"
             >
-              {{ 'courses.import.banner.retry' | t }}
-            </generic-button>
-          </generic-callout>
+              <p>{{ 'courses.import.agent.body' | t }}</p>
+              <p class="course-import-agent-summary">{{ agentSummary() }}</p>
+              <generic-switch
+                [label]="'courses.import.ui.content.publishSwitch' | t"
+                [(checked)]="agentPublish"
+              />
+              <p class="import-sub">{{ 'courses.import.ui.content.publishHint' | t }}</p>
+              <generic-button
+                action
+                variant="primary"
+                size="sm"
+                (click)="resumeAgentImport(openImport.importId)"
+              >
+                {{ 'courses.import.agent.complete' | t }}
+              </generic-button>
+            </generic-callout>
+          } @else {
+            <generic-callout
+              class="course-import-banner"
+              tone="warning"
+              [title]="importBannerTitle()"
+            >
+              <p>{{ 'courses.import.banner.body' | t }}</p>
+              <generic-button
+                action
+                variant="primary"
+                size="sm"
+                (click)="resumeImport(openImport.importId)"
+              >
+                {{ 'courses.import.banner.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
         }
         @if (resumeImportId(); as importId) {
           <app-course-import-run
             [resumeImportId]="importId"
+            [resumePublish]="resumePublish()"
             (finished)="onResumedImportFinished()"
             (closed)="closeResumedImport()"
           />
@@ -1492,6 +1521,23 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   );
   /** Import the teacher chose to resume; its run drawer is mounted while this is set. */
   readonly resumeImportId = signal<string | null>(null);
+  /** Publication switch the resume carries: set by the agent banner's button, null otherwise. */
+  readonly resumePublish = signal<boolean | null>(null);
+  /** The switch of the agent banner: publish the challenges when the teacher completes the import. */
+  readonly agentPublish = signal(true);
+  /** What an import an agent prepared holds, as the banner reads it: counts from its payload. */
+  readonly agentSummary = computed(() => {
+    this.i18n.lang();
+    const payload = this.incompleteImport()?.payload;
+    if (!payload) return '';
+    const counts = documentCounts(documentOfPayload(payload));
+    return this.i18n.t('courses.import.agent.summary', {
+      units: counts.units,
+      sections: counts.sections,
+      theoretical: counts.theoreticalChallenges,
+      practical: counts.practicalChallenges,
+    });
+  });
   readonly importBannerTitle = computed(() => {
     this.i18n.lang();
     const item = this.incompleteImport();
@@ -1507,6 +1553,16 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private leaveImportDecision: ((leave: boolean) => void) | null = null;
 
   resumeImport(importId: string): void {
+    this.resumePublish.set(null);
+    this.resumeImportId.set(importId);
+  }
+
+  /**
+   * Completes an import an agent prepared, with the publication switch of its banner: the run starts
+   * from this click, never when the page loads.
+   */
+  resumeAgentImport(importId: string): void {
+    this.resumePublish.set(this.agentPublish());
     this.resumeImportId.set(importId);
   }
 
@@ -1570,6 +1626,7 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
 
   closeResumedImport(): void {
     this.resumeImportId.set(null);
+    this.resumePublish.set(null);
     this.openImports.reload();
   }
 

@@ -2434,6 +2434,53 @@ describe('CohortGeneralPageComponent course import banner', () => {
     expect(fixture.debugElement.query(By.css('.course-import-banner'))).toBeNull();
   });
 
+  describe('an import an agent prepared', () => {
+    const agentImport = {
+      ...openImport,
+      importId: 'imp-agent',
+      createdByAgent: true,
+      payload: {
+        format: 'tpi.course-create/v1',
+        subject: { id: 'base-1' },
+        cohort: { displayName: 'Cohorte 2026' },
+        units: [],
+      },
+    } as unknown as CourseImportResponse;
+
+    it('shows the assistant banner with its summary and switch, not the generic retry', async () => {
+      const { fixture } = await render({ flag: true, open: [agentImport] });
+
+      const banner = fixture.debugElement.query(By.css('.course-import-agent'));
+      expect(banner).not.toBeNull();
+      const text = (banner.nativeElement as HTMLElement).textContent ?? '';
+      expect(text).toContain('courses.import.agent.title');
+      expect(text).toContain('courses.import.agent.summary');
+      expect(
+        fixture.debugElement.query(By.css('.course-import-agent generic-switch')),
+      ).not.toBeNull();
+    });
+
+    it('does not start the run when the page loads', async () => {
+      const { fixture, orchestrator } = await render({ flag: true, open: [agentImport] });
+
+      expect(orchestrator.resume).not.toHaveBeenCalled();
+      expect(fixture.debugElement.query(By.css('app-course-import-run'))).toBeNull();
+    });
+
+    it('starts the run from its complete button, with the publication switch of the banner', async () => {
+      const { fixture, orchestrator } = await render({ flag: true, open: [agentImport] });
+      fixture.componentInstance.agentPublish.set(false);
+      fixture.detectChanges();
+
+      const button = fixture.debugElement.query(By.css('.course-import-agent generic-button'));
+      (button.nativeElement as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(orchestrator.resume).toHaveBeenCalledWith('imp-agent', { publish: false });
+      expect(fixture.debugElement.query(By.css('app-course-import-run'))).not.toBeNull();
+    });
+  });
+
   it('does not look for imports when the JSON import is off', async () => {
     const { fixture, importApi } = await render({ flag: false, open: [openImport] });
 

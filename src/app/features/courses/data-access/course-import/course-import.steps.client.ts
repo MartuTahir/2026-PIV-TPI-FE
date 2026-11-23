@@ -168,6 +168,17 @@ export class CoursePracticalProvisioningFailedError extends Error {
 }
 
 /**
+ * The template branches moved while the template was being loaded, and the files that are there are
+ * not the document's. The base is stale: the run must read it again, so nothing is rotated.
+ */
+export class CoursePracticalTemplateStaleError extends Error {
+  constructor() {
+    super('The practical challenge template changed while it was being loaded');
+    this.name = 'CoursePracticalTemplateStaleError';
+  }
+}
+
+/**
  * Sha of a branch that does not exist. The backend reads a missing ref as this value, so a missing
  * `tests` branch is sent as it is. A missing `main` is never sent: a READY repository has one.
  */
