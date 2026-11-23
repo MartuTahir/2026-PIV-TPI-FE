@@ -3,7 +3,11 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { ChecklistCode, CopilotStage } from '../../data-access/copilot/copilot.models';
+import {
+  ChecklistCode,
+  CHECKLIST_CODES,
+  CopilotStage,
+} from '../../data-access/copilot/copilot.models';
 import { CopilotDraftItemsComponent } from './copilot-draft-items.component';
 import { CopilotItemEvent, CopilotItemsView } from './copilot-items.models';
 import { CopilotTaskView, STAGE_KEY } from './copilot-journey';
@@ -45,4 +49,14 @@ export class CopilotTaskListComponent {
 
   /** Stage key of a task, for its translations. */
   readonly stageKey = STAGE_KEY;
+
+  /** Translation key of a stage; a newer server value falls back to a readable one, never a raw key. */
+  stageKeyOf(stage: CopilotStage): string {
+    return STAGE_KEY[stage] ?? 'unknown';
+  }
+
+  /** Translation key of a checklist item; an unknown new code falls back instead of leaking a key. */
+  checklistKey(code: ChecklistCode): string {
+    return (CHECKLIST_CODES as readonly string[]).includes(code) ? code : 'unknown';
+  }
 }

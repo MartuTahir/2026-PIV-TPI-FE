@@ -432,6 +432,82 @@ describe('copilot presentational pieces', () => {
       expect(shown).not.toMatch(/\b(25|60|90)\b/);
       expect(shown.toLowerCase()).not.toContain('ancla');
     });
+
+    it('never shows the arbiter rule id, only its human outcome', () => {
+      const fixture = setUp({
+        kind: 'rehearsal',
+        canRehearse: true,
+        rows: [
+          {
+            index: 0,
+            name: 'Caso uno',
+            confirmed: true,
+            rehearsal: 'DONE',
+            notes: [{ key: 'claridad', name: 'Claridad', score: 60 }],
+            evaluator: [{ key: 'claridad', name: 'Claridad', score: 45 }],
+            doubtful: [],
+            team: {
+              has_differences: true,
+              dimensions: [
+                {
+                  key: 'claridad',
+                  outcome: 'ARBITER_RESOLVED',
+                  primary: 60,
+                  secondary: 45,
+                  chosen: 'PRIMARY',
+                  rule: 'rubric:clarity',
+                  final: 60,
+                },
+              ],
+            },
+          },
+        ],
+      });
+
+      const shown = textOf(root(fixture));
+      expect(shown).toContain('calibrationFlow.review.team.ARBITER_RESOLVED');
+      expect(shown).not.toContain('rubric:clarity');
+      expect(shown).not.toContain('docente:7');
+    });
+
+    it('disables the mass rehearsal while a turn runs, instead of doing nothing', () => {
+      const fixture = setUp({
+        kind: 'rehearsal',
+        canRehearse: false,
+        rows: [
+          {
+            index: 0,
+            name: 'Caso uno',
+            confirmed: true,
+            rehearsal: 'DONE',
+            notes: [],
+            evaluator: null,
+            doubtful: [],
+          },
+        ],
+      });
+      expect(buttonByKey(fixture, 'calibrationCopilot.edit.rehearseAll')?.disabled).toBe(true);
+    });
+
+    it('falls back to a readable state when the server sends an unknown rehearsal value', () => {
+      const fixture = setUp({
+        kind: 'rehearsal',
+        canRehearse: true,
+        rows: [
+          {
+            index: 0,
+            name: 'Caso uno',
+            confirmed: true,
+            rehearsal: 'UNKNOWN_STATE' as never,
+            notes: [],
+            evaluator: null,
+            doubtful: [],
+          },
+        ],
+      });
+      expect(textOf(root(fixture))).toContain('calibrationCopilot.rehearsal.unknown');
+      expect(textOf(root(fixture))).not.toContain('UNKNOWN_STATE');
+    });
   });
 
   describe('journey map', () => {
@@ -488,6 +564,14 @@ describe('copilot presentational pieces', () => {
       expect(textOf(root(fixture).querySelector('.sentence'))).toBe(
         'calibrationCopilot.summary.sentence',
       );
+    });
+
+    it('says it is sending while the handoff is in flight', () => {
+      const fixture = setUp(true, true);
+      fixture.componentRef.setInput('handingOff', true);
+      fixture.detectChanges();
+      expect(buttonByKey(fixture, 'calibrationCopilot.actions.handoffBusy')).toBeTruthy();
+      expect(buttonByKey(fixture, 'calibrationCopilot.actions.handoffBusy')?.disabled).toBe(true);
     });
   });
 
@@ -654,6 +738,34 @@ describe('copilot presentational pieces', () => {
       expect(textOf(root(fixture).querySelector('.progress'))).toContain(
         'calibrationCopilot.phases.drafting',
       );
+    });
+
+    it('explains the message limit and offers the manual method when it is reached', () => {
+      const fixture = setUp({ limitReached: true, canSend: false });
+      expect(textOf(root(fixture).querySelector('.limit'))).toContain(
+        'calibrationCopilot.limitReached',
+      );
+      let manual = 0;
+      fixture.componentInstance.otherMethod.subscribe(() => manual++);
+      buttonByKey(fixture, 'calibrationCopilot.chat.otherMethod')?.click();
+      expect(manual).toBe(1);
+    });
+
+    it('offers starting a new conversation when the session expired or is missing', () => {
+      const fixture = setUp({
+        failure: {
+          tone: 'danger',
+          text: 'errors.byCode.COPILOT_SESSION_EXPIRED',
+          retry: false,
+          otherMethod: true,
+          reload: false,
+          restart: true,
+        },
+      });
+      let restarted = 0;
+      fixture.componentInstance.restart.subscribe(() => restarted++);
+      buttonByKey(fixture, 'calibrationCopilot.actions.abandon')?.click();
+      expect(restarted).toBe(1);
     });
   });
 });

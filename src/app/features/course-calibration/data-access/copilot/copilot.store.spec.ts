@@ -143,6 +143,24 @@ describe('CopilotStore', () => {
     expect(completed).toHaveBeenCalledTimes(1);
   });
 
+  it('tells the real state of the last write: idle on load, saving, saved, or error', () => {
+    setUp();
+    const pending = new Subject<SessionView>();
+    api.patchDraft.mockReturnValueOnce(pending);
+    store.enter('c-1');
+    expect(store.saveState()).toBe('idle');
+
+    store.editDraft([{ op: 'approve_summary' }]);
+    expect(store.saveState()).toBe('saving');
+    pending.next(sessionView());
+    pending.complete();
+    expect(store.saveState()).toBe('saved');
+
+    api.patchDraft.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    store.editDraft([{ op: 'approve_summary' }]);
+    expect(store.saveState()).toBe('error');
+  });
+
   it('resumes polling a restored turn after repeated failures without sending it again', () => {
     setUp();
     const pending = turnView({ id: 'reply-9', status: 'RUNNING' });
@@ -334,6 +352,25 @@ describe('CopilotStore', () => {
     expect(store.notice()).toBe('COPILOT_PROVIDER_UNAVAILABLE');
     expect(store.composer()).toBe('Hola #fallar');
     expect(store.hasPendingTurn()).toBe(false);
+  });
+
+  it('never turns an unknown turn error code into an i18n key', () => {
+    setUp();
+    store.enter('c-1');
+    store.composer.set('Hola');
+    api.turn.mockReturnValue(
+      of(
+        finished(sessionView(), {
+          status: 'FAILED',
+          error_code: 'SOME_FUTURE_CODE' as never,
+        }),
+      ),
+    );
+
+    store.send('Hola');
+    vi.advanceTimersByTime(5_000);
+
+    expect(store.notice()).toBe('COPILOT_PROVIDER_UNAVAILABLE');
   });
 
   it('retries a failed terminal turn with its original key and revision', () => {

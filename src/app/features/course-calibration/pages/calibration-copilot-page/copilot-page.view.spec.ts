@@ -98,13 +98,29 @@ describe('copilot page view builders', () => {
         otherMethod: true,
       });
       expect(failureOf('COPILOT_INVALID_RESPONSE', translate)).toMatchObject({
-        retry: false,
+        retry: true,
         otherMethod: false,
       });
       expect(failureOf('COPILOT_TURN_IN_PROGRESS', translate)).toMatchObject({
         retry: false,
         otherMethod: false,
         reload: false,
+      });
+    });
+
+    it('offers the action each copy promises: reload, restart, or the manual method', () => {
+      expect(failureOf('COPILOT_PROPOSAL_NOT_PENDING', translate)).toMatchObject({
+        reload: true,
+      });
+      expect(failureOf('COPILOT_TURN_NOT_FOUND', translate)).toMatchObject({
+        reload: true,
+      });
+      expect(failureOf('COPILOT_SESSION_EXPIRED', translate)).toMatchObject({
+        restart: true,
+        otherMethod: true,
+      });
+      expect(failureOf('COPILOT_SESSION_NOT_FOUND', translate)).toMatchObject({
+        restart: true,
       });
     });
 

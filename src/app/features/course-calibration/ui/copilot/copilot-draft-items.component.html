@@ -421,7 +421,7 @@
                 [class.good]="row.rehearsal === 'DONE'"
                 [class.warn]="row.rehearsal !== 'DONE'"
               >
-                {{ rehearsalKey[row.rehearsal] | t }}
+                {{ rehearsalKeyOf(row.rehearsal) | t }}
               </span>
               @if (!row.team && row.doubtful.length) {
                 <span class="pill warn">
@@ -452,9 +452,6 @@
                         }
                         @if (result.final !== undefined && result.final !== null) {
                           ({{ result.final }})
-                        }
-                        @if (result.rule) {
-                          · {{ result.rule }}
                         }
                       }
                     }
@@ -497,6 +494,7 @@
         variant="primary"
         size="sm"
         type="button"
+        [disabled]="!canRehearse()"
         (click)="emit({ type: 'rehearse', index: null })"
       >
         {{ 'calibrationCopilot.edit.rehearseAll' | t }}

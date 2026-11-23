@@ -119,7 +119,10 @@ export class CopilotDraftItemsComponent {
   });
 
   readonly sourceKey = SOURCE_KEY;
-  readonly rehearsalKey = REHEARSAL_KEY;
+  /** Translation key of a rehearsal state; a newer server value falls back to a readable one. */
+  rehearsalKeyOf(value: CaseRehearsal): string {
+    return REHEARSAL_KEY[value] ?? 'calibrationCopilot.rehearsal.unknown';
+  }
   /** The gap, in points, from which a rehearsal is flagged: the same one of the review. */
   readonly doubtGap = DOUBT_GAP;
   readonly levelKey = LEVEL_KEY;
