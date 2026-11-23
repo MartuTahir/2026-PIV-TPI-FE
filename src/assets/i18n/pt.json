@@ -25408,7 +25408,6 @@
       "sunset": "Pôr do sol",
       "night": "Noite",
       "back": "Voltar para Meus Cursos",
-      "backToCourses": "Voltar para Meus Cursos",
       "loading": "Carregando doca...",
       "sidebar": {
         "aria": "Conteúdo do curso",
@@ -25672,7 +25671,6 @@
         "professorPrefix": "Prof. {{ name }}",
         "saveFailed": "Falha ao salvar o personagem. Verifique sua conexão e tente novamente."
       },
-      "backToCourse": "Voltar ao curso",
       "sceneAria": "Cenário 3D interativo do cais",
       "errorTitle": "Não conseguimos iniciar o cais 3D",
       "errorInit": "Seu navegador ou dispositivo não oferece suporte à aceleração 3D WebGL.",

@@ -25404,7 +25404,6 @@
       "sunset": "Atardecer",
       "night": "Noche",
       "back": "Volver a Mis Cursos",
-      "backToCourses": "Volver a Mis Cursos",
       "loading": "Cargando muelle...",
       "sidebar": {
         "aria": "Contenido del curso",
@@ -25668,7 +25667,6 @@
         "professorPrefix": "Prof. {{ name }}",
         "saveFailed": "Error al guardar el personaje. Revisá tu conexión e intentá de nuevo."
       },
-      "backToCourse": "Volver al curso",
       "sceneAria": "Escenario 3D interactivo del muelle",
       "errorTitle": "No pudimos iniciar el muelle 3D",
       "errorInit": "Tu navegador o dispositivo no soporta aceleración 3D WebGL.",
