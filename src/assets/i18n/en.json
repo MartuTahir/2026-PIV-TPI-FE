@@ -2701,6 +2701,8 @@
       "opensAfterDeadline": "The opening must be before the deadline.",
       "titleRequired": "Enter a challenge title.",
       "titleTooLong": "The title cannot exceed 100 characters.",
+      "titleNoHtml": "The title cannot contain HTML tags.",
+      "titleDuplicate": "A challenge with this title already exists. Choose another one.",
       "descriptionTooLong": "The description cannot exceed 500 characters.",
       "typeRequired": "Select a valid challenge type.",
       "difficultyRequired": "Select a valid difficulty.",
@@ -8362,24 +8364,21 @@
     "tabStudents": "Students",
     "search": "Search by last and first name",
     "clearSearch": "Clear search",
-    "groupsEmpty": "This cohort has no groups yet. You can create them under «Create or edit course groups».",
+    "groupsEmpty": "This cohort has no groups yet. You can create them with «Manage groups».",
     "studentsEmpty": "No students match.",
-    "chosen": "Chosen",
-    "removeNamed": "Remove {{ name }} from the audience",
-    "unknownGroup": "Group (no longer exists)",
     "remove": "Remove",
+    "staleNotice": "{{ count }} picks are no longer in the course.",
+    "nounGroups": "groups",
+    "nounStudents": "students",
     "loadFailedTitle": "We could not load groups and students",
     "loadFailedBody": "Reload the page to choose again.",
-    "unknownStudent": "Student (no longer in the cohort)",
-    "loadingStudent": "Loading student…",
-    "unidentifiedStudent": "We could not identify the student",
     "save": "Save audience",
     "saveFailed": "We could not save who can take it. You can try again from Audience.",
     "restrictedLocked": "This challenge is only enabled for some students of the course. If you think this is a mistake, check with your teacher.",
     "action": "Audience",
     "actionTooltip": "Choose which students can start this challenge",
     "nobodyPicked": "Pick at least one group or student, or go back to «Everyone».",
-    "manageGroups": "Create or edit course groups",
+    "manageGroups": "Manage groups",
     "drawerTitle": "Who can take it",
     "drawerDescription": "Pick the groups and students who can start this challenge, or leave it on All students.",
     "continue": "Continue",
@@ -8779,6 +8778,7 @@
       "incomplete": "Complete questions {{positions}} before saving.",
       "problems": "Question fields still required",
       "saveError": "Question {{ position }} could not be saved to your bank: {{ reason }}",
+      "saveErrorsSummary": "Could not save {{ count }} questions ({{ positions }}). Review the marked errors and try again.",
       "reviewFields": "review the marked fields."
     },
     "leave": {
@@ -8898,7 +8898,9 @@
       "wizardArcade": "The wizard quiz requires classic mode. Select that mode to continue.",
       "backendOver": "Scores add up to {{sum}} of {{total}}: {{amount}} are over.",
       "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version.",
-      "conflict": "We could not save the quiz in its current state. Open it from the challenge again to check its status."
+      "conflict": "We could not save the quiz in its current state. Open it from the challenge again to check its status.",
+      "serviceUnavailable": "The questions service is unavailable right now. Try again in a few minutes.",
+      "serviceUnavailableRetryAfter": "The service is unavailable; try again in {{ seconds }} seconds."
     },
     "draw": {
       "label": "Draw questions for each student",
@@ -18492,19 +18494,13 @@
         }
       },
       "team": {
-        "title": "Evaluation and calibration team",
-        "lede": "The models that grade students' AI use and help teachers calibrate. They apply to every course of the organization.",
         "members": {
-          "evaluator": {
-            "name": "Main evaluator",
-            "role": "Grades the AI use of every attempt. It is the model that calibration certifies."
-          },
           "evaluator_b": {
-            "name": "Second evaluator",
+            "name": "Second evaluator (Model B)",
             "role": "Grades the same attempt separately, without seeing the main one, to cross-check its grade. It should come from a different model family."
           },
           "evaluator_arbiter": {
-            "name": "Arbiter",
+            "name": "Evaluation arbiter",
             "role": "Steps in only where the two evaluators disagree on level: it picks one citing a rule or declares doubt."
           },
           "calibration_copilot": {
@@ -18528,10 +18524,6 @@
           "title": "Same family as the main evaluator",
           "body": "Two models of the same family tend to make the same mistakes, so the cross-check is worth less. You can save it, but a different family is better."
         },
-        "principal": {
-          "changeNote": "It is changed by proposing another model on the Evaluator card, and it follows calibration. When it changes, the calibrations that certified it are suspended.",
-          "change": "Change the main evaluator"
-        },
         "save": "Save",
         "readOnly": "You can see the team, but only an administrator can change it.",
         "loadError": "The team could not be loaded",
@@ -18544,11 +18536,6 @@
           "recalibrate": "Teachers of courses with a valid calibration will receive a notice to recalibrate.",
           "action": "Change",
           "copilotNote": "The change applies from the copilot's next conversation."
-        },
-        "empty": {
-          "title": "No credentials yet",
-          "body": "Add a credential with a chat model to build the team.",
-          "action": "Go to Providers"
         }
       },
       "policy": {
@@ -29167,7 +29154,8 @@
     "points": "Points",
     "markCorrectOption": "Mark as the correct option",
     "blankCorrectAnswer": "Correct answer of the blank",
-    "acceptedAny": "Any of these answers is accepted, ignoring case.",
+    "acceptedAny": "Any of these answers is accepted. Case- and accent-insensitive; leading and trailing spaces are ignored.",
+    "saComparisonHint": "Case- and accent-insensitive; leading and trailing spaces are ignored.",
     "removeAnswer": "Remove answer {{ n }}",
     "addAcceptedAnswer": "+ Add answer",
     "expectedValue": "Expected value",
@@ -29256,6 +29244,7 @@
       "varNameRepeated": "Variable {{ n }} repeats the name {{ name }}.",
       "varBoundsNumbers": "The bounds of variable {{ n }} must be numbers.",
       "varMinMax": "Variable {{ n }} must have a minimum lower than its maximum.",
+      "varBoundsLimit": "The bounds of variable {{ n }} are too large (up to 1,000,000,000).",
       "varIntegerBounds": "Variable {{ n }} is an integer: its bounds must be integers.",
       "varDecimalBounds": "Variable {{ n }} is a decimal: its bounds allow up to 2 decimals.",
       "blankPoints": "Blank {{ n }} must be worth a number of points greater than 0, with up to 5 decimals.",
@@ -29269,15 +29258,23 @@
       "calcMaxVars": "It can have at most {{ max }} variables.",
       "calcNoFormula": "The formula is missing.",
       "calcFormulaLong": "The formula is too long (at most {{ max }} characters).",
+      "calcFormulaBraces": "Write variables without braces, for example steps * 2.",
+      "calcFormulaSyntax": "The formula has a syntax error. Check operators and parentheses.",
       "calcFormulaUnknown": "The formula uses «{{ name }}», which is not a declared variable.",
       "calcVarUnused": "The variable «{{ name }}» is not used in the formula.",
+      "calcVariablesInvalid": "Check the declared variables and their ranges.",
+      "calcFormulaNotFinite": "The formula does not give a valid number for some variable values (for example, it divides by zero).",
+      "calcFormulaNotLinear": "In a simple calculated question the formula must be linear (for example, 2 * x + 1).",
       "calcStatementUnknown": "The statement uses {{ marker }}, which is not a declared variable.",
       "calcDistractors": "The number of distractors must be a whole number from {{ min }} to {{ max }}.",
       "calcTolerance": "The tolerance must be a number greater than or equal to 0.",
       "missingStatement": "The statement is missing.",
       "needTwoOptions": "It needs at least 2 options.",
+      "matchingDuplicateLeft": "There are duplicate concepts.",
       "needTwoItems": "It needs at least 2 items.",
+      "orderingDuplicateItems": "There are duplicate items.",
       "saNeedAnswer": "Enter at least one accepted answer.",
+      "saDuplicateAnswers": "There are duplicate answers (matching ignores case and accents).",
       "numExpected": "Enter a number as the expected value.",
       "numToleranceInvalid": "Enter a number greater than or equal to 0 as the tolerance.",
       "numToleranceNegative": "The tolerance cannot be negative.",
@@ -29288,7 +29285,7 @@
       "mwGapMinOptions": "Gap {{ n }} needs at least 2 options.",
       "mwGapBlank": "In gap {{ n }}, some options are not filled in.",
       "clozeMissingText": "The text with the blanks is missing.",
-      "clozeNoBlanks": "The text has no blanks: write _ where each blank goes.",
+      "clozeNoBlanks": "The text has no blanks: write ___ where each blank goes.",
       "clozeCountMismatch": "Blanks in the text: {{ count }}; configured blanks: {{ rows }}. Check the text.",
       "clozeSum": "The blanks add up to {{ sum }} points and must add up to {{ total }}.",
       "scoringCorrectRequired": "Tick at least one correct option.",
@@ -29689,6 +29686,8 @@
     "historyLoading": "Loading history...",
     "errorTitle": "We could not complete grading",
     "settledTitle": "Correction saved",
+    "settledInline": "Grade settled",
+    "lockedInline": "Correction period closed",
     "historyLoadError": "We could not load the history for this grading. Retry the query.",
     "historyEmptyTitle": "No history recorded",
     "historyEmptyDescription": "This grading has no previous grade changes.",
@@ -35063,6 +35062,7 @@
       "errors": {
         "noTests": "The execution returned no tests. Review the suites and selectors in tests/grading.yml and validate again.",
         "executionIncomplete": "Some tests or suites did not complete. Review the time limits and results before validating again.",
+        "executionIncompleteMissingSelectors": "The tests referenced in tests/grading.yml were not found: {{ selectors }}. Check the suite or method names and validate again.",
         "timeout": "Validation exceeded the waiting time. Your changes remain in the editor. Check the status before retrying; execution may still be running.",
         "executionUnavailable": "Sandbox could not start the execution. Your changes remain in the editor. Retry when the service is available.",
         "tooLarge": "The request exceeds the allowed size. Draft previews accept up to 100 files and 512 KiB; saves are also subject to the server request limit. Reduce the content and retry.",
@@ -35407,6 +35407,10 @@
     "fileName": "File name",
     "folderName": "Folder path",
     "createIn": "Create in {{ directory }}",
+    "creationInDirectory": "Will be created in {{ dir }}/",
+    "creationInRoot": "Will be created at the project root.",
+    "creationPathPreview": "Path to create: {{ path }}",
+    "creationUseRoot": "Use root",
     "contextActions": "Explorer actions",
     "resizeExplorer": "Resize file explorer",
     "collapseExplorer": "Collapse file explorer",
@@ -41527,7 +41531,7 @@
     "contentError": "Could not load the quiz for this challenge.",
     "loading": "Loading graded answers...",
     "loadErrorTitle": "Could not load the answers",
-    "expiredBody": "The deadline to revise this answer has passed. The previous grade remains and the revision was not saved.",
+    "expiredBody": "The correction period of this submission has closed, so its grades can no longer be changed. This revision was not saved and the current grade stays.",
     "bulk": {
       "openButton": "Revise the {{ count }} answers",
       "confirmButton": "Revise {{ count }} answers",
@@ -45869,6 +45873,7 @@
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
       "hideFailed": "The challenge was published, but its node could not be hidden. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
+      "theoryServiceUnavailable": "The challenge and its node were saved, but the question service is not available right now. Try «Retry» in a few minutes: no other challenge is created.",
       "editNotLoaded": "The challenge could not be loaded for editing. Reload the page and try again. Nothing was saved.",
       "editContentPartial": "The challenge was saved, but the questions were not: {{ reason }}",
       "editGeneralPartial": "The node was saved, but the general data of the challenge were not: {{ reason }}",
@@ -45877,6 +45882,10 @@
     "leaveDraft": "The challenge was already created as a draft and is not added to the section. It stays in the «Challenge catalog», where you can keep editing or archive it.",
     "toast": {
       "added": "«{{ name }}» was added to the section."
+    },
+    "draftRestored": {
+      "message": "We restored your unsaved draft.",
+      "discard": "Start over"
     },
     "node": {
       "title": "Challenge source and icon",
@@ -46091,6 +46100,8 @@
       "title": "Challenge rules",
       "description": "They come with default values. Change only what you need.",
       "resetDefaults": "Reset to default values",
+      "resetToast": "Rule defaults were restored.",
+      "undoReset": "Undo",
       "difficultyLabel": "Difficulty",
       "difficulty": {
         "BASIC": "Easy",

@@ -351,43 +351,35 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       expect(walkway.openIndex()).toBe(1);
     });
 
-    it('walks back to the last question after "Seguir jugando" when nothing is left, and stays there with no dialog', () => {
+    it('walks back to the last question after "Seguir jugando" when nothing is left, and opens its dialog by itself', () => {
       render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
       reachTheDoor();
-      // The station the walk ends at: the private stand point of the last question.
       const station = (
         walkway as unknown as { questionStandX(index: number, side: -1 | 1): number }
       ).questionStandX(2, -1);
 
       walkway.cancelExit();
-      runUntil(() => walkway.playerX() === station);
+      runUntil(() => walkway.openIndex() !== null);
 
+      // The student presses nothing: the player arrived and the dialog is already open.
       expect(walkway.playerX()).toBe(station);
-      expect(walkway.standingAtLast()).toBe(true);
-      expect(walkway.openIndex()).toBeNull();
+      expect(walkway.openIndex()).toBe(2);
+      // It walked back from the door, towards the start, but talks looking at the character.
+      expect(walkway.facingLeft()).toBe(false);
       expect(walkway.confirmingExit()).toBe(false);
-      expect(walkway.waitingAtDoor()).toBe(false);
-      expect(walkway.promptLabel()).not.toBeNull();
-
-      // Nothing walks it back to the mailbox by itself, and the confirmation does not come back.
-      runUntil(() => false, 3);
-
-      expect(walkway.playerX()).toBe(station);
-      expect(walkway.confirmingExit()).toBe(false);
-    });
-
-    it('walks to the door again from the last question with E, and asks there', () => {
-      render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
-      reachTheDoor();
-      walkway.cancelExit();
-      runUntil(() => walkway.standingAtLast());
-
-      walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
-      runUntil(() => walkway.confirmingExit());
-
-      expect(walkway.confirmingExit()).toBe(true);
       expect(walkway.standingAtLast()).toBe(false);
       expect(walkway.waitingAtDoor()).toBe(false);
+    });
+
+    it('with a single question, "Seguir jugando" takes the player back to it and opens the dialog', () => {
+      render('FREE', { 1: { value: true } }, questions.slice(0, 1));
+      reachTheDoor();
+
+      walkway.cancelExit();
+      runUntil(() => walkway.openIndex() !== null);
+
+      expect(walkway.openIndex()).toBe(0);
+      expect(walkway.confirmingExit()).toBe(false);
     });
 
     it('goes through the door, then the result may show once the scene is closed', () => {

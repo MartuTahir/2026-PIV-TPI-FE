@@ -161,6 +161,32 @@ describe('InlineAttemptWorkbenchComponent', () => {
     ).toContain('Volver a la unidad');
   });
 
+  it('once graded, leads on to the summary of the attempt and leaves the way back second', () => {
+    fixture.componentRef.setInput('submitted', true);
+    fixture.componentRef.setInput('locked', true);
+    fixture.componentRef.setInput('backLink', ['/roadmap/play', 'c-1', 's-1']);
+    fixture.componentRef.setInput('summaryLink', ['/attempts', 'a-1', 'review']);
+    fixture.detectChanges();
+
+    // Before the grade there is nothing to summarize.
+    expect(elementOf(fixture).querySelector('a[href="/attempts/a-1/review"]')).toBeNull();
+
+    fixture.componentRef.setInput('result', {
+      attemptId: 'a-1',
+      status: 'GRADED',
+      quality: 100,
+      submittedAt: '2026-11-03T10:00:00Z',
+      items: [{ itemId: 'bugs', correct: true }],
+    });
+    fixture.detectChanges();
+
+    const summary = elementOf(fixture).querySelector('a[href="/attempts/a-1/review"]');
+    const back = elementOf(fixture).querySelector('a[href="/roadmap/play/c-1/s-1"]');
+    expect(summary).not.toBeNull();
+    expect(summary?.className).toContain('primary');
+    expect(back?.className).toContain('secondary');
+  });
+
   it('counts the blanks of a code completion and grades each one', () => {
     fixture.componentRef.setInput('type', ChallengeType.CodeCompletion);
     fixture.componentRef.setInput('source', 'int t = [[1]](8, 3);\nSystem.out.[[2]](t);');

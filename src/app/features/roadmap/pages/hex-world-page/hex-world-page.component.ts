@@ -135,6 +135,7 @@ import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import {
   NodeFeedbackService,
+  ITEM_RECAP_SEEN_STATE,
   itemRecapItems,
   ITEM_RECAP_KINDS,
   type AttemptItemRecapItem,
@@ -170,6 +171,10 @@ const MARKET_ROUTE = '/marketplace';
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
+import {
+  chestRefreshDelayMs,
+  formatChestCooldown,
+} from '../../data-access/chest-game/chest-cooldown';
 import type { StudentChestStatus } from '../../domain/chest-game';
 import { RewardChestStatus } from '../../data-access/chest-game/reward-chest-status';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
@@ -736,15 +741,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       );
       return;
     }
-    if (status.cooldownRemainingSeconds <= 0) return;
-    this.chestTickTimer = setInterval(() => this.chestNow.set(Date.now()), 15_000);
-    this.chestRefreshTimer = setTimeout(
-      () => {
-        clearInterval(this.chestTickTimer);
-        if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
-      },
-      status.cooldownRemainingSeconds * 1000 + 500,
-    );
+    // Roadmap rounds the remaining time down to whole seconds: 0 still means «a moment», not
+    // «ready», so the status is asked again shortly instead of leaving the panel stuck on it.
+    if (status.cooldownRemainingSeconds > 0) {
+      this.chestTickTimer = setInterval(() => this.chestNow.set(Date.now()), 15_000);
+    }
+    this.chestRefreshTimer = setTimeout(() => {
+      clearInterval(this.chestTickTimer);
+      if (!this.worldPageDestroyed) void this.refreshChestStatus(courseId);
+    }, chestRefreshDelayMs(status.cooldownRemainingSeconds));
   }
 
   /** True when the E key / the panel button can actually open the chest right now. */
@@ -759,15 +764,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   protected readonly formattedCooldownTime = computed(() => {
     const status = this.chestStatus();
-    if (!status || status.cooldownRemainingSeconds <= 0) return '';
+    if (!status) return '';
     const elapsed = Math.floor((this.chestNow() - this.chestFetchedAt()) / 1000);
-    const totalSec = Math.max(0, status.cooldownRemainingSeconds - elapsed);
-    const hours = Math.floor(totalSec / 3600);
-    const minutes = Math.floor((totalSec % 3600) / 60);
-    if (hours > 0) {
-      return `${hours}h ${minutes}m`;
-    }
-    return `${Math.max(1, minutes)}m`;
+    return formatChestCooldown(status.cooldownRemainingSeconds, elapsed);
   });
 
   protected openRewardChest(): void {
@@ -3259,8 +3258,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const challengeId = this.activityOf(fb.tower.moduleId)?.challengeId;
     if (!challengeId) return;
     this.keepReturnPose();
+    // The roadmap already played the item recap of the attempt: the review goes to its summary.
     void this.router.navigate(['/attempts', attemptId, 'review'], {
       queryParams: { challengeId, courseId: this.aid() },
+      state: { [ITEM_RECAP_SEEN_STATE]: true },
     });
   }
 
