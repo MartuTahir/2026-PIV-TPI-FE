@@ -131,7 +131,12 @@ describe('CohortSubmissionsPageComponent', () => {
     value.set(undefined);
     status.set('loading');
     reload.mockReset();
-    granted = new Set(['readTheoreticalChallenges', 'viewAttemptEvidence', 'retestAttempts']);
+    granted = new Set([
+      'readTheoreticalChallenges',
+      'correctTheoreticalAnswers',
+      'viewAttemptEvidence',
+      'retestAttempts',
+    ]);
     overview.set({ challenges: [] });
     cohortOverview.mockClear();
     await TestBed.configureTestingModule({
@@ -367,6 +372,39 @@ describe('CohortSubmissionsPageComponent', () => {
     expect(text()).toContain('2 apelaciones son de desafíos que ya no están en el curso');
     const queue = (fixture.nativeElement as HTMLElement).querySelector('generic-callout a');
     expect(queue?.getAttribute('href')).toContain('/courses/cohort-1/grades/appeals');
+    // The button counts the challenge outside the table too.
+    fixture.componentInstance.view.set('challenges');
+    fixture.detectChanges();
+    expect(button('Ver desafíos con apelaciones (2)')?.disabled).toBe(false);
+  });
+
+  it('only informs, with no link, an account that may not answer appeals', async () => {
+    granted = new Set(['readTheoreticalChallenges']);
+    fixture.componentRef.setInput('show', 'appeals');
+    value.set(snapshot());
+    status.set('resolved');
+    const gone = theory({
+      challenges: {
+        content: [{ challengeId: 'left-the-roadmap', openAppeals: 1, openAlerts: 0 }],
+        page: 0,
+        size: 100,
+        totalElements: 1,
+        totalPages: 1,
+      },
+    });
+    await answer({ theory: gone });
+
+    expect(text()).toContain('1 apelación es de un desafío que ya no está en el curso');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout a')).toBeNull();
+  });
+
+  it('still says it when no challenge of the course is in the table', async () => {
+    fixture.componentRef.setInput('show', 'appeals');
+    value.set({ ...snapshot(), columns: [], summary: summaryOf([]) });
+    status.set('resolved');
+    await answer({ theory: theory(), practical: practical() });
+
+    expect(text()).toContain('1 apelación es de un desafío que ya no está en el curso');
   });
 
   it('says nothing about other appeals when the table lists every appealed challenge', async () => {

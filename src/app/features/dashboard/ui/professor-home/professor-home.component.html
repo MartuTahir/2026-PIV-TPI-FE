@@ -190,6 +190,7 @@
 
 <generic-modal
   size="sm"
+  [closeLabel]="'common.actions.close' | t"
   [open]="chooser() !== null"
   [title]="'homeSummary.professor.chooser.' + (chooser() ?? 'appeals') + 'Title' | t"
   [subtitle]="'homeSummary.professor.chooser.' + (chooser() ?? 'appeals') + 'Subtitle' | t"
@@ -209,6 +210,7 @@
 
 <generic-modal
   size="md"
+  [closeLabel]="'common.actions.close' | t"
   [open]="allCorrections()"
   [title]="'homeSummary.professor.allCorrections.title' | t"
   [subtitle]="'homeSummary.professor.allCorrections.subtitle' | t"
@@ -221,15 +223,17 @@
           <generic-title [level]="3" [attr.id]="'corrections-' + group.courseId">
             {{ group.course }}
           </generic-title>
-          <a
-            genericButton
-            variant="link"
-            size="sm"
-            [routerLink]="['/courses', group.courseId, 'submissions']"
-            (click)="allCorrections.set(false)"
-          >
-            {{ 'homeSummary.professor.allCorrections.submissions' | t }}
-          </a>
+          @if (canOpenSubmissions) {
+            <a
+              genericButton
+              variant="link"
+              size="sm"
+              [routerLink]="['/courses', group.courseId, 'submissions']"
+              (click)="allCorrections.set(false)"
+            >
+              {{ 'homeSummary.professor.allCorrections.submissions' | t }}
+            </a>
+          }
         </div>
         <div role="list">
           @for (item of group.items; track item.challengeId) {

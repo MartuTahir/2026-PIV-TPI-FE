@@ -137,6 +137,31 @@ const VIEW_KEYS = {
     <app-page [title]="heading().title | t" [subtitle]="heading().subtitle | t" backHidden>
       <!-- Wrapped: app-page projects anything matching [actions] into its header, and the table binds [actions]. -->
       <div class="submissions">
+        @if (appealsOutside(); as outside) {
+          <!-- Appeals of challenges the table does not list: the course queue still has them. -->
+          <generic-callout
+            tone="info"
+            [title]="
+              (outside === 1
+                ? 'courses.submissions.appealed.outside.titleOne'
+                : 'courses.submissions.appealed.outside.titleMany'
+              ) | t: { count: outside }
+            "
+          >
+            <p>{{ 'courses.submissions.appealed.outside.body' | t }}</p>
+            @if (canResolveAppeals()) {
+              <a
+                genericButton
+                action
+                variant="secondary"
+                size="sm"
+                [routerLink]="['/courses', cohortId(), 'grades', 'appeals']"
+              >
+                {{ 'courses.submissions.appealed.outside.action' | t }}
+              </a>
+            }
+          </generic-callout>
+        }
         @switch (state()) {
           @case ('loading') {
             <generic-skeleton variant="text" [lines]="skeletonLines" />
@@ -171,7 +196,7 @@ const VIEW_KEYS = {
                   <generic-button
                     variant="secondary"
                     size="sm"
-                    [disabled]="view() !== filter.view && filter.count === 0 && !filter.outside"
+                    [disabled]="view() !== filter.view && filter.count === 0"
                     (click)="toggleView(filter.view)"
                   >
                     {{
@@ -195,29 +220,6 @@ const VIEW_KEYS = {
                   <generic-skeleton variant="text" [lines]="skeletonLines" />
                 }
               } @else {
-                @if (appealsOutside(); as outside) {
-                  <!-- Appeals of challenges the table does not list: the course queue still has them. -->
-                  <generic-callout
-                    tone="info"
-                    [title]="
-                      (outside === 1
-                        ? 'courses.submissions.appealed.outside.titleOne'
-                        : 'courses.submissions.appealed.outside.titleMany'
-                      ) | t: { count: outside }
-                    "
-                  >
-                    <p>{{ 'courses.submissions.appealed.outside.body' | t }}</p>
-                    <a
-                      genericButton
-                      action
-                      variant="secondary"
-                      size="sm"
-                      [routerLink]="['/courses', cohortId(), 'grades', 'appeals']"
-                    >
-                      {{ 'courses.submissions.appealed.outside.action' | t }}
-                    </a>
-                  </generic-callout>
-                }
                 <generic-table
                   [caption]="'courses.submissions.caption' | t"
                   [searchable]="false"
@@ -475,15 +477,35 @@ export class CohortSubmissionsPageComponent {
   private readonly outsideAppeals = computed(() => {
     const summary = valueOr(this.theorySummary, undefined);
     const challenges = this.challenges();
-    if (!summary || !challenges) return 0;
+    if (!summary || !challenges) return { appeals: 0, challenges: 0 };
     const listed = new Set(challenges.map(challenge => challenge.challengeId));
-    return summary.challenges.content
-      .filter(row => row.challengeId !== null && !listed.has(row.challengeId))
-      .reduce((sum, row) => sum + row.openAppeals, 0);
+    const outside = summary.challenges.content.filter(
+      row => row.challengeId !== null && row.openAppeals > 0 && !listed.has(row.challengeId),
+    );
+    return {
+      appeals: outside.reduce((sum, row) => sum + row.openAppeals, 0),
+      challenges: outside.length,
+    };
   });
 
+  /**
+   * The appeals button counts every challenge with appeals, the ones outside the table too: it never
+   * says (0) while the notice it opens has appeals to show.
+   */
+  private readonly appealsButtonCount = computed(() => {
+    const listed = this.challengeCount('appeals');
+    return listed === null ? null : listed + this.outsideAppeals().challenges;
+  });
+
+  /** The queue the notice links to asks for `correction.write`; without it the notice only informs. */
+  protected canResolveAppeals(): boolean {
+    return this.permissions.can('correctTheoreticalAnswers');
+  }
+
   /** The appeals the narrowed table cannot show, said above it; 0 says nothing. */
-  readonly appealsOutside = computed(() => (this.view() === 'appeals' ? this.outsideAppeals() : 0));
+  readonly appealsOutside = computed(() =>
+    this.view() === 'appeals' ? this.outsideAppeals().appeals : 0,
+  );
 
   /** While the summaries that narrow the table are read, or after all failed: what to show instead. */
   readonly narrowWait = computed(() => {
@@ -717,15 +739,13 @@ export class CohortSubmissionsPageComponent {
 
   /** The buttons that narrow the challenges to those with something of one kind, each with its count. */
   readonly filters = computed(() => {
-    const filters: { view: NarrowView; label: string; count: number | null; outside?: number }[] =
-      [];
+    const filters: { view: NarrowView; label: string; count: number | null }[] = [];
     // Without the capability there is no course to count in: no request, no button.
     if (this.theoryCohort()) {
       filters.push({
         view: 'appeals',
         label: `${VIEW_KEYS.appeals}.show`,
-        count: this.challengeCount('appeals'),
-        outside: this.outsideAppeals(),
+        count: this.appealsButtonCount(),
       });
     }
     const alerts = this.alertTotal();

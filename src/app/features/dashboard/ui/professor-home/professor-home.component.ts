@@ -344,6 +344,9 @@ export class ProfessorHomeComponent {
     }));
   });
 
+  /** Entregas asks for `authorChallenges`; without it the full list only leads to the corrections. */
+  protected readonly canOpenSubmissions = this.permissions.can('authorChallenges');
+
   /** A challenge picked in the full list: its correction. */
   protected correctFromList(contentId: string): void {
     this.allCorrections.set(false);
@@ -581,13 +584,16 @@ export class ProfessorHomeComponent {
     }
   }
 
-  /** A course picked in the chooser: its appeals or its enrollment requests. */
+  /**
+   * A course picked in the chooser: its appeals or its enrollment requests. A second click, once the
+   * chooser closed, does nothing.
+   */
   protected choose(courseId: string): void {
     const kind = this.chooser();
     this.chooser.set(null);
     if (kind === 'appeals') {
       this.openAppealsOf(courseId);
-    } else {
+    } else if (kind === 'enrollments') {
       this.openCourse(courseId, ['pending-requests']);
     }
   }

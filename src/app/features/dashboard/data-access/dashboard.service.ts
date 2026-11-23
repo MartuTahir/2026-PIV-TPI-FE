@@ -8,9 +8,9 @@ import { CourseCohortPageResponse } from '../../courses/data-access/course-cohor
 export const RECENT_COURSES_SIZE = 10;
 
 /**
- * Courses the professor home asks for. It reads the detail of a few of them only, the ones being
- * taught today first, so it needs the whole list to choose: newest first, 10 left the running ones
- * out. Still one request; the cost of the home stays in the courses it reads.
+ * Courses the professor home asks for. It reads the detail of every one of them, so "Todos" sums
+ * them all and the shortcuts know the course of each task: newest first, 10 left running courses
+ * out. Still one request; the cost of the home is in the detail of each course.
  */
 export const PROFESSOR_COURSES_SIZE = 20;
 

@@ -39463,9 +39463,9 @@
         "appealsMany": "{{ count }} recursos",
         "enrollmentsOne": "{{ count }} solicitação",
         "enrollmentsMany": "{{ count }} solicitações",
-        "oldestToday": "o mais antigo é de hoje",
-        "oldestOneDay": "o mais antigo é de 1 dia atrás",
-        "oldestDays": "o mais antigo é de {{ days }} dias atrás"
+        "oldestToday": "pendente desde hoje",
+        "oldestOneDay": "pendente há 1 dia",
+        "oldestDays": "pendente há {{ days }} dias"
       }
     },
     "manager": {
