@@ -399,7 +399,7 @@
             aria-labelledby="relation-popover-title"
             [style.left.px]="anchor.x"
             [style.top.px]="anchor.y"
-            (keydown.escape)="cancelPending()"
+            (keydown.escape)="$event.preventDefault(); cancelPending()"
           >
             <h3 id="relation-popover-title" class="popover-title">
               {{ 'graphEditor.pending.title' | t }}

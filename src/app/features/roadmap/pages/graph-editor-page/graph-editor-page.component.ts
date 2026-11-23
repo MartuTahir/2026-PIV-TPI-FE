@@ -834,11 +834,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       if (this.batchActive()) {
         event.preventDefault();
         this.cancelBatch();
+        this.mobilePanel.set(null);
         return;
       }
       if (this.pending()) {
         event.preventDefault();
         this.cancelPending();
+        this.mobilePanel.set(null);
         return;
       }
       if (this.selectedRelationKey() || this.selectedId() || this.selectedUnitId()) {
@@ -870,17 +872,36 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.managedDeleting() ||
       this.repositoryDrawerUnitId() ||
       this.resourceWizardUnitId() ||
-      this.showNodeDeleteDialog() ||
-      this.mobilePanel() !== null
+      this.showNodeDeleteDialog()
     ) {
       return true;
     }
-    if (target?.closest('[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open]')) {
+    const targetOverlay = target?.closest(
+      '[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open]',
+    );
+    if (targetOverlay && this.isOverlayElement(targetOverlay)) {
       return true;
     }
-    return !!document.querySelector(
-      '[role="dialog"]:not([hidden]), [role="alertdialog"]:not([hidden]), [role="menu"]:not([hidden]), dialog[open]',
-    );
+    return Array.from(
+      document.querySelectorAll(
+        '[role="dialog"]:not([hidden]), [role="alertdialog"]:not([hidden]), [role="menu"]:not([hidden]), dialog[open]',
+      ),
+    ).some(el => this.isOverlayElement(el));
+  }
+
+  /**
+   * True when `el` is an overlay (modal, menu, confirm dialog, or another drawer) rather than the
+   * mobile structure/inspector panel or the pending-relation quick picker, which are handled by
+   * canvas Escape directly.
+   */
+  private isOverlayElement(el: Element): boolean {
+    if (el.getAttribute('role') !== 'dialog') return true;
+    if (el.classList.contains('relation-popover')) return false;
+    const drawer = el.closest('generic-drawer');
+    if (!drawer || (drawer.id !== 'graph-structure' && drawer.id !== 'graph-panel')) {
+      return true;
+    }
+    return drawer.querySelector('[role="dialog"]') !== el;
   }
 
   /** Clears the current node/section/relation selection, closes the contextual panel, and focuses the canvas. */
@@ -890,6 +911,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(null);
     this.selectedUnitId.set(null);
     this.contextualPanelOpen.set(false);
+    this.mobilePanel.set(null);
     afterNextRender(() => this.graphCanvas()?.focusViewport(), { injector: this.injector });
   }
 

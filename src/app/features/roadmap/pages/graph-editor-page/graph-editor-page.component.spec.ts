@@ -356,6 +356,50 @@ describe('GraphEditorPageComponent on a narrow viewport', () => {
     view.detectChanges();
     expect(page.mobilePanel()).toBeNull();
   });
+
+  it('lets Escape clear selection, pending relation, or batch when only a mobile panel is open (N-17)', () => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    vi.stubGlobal('innerWidth', 360);
+    const { page, view } = mount({});
+
+    // Selected node with the mobile inspector drawer open.
+    page.selectTreeItem({ id: 'A', kind: 'node' });
+    view.detectChanges();
+    expect(page.mobilePanel()).toBe('inspector');
+    expect(page.selectedId()).toBe('A');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    expect(page.selectedId()).toBeNull();
+    expect(page.mobilePanel()).toBeNull();
+
+    // Pending connection with a mobile drawer open.
+    page.onConnect({ from: 'A', to: 'C' });
+    page.mobilePanel.set('inspector');
+    view.detectChanges();
+    expect(page.pending()).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    expect(page.pending()).toBeNull();
+    expect(page.mobilePanel()).toBeNull();
+
+    // Active batch with the mobile structure drawer open.
+    page.startBatch();
+    page.mobilePanel.set('tree');
+    view.detectChanges();
+    expect(page.batchActive()).toBe(true);
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    expect(page.batchActive()).toBe(false);
+    expect(page.mobilePanel()).toBeNull();
+
+    // A real overlay above the mobile panel still claims Escape without clearing selection.
+    page.selectTreeItem({ id: 'A', kind: 'node' });
+    page.biomeDialogOpen.set(true);
+    view.detectChanges();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    view.detectChanges();
+    expect(page.selectedId()).toBe('A');
+  });
 });
 
 describe('GraphEditorPageComponent (six-node fixture)', () => {
