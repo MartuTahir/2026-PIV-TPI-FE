@@ -28355,6 +28355,8 @@
           "periodHint": "Trocar de key não reinicia suas interações do período.",
           "model": "Modelo com sua key",
           "modelHint": "Só os modelos que seu professor habilitou para keys de alunos.",
+          "modelDefault": "Padrão",
+          "modelUnavailable": "Esse modelo não está mais disponível para a sua key. Escolha outro.",
           "keysTitle": "Suas keys",
           "keysHint": "Cadastre, troque ou remova suas keys no seu perfil.",
           "manage": "Gerenciar minhas keys",
