@@ -32209,6 +32209,7 @@
     "serverValidation": "Erro de validação do servidor"
   },
   "integrityContactUi": {
+    "historyLoading": "Consultando histórico…",
     "title": "Entre em contato com o aluno",
     "help": "A mensagem fica no histórico do alerta. O aviso ao aluno depende de estar habilitado.",
     "messageLabel": "Mensagem para o aluno",
@@ -32230,12 +32231,11 @@
     "notAvailable": "Este alerta não está disponível para registrar um contato nesta conta.",
     "conflict": "O alerta não aceita contato no estado atual. Consulte o estado antes de enviar novamente.",
     "operationFailed": "Não foi possível concluir o pedido de contato. Sua mensagem foi mantida.",
-    "uncertain": "Não foi possível confirmar se o contato foi registrado. Atualize o histórico antes de enviar novamente. Sua mensagem foi mantida.",
-    "historyRefresh": "Atualizar histórico",
-    "historyLoading": "Consultando histórico…",
+    "uncertain": "Não foi possível confirmar se o contato foi registrado. Revise os contatos guardados antes de enviar novamente. Sua mensagem foi mantida.",
+    "historyRetry": "Tentar novamente",
     "historyEmpty": "O histórico consultado não contém contatos.",
     "historyErrorTitle": "Não foi possível carregar o histórico",
-    "historyError": "Não foi possível consultar os contatos deste alerta. Use Atualizar histórico para consultar novamente.",
+    "historyError": "Não foi possível consultar os contatos deste alerta. Use Tentar novamente para consultar outra vez.",
     "historyStale": "A consulta anterior está pendente de atualização."
   },
   "integrityResolution": {
@@ -38906,14 +38906,18 @@
       "answerSnapshot": "Uma cópia do texto foi salva",
       "unknown": "Atividade registrada"
     },
+    "answer": {
+      "title": "Resposta do aluno",
+      "last": "Última captura registrada"
+    },
     "player": {
-      "label": "Reprodução da resposta",
-      "title": "Evolução do texto",
       "noSnapshots": "Não há capturas de texto para mostrar.",
-      "play": "Reproduzir",
-      "pause": "Pausar",
-      "progress": "Progresso da resposta",
-      "purged": "As fotos do texto já não são conservadas: foram apagadas em {{ date }}, quando a integridade da tentativa foi resolvida."
+      "purged": "As fotos do texto já não são conservadas: foram apagadas em {{ date }}, quando a integridade da tentativa foi resolvida.",
+      "toggle": "Ver como foi sendo escrito",
+      "pick": "Captura a mostrar",
+      "capture": "Captura {{ n }} de {{ total }} · {{ time }}",
+      "viewing": "Você está vendo a captura {{ n }} de {{ total }}",
+      "backToLast": "Voltar à última"
     },
     "alertsTitle": "Alertas",
     "evidence": "Evidência",
@@ -40880,6 +40884,7 @@
     }
   },
   "rectifyAnswers": {
+    "noAttemptedVersions": "Este desafio ainda não tem tentativas realizadas neste curso.",
     "pagination": {
       "noun": "respostas",
       "nav": "Paginação das respostas"
@@ -40907,10 +40912,14 @@
       "gradedBy": "Quem lançou a nota",
       "count": "Mostrando {{ shown }} de {{ total }} respostas",
       "empty": "Nenhuma resposta corresponde aos filtros",
-      "clear": "Limpar filtros"
+      "clear": "Limpar filtros",
+      "challenge": "Desafio teórico",
+      "title": "Filtros",
+      "more": "Mais filtros",
+      "moreActive": "Filtros ativos: {{ count }}"
     },
     "title": "Retificar respostas",
-    "subtitle": "Revise as respostas abertas e curtas já avaliadas deste desafio. As respostas são anônimas.",
+    "subtitle": "As respostas são mostradas sem o nome do aluno para que a correção seja imparcial.",
     "gradedBy": "Nota registrada por: {{ source }}",
     "sources": {
       "TEACHER": "Docente",
@@ -40919,13 +40928,15 @@
     },
     "suggestion": "Nota sugerida pela IA: {{ score }}",
     "noSuggestion": "Sem sugestão da IA",
+    "questionNumber": "Pergunta {{ number }}",
+    "versionOf": "Versão {{ number }} do conteúdo",
+    "answerRef": "Resposta #{{ id }}",
     "questionTypes": {
       "OPEN_ANSWER": "Resposta aberta",
       "SHORT_ANSWER": "Resposta curta"
     },
-    "emptyTitle": "Sem respostas para retificar",
+    "emptyTitle": "Este desafio não tem respostas abertas ou curtas para retificar",
     "emptyDescription": "Este desafio ainda não tem respostas abertas ou curtas com nota registrada.",
-    "noAttemptedVersions": "Este desafio ainda não tem tentativas realizadas neste curso.",
     "saved": "A nota retificada foi registrada.",
     "back": "Voltar às entregas",
     "loadError": "Não foi possível carregar as respostas. Tente novamente.",
@@ -40984,6 +40995,11 @@
       "notAvailable": "As respostas solicitadas não estão disponíveis para esta retificação.",
       "conflict": "O lote não pôde ser aplicado no estado atual das respostas. Consulte os estados antes de enviar novamente.",
       "operationFailed": "Não foi possível concluir o pedido de retificação. Confira os resultados disponíveis e as respostas pendentes antes de continuar."
+    },
+    "noCourse": "Falta o curso: abra esta tela a partir de Acompanhamento de entregas",
+    "challenges": {
+      "loadError": "Não conseguimos carregar os desafios",
+      "loadErrorBody": "A lista de desafios do curso não pôde ser lida. Tente novamente."
     }
   },
   "llmPromptApproval": {
