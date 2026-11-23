@@ -708,6 +708,8 @@ export class CopilotStore {
     this.fieldProblems.set([]);
     this.pointer = null;
     this.reviewDraftId.set(null);
+    // A new conversation has not written anything yet: it does not inherit the failure of the old one.
+    this.saveState.set('idle');
     clearCopilotPointer(course, this.challengeId());
     this.loading.set(true);
     this.api

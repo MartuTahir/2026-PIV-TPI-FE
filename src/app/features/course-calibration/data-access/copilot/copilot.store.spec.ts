@@ -1214,6 +1214,18 @@ describe('CopilotStore', () => {
       expect(store.session()?.id).toBe('session-2');
     });
 
+    it('starts a new conversation with a clean save state, not the failed write of the old one', () => {
+      setUp();
+      store.enter('c-1');
+      store.session.set(sessionView({ stage: 'DONE' }));
+      store.saveState.set('error');
+      api.createSession.mockReturnValue(of(sessionView({ id: 'session-2', stage: 'SCOPE' })));
+
+      store.startNew();
+
+      expect(store.saveState()).toBe('idle');
+    });
+
     it('gives up the failed request but keeps the text when the teacher reformulates', () => {
       setUp();
       store.enter('c-1');
