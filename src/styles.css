@@ -165,6 +165,17 @@ generic-search-field .tpi-search-bar .tpi-search-input {
   line-height: 1.2;
 }
 
+/* TODO(ui-kit#628): GenericCard draws its top accent as a 4px-high bar whose corner radius
+   (--radius-card) is squeezed to 4px. Sober rounds the card to 12px, so the straight bar overhangs
+   the corners. Draw the bar as tall as the radius, so its top corners match the card's, and show
+   only its top 4px. Global because the bar lives inside GenericCard (no ::ng-deep from consumers);
+   it covers every generic-card with topAccent / customTopAccentColor. Specificity (0,4,1) beats the
+   kit's .top-accent[_ngcontent] (0,2,0). Arcade is untouched. Drop once the kit follows the radius. */
+:root[data-appearance='sober'] generic-card .tpi-card > .top-accent {
+  height: max(4px, var(--radius-card));
+  clip-path: inset(0 0 calc(100% - 4px) 0);
+}
+
 /* TODO(ui-kit#275): the whole header of a disclosure is clickable through a transparent layer over the
    title button, but the chevron is rotated (a transform), so it paints above that layer and takes
    the click instead of passing it on: pressing the arrow did nothing. The chevron is only a

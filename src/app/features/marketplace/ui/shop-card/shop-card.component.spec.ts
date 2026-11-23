@@ -54,6 +54,15 @@ describe('ShopCardComponent', () => {
     }).compileComponents(),
   );
 
+  describe('frame', () => {
+    it.each([{}, { manage: true }])('wears the kit card frame with its studs (%o)', inputs => {
+      const card = render(inputs).querySelector('.shop-card');
+
+      expect(card?.classList).toContain('tpi-card');
+      expect(card?.classList).toContain('tpi-studs');
+    });
+  });
+
   describe('item art', () => {
     function art(): ItemIcon3dComponent {
       return fixture.debugElement.query(By.directive(ItemIcon3dComponent))

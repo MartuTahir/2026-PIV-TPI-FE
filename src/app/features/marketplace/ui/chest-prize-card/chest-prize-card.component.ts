@@ -21,7 +21,7 @@ import {
   selector: 'app-chest-prize-card',
   imports: [GenericBadge, ItemArtComponent, TPipe],
   template: `
-    <div [class]="'prize-card ' + rarityClass()">
+    <div [class]="'prize-card tpi-card tpi-studs ' + rarityClass()">
       <app-item-art
         [kind]="itemKind()"
         [size]="48"

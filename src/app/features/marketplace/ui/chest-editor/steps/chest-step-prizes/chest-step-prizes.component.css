@@ -254,3 +254,58 @@ generic-offer-card {
   gap: var(--space-1);
   font-weight: var(--fw-semibold);
 }
+
+/* The prizes of a frozen chest, to read only: one block per rarity, from Legendary to Common. */
+.frozen-prizes {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.frozen-group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.frozen-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.frozen-share {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.frozen-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.frozen-prize {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+}
+
+/* A long prize name is cut on one line; the probability always stays in view. */
+.frozen-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frozen-probability {
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}

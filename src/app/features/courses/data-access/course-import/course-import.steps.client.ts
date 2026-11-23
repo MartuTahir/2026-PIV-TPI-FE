@@ -133,13 +133,17 @@ export interface CourseImportNodeEnvelope {
   readonly data: BackendNodeResponse;
 }
 
-/** Body of a CONTENT node created after the import; its material is linked by `linkNodeContent`. */
+/**
+ * Body of a CONTENT node created after the import; its material is linked by `linkNodeContent`. The
+ * node is created unavailable: the roadmap refuses an available CONTENT node that has no material
+ * or resource URL yet (`ROADMAP_CONTENT_REQUIRED`), so `setNodeAvailable` enables it once linked.
+ */
 export interface ContentNodeCreateBody {
   readonly type: 'CONTENT';
   readonly name: string;
   readonly sortOrder: number;
   readonly mandatory: true;
-  readonly available: true;
+  readonly available: false;
 }
 
 /**
@@ -459,6 +463,19 @@ export class CourseImportStepsClient {
     return this.httpService.patch<unknown, { contentId: string }>(
       `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/content`,
       { contentId },
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Makes a node startable (`PATCH /roadmap/nodes/{id}/availability`). A CONTENT node is enabled only
+   * after its material is linked.
+   * @param nodeId the roadmap node
+   */
+  setNodeAvailable(nodeId: string): Observable<unknown> {
+    return this.httpService.patch<unknown, { available: true }>(
+      `${ROADMAP_PATH}/nodes/${encodeURIComponent(nodeId)}/availability`,
+      { available: true },
       { context: skipErrorToast() },
     );
   }

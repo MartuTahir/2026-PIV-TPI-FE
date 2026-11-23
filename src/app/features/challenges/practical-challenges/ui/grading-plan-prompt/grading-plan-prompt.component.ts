@@ -482,7 +482,9 @@ export class GradingPlanPromptComponent {
     if (own !== null) return own;
     const current = this.first();
     const saved = current?.editableInstructions ?? current?.prompt.editableInstructions;
-    if (!this.draft() && saved) return saved;
+    // Saved rules that are still the platform's own read in the language of the screen, as the draft
+    // does; the teacher's own text is shown exactly as saved.
+    if (!this.draft() && saved && this.custom()) return saved;
     return this.defaultText();
   });
 

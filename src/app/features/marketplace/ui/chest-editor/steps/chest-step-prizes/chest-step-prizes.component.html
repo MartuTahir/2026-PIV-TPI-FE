@@ -13,6 +13,46 @@
     <generic-callout tone="info">
       {{ 'marketplace.chests.editor.frozenNotice' | t }}
     </generic-callout>
+    <!-- The prizes cannot change, but the chest still shows what it gives, as its detail does. -->
+    @if (frozenGroups().length > 0) {
+      <section
+        class="frozen-prizes"
+        [attr.aria-label]="'marketplace.chests.manage.detail.groups.caption' | t"
+      >
+        @for (group of frozenGroups(); track group.rarity) {
+          <div class="frozen-group">
+            <div class="frozen-head">
+              <generic-badge size="sm" [tone]="group.tone" [style]="group.style">
+                {{ group.label }}
+              </generic-badge>
+              <span class="frozen-share">{{ group.share }}</span>
+            </div>
+            <ul class="frozen-list">
+              @for (row of group.rows; track row.id) {
+                <li class="frozen-prize">
+                  <app-item-art
+                    [kind]="row.item.kind"
+                    [tier]="row.item.icon.shape"
+                    [color]="row.item.icon.variant"
+                    [size]="28"
+                  />
+                  <span class="frozen-name">
+                    <span class="tpi-sr-only">{{ group.label }}:</span>
+                    {{ row.item.name }}
+                  </span>
+                  <span class="frozen-probability tpi-num">
+                    <span class="tpi-sr-only">
+                      {{ 'marketplace.chests.editor.rarities.probabilityLabel' | t }}
+                    </span>
+                    {{ row.probability }}
+                  </span>
+                </li>
+              }
+            </ul>
+          </div>
+        }
+      </section>
+    }
   } @else {
     @if (error(); as message) {
       <!-- The editor moves the focus here when "Siguiente" finds the step invalid. -->

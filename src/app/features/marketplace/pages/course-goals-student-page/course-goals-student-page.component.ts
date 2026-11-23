@@ -55,7 +55,7 @@ import {
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
 import { pollEvery } from '../../../../core/utils/poll-every';
-import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
+import { MARKET_LIST_POLL_MS, retainedResource } from '../../data-access/market-list-live-refresh';
 import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
@@ -200,7 +200,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
           />
         </ng-container>
         <!-- Focus target after a page change: it stays mounted while the tab changes. -->
-        <div #results class="results" tabindex="-1" [attr.aria-busy]="goalsResource.isLoading()">
+        <div #results class="results" tabindex="-1" [attr.aria-busy]="loadingFirstTime()">
           @if (loadingFirstTime()) {
             <div aria-busy="true">
               <div class="loading-grid" aria-hidden="true">
@@ -374,20 +374,20 @@ export class CourseGoalsStudentPageComponent {
       }),
     ),
   );
-  readonly statusTotal = computed(() => {
-    const resource = this.benefitCounts[0];
-    return resource.error() ? undefined : resource.value()?.page.totalElements;
-  });
-  readonly totalGoals = computed(() =>
-    this.goalsResource.error() ? 0 : (this.goalsResource.value()?.page.totalElements ?? 0),
+  private readonly goalsScope = computed(() => `${this.courseId()}|${this.statusFilter()}`);
+  private readonly goalsState = retainedResource(this.goalsResource, this.goalsScope, () =>
+    JSON.stringify(this.query()),
   );
+  private readonly benefitCountStates = this.benefitCounts.map(count =>
+    retainedResource(count, this.goalsScope),
+  );
+  readonly statusTotal = computed(() => this.benefitCountStates[0].value()?.page.totalElements);
+  readonly totalGoals = computed(() => this.goalsState.value()?.page.totalElements ?? 0);
 
-  readonly loadingFirstTime = computed(
-    () => this.goalsResource.isLoading() && !this.goalsResource.hasValue(),
-  );
+  readonly loadingFirstTime = this.goalsState.isFirstLoading;
 
   readonly errorMessage = computed(() => {
-    const err = this.goalsResource.error();
+    const err = this.goalsState.initialError();
     if (!err) return undefined;
     this.i18n.lang();
     return marketErrorMessage(this.i18n, err, this.i18n.t('marketplace.goals.student.loadFailed'));
@@ -395,7 +395,7 @@ export class CourseGoalsStudentPageComponent {
 
   /**
    * What changes the height of the page, for its fit to the screen: the status, the page, the
-   * view, the goals on it, loading or failing, the language.
+   * view, the goals on it, first-load loading or failing, the language.
    */
   readonly fitContent = computed(() =>
     [
@@ -404,8 +404,8 @@ export class CourseGoalsStudentPageComponent {
       this.viewMode(),
       this.pagedGoals().length,
       this.shownGoals().length,
-      this.goalsResource.isLoading(),
-      !!this.goalsResource.error(),
+      this.loadingFirstTime(),
+      !!this.errorMessage(),
       this.i18n.lang(),
     ]
       .map(String)
@@ -413,17 +413,14 @@ export class CourseGoalsStudentPageComponent {
   );
 
   /** Filtering, sorting and slicing happen on the server, before its totals are computed. */
-  readonly shownGoals = computed<GoalSummary[]>(() =>
-    this.goalsResource.error() ? [] : (this.goalsResource.value()?.content ?? []),
-  );
+  readonly shownGoals = computed<GoalSummary[]>(() => this.goalsState.value()?.content ?? []);
   readonly pagedGoals = this.shownGoals;
 
   /** Each benefit with how many goals of the status have it, whatever the other filters say. */
   readonly benefitOptions = computed((): GenericRadioOption[] => {
     this.i18n.lang();
     return BENEFIT_VALUES.map((value, index) => {
-      const resource = this.benefitCounts[index];
-      const count = resource.error() ? undefined : resource.value()?.page.totalElements;
+      const count = this.benefitCountStates[index].value()?.page.totalElements;
       const label =
         value === ALL_BENEFITS
           ? this.i18n.t(`${FILTERS}.all`)

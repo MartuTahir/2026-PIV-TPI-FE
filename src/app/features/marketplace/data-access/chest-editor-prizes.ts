@@ -52,6 +52,7 @@ export function chestEditorPrizeItems(
   savedPrizes: readonly ChestPrizeResponse[],
   offers: readonly ChestEditorOfferInfo[],
   i18n: I18nPort,
+  currentIcons: ReadonlyMap<number, ItemIcon> = new Map(),
 ): ChestEditorPrizeItem[] {
   // Coins and XP prizes have no offer, so they are not keyed by it.
   const saved = new Map(
@@ -87,7 +88,10 @@ export function chestEditorPrizeItems(
         sourceOfferId: offerId,
         name: copy.name,
         kind: auctionItemKind(copy.itemType ?? undefined),
-        icon: itemIconOf(copy.itemType, copy, copy),
+        // The offer's icon as the shop shows it today; the saved copy when the offer is unknown.
+        icon:
+          (offerId == null ? undefined : currentIcons.get(offerId)) ??
+          itemIconOf(copy.itemType, copy, copy),
         rarity: prize.rarity,
       };
     }
