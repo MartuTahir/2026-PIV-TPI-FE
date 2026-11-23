@@ -99,6 +99,8 @@ export const ROADMAP_ROUTES: Routes = [
         path: 'teacher/course/:id',
         canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('breadcrumb.courseBuilder'),
+        // Avoids a self-looping crumb on `/map`; CourseEditorPageComponent binds `Mis cursos › <Course>`.
+        data: { breadcrumbHidden: true },
         loadComponent: () =>
           import('./pages/course-editor-page/course-editor-page.component').then(
             m => m.CourseEditorPageComponent,

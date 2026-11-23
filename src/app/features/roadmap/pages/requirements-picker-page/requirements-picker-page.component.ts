@@ -35,8 +35,18 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../../../core/organization/organization-route.util';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { injectCourseName } from '../../data-access/course-name';
 import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import type {
@@ -209,6 +219,9 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
     { initialValue: this.route.snapshot.paramMap.get('id') ?? '' },
   );
 
+  /** Name of the course from Courses for location breadcrumbs and course back labels. */
+  readonly courseName = injectCourseName(this.courseCohortId);
+
   /**
    * Query params as a signal: `owner`, `id` and `returnUrl` are read from it, so a reused route
    * with new params recomputes every owner-dependent value instead of keeping the first one.
@@ -245,23 +258,31 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * map, or to the teacher home when there is no course either.
    */
   readonly returnUrl = computed(() => {
+    const prefix = organizationPathPrefix(this.router.url);
     const given = this.query().get('returnUrl');
-    if (isInternalUrl(given)) return given;
+    if (isInternalUrl(given)) return scopeOrganizationPath(prefix, given);
     const course = this.courseCohortId();
-    return course ? `/roadmap/teacher/course/${course}/map` : '/roadmap/teacher';
+    const fallback = course ? `/roadmap/teacher/course/${course}/map` : '/roadmap/teacher';
+    return scopeOrganizationPath(prefix, fallback);
   });
 
   /** Parsed return URL so `[routerLink]` preserves query parameters and fragments. */
   readonly returnLink = computed(() => this.router.parseUrl(this.returnUrl()));
 
-  /** Back link label: «Volver al mapa» when it returns to the graph editor, «Volver» otherwise. */
+  /** Back link label matching the actual destination (map, course, or generic fallback). */
   readonly backLabel = computed(() => {
-    const path = this.returnUrl().split(/[?#]/, 1)[0];
-    return this.i18n.t(
-      path.endsWith('/graph') || path.endsWith('/map')
-        ? 'requirementsPicker.backToMap'
-        : 'requirementsPicker.back',
-    );
+    this.i18n.lang();
+    const clean = stripOrganizationRoutePrefix(this.returnUrl());
+    if (/\/(?:map|graph)\/?$/.test(clean)) {
+      return this.i18n.t('requirementsPicker.backToMap');
+    }
+    if (/^\/courses\/[^/]+\/general\/?$/.test(clean)) {
+      const name = this.courseName();
+      return name
+        ? this.i18n.t('navbar.backTo', { target: name })
+        : this.i18n.t('courseEditor.backToCourse');
+    }
+    return this.i18n.t('requirementsPicker.back');
   });
 
   /** Page title naming the owner; the name is empty while the canvas loads or the owner is gone. */
@@ -289,6 +310,28 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * reads while opening from re-running the effect: only a new `:id` opens again.
    */
   constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const courseId = this.courseCohortId();
+      const name = this.courseName();
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseId && name) {
+        crumbs.push({
+          label: name,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      const cleanReturn = stripOrganizationRoutePrefix(this.returnUrl());
+      if (/\/(?:map|graph)\/?$/.test(cleanReturn)) {
+        crumbs.push({
+          label: this.i18n.t('graphEditor.title'),
+          path: this.returnUrl(),
+        });
+      }
+      return crumbs;
+    }, 'section');
     effect(() => {
       const course = this.courseCohortId();
       const roadmap = this.query().get('roadmap');

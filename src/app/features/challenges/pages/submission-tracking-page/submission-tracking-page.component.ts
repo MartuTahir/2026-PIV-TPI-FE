@@ -50,6 +50,11 @@ import {
   PageCrumb,
   ParentCrumb,
 } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { NavigationHistoryService } from '../../../../core/layout/navigation/navigation-history.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import {
   PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
@@ -158,6 +163,7 @@ export class SubmissionTrackingPageComponent {
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
   private readonly breadcrumbs = inject(BreadcrumbService);
+  protected readonly navigationOrigin = inject(NavigationHistoryService).challengeOrigin;
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -181,13 +187,34 @@ export class SubmissionTrackingPageComponent {
     return current ? `${current.cohortId}|${current.challengeId}` : '';
   });
 
-  /** Back to the Entregas tab of the cohort it was opened from, or to the courses without one. */
+  /** Back to the actual entry screen, else the Entregas tab of the cohort, else the courses list. */
   readonly backTree = computed(() => {
+    const origin = this.navigationOrigin();
+    if (origin) return origin.tree;
+    const prefix = organizationPathPrefix(this.router.url);
     const cohortId = this.context()?.cohortId;
     return cohortId
-      ? this.router.createUrlTree(['/courses', cohortId, 'submissions'])
-      : this.router.createUrlTree(['/courses']);
+      ? this.router.createUrlTree([
+          scopeOrganizationPath(prefix, '/courses'),
+          cohortId,
+          'submissions',
+        ])
+      : this.router.createUrlTree([scopeOrganizationPath(prefix, '/courses')]);
   });
+
+  /** Destination label matching `backTree()`. */
+  readonly backLinkLabel = computed(() => {
+    this.i18n.lang();
+    const origin = this.navigationOrigin();
+    if (origin?.label) return origin.label;
+    return this.context()?.cohortId
+      ? this.i18n.t('courses.routes.gradesSubmissions.title')
+      : this.i18n.t('navbar.items.courses');
+  });
+
+  readonly backLinkAriaLabel = computed(() =>
+    this.i18n.t('common.actions.backTo', { name: this.backLinkLabel() }),
+  );
 
   readonly headerResource = this.service.headerResource(this.context);
   readonly header = computed(() =>

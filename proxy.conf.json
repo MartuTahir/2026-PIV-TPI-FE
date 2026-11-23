@@ -54,13 +54,6 @@
     "changeOrigin": true,
     "logLevel": "debug"
   },
-  "/api/v1/challenges": {
-    "_tema": "Tema 03 - Motor de Desafíos (Publicación/Entregas/Estados). Puerto 8096 usado por la entrada legacy; el servicio real va por /api/engine-challenge al gateway :8080.",
-    "target": "http://localhost:8096",
-    "secure": false,
-    "changeOrigin": true,
-    "logLevel": "debug"
-  },
   "/api/theoretical-challenge/attempts": {
     "_tema": "Tema 04 - Intento del alumno. Va antes de la entrada general: en local el alumno es otra identidad fija. Puerto 8088 compartido con /api/theoretical-challenge (mismo microservicio).",
     "target": "http://localhost:8088",

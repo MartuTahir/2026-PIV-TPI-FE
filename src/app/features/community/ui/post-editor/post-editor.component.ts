@@ -478,21 +478,8 @@ export class PostEditorComponent {
         this.dirtyChanged.emit(this.editDirty());
         return;
       }
-      const available = this.forums();
-      const preferred = this.selectedForumId();
-      const initialForumId = available.some(forum => forum.id === preferred)
-        ? preferred
-        : (available[0]?.id ?? '');
-      const dirty = Boolean(
-        this.title() ||
-        this.content() ||
-        this.contentFormat() !== 'MARKDOWN' ||
-        this.tagsInput() ||
-        this.selectedType() !== this.initialType() ||
-        this.challengeId() !== this.initialChallengeId() ||
-        this.forumId() !== initialForumId,
-      );
-      this.dirtyChanged.emit(dirty);
+      // Only what the person wrote is unsaved work: choosing a type, challenge, forum or format is not.
+      this.dirtyChanged.emit(Boolean(this.title() || this.content() || this.tagsInput()));
     });
 
     effect(() => {

@@ -106,6 +106,14 @@ describe('VPCR local draft storage', () => {
     expect(readVpcrStudentDraft(key)).toEqual({ kind: 'draft', value: oldSideDraft });
   });
 
+  it('reads a student draft saved before a decision was picked', () => {
+    const key = vpcrStudentDraftKey('attempt-1', studentDraft.contentVersionId);
+    const undecided = { ...studentDraft, decision: null };
+    localStorage.setItem(key, JSON.stringify(undecided));
+
+    expect(readVpcrStudentDraft(key)).toEqual({ kind: 'draft', value: undecided });
+  });
+
   it('saves and reads an authoring draft under its challenge and version', () => {
     const key = vpcrAuthoringDraftKey('challenge-1', null);
 

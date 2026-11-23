@@ -37,6 +37,7 @@ import {
   GenericCallout,
   GenericBadge,
   GenericDisclosure,
+  GenericIcon,
   GenericPageLoading,
   GenericInput,
   GenericMenuItem,
@@ -236,6 +237,7 @@ import {
   refactoringSourceHash,
 } from '../../data-access/refactoring-source-hash';
 import {
+  authoringParentCrumbs,
   nodeHandBackState,
   returnsToNode,
   readChallengeAuthoringContext,
@@ -452,6 +454,7 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
     RouterLink,
     GenericBadge,
     GenericDisclosure,
+    GenericIcon,
     GenericPageLoading,
     GenericTitle,
     GenericTooltip,
@@ -491,6 +494,63 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
           <div class="challenge-top">
             <div class="challenge-heading">
               <div class="title-line">
+                @if (exitBlocked()) {
+                  <!-- The exit is held by the pending prompt: explain it and offer the way out. -->
+                  <div
+                    class="exit-blocked"
+                    data-testid="exit-without-saving"
+                    (mouseenter)="exitHelpOpen.set(true)"
+                    (focusin)="exitHelpOpen.set(true)"
+                  >
+                    <generic-popover
+                      [triggerLabel]="
+                        exitLabel() + ' · ' + ('practicalAuthoringV2.exitBlockedPrompt' | t)
+                      "
+                      [panelLabel]="'practicalAuthoringV2.exitBlockedTitle' | t"
+                      placement="bottom"
+                      alignment="start"
+                      [width]="360"
+                      [(open)]="exitHelpOpen"
+                    >
+                      <span popoverTrigger class="exit-trigger exit-trigger-blocked">
+                        <generic-icon name="arrow-left" [size]="16" />
+                        {{ exitLabel() }}
+                      </span>
+                      <div class="exit-help">
+                        <p>{{ 'practicalAuthoringV2.exitBlockedPrompt' | t }}</p>
+                        @if (evaluationEditable()) {
+                          <generic-button
+                            variant="primary"
+                            size="sm"
+                            data-testid="exit-go-to-prompt"
+                            (click)="goToPromptApproval()"
+                          >
+                            {{ 'practicalAuthoringV2.exitBlockedAction' | t }}
+                          </generic-button>
+                        } @else if (baseEditorLink(); as link) {
+                          <a genericButton variant="secondary" size="sm" [routerLink]="link">
+                            {{ 'practicalAuthoringV2.exitBlockedOpenBase' | t }}
+                          </a>
+                        }
+                      </div>
+                    </generic-popover>
+                  </div>
+                } @else {
+                  <!-- Also opened from «Contenido»: without it, a teacher who does not save
+                       has no way back to the wizard (#2736). A landed commit still asks. -->
+                  <generic-tooltip position="bottom" [text]="exitHint()">
+                    <generic-button
+                      data-testid="exit-without-saving"
+                      variant="ghost"
+                      size="md"
+                      [disabled]="headerSaving()"
+                      (click)="cancelHeader()"
+                    >
+                      <generic-icon name="arrow-left" [size]="16" />
+                      {{ exitLabel() }}
+                    </generic-button>
+                  </generic-tooltip>
+                }
                 <generic-title [level]="1">{{ challengeTitle() }}</generic-title>
                 <div class="action-group action-group-status" data-testid="action-group-status">
                   @if (frontendBadgeText(); as badge) {
@@ -750,61 +810,6 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
               }
               <div class="save-block">
                 <div class="action-group action-group-save" data-testid="action-group-save">
-                  @if (exitBlocked()) {
-                    <!-- The exit is held by the pending prompt: explain it and offer the way out. -->
-                    <div
-                      class="exit-blocked"
-                      data-testid="exit-without-saving"
-                      (mouseenter)="exitHelpOpen.set(true)"
-                      (focusin)="exitHelpOpen.set(true)"
-                    >
-                      <generic-popover
-                        [triggerLabel]="
-                          exitLabel() + ' · ' + ('practicalAuthoringV2.exitBlockedPrompt' | t)
-                        "
-                        [panelLabel]="'practicalAuthoringV2.exitBlockedTitle' | t"
-                        placement="bottom"
-                        alignment="end"
-                        [width]="360"
-                        [(open)]="exitHelpOpen"
-                      >
-                        <span popoverTrigger class="exit-trigger exit-trigger-blocked">
-                          {{ exitLabel() }}
-                        </span>
-                        <div class="exit-help">
-                          <p>{{ 'practicalAuthoringV2.exitBlockedPrompt' | t }}</p>
-                          @if (evaluationEditable()) {
-                            <generic-button
-                              variant="primary"
-                              size="sm"
-                              data-testid="exit-go-to-prompt"
-                              (click)="goToPromptApproval()"
-                            >
-                              {{ 'practicalAuthoringV2.exitBlockedAction' | t }}
-                            </generic-button>
-                          } @else if (baseEditorLink(); as link) {
-                            <a genericButton variant="secondary" size="sm" [routerLink]="link">
-                              {{ 'practicalAuthoringV2.exitBlockedOpenBase' | t }}
-                            </a>
-                          }
-                        </div>
-                      </generic-popover>
-                    </div>
-                  } @else {
-                    <!-- Also opened from «Contenido»: without it, a teacher who does not save
-                         has no way back to the wizard (#2736). A landed commit still asks. -->
-                    <generic-tooltip position="bottom" [text]="exitHint()">
-                      <generic-button
-                        data-testid="exit-without-saving"
-                        variant="ghost"
-                        size="md"
-                        [disabled]="headerSaving()"
-                        (click)="cancelHeader()"
-                      >
-                        {{ exitLabel() }}
-                      </generic-button>
-                    </generic-tooltip>
-                  }
                   @if (canOpenCloneDrawer()) {
                     <generic-button
                       data-testid="open-git-local-clone"
@@ -3731,17 +3736,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       const courseId = this.calibrationCourseId();
       const course = this.course.hasValue() ? this.course.value() : undefined;
       if (!courseId || course?.id !== courseId) return null;
-      const returnPath = this.authoringContext().returnUrl ?? `/courses/${courseId}/general`;
-      return [
-        {
-          label: this.i18n.t('navbar.items.courses'),
-          path: '/courses',
-        },
-        {
-          label: cohortDisplayName(course),
-          path: returnPath,
-        },
-      ];
+      return authoringParentCrumbs(
+        courseId,
+        cohortDisplayName(course),
+        this.authoringContext().returnUrl,
+        this.i18n,
+      );
     });
 
     effect(onCleanup => {

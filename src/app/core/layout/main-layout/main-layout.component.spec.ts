@@ -2,8 +2,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-import { Observable, of } from 'rxjs';
+import { NavigationEnd, provideRouter, Router } from '@angular/router';
+import { filter, firstValueFrom, Observable, of, take } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NOTIFICATION_EVENT_SOURCE_FACTORY } from '../../../features/notifications/data-access/services/notifications.service';
@@ -211,6 +211,47 @@ describe('MainLayoutComponent', () => {
     field.remove();
   });
 
+  describe('shell scroll', () => {
+    const scroller = (): HTMLElement =>
+      host.querySelector<HTMLElement>('.shell-body')!.parentElement!;
+
+    it('sends the scroller back to the top when the path changes', async () => {
+      create();
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+      scroller().scrollTop = 500;
+      expect(scroller().scrollTop).toBe(500);
+
+      await router.navigateByUrl('/two');
+      fixture.detectChanges();
+
+      expect(scroller().scrollTop).toBe(0);
+    });
+
+    it('keeps the scroll when the navigation only changes the query or the fragment', async () => {
+      create();
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+      scroller().scrollTop = 500;
+
+      await router.navigateByUrl('/one?q=search');
+      await router.navigateByUrl('/one?q=search#part');
+      fixture.detectChanges();
+
+      expect(scroller().scrollTop).toBe(500);
+    });
+
+    it('does not touch the scroll on the first navigation', async () => {
+      create();
+      scroller().scrollTop = 500;
+
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+
+      expect(scroller().scrollTop).toBe(500);
+    });
+  });
+
   it('builds the navigation of the primary role of the user', () => {
     create('PROFESSOR');
 
@@ -260,6 +301,38 @@ describe('MainLayoutComponent', () => {
     TestBed.resetTestingModule();
     create('PROFESSOR');
     expect(host.querySelector('app-shell-crumbs')).not.toBeNull();
+  });
+
+  it('returns from challenge editing to the course that opened it, with the correct label and context', async () => {
+    create('PROFESSOR');
+    router.resetConfig([
+      ...router.config,
+      { path: 'courses/:cohortId/general', component: PageStub, title: 'General' },
+      {
+        path: 'courses/:cohortId/general/challenge/:nodeId/edit',
+        component: PageStub,
+        title: 'Edit challenge',
+      },
+    ]);
+    const course = '/courses/c/general?roadmap=map-2#unit-1';
+    await router.navigateByUrl(course);
+    fixture.detectChanges();
+    await router.navigateByUrl('/courses/c/general/challenge/n/edit');
+    fixture.detectChanges();
+
+    const back = host.querySelector<HTMLAnchorElement>('.shell-back-link a');
+    expect(back?.getAttribute('href')).toBe(course);
+    expect(back?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Volver al Curso');
+    expect(back?.textContent).not.toContain('Edit challenge');
+    const returned = firstValueFrom(
+      router.events.pipe(
+        filter(event => event instanceof NavigationEnd),
+        take(1),
+      ),
+    );
+    back?.click();
+    await returned;
+    expect(router.url).toBe(course);
   });
 
   it('pins the help center at the bottom of the rail for an organization session', () => {

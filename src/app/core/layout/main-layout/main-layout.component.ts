@@ -29,7 +29,6 @@ import { MARKET_FIXED_VIEWPORT_QUERY } from '../market-viewport.constants';
 import { signOutLoginPath } from '../../auth/auth-navigation.util';
 import { AuthService } from '../../auth/auth.service';
 import { BackLinkComponent } from '../../../shared/ui/back-link/back-link.component';
-import { safeReturnUrl } from '../../utils/safe-return-url';
 import { TermsNoticeSyncService } from '../../../features/auth/data-access/terms-notice-sync.service';
 import { valueOr } from '../../http';
 import { AccountingService } from '../../../features/accounting/data-access/accounting.service';
@@ -63,6 +62,8 @@ import {
 } from '../navigation/navigation';
 import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
+import { NavigationHistoryService } from '../navigation/navigation-history.service';
+import { returnDestinationLabelKey } from '../navigation/return-destination.util';
 import { ShellCrumbsComponent } from '../shell-crumbs/shell-crumbs.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
@@ -573,7 +574,8 @@ export class MainLayoutComponent {
   );
 
   /** Navigation stack of visited routes so Back always returns to the real origin. */
-  private readonly navHistory = signal<readonly { url: string; label: string }[]>([]);
+  private readonly navigationHistory = inject(NavigationHistoryService);
+  private readonly navHistory = this.navigationHistory.entries;
 
   /**
    * Top-level sidebar destinations (except Home itself) and their primary tabs all go back one
@@ -605,6 +607,11 @@ export class MainLayoutComponent {
     const name = entry?.courseName.trim();
     if (!name) return null;
     return name;
+  }
+
+  private labelForReturnPath(cleanPath: string): string | null {
+    const key = returnDestinationLabelKey(cleanPath);
+    return key ? this.i18n.t(key) : null;
   }
 
   private toBackOrigin(
@@ -646,14 +653,41 @@ export class MainLayoutComponent {
       return this.toBackOrigin(this.i18n.t('courses.layout.backToHome'), home);
     }
     const isCourseRoadmap = /^\/roadmap\/(?:badges|play|student\/play)(?:\/|$)/.test(currentClean);
-    if (trail.length <= 1 && !isCourseRoadmap) return null;
     const sectionTitle = params.get('sectionTitle')?.trim().slice(0, 80);
-    const returnUrl = safeReturnUrl(params.get('returnUrl')?.trim() ?? null);
-    if (sectionTitle && returnUrl) {
-      return this.toBackOrigin(this.i18n.t('navbar.backTo', { target: sectionTitle }), returnUrl);
-    }
+    const returnUrl = this.navigationHistory.explicitReturnUrl();
     const history = this.navHistory();
-    if (history.length > 0) {
+    if (returnUrl) {
+      const returnClean = stripOrganizationRoutePrefix(returnUrl.split(/[?#]/, 1)[0]);
+      const returnCourseId = /^\/courses\/([^/]+)/.exec(returnClean)?.[1];
+      const courseTarget = returnCourseId ? this.courseNameFor(returnCourseId) : null;
+      let fullLabel: string;
+      if (sectionTitle) {
+        fullLabel = this.i18n.t('navbar.backTo', { target: sectionTitle });
+      } else if (/^\/courses\/[^/]+\/general\/?$/.test(returnClean)) {
+        fullLabel = courseTarget
+          ? this.i18n.t('navbar.backTo', { target: courseTarget })
+          : this.i18n.t('courses.preview.back');
+      } else {
+        const matchedHistory = [...history]
+          .reverse()
+          .find(entry => stripOrganizationRoutePrefix(entry.url) === returnClean);
+        const matchedCrumb = trail
+          .slice(0, -1)
+          .reverse()
+          .find(crumb => crumb.path && stripOrganizationRoutePrefix(crumb.path) === returnClean);
+        const targetLabel = [
+          matchedHistory?.label,
+          matchedCrumb?.label,
+          this.labelForReturnPath(returnClean),
+        ].find(label => typeof label === 'string' && label.length > 0);
+        fullLabel = targetLabel
+          ? this.i18n.t('navbar.backTo', { target: targetLabel })
+          : this.i18n.t('common.actions.back');
+      }
+      return this.toBackOrigin(fullLabel, returnUrl);
+    }
+    if (trail.length <= 1 && !isCourseRoadmap) return null;
+    if ((this.navigationHistory.isChallengeScreen() || isCourseRoadmap) && history.length > 0) {
       const prev = history[history.length - 1];
       const prevClean = stripOrganizationRoutePrefix(prev.url.split(/[?#]/, 1)[0]);
       const prevCourseId = /^\/courses\/([^/]+)/.exec(prevClean)?.[1];
@@ -683,15 +717,25 @@ export class MainLayoutComponent {
       );
     }
     const prefix = this.organizationRoutePrefix();
+    const generalLabel = this.i18n.t('courses.nav.general');
     for (let i = trail.length - 2; i >= 0; i--) {
       const crumb = trail[i];
       if (!crumb.path) continue;
       const scoped = scopeOrganizationPath(prefix, crumb.path);
       const cleanCrumb = stripOrganizationRoutePrefix(scoped.split(/[?#]/, 1)[0]);
       if (cleanCrumb !== currentClean) {
-        const fullLabel = /^\/courses\/[^/]+\/general\/?$/.test(cleanCrumb)
-          ? this.i18n.t('courses.preview.back')
-          : this.i18n.t('navbar.backTo', { target: crumb.label });
+        const generalCourseId = /^\/courses\/([^/]+)\/general\/?$/.exec(cleanCrumb)?.[1];
+        let fullLabel: string;
+        if (generalCourseId) {
+          const courseTarget =
+            (crumb.label && crumb.label !== generalLabel ? crumb.label : null) ??
+            this.courseNameFor(generalCourseId);
+          fullLabel = courseTarget
+            ? this.i18n.t('navbar.backTo', { target: courseTarget })
+            : this.i18n.t('courses.preview.back');
+        } else {
+          fullLabel = this.i18n.t('navbar.backTo', { target: crumb.label });
+        }
         return this.toBackOrigin(fullLabel, scoped);
       }
     }
@@ -813,11 +857,6 @@ export class MainLayoutComponent {
     return scopeOrganizationPath(this.organizationRoutePrefix(), path);
   });
 
-  private currentRouteLabel(): string {
-    const trail = this.breadcrumb.trail();
-    return trail[trail.length - 1]?.label ?? '';
-  }
-
   protected readonly user = computed<TopbarUser | null>(() => {
     const current = this.authService.currentUser();
     if (!current) return null;
@@ -831,42 +870,12 @@ export class MainLayoutComponent {
   });
 
   constructor() {
-    let lastUrl = this.router.url;
-    let lastLabel = this.currentRouteLabel();
-    let activeLang = this.i18n.lang();
-    // Keep lastLabel fresh as async crumbs load and discard stale-language history on switch.
     effect(() => {
-      const lang = this.i18n.lang();
-      const resolved = this.currentRouteLabel();
-      untracked(() => {
-        if (lang !== activeLang) {
-          activeLang = lang;
-          this.navHistory.set([]);
-        }
-        if (resolved) lastLabel = resolved;
-      });
+      const url = this.currentUrl();
+      const trail = this.breadcrumb.trail();
+      const label = trail.at(-1)?.label ?? '';
+      untracked(() => this.navigationHistory.rememberLabel(url, label, trail));
     });
-    this.router.events
-      .pipe(
-        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-        takeUntilDestroyed(),
-      )
-      .subscribe(event => {
-        const nextUrl = event.urlAfterRedirects;
-        const prevClean = stripOrganizationRoutePrefix(lastUrl.split(/[?#]/, 1)[0]);
-        const nextClean = stripOrganizationRoutePrefix(nextUrl.split(/[?#]/, 1)[0]);
-        if (prevClean !== nextClean && lastLabel) {
-          this.navHistory.update(list => {
-            const top = list[list.length - 1];
-            if (top && stripOrganizationRoutePrefix(top.url.split(/[?#]/, 1)[0]) === nextClean) {
-              return list.slice(0, -1);
-            }
-            return [...list.slice(-19), { url: lastUrl, label: lastLabel }];
-          });
-        }
-        lastUrl = nextUrl;
-        lastLabel = this.currentRouteLabel();
-      });
     // An admin scheduling a version must reach people who are already inside, so the dots show up
     // without a reload. No timer: read the flag when the shell starts, when the live notifications
     // stream (re)connects (it may have missed something while it was down) and the moment a terms
@@ -912,6 +921,9 @@ export class MainLayoutComponent {
           return;
         }
         lastPath = path;
+        // The scroll lives in the shell scroller: a new screen starts at its top, not mid-page.
+        const scroller = this.shellBody()?.nativeElement.parentElement;
+        if (scroller) scroller.scrollTop = 0;
         this.main().nativeElement.focus({ preventScroll: true });
       });
   }

@@ -4,6 +4,7 @@ import { Observable, of } from 'rxjs';
 
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
+import { ChallengeType } from './practical-challenges.models';
 import { StackBlockCode, TechnologyBlockCode } from './selection-compatibility';
 import {
   ExecutionFunction,
@@ -75,6 +76,12 @@ export class FakeTechnologySelectionStore {
   readonly stackOptions = signal<readonly WebStackOption[]>([]);
   /** The stacks a screen draws: the fake offers every stack it was given. */
   readonly offeredStacks = computed<readonly WebStackOption[]>(() => this.stackOptions());
+  /** Same rule as the real store: stacks, or the VPCR "no specific stack" card alone. */
+  readonly stackSelectorVisible = computed(
+    () =>
+      this.offeredStacks().length > 0 ||
+      this.challengeType() === String(ChallengeType.VirtualPeerCodeReview),
+  );
   readonly chosenStackId = signal<string | null>(null);
   readonly stackBlocks = signal<Readonly<Record<string, StackBlockCode | null>>>({});
   readonly technologyBlocks = signal<Readonly<Record<string, TechnologyBlockCode | null>>>({});

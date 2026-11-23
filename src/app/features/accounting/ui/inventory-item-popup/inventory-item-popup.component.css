@@ -14,6 +14,10 @@
   gap: var(--space-4);
   width: 23rem;
   max-width: calc(100vw - 2 * var(--space-4));
+
+  /* Never taller than the window (zoomed in, or a short screen): the text scrolls inside it and
+     the action stays in reach. The overlay pushes the popup back into the window. */
+  max-height: calc(100dvh - 2 * var(--space-4));
   padding: var(--space-4);
   color: var(--text-primary);
   font-size: var(--fs-small);
@@ -53,9 +57,18 @@
 
 .popup-body {
   display: flex;
+  flex: 0 1 auto;
   gap: var(--space-4);
   align-items: flex-start;
+  min-height: 0;
   padding-right: var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The button and the mascot keep their size; only the text gives way. */
+.popup > :not(.popup-body) {
+  flex-shrink: 0;
 }
 
 .popup-art {

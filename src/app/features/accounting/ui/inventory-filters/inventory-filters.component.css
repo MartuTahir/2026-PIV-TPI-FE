@@ -8,14 +8,15 @@
   min-height: 0;
 }
 
-/* On desktop the search, filter and sort controls fit together on a single line. */
+/* The search, filter and sort controls share one line while they fit; when the column is narrow
+   they wrap instead of running past the divider into the equipped items panel. */
 :host ::ng-deep .filter-bar .controls {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 :host ::ng-deep .filter-bar .search {
-  flex: 1 1 auto;
-  min-width: 8rem;
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
 :host ::ng-deep .filter-bar .clear {

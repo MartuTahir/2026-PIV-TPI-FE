@@ -1,7 +1,28 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { Params, Router, RouterLink, UrlTree } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Params, Router, RouterLink, UrlTree } from '@angular/router';
+import { filter, map } from 'rxjs';
 
 import { GenericIcon } from '@2026-p4-fe/ui';
+
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../core/organization/organization-route.util';
+
+/** Scopes a leading-slash path to the active organization, skipping platform and already-scoped paths. */
+function scopeIfAppPath(prefix: string, path: string): string {
+  if (
+    !prefix ||
+    !path.startsWith('/') ||
+    path.startsWith('/o/') ||
+    path === '/platform' ||
+    path.startsWith('/platform/')
+  ) {
+    return path;
+  }
+  return scopeOrganizationPath(prefix, path);
+}
 
 /**
  * The one back link of the app, drawn by `<app-page>` above the title: an arrow and the name of the
@@ -96,6 +117,13 @@ import { GenericIcon } from '@2026-p4-fe/ui';
 })
 export class BackLinkComponent {
   private readonly router = inject(Router);
+  private readonly currentUrl = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(event => event.urlAfterRedirects),
+    ),
+    { initialValue: this.router.url },
+  );
 
   /** Where it goes: a path, router commands or a ready `UrlTree` (which can carry its own query). */
   readonly to = input.required<string | readonly unknown[] | UrlTree>();
@@ -109,14 +137,25 @@ export class BackLinkComponent {
   readonly fragment = input<string>();
 
   /**
-   * Parses string destinations carrying a query or fragment into a `UrlTree` so `RouterLink`
-   * preserves them instead of encoding `?` or `#` as part of the path.
+   * Scopes app-root targets to the active `/o/:slug` organization prefix and parses string
+   * destinations carrying a query or fragment into a `UrlTree` so `RouterLink` preserves them.
    */
   protected readonly resolvedTo = computed<string | readonly unknown[] | UrlTree>(() => {
     const target = this.to();
-    if (typeof target === 'string' && (target.includes('?') || target.includes('#'))) {
-      return this.router.parseUrl(target);
+    const prefix = organizationPathPrefix(this.currentUrl());
+    if (typeof target === 'string') {
+      const scoped = prefix ? scopeIfAppPath(prefix, target) : target;
+      return scoped.includes('?') || scoped.includes('#') ? this.router.parseUrl(scoped) : scoped;
     }
-    return target;
+    if (Array.isArray(target)) {
+      const commands = target as readonly unknown[];
+      if (!prefix) return commands;
+      const [first, ...rest] = commands;
+      return typeof first === 'string' ? [scopeIfAppPath(prefix, first), ...rest] : commands;
+    }
+    if (!prefix) return target;
+    const serialized = this.router.serializeUrl(target as UrlTree);
+    const scoped = scopeIfAppPath(prefix, serialized);
+    return scoped === serialized ? target : this.router.parseUrl(scoped);
   });
 }

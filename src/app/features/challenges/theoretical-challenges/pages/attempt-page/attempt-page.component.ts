@@ -52,6 +52,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { NavigationHistoryService } from '../../../../../core/layout/navigation/navigation-history.service';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../../core/http/user-error-message';
@@ -638,9 +639,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   genericButton
                   variant="quiet"
                   iconOnly
-                  [routerLink]="returnLink?.target ?? attemptsLink()"
-                  [queryParams]="returnLink ? null : attemptsQuery()"
-                  [attr.aria-label]="(returnLink ? backLabelKey : attemptsBackKey()) | t"
+                  [routerLink]="navigationOrigin()?.tree ?? returnLink?.target ?? attemptsLink()"
+                  [queryParams]="navigationOrigin() || returnLink ? null : attemptsQuery()"
+                  [attr.aria-label]="
+                    navigationOrigin()
+                      ? ('common.actions.backTo' | t: { name: navigationOrigin()?.label ?? '' })
+                      : ((returnLink ? backLabelKey : attemptsBackKey()) | t)
+                  "
                   data-testid="review-back"
                 >
                   <generic-icon name="arrow-left" [size]="20" label="" />
@@ -1614,6 +1619,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptPageComponent {
+  readonly navigationOrigin = inject(NavigationHistoryService).challengeOrigin;
+
   protected readonly reviewHelp = PRACTICAL_REVIEW_HELP_TOPICS.review;
   private readonly attempts = inject(StudentAttemptService);
   private readonly integrity = inject(IntegrityTelemetryService);

@@ -12,11 +12,15 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { RegionalFormatService } from '../../../../core/format';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { roadmapReturnTarget } from '../../data-access/roadmap-return-context';
+import {
+  RoadmapReturnContext,
+  roadmapReturnTarget,
+} from '../../data-access/roadmap-return-context';
 import { ChallengesService } from '../../data-access/challenges.service';
 import {
   type GradeScale,
@@ -38,6 +42,7 @@ import type { ChallengePreview } from '../../types/challenge-preview';
  */
 @Component({
   selector: 'app-challenge-preview-page',
+  providers: [RoadmapReturnContext],
   imports: [
     ErrorStateComponent,
     GenericBadge,
@@ -194,9 +199,14 @@ export class ChallengePreviewPageComponent {
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly returnContext = inject(RoadmapReturnContext);
   private readonly query = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
+
+  constructor() {
+    inject(BreadcrumbService).bindParentCrumb(() => this.returnContext.parents());
+  }
 
   readonly preview = this.challenges.getChallengePreviewResource(() => this.challengeId());
 

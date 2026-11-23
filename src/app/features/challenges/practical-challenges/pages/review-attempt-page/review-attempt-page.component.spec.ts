@@ -12,6 +12,7 @@ import {
 } from '../../data-access/review-challenge-drafts.store';
 import { ReviewSubmissionService } from '../../data-access/review-submission.service';
 import {
+  VpcrCommentDraft,
   VpcrReviewContentStudentResponse,
   VpcrReviewSubmissionResponse,
 } from '../../data-access/review-challenge.models';
@@ -143,6 +144,22 @@ describe('ReviewAttemptPageComponent', () => {
     fixture.detectChanges();
   });
 
+  /** A comment on a line of the proposed code. */
+  function fileComment(filePath: string, startLine: number, endLine = startLine): VpcrCommentDraft {
+    return {
+      targetType: 'FILE' as const,
+      filePath,
+      side: 'NEW' as const,
+      startLine,
+      endLine,
+      prPart: 'GENERAL' as const,
+      branchRole: null,
+      severity: 'MAJOR' as const,
+      body: `Comment on ${filePath}`,
+      suggestedFix: '',
+    };
+  }
+
   function call<T>(name: string, ...args: unknown[]): T {
     return (component as unknown as Record<string, (...values: unknown[]) => T>)[name](...args);
   }
@@ -153,9 +170,12 @@ describe('ReviewAttemptPageComponent', () => {
   });
 
   it('blocks a comment without a body', () => {
-    component.filePath.set('src/Main.java');
-    component.startLine.set('1');
-    component.endLine.set('1');
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
 
     call('addComment');
 
@@ -163,11 +183,22 @@ describe('ReviewAttemptPageComponent', () => {
     expect(component.commentProblems()).toContain('vpcr.validation.commentBodyRequired');
   });
 
-  it('adds a FILE comment with the selected line and severity', () => {
-    component.filePath.set('src/Main.java');
-    component.side.set('NEW');
-    component.startLine.set('1');
-    component.endLine.set('1');
+  it('does not ask for a file or a line while no line is picked in the diff', () => {
+    component.body.set('Body');
+
+    // The file and the range come from the line picked in the diff: naming them as missing
+    // would ask for something the composer does not offer.
+    expect(call<string[]>('composerProblems')).toEqual([]);
+    expect(component.commentProblems()).toContain('vpcr.validation.fileRequired');
+  });
+
+  it('adds a FILE comment with the range picked in the diff and the severity', () => {
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
     component.severity.set('MAJOR');
     component.body.set('Body');
 
@@ -184,8 +215,8 @@ describe('ReviewAttemptPageComponent', () => {
     });
   });
 
-  it('selects a line from the structured diff and keeps the side', () => {
-    call('pickLine', {
+  it('picks a line on the modified side from a click', () => {
+    call('toggleLine', {
       filePath: 'src/Main.java',
       kind: 'ADD',
       oldLine: null,
@@ -200,39 +231,52 @@ describe('ReviewAttemptPageComponent', () => {
     });
   });
 
-  it('selects a deleted line on the OLD side', () => {
-    call('pickLine', {
+  it('never picks a deleted line: it has no number on the modified side', () => {
+    call('toggleLine', {
       filePath: 'src/Main.java',
       kind: 'DEL',
       oldLine: 1,
       newLine: null,
     });
 
-    expect(component.selection()).toEqual({
-      filePath: 'src/Main.java',
-      side: 'OLD',
-      startLine: 1,
-      endLine: 1,
-    });
-    expect(component.side()).toBe('OLD');
+    expect(component.selection()).toBeNull();
   });
 
-  it('adds a FILE comment anchored to the OLD side', () => {
-    component.targetType.set('FILE');
-    component.filePath.set('src/Main.java');
-    component.side.set('OLD');
-    component.startLine.set('1');
-    component.endLine.set('1');
-    component.body.set('Old side feedback');
-
-    call('addComment');
-
-    expect(component.comments()[0]).toMatchObject({
-      targetType: 'FILE',
-      side: 'OLD',
-      startLine: 1,
-      endLine: 1,
+  it('grows the range with a drag and shrinks it with a click on its edge', () => {
+    call('setRange', { filePath: 'src/Main.java', startLine: 2, endLine: 5 });
+    expect(component.selection()).toEqual({
+      filePath: 'src/Main.java',
+      side: 'NEW',
+      startLine: 2,
+      endLine: 5,
     });
+
+    // A line above the range extends it instead of starting over.
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'CTX',
+      oldLine: 1,
+      newLine: 1,
+    });
+    expect(component.selection()).toMatchObject({ startLine: 1, endLine: 5 });
+
+    // The edge of the range leaves it.
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'CTX',
+      oldLine: 1,
+      newLine: 1,
+    });
+    expect(component.selection()).toMatchObject({ startLine: 2, endLine: 5 });
+
+    // A line in the middle cannot split the range in two: it clears it.
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'CTX',
+      oldLine: 3,
+      newLine: 3,
+    });
+    expect(component.selection()).toBeNull();
   });
 
   it('adds a PR_MESSAGE comment without file fields', () => {
@@ -278,7 +322,31 @@ describe('ReviewAttemptPageComponent', () => {
 
     expect(component.submittedReview()?.submissionId).toBe('s1');
   });
+  it('sends nothing until the student picks a decision', () => {
+    component.comments.set([
+      {
+        targetType: 'FILE',
+        filePath: 'src/Main.java',
+        side: 'NEW',
+        startLine: 1,
+        endLine: 1,
+        prPart: 'GENERAL',
+        branchRole: null,
+        severity: 'MAJOR',
+        body: 'Body',
+        suggestedFix: '',
+      },
+    ]);
+
+    expect(component.canSubmit()).toBe(false);
+
+    call('submit');
+
+    expect(service.submitReview).not.toHaveBeenCalled();
+  });
+
   it('submits with an idempotency key and shows the stored review', () => {
+    component.decision.set('COMMENT_ONLY');
     component.comments.set([
       {
         targetType: 'FILE',
@@ -337,7 +405,7 @@ describe('ReviewAttemptPageComponent', () => {
     expect(component.pendingLocalDraft()).toBeNull();
   });
 
-  it('restores a compatible local draft with an OLD-side comment', () => {
+  it('refuses a local draft written on the base side, which this screen cannot draw', () => {
     const draft: VpcrStudentDraft = {
       schemaVersion: 1,
       contentVersionId: 'v1',
@@ -364,8 +432,56 @@ describe('ReviewAttemptPageComponent', () => {
 
     call('restoreLocalDraft');
 
-    expect(component.comments()[0].side).toBe('OLD');
-    expect(component.comments()[0].body).toBe('Review the removed line.');
+    expect(component.comments()).toHaveLength(0);
+    expect(component.localDraftMessage()).toBe('vpcr.localDraft.incompatible');
+  });
+
+  it('groups the comments by file in the order the diff draws them', () => {
+    component.comments.set([
+      fileComment('src/Policy.java', 9),
+      fileComment('src/Main.java', 12, 15),
+      fileComment('src/Main.java', 4),
+    ]);
+
+    expect(component.commentGroups().map(group => group.label)).toEqual([
+      'src/Main.java',
+      'src/Policy.java',
+    ]);
+    expect(component.commentGroups()[0].comments.map(comment => comment.startLine)).toEqual([
+      4, 12,
+    ]);
+  });
+
+  it('puts the comment on the pull request first and keeps files without comments out', () => {
+    component.comments.set([
+      fileComment('src/Main.java', 4),
+      {
+        ...fileComment('', 0, 0),
+        targetType: 'PR_MESSAGE',
+        prPart: 'TITLE',
+        body: 'Title feedback',
+      },
+    ]);
+
+    const groups = component.commentGroups();
+
+    expect(groups.map(group => group.key)).toEqual(['pr-message', 'file:src/Main.java']);
+    expect(groups[0].label).toBe('vpcr.targetTypePrMessage');
+    expect(groups).toHaveLength(2);
+  });
+
+  it('has no groups while nothing is commented', () => {
+    expect(component.commentGroups()).toEqual([]);
+  });
+
+  it('removes the comment it is given, whichever group shows it', () => {
+    const first = fileComment('src/Main.java', 4);
+    const second = fileComment('src/Policy.java', 9);
+    component.comments.set([first, second]);
+
+    call('removeComment', second);
+
+    expect(component.comments()).toEqual([first]);
   });
 
   it('clears the attempt draft after a successful submission', () => {
@@ -379,6 +495,7 @@ describe('ReviewAttemptPageComponent', () => {
       activeFile: 'src/Main.java',
       updatedAt: '2026-11-16T00:00:00.000Z',
     });
+    component.decision.set('COMMENT_ONLY');
     component.comments.set([
       {
         targetType: 'FILE',

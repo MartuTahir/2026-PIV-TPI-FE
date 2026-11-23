@@ -5,7 +5,7 @@
 .hero {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  align-items: center;
+  align-items: stretch;
   gap: var(--space-6);
   padding: var(--space-5);
   background: linear-gradient(
@@ -21,15 +21,6 @@
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-}
-
-.course {
-  margin: 0;
-  color: var(--accent-primary-text);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
 }
 
 /* The name of the balance and its help button, side by side. */
@@ -111,8 +102,10 @@
   font-size: var(--fs-title-3);
 }
 
+/* Pinned to the bottom of the card, like the buttons at the foot of the cards below. */
 .see {
   flex-shrink: 0;
+  align-self: flex-end;
   white-space: nowrap;
 }
 

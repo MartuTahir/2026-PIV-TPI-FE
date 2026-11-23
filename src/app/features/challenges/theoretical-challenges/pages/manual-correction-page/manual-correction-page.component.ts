@@ -35,6 +35,7 @@ import {
   GenericSkeleton,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
+import { NavigationHistoryService } from '../../../../../core/layout/navigation/navigation-history.service';
 import { foldText } from '../../../../../core/utils/fold-text';
 import { parseStatementSegments } from '../../data-access/statement-segments';
 import {
@@ -233,11 +234,11 @@ interface GroupDeadline {
             variant="ghost"
             size="sm"
             data-own-back
-            [routerLink]="back().commands"
-            [queryParams]="back().queryParams"
+            [routerLink]="navigationOrigin()?.tree ?? back().commands"
+            [queryParams]="navigationOrigin() ? null : back().queryParams"
           >
             <generic-icon name="arrow-left" [size]="14" label="" />
-            {{ back().labelKey | t }}
+            {{ navigationOrigin()?.label ?? (back().labelKey | t) }}
           </a>
         </div>
       }
@@ -291,11 +292,11 @@ interface GroupDeadline {
                   variant="quiet"
                   size="sm"
                   data-own-back
-                  [routerLink]="back().commands"
-                  [queryParams]="back().queryParams"
+                  [routerLink]="navigationOrigin()?.tree ?? back().commands"
+                  [queryParams]="navigationOrigin() ? null : back().queryParams"
                 >
                   <generic-icon name="arrow-left" [size]="14" label="" />
-                  {{ back().labelKey | t }}
+                  {{ navigationOrigin()?.label ?? (back().labelKey | t) }}
                 </a>
               </div>
               <h2 id="focus-title" class="bar-title">
@@ -789,10 +790,10 @@ interface GroupDeadline {
                     <a
                       genericButton
                       [variant]="nextGroup() ? 'secondary' : 'primary'"
-                      [routerLink]="back().commands"
-                      [queryParams]="back().queryParams"
+                      [routerLink]="navigationOrigin()?.tree ?? back().commands"
+                      [queryParams]="navigationOrigin() ? null : back().queryParams"
                     >
-                      {{ back().labelKey | t }}
+                      {{ navigationOrigin()?.label ?? (back().labelKey | t) }}
                     </a>
                     @if (nextGroup(); as next) {
                       <a
@@ -1570,6 +1571,8 @@ interface GroupDeadline {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManualCorrectionPageComponent {
+  readonly navigationOrigin = inject(NavigationHistoryService).challengeOrigin;
+
   private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private historyRequest: Subscription | null = null;

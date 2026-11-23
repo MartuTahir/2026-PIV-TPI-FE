@@ -25,6 +25,19 @@ describe('BackLinkComponent', () => {
     expect(host.querySelector('generic-icon[name="arrow-left"]')).not.toBeNull();
   });
 
+  it('preserves an explicit fragment alongside the destination path', () => {
+    const host = render({
+      to: '/o/tup/courses/c/general',
+      fragment: 'section-1',
+      label: 'Volver al curso',
+    });
+
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(
+      '/o/tup/courses/c/general#section-1',
+    );
+    expect(host.querySelector('a')?.textContent).toContain('Volver al curso');
+  });
+
   it('names the action for screen readers, keeping the visible text in the name', () => {
     const host = render({
       to: '/attempts',

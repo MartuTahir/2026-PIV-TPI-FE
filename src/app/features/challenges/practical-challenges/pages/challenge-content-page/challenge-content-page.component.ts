@@ -30,10 +30,12 @@ import { Observable, Subscription, catchError, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericSelect,
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
+  GenericIcon,
   GenericInput,
   GenericCard,
   GenericTabItem,
@@ -49,7 +51,6 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import {
   BreadcrumbService,
-  PageCrumb,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
@@ -137,6 +138,7 @@ import { SqlSetupIssue, sqlSetupProblems, sqlServerProblems } from '../../data-a
 import { VPCR_ENABLED } from '../../data-access/vpcr.flag';
 import { SqlSetupWizardComponent } from '../../ui/sql-setup-wizard/sql-setup-wizard.component';
 import {
+  authoringParentCrumbs,
   nodeHandBackState,
   returnsToNode,
   readChallengeAuthoringContext,
@@ -314,10 +316,12 @@ const writeEditorHeight = (key: string, height: number): void => {
     ReactiveFormsModule,
     RouterLink,
     GenericButton,
+    GenericButtonStyle,
     GenericSelect,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
+    GenericIcon,
     GenericInput,
     GenericCard,
     GenericTabs,
@@ -379,11 +383,22 @@ const writeEditorHeight = (key: string, height: number): void => {
           </generic-callout>
         }
       </ng-template>
-      <!-- The SQL wizard uses the shell breadcrumb as its back navigation. -->
-      @if (!sqlWizard()) {
-        <a [routerLink]="backTarget()" [state]="backState()" class="content__back">
+      <ng-template #backControl>
+        <a
+          genericButton
+          variant="ghost"
+          size="md"
+          [routerLink]="backTarget()"
+          [state]="backState()"
+          class="content__back"
+        >
+          <generic-icon name="arrow-left" [size]="16" />
           {{ backLabelKey() | t }}
         </a>
+      </ng-template>
+      <!-- The SQL wizard uses the shell breadcrumb as its back navigation. -->
+      @if (!sqlWizard() && !showsContentHeader()) {
+        <ng-container [ngTemplateOutlet]="backControl" />
       }
 
       <generic-page-loading
@@ -563,6 +578,7 @@ const writeEditorHeight = (key: string, height: number): void => {
       } @else if (challengeDetail(); as detail) {
         @if (!isInline()) {
           <header class="content__header">
+            <ng-container [ngTemplateOutlet]="backControl" />
             <h1>{{ detail.title }}</h1>
           </header>
         }
@@ -672,6 +688,7 @@ const writeEditorHeight = (key: string, height: number): void => {
             />
           } @else {
             <header class="content__header">
+              <ng-container [ngTemplateOutlet]="backControl" />
               <h1>{{ detail.title }}</h1>
             </header>
             <ng-container [ngTemplateOutlet]="statementPanel" />
@@ -986,15 +1003,14 @@ const writeEditorHeight = (key: string, height: number): void => {
       }
 
       .content__back {
-        color: var(--tpi-primary, #0056b3);
-        text-decoration: none;
+        justify-self: start;
       }
 
       .content__header {
         display: flex;
         flex-wrap: wrap;
-        align-items: baseline;
-        justify-content: space-between;
+        align-items: center;
+        justify-content: flex-start;
         gap: var(--space-3);
       }
 
@@ -1238,18 +1254,12 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     if (courseId) {
       const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
       const courseLabel = course ? cohortDisplayName(course) : null;
-      const returnPath =
-        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
-      const crumbs: PageCrumb[] = [
-        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
-      ];
-      if (courseLabel) {
-        crumbs.push({
-          label: courseLabel,
-          path: returnPath,
-        });
-      }
-      return crumbs;
+      return authoringParentCrumbs(
+        courseId,
+        courseLabel,
+        this.authoringContext().returnUrl,
+        this.i18n,
+      );
     }
     return null;
   });
@@ -1286,6 +1296,20 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     if (returnsToNode(context)) return 'challengeForm.backToNode';
     return context.returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back';
   });
+
+  /** Whether the screen renders `.content__header`, which hosts the back link to the left of `h1`. */
+  readonly showsContentHeader = computed(
+    () =>
+      !this.needsCourse() &&
+      !this.pageLoading() &&
+      !this.ensureError() &&
+      !this.repositoryPending() &&
+      !this.loadFailed() &&
+      !this.reviewWizard() &&
+      !this.sqlWizard() &&
+      !!this.challengeDetail() &&
+      (!this.isInline() || !this.inlineKeyEditable()),
+  );
 
   /**
    * Translation key of the save, which names where it returns: the unit the roadmap wizard adds the
@@ -2888,9 +2912,10 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
             void this.leave.runUnguarded(() =>
               Object.keys(context).length
                 ? this.router.navigate(['/challenges/practical/edit', id], {
+                    replaceUrl: true,
                     queryParams: { ...context },
                   })
-                : this.router.navigate(['/challenges/practical/edit', id]),
+                : this.router.navigate(['/challenges/practical/edit', id], { replaceUrl: true }),
             );
           }
         },

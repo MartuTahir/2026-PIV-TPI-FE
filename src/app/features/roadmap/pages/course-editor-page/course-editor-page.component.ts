@@ -13,6 +13,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { injectCourseName } from '../../data-access/course-name';
 import {
   countableActivityCountOf,
@@ -101,6 +109,15 @@ export class CourseEditorPageComponent {
   /** Name of the course from Courses: the roadmap itself only knows the course id. */
   readonly courseName = injectCourseName(this.courseCohortId);
 
+  /** Destination label for the back link above the title. */
+  readonly backLabel = computed(() => {
+    this.i18n.lang();
+    const name = this.courseName();
+    return name
+      ? this.i18n.t('navbar.backTo', { target: name })
+      : this.i18n.t('courseEditor.backToCourse');
+  });
+
   readonly counts = computed(() => {
     const sections = this.store.sections();
     return {
@@ -128,6 +145,24 @@ export class CourseEditorPageComponent {
   private readonly i18n = inject(I18nPort);
 
   private readonly router = inject(Router);
+
+  constructor() {
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      this.i18n.lang();
+      const courseId = this.courseCohortId();
+      const name = this.courseName();
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseId && name) {
+        crumbs.push({
+          label: name,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      return crumbs;
+    }, 'section');
+  }
 
   /** Child route shown in the outlet (`map` or `roadmaps`), kept up to date on every navigation. */
   private readonly childPath = toSignal(
@@ -214,6 +249,7 @@ export class CourseEditorPageComponent {
 
   /** Course content in Courses, where the nodes of each unit are edited and the map is opened from. */
   courseLink(): string[] {
-    return ['/courses', this.courseCohortId(), 'general'];
+    const prefix = organizationPathPrefix(this.router.url);
+    return [scopeOrganizationPath(prefix, '/courses'), this.courseCohortId(), 'general'];
   }
 }
