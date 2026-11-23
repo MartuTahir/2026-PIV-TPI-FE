@@ -888,6 +888,7 @@
       "COURSE_IMPORT_PRACTICAL_PROVISIONING": "The practical's repository could not be generated. Write its tests and starter in the template editor.",
       "COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE": "The practical content is not complete in its repository yet. What is missing is listed below: complete it in the challenge editor and press Retry.",
       "COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED": "The engine did not accept the code or the tests of the practical. The detail it returned is shown below; fix the JSON and import again.",
+      "COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE": "The practical's template changed in its repository while it was loading. Retry the import to load it again.",
       "COURSE_IMPORT_PRACTICAL_NOT_READY": "The practical challenge's repository is still being prepared. Press “Retry” in a few minutes to publish it and enable its node.",
       "COURSE_IMPORT_PRACTICAL_BASELINE_NOT_READY": "The challenge is still being prepared. Try publishing it again in a few minutes.",
       "COURSE_IMPORT_PRACTICAL_PROVISIONING_FAILED": "The practical challenge's repository could not be created. Retry; if it keeps failing, check it from the challenge editor.",
@@ -5318,6 +5319,9 @@
       "refactoringBaselineInvalid": "Not published: the starter code does not pass every regression test or its metrics could not be computed. Open the content, check that it compiles and that every test passes without being skipped, and save again.",
       "baselineFailed": "Not published: the validation against the original code could not finish (for example, the code or the tests do not compile). Open the content, check the errors and save again.",
       "compositionNotPublishable": "The challenge composition cannot be published as it is. Review the components and the composition; if it is a Java challenge with a graded frontend created before the latest update, it has to be recreated.",
+      "hiddenTestOutsideComponent": "A private test is outside its component folder. In a stack challenge private tests go under tests/components/api/ (for example tests/components/api/src/test/java/…); open the content, move it there and save again.",
+      "hiddenTestSyntaxError": "A private test does not compile because it is not valid code. Open the content, fix the private test and save again.",
+      "poolVariantsNotPublishable": "The challenge has variants, and challenges with variants cannot be published yet. Remove the variants and save again.",
       "forbidden": "You do not have permission to publish this challenge.",
       "incomplete": "To publish the challenge, complete the instructions and required content.",
       "unavailable": "We could not publish the challenge. Try again in a few moments."
@@ -9726,13 +9730,8 @@
         "toMyCourses": "Go to my courses",
         "regionEnter": "Courses to enter the shop",
         "regionManage": "Courses available to manage",
-        "paginationNav": "Pagination of",
-        "pageLabel": "Page",
         "paginationAria": "Pagination of {{ noun }}",
-        "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} {{ noun }})",
-        "previousAria": "Previous page",
         "previous": "Previous",
-        "nextAria": "Next page",
         "next": "Next",
         "statusCourseOne": "{{ total }} course",
         "statusCourseMany": "{{ total }} courses"
@@ -9802,7 +9801,7 @@
         "walletTitle": "See movements in the Bank",
         "zonesAria": "Unit zones",
         "sectionsAria": "Sections of the course shop",
-        "backToWorld": "Back to the unit",
+        "backToWorld": "Back to the roadmap",
         "course": "Course",
         "coinOne": "coin",
         "coinMany": "coins",
@@ -22496,6 +22495,10 @@
         },
         "blockedMessage": "Not created because it depends on an element that failed or is still pending.",
         "githubRateLimited": "GitHub limited the requests, so the repository was not created yet.",
+        "skipped": "{{ count }} steps were left out on purpose, for example challenges not published because publication was off.",
+        "skippedOne": "1 step was left out on purpose, for example a challenge not published because publication was off.",
+        "visibilityFailed": "Visibility could not be applied to {{ count }} units or sections. Adjust it from the course.",
+        "visibilityFailedOne": "Visibility could not be applied to 1 unit or section. Adjust it from the course.",
         "unknownError": "Something unexpected happened. Retry or check the element in the course.",
         "detailLabel": "Server detail",
         "codeLabel": "Code",
@@ -22536,6 +22539,13 @@
         },
         "routeLeaveMessage": "An import is running. If you leave now, it stays incomplete and you can resume it later from the course.",
         "routeLeaveConfirm": "Leave anyway"
+      },
+      "agent": {
+        "title": "The assistant prepared this course",
+        "body": "The AI assistant created it from the document you asked for. Units and sections stay hidden until you complete the import; completing it shows them as the document says.",
+        "summary": "Units: {{ units }} · Sections: {{ sections }} · Theoretical challenges: {{ theoretical }} · Practical challenges: {{ practical }}.",
+        "complete": "Complete and publish challenges",
+        "completeNoPublish": "Complete import"
       },
       "banner": {
         "title": "Import incomplete",
@@ -27629,7 +27639,8 @@
         "type": "Type",
         "submitted": "Submitted",
         "passed": "Passed",
-        "pending": "Pending grading"
+        "pending": "Pending grading",
+        "retest": "Regrade"
       },
       "types": {
         "PRACTICAL": "Practical",
@@ -27643,6 +27654,12 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "retest": {
+        "outdated": "{{ count }} with an earlier version · Regrade",
+        "running": "Regrading {{ done }}/{{ total }}",
+        "awaitingAi": "The AI is about to score",
+        "ready": "Ready to confirm"
       },
       "filters": {
         "bar": "Submission filters"
@@ -27762,9 +27779,9 @@
     },
     "editedChallenge": {
       "title": "The challenge changed",
-      "bodyOne": "1 submitted attempt was graded with an earlier version of the challenge. You can recalculate its grade; nothing changes until you confirm.",
-      "bodyMany": "{{ count }} submitted attempts were graded with an earlier version of the challenge. You can recalculate their grades; nothing changes until you confirm.",
-      "action": "Review and recalculate",
+      "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can retest it; nothing changes until you confirm.",
+      "bodyMany": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can retest them; nothing changes until you confirm.",
+      "action": "Review and retest",
       "dismiss": "Not now"
     },
     "term": {
@@ -35099,6 +35116,7 @@
       "previewSuiteSpansComponents": "The draft could not be tested because a suite in tests/grading.yml has classes in more than one component. Move those classes or split the suite into one per component, then test the draft again.",
       "previewSuiteWithoutComponent": "The draft could not be tested because a suite in tests/grading.yml selects classes that are not inside any component folder. Move them into the component hidden-tests folder and test the draft again.",
       "previewSuiteInSupportComponent": "The draft could not be tested because a suite in tests/grading.yml has its classes in a component that is not selected for evaluation. Select that component or move the classes, then test the draft again.",
+      "previewSuiteMapUnwritable": "The draft could not be tested because the suite-to-component map in tests/grading.yml could not be written safely. Keep it as a plain top-level block, remove any other form of it, and test the draft again.",
       "hiddenTestsUnselected": "There are private tests of the {{component}} component, which the evaluation does not select: select it again or remove those tests and their suite.",
       "hiddenTestsUnselectedUnnamed": "There are private tests of a component that the evaluation does not select: select it again or remove those tests and their suite.",
       "previewNoPrivateTests": "No private test ran. Check their selection in tests/grading.yml and validate again.",
@@ -43974,20 +43992,16 @@
       "studentNumber": "Student number {{ number }}"
     },
     "options": {
-      "reasonLabel": "Reason for the retest",
-      "reasonHelp": "It is stored in the batch and in every grade revision. Up to 2000 characters.",
-      "reasonRequired": "Write the reason to ask for the retest.",
-      "rubricLabel": "Grade with the current rubric of the challenge",
-      "rubricHelp": "By default each attempt keeps the rubric it started with. Turn it on only if you changed the rubric and want it applied to these attempts.",
-      "reinferLabel": "Ask the AI for the grade again if what it sees changed",
-      "reinferHelp": "Only for attempts with a grading plan. If the test results changed, the AI criteria are scored again. It spends AI budget and you will authorize it first, seeing how many calls it takes."
+      "reasonLabel": "Reason (optional)",
+      "reasonHelp": "It is recorded in the batch and in each grade revision. If you leave it empty it is filled with the published version. Up to 2000 characters."
     },
     "request": {
       "submit": "Retest attempts",
       "submitting": "Asking for the retest…",
       "failed": "We could not ask for the retest. Try again; if it was already asked, it is the same batch.",
       "conflict": "There are no attempts to retest, or a request with other data already exists.",
-      "notFound": "We could not find the challenge, or you are not its creator."
+      "notFound": "We could not find the challenge, or you do not teach its cohort.",
+      "forbidden": "You can see the retests of this cohort, but asking for them, authorizing the AI or confirming them is up to a professor or coordinator of the cohort."
     },
     "skipReason": {
       "ADJUSTED_BY_PROFESSOR": "A professor already set the grade by hand; it is not overridden.",
@@ -44014,6 +44028,7 @@
       "retryOneAttempt": "Run the attempt of {{ student }} again, {{ attempt }}",
       "retryFailed": "We could not queue the attempt again.",
       "confirmedBy": "Confirmed on {{ date }}.",
+      "confirmedTitle": "Batch confirmed on {{ date }}",
       "summary": {
         "total": "Attempts",
         "ready": "With a new grade",
@@ -44045,7 +44060,7 @@
       "status": {
         "QUEUED": "Queued",
         "CLAIMED": "Running",
-        "DISPATCHED": "Ready to confirm",
+        "DISPATCHED": "In progress",
         "SKIPPED": "Not graded",
         "FAILED": "Failed",
         "UNCHANGED": "No change",
@@ -44056,27 +44071,63 @@
         "GRADED": "Has its first grade"
       },
       "aiState": {
-        "AWAITING_AUTHORIZATION": "Waits for your authorization",
+        "AWAITING_AUTHORIZATION": "Waiting for the AI",
         "RUNNING": "The AI is scoring",
         "READY": "Scored again",
         "UNAVAILABLE": "Could not be scored"
       },
       "excludeRow": "Leave out the attempt of {{ student }}",
-      "noNewGrade": "No new grade"
-    },
-    "ai": {
-      "title": "Your authorization to use the AI is needed",
-      "body": "The test results changed, so the AI criteria of {{ attempts }} must be scored again. It takes {{ calls }} in all and they spend the AI budget of the course. No grade of the batch is confirmed until you authorize it.",
-      "attempts": "{{ count }} attempts",
-      "attemptsOne": "1 attempt",
-      "calls": "{{ count }} calls",
-      "callsOne": "1 call",
-      "authorize": "Authorize {{ count }} calls",
-      "authorizeOne": "Authorize 1 call",
-      "authorizing": "Authorizing…",
-      "awaiting": "The AI waits for your authorization to score again.",
-      "failed": "We could not authorize the spend. Try again.",
-      "running": "The AI is scoring the authorized attempts. This screen updates by itself."
+      "noNewGrade": "No new grade",
+      "updateFailed": "We could not refresh the status. We show the last one we read and keep trying on our own.",
+      "updatedLive": "Updated at {{ time }}. It refreshes by itself, no need to reload.",
+      "updatedAt": "Updated at {{ time }}.",
+      "pendingGrade": "Waiting for the result…",
+      "awaitingAiGrade": "Waiting for the AI",
+      "progress": {
+        "label": "Attempts already finished",
+        "value": "{{ done }} of {{ total }}"
+      },
+      "steps": {
+        "requested": "Requested",
+        "running": "Tests run",
+        "ai": "AI scores",
+        "review": "You review and confirm",
+        "applied": "Grades applied"
+      },
+      "phase": {
+        "RUNNING": {
+          "label": "Running the attempts",
+          "detail": "{{ done }} of {{ total }} finished. No grade has changed yet."
+        },
+        "AI_RUNNING": {
+          "label": "The AI is scoring",
+          "detail": "The tests already ran; the AI is scoring the criteria that need it. No grade has changed yet."
+        },
+        "AWAITING_AI": {
+          "label": "The AI is about to score",
+          "detail": "The tests already ran. The AI will score the criteria that need it: you do not have to do anything. No grade has changed yet."
+        },
+        "READY": {
+          "label": "Ready to confirm",
+          "detail": "All {{ total }} attempts finished. Review how each grade changes and confirm the batch: only then are they applied.",
+          "nothing": "The batch finished with no new grades to apply. Confirm it to close it."
+        },
+        "CONFIRMED": {
+          "label": "Grades applied",
+          "detail": "The batch is confirmed."
+        }
+      },
+      "stage": {
+        "WAITING": "Queued",
+        "RUNNING": "Running the tests",
+        "AI_RUNNING": "The AI is scoring",
+        "FIRST_RUNNING": "Grading (first grade)",
+        "AWAITING_AI": "The AI is about to score",
+        "READY": "Ready to confirm",
+        "FIRST_GRADED": "Got its first grade",
+        "FAILED": "Failed",
+        "SKIPPED": "Not graded again"
+      }
     },
     "confirm": {
       "button": "Confirm and apply the grades",
@@ -44099,7 +44150,7 @@
       "submit": "Apply the grades",
       "submitting": "Applying…",
       "failed": "We could not confirm the batch. Check its state and try again.",
-      "notReady": "It cannot be confirmed yet: attempts are running or waiting for the AI authorization.",
+      "notReady": "It cannot be confirmed yet: some attempts are running or waiting for the AI.",
       "nothing": "There are no new grades to apply."
     },
     "gradeReview": {
@@ -44126,7 +44177,8 @@
       },
       "status": {
         "open": "Open",
-        "confirmed": "Confirmed"
+        "confirmed": "Confirmed",
+        "running": "In progress ({{ done }}/{{ total }})"
       },
       "openOne": "Open the batch of {{ date }}",
       "current": "You are seeing it",
@@ -44134,11 +44186,48 @@
     },
     "back": "Back to the challenge",
     "notice": {
-      "title": "Some attempts were graded with earlier versions",
-      "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
-      "bodyOne": "1 submitted attempt was graded with tests or a rubric the challenge no longer has. You can grade it again; nothing changes until you confirm.",
-      "action": "Retest attempts",
-      "open": "Retest attempts"
+      "batchTitle": "Retest of attempts",
+      "openBatch": "See the retest",
+      "batch": {
+        "RUNNING": "A retest is in progress: {{ done }} of {{ total }} attempts finished. No grade changes until you confirm it.",
+        "AI_RUNNING": "The AI is scoring the attempts of the retest. No grade changes until you confirm it.",
+        "AWAITING_AI": "The AI is about to score the regrade. No grade changes until you confirm it.",
+        "READY": "The retest finished. Review the grades and confirm them."
+      }
+    },
+    "publish": {
+      "title": "Publishing the new version",
+      "publishing": "Publishing the new version of the challenge…",
+      "failed": "Your changes were saved, but the new version could not be published.",
+      "retry": "Try again",
+      "skip": "Continue without publishing",
+      "done": "New version published"
+    },
+    "published": {
+      "title": "Submissions with an earlier version",
+      "headline": "You published version {{ revision }}. Submissions graded with an earlier version: {{ count }}.",
+      "none": "You published version {{ revision }}. No submission needs to be regraded.",
+      "sandbox": "Run again in the sandbox: {{ attempts }}.",
+      "ai": "The AI may have to score again {{ attempts }}, up to {{ calls }}.",
+      "authorizes": "Asking for the regrade authorizes that spend.",
+      "attempts": "{{ count }} submissions",
+      "attemptsOne": "1 submission",
+      "calls": "{{ count }} calls",
+      "callsOne": "1 call",
+      "retestNow": "Regrade now",
+      "requesting": "Asking for the regrade…",
+      "detail": "See details",
+      "continue": "Continue"
+    },
+    "plan": {
+      "title": "What the system will do",
+      "outdated": "Version {{ revision }} is published and {{ attempts }} were graded with an earlier version.",
+      "sandbox": "Run again in the sandbox: {{ attempts }}.",
+      "ai": "The AI may have to score again {{ attempts }}, up to {{ calls }}. Asking for the regrade authorizes that spend.",
+      "attempts": "{{ count }} submissions",
+      "attemptsOne": "1 submission",
+      "calls": "{{ count }} calls",
+      "callsOne": "1 call"
     }
   },
   "calibrationFlow": {

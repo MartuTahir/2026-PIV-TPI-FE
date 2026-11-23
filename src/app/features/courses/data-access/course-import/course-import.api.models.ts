@@ -125,6 +125,11 @@ export interface CourseImportResponse {
   /** The stored payload; present on reads, where the orchestrator rebuilds the plan from it. */
   readonly payload?: CourseImportPayload | null;
   readonly payloadHash?: string;
+  /**
+   * True when an AI agent created the import (`created_by_agent` on the wire). The teacher finishes
+   * it from the cohort page; an absent value reads as false.
+   */
+  readonly createdByAgent?: boolean;
 }
 
 /**

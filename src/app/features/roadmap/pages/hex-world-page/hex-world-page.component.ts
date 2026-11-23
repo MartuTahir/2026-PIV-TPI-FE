@@ -3397,8 +3397,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // where they stood, and tell the market which unit to offer the way back to.
     this.keepReturnPose(courseId);
     // The world belongs to one course: its shop opens that course's market showcase, not the
-    // list of every course's showcase.
-    void this.router.navigate([market, 'course', courseId], {
+    // list of every course's showcase. It goes straight to the course shell (`/courses/:id/market`),
+    // not through the legacy `/marketplace/course/:id` redirect.
+    const courses = scopeOrganizationPath(organizationPathPrefix(this.router.url), '/courses');
+    void this.router.navigate([courses, courseId, 'market'], {
       queryParams: { [MARKET_RETURN_PARAM]: this.router.url },
     });
   }
