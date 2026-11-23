@@ -106,4 +106,58 @@ describe('SectionFormModalComponent', () => {
     fixture.detectChanges();
     expect(component.submitLabel()).toBe('Guardando...');
   });
+
+  it('validates and emits optional minimum XP in the prerequisites step', () => {
+    fixture.componentRef.setInput('showPrerequisites', true);
+    fixture.detectChanges();
+    component.title.set('Unidad con XP');
+    component.goToStep('prerequisites');
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.xp-field')).not.toBeNull();
+
+    component.minXpText.set('-10');
+    expect(component.invalidMinXp()).toBe(true);
+    expect(component.minXpError()).toContain('número entero');
+    expect(submit()).toBeUndefined();
+
+    component.minXpText.set('12.5');
+    expect(component.invalidMinXp()).toBe(true);
+    expect(submit()).toBeUndefined();
+
+    component.minXpText.set('250');
+    expect(component.invalidMinXp()).toBe(false);
+    expect(component.minXpError()).toBe('');
+    expect(submit()).toEqual({
+      title: 'Unidad con XP',
+      description: '',
+      isVisible: false,
+      minXp: 250,
+    });
+
+    component.minXpText.set('0');
+    expect(submit()).toEqual({
+      title: 'Unidad con XP',
+      description: '',
+      isVisible: false,
+      minXp: 0,
+    });
+
+    component.minXpText.set('   ');
+    expect(submit()).toEqual({
+      title: 'Unidad con XP',
+      description: '',
+      isVisible: false,
+    });
+  });
+
+  it('prefills minimum XP from initialMinXp when editing with prerequisites enabled', () => {
+    fixture.componentRef.setInput('mode', 'edit');
+    fixture.componentRef.setInput('showPrerequisites', true);
+    fixture.componentRef.setInput('initialMinXp', 400);
+    fixture.detectChanges();
+
+    expect(component.minXpText()).toBe('400');
+    expect(component.parsedMinXp()).toBe(400);
+  });
 });

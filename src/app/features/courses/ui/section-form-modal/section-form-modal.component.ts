@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 import { PrerequisitePickerComponent } from '../../../roadmap/ui/prerequisite-picker/prerequisite-picker.component';
 import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
+import { isValidMinXp, parseMinXp } from '../../../roadmap/domain/rule-tree';
 
 import { SectionResponse } from '../../data-access/section.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -38,6 +39,8 @@ export interface SectionFormValue {
   isVisible: boolean;
   /** Units the student has to complete before this one; empty when none was picked. */
   prerequisiteIds?: string[];
+  /** Optional minimum XP required to unlock the section or subsection. */
+  minXp?: number;
 }
 
 type SectionFormTab = 'information' | 'prerequisites';
@@ -108,6 +111,20 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             aria-labelledby="section-form-tab-prerequisites"
           >
             <p class="hint">{{ 'courses.sectionForm.prerequisitesHint' | t }}</p>
+            <generic-input
+              class="xp-field"
+              type="number"
+              [stepper]="false"
+              inputmode="numeric"
+              [min]="0"
+              [label]="'graphEditor.unlock.xpAria' | t"
+              [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
+              [hint]="'requirementsPicker.xpHint' | t"
+              [error]="minXpError()"
+              [value]="minXpText()"
+              [disabled]="submitting()"
+              (valueChange)="minXpText.set($event)"
+            />
             <app-prerequisite-picker
               [label]="'courses.sectionForm.prerequisitesLabel' | t"
               [sections]="prerequisiteOptions()"
@@ -184,6 +201,15 @@ const DESCRIPTION_MAX_LENGTH = 1000;
       margin: 0;
     }
 
+    .prerequisites {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .xp-field {
+      max-width: 16rem;
+    }
+
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -214,10 +240,26 @@ export class SectionFormModalComponent {
   readonly showPrerequisites = input(false);
   /** Units that can be required, as the picker lists them. */
   readonly prerequisiteOptions = input<readonly PrerequisiteSection[]>([]);
+  /** Initial minimum XP to prefill when editing with prerequisites enabled. */
+  readonly initialMinXp = input<number | undefined>(undefined);
 
   readonly activeTab = signal<SectionFormTab>('information');
   /** Units picked as prerequisites, in course order. */
   readonly prerequisiteIds = signal<readonly string[]>([]);
+  /** Minimum XP as typed in the prerequisites step; blank means no minimum. */
+  readonly minXpText = linkedSignal(() => {
+    const initial = this.initialMinXp();
+    return initial !== undefined ? String(initial) : '';
+  });
+  readonly parsedMinXp = computed(() => parseMinXp(this.minXpText()));
+  readonly invalidMinXp = computed(() => {
+    const parsed = this.parsedMinXp();
+    return parsed !== undefined && !isValidMinXp(parsed);
+  });
+  readonly minXpError = computed(() => {
+    this.i18n.lang();
+    return this.invalidMinXp() ? this.i18n.t('requirementsPicker.xpInvalid') : '';
+  });
 
   /** Tabs of the form; the rule only exists where the roadmap owns the section. */
   readonly tabs = computed<GenericTabItem[]>(() => {
@@ -226,10 +268,11 @@ export class SectionFormModalComponent {
       { id: 'information', label: this.i18n.t('courses.sectionForm.tabs.information') },
     ];
     if (this.showPrerequisites()) {
+      const xpCount = this.parsedMinXp() !== undefined && !this.invalidMinXp() ? 1 : 0;
       tabs.push({
         id: 'prerequisites',
         label: this.i18n.t('courses.sectionForm.tabs.prerequisites'),
-        count: this.prerequisiteIds().length,
+        count: this.prerequisiteIds().length + xpCount,
       });
     }
     return tabs;
@@ -360,8 +403,16 @@ export class SectionFormModalComponent {
   submit(event?: Event): void {
     event?.preventDefault();
     this.hasSubmitted.set(true);
-    if (this.titleError() || this.descriptionError()) return;
+    if (this.titleError() || this.descriptionError()) {
+      this.activeTab.set('information');
+      return;
+    }
+    if (this.showPrerequisites() && this.invalidMinXp()) {
+      this.activeTab.set('prerequisites');
+      return;
+    }
 
+    const minXp = this.showPrerequisites() ? this.parsedMinXp() : undefined;
     this.submitted.emit({
       title: this.title().trim(),
       description: this.description().trim(),
@@ -369,6 +420,7 @@ export class SectionFormModalComponent {
       ...(this.prerequisiteIds().length > 0
         ? { prerequisiteIds: [...this.prerequisiteIds()] }
         : {}),
+      ...(minXp !== undefined ? { minXp } : {}),
     });
   }
 }
