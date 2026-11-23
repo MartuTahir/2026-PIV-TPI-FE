@@ -238,14 +238,8 @@
                 <!-- One line per resource the transaction moved: the coins it cost and what it gave. -->
                 <p class="amount">
                   @for (part of parts(movement); track part.id) {
-                    <!-- A bonus says so beside its amount; its unit already tells a screen reader. -->
+                    <!-- A bonus says so before its amount; its unit already tells a screen reader. -->
                     <span class="part">
-                      <app-resource-amount
-                        [amount]="part.amount"
-                        [resource]="part.resource"
-                        [art]="part.item?.art"
-                        [unit]="unit(part)"
-                      />
                       @if (isBonus(part)) {
                         <generic-badge
                           class="bonus-tag"
@@ -257,6 +251,12 @@
                           {{ 'accounting.movements.detail.bonus' | t }}
                         </generic-badge>
                       }
+                      <app-resource-amount
+                        [amount]="part.amount"
+                        [resource]="part.resource"
+                        [art]="part.item?.art"
+                        [unit]="unit(part)"
+                      />
                     </span>
                   }
                   @if (balanceLabel(movement); as balance) {
@@ -384,13 +384,6 @@
                       <dt>{{ 'accounting.movements.detail.amount' | t }}</dt>
                       @for (part of parts(movement); track part.id) {
                         <dd>
-                          <app-resource-amount
-                            [amount]="part.amount"
-                            [resource]="part.resource"
-                            [art]="part.item?.art"
-                            [unit]="unit(part)"
-                            [size]="22"
-                          />
                           @if (isBonus(part)) {
                             <generic-badge
                               class="bonus-tag"
@@ -402,6 +395,13 @@
                               {{ 'accounting.movements.detail.bonus' | t }}
                             </generic-badge>
                           }
+                          <app-resource-amount
+                            [amount]="part.amount"
+                            [resource]="part.resource"
+                            [art]="part.item?.art"
+                            [unit]="unit(part)"
+                            [size]="22"
+                          />
                         </dd>
                       }
                     </div>

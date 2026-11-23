@@ -855,6 +855,8 @@ describe('WalletMovementsComponent', () => {
         'Bono',
       ]);
       expect(host.querySelector('.bonus-tag')?.getAttribute('aria-hidden')).toBe('true');
+      // The tag goes before its amount, so the amounts stay aligned on the right.
+      expect(rowParts[1].firstElementChild?.classList.contains('bonus-tag')).toBe(true);
 
       open();
 

@@ -188,13 +188,8 @@
                     <!-- Every resource the transaction moved: a challenge is its XP, coins and life. -->
                     <span class="recent-amount">
                       @for (part of parts(movement); track part.id) {
-                        <!-- A bonus says so beside its amount; its unit already tells a screen reader. -->
+                        <!-- A bonus says so before its amount; its unit already tells a screen reader. -->
                         <span class="recent-part">
-                          <app-resource-amount
-                            [amount]="part.amount"
-                            [resource]="part.resource"
-                            [unit]="movementUnit(part)"
-                          />
                           @if (isBonus(part)) {
                             <generic-badge
                               class="bonus-tag"
@@ -206,6 +201,11 @@
                               {{ 'accounting.movements.detail.bonus' | t }}
                             </generic-badge>
                           }
+                          <app-resource-amount
+                            [amount]="part.amount"
+                            [resource]="part.resource"
+                            [unit]="movementUnit(part)"
+                          />
                         </span>
                       }
                     </span>
