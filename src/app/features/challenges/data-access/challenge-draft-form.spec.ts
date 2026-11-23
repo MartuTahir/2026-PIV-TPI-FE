@@ -816,6 +816,9 @@ describe('createChallengeDraftForm title validation', () => {
       'Hola </foo>',
       'Salto <br/> de línea',
       '<svg onload=alert(1)>',
+      'Hola<img src=x onerror=alert(1)>',
+      '<script async>',
+      '<input disabled>',
     ]) {
       const form = build();
       form.title.set(invalidTitle);

@@ -3632,6 +3632,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     if (resumesContent) {
+      this.clearReloadMarker();
       this.restoreDraft(draft, 'content');
       const challenge = this.progress().challenge;
       if (challenge) {
@@ -3740,6 +3741,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
       return;
     }
+    this.clearReloadMarker();
     const resumeUrl = this.markCurrentEntryForResume();
     const context: ChallengeAuthoringContext = {
       origin: 'course',
@@ -3802,6 +3804,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Session key flagging that this specific wizard route unloaded via browser reload. */
   private reloadMarkerKey(): string {
     return `${this.draftKey()}:reload`;
+  }
+
+  /** Removes any route-scoped reload marker left by a cancelled `beforeunload`. */
+  private clearReloadMarker(): void {
+    try {
+      sessionStorage.removeItem(this.reloadMarkerKey());
+    } catch {
+      // Ignore storage errors when clearing the reload marker.
+    }
   }
 
   /**
@@ -5206,6 +5217,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.fail(this.i18n.t('challengeNodeCreate.errors.draftFailed'));
       return;
     }
+    this.clearReloadMarker();
     this.markCurrentEntryForResume();
     const modality = this.form.practicalType() as PracticalChallengeType;
     this.practicalAuthoring
