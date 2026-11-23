@@ -135,7 +135,7 @@ npm run start
 
 ### 5. Probar el Login (Mock Server Dummy)
 
-El microservicio real de Auth (Tema 01) todavía no existe. Para poder probar el flujo completo de login → navbar → logout sin depender de él, el repo incluye un mock server mínimo en `mock-server/` (seedeado desde `mock-server/db.json`) que responde en `http://localhost:8001`, exactamente el puerto que ya apunta `/api/v1/auth` en `proxy.conf.json`.
+El microservicio real de Auth (Tema 01) todavía no existe. Para poder probar el flujo completo de login → navbar → logout sin depender de él, el repo incluye un mock server mínimo en `mock-server/` (seedeado desde `mock-server/db.json`) que responde en `http://localhost:8001`, exactamente el puerto que ya apunta `/api/users` en `proxy.conf.json`.
 
 ```bash
 # En otra terminal, con npm run dev corriendo:

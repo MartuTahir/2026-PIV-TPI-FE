@@ -1,0 +1,32 @@
+{
+  "trimmed": {
+    "note": "Reduced to the fields the current tooling reads: coldSummary.worldUsableMs and warmSummary.worldUsableMs (scripts/3d/measure-world-performance.mjs). The previous file remains in Git history.",
+    "previous": {
+      "path": "docs/performance/evidence/browser-baseline.json",
+      "commit": "1d80e3a0a61418df59f9125dcf7d36d1de37b22f",
+      "blob": "8e450cb59596f12e5f9522b78a70b74dedb7e3ed",
+      "lines": 1609,
+      "bytes": 58306,
+      "recover": "git show 1d80e3a0a61418df59f9125dcf7d36d1de37b22f:docs/performance/evidence/browser-baseline.json"
+    }
+  },
+  "measuredAt": "2026-10-02T18:05:03.567Z",
+  "coldSummary": {
+    "worldUsableMs": {
+      "count": 5,
+      "min": 29466.200000047684,
+      "max": 91905.69999992847,
+      "average": 48771.22000000477,
+      "median": 41656.60000002384
+    }
+  },
+  "warmSummary": {
+    "worldUsableMs": {
+      "count": 5,
+      "min": 5131,
+      "max": 12000.799999952316,
+      "average": 7750.760000014305,
+      "median": 7528.900000095367
+    }
+  }
+}

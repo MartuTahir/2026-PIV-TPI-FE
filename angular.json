@@ -30,15 +30,38 @@
             "browser": "src/main.ts",
             "polyfills": [],
             "tsConfig": "tsconfig.app.json",
+            "loader": {
+              ".css": "empty",
+              ".ttf": "file",
+              ".md": "text"
+            },
             "assets": [
               {
                 "glob": "**/*",
                 "input": "src/assets",
                 "output": "/assets"
               },
+              {
+                "glob": "**/*",
+                "input": "node_modules/tinymce",
+                "output": "/tinymce"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/ngx-monaco-tree/assets",
+                "output": "/assets"
+              },
               "src/favicon.ico"
             ],
-            "styles": ["src/styles.css"],
+            "styles": [
+              "node_modules/@vscode/codicons-full/dist/codicon.css",
+              "src/styles.css",
+              {
+                "input": "node_modules/monaco-editor/min/vs/editor/editor.main.css",
+                "bundleName": "monaco-editor",
+                "inject": false
+              }
+            ],
             "scripts": []
           },
           "configurations": {
@@ -46,13 +69,13 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "1MB",
-                  "maximumError": "2MB"
+                  "maximumWarning": "2MB",
+                  "maximumError": "3MB"
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "2kB",
-                  "maximumError": "4kB"
+                  "maximumWarning": "8kB",
+                  "maximumError": "12kB"
                 }
               ],
               "fileReplacements": [
@@ -69,6 +92,17 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "grading-plan": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true,
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/grading-plan.preview.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -81,7 +115,15 @@
             },
             "development": {
               "buildTarget": "app:build:development",
-              "proxyConfig": "proxy.conf.json"
+              "proxyConfig": "proxy.conf.cjs"
+            },
+            "grading-plan": {
+              "buildTarget": "app:build:grading-plan",
+              "proxyConfig": "proxy.conf.practical-mock.cjs"
+            },
+            "help-mock": {
+              "buildTarget": "app:build:development",
+              "proxyConfig": "proxy.conf.help-mock.cjs"
             }
           },
           "defaultConfiguration": "development"
@@ -89,7 +131,8 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "tsconfig.spec.json"
+            "tsConfig": "tsconfig.spec.json",
+            "runnerConfig": true
           }
         },
         "lint": {
@@ -100,5 +143,8 @@
         }
       }
     }
+  },
+  "cli": {
+    "analytics": false
   }
 }

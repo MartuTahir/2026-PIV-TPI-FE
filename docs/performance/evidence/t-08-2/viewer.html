@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>T-08.2 — Comparador de cuantización</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, sans-serif;
+        background: #111827;
+        color: #e5e7eb;
+      }
+
+      body {
+        margin: 0;
+        padding: 16px;
+      }
+
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+
+      #status {
+        color: #93c5fd;
+      }
+
+      main {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      section {
+        overflow: hidden;
+        border: 1px solid #374151;
+        border-radius: 8px;
+        background: #1f2937;
+      }
+
+      h2 {
+        margin: 0;
+        padding: 8px 12px;
+        font-size: 15px;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 680px;
+      }
+
+      #report {
+        position: absolute;
+        left: -10000px;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+      }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1 id="title">T-08.2</h1>
+      <span id="status">Cargando…</span>
+    </header>
+    <main>
+      <section>
+        <h2>Original</h2>
+        <canvas id="original"></canvas>
+      </section>
+      <section>
+        <h2>KHR_mesh_quantization</h2>
+        <canvas id="optimized"></canvas>
+      </section>
+    </main>
+    <pre id="report"></pre>
+
+    <script type="module">
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+      import { createModularAvatar } from '/src/assets/roadmap/world-3d/avatar-glb.js';
+
+      const models = {
+        Skeleton_Warrior: {
+          original:
+            '/src/assets/roadmap/world-3d/Assets/CharacterV2/Characters/gltf/Skeleton_Warrior.glb',
+          optimized: '/docs/performance/evidence/t-08-2/optimized/Skeleton_Warrior.quantized.glb',
+          animation: 'Walking_A',
+        },
+        cactus_3: {
+          original: '/src/assets/roadmap/world/Hexagon/Assets/gltf/decoration/nature/cactus_3.glb',
+          optimized: '/docs/performance/evidence/t-08-2/optimized/cactus_3.quantized.glb',
+        },
+        'Spaceprobe-dec': {
+          original: '/src/assets/roadmap/world-3d/Assets/Space/Decoration/Spaceprobe-dec.glb',
+          optimized: '/docs/performance/evidence/t-08-2/optimized/Spaceprobe-dec.quantized.glb',
+        },
+        'avatar-low-poly-approved': {
+          original: '/src/assets/roadmap/world-3d/Assets/Avatar/avatar-low-poly-approved.glb',
+          optimized:
+            '/docs/performance/evidence/t-08-2/optimized/avatar-low-poly-approved.quantized.glb',
+          animation: 'walk',
+          smokeAnimations: ['walk', 'sprint', 'idle'],
+          modular: true,
+        },
+      };
+
+      const parameters = new URLSearchParams(location.search);
+      const modelName = parameters.get('model') ?? 'Skeleton_Warrior';
+      const definition = models[modelName];
+      const title = document.querySelector('#title');
+      const status = document.querySelector('#status');
+      const report = document.querySelector('#report');
+      title.textContent = `${modelName}${definition.animation ? ` — ${definition.animation}` : ''}`;
+
+      function createStage(canvas) {
+        const renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          preserveDrawingBuffer: true,
+        });
+        renderer.setPixelRatio(1);
+        renderer.setSize(680, 680, false);
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.shadowMap.enabled = true;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x27313d);
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 2.4));
+        const key = new THREE.DirectionalLight(0xffffff, 3.2);
+        key.position.set(4, 7, 6);
+        scene.add(key);
+        const fill = new THREE.DirectionalLight(0x93c5fd, 1.2);
+        fill.position.set(-5, 2, 3);
+        scene.add(fill);
+
+        const camera = new THREE.PerspectiveCamera(36, 1, 0.01, 10000);
+        return { renderer, scene, camera };
+      }
+
+      function snapshotTransforms(root) {
+        const snapshot = new Map();
+        root.traverse(object => {
+          snapshot.set(object.uuid, [
+            ...object.position.toArray(),
+            ...object.quaternion.toArray(),
+            ...object.scale.toArray(),
+          ]);
+        });
+        return snapshot;
+      }
+
+      function changedTransforms(root, initial) {
+        let changed = 0;
+        root.traverse(object => {
+          const before = initial.get(object.uuid);
+          const after = [
+            ...object.position.toArray(),
+            ...object.quaternion.toArray(),
+            ...object.scale.toArray(),
+          ];
+          if (before?.some((value, index) => Math.abs(value - after[index]) > 1e-7)) changed += 1;
+        });
+        return changed;
+      }
+
+      function renderWithCamera(stage, cameraPosition, target) {
+        stage.camera.position.copy(cameraPosition);
+        stage.camera.lookAt(target);
+        stage.camera.updateProjectionMatrix();
+        stage.renderer.render(stage.scene, stage.camera);
+      }
+
+      function compareRenderedPixels(originalStage, optimizedStage) {
+        const width = originalStage.renderer.domElement.width;
+        const height = originalStage.renderer.domElement.height;
+        const originalPixels = new Uint8Array(width * height * 4);
+        const optimizedPixels = new Uint8Array(width * height * 4);
+        const originalContext = originalStage.renderer.getContext();
+        const optimizedContext = optimizedStage.renderer.getContext();
+        originalContext.readPixels(
+          0,
+          0,
+          width,
+          height,
+          originalContext.RGBA,
+          originalContext.UNSIGNED_BYTE,
+          originalPixels,
+        );
+        optimizedContext.readPixels(
+          0,
+          0,
+          width,
+          height,
+          optimizedContext.RGBA,
+          optimizedContext.UNSIGNED_BYTE,
+          optimizedPixels,
+        );
+
+        let absoluteDelta = 0;
+        let squaredDelta = 0;
+        let maxChannelDelta = 0;
+        let differingPixels = 0;
+        for (let pixel = 0; pixel < width * height; pixel += 1) {
+          let pixelDiffers = false;
+          for (let channel = 0; channel < 4; channel += 1) {
+            const index = pixel * 4 + channel;
+            const delta = Math.abs(originalPixels[index] - optimizedPixels[index]);
+            absoluteDelta += delta;
+            squaredDelta += delta * delta;
+            maxChannelDelta = Math.max(maxChannelDelta, delta);
+            if (delta !== 0) pixelDiffers = true;
+          }
+          if (pixelDiffers) differingPixels += 1;
+        }
+
+        return {
+          width,
+          height,
+          differingPixels,
+          differingPixelsPercent: (differingPixels / (width * height)) * 100,
+          meanAbsoluteChannelDelta: absoluteDelta / originalPixels.length,
+          rootMeanSquareChannelDelta: Math.sqrt(squaredDelta / originalPixels.length),
+          maxChannelDelta,
+        };
+      }
+
+      async function loadStandard(url, stage, animationName) {
+        const loader = new GLTFLoader();
+        const gltf = await loader.loadAsync(url);
+        stage.scene.add(gltf.scene);
+        let animation = null;
+        const animationSmokeTest = { attempted: gltf.animations.length, passed: 0, failures: [] };
+        const smokeMixer = new THREE.AnimationMixer(gltf.scene);
+        for (const clip of gltf.animations) {
+          try {
+            smokeMixer.clipAction(clip).reset().play();
+            smokeMixer.setTime(clip.duration * 0.17);
+            smokeMixer.stopAllAction();
+            animationSmokeTest.passed += 1;
+          } catch (error) {
+            animationSmokeTest.failures.push({ name: clip.name, error: String(error) });
+          }
+        }
+        smokeMixer.uncacheRoot(gltf.scene);
+
+        if (animationName) {
+          const clip = THREE.AnimationClip.findByName(gltf.animations, animationName);
+          if (!clip) throw new Error(`No se encontró la animación ${animationName}.`);
+          const mixer = new THREE.AnimationMixer(gltf.scene);
+          const initial = snapshotTransforms(gltf.scene);
+          mixer.clipAction(clip).play();
+          mixer.setTime(clip.duration * 0.42);
+          gltf.scene.updateMatrixWorld(true);
+          animation = {
+            name: clip.name,
+            durationSeconds: clip.duration,
+            changedObjectsAt42Percent: changedTransforms(gltf.scene, initial),
+          };
+        }
+
+        return {
+          root: gltf.scene,
+          animation,
+          animations: gltf.animations.map(clip => clip.name),
+          animationSmokeTest,
+        };
+      }
+
+      async function loadModularAvatar(url, stage, animationName, smokeAnimations = []) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ${response.status} al cargar ${url}`);
+        const buffer = await response.arrayBuffer();
+        const controller = await createModularAvatar(new GLTFLoader(), buffer);
+        stage.scene.add(controller.model);
+        const animationSmokeTest = { attempted: smokeAnimations.length, passed: 0, failures: [] };
+        for (const name of smokeAnimations) {
+          try {
+            controller.play(name);
+            controller.update(0.1);
+            animationSmokeTest.passed += 1;
+          } catch (error) {
+            animationSmokeTest.failures.push({ name, error: String(error) });
+          }
+        }
+        const initial = snapshotTransforms(controller.model);
+        controller.play(animationName);
+        controller.update(0.7);
+        controller.model.updateMatrixWorld(true);
+        return {
+          root: controller.model,
+          animation: {
+            name: animationName,
+            elapsedSeconds: 0.7,
+            changedObjects: changedTransforms(controller.model, initial),
+          },
+          modularContract: {
+            valid: true,
+            totalStats: controller.totalStats,
+            warnings: controller.warnings,
+          },
+          animationSmokeTest,
+        };
+      }
+
+      try {
+        const originalStage = createStage(document.querySelector('#original'));
+        const optimizedStage = createStage(document.querySelector('#optimized'));
+        const loader = definition.modular ? loadModularAvatar : loadStandard;
+        const [original, optimized] = await Promise.all([
+          loader(
+            definition.original,
+            originalStage,
+            definition.animation,
+            definition.smokeAnimations,
+          ),
+          loader(
+            definition.optimized,
+            optimizedStage,
+            definition.animation,
+            definition.smokeAnimations,
+          ),
+        ]);
+
+        const bounds = new THREE.Box3().setFromObject(original.root);
+        const sphere = bounds.getBoundingSphere(new THREE.Sphere());
+        const radius = Math.max(sphere.radius, 0.25);
+        const direction = new THREE.Vector3(1.35, 0.8, 2.2).normalize();
+        const cameraPosition = sphere.center.clone().add(direction.multiplyScalar(radius * 3.15));
+        renderWithCamera(originalStage, cameraPosition, sphere.center);
+        renderWithCamera(optimizedStage, cameraPosition, sphere.center);
+        const pixelComparison = compareRenderedPixels(originalStage, optimizedStage);
+
+        const result = {
+          model: modelName,
+          loaderVersion: THREE.REVISION,
+          original: {
+            loaded: true,
+            animation: original.animation,
+            animationNames: original.animations,
+            animationSmokeTest: original.animationSmokeTest,
+            modularContract: original.modularContract,
+          },
+          optimized: {
+            loaded: true,
+            animation: optimized.animation,
+            animationNames: optimized.animations,
+            animationSmokeTest: optimized.animationSmokeTest,
+            modularContract: optimized.modularContract,
+          },
+          comparableCamera: {
+            position: cameraPosition.toArray(),
+            target: sphere.center.toArray(),
+            originalBoundsUsedForBoth: true,
+          },
+          pixelComparison,
+        };
+        const response = await fetch('/__pilot_result__', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(result),
+        });
+        if (!response.ok)
+          throw new Error(`No se pudo guardar el resultado: HTTP ${response.status}`);
+        window.__PILOT_RESULT__ = result;
+        report.textContent = JSON.stringify(result);
+        const animationProof = definition.animation
+          ? ` · animación ${original.animation?.changedObjectsAt42Percent ?? original.animation?.changedObjects}/${optimized.animation?.changedObjectsAt42Percent ?? optimized.animation?.changedObjects} nodos`
+          : '';
+        status.textContent = `OK · GLTFLoader r${THREE.REVISION}${animationProof}`;
+        document.body.dataset.ready = 'true';
+      } catch (error) {
+        const result = { model: modelName, error: String(error?.stack ?? error) };
+        window.__PILOT_RESULT__ = result;
+        report.textContent = JSON.stringify(result);
+        status.textContent = 'ERROR';
+        document.body.dataset.ready = 'error';
+        console.error(error);
+      }
+    </script>
+  </body>
+</html>

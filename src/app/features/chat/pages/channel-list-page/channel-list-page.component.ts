@@ -1,84 +1,74 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericEmptyState } from '@2026-p4-fe/ui';
 
-import { ChatService } from '../../data-access/chat.service';
+import { TPipe } from '../../../../core/i18n';
 
+/** Lists the rooms `GET /api/notifications/chat/conversations` still shows to the signed-in user. */
 @Component({
   selector: 'app-channel-list-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [GenericEmptyState, TPipe],
   template: `
-    <section class="placeholder-page">
-      <header>
-        <h2>Channels</h2>
-        <p>Chat placeholder data. Replace this example once the real API contract exists.</p>
-      </header>
-
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
-      } @else if (itemsResource.error()) {
-        <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
-          </generic-button>
-        </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
-        <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
-        />
-      } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
-            <li>
-              <pre class="item-card">{{ item | json }}</pre>
-            </li>
-          }
-        </ul>
-      }
+    <section class="rooms">
+      <generic-empty-state
+        [title]="'chat.desk.pickPersonTitle' | t"
+        [description]="'chat.desk.pickPersonLead' | t"
+      />
     </section>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
+  styles: `
+    :host {
+      display: block;
+      padding: 1.5rem;
+    }
 
-      .placeholder-page {
-        display: grid;
-        gap: 1rem;
-      }
+    .rooms {
+      display: grid;
+      gap: 1rem;
+      max-width: 40rem;
+    }
 
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
+    .rooms__header-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
 
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
+    .rooms__title,
+    .rooms__lead {
+      margin: 0;
+    }
 
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-    `,
-  ],
+    .rooms__lead {
+      color: var(--tpi-text-secondary, #4b5563);
+    }
+
+    .rooms__list {
+      display: grid;
+      gap: 0.75rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .rooms__item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      width: 100%;
+      padding: 1rem;
+      border: 1px solid var(--tpi-border, #e5e7eb);
+      border-radius: var(--radius-control, 0.375rem);
+      background: var(--tpi-surface, #fff);
+      color: var(--tpi-text, #1a1a2e);
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+    }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ChannelListPageComponent {
-  private readonly service = inject(ChatService);
-  readonly itemsResource = this.service.items;
-}
+export class ChannelListPageComponent {}

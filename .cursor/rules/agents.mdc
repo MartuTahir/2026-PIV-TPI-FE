@@ -1,0 +1,13 @@
+---
+description: Project rules for the TPI 2026 frontend. Always applies.
+alwaysApply: true
+---
+
+Read and strictly follow `AGENTS.md` at the repository root before analyzing, planning, or modifying code. It is the single source of truth.
+
+- Angular 22 standalone, zoneless, signals only. No `NgModule`, no `@Input/@Output`, no constructor injection.
+- UI: only `@2026-p4-fe/ui` `Generic*` components and `--tpi-*` / `--fs-*` / `--font-*` tokens. No hex/rgb, no literal font sizes, no native `<button>/<table>/<input>`.
+- Missing component or token: run `npm run ui-kit:issue` and tag the workaround `ui-kit#N`. Never hardcode silently.
+- UI work: read `docs/design/SKILL.md` and `docs/skills/accessibility/SKILL.md` first.
+- Never bypass hooks (`--no-verify`). Run `npm run check:fast` while iterating and `npm run verify` before pushing.
+- Node heap and Vitest workers are pinned in `.npmrc` (`8192` MB) and `vitest-base.config.ts` (2 workers). Do not run full `npm run verify`, full `ng test`, or unscoped `ng lint` inside a chat turn: they compile the whole app and time out or OOM. Use `npm run check:fast` / `check:staged`, `npx tsc -p tsconfig.app.json --noEmit --skipLibCheck`, or `npx ng test --no-watch --include=<one-folder>/**/*.spec.ts`. Override workers only with `VITEST_MAX_WORKERS`.

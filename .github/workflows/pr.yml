@@ -6,6 +6,7 @@ on:
 
 jobs:
   lint-test-build:
+    name: verify
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -36,7 +37,7 @@ jobs:
             echo "$PROTECTED_MODIFIED"
 
             IS_AUTHORIZED=false
-            CODEOWNERS=("MercadoFabio" "JoaquinBenegas2" "Chapadiex")
+            CODEOWNERS=("MercadoFabio" "JoaquinBenegas2" "Chapadiex" "412449-PICCO" "412061-Ibazeta" "martinatahir" "421648-1W3-Sanchez-German-Manuel")
             for owner in "${CODEOWNERS[@]}"; do
               if [ "${AUTHOR,,}" = "${owner,,}" ] || [ "${ACTOR,,}" = "${owner,,}" ]; then
                 IS_AUTHORIZED=true
@@ -54,7 +55,7 @@ jobs:
             if [ "$IS_AUTHORIZED" = false ]; then
               echo "::error::⛔ ACCESO DENEGADO: El usuario @$AUTHOR no tiene permisos para modificar archivos protegidos de configuración del proyecto."
               echo "::error::Archivos afectados: $(echo "$PROTECTED_MODIFIED" | tr '\n' ' ')"
-              echo "Solo los CODEOWNERS (@MercadoFabio, @JoaquinBenegas2, @Chapadiex) o administradores del repositorio pueden modificar estos archivos."
+              echo "Solo los CODEOWNERS (@MercadoFabio, @JoaquinBenegas2, @Chapadiex, @412449-PICCO, @412061-Ibazeta, @martinatahir, @421648-1W3-Sanchez-German-Manuel) o administradores del repositorio pueden modificar estos archivos."
               exit 1
             else
               echo "✅ Modificación autorizada para @$AUTHOR (CODEOWNER/Admin)."
@@ -76,14 +77,30 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Lint Code
-        run: npx ng lint
+      - name: Commit messages (Conventional Commits, no AI trailers)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # Re-runs the local commit-msg hook for every commit, so skipping it with --no-verify is caught here.
+          for sha in $(git log --no-merges --format=%H "origin/$BASE_REF..HEAD"); do
+            git log -1 --format=%B "$sha" > "$RUNNER_TEMP/msg.txt"
+            node scripts/harness/commit-msg.mjs "$RUNNER_TEMP/msg.txt" || { echo "::error::Commit $sha violates commit rules"; exit 1; }
+          done
 
-      - name: Style Lint
-        run: npx stylelint "src/**/*.{css,scss}" --allow-empty-input
+      - name: Bypass report
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # A deliberate bypass must be declared with a "Harness-Bypass: <reason>" trailer in the commit message.
+          BYPASS=$(git log --no-merges --format='%h %(trailers:key=Harness-Bypass,valueonly)' "origin/$BASE_REF..HEAD" | grep -E '^[0-9a-f]+ .+' || true)
+          if [ -n "$BYPASS" ]; then
+            echo "::warning title=Harness bypass declared::$BYPASS"
+            echo "### Harness bypass declared" >> "$GITHUB_STEP_SUMMARY"
+            echo "$BYPASS" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
-      - name: Prettier Check
-        run: npx prettier --check .
+      - name: Verify (lint, stylelint, prettier, a11y focus, design tokens, UI kit)
+        run: npm run lint:all
 
       - name: Run Tests
         run: npx ng test --watch=false

@@ -1,8 +1,20 @@
 import { Routes } from '@angular/router';
-import { ChannelListPageComponent } from './pages/channel-list-page/channel-list-page.component';
-import { ChannelPageComponent } from './pages/channel-page/channel-page.component';
 
+import { redirectChatGuard } from './data-access/redirect-chat.guard';
+
+/**
+ * Chat opens only from the button beside the bell. These urls go back to the dashboard.
+ */
 export const CHAT_ROUTES: Routes = [
-  { path: '', component: ChannelListPageComponent },
-  { path: ':channelId', component: ChannelPageComponent },
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [redirectChatGuard],
+    children: [],
+  },
+  {
+    path: '**',
+    canActivate: [redirectChatGuard],
+    children: [],
+  },
 ];

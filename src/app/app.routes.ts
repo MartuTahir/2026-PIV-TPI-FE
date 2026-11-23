@@ -1,142 +1,79 @@
 import { Routes } from '@angular/router';
+
 import { authGuard } from './core/auth/auth.guard';
-import { MainLayoutComponent } from './core/layout/main-layout/main-layout.component';
+import {
+  organizationSessionRestoreGuard,
+  platformSessionNamespaceGuard,
+} from './core/auth/session-namespace.guard';
+import { gatesGuard } from './core/guards/gates.guard';
+import {
+  AUTHENTICATED_SHELL_ROUTE,
+  ONBOARDING_SCREEN_ROUTE,
+} from './core/routing/authenticated-shell.routes';
 
 /**
  * Root application routes.
  *
- * Public routes (no auth required): login, register, verify-email.
+ * Auth screens: mounted from `AUTH_ROUTES`, outside the navbar shell. Each
+ * screen declares its own guard there.
  * Protected routes (auth required): rendered under `MainLayoutComponent`
  * (navbar + router-outlet) and lazy-loaded per feature.
  */
 export const routes: Routes = [
-  // ── Public Routes ──────────────────────────────────────────────
+  {
+    path: 'o/:slug',
+    canMatch: [organizationSessionRestoreGuard],
+    loadChildren: () =>
+      import('./features/organization/organization.routes').then(m => m.ORGANIZATION_ROUTES),
+  },
+  {
+    path: 'platform',
+    canMatch: [platformSessionNamespaceGuard],
+    loadChildren: () =>
+      import('./features/organization/platform.routes').then(m => m.PLATFORM_ROUTES),
+  },
+  // ── Auth (public, guest-only and gate screens; guards live in AUTH_ROUTES) ─
   {
     path: '',
     pathMatch: 'full',
     redirectTo: 'login',
   },
   {
-    path: 'login',
-    loadComponent: () =>
-      import('./features/auth/pages/login-page/login-page.component').then(
-        m => m.LoginPageComponent,
-      ),
+    // Empty path on purpose: when no auth screen matches, the router backtracks
+    // to the shell below. Keep it before the shell and without pathMatch: 'full'.
+    path: '',
+    loadChildren: () => import('./features/auth/auth.routes').then(m => m.AUTH_ROUTES),
   },
+
+  // ── Attendance scan: public on purpose, the student logs in from the page itself ──
   {
-    path: 'register',
-    loadComponent: () =>
-      import('./features/auth/pages/register-page/register-page.component').then(
-        m => m.RegisterPageComponent,
-      ),
+    path: 'attendance',
+    loadChildren: () =>
+      import('./features/courses/attendance-scan.routes').then(m => m.ATTENDANCE_SCAN_ROUTES),
   },
+
+  // ── Harbor world (fullscreen 3D dock, outside the navbar shell) ─
+  // Immersive WebGL experience: placed outside MainLayoutComponent so the canvas
+  // commands the full viewport (100vw x 100dvh) without navbar clipping, sidebar
+  // constraints, or parent scrollbar interference. It retains full security via
+  // authGuard and gatesGuard; exit back to the platform is provided in-world via
+  // the accessible "Back to courses" link.
   {
-    path: 'verify-email',
-    loadComponent: () =>
-      import('./features/auth/pages/verify-email-page/verify-email-page.component').then(
-        m => m.VerifyEmailPageComponent,
-      ),
+    path: 'harbor',
+    canActivate: [authGuard, gatesGuard],
+    loadChildren: () => import('./features/harbor/harbor.routes').then(m => m.HARBOR_ROUTES),
   },
 
   // ── Protected Routes (require authentication, rendered with the navbar) ─
-  {
-    path: '',
-    component: MainLayoutComponent,
-    canActivate: [authGuard],
-    children: [
-      {
-        path: 'onboarding',
-        loadChildren: () =>
-          import('./features/onboarding/onboarding.routes').then(m => m.ONBOARDING_ROUTES),
-      },
-      {
-        path: 'profile',
-        loadChildren: () => import('./features/profile/profile.routes').then(m => m.PROFILE_ROUTES),
-      },
+  ONBOARDING_SCREEN_ROUTE,
+  AUTHENTICATED_SHELL_ROUTE,
 
-      // ── G02: Courses & Enrollment ──────────────────────────────
-      {
-        path: 'courses',
-        loadChildren: () => import('./features/courses/courses.routes').then(m => m.COURSES_ROUTES),
-      },
-
-      // ── G03 + G04 + G05: Challenges (Engine + Theory + Practice) ─
-      {
-        path: 'challenges',
-        loadChildren: () =>
-          import('./features/challenges/challenges.routes').then(m => m.CHALLENGES_ROUTES),
-      },
-
-      // ── G07: AI Tutor & Evaluation ─────────────────────────────
-      {
-        path: 'ai-tutor',
-        loadChildren: () =>
-          import('./features/ai-tutor/ai-tutor.routes').then(m => m.AI_TUTOR_ROUTES),
-      },
-
-      // ── G08: Bank (Gamification Ledger) ────────────────────────
-      {
-        path: 'bank',
-        loadChildren: () => import('./features/bank/bank.routes').then(m => m.BANK_ROUTES),
-      },
-
-      // ── G09: Marketplace & Auctions ─────────────────────────────
-      {
-        path: 'marketplace',
-        loadChildren: () =>
-          import('./features/marketplace/marketplace.routes').then(m => m.MARKETPLACE_ROUTES),
-      },
-
-      // ── G10: Roadmap & Progress (Ranking, Levels, Achievements) ─
-      {
-        path: 'roadmap',
-        loadChildren: () => import('./features/roadmap/roadmap.routes').then(m => m.ROADMAP_ROUTES),
-      },
-
-      // ── G10: Ranking ────────────────────────────────────────────
-      {
-        path: 'ranking',
-        loadChildren: () => import('./features/ranking/ranking.routes').then(m => m.RANKING_ROUTES),
-      },
-
-      // ── G11: Social (Chat & Notifications) ──────────────────────
-      {
-        path: 'chat',
-        loadChildren: () => import('./features/chat/chat.routes').then(m => m.CHAT_ROUTES),
-      },
-
-      // ── G11: Notifications ──────────────────────────────────────
-      {
-        path: 'notifications',
-        loadChildren: () =>
-          import('./features/notifications/notifications.routes').then(m => m.NOTIFICATIONS_ROUTES),
-      },
-
-      // ── G04: Surveys (CSAT) ──────────────────────────────────────
-      {
-        path: 'surveys',
-        loadChildren: () => import('./features/surveys/surveys.routes').then(m => m.SURVEYS_ROUTES),
-      },
-
-      // ── G12: Backoffice (Admin) ──────────────────────────────────
-      {
-        path: 'admin',
-        loadChildren: () => import('./features/admin/admin.routes').then(m => m.ADMIN_ROUTES),
-        // TODO: Add roleGuard for ADMIN role
-      },
-
-      // ── Dashboard ─────────────────────────────────────────────────
-      {
-        path: 'dashboard',
-        loadChildren: () =>
-          import('./features/dashboard/dashboard.routes').then(m => m.DASHBOARD_ROUTES),
-      },
-    ],
-  },
-
-  // ── Fallback ───────────────────────────────────────────────────
+  // ── Fallback (no session) ──────────────────────────────────────
   {
     path: '**',
-    redirectTo: 'login',
+    loadComponent: () =>
+      import('./core/ui/not-found-page/not-found-page.component').then(
+        m => m.NotFoundPageComponent,
+      ),
   },
 ];

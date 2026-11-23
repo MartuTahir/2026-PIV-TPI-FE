@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>T-08.3 GLTFLoader check</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/node_modules/three/build/three.module.js",
+          "three/addons/": "/node_modules/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <script type="module">
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+      const parameters = new URLSearchParams(location.search);
+      const originalUrl = parameters.get('original');
+      const outputUrl = parameters.get('output');
+      const token = parameters.get('token');
+      const loader = new GLTFLoader();
+
+      function summarize(gltf) {
+        let nodes = 0;
+        let meshes = 0;
+        gltf.scene.traverse(object => {
+          nodes += 1;
+          if (object.isMesh || object.isSkinnedMesh) meshes += 1;
+        });
+        return {
+          loaded: true,
+          nodes,
+          meshes,
+          animations: gltf.animations.length,
+          animationNames: gltf.animations.map(clip => clip.name),
+        };
+      }
+
+      try {
+        if (!originalUrl || !outputUrl) throw new Error('Missing original or output URL');
+        const [original, output] = await Promise.all([
+          loader.loadAsync(originalUrl),
+          loader.loadAsync(outputUrl),
+        ]);
+        window.__T08_3_RESULT__ = {
+          token,
+          loaderVersion: '0.186.0',
+          original: summarize(original),
+          output: summarize(output),
+        };
+        document.body.dataset.ready = 'true';
+      } catch (error) {
+        window.__T08_3_RESULT__ = {
+          token,
+          error: error instanceof Error ? error.message : String(error),
+        };
+        document.body.dataset.ready = 'error';
+      }
+    </script>
+  </body>
+</html>

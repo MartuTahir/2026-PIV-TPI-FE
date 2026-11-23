@@ -1,84 +1,89 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericEmptyState, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericEmptyState, GenericSkeleton, GenericTitle } from '@2026-p4-fe/ui';
 
-import { DashboardService } from '../../data-access/dashboard.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { primaryRole } from '../../../../core/layout/navigation/navigation';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import {
+  DashboardService,
+  PROFESSOR_COURSES_SIZE,
+  RECENT_COURSES_SIZE,
+} from '../../data-access/dashboard.service';
+import { ProfessorHomeComponent } from '../../ui/professor-home/professor-home.component';
+import { StudentHomeComponent } from '../../ui/student-home/student-home.component';
 
+/** Role-specific home inside the application's existing rail, topbar and theme. */
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [JsonPipe, GenericEmptyState, GenericCallout, GenericButton, GenericSpinner],
+  imports: [
+    ErrorStateComponent,
+    GenericEmptyState,
+    GenericSkeleton,
+    GenericTitle,
+    ProfessorHomeComponent,
+    StudentHomeComponent,
+    TPipe,
+  ],
   template: `
-    <section class="placeholder-page">
-      <header>
-        <h2>My Dashboard</h2>
-        <p>Dashboard placeholder data. Replace this example once the real API contract exists.</p>
-      </header>
+    <div class="home">
+      @if (role() !== 'STUDENT' && role() !== 'PROFESSOR') {
+        <header class="home-head">
+          <div class="home-titles">
+            <generic-title [level]="1">{{ greeting() }}</generic-title>
+          </div>
+        </header>
+      }
 
-      @if (itemsResource.isLoading()) {
-        <generic-spinner label="Loading placeholder data..." />
-      } @else if (itemsResource.error()) {
-        <generic-callout tone="red" title="Error">
-          <p>Unable to load the placeholder example for this feature.</p>
-          <generic-button variant="ghost" size="sm" (click)="itemsResource.reload()">
-            Retry
-          </generic-button>
-        </generic-callout>
-      } @else if ((itemsResource.value()?.length ?? 0) === 0) {
-        <generic-empty-state
-          title="No placeholder items available"
-          description="This scaffold is only here to demonstrate HttpGenericService usage until the real endpoint exists."
+      @if (cohortsResource.isLoading()) {
+        <div class="loading" [attr.aria-busy]="true">
+          <generic-skeleton variant="card" />
+          <generic-skeleton variant="card" />
+        </div>
+      } @else if (cohortsResource.error()) {
+        <!-- The whole home depends on the courses: nothing else is left to show. -->
+        <app-error-state
+          [title]="'dashboard.loadErrorTitle' | t"
+          [description]="'dashboard.loadErrorHint' | t"
+          [retryLabel]="'dashboard.retry' | t"
+          (retry)="cohortsResource.reload()"
+        />
+      } @else if (role() === 'STUDENT') {
+        <app-student-home [cohorts]="cohortsResource.value()?.content ?? []" />
+      } @else if (role() === 'PROFESSOR') {
+        <app-professor-home
+          [cohorts]="cohortsResource.value()?.content ?? []"
+          [totalCourses]="cohortsResource.value()?.totalElements ?? 0"
         />
       } @else {
-        <!-- Placeholder rendering until the real models for this feature are defined. -->
-        <ul class="items-list">
-          @for (item of itemsResource.value() ?? []; track $index) {
-            <li>
-              <pre class="item-card">{{ item | json }}</pre>
-            </li>
-          }
-        </ul>
+        <generic-empty-state
+          [title]="'dashboard.emptyTitle' | t"
+          [description]="'dashboard.emptyDescription' | t"
+        />
       }
-    </section>
+    </div>
   `,
-  styles: [
-    `
-      :host {
-        display: block;
-        padding: 1.5rem;
-      }
-
-      .placeholder-page {
-        display: grid;
-        gap: 1rem;
-      }
-
-      .context {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
-
-      .items-list {
-        display: grid;
-        gap: 1rem;
-        padding: 0;
-        list-style: none;
-      }
-
-      .item-card {
-        margin: 0;
-        padding: 1rem;
-        border: 1px solid var(--tpi-border, #e5e7eb);
-        border-radius: var(--tpi-radius-md, 0.375rem);
-        background: var(--tpi-surface, #ffffff);
-        overflow-x: auto;
-      }
-    `,
-  ],
+  styleUrl: './dashboard-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardPageComponent {
-  private readonly service = inject(DashboardService);
-  readonly itemsResource = this.service.items;
+  private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly i18n = inject(I18nPort);
+  readonly role = computed(() => primaryRole(this.tokenStore.roles()));
+  readonly cohortsResource = inject(DashboardService).activeCohorts(
+    () => this.role() === 'STUDENT' || this.role() === 'PROFESSOR',
+    // The student home shows a card for each course; the professor one picks the courses it reads.
+    () => (this.role() === 'PROFESSOR' ? PROFESSOR_COURSES_SIZE : RECENT_COURSES_SIZE),
+  );
+
+  readonly greeting = computed(() => {
+    this.i18n.lang();
+    const user = this.auth.currentUser();
+    if (!user) return this.i18n.t('dashboard.greeting');
+    return this.i18n.t('dashboard.greetingNamed', { name: `${user.firstName} ${user.lastName}` });
+  });
 }

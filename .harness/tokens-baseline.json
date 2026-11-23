@@ -1,0 +1,135 @@
+{
+  "src/app/core/layout/topbar/topbar.component.css": {
+    "color": 1
+  },
+  "src/app/features/accounting/ui/accounting-backpack/accounting-backpack.component.css": {
+    "font-size": 1
+  },
+  "src/app/features/admin/pages/user-create-page/user-create-page.component.css": {
+    "font-size": 1
+  },
+  "src/app/features/admin/pages/user-delete-dialog/user-delete-dialog.component.css": {
+    "font-size": 2
+  },
+  "src/app/features/admin/pages/users-list-page/users-list-page.component.css": {
+    "color": 1
+  },
+  "src/app/features/admin/pages/whitelist-admin-page/whitelist-admin-page.component.css": {
+    "font-size": 3
+  },
+  "src/app/features/admin/slices/01-parameters-catalog/pages/parameter-catalog-page/parameter-catalog-page.component.css": {
+    "font-family": 1
+  },
+  "src/app/features/admin/slices/01-parameters-catalog/ui/parameter-value/parameter-value.component.css": {
+    "font-size": 2
+  },
+  "src/app/features/admin/slices/04-parameter-history/ui/parameter-history-list/parameter-history-list.component.css": {
+    "font-size": 1
+  },
+  "src/app/features/admin/slices/11-admin-audit/ui/admin-audit-filters/admin-audit-filters.component.css": {
+    "color": 2,
+    "font-size": 1
+  },
+  "src/app/features/admin/ui/otp-input/otp-input.css": {
+    "font-size": 1
+  },
+  "src/app/features/auth/pages/account-pending-page/account-pending-page.component.css": {
+    "font-size": 1
+  },
+  "src/app/features/auth/pages/activate-page/activate-page.component.css": {
+    "font-size": 1
+  },
+  "src/app/features/auth/pages/resend-activation-page/resend-activation-page.component.css": {
+    "font-size": 1
+  },
+  "src/app/features/auth/ui/auth-stage/auth-stage.css": {
+    "color": 2
+  },
+  "src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component.css": {
+    "font-size": 4
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-mechanics/calculator-pad/calculator-pad.component.css": {
+    "color": 13,
+    "font-family": 1,
+    "font-size": 4
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-mechanics/parchment-pad/parchment-pad.component.css": {
+    "color": 9,
+    "font-family": 1,
+    "font-size": 3
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-mechanics/typewriter-pad/typewriter-pad.component.css": {
+    "color": 9,
+    "font-family": 1,
+    "font-size": 3
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-actor.component.css": {
+    "font-size": 1,
+    "color": 1
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-bridge.component.css": {
+    "color": 7,
+    "font-size": 2
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-carryable.component.css": {
+    "color": 14,
+    "font-size": 4
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-choice-door.component.css": {
+    "font-size": 2
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-desk.component.css": {
+    "font-size": 1
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-finish-sign.component.css": {
+    "color": 3
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-hud.component.css": {
+    "font-size": 2
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-prompt.component.css": {
+    "font-size": 1
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-question-sign.component.css": {
+    "color": 1,
+    "font-size": 5
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/arcade-walkway/arcade-walkway.component.css": {
+    "color": 6
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/rosco-creator/rosco-creator.component.css": {
+    "color": 15,
+    "font-size": 11
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/rosco-letter-wheel/rosco-letter-wheel.component.css": {
+    "color": 16,
+    "font-size": 7
+  },
+  "src/app/features/challenges/theoretical-challenges/ui/rosco-wheel/rosco-wheel.component.css": {
+    "font-family": 4,
+    "font-size": 4,
+    "color": 30
+  },
+  "src/app/features/courses/ui/cohort-color-picker/cohort-color-picker.component.css": {
+    "font-size": 4,
+    "color": 17,
+    "font-family": 1
+  },
+  "src/app/features/onboarding/pages/git-link-callback-page/git-link-callback-page.component.css": {
+    "color": 1
+  },
+  "src/app/features/onboarding/pages/github-link-page/github-link-page.component.css": {
+    "font-size": 2
+  },
+  "src/app/shared/ui/accent-picker/accent-picker.component.css": {
+    "color": 8
+  },
+  "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
+    "color": 12,
+    "font-size": 4
+  },
+  "src/styles.css": {
+    "color": 2,
+    "font-size": 2
+  }
+}

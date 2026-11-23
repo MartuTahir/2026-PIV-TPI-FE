@@ -8,7 +8,7 @@
 - Angular 22+ standalone application for the UTN TUP Gamified Learning Platform.
 - Zoneless change detection (`provideZonelessChangeDetection()`). TypeScript strict mode. Vitest for testing.
 - Consumes `@2026-p4-fe/ui` from GitHub Packages for institutional shared UI components.
-- Communicates with backend via `/api/v1/*` routed through `proxy.conf.json` in local dev or API Gateway in production (no BFF).
+- Communicates with backend via `/api/*` (see `core/config/api.config.ts` for the real endpoint map; unfinished feature scaffolds use a placeholder `/v1/<feature>` path until their real contract is defined) routed through `proxy.conf.json` in local dev or API Gateway in production (no BFF).
 - In local dev, each team can edit `proxy.conf.json` to point directly to their microservice port without the gateway.
 
 ## Essential Setup
@@ -41,7 +41,7 @@ _Note for Claude/Agents_: Always use skills from `skillhub` for cátedra-specifi
 
 - `npm run auth` — Configure GitHub Packages auth & install dependencies
 - `npm run dev` — Start dev server on port 4200 with proxy
-- `npm run verify` — Complete verification suite (lint:all + test) executed automatically before push via Husky
+- `npm run verify` — Complete verification suite (lint:all + check:commits, no tests) executed automatically before push via Husky
 - `npm run test` — Run unit tests once (Vitest)
 - `npm run test:watch` — Run unit tests in interactive watch mode
 - `npm run lint` — ESLint flat config
@@ -51,16 +51,26 @@ _Note for Claude/Agents_: Always use skills from `skillhub` for cátedra-specifi
 
 ## Shared UI Library (`@2026-p4-fe/ui`)
 
-Do NOT create custom duplicate buttons, spinners, badges, or modals. Always import from `@2026-p4-fe/ui` secondary entry points:
+Do NOT create custom duplicate buttons, spinners, badges, cards, or modals. The package ships from a **single entry point** — there are no secondary/subpath imports. Import the `Generic*` classes directly:
 
-- `@2026-p4-fe/ui/button` (`TpiButtonComponent`)
-- `@2026-p4-fe/ui/badge` (`TpiBadgeComponent`)
-- `@2026-p4-fe/ui/spinner` (`TpiSpinnerComponent`)
-- `@2026-p4-fe/ui/confirmation` (`TpiConfirmationModalComponent`)
-- `@2026-p4-fe/ui/empty-state` (`TpiEmptyStateComponent`)
-- `@2026-p4-fe/ui/error-state` (`TpiErrorStateComponent`)
-- `@2026-p4-fe/ui/pipes` (`TpiTruncatePipe`)
-- `@2026-p4-fe/ui/theme` (Tokens & design system CSS)
+```ts
+import {
+  GenericButton,
+  GenericBadge,
+  GenericSpinner,
+  GenericModal,
+  GenericCard,
+  GenericEmptyState,
+} from '@2026-p4-fe/ui';
+```
+
+- Full component list (50+): see `node_modules/@2026-p4-fe/ui/types/2026-p4-fe-ui.d.ts`. Includes `GenericTable`, `GenericTabs`, `GenericDrawer`, `GenericNavbar`, `GenericInput`, `GenericSelect`, `GenericCheckbox`, `GenericTextarea`, and the gamification widgets (`GenericXpBar`, `GenericStreakFlame`, ...).
+- `GenericButton` variants (0.5.0): `'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'ghost' | 'quiet' | 'link'`; the legacy `'cyan' | 'magenta' | 'green'` are only kept for backward compatibility. Sizes: `'sm' | 'md' | 'lg'`. No `loading` input — disable it and swap the label text instead (`[disabled]="loading()"`).
+- Links that must look like a button (e.g. `routerLink` navigation) use the `GenericButtonStyle` directive on the native element: `<a genericButton variant="secondary" routerLink="/my-courses">`. Never nest a `<generic-button>` inside an `<a>`, and never hand-write `tpi-btn` classes.
+- Since 0.7: `GenericInput` has `revealable` for password show/hide, `GenericOtpInput` covers one-time codes, and `GenericSidebar` / `GenericAccountMenu` cover the app shell.
+- Since 0.10: `GenericConfirmModal` is the standard for confirmations (one question, a confirm and a cancel button). It is an `alertdialog` that manages its own initial focus; add `destructive` for irreversible or global actions so the confirm button turns red and the focus starts on cancel. Do not build confirmations with `GenericModal` plus two `GenericButton`s. Error regions with nothing else to show use `ErrorStateComponent` (`<app-error-state>` from `src/app/core/ui/error-state`), which standardizes `role="alert"`, retry, and exit actions; for inline section failures where other data stays visible, use `GenericCallout tone="danger"`.
+- Theme CSS: `@import '@2026-p4-fe/ui/theme.css';` and `@import '@2026-p4-fe/ui/theme/tokens.css';` in `src/styles.css`. Prefer the `--tpi-*` aliases (`--tpi-bg`, `--tpi-surface`, `--tpi-text`, `--tpi-text-secondary`, `--tpi-primary`, `--tpi-danger`, `--tpi-success`, `--tpi-warning`, `--tpi-border`) in component CSS.
+- **No Tailwind and no global utility classes exist in this project.** Component layout (flex/grid/spacing) is plain CSS in each component's own `.css` file — never inline Tailwind-style class names (`flex`, `gap-4`, `grid-cols-2`, ...).
 
 ## Architecture
 
@@ -79,6 +89,7 @@ Do NOT create custom duplicate buttons, spinners, badges, or modals. Always impo
 
 - **Data Fetching (Queries)**: Use `httpResource` from `@angular/common/http` or `HttpGenericService.resource()`.
   - Signal-native: `resource.value()`, `resource.isLoading()`, `resource.error()`, `resource.reload()`.
+  - `resource.reload()` does nothing while the resource is loading; after a write use `reloadAfterWrite(resource, injector)` from `core/http`, which reads again once the current load ends.
   - Automatically tracks signals inside request functions and re-fetches when dependencies change.
   - Do NOT manually subscribe to GET requests in components.
 - **Mutations (Commands)**: Use `HttpGenericService.post()`, `.put()`, `.patch()`, `.delete()`.
