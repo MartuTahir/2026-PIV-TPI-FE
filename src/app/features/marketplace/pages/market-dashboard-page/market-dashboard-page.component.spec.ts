@@ -279,6 +279,8 @@ describe('MarketDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(element().querySelector('.hero')?.getAttribute('data-kind')).toBe('auction');
+      expect(element().querySelector('.hero')?.classList).toContain('tpi-card');
+      expect(element().querySelector('.hero')?.classList).toContain('tpi-studs');
       expect(text('.hero h2')).toBe('Escudo raro');
       expect(text('.hero-price')).toBe('Oferta actual: 120');
       expect(element().querySelector('.hero-copy a')?.getAttribute('href')).toBe(

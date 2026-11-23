@@ -4,19 +4,38 @@
 }
 
 .prize-card {
+  position: relative;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
-  border: var(--border-width) solid var(--border-subtle);
   border-left: 4px solid var(--rarity);
-  border-radius: var(--radius-card);
+
+  /* Own stacking context: the tint below sits over the card fill and studs, under the content. */
+  isolation: isolate;
+}
+
+/* Border, radius, fill, studs and the resting depth shadow come from the kit's `tpi-card
+   tpi-studs` classes. The rarity tint is its own layer: the studs use the card's background-image,
+   which a gradient there would replace. */
+.prize-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
   background: linear-gradient(
     to right,
-    color-mix(in srgb, var(--rarity) 16%, var(--bg-surface)),
-    var(--bg-surface) 60%
+    color-mix(in srgb, var(--rarity) 16%, transparent),
+    transparent 60%
   );
+  pointer-events: none;
+}
+
+/* The sober appearance keeps the prize rows flat, as they were. */
+:host-context([data-appearance='sober']) .prize-card {
+  box-shadow: none;
 }
 
 /* The rarity colours of `CHEST_RARITY_TOKENS`: grey, blue, violet and amber in every theme. */

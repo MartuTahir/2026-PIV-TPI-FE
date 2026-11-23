@@ -110,7 +110,7 @@ function loadingFirstTime(read: { isLoading(): boolean; hasValue(): boolean }): 
         (focusout)="resumeFeaturedRotation($event)"
       >
         @if (selectedSlide(); as slide) {
-          <article class="hero" [attr.data-kind]="slide.id">
+          <article class="hero tpi-card tpi-studs" [attr.data-kind]="slide.id">
             <!-- Tracked by id: a new slide is a new copy and media, so they play the entrance of
                  the stylesheet. The frame and the arrows stay, so the size and the focus do too. -->
             @for (current of [slide]; track current.id) {

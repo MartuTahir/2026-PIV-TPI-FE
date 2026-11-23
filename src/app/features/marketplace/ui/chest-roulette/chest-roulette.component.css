@@ -7,9 +7,14 @@
   position: relative;
   padding: var(--space-4) 0;
   overflow: hidden;
-  border: var(--border-width) solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  background: var(--bg-surface-alt);
+
+  /* Border, radius, studs and the resting depth shadow come from the kit's `tpi-card tpi-studs`
+     classes. background-color, not the shorthand, so the studs (a background-image) stay. */
+  background-color: var(--bg-surface-alt);
+}
+
+:host-context([data-appearance='sober']) .roulette {
+  box-shadow: none;
 }
 
 /* Fixed center marker: the tile resting directly under it is the drawn prize. */
