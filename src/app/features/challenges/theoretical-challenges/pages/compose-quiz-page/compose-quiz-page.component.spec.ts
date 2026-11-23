@@ -1395,7 +1395,6 @@ describe('ComposeQuizPageComponent', () => {
       form.goToStep(1);
       fixture.detectChanges();
       await fixture.whenStable();
-      page.addTab.set('bank');
 
       page.confirmPicked();
       fixture.detectChanges();
@@ -1403,6 +1402,36 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.selected()).toEqual([]);
       expect(page.addOpen()).toBe(true);
       expect(page.addTab()).toBe('write');
+    });
+
+    it('lets «Banco» add its picks while the open question waits for its steps, keeping it in «Escribir»', async () => {
+      await start();
+      page.openAddPanel();
+      page.chooseNewType('OPEN_ANSWER');
+      await answerCourse(true);
+      const form = editorForm();
+      form.aiCorrection.set(true);
+      form.statement.set('Explicá la inversión de dependencias.');
+      form.goToStep(1);
+      page.onAddTab('bank');
+      page.onBankCheck(firstQuestion, true);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      // Only the bank pick counts here, and nothing waits for the steps on this tab.
+      expect(footerConfirm()?.textContent).toContain('Añadir al desafío (1)');
+      expect(footerConfirm()?.disabled).toBe(false);
+      expect(element.querySelector('app-quiz-add-panel .add-foot-hint')).toBeNull();
+
+      page.confirmPicked();
+      fixture.detectChanges();
+
+      expect(page.selected().map(selection => selection.kind)).toEqual(['bank']);
+      // The open question is not thrown away: the panel stays in «Escribir», on the same step.
+      expect(page.addOpen()).toBe(true);
+      expect(page.addTab()).toBe('write');
+      expect(editorForm().statement()).toBe('Explicá la inversión de dependencias.');
+      expect(editorForm().stepIndex()).toBe(1);
     });
 
     /** Types into a real control of the open form, the way a person does. */

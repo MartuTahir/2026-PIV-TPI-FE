@@ -957,12 +957,11 @@ export class ComposeQuizPageComponent {
   confirmPicked(): void {
     const state = this.editor();
     const form = this.editorForm();
-    if (state?.staged && state.type && form?.dirty()) {
-      // A question written in steps is added only from its last one, as «Agregar esta pregunta».
-      if (!form.onLastStep()) {
-        this.addTab.set('write');
-        return;
-      }
+    // A question written in steps is added only from its last one, as «Agregar esta pregunta». From
+    // «Banco» or «IA» the picks still go in, and that question stays in «Escribir» to be finished.
+    const keepWriting = this.writtenBeforeLastStep();
+    if (keepWriting && this.addTab() === 'write') return;
+    if (state?.staged && state.type && form?.dirty() && !keepWriting) {
       if (!form.isComplete()) {
         this.externalEditorProblems.set([]);
         this.showEditorProblems.set(true);
@@ -978,6 +977,19 @@ export class ComposeQuizPageComponent {
     const picker = this.aiPicker();
     if (picker && this.pickedLines().length > 0) {
       picker.addPicked();
+      return;
+    }
+    this.closeAddOrKeepWriting();
+  }
+
+  /**
+   * After adding the picks: the panel closes, unless «Escribir» holds a question still in its steps.
+   * Closing would throw it away, so the panel stays there for the professor to finish it.
+   */
+  private closeAddOrKeepWriting(): void {
+    if (this.writtenBeforeLastStep()) {
+      this.aiPicked.set(new Set());
+      this.addTab.set('write');
       return;
     }
     this.closeAdd();
@@ -1372,6 +1384,24 @@ export class ComposeQuizPageComponent {
     const form = this.editor()?.staged ? this.editorForm() : undefined;
     return !!form?.dirty() && !form.onLastStep();
   });
+
+  /**
+   * «Añadir al desafío» waits for the steps only in «Escribir»: from «Banco» or «IA» it adds the
+   * picks and leaves the question being written where it is.
+   */
+  readonly addConfirmBlocked = computed(
+    () => this.addTab() === 'write' && this.writtenBeforeLastStep(),
+  );
+
+  /**
+   * What «Añadir al desafío» counts from «Escribir»: a question still in its steps counts only in
+   * «Escribir», where the button waits for it; from «Banco» or «IA» it is not added.
+   */
+  readonly writtenCount = computed(
+    () =>
+      this.writtenAdded() +
+      (this.writtenBeforeLastStep() && this.addTab() !== 'write' ? 0 : this.pendingWritten()),
+  );
 
   protected recordEditorSteps(type: TheoryItemType, steps: FormSteps): void {
     this.stepsByType.update(all => ({ ...all, [type]: steps }));
@@ -2107,7 +2137,7 @@ export class ComposeQuizPageComponent {
       this.toast.success(this.i18n.t('theoretical.aiQuiz.done.added', params));
     }
     this.aiDraft.set(null);
-    if (this.addOpen()) this.closeAdd();
+    if (this.addOpen()) this.closeAddOrKeepWriting();
   }
 
   /** The professor closed the review: the request stays in the generator, under "Tus pedidos". */
