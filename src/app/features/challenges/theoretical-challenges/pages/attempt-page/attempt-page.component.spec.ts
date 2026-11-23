@@ -1458,6 +1458,43 @@ describe('AttemptPageComponent', () => {
         expect(lives).not.toContain('shielded');
       });
 
+      it('credits the shield when Motor confirms the life with SHIELD_APPLIED', () => {
+        vi.spyOn(TestBed.inject(AttemptLifeOutcomeService), 'resolve').mockImplementation(
+          (attemptId: string) =>
+            of({
+              kind: 'confirmed',
+              attemptId,
+              status: 'CONFIRMED_NO_LOSS',
+              outcome: 'no-loss',
+              lifeDelta: 0,
+              reason: 'SHIELD_APPLIED',
+              resultRevision: 1,
+              confirmedAt: null,
+            }),
+        );
+        settle().mockReturnValue(
+          of({ ...nothing(), legacyFallback: true, legacyItems: LEGACY_WITH_SHIELD }),
+        );
+        service.result.mockReturnValue(
+          of({
+            attemptId: ATTEMPT,
+            status: 'GRADED',
+            submitted: true,
+            submittedAt: '2026-10-30T11:59:55Z',
+            correction: 'IMMEDIATE',
+            grade: 0,
+            verdict: 'FAILED',
+            items: [],
+          } as unknown as AttemptResult),
+        );
+
+        render();
+        fixture.detectChanges();
+
+        const lives = pageHost().querySelector('app-attempt-summary .earned-lives')?.textContent;
+        expect(lives).toContain('el escudo la protegió');
+      });
+
       it('derives the fresh-submission recap from the shared breakdown without calling NodeFeedback', () => {
         settle().mockReturnValue(
           of({

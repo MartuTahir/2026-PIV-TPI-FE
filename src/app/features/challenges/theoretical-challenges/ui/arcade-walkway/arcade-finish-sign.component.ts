@@ -25,7 +25,7 @@ import {
   itemsWaitExpired,
   lifeOutcomeWithItems,
 } from '../../data-access/attempt-summary';
-import { itemRowsOf } from '../../data-access/item-rows';
+import { itemRowsOf, noGainOf } from '../../data-access/item-rows';
 
 /** How long the amount of coins takes to count up from 0 to the prize. */
 export const COIN_COUNT_MS = 1600;
@@ -196,10 +196,16 @@ export class ArcadeFinishSignComponent {
   protected readonly itemRows = computed(() => {
     const step = this.reward();
     const consumed = this.items()?.consumed ?? [];
+    // Any final answer says what the shield did: an attempt with nothing else to move ends `nothing`.
+    const final =
+      step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+        ? step
+        : null;
     const shielded =
-      step?.kind === 'settled' &&
-      lifeOutcomeWithItems(step.lifeOutcome, step.verdict, consumed) === 'shielded';
-    return itemRowsOf(consumed, shielded);
+      !!final?.lifeOutcome &&
+      !!final.verdict &&
+      lifeOutcomeWithItems(final.lifeOutcome, final.verdict, consumed) === 'shielded';
+    return itemRowsOf(consumed, shielded, final ? noGainOf(final) : undefined);
   });
 
   /** Motor's settlement could not tell which items were used: the sign says so, not "unavailable". */

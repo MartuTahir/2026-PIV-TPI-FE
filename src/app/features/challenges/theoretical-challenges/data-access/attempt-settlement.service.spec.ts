@@ -1070,6 +1070,54 @@ describe('AttemptSettlementService', () => {
         expect(steps.at(-1)).toMatchObject({ kind: 'nothing', lifeOutcome: 'shielded' });
       });
 
+      it('reads the inventory only once Accounting answered the liquidation, so the charges are the new ones', async () => {
+        const unanswered = { accountingSettlement: null, accountingRejection: null };
+        const settled = {
+          accountingSettlement: { receivedAt: '2026-10-27T10:00:05' },
+          accountingRejection: null,
+        };
+        routes[MOTOR_PATH] = sequence(
+          motor('COMPLETED', 0, { ...withItems(['inst-1']), ...unanswered }),
+          motor('COMPLETED', 0, { ...withItems(['inst-1']), ...unanswered }),
+          motor('COMPLETED', 0, { ...withItems(['inst-1']), ...settled }),
+        );
+        routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 0)]));
+        // The shield keeps its two charges until Accounting spends one with the liquidation.
+        const shield = (remainingUses: number): unknown => ({
+          items: [
+            {
+              itemInstanceId: 'inst-1',
+              itemName: 'Escudo',
+              itemType: 'ABSORB_FAILURE',
+              status: 'EQUIPPED',
+              createdDatetime: '2026-10-27T09:00:00Z',
+              applicableChallengeScope: 'ALL',
+              usableInExams: true,
+              maxCharges: 2,
+              remainingUses,
+            },
+          ],
+        });
+        let liquidated = false;
+        routes[ITEMS_PATH] = (): Observable<unknown> => of(shield(liquidated ? 1 : 2));
+        const steps: AttemptSettlementStep[] = [];
+
+        run(steps);
+        await vi.advanceTimersByTimeAsync(1);
+        // The ledgers and the shield are in, but Accounting has not spent the charge yet.
+        expect(steps.at(-1)).toEqual({ kind: 'settling' });
+
+        liquidated = true;
+        await vi.advanceTimersByTimeAsync(2 * SETTLEMENT_RETRY_MS);
+
+        expect(calls(MOTOR_PATH)).toBe(3);
+        expect(steps.at(-1)).toMatchObject({
+          kind: 'nothing',
+          lifeOutcome: 'shielded',
+          legacyItems: { consumed: [{ id: 'inst-1', remainingUses: 1, maxCharges: 2 }] },
+        });
+      });
+
       it('crosses consumed items with the Accounting inventory on the legacy path', async () => {
         routes[MOTOR_PATH] = sequence(motor('COMPLETED', 20, withItems(['inst-1', 'inst-2'])));
         routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 10)]));

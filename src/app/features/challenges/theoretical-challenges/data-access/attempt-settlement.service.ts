@@ -973,12 +973,22 @@ export class AttemptSettlementService {
                   if (read) current = read;
                 }),
               ),
-              read => shieldAbsorbedFailure(read) || liquidationAnswered(read),
+              // Each read updates `current`, so the shield reaches the ledgers' wait as soon as Motor
+              // names it; the poll itself goes on to the liquidation when this Motor reports one.
+              read =>
+                liquidationAnswered(read) || (!awaitsLiquidation && shieldAbsorbedFailure(read)),
             ).pipe(ignoreElements())
           : EMPTY;
+      // The ledgers can be complete before Accounting spends the items (a shield, a boost with
+      // nothing to multiply): the inventory read at the end would still show their old charges.
+      // While this Motor reports the liquidation, the items wait for its answer too.
+      const itemsSettled = (): boolean =>
+        (current.consumedItemIds?.length ?? 0) === 0 ||
+        !reportsLiquidation(current) ||
+        liquidationAnswered(current);
       const ledgers$ = pollUntil(
         this.readLedgers(cohort, attemptId, ledgerWindowOf(motor)),
-        movements => isSettled(movements, motor, current),
+        movements => isSettled(movements, motor, current) && itemsSettled(),
       );
       return merge(motor$, ledgers$).pipe(
         take(1),

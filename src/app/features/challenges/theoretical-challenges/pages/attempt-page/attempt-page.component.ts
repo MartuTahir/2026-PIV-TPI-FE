@@ -115,6 +115,7 @@ import {
   AttemptSettlementStep,
 } from '../../data-access/attempt-settlement.service';
 import { AttemptItemsView } from '../../data-access/attempt-summary';
+import { noGainOf } from '../../data-access/item-rows';
 import { itemArt } from '../../../../accounting/data-access/item-art';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { isClosedByEngine } from '../../data-access/engine-closure';
@@ -234,30 +235,24 @@ const storedMode = (attemptId: string): ChosenMode => {
   }
 };
 
-/** Lives shown on the reward: only `unknown` (UNVERIFIED) claims nothing about them. */
-const rewardLifeOutcome = (
-  outcome: 'no-loss' | 'loss' | 'unknown',
-): 'lost' | 'unchanged' | 'unknown' =>
-  outcome === 'loss' ? 'lost' : outcome === 'unknown' ? 'unknown' : 'unchanged';
+/** Motor's reason for a life the shield kept (`/attempts/{id}/life-outcome`). */
+const SHIELD_APPLIED_REASON = 'SHIELD_APPLIED';
 
 /**
- * Which boosts had nothing to multiply in a settled attempt: no coins earned for the coin boost, no
- * XP for the XP one. False when the gain is not known yet, so the recap only says so when it is sure.
- * @param step the settlement of the attempt
- * @returns for an item effect, whether its boost had no gain to add to
+ * Lives shown on the reward: only `unknown` (UNVERIFIED) claims nothing about them. A life Motor
+ * confirms the shield kept is `shielded`: only that explicit reason credits the shield.
  */
-const noGainOf = (step: AttemptSettlementStep): ((effect: string) => boolean) => {
-  const coins =
-    step.kind === 'nothing'
-      ? 0
-      : step.kind === 'settled' || step.kind === 'timeout'
-        ? step.coins
-        : null;
-  const xp = 'xp' in step ? step.xp : undefined;
-  return effect =>
-    (effect === 'BOOST_COINS' && typeof coins === 'number' && coins <= 0) ||
-    (effect === 'BOOST_XP' && xp === 0);
-};
+const rewardLifeOutcome = (
+  outcome: 'no-loss' | 'loss' | 'unknown',
+  reason: string | null,
+): 'lost' | 'unchanged' | 'unknown' | 'shielded' =>
+  outcome === 'loss'
+    ? 'lost'
+    : outcome === 'unknown'
+      ? 'unknown'
+      : reason === SHIELD_APPLIED_REASON
+        ? 'shielded'
+        : 'unchanged';
 
 /** Storage key of an attempt whose items recap the student already saw (not sensitive data). */
 const recapSeenKey = (attemptId: string): string => `theory-item-recap-seen:${attemptId}`;
@@ -1782,7 +1777,7 @@ export class AttemptPageComponent {
         reason: outcome.outcome === 'unknown' ? 'unverified' : undefined,
         facts: reward.facts,
         verdict: reward.verdict,
-        lifeOutcome: rewardLifeOutcome(outcome.outcome),
+        lifeOutcome: rewardLifeOutcome(outcome.outcome, outcome.reason),
         livesNow: reward.livesNow,
         maxLives: reward.maxLives,
         coins: reward.coins ?? undefined,
@@ -1793,11 +1788,11 @@ export class AttemptPageComponent {
       return {
         ...reward,
         lives: outcome.lifeDelta,
-        lifeOutcome: rewardLifeOutcome(outcome.outcome),
+        lifeOutcome: rewardLifeOutcome(outcome.outcome, outcome.reason),
       };
     }
     if (reward.kind === 'nothing' || reward.kind === 'timeout') {
-      return { ...reward, lifeOutcome: rewardLifeOutcome(outcome.outcome) };
+      return { ...reward, lifeOutcome: rewardLifeOutcome(outcome.outcome, outcome.reason) };
     }
     return reward;
   });

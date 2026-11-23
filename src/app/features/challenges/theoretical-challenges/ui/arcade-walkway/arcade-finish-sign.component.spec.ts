@@ -355,6 +355,57 @@ describe('ArcadeFinishSignComponent', () => {
       expect(host().querySelector('.finish-items generic-item-icon')).not.toBeNull();
     });
 
+    it('says the shield kept the life of a failed attempt with nothing else to move', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'nothing',
+        verdict: 'failed',
+        // Motor confirmed the life with SHIELD_APPLIED: the page passes it on as `shielded`.
+        lifeOutcome: 'shielded',
+        coinsUnavailable: false,
+        livesNow: 3,
+        maxLives: 3,
+      });
+      fixture.componentRef.setInput('items', {
+        consumed: [{ ...shield, remainingUses: 1, maxCharges: 2 }],
+        pending: false,
+      });
+      fixture.detectChanges();
+
+      const text = host().querySelector('.finish-items')?.textContent ?? '';
+      expect(text).toContain('No perdiste una vida: el escudo la protegió.');
+      expect(text).not.toContain('Se consumió una carga');
+    });
+
+    it('says a boost had nothing to multiply, as the items recap does', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'nothing',
+        verdict: 'failed',
+        xp: 0,
+        lifeOutcome: 'lost',
+        coinsUnavailable: false,
+        livesNow: 2,
+        maxLives: 3,
+      });
+      fixture.componentRef.setInput('items', {
+        consumed: [
+          {
+            id: 'i2',
+            effect: 'BOOST_COINS',
+            name: 'moneditas',
+            art: { kind: 'coin-boost', tier: 1 },
+            remainingUses: 0,
+            maxCharges: 3,
+          },
+        ],
+        pending: false,
+      });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.finish-items')?.textContent).toContain(
+        'No ganaste monedas en este intento, así que el boost no tuvo nada para multiplicar.',
+      );
+    });
+
     it('waits for the summary before saying anything about the items', () => {
       fixture.componentRef.setInput('itemsLoading', true);
       fixture.detectChanges();
