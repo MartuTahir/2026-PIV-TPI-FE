@@ -826,6 +826,34 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     ).toEqual([ITEM_EFFECTS[1]]);
   });
 
+  it('lets a node enable items its challenge locks, for this node only', async () => {
+    page.setSource('existing');
+    page.form.settings.update(settings => ({
+      ...settings,
+      itemsAllowed: false,
+      allowedItemEffects: [],
+    }));
+    expect(page.itemEffects()).toEqual([]);
+
+    page.setNodeItemEffects([ITEM_EFFECTS[1]]);
+
+    expect(page.nodeEffects()).toEqual([ITEM_EFFECTS[1]]);
+    expect(page.nodeEffectsAvailable()).toEqual([ITEM_EFFECTS[1]]);
+    expect(page.nodeWidensItems()).toBe(true);
+    page.submit();
+    await settle();
+    expect(
+      (store.saveNodeEdit.mock.calls[0][3] as { allowedItemEffects?: ItemEffect[] })
+        .allowedItemEffects,
+    ).toEqual([ITEM_EFFECTS[1]]);
+  });
+
+  it('does not warn while the node inherits the items of its challenge', () => {
+    page.setSource('existing');
+
+    expect(page.nodeWidensItems()).toBe(false);
+  });
+
   it('does not change item effects when the node card is untouched', async () => {
     page.setSource('existing');
     page.submit();
@@ -3748,6 +3776,50 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     const sentDto = (): Record<string, unknown> =>
       store.addActivityAfterPrevious.mock.calls[0][1] as unknown as Record<string, unknown>;
+
+    /** Answers the cohort read with the full AI facts of the course. */
+    async function answerCourse(course: Record<string, unknown>): Promise<void> {
+      TestBed.tick();
+      TestBed.inject(HttpTestingController)
+        .match(request => request.url.endsWith(`/course-cohorts/${COHORT_ID}`))
+        .forEach(request => request.flush({ id: COHORT_ID, ...course }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      TestBed.tick();
+      fixture.detectChanges();
+    }
+
+    it('tells why the node cannot set its AI when the course asked for it but is not calibrated', async () => {
+      await answerCourse({ aiEnabled: false, calibrationStatus: 'PENDING' });
+
+      expect(page.nodeAiEligibility()).toEqual({ allowed: false, reason: 'not-calibrated' });
+      expect(page.nodeAiUnavailable()).toBe(true);
+      expect(page.nodeAiBlockedText()).toContain('calibrad');
+    });
+
+    it('lets the node set its AI on a calibrated course', async () => {
+      await answerCourse({ aiEnabled: true, calibrationStatus: 'APPROVED' });
+
+      expect(page.nodeAiEligibility()).toEqual({ allowed: true, reason: null });
+      expect(page.nodeAiUnavailable()).toBe(false);
+      expect(page.nodeAiBlockedText()).toBe('');
+    });
+
+    it('does not block anything while the course is still being read', () => {
+      expect(page.nodeAiUnavailable()).toBe(false);
+    });
+
+    it('never sends a node AI of its own when the course cannot give it', async () => {
+      await answerCourse({ aiEnabled: false, calibrationStatus: 'PENDING' });
+      page.setSource('existing');
+      page.existingId.set('existing-1');
+      page.nodeAi.set('on');
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(sentDto()['usesAi']).not.toBe(true);
+    });
 
     it('never sends false for an existing challenge, even when its AI is on in the Motor', async () => {
       await answerCohort(true);

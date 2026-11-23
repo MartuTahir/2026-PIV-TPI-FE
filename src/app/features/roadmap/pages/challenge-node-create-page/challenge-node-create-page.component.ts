@@ -205,6 +205,7 @@ import { CourseContentService } from '../../../courses/data-access/course-conten
 import type { CourseContent } from '../../../courses/data-access/course-content.models';
 import { NodeDraftStorage } from '../../data-access/node-draft/node-draft.storage';
 import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
+import { nodeAiOverrideState, type NodeAiEligibility } from '../../domain/node-ai-eligibility';
 import {
   prerequisiteOptionsForNewNode,
   prerequisiteOptionsOf,
@@ -264,7 +265,7 @@ import {
 
 /**
  * Steps of the page, in order: the challenge, its rules, its place in the course, its content and
- * a review. An existing challenge skips its rules and its content: both are already set.
+ * a review. An existing challenge skips its content: it is already set; its rules stay, as the node's own.
  */
 export type ChallengeNodeStep = 'challenge' | 'rules' | 'course' | 'content' | 'review';
 const STEPS: readonly ChallengeNodeStep[] = ['challenge', 'rules', 'course', 'content', 'review'];
@@ -1207,6 +1208,35 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   );
   readonly aiHidden = computed(() => ['none', 'denied'].includes(this.aiPermission()));
 
+  /**
+   * Whether the node may set its own AI, and why not: a course that asked for the AI but is not
+   * calibrated, a course without it, or a node a student already started. Only read once the course is known.
+   */
+  readonly nodeAiEligibility = computed<NodeAiEligibility>(() => {
+    const cohort = this.aiCohortResource.hasValue() ? this.aiCohortResource.value() : undefined;
+    return nodeAiOverrideState({
+      calibrationStatus: cohort?.calibrationStatus,
+      aiEnabled: cohort?.aiEnabled,
+      aiLocked: this.nodeAiLocked(),
+    });
+  });
+  /**
+   * The course cannot give this node its own AI. A frozen node is not this case (its pill says so
+   * itself), and nothing is blocked until the course has been read.
+   */
+  readonly nodeAiUnavailable = computed(() => {
+    const permission = this.aiPermission();
+    if (permission !== 'allowed' && permission !== 'denied') return false;
+    const state = this.nodeAiEligibility();
+    return !state.allowed && state.reason !== 'locked';
+  });
+  /** Text that tells the teacher why the node cannot set its own AI, or '' when it can. */
+  readonly nodeAiBlockedText = computed(() => {
+    this.i18n.lang();
+    const reason = this.nodeAiUnavailable() ? this.nodeAiEligibility().reason : null;
+    return reason ? this.i18n.t(`challengeNodeCreate.ai.blocked.${reason}`) : '';
+  });
+
   // ---- 2. Rules (the Motor's).
   /** Retries the teacher picks from: none to three, never above the engine's ceiling (PAR-13). */
   readonly retryChoices = computed(() => {
@@ -1374,10 +1404,20 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly nodeAiRolesReset = signal(false);
   readonly nodeEffects = signal<ItemEffect[]>([...ITEM_EFFECTS]);
   readonly nodeEffectsInherited = signal(true);
+  /**
+   * Effects the picker shows as chosen: the challenge's own while the node inherits, the node's own
+   * list otherwise. The node's list is not cut to what the challenge allows: it may enable items
+   * the challenge locks, for this node only.
+   */
   readonly nodeEffectsAvailable = computed(() => {
+    if (this.nodeEffectsInherited() || this.nodeEffectsReset()) return [...this.itemEffects()];
+    return [...this.nodeEffects()];
+  });
+  /** The node enables items its challenge does not allow: the teacher is told before saving. */
+  readonly nodeWidensItems = computed(() => {
+    if (this.nodeEffectsInherited() || this.nodeEffectsReset()) return false;
     const allowed = new Set(this.itemEffects());
-    if (this.nodeEffectsInherited() || this.nodeEffectsReset()) return [...allowed];
-    return this.nodeEffects().filter(effect => allowed.has(effect));
+    return this.nodeEffects().some(effect => !allowed.has(effect));
   });
   readonly nodeEffectsTouched = signal(false);
   readonly nodeEffectsReset = signal(false);
@@ -1462,7 +1502,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     aiMode?: AiMode;
     agentLevel?: AgentLevel | null;
   } {
-    if (usesAi !== true || this.aiHidden() || this.nodeIsTheoretical()) return {};
+    if (usesAi !== true || this.aiHidden() || this.nodeAiUnavailable() || this.nodeIsTheoretical())
+      return {};
     return nodeAiForTutorMode(this.nodeAiTutorMode() ?? this.challengeTutor());
   }
 
@@ -3301,8 +3342,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setNodeItemEffects(effects: ItemEffect[]): void {
-    const allowed = new Set(this.itemEffects());
-    this.nodeEffects.set(effects.filter(effect => allowed.has(effect)));
+    this.nodeEffects.set([...effects]);
     this.nodeEffectsTouched.set(true);
     this.nodeEffectsReset.set(false);
     this.nodeEffectsInherited.set(false);
@@ -3312,7 +3352,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     if (value === 'off') this.setNodeItemEffects([]);
     else
       this.setNodeItemEffects(
-        this.nodeEffectsAvailable().length ? this.nodeEffectsAvailable() : this.itemEffects(),
+        this.nodeEffectsAvailable().length ? this.nodeEffectsAvailable() : [...ITEM_EFFECTS],
       );
   }
 
@@ -3934,7 +3974,9 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * flag is left out (unchanged), and `false` or inherit still travel.
    */
   private contractSafeUsesAi<T extends boolean | null | undefined>(usesAi: T): T | undefined {
-    return usesAi === true && this.nodeIsTheoretical() ? undefined : usesAi;
+    return usesAi === true && (this.nodeIsTheoretical() || this.nodeAiUnavailable())
+      ? undefined
+      : usesAi;
   }
 
   private contractSafeUsesAiToSend(): { usesAi?: true } {

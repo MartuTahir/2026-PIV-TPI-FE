@@ -614,6 +614,11 @@
                           [selected]="nodeEffectsAvailable()"
                           (selectedChange)="setNodeItemEffects($event)"
                         />
+                        @if (nodeWidensItems()) {
+                          <generic-callout tone="warning" density="compact" [live]="false">
+                            <p>{{ 'challengeNodeCreate.items.nodeWidens' | t }}</p>
+                          </generic-callout>
+                        }
                       } @else {
                         <div class="create-page cn-cards cn-source">
                           <generic-segmented
@@ -639,6 +644,11 @@
                   <div class="create-page cn-cards">
                     <div class="board">
                       @if (ruleScope() === 'node') {
+                        @if (nodeAiBlockedText(); as blocked) {
+                          <generic-callout tone="warning" density="compact" [live]="false">
+                            <p>{{ blocked }}</p>
+                          </generic-callout>
+                        }
                         <app-challenge-rules-card
                           [settings]="nodeRuleSettings()"
                           (settingsChange)="setNodeRuleSettings($event)"
@@ -659,7 +669,7 @@
                           [type]="form.type()"
                           [disabled]="saving()"
                           [aiPermission]="aiPermission()"
-                          [aiHidden]="aiHidden()"
+                          [aiHidden]="aiHidden() || nodeAiUnavailable()"
                           [aiEvaluator]="effectiveNodeEvaluator()"
                           (aiEvaluatorChange)="setNodeEvaluator($event)"
                           [evaluatorAvailable]="evaluatorAvailable()"

@@ -52,7 +52,7 @@ import {
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
-import { spendsLives } from '../../domain/lives-recovery';
+import { isRecoveryNode, spendsLives } from '../../domain/lives-recovery';
 import {
   combinedRuleOf,
   needsRuleTree,
@@ -1123,7 +1123,7 @@ export class RoadmapStore {
     const removed = this.sectionById(sectionId)?.activities ?? [];
     const recoveries = withSubsections(this.sections())
       .flatMap(section => section.activities)
-      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+      .filter(isRecoveryNode);
     const keepsOne = recoveries.some(
       recovery => !removed.some(activity => activity.id === recovery.id),
     );
@@ -1699,14 +1699,15 @@ export class RoadmapStore {
   }
 
   /**
-   * Whether this node is the only recovery one of the roadmap. Removing it or turning it into
-   * something else would leave a student without lives with no way back, so both are refused.
+   * Whether this node is the only recovery one of the roadmap. Turning it into something else, or
+   * removing its unit, would leave a student without lives with no way back, so both are refused.
+   * Removing the node itself is the teacher's call: they may not want lives to come back.
+   * Every recovery node counts, empty or not, because the backend counts them all.
    */
   isLastRecoveryNode(activityId: string): boolean {
-    // Same rule as `recoveryNodeOf`: only a recovery node that can be taken counts.
     const recoveries = withSubsections(this.sections())
       .flatMap(section => section.activities)
-      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+      .filter(isRecoveryNode);
     return recoveries.length === 1 && recoveries[0]?.id === activityId;
   }
 
@@ -1749,11 +1750,6 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: (error: unknown) => void = noop,
   ): void {
-    if (this.isLastRecoveryNode(activityId)) {
-      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
-      onError(new Error('roadmap.last-recovery-node'));
-      return;
-    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
       onError(undefined);

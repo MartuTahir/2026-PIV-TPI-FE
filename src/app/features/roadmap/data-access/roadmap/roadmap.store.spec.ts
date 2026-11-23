@@ -3051,6 +3051,47 @@ describe('RoadmapStore', () => {
     });
   });
 
+  describe('removeActivity() and the recovery node', () => {
+    function openWithOnlyRecovery(challengeId: string | undefined): {
+      unitId: string;
+      nodeId: string;
+    } {
+      store.open(COURSE_SEED_ID);
+      const current = store.roadmap();
+      if (!current) throw new Error('The seed course has no roadmap');
+      const unit = current.sections[0];
+      const recovery: Activity = {
+        ...unit.activities[0],
+        livesPolicy: 'RECOVERY',
+        challengeId,
+      };
+      vi.spyOn(port, 'syncSections').mockReturnValue(
+        of({ ...current, sections: [{ ...unit, activities: [recovery] }] }),
+      );
+      store.syncSections();
+      return { unitId: unit.id, nodeId: recovery.id };
+    }
+
+    it('lets the teacher remove the last recovery node', () => {
+      const { unitId, nodeId } = openWithOnlyRecovery('challenge-recovery');
+      const remove = vi.spyOn(port, 'removeActivity').mockReturnValue(of(undefined));
+      const failure = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+
+      expect(store.isLastRecoveryNode(nodeId)).toBe(true);
+
+      store.removeActivity(unitId, nodeId);
+
+      expect(remove).toHaveBeenCalled();
+      expect(failure).not.toHaveBeenCalled();
+    });
+
+    it('counts an empty recovery node as a recovery node, as the backend does', () => {
+      const { nodeId } = openWithOnlyRecovery(undefined);
+
+      expect(store.isLastRecoveryNode(nodeId)).toBe(true);
+    });
+  });
+
   describe('sectionsMissingRecovery (one per unit)', () => {
     it('asks for a recovery node in every top-level unit, not once per roadmap', () => {
       store.open(COURSE_SEED_ID);

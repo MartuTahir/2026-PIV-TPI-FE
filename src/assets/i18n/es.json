@@ -31160,6 +31160,8 @@
     "removeConfirmLead": "El nodo se quita del mapa. El recurso, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
     "removeConfirm": "Eliminar nodo",
+    "removeRecoveryConfirmLead": "Los estudiantes que se queden sin vidas podrán recuperarlas desde este nodo. Si lo quitás, esa vía desaparece de la unidad.",
+    "removeLastRecoveryConfirmLead": "Es el único nodo de recuperación del curso. Sin él, los estudiantes que se queden sin vidas no podrán recuperarlas. Los trabajos de recuperación pendientes de la unidad se cancelan.",
     "removeNodeWithResourceConfirmLead": "Se va a eliminar el nodo y el recurso que tiene adjunto. Los estudiantes dejarán de verlo y no se podrá recuperar desde acá.",
     "removeNodeWithResourceConfirmAria": "Confirmar la eliminación del nodo y su recurso {{ name }}",
     "removeNodeWithResourceConfirm": "Eliminar nodo y recurso",
@@ -31394,7 +31396,7 @@
     "levelFailed": "No pudimos actualizar tu nivel y XP.",
     "networkFailed": "No se pudo establecer la conexión. Revisá tu conexión y volvé a intentar la acción.",
     "courseManagement": "Los cursos se gestionan desde Mis cursos. Volvé a esa pantalla para crear o administrar un curso.",
-    "lastRecoveryNode": "El curso necesita al menos un nodo de recuperación: no podés quitarlo ni cambiarle el perfil.",
+    "lastRecoveryNode": "El curso necesita al menos un nodo de recuperación: no podés cambiarle el perfil ni eliminar su unidad.",
     "recoveryRulesFailed": "El nodo quedó como recuperación, pero no pudimos quitar sus prerrequisitos. Revisá las reglas de la unidad y volvé a intentar.",
     "templateOk": "Roadmap creado a partir de la plantilla",
     "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo."
@@ -43141,6 +43143,7 @@
     "backToRoadmap": "Volver al roadmap"
   },
   "recovery": {
+    "noAiHint": "Sin IA calibrada, la recuperación rota entre los desafíos de esta sección. Los que agregues después se suman solos.",
     "nodeTitle": "Recuperación de vida",
     "drawerTitle": "Recuperación de vida",
     "drawerSubtitle": "Los desafíos de esta sección rotan cuando el alumno ya completó el activo o después de un intento de recuperación.",
@@ -44993,6 +44996,12 @@
     }
   },
   "challengeNodeCreate": {
+    "ai": {
+      "blocked": {
+        "not-calibrated": "La IA de este curso se pidió pero todavía no está calibrada: este nodo no puede definir su propia IA hasta que se apruebe la calibración.",
+        "ai-disabled": "Este curso no tiene la IA habilitada: el nodo no puede definir su propia IA."
+      }
+    },
     "title": "Nuevo desafío",
     "editTitle": "Editar desafío",
     "backToCourse": "Contenido del curso",
@@ -45247,6 +45256,7 @@
       "on": "Activos",
       "off": "Inactivos",
       "nodeHint": "Esta selección se aplica solo a este nodo; no cambia la configuración del desafío.",
+      "nodeWidens": "El desafío no permite estos ítems. Se habilitan solo en este nodo y no cambian el desafío.",
       "offHint": "En este desafío los alumnos no pueden usar ítems de la tienda.",
       "effectsRequired": "Elegí al menos un ítem, o desactivá el uso de ítems."
     },

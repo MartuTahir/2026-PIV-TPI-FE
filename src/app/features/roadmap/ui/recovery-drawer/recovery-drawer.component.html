@@ -14,6 +14,12 @@
     </generic-callout>
   }
 
+  @if (!aiEnabled()) {
+    <generic-callout tone="info" density="compact" [live]="false">
+      <p>{{ 'recovery.noAiHint' | t }}</p>
+    </generic-callout>
+  }
+
   @if (!pool()) {
     @if (!error()) {
       <div class="recovery-loading">

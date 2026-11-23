@@ -31160,6 +31160,8 @@
     "removeConfirmLead": "The node is removed from the map. Its resource, if any, stays in the course and can be added again.",
     "removeConfirmAria": "Confirm deleting the node {{ name }}",
     "removeConfirm": "Delete node",
+    "removeRecoveryConfirmLead": "Students who run out of lives can recover them from this node. If you remove it, that way back leaves the unit.",
+    "removeLastRecoveryConfirmLead": "This is the only recovery node of the course. Without it, students who run out of lives cannot get them back. Pending recovery jobs of the unit are cancelled.",
     "removeNodeWithResourceConfirmLead": "The node and its attached resource will be deleted. Students will stop seeing it and it cannot be recovered from here.",
     "removeNodeWithResourceConfirmAria": "Confirm deleting the node and its resource {{ name }}",
     "removeNodeWithResourceConfirm": "Delete node and resource",
@@ -31394,7 +31396,7 @@
     "levelFailed": "Your level and XP could not be updated.",
     "networkFailed": "A connection could not be established. Check your connection and try the action again.",
     "courseManagement": "Courses are managed from My courses. Return to that screen to create or manage a course.",
-    "lastRecoveryNode": "The course needs at least one recovery node: you cannot remove it or change its profile.",
+    "lastRecoveryNode": "The course needs at least one recovery node: you cannot change its profile or delete its unit.",
     "recoveryRulesFailed": "The node is now a recovery one, but its prerequisites could not be removed. Check the unit rules and try again.",
     "templateOk": "Roadmap created from the template",
     "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again."
@@ -43141,6 +43143,7 @@
     "backToRoadmap": "Back to the roadmap"
   },
   "recovery": {
+    "noAiHint": "Without a calibrated AI, recovery rotates through the challenges of this section. The ones you add later join it on their own.",
     "nodeTitle": "Life recovery",
     "drawerTitle": "Life recovery",
     "drawerSubtitle": "The challenges of this section rotate when the student has already completed the active one or after a recovery attempt.",
@@ -44993,6 +44996,12 @@
     }
   },
   "challengeNodeCreate": {
+    "ai": {
+      "blocked": {
+        "not-calibrated": "The course AI was requested but is not calibrated yet: this node cannot set its own AI until the calibration is approved.",
+        "ai-disabled": "This course does not have AI enabled: the node cannot set its own AI."
+      }
+    },
     "title": "New challenge",
     "editTitle": "Edit challenge",
     "backToCourse": "Course content",
@@ -45247,6 +45256,7 @@
       "on": "On",
       "off": "Off",
       "nodeHint": "This selection applies only to this node; it does not change the challenge settings.",
+      "nodeWidens": "The challenge does not allow these items. They are enabled only on this node and do not change the challenge.",
       "offHint": "Students cannot use store items in this challenge.",
       "effectsRequired": "Choose at least one item, or turn item use off."
     },

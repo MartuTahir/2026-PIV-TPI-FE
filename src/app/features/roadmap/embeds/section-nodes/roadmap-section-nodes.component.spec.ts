@@ -1074,6 +1074,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(nodeIds(section.id)).not.toContain(node.id);
   });
 
+  it('warns that lives cannot be recovered when the node removed is a recovery one', () => {
+    const { fixture, node } = nodeWithDependents(false);
+    const component = fixture.componentInstance;
+
+    const recovery = { ...node, livesPolicy: 'RECOVERY' as const };
+
+    expect(component.removalTexts({ kind: 'node', node: recovery }).lead).toBe(
+      'roadmapNodes.removeRecoveryConfirmLead',
+    );
+    expect(component.removalTexts({ kind: 'node', node }).lead).not.toContain('Recovery');
+  });
+
   it('keeps a required node when the removal is cancelled', () => {
     const { fixture, section, node } = nodeWithDependents(true);
     const component = fixture.componentInstance;

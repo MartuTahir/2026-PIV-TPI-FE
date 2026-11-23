@@ -90,6 +90,7 @@ import {
   isRuleGroup,
   ruleLeavesTyped,
 } from '../../domain/rule-tree';
+import { isRecoveryNode } from '../../domain/lives-recovery';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { dependentsOf as nodeDependentsOf, type NodeDependent } from '../../domain/node-requirers';
 import {
@@ -427,12 +428,8 @@ export class RoadmapSectionNodesComponent {
   /** Drawer de recuperación abierto. */
   readonly recoveryOpen = signal(false);
 
-  /** Nodo de recuperación de la sección, si ya existe. */
-  readonly recoveryNode = computed(() =>
-    this.unit()?.activities.find(
-      activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId,
-    ),
-  );
+  /** Nodo de recuperación de la sección, si ya existe (aunque todavía no tenga desafío). */
+  readonly recoveryNode = computed(() => this.unit()?.activities.find(isRecoveryNode));
 
   /** Job pendiente de la sección, si hay uno. */
   readonly recoveryJob = computed(() => {
@@ -1566,9 +1563,13 @@ export class RoadmapSectionNodesComponent {
     return row.kind === 'node'
       ? {
           title: 'roadmapNodes.removeConfirmTitle',
-          lead: this.shouldDeleteAttachedResource(row)
-            ? 'roadmapNodes.removeNodeWithResourceConfirmLead'
-            : 'roadmapNodes.removeConfirmLead',
+          lead: isRecoveryNode(row.node)
+            ? this.store.isLastRecoveryNode(row.node.id)
+              ? 'roadmapNodes.removeLastRecoveryConfirmLead'
+              : 'roadmapNodes.removeRecoveryConfirmLead'
+            : this.shouldDeleteAttachedResource(row)
+              ? 'roadmapNodes.removeNodeWithResourceConfirmLead'
+              : 'roadmapNodes.removeConfirmLead',
           aria: this.shouldDeleteAttachedResource(row)
             ? 'roadmapNodes.removeNodeWithResourceConfirmAria'
             : 'roadmapNodes.removeConfirmAria',
@@ -1601,8 +1602,11 @@ export class RoadmapSectionNodesComponent {
     const unit = this.unit();
     if (!unit) return;
     const resourceId = this.shouldDeleteAttachedResource(row) ? row.resource?.id : undefined;
+    const wasRecovery = isRecoveryNode(row.node);
     this.store.removeActivity(unit.id, row.node.id, () => {
       if (resourceId) this.removeResource.emit(resourceId);
+      // The backend cancels the unit's pending recovery jobs: read the pool again.
+      if (wasRecovery) this.recovery.loadPool(unit.id);
     });
   }
 
