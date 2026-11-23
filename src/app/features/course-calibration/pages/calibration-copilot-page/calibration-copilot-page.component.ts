@@ -235,25 +235,29 @@ export class CalibrationCopilotPageComponent {
   readonly canSend = this.store.canSend;
   /** Starting again waits for the turn in progress and for a save to finish. */
   readonly canRestart = computed(() => !this.store.saving() && !this.store.hasPendingTurn());
-  /** A delivered conversation is not deleted: starting another one leaves it as it is (H17). */
-  readonly restartLeavesDelivered = computed(() => this.stage() === 'DONE');
+  /**
+   * A closed conversation is not deleted: starting another one leaves it as it is (H17). Only an
+   * open one is purged, which is what makes the confirmation destructive.
+   */
+  readonly restartLeavesWork = computed(() => this.finished());
   readonly restartTitle = computed(() =>
     this.translate(
-      this.restartLeavesDelivered()
+      this.restartLeavesWork()
         ? 'calibrationCopilot.restart.finishedTitle'
         : 'calibrationCopilot.restart.title',
     ),
   );
-  readonly restartBody = computed(() =>
-    this.translate(
-      this.restartLeavesDelivered()
-        ? 'calibrationCopilot.restart.finishedBody'
-        : 'calibrationCopilot.restart.body',
-    ),
-  );
+  readonly restartBody = computed(() => {
+    if (!this.restartLeavesWork()) return this.translate('calibrationCopilot.restart.body');
+    return this.translate(
+      this.stage() === 'ABANDONED'
+        ? 'calibrationCopilot.finished.abandonedBody'
+        : 'calibrationCopilot.restart.finishedBody',
+    );
+  });
   readonly restartConfirm = computed(() =>
     this.translate(
-      this.restartLeavesDelivered()
+      this.restartLeavesWork()
         ? 'calibrationCopilot.restart.finishedConfirm'
         : 'calibrationCopilot.restart.confirm',
     ),

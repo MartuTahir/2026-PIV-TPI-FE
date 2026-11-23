@@ -1,7 +1,10 @@
 import { computed, Signal, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, Mock, vi } from 'vitest';
+
+import { GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
@@ -1213,6 +1216,19 @@ describe('CalibrationCopilotPageComponent', () => {
       buttonWith('calibrationCopilot.restart.finishedConfirm')?.click();
       expect(store.startNew).toHaveBeenCalledTimes(1);
       expect(store.abandon).not.toHaveBeenCalled();
+    });
+
+    it('does not promise deleting an abandoned conversation, and does not paint restart as destructive', () => {
+      setUp({ session: sessionView({ stage: 'ABANDONED' }) });
+
+      buttonWith('calibrationCopilot.actions.newCalibration')?.click();
+      fixture.detectChanges();
+
+      expect(text()).not.toContain('calibrationCopilot.restart.body');
+      expect(text()).toContain('calibrationCopilot.finished.abandonedBody');
+      const modal = fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[0];
+      const instance = modal.componentInstance as GenericConfirmModal;
+      expect(instance.destructive()).toBe(false);
     });
 
     it('does not let a finished conversation move stages, and tells the finished code in the terminal screen', () => {
