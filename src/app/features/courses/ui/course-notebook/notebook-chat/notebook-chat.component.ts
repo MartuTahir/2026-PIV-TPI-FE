@@ -47,6 +47,14 @@ const KEY_FAILURE_REASONS = ['invalid_key', 'rate_limited', 'timeout', 'quota_ex
  */
 export const NO_CONVERSATION = '';
 
+/** The command of the composer that opens "Crear PDF" (SDD 22, §5.3): it never reaches the server. */
+export const PDF_COMMAND = '/pdf';
+
+/** Whether the draft is the `/pdf` command, as typed (spaces and case aside). */
+export function isPdfCommand(draft: string): boolean {
+  return draft.trim().toLowerCase() === PDF_COMMAND;
+}
+
 /**
  * The chat of the notebook: the conversation on screen with its history and actions, the
  * questions left, the log with its citations and the composer. Presentational: the page owns the state and does the asking.
@@ -143,11 +151,21 @@ export class NotebookChatComponent {
   readonly saveSummary = output<AgentChatMessage>();
   /** Opens "Configuración": the assistant of the conversation on screen and the key. */
   readonly openSettings = output<void>();
+  /** The student typed `/pdf`: the page opens "Crear PDF" on the latest summary, at no cost. */
+  readonly pdfCommand = output<void>();
 
   protected readonly maxLength = AGENT_CHAT_MAX_LENGTH;
   /** The counter only shows once the question nears the limit: until then it is noise. */
   protected readonly nearLimit = computed(() => this.draft().length >= this.maxLength * 0.8);
   private readonly log = viewChild<ElementRef<HTMLElement>>('log');
+
+  /** The draft is `/pdf`: sending it opens the modal instead of asking. */
+  protected readonly pdfCommandTyped = computed(() => isPdfCommand(this.draft()));
+  /** The draft starts a command: the composer suggests `/pdf`. */
+  protected readonly suggestPdf = computed(() => {
+    const draft = this.draft().trim().toLowerCase();
+    return draft.startsWith('/') && PDF_COMMAND.startsWith(draft);
+  });
 
   /** While the list loads, or if it failed, the heading keeps a neutral name. */
   protected readonly heading = computed(
@@ -209,6 +227,17 @@ export class NotebookChatComponent {
   protected onKeydown(event: KeyboardEvent): void {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
     event.preventDefault();
+    this.submit();
+  }
+
+  /** Sends the question, or runs `/pdf`, which needs no interactions nor a source ticked. */
+  protected submit(): void {
+    if (this.pdfCommandTyped() || this.suggestPdf()) {
+      if (this.sending()) return;
+      this.draft.set('');
+      this.pdfCommand.emit();
+      return;
+    }
     if (this.canSend()) this.send.emit();
   }
 }

@@ -329,6 +329,14 @@
 
   <!-- Compact: one line that grows with the text; the label is read, not shown; the counter only
        shows near the limit, and the questions left are already in the header. -->
+  @if (suggestPdf()) {
+    <div class="command-hint" role="status">
+      <generic-button variant="quiet" size="sm" icon="pdf" (click)="submit()">
+        {{ 'courses.notebook.chat.pdfCommand' | t }}
+      </generic-button>
+      <span class="command-hint-text">{{ 'courses.notebook.chat.pdfCommandHint' | t }}</span>
+    </div>
+  }
   <div class="composer">
     <generic-textarea
       appAutoGrow
@@ -350,8 +358,8 @@
       variant="primary"
       icon="arrow-right"
       iconPosition="end"
-      [disabled]="!canSend()"
-      (click)="send.emit()"
+      [disabled]="!canSend() && !suggestPdf()"
+      (click)="submit()"
     >
       {{ 'courses.notebook.chat.send' | t }}
     </generic-button>

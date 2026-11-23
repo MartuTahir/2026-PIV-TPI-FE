@@ -14,7 +14,11 @@ import { NotebookCourseSettingsService } from '../../data-access/notebook-course
 import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CohortAiNotebookPageComponent } from './cohort-ai-notebook-page.component';
-import { ownKeyFixture, settingsFixture } from './notebook-course-settings.testing';
+import {
+  ownKeyFixture,
+  pdfSettingsFixture,
+  settingsFixture,
+} from './notebook-course-settings.testing';
 
 @Component({ selector: 'app-course-ai-header', template: '<div class="header-stub"></div>' })
 class HeaderStub {
@@ -48,6 +52,10 @@ interface PageApi {
   status(): string;
   confirmLeave(): boolean;
   confirmInstitutionKey(): boolean;
+  updatePdf(key: string, value: string | boolean): void;
+  savePdf(): void;
+  pdfDirty(): boolean;
+  pdfInvalid(): readonly string[];
 }
 
 describe('CohortAiNotebookPageComponent', () => {
@@ -57,16 +65,20 @@ describe('CohortAiNotebookPageComponent', () => {
     get: ReturnType<typeof vi.fn>;
     save: ReturnType<typeof vi.fn>;
     reset: ReturnType<typeof vi.fn>;
+    getPdf: ReturnType<typeof vi.fn>;
+    savePdf: ReturnType<typeof vi.fn>;
   };
   let models: { deactivatePersonalKey: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn> };
   let registry: CourseAiUnsavedChangesRegistry;
 
-  async function render(settings = settingsFixture()): Promise<void> {
+  async function render(settings = settingsFixture(), pdf = pdfSettingsFixture()): Promise<void> {
     api = {
       get: vi.fn(() => of(settings)),
       save: vi.fn(() => of(settings)),
       reset: vi.fn(() => of(undefined)),
+      getPdf: vi.fn(() => of(pdf)),
+      savePdf: vi.fn(() => of(pdf)),
     };
     models = { deactivatePersonalKey: vi.fn(() => of(undefined)) };
     toast = { success: vi.fn() };
@@ -186,11 +198,51 @@ describe('CohortAiNotebookPageComponent', () => {
 
   it('shows the error state when the settings cannot be read', async () => {
     TestBed.resetTestingModule();
-    api = { get: vi.fn(), save: vi.fn(), reset: vi.fn() };
+    api = { get: vi.fn(), save: vi.fn(), reset: vi.fn(), getPdf: vi.fn(), savePdf: vi.fn() };
     await render();
     api.get.mockReturnValue(throwError(() => ({ status: 500 })));
     page.load('c-1');
     fixture.detectChanges();
     expect(page.status()).toBe('error');
+  });
+
+  it('with the institution key the teacher can lower the PDF limits, never raise them', async () => {
+    await render();
+    expect(text()).toContain('Resúmenes en PDF');
+    expect(text()).toContain('podés apagar los PDF o bajar los límites');
+
+    page.updatePdf('pages', '12');
+    expect(page.pdfInvalid()).toEqual(['pages']);
+    page.updatePdf('pages', '4');
+    page.updatePdf('files', '6');
+    page.updatePdf('enabled', false);
+    expect(page.pdfInvalid()).toEqual([]);
+    expect(page.pdfDirty()).toBe(true);
+
+    page.savePdf();
+    expect(api.savePdf).toHaveBeenCalledWith('c-1', {
+      pdfEnabled: false,
+      pdfMaxPages: 4,
+      maxFiles: 6,
+    });
+  });
+
+  it('with the teacher key the files stay in "Archivos" and the stored value is kept', async () => {
+    await render(
+      ownKeyFixture(),
+      pdfSettingsFixture({
+        answersWith: 'TEACHER',
+        restrictOnly: false,
+        stored: { pdfEnabled: null, pdfMaxPages: null, maxFiles: 20 },
+      }),
+    );
+    page.updatePdf('pages', '30');
+    expect(page.pdfInvalid()).toEqual([]);
+    page.savePdf();
+    expect(api.savePdf).toHaveBeenCalledWith('c-1', {
+      pdfEnabled: null,
+      pdfMaxPages: 30,
+      maxFiles: 20,
+    });
   });
 });

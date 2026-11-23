@@ -34,26 +34,28 @@
       <generic-tabs
         idPrefix="notebook-sources"
         [tabs]="tabs()"
-        [activeId]="tab()"
+        [activeId]="shownTab()"
         (activeIdChange)="onTab($event)"
       />
-      <generic-checkbox
-        class="select-all"
-        [label]="'courses.notebook.sources.selectAll' | t"
-        [description]="
-          'courses.notebook.sources.inUse'
-            | t
-              : {
-                  used: courseInUse().used + ownInUse().used,
-                  total: courseInUse().total + ownInUse().total,
-                }
-        "
-        [checked]="allChecked()"
-        (checkedChange)="allChange.emit($event)"
-      />
+      @if (shownTab() !== 'summary') {
+        <generic-checkbox
+          class="select-all"
+          [label]="'courses.notebook.sources.selectAll' | t"
+          [description]="
+            'courses.notebook.sources.inUse'
+              | t
+                : {
+                    used: courseInUse().used + ownInUse().used,
+                    total: courseInUse().total + ownInUse().total,
+                  }
+          "
+          [checked]="allChecked()"
+          (checkedChange)="allChange.emit($event)"
+        />
+      }
     </div>
 
-    @if (tab() === 'course') {
+    @if (shownTab() === 'course') {
       <section
         class="panel-body"
         role="tabpanel"
@@ -98,7 +100,7 @@
           <p class="note">{{ 'courses.notebook.sources.none' | t }}</p>
         }
       </section>
-    } @else {
+    } @else if (shownTab() === 'own') {
       <section
         class="panel-body"
         role="tabpanel"
@@ -178,6 +180,25 @@
             />
           }
         }
+      </section>
+    } @else if (shownTab() === 'summary') {
+      <section
+        class="panel-body panel-body-summary"
+        role="tabpanel"
+        id="notebook-sources-panel-summary"
+        aria-labelledby="notebook-sources-tab-summary"
+      >
+        <app-notebook-summary-panel
+          [plan]="plan()"
+          [summaryVersion]="summaryVersion()"
+          [summaryText]="summaryText()"
+          [selectedSourcesCount]="selectedSourcesCount()"
+          [pdfEnabled]="pdfEnabled()"
+          [saving]="planSaving()"
+          [planError]="planError()"
+          (createPdf)="createPdf.emit()"
+          (planChange)="planChange.emit($event)"
+        />
       </section>
     }
   }

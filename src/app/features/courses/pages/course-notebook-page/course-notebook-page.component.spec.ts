@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addPayload, blockedInstant } from './course-notebook-page.component';
+import { addPayload, blockedInstant, pdfFileName } from './course-notebook-page.component';
 
 const extras = { name: '', labelIds: [] };
 
@@ -39,5 +39,13 @@ describe('blockedInstant', () => {
   it('blocks nothing when the backend says neither', () => {
     expect(blockedInstant(detail, now)).toBeNull();
     expect(blockedInstant({ ...detail, retryAfterSeconds: null }, now)).toBeNull();
+  });
+});
+
+describe('pdfFileName', () => {
+  it('names the download after its source, with .pdf once', () => {
+    expect(pdfFileName('Microservicios')).toBe('Microservicios.pdf');
+    expect(pdfFileName('Resumen.PDF')).toBe('Resumen.PDF');
+    expect(pdfFileName('  ')).toBe('resumen.pdf');
   });
 });

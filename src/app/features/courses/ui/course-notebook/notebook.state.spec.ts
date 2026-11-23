@@ -14,6 +14,9 @@ import {
   notebookAddFailureMb,
   notebookFailure,
   notebookFailureDetail,
+  notebookPdfFailure,
+  notebookPdfFailureMax,
+  notebookPlanFailure,
 } from './notebook.state';
 
 const source = (id: string, patch: Partial<NotebookSource> = {}): NotebookSource => ({
@@ -650,5 +653,83 @@ describe('NotebookState with the course limits', () => {
       usage: { ...usage, lane: 'STUDENT_KEY', limit: 300, remaining: 0, period: 'DAILY' },
     });
     expect(state.outOfQuestions()).toBe(true);
+  });
+
+  it('counts generated PDF sources as files against maxFiles', () => {
+    const state = ready();
+    state.loadSources(
+      [own('f1', { kind: 'file' }), own('pdf1', { kind: 'pdf' }), own('note1', { kind: 'note' })],
+      [],
+    );
+    expect(state.ownFileCount()).toBe(2);
+    expect(state.ownLinkAndNoteCount()).toBe(1);
+    expect(state.ownCounts().files).toBe(2);
+  });
+
+  it('computes latest summary message, version count and allows plan override', () => {
+    const state = ready();
+    const plan = {
+      title: 'Plan Microservicios',
+      goal: 'Parcial',
+      level: 'intermediate' as const,
+      sections: [],
+      emphasis: [],
+      exclude: [],
+      version: 1,
+    };
+    const s1: AgentChatMessage = { ...message('m1', 'agent'), kind: 'summary', text: 'Resumen v1' };
+    const s2: AgentChatMessage = {
+      ...message('m2', 'agent'),
+      kind: 'summary',
+      text: 'Resumen v2',
+      plan,
+    };
+    const q: AgentChatMessage = message('m3', 'student');
+
+    state.load({ available: true, remainingQuestions: 10, messages: [s1, q, s2] });
+    expect(state.summaryVersion()).toBe(2);
+    expect(state.latestSummaryMessage()).toEqual(s2);
+    expect(state.summaryPlan()).toEqual(plan);
+
+    const retouched = { ...plan, version: 2, title: 'Plan Retocado' };
+    state.activePlanOverride.set({ messageId: 'm2', plan: retouched });
+    expect(state.summaryPlan()).toEqual(retouched);
+
+    // A retouch of another summary never replaces the plan of the latest one.
+    state.activePlanOverride.set({ messageId: 'm1', plan: retouched });
+    expect(state.summaryPlan()).toEqual(plan);
+    state.activePlanOverride.set({ messageId: 'm2', plan: retouched });
+
+    state.leaveConversation();
+    expect(state.activePlanOverride()).toBeNull();
+    expect(state.summaryPlan()).toBeNull();
+  });
+});
+
+describe('notebookPdfFailure', () => {
+  const problem = (status: number, code?: string, params?: Record<string, unknown>): unknown =>
+    new HttpErrorResponse({
+      status,
+      error: { status, ...(code ? { code } : {}), ...(params ? { params } : {}) },
+    });
+
+  it('maps each answer of POST .../summary-pdf to its sentence', () => {
+    expect(notebookPdfFailure(problem(409, 'LLM_NOTEBOOK_PDF_IN_PROGRESS'))).toBe('inProgress');
+    expect(notebookPdfFailure(problem(409, 'LLM_NOTEBOOK_FILE_LIMIT_REACHED'))).toBe('fileLimit');
+    expect(notebookPdfFailure(problem(409, 'LLM_NOTEBOOK_PDF_DISABLED'))).toBe('disabled');
+    expect(notebookPdfFailure(problem(422, 'LLM_NOTEBOOK_PLAN_EMPTY'))).toBe('planEmpty');
+    expect(notebookPdfFailure(problem(429))).toBe('interactions');
+    const pages = problem(422, 'VALIDATION_ERROR', { max: 6 });
+    expect(notebookPdfFailure(pages)).toBe('pages');
+    expect(notebookPdfFailureMax(pages)).toBe(6);
+    expect(notebookPdfFailure(problem(500))).toBe('failed');
+  });
+
+  it('maps the conflicts of a retouch of the plan', () => {
+    expect(notebookPlanFailure(problem(409, 'LLM_NOTEBOOK_PLAN_VERSION_CONFLICT'))).toBe(
+      'conflict',
+    );
+    expect(notebookPlanFailure(problem(409, 'LLM_NOTEBOOK_PLAN_NOT_LATEST'))).toBe('notLatest');
+    expect(notebookPlanFailure(problem(500))).toBe('failed');
   });
 });

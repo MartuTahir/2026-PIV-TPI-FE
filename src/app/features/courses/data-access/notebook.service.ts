@@ -11,11 +11,14 @@ import {
   NotebookLabel,
   NotebookNote,
   NotebookNoteRequest,
+  NotebookPdfRequest,
   NotebookProfile,
   NotebookProfileInput,
   NotebookSource,
   NotebookSourceText,
   NotebookSources,
+  SummaryPlan,
+  SummaryPlanInput,
 } from './notebook.models';
 
 /** The page tells every failure itself, so no call raises the global toast. */
@@ -347,6 +350,52 @@ export class NotebookService {
       {},
       { context: QUIET(), headers: notebookTraceHeaders() },
     );
+  }
+
+  /** Gets the structured plan of a summary message (SDD 22). */
+  getSummaryPlan(cohortId: string, messageId: string): Observable<SummaryPlan> {
+    return this.http.get<SummaryPlan>(
+      `${notebookPath(cohortId)}/messages/${encodeURIComponent(messageId)}/summary-plan`,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** Retouches the summary plan manually without AI cost (SDD 22, D3). */
+  updateSummaryPlan(
+    cohortId: string,
+    messageId: string,
+    input: SummaryPlanInput,
+  ): Observable<SummaryPlan> {
+    return this.http.put<SummaryPlan, SummaryPlanInput>(
+      `${notebookPath(cohortId)}/messages/${encodeURIComponent(messageId)}/summary-plan`,
+      input,
+      { context: QUIET(), headers: notebookTraceHeaders() },
+    );
+  }
+
+  /** Requests generating a PDF summary asynchronously in worker (SDD 22, 202 Accepted). */
+  requestPdf(
+    cohortId: string,
+    messageId: string,
+    request: NotebookPdfRequest,
+    idempotencyKey: string = crypto.randomUUID(),
+  ): Observable<NotebookSource> {
+    return this.http.post<NotebookSource, NotebookPdfRequest>(
+      `${notebookPath(cohortId)}/messages/${encodeURIComponent(messageId)}/summary-pdf`,
+      request,
+      {
+        context: QUIET(),
+        headers: notebookTraceHeaders({ 'Idempotency-Key': idempotencyKey }),
+      },
+    );
+  }
+
+  /** Downloads the generated PDF source as a binary Blob (SDD 22). */
+  downloadPdf(cohortId: string, sourceId: string): Observable<Blob> {
+    return this.http.getBlob(`${sourcePath(cohortId, sourceId)}/file`, {
+      context: QUIET(),
+      headers: notebookTraceHeaders(),
+    });
   }
 
   /** The tutor profile in force: of the conversation, else the default, else the system's. */

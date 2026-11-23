@@ -11,7 +11,9 @@ import {
   NotebookLabel,
   NotebookLane,
   NotebookLimits,
+  NotebookPdfInfo,
   NotebookSource,
+  SummaryPlan,
   isAskable,
   isProcessing,
 } from '../../data-access/notebook.models';
@@ -158,6 +160,12 @@ export interface NotebookPending {
   readonly ownSourceIds: readonly string[];
 }
 
+/** A plan retouched by hand, and the summary message it belongs to (SDD 22, D3). */
+export interface SummaryPlanOverride {
+  readonly messageId: string;
+  readonly plan: SummaryPlan;
+}
+
 /**
  * State of the notebook of one student in one course. Signals only, no HTTP: the rules (what can
  * be asked from, polling, idempotent retry) are tested on their own.
@@ -183,6 +191,15 @@ export class NotebookState {
   readonly failure = signal<NotebookFailure | null>(null);
   /** The backend's own explanation of a `blocked` failure (e.g. sending too fast). */
   readonly failureDetail = signal<string | null>(null);
+  /**
+   * The plan of the latest summary as the student retouched it (SDD 22, D3), tied to its message:
+   * a newer summary brings its own plan and leaves this one behind.
+   */
+  readonly activePlanOverride = signal<SummaryPlanOverride | null>(null);
+  /** What `GET /` says about PDFs (SDD 22); `null` while unknown or with a backend before it. */
+  readonly pdf = signal<NotebookPdfInfo | null>(null);
+  /** The course lets the student turn a summary into a PDF. */
+  readonly pdfEnabled = computed(() => this.pdf()?.enabled ?? false);
   /** Translation key of the neutral message of a `policy` failure (the function is off, etc.). */
   readonly policyMessageKey = signal<string | null>(null);
   readonly pending = signal<NotebookPending | null>(null);
@@ -216,8 +233,10 @@ export class NotebookState {
       ? this.ownSources()
       : this.ownSources().filter(source => source.labels.includes(label));
   });
-  /** Own files (notes and links aside): the course limits them on their own (`maxFiles`). */
-  readonly ownFileCount = computed(() => this.ownSources().filter(s => s.kind === 'file').length);
+  /** Own files and generated PDFs: the course limits them together (`maxFiles`, SDD 22 D10). */
+  readonly ownFileCount = computed(
+    () => this.ownSources().filter(s => s.kind === 'file' || s.kind === 'pdf').length,
+  );
   /** Own links, videos and notes: the course limits them together (`maxLinksAndNotes`). */
   readonly ownLinkAndNoteCount = computed(
     () =>
@@ -275,6 +294,32 @@ export class NotebookState {
     () => this.failure() === 'failed' && this.pending() !== null && !this.sending(),
   );
 
+  /** Most recent summary message answered by the agent (SDD 22). */
+  readonly latestSummaryMessage = computed<AgentChatMessage | null>(() => {
+    const msgs = this.messages();
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      const m = msgs[i];
+      if (m.role === 'agent' && m.kind === 'summary') {
+        return m;
+      }
+    }
+    return null;
+  });
+
+  /** How many summary versions have been negotiated so far in the active chat (SDD 22). */
+  readonly summaryVersion = computed<number>(() => {
+    return this.messages().filter(m => m.role === 'agent' && m.kind === 'summary').length;
+  });
+
+  /** Active summary plan: local retouched override or the plan sent in the latest summary message. */
+  readonly summaryPlan = computed<SummaryPlan | null>(() => {
+    const latest = this.latestSummaryMessage();
+    if (latest === null) return null;
+    const override = this.activePlanOverride();
+    if (override !== null && override.messageId === latest.id) return override.plan;
+    return latest.plan ?? null;
+  });
+
   constructor(private readonly newKey: () => string = () => crypto.randomUUID()) {}
 
   /** Back to zero, for another course. */
@@ -294,6 +339,8 @@ export class NotebookState {
     this.blockedUntil.set(null);
     this.awaitingTurn.set(false);
     this.remainingFromInfo = false;
+    this.activePlanOverride.set(null);
+    this.pdf.set(null);
   }
 
   /**
@@ -321,6 +368,7 @@ export class NotebookState {
   loadInfo(info: NotebookInfo): void {
     // A backend before 4.87.0 does not send every limit: the missing ones keep their default.
     this.limits.set({ ...DEFAULT_NOTEBOOK_LIMITS, ...info.limits });
+    this.pdf.set(info.pdf ?? null);
     const usage = info.usage;
     if (usage && !usage.unlimited && usage.limit !== null) {
       this.remainingFromInfo = true;
@@ -344,6 +392,7 @@ export class NotebookState {
     this.queued.set(false);
     this.pending.set(null);
     this.awaitingTurn.set(false);
+    this.activePlanOverride.set(null);
   }
 
   /**
@@ -540,4 +589,46 @@ function answered(
 function sameIds(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
   return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
+/** Why a PDF was not created (SDD 22, §7); each one has its sentence in the modal. */
+export type NotebookPdfFailure =
+  | 'disabled'
+  | 'inProgress'
+  | 'fileLimit'
+  | 'planEmpty'
+  | 'pages'
+  | 'interactions'
+  | 'unavailable'
+  | 'failed';
+
+/** Maps a failed `POST .../summary-pdf` to what the modal tells. */
+export function notebookPdfFailure(error: unknown): NotebookPdfFailure {
+  const code = errorCode(error);
+  const status = errorStatus(error);
+  if (code === 'LLM_NOTEBOOK_PDF_DISABLED') return 'disabled';
+  if (code === 'LLM_NOTEBOOK_PDF_IN_PROGRESS') return 'inProgress';
+  if (code === 'LLM_NOTEBOOK_FILE_LIMIT_REACHED') return 'fileLimit';
+  if (code === 'LLM_NOTEBOOK_PLAN_EMPTY') return 'planEmpty';
+  if (code === 'LLM_AGENT_CHAT_UNAVAILABLE') return 'unavailable';
+  if (status === 429) return 'interactions';
+  if (status === 422 && notebookPdfFailureMax(error) !== null) return 'pages';
+  return 'failed';
+}
+
+/** The most pages the backend takes, on a 422 of `pages` (`params.max`). */
+export function notebookPdfFailureMax(error: unknown): number | null {
+  return positiveNumber(problemValue(error, 'max', 'max'));
+}
+
+/** Why a retouch of the plan did not go through (SDD 22, D3). */
+export type NotebookPlanFailure = 'conflict' | 'notLatest' | 'blocked' | 'failed';
+
+/** Maps a failed `PUT .../summary-plan` to what the panel tells. */
+export function notebookPlanFailure(error: unknown): NotebookPlanFailure {
+  const code = errorCode(error);
+  if (code === 'LLM_NOTEBOOK_PLAN_VERSION_CONFLICT') return 'conflict';
+  if (code === 'LLM_NOTEBOOK_PLAN_NOT_LATEST') return 'notLatest';
+  if (code === 'LLM_AGENT_GUARDRAIL_BLOCKED') return 'blocked';
+  return 'failed';
 }

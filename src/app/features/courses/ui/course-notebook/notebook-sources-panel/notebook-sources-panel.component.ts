@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -25,16 +26,23 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { AgentChatSource } from '../../../data-access/agent-chat.models';
-import { NotebookLabel, NotebookSource, isAskable } from '../../../data-access/notebook.models';
+import {
+  NotebookLabel,
+  NotebookSource,
+  SummaryPlan,
+  SummaryPlanInput,
+  isAskable,
+} from '../../../data-access/notebook.models';
 import { NotebookSourceCounters } from '../../../data-access/notebook-upload';
 import { groupSourcesByUnit } from '../../course-agent-chat/agent-chat-sources';
 import {
   NotebookSourceAction,
   NotebookSourceItemComponent,
 } from '../notebook-source-item/notebook-source-item.component';
+import { NotebookSummaryPanelComponent } from '../notebook-summary-panel/notebook-summary-panel.component';
 
-/** The two halves of the panel: the material of the course, and the student's own sources. */
-export type NotebookSourcesTab = 'course' | 'own';
+/** The tabs of the panel: the material of the course, student's own sources, or the summary plan. */
+export type NotebookSourcesTab = 'course' | 'own' | 'summary';
 
 /** How many sources of a list will be asked from, out of how many there are. */
 export function sourcesInUse(
@@ -71,6 +79,7 @@ export interface NotebookSourceRequest {
     GenericSkeleton,
     GenericTabs,
     NotebookSourceItemComponent,
+    NotebookSummaryPanelComponent,
     TPipe,
   ],
   templateUrl: './notebook-sources-panel.component.html',
@@ -92,6 +101,27 @@ export class NotebookSourcesPanelComponent {
   readonly loading = input(false);
   /** Own sources that match the label filter; the progress still counts all of them. */
   readonly visibleOwnSources = input<readonly NotebookSource[] | null>(null);
+  /** Summary plan of the active conversation, if any (SDD 22). */
+  readonly plan = input<SummaryPlan | null>(null);
+  /** Version number of the current summary message (SDD 22). */
+  readonly summaryVersion = input<number>(1);
+  /** Raw text of the summary reply for preview (SDD 22). */
+  readonly summaryText = input<string>('');
+  /** Total count of selected sources. */
+  readonly selectedSourcesCount = input<number>(0);
+  /** Whether the course lets the student create PDFs. */
+  readonly pdfEnabled = input<boolean>(false);
+  /** A retouch of the plan is on its way. */
+  readonly planSaving = input<boolean>(false);
+  /** Translation key of why the last retouch failed; `null` when none did. */
+  readonly planError = input<string | null>(null);
+  /** The tab on screen: the page moves it to "Mías" once a PDF is asked for. */
+  readonly tab = model<NotebookSourcesTab>('course');
+  /** The tab shown: "Resumen" only while the conversation has a summary. */
+  protected readonly shownTab = computed<NotebookSourcesTab>(() =>
+    this.tab() === 'summary' && !this.hasSummary() ? 'course' : this.tab(),
+  );
+  private readonly hasSummary = computed(() => this.plan() !== null || this.summaryText() !== '');
 
   readonly add = output<void>();
   /** The student wants to write a note as an own source. */
@@ -103,6 +133,10 @@ export class NotebookSourcesPanelComponent {
   readonly request = output<NotebookSourceRequest>();
   /** The student wants to create, rename or delete their labels. */
   readonly manageLabels = output<void>();
+  /** The student wants to create a PDF summary from the plan (SDD 22). */
+  readonly createPdf = output<void>();
+  /** The student retouched the summary plan (SDD 22). */
+  readonly planChange = output<SummaryPlanInput>();
 
   protected readonly groups = computed(() => {
     const byId = new Map(this.courseSources().map(source => [source.id, source]));
@@ -120,7 +154,6 @@ export class NotebookSourcesPanelComponent {
     }));
   });
 
-  protected readonly tab = signal<NotebookSourcesTab>('course');
   /** Units the student unfolded, by title (`''` for the material without a unit). */
   protected readonly openUnits = signal<ReadonlySet<string>>(new Set());
 
@@ -132,10 +165,19 @@ export class NotebookSourcesPanelComponent {
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     const course = this.courseInUse();
     const own = this.ownInUse();
-    return [
+    const items: GenericTabItem[] = [
       { id: 'course', label: this.i18n.t('courses.notebook.sources.tabs.course', course) },
       { id: 'own', label: this.i18n.t('courses.notebook.sources.tabs.own', own) },
     ];
+    if (this.hasSummary()) {
+      items.push({
+        id: 'summary',
+        label: this.i18n.t('courses.notebook.sources.tabs.summary', {
+          version: this.summaryVersion(),
+        }),
+      });
+    }
+    return items;
   });
 
   protected readonly shownOwn = computed(() => this.visibleOwnSources() ?? this.ownSources());
@@ -156,7 +198,7 @@ export class NotebookSourcesPanelComponent {
   ]);
 
   protected onTab(id: string): void {
-    this.tab.set(id === 'own' ? 'own' : 'course');
+    this.tab.set(id === 'summary' ? 'summary' : id === 'own' ? 'own' : 'course');
   }
 
   protected isUnitOpen(unit: string | null): boolean {
