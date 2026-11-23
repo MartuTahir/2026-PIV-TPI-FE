@@ -337,9 +337,19 @@ export class ProfessorHomeComponent {
   protected readonly toResolveLoading = computed(
     () => this.overviewLoading() || this.oldest.isLoading(),
   );
-  /** One skeleton for the whole board until the overview, which every widget needs, is in. */
+  /**
+   * One skeleton for the whole board until every widget on it has its data, so they show up
+   * together on the first load; later reloads (a course picked) stay per widget.
+   */
   protected readonly boardLoading = linkedSignal<boolean, boolean>({
-    source: this.overviewLoading,
+    source: computed(
+      () =>
+        this.todayClassLoading() ||
+        this.toGradeLoading() ||
+        this.calendarLoading() ||
+        (this.hasAtRisk() && this.atRiskLoading()) ||
+        (this.hasToResolve() && this.toResolveLoading()),
+    ),
     computation: (loading, previous) => previous?.value !== false && loading,
   });
 
