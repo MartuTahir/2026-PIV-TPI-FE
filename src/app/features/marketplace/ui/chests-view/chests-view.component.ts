@@ -67,7 +67,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
       <!-- The way back is the page's own back link above the view, so the open chest has none. -->
       <section class="open-view" [attr.aria-label]="chest.name">
         <div class="open-layout">
-          <div class="open-panel">
+          <div class="open-panel tpi-card tpi-studs">
             <generic-badge
               class="open-rarity"
               size="md"
@@ -176,7 +176,12 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                     [disabled]="!canOpen()"
                     (click)="opened.emit(chest)"
                   >
-                    {{ 'marketplace.chests.student.openAnother' | t: { price: chest.coinPrice } }}
+                    {{
+                      (chest.coinPrice === 1
+                        ? 'marketplace.chests.student.openAnotherOne'
+                        : 'marketplace.chests.student.openAnother'
+                      ) | t: { price: chest.coinPrice }
+                    }}
                   </generic-button>
                   <generic-button variant="secondary" size="md" (click)="closed.emit()">
                     {{ 'marketplace.chests.student.back' | t }}
@@ -188,7 +193,12 @@ import { ItemArtComponent } from '../item-art/item-art.component';
                     [disabled]="!canOpen()"
                     (click)="opened.emit(chest)"
                   >
-                    {{ 'marketplace.chests.student.openFor' | t: { price: chest.coinPrice } }}
+                    {{
+                      (chest.coinPrice === 1
+                        ? 'marketplace.chests.student.openForOne'
+                        : 'marketplace.chests.student.openFor'
+                      ) | t: { price: chest.coinPrice }
+                    }}
                   </generic-button>
                 }
               </div>
@@ -200,7 +210,7 @@ import { ItemArtComponent } from '../item-art/item-art.component';
           </div>
 
           <aside
-            class="prizes-panel"
+            class="prizes-panel tpi-card tpi-studs"
             [attr.aria-label]="'marketplace.chests.student.prizesTitle' | t"
           >
             <h4 class="prizes-title">{{ 'marketplace.chests.student.prizesTitle' | t }}</h4>

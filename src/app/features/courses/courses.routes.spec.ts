@@ -13,7 +13,7 @@ import {
 import { Observable, of } from 'rxjs';
 import { afterEach, it } from 'vitest';
 
-import { spanishI18n } from '../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
 import {
   CapabilityLoadState,
@@ -99,6 +99,9 @@ describe('COURSES_ROUTES', () => {
         'questions/:itemId/edit',
         'import',
       ]);
+      for (const path of ['questions/new', 'questions/:itemId/edit', 'import']) {
+        expect(bankRoute()?.children?.find(child => child.path === path)?.canMatch?.length).toBe(1);
+      }
     });
 
     it.each([
@@ -153,6 +156,22 @@ describe('COURSES_ROUTES', () => {
         expect(edit?.canDeactivate).toEqual([unsavedChangesGuard]);
       }
     }
+  });
+
+  it('resolves edit challenge node route titles with challengeNodeCreate.editTitle', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const children = routeAt(':cohortId').children ?? [];
+    for (const prefix of ['general', 'general/sections/:sectionId']) {
+      const edit = children.find(route => route.path === `${prefix}/challenge/:nodeId/edit`);
+      const create = children.find(route => route.path === `${prefix}/challenge/new`);
+      expect(typeof edit?.title).toBe('function');
+      expect(typeof create?.title).toBe('function');
+      const editTitle = TestBed.runInInjectionContext(() => (edit!.title as () => string)());
+      const createTitle = TestBed.runInInjectionContext(() => (create!.title as () => string)());
+      expect(editTitle).toBe(es.t('challengeNodeCreate.editTitle'));
+      expect(createTitle).toBe(es.t('challengeNodeCreate.title'));
+    }
+    TestBed.resetTestingModule();
   });
 
   it('resolves membership on the cohort route and guards professor subroutes', () => {

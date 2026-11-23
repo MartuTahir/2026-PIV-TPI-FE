@@ -39,6 +39,9 @@ const KEYS = 'admin.aiConsumption.users.professors';
       [columns]="columns()"
       [rows]="rows()"
       [searchable]="false"
+      [manualSort]="true"
+      [sortKey]="sortKey()"
+      [sortDir]="sort()?.direction ?? 'asc'"
       [pageSize]="pageSize()"
       [caption]="'admin.aiConsumption.users.professors.caption' | t"
       rowKey="key"
@@ -83,6 +86,14 @@ export class ProfessorsTableComponent {
 
   /** Rows of the page, already in the order the page sorted them. */
   readonly professors = input.required<UserConsumption[]>();
+
+  readonly sort = input<UsersSort | null>(null);
+  protected readonly sortKey = computed(() => {
+    const key = this.sort()?.key;
+    if (key === 'user') return 'professor';
+    if (key === 'consumed') return 'cost';
+    return key ?? '';
+  });
 
   /** Rows per page; mirrors the query size, so the table never paginates on its own. */
   readonly pageSize = input<number>(PAGE_SIZE.dense);

@@ -291,6 +291,11 @@
   text-align: center;
 }
 
+.hud-icon-3d {
+  display: flex;
+  justify-content: center;
+}
+
 .hud-panel-reading > .hud-icon,
 .hud-panel-reading > .hud-title {
   text-align: center;
@@ -314,6 +319,12 @@
 .hud-text {
   font-size: var(--fs-ui);
   color: var(--tpi-text-secondary);
+}
+
+/* The text of a start or end sign keeps the teacher's line breaks. */
+.hud-boundary-text {
+  white-space: pre-line;
+  text-align: start;
 }
 
 /* The note under the title of the node list reads centered, like the title */

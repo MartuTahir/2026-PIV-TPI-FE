@@ -78,6 +78,13 @@
     overflow: hidden;
   }
 
+  /* The host clips: room for the shadow of the right-most chests, the padding inside the clip and
+     the negative margin leaving the page where it was. Declared after the reset above so it wins. */
+  :host-context(main.content) {
+    padding: 0 var(--space-2) var(--space-2);
+    margin: 0 calc(var(--space-2) * -1) calc(var(--space-2) * -1);
+  }
+
   .chests-page {
     height: 100%;
     min-height: 0;

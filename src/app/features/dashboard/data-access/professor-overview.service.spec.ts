@@ -8,7 +8,13 @@ import {
   cohortProgressEndpoint,
   cohortSummaryEndpoint,
 } from '../../courses/data-access/cohort-dashboard.service';
-import { ProfessorOverviewService, mostUrgentContentId } from './professor-overview.service';
+import type { PendingCorrection } from '../../challenges/theoretical-challenges/data-access/manual-correction.models';
+import {
+  ProfessorOverviewService,
+  attemptsByContent,
+  challengesToGrade,
+  mostUrgentContentId,
+} from './professor-overview.service';
 
 const pending = (over: Partial<PendingByContent>): PendingByContent => ({
   contentId: 'content',
@@ -62,6 +68,53 @@ describe('mostUrgentContentId', () => {
     expect(mostUrgentContentId([pending({ pending: 0 })])).toBeNull();
     expect(mostUrgentContentId([])).toBeNull();
     expect(mostUrgentContentId(null)).toBeNull();
+  });
+});
+
+describe('challengesToGrade', () => {
+  it('counts each challenge once, however many of its contents wait', () => {
+    const count = challengesToGrade([
+      pending({ contentId: 'q1', challengeId: 'quiz-a' }),
+      pending({ contentId: 'q2', challengeId: 'quiz-a', pending: 3 }),
+      pending({ contentId: 'q3', challengeId: 'quiz-b' }),
+    ]);
+    expect(count).toBe(2);
+  });
+
+  it('counts a content without its challenge on its own, and skips the ones with nothing', () => {
+    const count = challengesToGrade([
+      pending({ contentId: 'alone' }),
+      pending({ contentId: 'done', challengeId: 'quiz-a', pending: 0 }),
+    ]);
+    expect(count).toBe(1);
+  });
+
+  it('is null when the list could not be read', () => {
+    expect(challengesToGrade(null)).toBeNull();
+  });
+});
+
+describe('attemptsByContent', () => {
+  const answer = (contentId: string, studentId: string | null, id: string): PendingCorrection =>
+    ({ correctionId: id, contentId, studentId }) as PendingCorrection;
+
+  it('counts one attempt per student and content, however many answers it has', () => {
+    const attempts = attemptsByContent([
+      answer('k1', 's1', 'a'),
+      answer('k1', 's1', 'b'),
+      answer('k1', 's1', 'c'),
+      answer('k1', 's2', 'd'),
+      answer('k2', 's1', 'e'),
+    ]);
+    expect(attempts?.get('k1')).toBe(2);
+    expect(attempts?.get('k2')).toBe(1);
+  });
+
+  it('counts an answer without its student on its own, and is null when unread', () => {
+    expect(attemptsByContent([answer('k1', null, 'a'), answer('k1', null, 'b')])?.get('k1')).toBe(
+      2,
+    );
+    expect(attemptsByContent(null)).toBeNull();
   });
 });
 

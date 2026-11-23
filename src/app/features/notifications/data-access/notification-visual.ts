@@ -21,9 +21,10 @@ const CATEGORY_VISUALS: Readonly<Record<string, NotificationVisual>> = {
   CHAT: { icon: 'chat', tone: 'info' },
   MENSAJES: { icon: 'chat', tone: 'info' },
   MESSAGES: { icon: 'chat', tone: 'info' },
-  MARKET: { icon: 'coin', tone: 'warning' },
-  SUBASTAS: { icon: 'coin', tone: 'warning' },
-  AUCTIONS: { icon: 'coin', tone: 'warning' },
+  // `coin` is a decorative icon the kit hides in the sober appearance, leaving the tile empty.
+  MARKET: { icon: 'store', tone: 'warning' },
+  SUBASTAS: { icon: 'store', tone: 'warning' },
+  AUCTIONS: { icon: 'store', tone: 'warning' },
   COMMUNITY: { icon: 'users', tone: 'info' },
   COMUNIDAD: { icon: 'users', tone: 'info' },
   BIENESTAR: { icon: 'heart', tone: 'success' },

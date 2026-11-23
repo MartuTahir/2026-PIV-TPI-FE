@@ -21,4 +21,9 @@ export interface CourseImportSubmission {
    * switch, on by default). Left out means yes.
    */
   readonly publishChallenges?: boolean;
+  /**
+   * Files delivered with the document, uploaded to their pending sections once the import stops.
+   * Left out or empty means none.
+   */
+  readonly files?: readonly File[];
 }

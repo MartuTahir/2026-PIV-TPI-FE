@@ -5,6 +5,8 @@ import { AuthoringParametersService } from './authoring-parameters.service';
 
 /** Every field that explains itself: the basic ones and each advanced option. */
 export type HelpField =
+  | 'audience'
+  | 'bulkRectify'
   | 'type'
   | 'retries'
   | 'approvalThreshold'
@@ -37,6 +39,8 @@ export type HelpField =
 
 /** Dictionary key of the label each field already shows, used to name its help button. */
 const LABEL_KEYS: Record<HelpField, string> = {
+  audience: 'challengeAudience.title',
+  bulkRectify: 'rectifyAnswers.bulk.modalTitle',
   type: 'challengeForm.fields.type',
   retries: 'challengeForm.fields.retries',
   approvalThreshold: 'challengeHelp.names.approvalThreshold',

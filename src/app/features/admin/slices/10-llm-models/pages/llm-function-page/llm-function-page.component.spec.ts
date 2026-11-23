@@ -233,6 +233,8 @@ describe('LlmFunctionPageComponent', () => {
       }),
     ),
     save: vi.fn(),
+    pdfSettings: vi.fn(() => of({ pdfEnabled: false, pdfMaxPages: 10 })),
+    savePdf: vi.fn(),
   };
 
   beforeEach(() => {

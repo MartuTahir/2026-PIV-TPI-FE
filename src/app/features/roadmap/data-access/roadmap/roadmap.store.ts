@@ -17,6 +17,7 @@ import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
   Activity,
+  type BoundaryText,
   activitiesOf,
   CONTENT_LINK_FAILED,
   type CreatedActivity,
@@ -48,12 +49,11 @@ import {
   SectionSyncState,
   sortOrderOf,
   withSubsections,
-  zonesOf,
 } from './roadmap.models';
 import { canBePrerequisite } from '../../domain/prerequisite-policy';
 import { savedNodeRuleOf } from '../../domain/graph-editor-projection';
 import { requirersOf as findRequirers, ruleWithoutRequirement } from '../../domain/node-requirers';
-import { spendsLives } from '../../domain/lives-recovery';
+import { isRecoveryNode, spendsLives } from '../../domain/lives-recovery';
 import {
   combinedRuleOf,
   hasMinXp,
@@ -1030,36 +1030,6 @@ export class RoadmapStore {
     });
   }
 
-  /**
-   * Creates a zone (subsection) inside a unit, after its last zone (HU-58). Zones are made here,
-   * by hand: the Courses sync only brings units. The created zone goes to `onOk`.
-   */
-  addZone(
-    unitId: string,
-    name: string,
-    onOk: (zone: Section) => void = noop,
-    callbacks: { onCreated?: (zone: Section) => void; onError?: (error: unknown) => void } = {},
-  ): void {
-    const courseCohortId = this.courseCohortId();
-    const unit = this.sectionById(unitId);
-    if (!courseCohortId || !unit) return;
-    const zones = zonesOf(unit);
-    const sortOrder = zones.length ? zones[zones.length - 1].order + 1 : 1;
-    const dto = { name, xpThreshold: 0, parentSectionId: unitId };
-    this.port.addSection(courseCohortId, dto, sortOrder).subscribe({
-      next: created => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.zoneAdded', { name: created.name }));
-        onOk(created);
-        callbacks.onCreated?.(created);
-      },
-      error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed')));
-        callbacks.onError?.(err);
-      },
-    });
-  }
-
   /** `sort_order` a new unit lands at, from the chosen position (`sort_order` may have gaps). */
   private sectionSortOrder(sections: Section[], position: string): number {
     const lastOrder = (): number =>
@@ -1121,11 +1091,13 @@ export class RoadmapStore {
   }
 
   removeSection(sectionId: string, onOk: () => void = noop, onError: () => void = noop): void {
-    // The unit takes its nodes with it: deleting it cannot remove the last recovery node either.
+    // The unit takes its nodes with it: deleting it cannot remove the last recovery node either. This counts
+    // every RECOVERY node, empty ones included, because that is what the backend counts when it decides;
+    // editing a node uses the stricter «way back» rule (a node with a challenge) on purpose.
     const removed = this.sectionById(sectionId)?.activities ?? [];
     const recoveries = withSubsections(this.sections())
       .flatMap(section => section.activities)
-      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+      .filter(isRecoveryNode);
     const keepsOne = recoveries.some(
       recovery => !removed.some(activity => activity.id === recovery.id),
     );
@@ -1541,10 +1513,13 @@ export class RoadmapStore {
     const saveEffects = (): void => {
       const effects = changes.allowedItemEffects;
       const previous = current.allowedItemEffects ?? ITEM_EFFECTS;
+      // A node that inherits and picks a list sets an override even when the list is every effect:
+      // its challenge may allow fewer, so «all» is not the same as «inherit».
       if (
         effects === undefined ||
         (effects === null && current.allowedItemEffects == null) ||
         (effects !== null &&
+          current.allowedItemEffects != null &&
           effects.length === previous.length &&
           effects.every(effect => previous.includes(effect)))
       )
@@ -1583,6 +1558,60 @@ export class RoadmapStore {
   }
 
   /**
+   * Saves the name and the text of a unit's start or end node (HU-64). With `inlineError` a failure
+   * is left to the screen, which shows it next to its form.
+   */
+  editBoundaryText(
+    sectionId: string,
+    activityId: string,
+    text: BoundaryText,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    this.port.updateBoundaryText(courseCohortId, sectionId, activityId, text).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+        onOk();
+      },
+      error: err => {
+        this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
+        onError(err);
+      },
+    });
+  }
+
+  /** Creates again the start and the end the teacher deleted from a unit (HU-64). */
+  restoreBoundaries(
+    sectionId: string,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    this.port.restoreBoundaries(courseCohortId, sectionId).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.boundariesRestored'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.boundariesRestoreFailed')));
+        onError(err);
+      },
+    });
+  }
+
+  /**
    * Saves the edit of a node. With `inlineError` a plain failure is left to the screen; a node
    * saved without its material, or a last recovery node that cannot stop being one, still says so
    * in a toast, since neither is a failed save. With `silent` the success is not toasted: the screen
@@ -1597,7 +1626,7 @@ export class RoadmapStore {
     options: SaveFailureOptions & { silent?: boolean } = {},
   ): void {
     // The last recovery node cannot stop being one: the course would lose its only way back.
-    if (this.isLastRecoveryNode(activityId) && dto.livesPolicy !== 'RECOVERY') {
+    if (this.isLastRecoveryWayBack(activityId) && dto.livesPolicy !== 'RECOVERY') {
       this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
       onError(undefined);
       return;
@@ -1763,15 +1792,29 @@ export class RoadmapStore {
   }
 
   /**
-   * Whether this node is the only recovery one of the roadmap. Removing it or turning it into
-   * something else would leave a student without lives with no way back, so both are refused.
+   * Whether this node is the only recovery one of the roadmap. Turning it into something else, or
+   * removing its unit, would leave a student without lives with no way back, so both are refused.
+   * Removing the node itself is the teacher's call: they may not want lives to come back.
+   * Every recovery node counts, empty or not, because the backend counts them all.
    */
   isLastRecoveryNode(activityId: string): boolean {
-    // Same rule as `recoveryNodeOf`: only a recovery node that can be taken counts.
     const recoveries = withSubsections(this.sections())
       .flatMap(section => section.activities)
-      .filter(activity => activity.livesPolicy === 'RECOVERY' && !!activity.challengeId);
+      .filter(isRecoveryNode);
     return recoveries.length === 1 && recoveries[0]?.id === activityId;
+  }
+
+  /**
+   * Whether this node is the only one that gives a student a way back: the last recovery node, or
+   * the only one with a challenge when empty ones remain. The backend only counts the first case,
+   * so the second is kept here: turning it into something else would leave no way back.
+   */
+  isLastRecoveryWayBack(activityId: string): boolean {
+    if (this.isLastRecoveryNode(activityId)) return true;
+    const usable = withSubsections(this.sections())
+      .flatMap(section => section.activities)
+      .filter(activity => isRecoveryNode(activity) && !!activity.challengeId);
+    return usable.length === 1 && usable[0]?.id === activityId;
   }
 
   /**
@@ -1813,11 +1856,6 @@ export class RoadmapStore {
     onOk: () => void = noop,
     onError: (error: unknown) => void = noop,
   ): void {
-    if (this.isLastRecoveryNode(activityId)) {
-      this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
-      onError(new Error('roadmap.last-recovery-node'));
-      return;
-    }
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) {
       onError(undefined);

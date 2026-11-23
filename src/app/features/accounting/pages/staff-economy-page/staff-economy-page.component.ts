@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -37,10 +38,12 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { formatInstant } from '../../../../core/format';
-import { valueOr } from '../../../../core/http';
+import { reloadAfterWrite, valueOr } from '../../../../core/http';
+import { heldValue, quietReads, type QuietResource } from './quiet-reads';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../core/pagination';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
+import { ResourceInvalidationService } from '../../../../core/realtime/resource-invalidation.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -235,6 +238,7 @@ export class StaffEconomyPageComponent {
   private readonly exporter = inject(ExportService);
   private readonly toast = inject(ToastService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
@@ -569,25 +573,27 @@ export class StaffEconomyPageComponent {
 
   /** What each direct purchase of the period bought, and whether it was a chest. */
   private readonly sales = this.economy.salesResource(this.salesQuery);
+  /** The sales read, kept through a quiet failure (see `listQuiet`). */
+  private readonly salesValue = heldValue(this.sales, () => this.listQuiet);
 
   /**
    * The sales could not be read, and the filter depends on them: a chest that gave an item reads
    * as a purchase, so "Compras" may show it and "Cofres" may leave it out.
    */
-  protected readonly salesFailed = computed(() => !!this.sales.error() && this.needsSales());
+  protected readonly salesFailed = computed(
+    () => !!this.sales.error() && this.needsSales() && !this.listQuiet.hidden(),
+  );
 
   /** The sales of the period by order; empty while they are read or when they failed. */
   private readonly salesByOrder = computed(
-    () => valueOr(this.sales, undefined)?.byOrder ?? new Map<string, BackendSale>(),
+    () => this.salesValue()?.byOrder ?? new Map<string, BackendSale>(),
   );
 
   /**
    * The period has more sales than a read takes, and the filter depends on them: the chests
    * among the rest read as purchases.
    */
-  protected readonly salesCut = computed(
-    () => !!valueOr(this.sales, undefined)?.cut && this.needsSales(),
-  );
+  protected readonly salesCut = computed(() => !!this.salesValue()?.cut && this.needsSales());
 
   /** Chest orders of the period: Accounting pays a chest as a purchase. */
   private readonly chestOrders = computed(() => chestOrdersOf(this.salesByOrder()));
@@ -706,12 +712,15 @@ export class StaffEconomyPageComponent {
       { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
     ),
   );
+  private readonly historySalesValue = heldValue(this.historySales, () => this.historyQuiet);
   private readonly historySalesByOrder = computed(
-    () => valueOr(this.historySales, undefined)?.byOrder ?? new Map<string, BackendSale>(),
+    () => this.historySalesValue()?.byOrder ?? new Map<string, BackendSale>(),
   );
 
   /** The sales could not be read: some chests of the student may read as purchases. */
-  protected readonly historySalesFailed = computed(() => !!this.historySales.error());
+  protected readonly historySalesFailed = computed(
+    () => !!this.historySales.error() && !this.historyQuiet.hidden(),
+  );
 
   private readonly historyFiltered = computed(() =>
     applyFilter(this.historyTransactions(), 'all', chestOrdersOf(this.historySalesByOrder())),
@@ -751,8 +760,9 @@ export class StaffEconomyPageComponent {
     const studentId = this.historyStudent()?.id;
     return courseId && studentId ? { courseId, studentId } : undefined;
   });
+  private readonly historySummaryValue = heldValue(this.historySummary, () => this.historyQuiet);
   protected readonly historyFigures = computed(() => {
-    const summary = valueOr(this.historySummary, undefined);
+    const summary = this.historySummaryValue();
     return {
       balance: summary?.totalBalance ?? null,
       earned: summary?.coinsEarned ?? null,
@@ -894,10 +904,65 @@ export class StaffEconomyPageComponent {
     const window = this.window();
     return courseId && window ? { courseId, window } : undefined;
   });
-  protected readonly summaryValue = computed(() => valueOr(this.summary, undefined));
+  protected readonly summaryValue = heldValue(this.summary, () => this.listQuiet);
   /** Coins of the period from the summary, never added up from the rows: those may be cut. */
   protected readonly totalsEarned = computed(() => this.summaryValue()?.coins.earned ?? null);
   protected readonly totalsSpent = computed(() => this.summaryValue()?.coins.spent ?? null);
+
+  /**
+   * The movements change while the page is open: a challenge pays coins or spends a life. When the
+   * back says the attempts of the course changed, the page reads the table, its cards and the open
+   * history again in the background, keeping its page, filters and the rows on screen meanwhile.
+   * No polling: the shared stream pushes the change (and reloads once after a reconnection).
+   */
+  private readonly watchChanges = inject(ResourceInvalidationService).watch(
+    'course-attempts',
+    () => {
+      const courseId = this.course();
+      return courseId ? { courseId } : null;
+    },
+    () => this.reloadInBackground(),
+  );
+
+  /** What the list reads, and what a push reads again. */
+  private readonly listResources = (): readonly QuietResource[] => [
+    this.movements,
+    this.sales,
+    this.summary,
+  ];
+  /** What the panel of a student reads, and what a push reads again while it is open. */
+  private readonly historyResources = (): readonly QuietResource[] => [
+    this.history,
+    this.historySales,
+    this.historySummary,
+  ];
+
+  /**
+   * The reads a push makes by itself (see `quietReads`): no spinner, no `aria-busy`, the table stays
+   * reachable, and a failure keeps what is shown instead of the error.
+   */
+  private readonly listQuiet = quietReads(this.listResources);
+  private readonly historyQuiet = quietReads(this.historyResources);
+
+  /** A read the person asked for is on its way: the spinner, the status and the inert table. */
+  protected readonly busy = computed(() => this.loading() && !this.listQuiet.hidden());
+  protected readonly historyBusy = computed(
+    () => this.historyLoading() && !this.historyQuiet.hidden(),
+  );
+
+  /** The list failed in a read the person asked for; a quiet one keeps the rows instead. */
+  protected readonly listFailed = computed(
+    () => !!this.movements.error() && !this.listQuiet.hidden(),
+  );
+  protected readonly summaryFailed = computed(
+    () => !!this.summary.error() && !this.listQuiet.hidden(),
+  );
+  protected readonly historyFailed = computed(
+    () => !!this.history.error() && !this.historyQuiet.hidden(),
+  );
+  protected readonly historySummaryFailed = computed(
+    () => !!this.historySummary.error() && !this.historyQuiet.hidden(),
+  );
 
   protected readonly catalog = this.catalogService.catalogResource(this.course);
   protected readonly catalogFailed = computed(
@@ -1039,6 +1104,21 @@ export class StaffEconomyPageComponent {
     this.history.reload();
     this.historySummary.reload();
     this.historySales.reload();
+  }
+
+  /**
+   * Reads again what a pushed change may have moved. A read already in flight finishes first and
+   * then reads once more (`reloadAfterWrite`), so a change that lands mid-read is never lost.
+   */
+  private reloadInBackground(): void {
+    this.listQuiet.run(() => {
+      for (const resource of this.listResources()) reloadAfterWrite(resource, this.injector);
+    });
+    if (this.historyStudent()) {
+      this.historyQuiet.run(() => {
+        for (const resource of this.historyResources()) reloadAfterWrite(resource, this.injector);
+      });
+    }
   }
 
   protected reloadSales(): void {

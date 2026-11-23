@@ -2,7 +2,7 @@
   focusTitle
   [title]="'submissionTracking.title' | t"
   [backLink]="courseTree()"
-  [backLabel]="'submissionTracking.backToCourse' | t"
+  [backLabel]="backLinkLabel()"
 >
   <section class="tracking" [attr.aria-busy]="loadingInFront()">
     <p class="tpi-sr-only" role="status" aria-live="polite">{{ progressAnnouncement() }}</p>
@@ -11,7 +11,10 @@
         <div class="context">
           <span>{{ data.challenge.title || ('submissionTracking.unknownTitle' | t) }}</span>
           <generic-badge tone="neutral" appearance="outline">
-            {{ 'teacherCatalog.version' | t: { version: data.challenge.currentVersion ?? '—' } }}
+            {{
+              'teacherCatalog.version'
+                | t: { version: quizVersion() ?? data.challenge.currentVersion ?? '—' }
+            }}
           </generic-badge>
           <generic-badge [tone]="data.challenge.type === 'THEORETICAL' ? 'secondary' : 'primary'">
             {{ 'submissionTracking.types.' + data.challenge.type | t }}

@@ -9,22 +9,26 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
   GenericEmptyState,
-  GenericInput,
   GenericPageLoading,
+  GenericRadioGroup,
+  type GenericRadioOption,
+  GenericSectionCard,
   GenericSelect,
   type GenericSelectOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { generateUuidV4 } from '../../../../../core/utils/secure-random-uuid';
 import {
@@ -48,7 +52,6 @@ import {
   VPCR_MAX_SUMMARY_CHARS,
   VPCR_PR_PARTS,
   VPCR_SEVERITIES,
-  VPCR_SIDES,
   VpcrBranchRole,
   VpcrCommentDraft,
   VpcrDecision,
@@ -63,7 +66,6 @@ import {
   isVpcrLanguage,
   isVpcrPrPart,
   isVpcrSeverity,
-  isVpcrSide,
   isVpcrTargetType,
   toVpcrCommentInput,
   vpcrCommentProblems,
@@ -73,7 +75,31 @@ import {
   VpcrDiffSelection,
   VpcrDiffViewerComponent,
 } from '../../ui/vpcr-diff-viewer/vpcr-diff-viewer.component';
+import { VpcrCommentCardComponent } from '../../ui/vpcr-comment-card/vpcr-comment-card.component';
+import { vpcrCommentLocation } from '../../ui/vpcr-comment-location';
+import { vpcrSeverityLabelKey } from '../../ui/vpcr-severity';
 import { ReviewSubmissionSummaryComponent } from '../../ui/review-submission-summary/review-submission-summary.component';
+
+/** Beyond this many conventions the section folds: the list would push the rest of the screen away. */
+const FOLDED_CONVENTIONS = 6;
+
+/**
+ * The problems the composer hint already covers while no line is picked: the file and the range
+ * both come from the line picked in the diff, so asking for them there would name the wrong thing.
+ */
+const RANGE_PROBLEMS: readonly string[] = [
+  'vpcr.validation.fileRequired',
+  'vpcr.validation.startLineRequired',
+  'vpcr.validation.endLineRequired',
+  'vpcr.validation.sideRequired',
+];
+
+/** A heading of the comment list: the pull request message, or one file of the diff. */
+interface VpcrCommentGroup {
+  readonly key: string;
+  readonly label: string;
+  readonly comments: readonly VpcrCommentDraft[];
+}
 
 const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   maxComments: VPCR_MAX_COMMENTS,
@@ -87,15 +113,19 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   selector: 'app-review-attempt-page',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericBadge,
+    GenericDisclosure,
     GenericEmptyState,
-    GenericInput,
     GenericPageLoading,
+    GenericRadioGroup,
+    GenericSectionCard,
     GenericSelect,
     GenericTextarea,
+    PageComponent,
     TPipe,
+    VpcrCommentCardComponent,
     VpcrDiffViewerComponent,
     ReviewSubmissionSummaryComponent,
   ],
@@ -121,360 +151,285 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     } @else if (submittedReview(); as review) {
       <app-review-submission-summary [submission]="review" (back)="back()" />
     } @else if (content(); as current) {
-      <section class="page">
-        <header class="page-header">
-          <div>
-            <h1>{{ current.title || ('vpcr.untitled' | t) }}</h1>
-            <div class="meta">
-              <span>{{ languageLabel(current.language) }}</span>
-              @if (current.pullRequest; as pr) {
-                <span>{{ 'vpcr.pullRequest' | t }} #{{ pr.number }}</span>
-              }
-            </div>
-          </div>
-          <div class="actions">
-            <generic-button variant="ghost" size="sm" (click)="back()">
-              {{ 'vpcr.backToCourse' | t }}
-            </generic-button>
-          </div>
-        </header>
-
-        @if (pendingLocalDraft()) {
-          <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
-            <p>{{ 'vpcr.localDraft.restoreMessage' | t }}</p>
-            <div action>
-              <generic-button variant="primary" size="sm" (click)="restoreLocalDraft()">
-                {{ 'vpcr.localDraft.restore' | t }}
+      <app-page
+        focusTitle
+        [title]="current.title || ('vpcr.untitled' | t)"
+        [subtitle]="metaLine()"
+        [backLink]="backTarget()"
+        [backLabel]="'vpcr.backToCourse' | t"
+      >
+        <div class="review">
+          @if (pendingLocalDraft()) {
+            <generic-callout tone="info" [title]="'vpcr.localDraft.restoreTitle' | t">
+              <p>{{ 'vpcr.localDraft.restoreMessage' | t }}</p>
+              <div action>
+                <generic-button variant="primary" size="sm" (click)="restoreLocalDraft()">
+                  {{ 'vpcr.localDraft.restore' | t }}
+                </generic-button>
+                <generic-button variant="ghost" size="sm" (click)="discardLocalDraft()">
+                  {{ 'vpcr.localDraft.discard' | t }}
+                </generic-button>
+              </div>
+            </generic-callout>
+          }
+          @if (localDraftMessage(); as message) {
+            <generic-callout tone="warning" [title]="'vpcr.localDraft.unavailableTitle' | t">
+              {{ message | t }}
+            </generic-callout>
+          }
+          @if (submissionError(); as message) {
+            <generic-callout tone="danger" [title]="'vpcr.errors.submissionReadTitle' | t">
+              <p>{{ message }}</p>
+              <generic-button action variant="ghost" size="sm" (click)="reloadSubmission()">
+                {{ 'common.actions.retry' | t }}
               </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="discardLocalDraft()">
-                {{ 'vpcr.localDraft.discard' | t }}
-              </generic-button>
-            </div>
-          </generic-callout>
-        }
-        @if (localDraftMessage(); as message) {
-          <generic-callout tone="warning" [title]="'vpcr.localDraft.unavailableTitle' | t">
-            {{ message | t }}
-          </generic-callout>
-        }
-        @if (submissionError(); as message) {
-          <generic-callout tone="danger" [title]="'vpcr.errors.submissionReadTitle' | t">
-            <p>{{ message }}</p>
-            <generic-button action variant="ghost" size="sm" (click)="reloadSubmission()">
-              {{ 'common.actions.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        }
-        @if (localDraftState() === 'saving') {
-          <p aria-live="polite">{{ 'vpcr.localDraft.saving' | t }}</p>
-        } @else if (localDraftState() === 'saved') {
-          <p aria-live="polite">{{ 'vpcr.localDraft.saved' | t }}</p>
-        }
+            </generic-callout>
+          }
+          @if (localDraftState() === 'saving') {
+            <p aria-live="polite">{{ 'vpcr.localDraft.saving' | t }}</p>
+          } @else if (localDraftState() === 'saved') {
+            <p aria-live="polite">{{ 'vpcr.localDraft.saved' | t }}</p>
+          }
 
-        @if (current.statement) {
-          <section class="section statement">{{ current.statement }}</section>
-        }
+          @if (current.statement) {
+            <section class="section statement">{{ current.statement }}</section>
+          }
 
-        @if (current.pullRequest; as pr) {
-          <section class="section card">
-            <h2>{{ 'vpcr.pullRequest' | t }}</h2>
-            <dl class="details">
-              <dt>{{ 'vpcr.prTitle' | t }}</dt>
-              <dd>{{ pr.title }}</dd>
-              <dt>{{ 'vpcr.prAuthor' | t }}</dt>
-              <dd>{{ pr.author }}</dd>
-              <dt>{{ 'vpcr.prDescription' | t }}</dt>
-              <dd>{{ pr.description }}</dd>
-              <dt>{{ 'vpcr.headBranch' | t }}</dt>
-              <dd>{{ pr.headBranch }}</dd>
-              <dt>{{ 'vpcr.baseBranch' | t }}</dt>
-              <dd>{{ pr.baseBranch }}</dd>
-            </dl>
-          </section>
-        }
+          @if (current.pullRequest; as pr) {
+            <generic-section-card [title]="'vpcr.pullRequest' | t" [headingLevel]="2">
+              <dl class="details">
+                <dt>{{ 'vpcr.prTitle' | t }}</dt>
+                <dd>{{ pr.title }}</dd>
+                @if (pr.author) {
+                  <dt>{{ 'vpcr.prAuthor' | t }}</dt>
+                  <dd>{{ pr.author }}</dd>
+                }
+                <dt>{{ 'vpcr.prDescription' | t }}</dt>
+                <dd>{{ pr.description }}</dd>
+                <dt>{{ 'vpcr.headBranch' | t }}</dt>
+                <dd>{{ pr.headBranch }}</dd>
+                <dt>{{ 'vpcr.baseBranch' | t }}</dt>
+                <dd>{{ pr.baseBranch }}</dd>
+              </dl>
+            </generic-section-card>
+          }
 
-        @if (current.conventions.length) {
-          <section class="section card">
-            <h2>{{ 'vpcr.conventions' | t }}</h2>
-            <ul>
-              @for (convention of current.conventions; track convention) {
-                <li>{{ convention }}</li>
-              }
-            </ul>
-          </section>
-        }
+          @if (current.conventions.length) {
+            <generic-disclosure
+              appearance="section"
+              [title]="'vpcr.conventions' | t"
+              [count]="foldedConventions() ? current.conventions.length : undefined"
+              [collapsible]="foldedConventions()"
+            >
+              <ul class="conventions">
+                @for (convention of current.conventions; track convention) {
+                  <li>{{ convention }}</li>
+                }
+              </ul>
+            </generic-disclosure>
+          }
 
-        <section class="section">
-          <h2>{{ 'vpcr.codeChanges' | t }}</h2>
-          <app-vpcr-diff-viewer
-            [files]="current.diff.files"
-            [allowedSides]="studentSides"
-            [selection]="selection()"
-            (linePicked)="pickLine($event)"
-          />
-        </section>
-
-        <section class="section card">
-          <h2>{{ 'vpcr.addComment' | t }}</h2>
-          <div class="grid three">
-            <generic-select
-              [label]="'vpcr.targetType' | t"
-              [options]="targetOptions()"
-              [value]="targetType()"
-              (valueChange)="setTargetType($event)"
+          <section class="section">
+            <h2>{{ 'vpcr.codeChanges' | t }}</h2>
+            <app-vpcr-diff-viewer
+              [files]="current.diff.files"
+              [allowedSides]="commentSides"
+              [selection]="selection()"
+              [toggleMode]="true"
+              (lineToggled)="toggleLine($event)"
+              (rangePicked)="setRange($event)"
             />
-            <generic-select
-              [label]="'vpcr.severity' | t"
-              [options]="severityOptions()"
-              [value]="severity()"
-              (valueChange)="setSeverity($event)"
-            />
-            @if (targetType() === 'FILE') {
-              <generic-select
-                [label]="'vpcr.file' | t"
-                [options]="fileOptions()"
-                [value]="filePath()"
-                (valueChange)="setFilePath($event)"
-              />
-            }
-          </div>
-          @if (targetType() === 'FILE') {
+          </section>
+
+          <generic-section-card [title]="'vpcr.addComment' | t" [headingLevel]="2">
             <div class="grid three">
               <generic-select
-                [label]="'vpcr.side' | t"
-                [options]="sideOptions()"
-                [value]="side()"
-                (valueChange)="setSide($event)"
+                [label]="'vpcr.targetType' | t"
+                [options]="targetOptions()"
+                [value]="targetType()"
+                (valueChange)="setTargetType($event)"
               />
-              <generic-input
-                [label]="'vpcr.startLine' | t"
-                type="number"
-                [value]="startLine()"
-                (valueChange)="setStartLine($event)"
-              />
-              <generic-input
-                [label]="'vpcr.endLine' | t"
-                type="number"
-                [value]="endLine()"
-                (valueChange)="setEndLine($event)"
-              />
-            </div>
-          } @else {
-            <div class="grid two">
               <generic-select
-                [label]="'vpcr.prPart' | t"
-                [options]="prPartOptions()"
-                [value]="prPart()"
-                (valueChange)="setPrPart($event)"
+                [label]="'vpcr.severity' | t"
+                [options]="severityOptions()"
+                [value]="severity()"
+                (valueChange)="setSeverity($event)"
               />
-              @if (prPart() === 'BRANCH') {
+              @if (targetType() === 'FILE') {
                 <generic-select
-                  [label]="'vpcr.branchRole' | t"
-                  [options]="branchRoleOptions()"
-                  [value]="branchRole() ?? ''"
-                  (valueChange)="setBranchRole($event)"
+                  [label]="'vpcr.file' | t"
+                  [options]="fileOptions()"
+                  [value]="filePath()"
+                  (valueChange)="setFilePath($event)"
                 />
               }
             </div>
-          }
-          <generic-textarea
-            [label]="'vpcr.commentBody' | t"
-            [placeholder]="'vpcr.commentPlaceholder' | t"
-            [value]="body()"
-            (valueChange)="setBody($event)"
-            [maxLength]="limits().maxBodyChars"
-            [showCount]="true"
-            [rows]="3"
-          />
-          <generic-textarea
-            [label]="'vpcr.suggestedFix' | t"
-            [placeholder]="'vpcr.suggestedFixPlaceholder' | t"
-            [value]="suggestedFix()"
-            (valueChange)="setSuggestedFix($event)"
-            [maxLength]="limits().maxSuggestedFixChars"
-            [showCount]="true"
-            [rows]="2"
-          />
-          @if (selection(); as selected) {
-            <p class="muted">
-              {{ 'vpcr.selectedRange' | t }}: {{ selected.filePath }}:{{ selected.startLine }}-{{
-                selected.endLine
-              }}
-              [{{ selected.side }}]
-            </p>
-          }
-          <generic-button
-            variant="secondary"
-            size="sm"
-            (click)="addComment()"
-            [disabled]="comments().length >= limits().maxComments"
-          >
-            {{ 'vpcr.addComment' | t }}
-          </generic-button>
-          @if (commentProblems().length) {
-            <generic-callout tone="danger" [title]="'vpcr.errors.invalidComment' | t">
-              <ul>
-                @for (problem of commentProblems(); track problem) {
-                  <li>{{ problem | t }}</li>
-                }
-              </ul>
-            </generic-callout>
-          }
-        </section>
-
-        <section class="section card">
-          <div class="section-heading">
-            <h2>
-              {{ 'vpcr.yourComments' | t }} ({{ comments().length }}/{{ limits().maxComments }})
-            </h2>
-          </div>
-          @for (comment of comments(); track $index; let index = $index) {
-            <article class="comment">
-              <header>
-                <generic-badge tone="primary">
-                  {{ targetLabel(comment.targetType) | t }}
-                </generic-badge>
-                <generic-badge [tone]="severityTone(comment.severity)">
-                  {{ severityLabel(comment.severity) | t }}
-                </generic-badge>
-                <span class="muted">{{ commentLocation(comment) }}</span>
-                <generic-button variant="ghost" size="sm" (click)="removeComment(index)">
-                  {{ 'common.actions.delete' | t }}
-                </generic-button>
-              </header>
-              <p>{{ comment.body }}</p>
-              @if (comment.suggestedFix) {
-                <p class="suggestion">
-                  <strong>{{ 'vpcr.suggestedFix' | t }}:</strong>
-                  {{ comment.suggestedFix }}
-                </p>
+            @if (targetType() === 'FILE') {
+              <!-- The range is picked in the diff: one source, so the comment cannot point elsewhere. -->
+              @if (selection()) {
+                <p class="muted">{{ 'vpcr.selectedRange' | t }}: {{ selectionLabel() }}</p>
+              } @else {
+                <p class="muted">{{ 'vpcr.pickLineHint' | t }}</p>
               }
-            </article>
-          } @empty {
-            <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
-          }
-        </section>
-
-        <section class="section card">
-          <h2>{{ 'vpcr.submitReview' | t }}</h2>
-          <generic-select
-            [label]="'vpcr.decision' | t"
-            [options]="decisionOptions()"
-            [value]="decision()"
-            (valueChange)="setDecision($event)"
-          />
-          <generic-textarea
-            [label]="'vpcr.submissionSummary' | t"
-            [placeholder]="'vpcr.summarizeYourReview' | t"
-            [value]="summary()"
-            (valueChange)="setSummary($event)"
-            [maxLength]="limits().maxSummaryChars"
-            [showCount]="true"
-            [rows]="4"
-          />
-          @if (submitMessage(); as message) {
-            <generic-callout [tone]="submitTone()" [title]="'vpcr.submissionError' | t">
-              {{ message }}
-            </generic-callout>
-          }
-          @if (submitProblems().length) {
-            <generic-callout tone="danger" [title]="'vpcr.validation.submission' | t">
-              <ul>
-                @for (problem of submitProblems(); track problem) {
-                  <li>{{ problem | t }}</li>
+            } @else {
+              <div class="grid two">
+                <generic-select
+                  [label]="'vpcr.prPart' | t"
+                  [options]="prPartOptions()"
+                  [value]="prPart()"
+                  (valueChange)="setPrPart($event)"
+                />
+                @if (prPart() === 'BRANCH') {
+                  <generic-select
+                    [label]="'vpcr.branchRole' | t"
+                    [options]="branchRoleOptions()"
+                    [value]="branchRole() ?? ''"
+                    (valueChange)="setBranchRole($event)"
+                  />
                 }
-              </ul>
-            </generic-callout>
-          }
-          <generic-button
-            variant="primary"
-            size="md"
-            (click)="submit()"
-            [busy]="submitting()"
-            [disabled]="!comments().length"
-          >
-            {{ 'vpcr.submitReview' | t }}
-          </generic-button>
-        </section>
-      </section>
+              </div>
+            }
+            <generic-textarea
+              [label]="'vpcr.commentBody' | t"
+              [placeholder]="'vpcr.commentPlaceholder' | t"
+              [value]="body()"
+              (valueChange)="setBody($event)"
+              [maxLength]="limits().maxBodyChars"
+              [showCount]="true"
+              [rows]="3"
+            />
+            <generic-textarea
+              [label]="'vpcr.suggestedFix' | t"
+              [placeholder]="'vpcr.suggestedFixPlaceholder' | t"
+              [value]="suggestedFix()"
+              (valueChange)="setSuggestedFix($event)"
+              [maxLength]="limits().maxSuggestedFixChars"
+              [showCount]="true"
+              [rows]="2"
+            />
+            <generic-button
+              variant="secondary"
+              size="sm"
+              (click)="addComment()"
+              [disabled]="comments().length >= limits().maxComments"
+            >
+              {{ 'vpcr.addComment' | t }}
+            </generic-button>
+            @if (composerProblems().length) {
+              <generic-callout tone="danger" [title]="'vpcr.errors.invalidComment' | t">
+                <ul>
+                  @for (problem of composerProblems(); track problem) {
+                    <li>{{ problem | t }}</li>
+                  }
+                </ul>
+              </generic-callout>
+            }
+          </generic-section-card>
+
+          <generic-section-card [title]="'vpcr.yourComments' | t" [headingLevel]="2">
+            @if (commentGroups().length) {
+              <!-- A long review scrolls here instead of pushing the panel away. -->
+              <div
+                class="comment-list"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="'vpcr.yourComments' | t"
+              >
+                @for (group of commentGroups(); track group.key) {
+                  <section class="comment-group">
+                    <h3 class="group-title">
+                      {{ group.label }}
+                      <generic-badge size="sm" tone="neutral">
+                        {{ 'vpcr.commentCount' | t: { count: group.comments.length } }}
+                      </generic-badge>
+                    </h3>
+                    @for (comment of group.comments; track comment) {
+                      <app-vpcr-comment-card
+                        [severity]="comment.severity"
+                        [location]="commentLocation(comment)"
+                        [body]="comment.body"
+                        [suggestedFix]="comment.suggestedFix || null"
+                      >
+                        <generic-button
+                          actions
+                          variant="ghost"
+                          size="sm"
+                          (click)="removeComment(comment)"
+                        >
+                          {{ 'common.actions.delete' | t }}
+                        </generic-button>
+                      </app-vpcr-comment-card>
+                    }
+                  </section>
+                }
+              </div>
+            } @else {
+              <p class="muted">{{ 'vpcr.noCommentsYet' | t }}</p>
+            }
+          </generic-section-card>
+
+          <generic-section-card [title]="'vpcr.yourReview' | t" [headingLevel]="2">
+            <generic-badge headerEnd size="sm" tone="neutral">
+              {{ 'vpcr.commentCount' | t: { count: comments().length } }}
+            </generic-badge>
+            <p class="muted">
+              {{
+                (comments().length ? 'vpcr.reviewHelpWithComments' : 'vpcr.reviewHelpEmpty')
+                  | t: { count: comments().length }
+              }}
+            </p>
+            <generic-textarea
+              [label]="'vpcr.summaryLabel' | t"
+              [placeholder]="'vpcr.summaryPlaceholder' | t"
+              [value]="summary()"
+              (valueChange)="setSummary($event)"
+              [maxLength]="limits().maxSummaryChars"
+              [showCount]="true"
+              [rows]="4"
+            />
+            <generic-radio-group
+              name="vpcr-decision"
+              orientation="horizontal"
+              [label]="'vpcr.decision' | t"
+              [options]="decisionOptions()"
+              [value]="decision() ?? undefined"
+              (valueChange)="setDecision($event)"
+            />
+            @if (submitMessage(); as message) {
+              <generic-callout [tone]="submitTone()" [title]="'vpcr.submissionError' | t">
+                {{ message }}
+              </generic-callout>
+            }
+            @if (submitProblems().length) {
+              <generic-callout tone="danger" [title]="'vpcr.validation.submission' | t">
+                <ul>
+                  @for (problem of submitProblems(); track problem) {
+                    <li>{{ problem | t }}</li>
+                  }
+                </ul>
+              </generic-callout>
+            }
+            <generic-button
+              variant="primary"
+              size="md"
+              block
+              (click)="submit()"
+              [busy]="submitting()"
+              [disabled]="!canSubmit()"
+              [ariaDescribedBy]="canSubmit() ? null : sendHintId"
+            >
+              {{ 'vpcr.submitReview' | t }}
+            </generic-button>
+            <!-- Why the button is disabled, told once and next to it; nothing to say once it opens. -->
+            @if (!canSubmit()) {
+              <p class="muted" [id]="sendHintId">{{ 'vpcr.sendBlocked' | t }}</p>
+            }
+          </generic-section-card>
+        </div>
+      </app-page>
     }
   `,
-  styles: `
-    .page {
-      max-width: 78rem;
-      margin: 0 auto;
-      padding: 1.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-    .page-header,
-    .section-heading,
-    .comment header,
-    .actions,
-    .meta {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
-    .page-header,
-    .section-heading,
-    .comment header {
-      justify-content: space-between;
-    }
-    .page-header h1,
-    .section h2 {
-      margin: 0;
-    }
-    .meta,
-    .muted {
-      color: var(--text-secondary);
-      font-size: var(--fs-sm);
-    }
-    .section {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
-    .statement {
-      white-space: pre-wrap;
-    }
-    .card,
-    .comment {
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-card);
-      background: var(--bg-surface);
-      padding: 0.75rem;
-    }
-    .grid {
-      display: grid;
-      gap: 0.75rem;
-    }
-    .two {
-      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    }
-    .three {
-      grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    }
-    .details {
-      display: grid;
-      grid-template-columns: max-content 1fr;
-      gap: 0.35rem 0.75rem;
-      margin: 0;
-    }
-    .details dt {
-      color: var(--text-secondary);
-    }
-    .details dd {
-      margin: 0;
-      overflow-wrap: anywhere;
-    }
-    .suggestion {
-      border-left: 2px solid var(--accent-primary);
-      padding-left: 0.5rem;
-    }
-  `,
+  styleUrls: ['./review-attempt-page.component.css', '../../ui/vpcr-layout.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewAttemptPageComponent {
@@ -523,19 +478,21 @@ export class ReviewAttemptPageComponent {
     return this.i18n.t('vpcr.errors.submissionUnavailable');
   });
   readonly limits = computed(() => this.content()?.limits ?? DEFAULT_LIMITS);
+  /** Whether the conventions are many enough to fold, so they do not push the review down. */
+  readonly foldedConventions = computed(
+    () => (this.content()?.conventions.length ?? 0) > FOLDED_CONVENTIONS,
+  );
 
   readonly targetType = signal<VpcrTargetType>('FILE');
   readonly severity = signal<VpcrSeverity>('MAJOR');
   readonly filePath = signal('');
-  readonly side = signal<VpcrSide>('NEW');
-  readonly startLine = signal('1');
-  readonly endLine = signal('1');
   readonly prPart = signal<VpcrPrPart>('GENERAL');
   readonly branchRole = signal<VpcrBranchRole | null>(null);
   readonly body = signal('');
   readonly suggestedFix = signal('');
   readonly comments = signal<readonly VpcrCommentDraft[]>([]);
-  readonly decision = signal<VpcrDecision>('COMMENT_ONLY');
+  /** Null until the student picks one: sending a review is a decision, not a default. */
+  readonly decision = signal<VpcrDecision | null>(null);
   readonly summary = signal('');
   /**
    * The problems of the comment being written. They follow the draft as it is typed, so a
@@ -548,10 +505,72 @@ export class ReviewAttemptPageComponent {
     }
     return problems;
   });
+  /**
+   * What the composer tells as an error. While no line is picked, `vpcr.pickLineHint` asks for one,
+   * so the range problems are not repeated; they still block adding the comment.
+   */
+  protected readonly composerProblems = computed(() =>
+    this.selection()
+      ? this.commentProblems()
+      : this.commentProblems().filter(problem => !RANGE_PROBLEMS.includes(problem)),
+  );
+  /**
+   * The comments as the list shows them: the message about the pull request first, then one group
+   * per file in the order the diff draws them, each one ordered by line. A file without comments
+   * makes no group, so the list re-sorts itself as comments are added or removed.
+   */
+  readonly commentGroups = computed<readonly VpcrCommentGroup[]>(() => {
+    const comments = this.comments();
+    if (!comments.length) return [];
+    const messages: VpcrCommentDraft[] = [];
+    const byFile = new Map<string, VpcrCommentDraft[]>();
+    for (const comment of comments) {
+      if (comment.targetType === 'PR_MESSAGE') {
+        messages.push(comment);
+        continue;
+      }
+      const group = byFile.get(comment.filePath);
+      if (group) group.push(comment);
+      else byFile.set(comment.filePath, [comment]);
+    }
+    const fileOrder = new Map(
+      (this.content()?.diff.files ?? []).map((file, index) => [file.path, index]),
+    );
+    const groups: VpcrCommentGroup[] = [];
+    if (messages.length) {
+      groups.push({
+        key: 'pr-message',
+        label: this.i18n.t('vpcr.targetTypePrMessage'),
+        comments: [...messages].sort(
+          (first, second) =>
+            VPCR_PR_PARTS.indexOf(first.prPart) - VPCR_PR_PARTS.indexOf(second.prPart),
+        ),
+      });
+    }
+    const files = [...byFile.entries()].sort(
+      ([first], [second]) =>
+        (fileOrder.get(first) ?? Number.MAX_SAFE_INTEGER) -
+        (fileOrder.get(second) ?? Number.MAX_SAFE_INTEGER),
+    );
+    for (const [path, group] of files) {
+      groups.push({
+        key: `file:${path}`,
+        label: path,
+        comments: [...group].sort(
+          (first, second) => first.startLine - second.startLine || first.endLine - second.endLine,
+        ),
+      });
+    }
+    return groups;
+  });
+
   /** The problems that keep the review from being sent. They belong to the submit action. */
+  /**
+   * The problems the hint at the foot of the panel does not explain. A missing comment or decision
+   * is told there, next to the button it disables, so it never reaches this list.
+   */
   readonly submitProblems = computed<readonly string[]>(() => {
     const problems: string[] = [];
-    if (!this.comments().length) problems.push('vpcr.validation.commentsRequired');
     if (this.summary().length > this.limits().maxSummaryChars) {
       problems.push('vpcr.validation.summaryLimit');
     }
@@ -580,11 +599,21 @@ export class ReviewAttemptPageComponent {
     { value: 'FILE', label: this.i18n.t('vpcr.targetTypeFile') },
     { value: 'PR_MESSAGE', label: this.i18n.t('vpcr.targetTypePrMessage') },
   ]);
-  protected readonly studentSides: readonly VpcrSide[] = VPCR_SIDES;
-  protected readonly sideOptions = computed<GenericSelectOption[]>(() => [
-    { value: 'OLD', label: this.i18n.t('vpcr.sideOld') },
-    { value: 'NEW', label: this.i18n.t('vpcr.sideNew') },
-  ]);
+  /** Only the proposed code can be commented: the base side is what the change replaces. */
+  protected readonly commentSides: readonly VpcrSide[] = ['NEW'];
+  /** Where the picked range points, in the words the comment cards use. */
+  protected readonly selectionLabel = computed(() => {
+    const selection = this.selection();
+    if (!selection) return '';
+    return vpcrCommentLocation(this.i18n, {
+      targetType: 'FILE',
+      filePath: selection.filePath,
+      startLine: selection.startLine,
+      endLine: selection.endLine,
+      prPart: null,
+      branchRole: null,
+    });
+  });
   protected readonly prPartOptions = computed<GenericSelectOption[]>(() =>
     VPCR_PR_PARTS.map(part => ({
       value: part,
@@ -597,7 +626,7 @@ export class ReviewAttemptPageComponent {
       label: this.i18n.t(`vpcr.branchRole${this.capitalize(role)}`),
     })),
   );
-  protected readonly decisionOptions = computed<GenericSelectOption[]>(() => [
+  protected readonly decisionOptions = computed<GenericRadioOption[]>(() => [
     { value: 'APPROVE', label: this.i18n.t('vpcr.decisionApprove') },
     { value: 'REQUEST_CHANGES', label: this.i18n.t('vpcr.decisionRequestChanges') },
     { value: 'COMMENT_ONLY', label: this.i18n.t('vpcr.decisionCommentOnly') },
@@ -605,7 +634,7 @@ export class ReviewAttemptPageComponent {
   protected readonly severityOptions = computed<GenericSelectOption[]>(() =>
     (this.content()?.severityScale ?? VPCR_SEVERITIES).map(severity => ({
       value: severity,
-      label: this.i18n.t(`vpcr.severity${this.capitalize(severity)}`),
+      label: this.i18n.t(vpcrSeverityLabelKey(severity)),
     })),
   );
   protected readonly fileOptions = computed<GenericSelectOption[]>(() =>
@@ -702,6 +731,8 @@ export class ReviewAttemptPageComponent {
   protected setTargetType(value: string): void {
     if (isVpcrTargetType(value)) {
       this.targetType.set(value);
+      // A message comment targets no file: the range picked for a file no longer applies.
+      if (value !== 'FILE') this.selection.set(null);
       this.invalidateKey();
     }
   }
@@ -716,24 +747,6 @@ export class ReviewAttemptPageComponent {
   protected setFilePath(value: string): void {
     this.filePath.set(value);
     this.selection.set(null);
-    this.invalidateKey();
-  }
-
-  protected setSide(value: string): void {
-    if (isVpcrSide(value)) {
-      this.side.set(value);
-      this.selection.set(null);
-      this.invalidateKey();
-    }
-  }
-
-  protected setStartLine(value: string): void {
-    this.startLine.set(value);
-    this.invalidateKey();
-  }
-
-  protected setEndLine(value: string): void {
-    this.endLine.set(value);
     this.invalidateKey();
   }
 
@@ -762,39 +775,76 @@ export class ReviewAttemptPageComponent {
     this.invalidateKey();
   }
 
-  protected setDecision(value: string): void {
+  /** The radio group hands `undefined` when it is cleared: no pick is a pick the student has to make. */
+  protected setDecision(value: string | undefined): void {
     if (value === 'APPROVE' || value === 'REQUEST_CHANGES' || value === 'COMMENT_ONLY') {
       this.decision.set(value);
       this.invalidateKey();
     }
   }
 
+  /** Whether the review can travel: one comment at least and the decision the student picked. */
+  readonly canSubmit = computed(() => this.comments().length > 0 && this.decision() !== null);
+
+  /** Id of the line that explains the disabled button, so the button points at it. */
+  protected readonly sendHintId = 'vpcr-send-hint';
+
   protected setSummary(value: string): void {
     this.summary.set(value);
     this.invalidateKey();
   }
 
-  protected pickLine(pick: VpcrDiffLinePick): void {
-    const side: VpcrSide = pick.kind === 'DEL' ? 'OLD' : 'NEW';
-    const number = side === 'OLD' ? pick.oldLine : pick.newLine;
+  /**
+   * A click on a line of the proposed code grows the range when the line is outside it, shrinks it
+   * from its end when the line is on the edge, and clears it when the line sits in the middle —
+   * the same gesture the authoring screen offers. A deleted line carries no number on the
+   * modified side, so it is never part of the range.
+   */
+  protected toggleLine(pick: VpcrDiffLinePick): void {
+    const number = pick.newLine;
     if (number === null) return;
-    this.side.set(side);
-    this.filePath.set(pick.filePath);
     const current = this.selection();
-    if (current?.filePath !== pick.filePath || current.side !== side) {
-      this.selection.set({ filePath: pick.filePath, side, startLine: number, endLine: number });
-      this.startLine.set(String(number));
-      this.endLine.set(String(number));
-    } else {
-      const next = {
-        ...current,
-        startLine: Math.min(current.startLine, number),
-        endLine: Math.max(current.endLine, number),
-      };
-      this.selection.set(next);
-      this.startLine.set(String(next.startLine));
-      this.endLine.set(String(next.endLine));
+    if (current?.filePath !== pick.filePath) {
+      this.selectRange(pick.filePath, number, number);
+      return;
     }
+    if (number < current.startLine || number > current.endLine) {
+      this.selectRange(
+        pick.filePath,
+        Math.min(current.startLine, number),
+        Math.max(current.endLine, number),
+      );
+      return;
+    }
+    if (current.startLine === current.endLine) {
+      this.selection.set(null);
+      this.invalidateKey();
+      return;
+    }
+    if (number === current.startLine) {
+      this.selectRange(pick.filePath, current.startLine + 1, current.endLine);
+      return;
+    }
+    if (number === current.endLine) {
+      this.selectRange(pick.filePath, current.startLine, current.endLine - 1);
+      return;
+    }
+    this.selection.set(null);
+    this.invalidateKey();
+  }
+
+  /** The range a drag covered, from the pressed line to the hovered one. */
+  protected setRange(range: {
+    readonly filePath: string;
+    readonly startLine: number;
+    readonly endLine: number;
+  }): void {
+    this.selectRange(range.filePath, range.startLine, range.endLine);
+  }
+
+  private selectRange(filePath: string, startLine: number, endLine: number): void {
+    this.selection.set({ filePath, side: 'NEW', startLine, endLine });
+    this.filePath.set(filePath);
     this.invalidateKey();
   }
 
@@ -809,8 +859,9 @@ export class ReviewAttemptPageComponent {
     this.invalidateKey();
   }
 
-  protected removeComment(index: number): void {
-    this.comments.update(comments => comments.filter((_, current) => current !== index));
+  /** Removes the comment by its identity: a draft has no id, and the list is grouped. */
+  protected removeComment(comment: VpcrCommentDraft): void {
+    this.comments.update(comments => comments.filter(current => current !== comment));
     this.invalidateKey();
   }
 
@@ -820,7 +871,10 @@ export class ReviewAttemptPageComponent {
     if (
       draft.comments.length > this.limits().maxComments ||
       draft.summary.length > this.limits().maxSummaryChars ||
-      draft.comments.some(comment => vpcrCommentProblems(comment, this.limits()).length > 0)
+      draft.comments.some(comment => vpcrCommentProblems(comment, this.limits()).length > 0) ||
+      // A comment on the base side can no longer be drawn or edited here: its lines belong to the
+      // other side, and the composer only offers the proposed code.
+      draft.comments.some(comment => comment.targetType === 'FILE' && comment.side !== 'NEW')
     ) {
       this.localDraftMessage.set('vpcr.localDraft.incompatible');
       return;
@@ -830,17 +884,27 @@ export class ReviewAttemptPageComponent {
     this.decision.set(draft.decision);
     this.summary.set(draft.summary);
     this.filePath.set(draft.activeFile);
-    if (draft.pendingComment) {
-      this.targetType.set(draft.pendingComment.targetType);
-      this.filePath.set(draft.pendingComment.filePath);
-      this.side.set(draft.pendingComment.side);
-      this.startLine.set(String(draft.pendingComment.startLine));
-      this.endLine.set(String(draft.pendingComment.endLine));
-      this.prPart.set(draft.pendingComment.prPart);
-      this.branchRole.set(draft.pendingComment.branchRole);
-      this.severity.set(draft.pendingComment.severity);
-      this.body.set(draft.pendingComment.body);
-      this.suggestedFix.set(draft.pendingComment.suggestedFix);
+    const pendingComment = draft.pendingComment;
+    if (pendingComment) {
+      this.targetType.set(pendingComment.targetType);
+      this.filePath.set(pendingComment.filePath);
+      this.prPart.set(pendingComment.prPart);
+      this.branchRole.set(pendingComment.branchRole);
+      this.severity.set(pendingComment.severity);
+      this.body.set(pendingComment.body);
+      this.suggestedFix.set(pendingComment.suggestedFix);
+      // The range comes from a line picked in the diff: a draft written on the base side keeps its
+      // text but not its range, which would point at the wrong lines.
+      this.selection.set(
+        pendingComment.side === 'NEW' && pendingComment.targetType === 'FILE'
+          ? {
+              filePath: pendingComment.filePath,
+              side: 'NEW',
+              startLine: pendingComment.startLine,
+              endLine: pendingComment.endLine,
+            }
+          : null,
+      );
     }
     this.pendingLocalDraft.set(null);
     this.draftTouched.set(true);
@@ -862,6 +926,8 @@ export class ReviewAttemptPageComponent {
     if (this.submitting()) return;
     // The submit problems are on screen, next to the button that sends the review.
     if (this.submitProblems().length) return;
+    const decision = this.decision();
+    if (!decision) return;
     this.idempotencyKey ??= generateUuidV4();
     this.submitting.set(true);
     this.submitMessage.set(null);
@@ -870,7 +936,7 @@ export class ReviewAttemptPageComponent {
         this.resolvedAttemptId(),
         {
           summary: this.summary().trim() || null,
-          decision: this.decision(),
+          decision,
           comments: this.comments().map(toVpcrCommentInput),
         },
         this.idempotencyKey,
@@ -922,6 +988,31 @@ export class ReviewAttemptPageComponent {
     this.submissionResource.reload();
   }
 
+  /** Where the way back goes: the screen that opened the attempt, or the course list. */
+  readonly backTarget = computed<readonly string[] | UrlTree>(() => {
+    // The attempt is the dependency: the target reads the URL, which cannot change without a
+    // new screen, so the reference stays the same for the shell's input.
+    this.resolvedAttemptId();
+    return this.returnLink()?.target ?? ['/courses'];
+  });
+
+  /** The line under the title: the language of the review and the pull request it is about. */
+  protected readonly metaLine = computed(() => {
+    const content = this.content();
+    if (!content) return '';
+    const parts: string[] = [this.languageLabel(content.language)];
+    const pullRequest = content.pullRequest;
+    if (pullRequest) {
+      const base = this.i18n.t('vpcr.pullRequest');
+      parts.push(
+        pullRequest.number === null || pullRequest.number === undefined
+          ? base
+          : `${base} #${pullRequest.number}`,
+      );
+    }
+    return parts.filter(part => part !== '').join(' · ');
+  });
+
   protected back(): void {
     const link = this.returnLink();
     if (link) {
@@ -935,27 +1026,9 @@ export class ReviewAttemptPageComponent {
     return target === 'PR_MESSAGE' ? 'vpcr.targetTypePrMessage' : 'vpcr.targetTypeFile';
   }
 
-  protected severityLabel(severity: VpcrSeverity): string {
-    return `vpcr.severity${this.capitalize(severity)}`;
-  }
-
-  protected severityTone(severity: VpcrSeverity): 'danger' | 'gold' | 'primary' | 'neutral' {
-    if (severity === 'BLOCKER') return 'danger';
-    if (severity === 'MAJOR') return 'gold';
-    if (severity === 'MINOR') return 'primary';
-    return 'neutral';
-  }
-
-  protected commentLocation(comment: VpcrCommentDraft): string {
-    if (comment.targetType === 'PR_MESSAGE') {
-      const part = this.i18n.t(`vpcr.prPart${this.capitalize(comment.prPart)}`);
-      const role = comment.branchRole
-        ? ` / ${this.i18n.t(`vpcr.branchRole${this.capitalize(comment.branchRole)}`)}`
-        : '';
-      return `${part}${role}`;
-    }
-    return `${comment.filePath}:${comment.startLine}-${comment.endLine} [${comment.side}]`;
-  }
+  /** Where a comment points, in the words every screen that shows a review uses. */
+  protected readonly commentLocation = (comment: VpcrCommentDraft): string =>
+    vpcrCommentLocation(this.i18n, comment);
 
   protected languageLabel(language: string | null): string {
     if (!language) return '';
@@ -968,13 +1041,18 @@ export class ReviewAttemptPageComponent {
     return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
+  /**
+   * The comment being written. On a file, where it points is the range picked in the diff: nothing
+   * else can name a line, so the card and the range can never disagree.
+   */
   private draft(): VpcrCommentDraft {
+    const range = this.targetType() === 'FILE' ? this.selection() : null;
     return {
       targetType: this.targetType(),
-      filePath: this.targetType() === 'FILE' ? this.filePath() : '',
-      side: this.targetType() === 'FILE' ? this.side() : 'NEW',
-      startLine: this.targetType() === 'FILE' ? Number(this.startLine()) : 0,
-      endLine: this.targetType() === 'FILE' ? Number(this.endLine()) : 0,
+      filePath: range?.filePath ?? '',
+      side: 'NEW',
+      startLine: range?.startLine ?? 0,
+      endLine: range?.endLine ?? 0,
       prPart: this.targetType() === 'PR_MESSAGE' ? this.prPart() : 'GENERAL',
       branchRole: this.targetType() === 'PR_MESSAGE' ? this.branchRole() : null,
       severity: this.severity(),
@@ -1007,6 +1085,7 @@ export class ReviewAttemptPageComponent {
   }
 
   private capitalize(value: string): string {
+    // ui-review: capitalize() builds the severity translation keys, not avatar initials
     return value.charAt(0) + value.slice(1).toLowerCase();
   }
 }

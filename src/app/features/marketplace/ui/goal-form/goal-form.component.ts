@@ -5,6 +5,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  TemplateRef,
   afterNextRender,
   computed,
   effect,
@@ -14,6 +15,7 @@ import {
   output,
   signal,
   untracked,
+  viewChildren,
 } from '@angular/core';
 
 import {
@@ -74,6 +76,7 @@ import { describeItemType, describeOfferEffect } from '../../data-access/offer-e
 import type { StorefrontOfferConfiguration } from '../../data-access/offer-detail.models';
 import { FieldTipComponent } from '../field-tip/field-tip.component';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
+import { ItemArtComponent } from '../item-art/item-art.component';
 import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { MarketItemCardComponent } from '../market-item-card/market-item-card.component';
 import {
@@ -135,6 +138,7 @@ function parseAmount(raw: string): number | undefined {
   imports: [
     HelpHintComponent,
     CodeFieldDirective,
+    ItemArtComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -355,6 +359,20 @@ function parseAmount(raw: string): number | undefined {
                         />
                       }
                       @if (single()) {
+                        <!-- The art of each listed offer, in its shape and its shop colour. The kit
+                           option card draws an \`item\` without its colour (it has no variant or
+                           tint), so every card takes its own art; each template keeps the offer of
+                           its loop turn. -->
+                        @for (offer of listedOffers(); track offer.id) {
+                          <ng-template #offerArt>
+                            <app-item-art
+                              [kind]="typeKinds[offer.itemType]"
+                              [tier]="offer.icon.shape"
+                              [color]="offer.icon.variant"
+                              [size]="28"
+                            />
+                          </ng-template>
+                        }
                         <generic-option-cards
                           class="offer-list"
                           density="compact"
@@ -1286,12 +1304,18 @@ export class GoalFormComponent {
     })),
   );
 
+  protected readonly typeKinds = TYPE_KINDS;
+
+  /** Art of each card of {@link listedOffers}, in the same order. */
+  private readonly offerArts = viewChildren('offerArt', { read: TemplateRef });
+
   /** The reward offers as compact cards: art, name and type · price. */
   protected readonly offerCards = computed((): GenericOptionCard[] => {
     this.i18n.lang();
     const states = this.offerStates();
     const disabled = this.submitting() || this.hasContributions();
-    const cards: GenericOptionCard[] = this.listedOffers().map(offer => {
+    const arts = this.offerArts();
+    const cards: GenericOptionCard[] = this.listedOffers().map((offer, index) => {
       const state = states.get(offer.id);
       const status =
         state && state !== 'ACTIVE'
@@ -1301,7 +1325,8 @@ export class GoalFormComponent {
         value: String(offer.id),
         title: offer.customName,
         description: `${describeItemType(this.i18n, offer.itemType)} · ${this.formatCoinsWithUnit(offer.coinPrice)}${status}`,
-        item: TYPE_KINDS[offer.itemType],
+        // The kit sprite until the coloured art is rendered, then the art in the shop colour.
+        ...(arts[index] ? { art: arts[index] } : { item: TYPE_KINDS[offer.itemType] }),
         itemTier: offer.icon.shape,
         disabled,
       };
@@ -1487,7 +1512,7 @@ export class GoalFormComponent {
   });
 
   /** The options of the select: the visible page, plus the selected offer when it is not on it. */
-  private readonly listedOffers = computed<CourseCatalogManageOffer[]>(() => {
+  protected readonly listedOffers = computed<CourseCatalogManageOffer[]>(() => {
     const page = this.pageOffers();
     const selected = this.selectedOffer();
     return selected && !page.some(offer => offer.id === selected.id) ? [selected, ...page] : page;

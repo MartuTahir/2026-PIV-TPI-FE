@@ -1425,6 +1425,28 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     );
     expect(toastInfo).not.toHaveBeenCalledWith(expect.stringContaining('No se pudo abrir'));
   });
+
+  it('tells the student that a submitted attempt of the challenge is still being corrected', () => {
+    openConfirmed(theoretical);
+    skipTheGate();
+    const errorsBeforeMotor = toastError.mock.calls.length;
+
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush(
+      {
+        type: 'https://tpi.utn.frc/errors/active-attempt-exists',
+        title: 'Conflict',
+        status: 409,
+        code: 'ENGINE_ACTIVE_ATTEMPT_EXISTS',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(toastError.mock.calls.length).toBe(errorsBeforeMotor + 1);
+    expect(toastError).toHaveBeenLastCalledWith(
+      'Ya entregaste un intento de este desafío y todavía está pendiente de corrección. ' +
+        'Vas a poder abrir otro cuando termine la corrección.',
+    );
+  });
   it('tells the student that the teacher has not validated the challenge yet', () => {
     openConfirmed(theoretical);
     skipTheGate();
@@ -1990,6 +2012,93 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(failure).toContain('docente');
       expect(failure).not.toMatch(/minuto/i);
       expect(handoff.progress()?.retryIsSecondary).toBe(true);
+    });
+
+    it.each([
+      ['DRAFT', 'borrador'],
+      ['ARCHIVED', 'archivado'],
+    ])(
+      'names an unavailable challenge in status %s instead of a generic wait, and demotes the retry',
+      async (challengeStatus, word) => {
+        openConfirmed(command);
+        await Promise.resolve();
+        httpTesting.expectOne(gateUrl).flush(eligible);
+        httpTesting.expectOne(intentos).flush(
+          {
+            type: 'https://tpi.utn.frc/errors/challenge-unavailable',
+            title: 'Conflict',
+            status: 409,
+            code: 'ENGINE_CHALLENGE_UNAVAILABLE',
+            params: { challengeStatus },
+          },
+          { status: 409, statusText: 'Conflict' },
+        );
+
+        expect(handoff.progress()?.failure).toContain(word);
+        expect(handoff.progress()?.retryIsSecondary).toBe(true);
+      },
+    );
+
+    it('says a challenge has not opened yet, and demotes the retry', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/challenge-not-open-yet',
+          title: 'Conflict',
+          status: 409,
+          code: 'ENGINE_CHALLENGE_NOT_OPEN_YET',
+          params: {},
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(handoff.progress()?.failure).toBe(
+        'Este desafío todavía no abrió. Vas a poder empezarlo a partir de su fecha de apertura.',
+      );
+      expect(handoff.progress()?.retryIsSecondary).toBe(true);
+    });
+
+    it('tells when the cooldown ends with the instant the Motor sends', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/attempt-cooldown-active',
+          title: 'Conflict',
+          status: 409,
+          code: 'ENGINE_ATTEMPT_COOLDOWN_ACTIVE',
+          params: { availableAt: '2026-11-23T18:30:00Z' },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      // Default system settings: dd/MM/yyyy HH:mm in Córdoba (UTC-3).
+      expect(handoff.progress()?.failure).toBe(
+        'Todavía no podés abrir otro intento. Vas a poder volver a probar desde el 23/11/2026 15:30.',
+      );
+    });
+
+    it('keeps the generic cooldown text when the Motor sends no readable instant', async () => {
+      openConfirmed(command);
+      await Promise.resolve();
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          type: '/errors/attempt-cooldown-active',
+          title: 'Conflict',
+          status: 409,
+          code: 'ENGINE_ATTEMPT_COOLDOWN_ACTIVE',
+          params: { availableAt: 'soon' },
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+
+      expect(handoff.progress()?.failure).toBe(
+        'Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.',
+      );
     });
 
     it('keeps the retry as the main action for an unknown 409 code', async () => {
@@ -2789,6 +2898,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(named).toBe('chal-pool');
     });
 
+    it('maps customParameters.allowedRetries from the gate eligibility response (preserving 0)', () => {
+      let decision: { allowedRetries?: number | null } | null | undefined;
+      service.eligibilityOf('c-1', 'n-1').subscribe(value => (decision = value));
+      httpTesting.expectOne(gateUrl).flush({
+        data: {
+          eligible: true,
+          reason: null,
+          challengeId: 'chal-exam',
+          attemptType: 'EXAM',
+          aiAllowed: false,
+          customParameters: { allowedRetries: 0 },
+        },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+
+      expect(decision?.allowedRetries).toBe(0);
+    });
+
     it('answers null when the gate cannot be consulted, so the caller still opens', () => {
       let named: string | null | undefined;
       service.challengeOfNode('c-1', 'n-1').subscribe(value => (named = value));
@@ -2843,6 +2971,40 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       );
       expect(toastError).not.toHaveBeenCalled();
     });
+
+    it.each([
+      [
+        'an attempt still being corrected',
+        {
+          status: 409,
+          code: 'ENGINE_ACTIVE_ATTEMPT_EXISTS',
+          type: '/errors/active-attempt-exists',
+        },
+      ],
+      ['a running cooldown', { status: 409, type: '/errors/attempt-cooldown-active' }],
+      [
+        'no free life',
+        {
+          status: 409,
+          type: '/errors/accounting-reservation-rejected',
+          reason: 'INSUFFICIENT_LIVES',
+        },
+      ],
+      ['a missing permission', { status: 403, type: '/errors/access-denied' }],
+    ])(
+      'does not retry with the node challenge after a refusal about the student: %s',
+      (_, body) => {
+        openConfirmed(recovery);
+
+        httpTesting.expectOne(gateUrl).flush(gateSays('chal-pool'));
+        httpTesting
+          .expectOne('/api/engine-challenge/challenges/chal-pool/intentos')
+          .flush(body, { status: body.status, statusText: 'Refused' });
+        httpTesting.expectNone('/api/engine-challenge/challenges/chal-recovery/intentos');
+
+        expect(service.opening()).toBe(false);
+      },
+    );
 
     it('does not retry on a 5xx: the attempt may exist already', () => {
       openConfirmed(recovery);

@@ -19,6 +19,7 @@ import {
   timer,
 } from 'rxjs';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import {
@@ -147,6 +148,7 @@ interface GateDecision {
   challengeId: string | null;
   attemptType: AttemptKind;
   aiAllowed: boolean | null;
+  customParameters?: { allowedRetries?: number | null } | null;
 }
 
 /** Closes the backend's `GateReason` vocabulary, mapping anything unknown to `unknown`. */
@@ -167,6 +169,41 @@ function isInsufficientLives(error: ApiError): boolean {
   );
 }
 
+/**
+ * Whether the Motor refused a new attempt because one of this challenge is still being corrected
+ * (`409 active-attempt-exists`, code `ENGINE_ACTIVE_ATTEMPT_EXISTS`: a SUBMITTED, EVALUATING or
+ * PENDING_MANUAL attempt of the same challenge and type). Waiting for the correction is the only
+ * way out, so neither a retry nor another challenge of the node can help.
+ */
+function isActiveAttemptConflict(error: ApiError): boolean {
+  return (
+    error.slug === 'active-attempt-exists' || error.problem.code === 'ENGINE_ACTIVE_ATTEMPT_EXISTS'
+  );
+}
+
+/**
+ * Whether a refusal is about the student or the request rather than about the challenge the gate
+ * named: the session, a permission, the request rate or its values, no free life, a running
+ * cooldown, an attempt still being corrected, or the gate itself. Another challenge of the node
+ * does not change any of them, so retrying with it only adds a second refusal or opens an attempt
+ * the student did not choose.
+ */
+function refusesTheStudent(error: unknown): boolean {
+  if (!(error instanceof ApiError)) return false;
+  const status = error.problem.status;
+  return (
+    status === 400 ||
+    status === 401 ||
+    status === 403 ||
+    status === 422 ||
+    status === 429 ||
+    isActiveAttemptConflict(error) ||
+    isInsufficientLives(error) ||
+    error.slug === 'attempt-cooldown-active' ||
+    error.slug === 'student-not-eligible'
+  );
+}
+
 /** Whether a second click names the very node whose attempt is still being created. */
 function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boolean {
   return (
@@ -177,11 +214,26 @@ function isSameAttempt(open: OpenAttemptCommand, again: OpenAttemptCommand): boo
   );
 }
 
+/** Refusals about the challenge itself: opening it again right away cannot succeed. */
+const CHALLENGE_NOT_STARTABLE = new Set(['preparing', 'draft', 'archived', 'notOpenYet']);
+
+/**
+ * When the Motor says the next attempt opens after a cooldown (`params.availableAt`, ISO-8601), or
+ * null when it does not say or the instant cannot be read.
+ */
+function cooldownEnd(error: ApiError): string | null {
+  const availableAt = error.problem.params?.['availableAt'];
+  return typeof availableAt === 'string' && !Number.isNaN(Date.parse(availableAt))
+    ? availableAt
+    : null;
+}
+
 /** Which of our messages describes a Motor refusal that is not a gate reason. */
 function failureKey(
   error: ApiError,
 ):
   | 'exhausted'
+  | 'activeAttempt'
   | 'insufficientLives'
   | 'cooldown'
   | 'unavailable'
@@ -193,8 +245,12 @@ function failureKey(
   | 'missing'
   | 'contentPending'
   | 'preparing'
+  | 'draft'
+  | 'archived'
+  | 'notOpenYet'
   | 'courseGitNotConfigured' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
+  if (isActiveAttemptConflict(error)) return 'activeAttempt';
   if (isInsufficientLives(error)) return 'insufficientLives';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
   if (error.problem.code === 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED') return 'courseGitNotConfigured';
@@ -208,10 +264,15 @@ function failureKey(
   ) {
     return 'contentPending';
   }
-  // The Motor answers this both for a challenge just saved or synced that is not open yet and for
-  // one that is a draft or archived. The problem carries the same code and no other field tells
-  // them apart, so the copy must not promise that waiting helps (it never does for a draft).
-  if (error.problem.code === 'ENGINE_CHALLENGE_UNAVAILABLE') return 'preparing';
+  if (error.problem.code === 'ENGINE_CHALLENGE_NOT_OPEN_YET') return 'notOpenYet';
+  // A challenge that is not published: `params.challengeStatus` says whether it is still a draft or
+  // was archived. Without it the copy must not promise that waiting helps (it never does for a draft).
+  if (error.problem.code === 'ENGINE_CHALLENGE_UNAVAILABLE') {
+    const status = error.problem.params?.['challengeStatus'];
+    if (status === 'DRAFT') return 'draft';
+    if (status === 'ARCHIVED') return 'archived';
+    return 'preparing';
+  }
   if (error.problem.status === 401) return 'session';
   if (error.problem.status === 403) return 'forbidden';
   if (error.problem.status === 429) return 'limited';
@@ -560,9 +621,11 @@ export class ChallengeAttemptService {
           return this.createAttempt(this.request, command.courseId, retryFor).pipe(
             catchError((error: unknown) => {
               // Only a 4xx means the Motor refused the request: retrying after a 5xx or a timeout
-              // could create a second attempt on top of one that did exist.
+              // could create a second attempt on top of one that did exist. A refusal about the
+              // student, not the challenge, stands as it is (see `refusesTheStudent`).
               const status = httpStatusOf(error);
-              const refused = status !== null && status >= 400 && status < 500;
+              const refused =
+                status !== null && status >= 400 && status < 500 && !refusesTheStudent(error);
               const fallback = refused ? this.fallbackChallengeOf(command, challengeId) : null;
               if (!fallback) return throwError(() => error);
               // The Motor refused the challenge the gate named: the roadmap's own link is the way in.
@@ -906,7 +969,7 @@ export class ChallengeAttemptService {
       this.handoff.fail(
         this.describeOpenFailure(error, command.courseId),
         error instanceof ApiError && error.problem.code === STUDENT_GIT_NOT_CONFIGURED,
-        error instanceof ApiError && failureKey(error) === 'preparing',
+        error instanceof ApiError && CHALLENGE_NOT_STARTABLE.has(failureKey(error)),
       );
       this.watchDeparture();
       return;
@@ -1043,7 +1106,15 @@ export class ChallengeAttemptService {
         provider: gitProviderLabel(error.problem.params?.['provider']),
       });
     }
-    return this.i18n.t(`attemptPreparing.failures.${failureKey(error)}`);
+    const key = failureKey(error);
+    const availableAt = key === 'cooldown' ? cooldownEnd(error) : null;
+    if (availableAt) {
+      return this.i18n.t('attemptPreparing.failures.cooldownUntil', {
+        // Resolved here, not injected: the system settings it reads are only needed for this text.
+        when: this.injector.get(RegionalFormatService).dateTime(availableAt),
+      });
+    }
+    return this.i18n.t(`attemptPreparing.failures.${key}`);
   }
 
   /**
@@ -1103,6 +1174,7 @@ export class ChallengeAttemptService {
           challengeId: response.data.challengeId ?? null,
           attemptType: response.data.attemptType,
           aiAllowed: response.data.aiAllowed === true,
+          allowedRetries: response.data.customParameters?.allowedRetries ?? null,
         })),
         catchError(() => of(null)),
       );

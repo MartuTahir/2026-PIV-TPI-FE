@@ -1,6 +1,7 @@
 :host {
   /* The card paints its own border from the stage colour; the content keeps the neutral one. */
   --goal-border-base: var(--border-subtle);
+  --goal-surface-base: var(--bg-surface);
   --sem: var(--good);
 
   display: flex;
@@ -45,12 +46,31 @@ generic-card.goal-card.is-row {
   height: auto;
 }
 
+/* A list row highlights on hover and focus (no lift), like the catalog list rows: the kit card
+   paints its fill and border from these inherited tokens, and the content below gets the originals
+   back so only the card surface changes. */
+generic-card.goal-card.is-row:hover,
+generic-card.goal-card.is-row:focus-within {
+  --bg-surface: var(--bg-surface-alt);
+
+  /* Keeps the stage colour (yellow, red, bordo) and leans it towards the highlight. */
+  --border-subtle: color-mix(in srgb, var(--sem) 70%, var(--border-highlight));
+}
+
+/* A closed row has no stage colour to keep, so it takes the plain highlight. */
+:host([data-stage='closed']) generic-card.goal-card.is-row:hover,
+:host([data-stage='closed']) generic-card.goal-card.is-row:focus-within {
+  --border-subtle: var(--border-highlight);
+}
+
 /* A goal that is no longer open goes grey; the text keeps its full contrast, only the art fades. */
 :host([data-stage='closed']) generic-card.goal-card {
   filter: grayscale(1);
 }
 
-:host(:hover:not(:has(.is-row))) generic-card.goal-card {
+/* Sober swaps the card shadow for a soft glow in the stage colour on hover; arcade keeps the kit's
+   depth shadow and only lifts (below), like every market card. */
+:host-context([data-appearance='sober']) generic-card.goal-card:not(.is-row):hover {
   --shadow-card: 0 10px 24px -12px color-mix(in srgb, var(--sem) 70%, transparent);
 }
 
@@ -66,6 +86,7 @@ generic-card.goal-card.is-row {
 
 .goal {
   --border-subtle: var(--goal-border-base);
+  --bg-surface: var(--goal-surface-base);
 
   cursor: pointer;
   display: flex;

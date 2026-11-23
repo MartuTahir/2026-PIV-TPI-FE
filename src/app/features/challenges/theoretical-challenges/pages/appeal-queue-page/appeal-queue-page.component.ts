@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
 
 import {
   GenericBadge,
@@ -28,6 +29,7 @@ import {
 import { focusFirstInvalid } from '../../../../../core/forms';
 import { errorCode, errorStatus } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
@@ -86,8 +88,10 @@ interface AppealFormErrors {
 })
 export class AppealQueuePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly permissions = inject(PermissionsService);
   private readonly cohortContext = inject(CohortContextFacade);
+  private readonly breadcrumbs = inject(BreadcrumbService);
   protected readonly canResolve = computed(
     () =>
       this.permissions.can('correctTheoreticalAnswers') &&
@@ -103,6 +107,19 @@ export class AppealQueuePageComponent {
    * screen); undefined shows the whole course.
    */
   readonly challengeId = input<string | undefined>();
+
+  constructor() {
+    this.breadcrumbs.bindParentCrumb(() => {
+      if (this.challengeId()) return null;
+      const cohortId =
+        this.cohortContext.cohort()?.id ?? this.route?.parent?.snapshot.paramMap.get('cohortId');
+      if (!cohortId) return null;
+      return {
+        label: this.i18n.t('courses.routes.grades.title'),
+        path: `/courses/${encodeURIComponent(cohortId)}/grades`,
+      };
+    });
+  }
 
   protected readonly pending = this.service.pending(this.challengeId);
   protected readonly items = computed(() =>

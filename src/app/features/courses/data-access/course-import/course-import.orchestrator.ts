@@ -66,10 +66,17 @@ import {
   CourseImportStepsClient,
   CoursePracticalProvisioningFailedError,
   CoursePracticalTemplateNotReadyError,
+  CoursePracticalTemplateStaleError,
   CoursePublishNotReadyError,
   CoursePublishRefusedError,
+  type CourseImportRecoveryReconcileResponse,
 } from './course-import.steps.client';
-import { buildTemplateSyncRequest } from './course-import.template';
+import type { CourseImportTemplateBase } from './course-import.template';
+import {
+  buildTemplateSyncRequest,
+  isTemplateInPlace,
+  sameTemplateRefs,
+} from './course-import.template';
 
 export type { CourseImportElementKind } from './course-import.api.models';
 
@@ -123,7 +130,21 @@ export interface CourseImportRunState {
   readonly fatalError?: CourseImportFatalError;
   /** Step keys Courses still misses after a refused `complete` (its 409 `missing` param). */
   readonly missingSteps?: readonly string[];
+  /** Outcome of the recovery reconcile; absent when it did not run (nothing was published). */
+  readonly recovery?: CourseImportRecoveryOutcome;
 }
+
+/**
+ * Outcome of the best-effort recovery reconcile. It is not a Courses step (an unknown step key is
+ * refused with COURSE_IMPORT_UNKNOWN_STEP), so it lives only in the run report. A failure never
+ * fails the import: it comes as `warningCode`.
+ */
+export type CourseImportRecoveryOutcome =
+  | ({ readonly ok: true } & CourseImportRecoveryReconcileResponse)
+  | { readonly ok: false; readonly warningCode: string };
+
+/** Warning code of a reconcile that could not be done. */
+export const COURSE_IMPORT_RECOVERY_RECONCILE_FAILED = 'COURSE_IMPORT_RECOVERY_RECONCILE_FAILED';
 
 /** One change of the run; the reducer turns it into the next state. */
 export type CourseImportChange =
@@ -146,6 +167,7 @@ export type CourseImportChange =
       readonly phase: CourseImportRunPhase;
       readonly missingSteps?: readonly string[];
     }
+  | { readonly kind: 'recovery'; readonly outcome: CourseImportRecoveryOutcome }
   | { readonly kind: 'fatal'; readonly code: string; readonly status?: number };
 
 /** What the teacher chose for a run. */
@@ -283,6 +305,8 @@ export function reduceCourseImportState(
         phase: change.phase,
         ...(change.missingSteps !== undefined ? { missingSteps: change.missingSteps } : {}),
       };
+    case 'recovery':
+      return { ...state, recovery: change.outcome };
     case 'fatal':
       return {
         ...state,
@@ -396,6 +420,13 @@ function isSystemManagedRecovery(challenge: { readonly livesPolicy?: string }): 
  */
 const TEMPLATE_INCOMPLETE_CODE = 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE';
 const TEMPLATE_REJECTED_CODE = 'COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED';
+/** The template branches moved under the sync: the next run reads them again. */
+const TEMPLATE_STALE_CODE = 'COURSE_IMPORT_PRACTICAL_TEMPLATE_STALE';
+/**
+ * Wait before the same sync is sent again after a 409 that left the refs where they were. Courses
+ * answers 409 while the first attempt of the same operation is still in flight.
+ */
+const TEMPLATE_IN_FLIGHT_WAIT_MS = 2000;
 
 const PUBLISH_REFUSED_CODES: ReadonlyMap<string, string> = new Map([
   ['TEMPLATE_VERSION_PENDING', 'COURSE_IMPORT_PUBLISH_TEMPLATE_VERSION_PENDING'],
@@ -413,7 +444,8 @@ function isTransient(error: unknown): boolean {
     error instanceof CoursePublishNotReadyError ||
     error instanceof CoursePublishRefusedError ||
     error instanceof CoursePracticalProvisioningFailedError ||
-    error instanceof CoursePracticalTemplateNotReadyError
+    error instanceof CoursePracticalTemplateNotReadyError ||
+    error instanceof CoursePracticalTemplateStaleError
   ) {
     return false;
   }
@@ -669,6 +701,7 @@ export class CourseImportOrchestrator {
       this.roadmapChanges(ctx),
       this.challengeChanges(ctx),
       this.practicalPublishChanges(ctx),
+      this.recoveryChanges(ctx),
       this.completeChange(ctx),
     );
   }
@@ -1175,7 +1208,9 @@ export class CourseImportOrchestrator {
 
   /**
    * Reads the base template at its commits, commits the files of the document over it and reads the
-   * content status. A 409 (a commit moved since the read) reads the template again and sends it once more.
+   * content status. The operation id is derived from the import, the document and the commits read,
+   * so a repeat of the same sync is the same operation. A 409 is never rotated on its own (see
+   * {@link afterSyncConflict}).
    */
   private loadTemplate(
     ctx: RunContext,
@@ -1183,29 +1218,78 @@ export class CourseImportOrchestrator {
     challengeId: string,
     template: ImportPracticalTemplate,
   ): Observable<ChallengeContentStatus> {
-    const sendOnce = (retryToken?: string): Observable<ChallengeContentStatus> =>
-      this.client.getTemplateFiles(challengeId).pipe(
-        switchMap(base =>
-          this.client.syncTemplate(
-            challengeId,
-            buildTemplateSyncRequest(
-              base,
-              template,
-              `Import del curso: contenido de ${challenge.title}`,
-              ctx.importId,
-              challenge.ref,
-              retryToken,
-            ),
+    const sync = (base: CourseImportTemplateBase, retryToken?: string): Observable<void> =>
+      this.client.syncTemplate(
+        challengeId,
+        buildTemplateSyncRequest(
+          base,
+          template,
+          `Import del curso: contenido de ${challenge.title}`,
+          ctx.importId,
+          challenge.ref,
+          retryToken,
+        ),
+      );
+    return this.client.getTemplateFiles(challengeId).pipe(
+      switchMap(base =>
+        sync(base).pipe(
+          catchError((error: unknown) =>
+            errorStatus(error) === 409
+              ? this.afterSyncConflict(challengeId, base, template, sync)
+              : throwError(() => error),
           ),
         ),
-        switchMap(() => this.client.contentStatus(challengeId)),
-      );
-    // The second attempt carries a new operation id: the first may have FAILED in the backend, which
-    // answers 409 to every replay of a failed operation.
-    return sendOnce().pipe(
-      catchError((error: unknown) =>
-        errorStatus(error) === 409 ? sendOnce(crypto.randomUUID()) : throwError(() => error),
       ),
+      switchMap(() => this.client.contentStatus(challengeId)),
+    );
+  }
+
+  /**
+   * Decides what a 409 of the template sync means, from the refs read again. The backend answers
+   * 409 with the same code for every case, so the refs are the only evidence:
+   * - the refs moved: the write may have landed (the files are already the document's: done), or the
+   *   base is stale, which is a clear error for the next run;
+   * - the refs did not move: the operation of this id is still in flight, or it FAILED for good. The
+   *   same body is sent once more after a wait; a 409 again means FAILED, and only then a new
+   *   operation id is sent, once.
+   * @param challengeId the Motor challenge
+   * @param base the template read the refused sync was built from
+   * @param template the code and tests of the document
+   * @param sync sends the sync of a base, with an optional new operation id
+   * @returns completes when the template is in place; errors with the refusal otherwise
+   */
+  private afterSyncConflict(
+    challengeId: string,
+    base: CourseImportTemplateBase,
+    template: ImportPracticalTemplate,
+    sync: (base: CourseImportTemplateBase, retryToken?: string) => Observable<void>,
+  ): Observable<void> {
+    const settleMoved = (current: CourseImportTemplateBase): Observable<void> =>
+      isTemplateInPlace(current.files, template)
+        ? of(undefined)
+        : throwError(() => new CoursePracticalTemplateStaleError());
+    return this.client.getTemplateFiles(challengeId).pipe(
+      switchMap(current => {
+        if (!sameTemplateRefs(base, current)) return settleMoved(current);
+        return timer(TEMPLATE_IN_FLIGHT_WAIT_MS).pipe(
+          switchMap(() =>
+            sync(base).pipe(
+              catchError((replayError: unknown) => {
+                if (errorStatus(replayError) !== 409) return throwError(() => replayError);
+                return this.client
+                  .getTemplateFiles(challengeId)
+                  .pipe(
+                    switchMap(again =>
+                      sameTemplateRefs(base, again)
+                        ? sync(base, crypto.randomUUID())
+                        : settleMoved(again),
+                    ),
+                  );
+              }),
+            ),
+          ),
+        );
+      }),
     );
   }
 
@@ -1264,6 +1348,30 @@ export class CourseImportOrchestrator {
     );
     return from(dependents).pipe(
       concatMap(step => this.settle(ctx, step, 'blocked', BLOCKED_CODE)),
+    );
+  }
+
+  /* ---------------------------------------------------------------- Recovery */
+
+  /**
+   * Asks the roadmap to create the recovery nodes its asynchronous provisioning missed. It runs on
+   * every run (a resume repeats it, the call is idempotent) and only when challenges were published.
+   * It never fails or stalls the import: any error becomes a warning in the report. It is not
+   * recorded in Courses, which would refuse the unknown step key.
+   */
+  private recoveryChanges(ctx: RunContext): Observable<CourseImportChange> {
+    if (!ctx.publish) return EMPTY;
+    return defer(() => this.client.reconcileRecovery(ctx.cohortId)).pipe(
+      map((summary): CourseImportChange => ({
+        kind: 'recovery',
+        outcome: { ok: true, ...summary },
+      })),
+      catchError(() =>
+        of<CourseImportChange>({
+          kind: 'recovery',
+          outcome: { ok: false, warningCode: COURSE_IMPORT_RECOVERY_RECONCILE_FAILED },
+        }),
+      ),
     );
   }
 
@@ -1372,6 +1480,10 @@ export class CourseImportOrchestrator {
     }
     if (error instanceof CoursePracticalTemplateNotReadyError) {
       return this.settle(ctx, spec, 'pending', 'COURSE_IMPORT_PRACTICAL_NOT_READY');
+    }
+    if (error instanceof CoursePracticalTemplateStaleError) {
+      // The branches moved under the sync: a new run reads them again, so the step waits.
+      return this.settle(ctx, spec, 'pending', TEMPLATE_STALE_CODE);
     }
     const conflict = status === 409;
     // GitHub still limiting after the retries is worth another run, not a missing material.

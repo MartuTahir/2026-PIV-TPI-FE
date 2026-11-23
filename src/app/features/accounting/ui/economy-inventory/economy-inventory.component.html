@@ -229,6 +229,8 @@
     [cdkConnectedOverlayOrigin]="popupAnchor() ?? host"
     [cdkConnectedOverlayOpen]="popupOpen()"
     [cdkConnectedOverlayPositions]="popupPositions()"
+    [cdkConnectedOverlayPush]="true"
+    [cdkConnectedOverlayViewportMargin]="16"
     (positionChange)="onPopupPosition($event)"
     (overlayOutsideClick)="closePopupOutside($event)"
     (overlayKeydown)="onPopupKeydown($event)"

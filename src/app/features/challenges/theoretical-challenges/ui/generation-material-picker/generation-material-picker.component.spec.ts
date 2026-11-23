@@ -81,12 +81,23 @@ describe('GenerationMaterialPickerComponent (HU120)', () => {
   it('a checked document joins the chosen ones and shows its pages on the same line', () => {
     render(SHORT);
 
+    checkbox('Apuntes.pdf').checked.set(true);
+    fixture.detectChanges();
+
+    expect(documents()).toEqual([chosen('notes')]);
+    expect(pagesOf('Apuntes.pdf')).not.toBeNull();
+    expect(pagesOf('Guia.pdf')).toBeNull();
+  });
+
+  it('offers no page range for a one-page document: the whole document is used', () => {
+    render(SHORT);
+
     checkbox('Guia.pdf').checked.set(true);
     fixture.detectChanges();
 
+    // It is chosen, but there is nothing to range over.
     expect(documents()).toEqual([chosen('guide')]);
-    expect(pagesOf('Guia.pdf')).not.toBeNull();
-    expect(pagesOf('Apuntes.pdf')).toBeNull();
+    expect(pagesOf('Guia.pdf')).toBeNull();
   });
 
   it('edits the page range of a chosen document, named by the document for assistive tech', () => {

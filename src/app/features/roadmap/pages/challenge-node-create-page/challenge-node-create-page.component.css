@@ -171,15 +171,10 @@ app-challenge-node-create-page {
     min-height: 0;
   }
 
-  /* Full-width stepper bar under the header and above the wizard: numbered buttons spread with a
-     connector line that grows to fill between them and lights up once a step is behind. */
+  /* The strip of steps beside the title: numbered buttons joined by a connector line that lights up
+     once a step is behind. It sits centered in the header (see below). */
   .cn-steps {
-    width: 100%;
     min-width: 0;
-    padding: var(--space-4) var(--space-5);
-    border: var(--border-width, 1px) solid var(--tpi-border);
-    border-radius: var(--radius-card);
-    background: var(--tpi-surface);
   }
 
   .cn-steps ol {
@@ -210,8 +205,8 @@ app-challenge-node-create-page {
   }
 
   .cn-step-line {
-    flex: 1 1 0;
-    min-width: var(--space-3);
+    flex: none;
+    width: var(--space-6);
     height: 2px;
     border-radius: 1px;
     background: var(--tpi-border);
@@ -219,6 +214,21 @@ app-challenge-node-create-page {
 
   .cn-step-item.is-done + .cn-step-line {
     background: var(--tpi-primary);
+  }
+
+  /* Steps centered in the header: the title stays at the left, the strip sits in the middle. */
+  @media (width >= 64rem) {
+    .title-row {
+      position: relative;
+    }
+
+    .title-row > .actions {
+      position: absolute;
+      inset-block-start: 50%;
+      inset-inline-start: 50%;
+      transform: translate(-50%, -50%);
+      justify-content: center;
+    }
   }
 
   /* Creating step 1 before choosing an existing challenge: hint, error, and node icon row. */

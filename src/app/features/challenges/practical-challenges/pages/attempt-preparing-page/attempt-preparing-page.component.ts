@@ -116,7 +116,6 @@ import { challengeBriefChips } from '../../data-access/launch-brief';
           [diagnostics]="diagnostics"
           [showPairing]="true"
           [selectedOs]="selectedOs()"
-          [pullCommand]="pullCommand()"
           [macosInstallCommand]="macosInstallCommand()"
           (osChange)="pickOs($event)"
           (stageChange)="wizardProgress.save(desafioId(), $event)"
@@ -218,16 +217,13 @@ export class AttemptPreparingPageComponent {
    * Level the wizard opens on: where the student left it, or the computer, because the student
    * already read the statement on the introduction before starting.
    */
-  /** The selected system, the pull and the macOS installer; the attempt screen that follows reads the same pick. */
+  /** The selected system and the macOS installer; the attempt screen that follows reads the same pick. */
   private readonly launchEnvironment = createLaunchEnvironment({
     challengeId: () => this.desafioId(),
-    // No code exists yet on this screen, so the pull is quoted for the default shell.
-    shell: () => 'powershell',
   });
   protected readonly selectedOs = this.launchEnvironment.selectedOs;
   protected readonly macosInstallCommand = this.launchEnvironment.macosInstallCommand;
   /** The `docker pull` of the image, or null for a local image or no image. */
-  protected readonly pullCommand = this.launchEnvironment.pullCommand;
   readonly resumeStage = computed(() => this.wizardProgress.stage(this.desafioId()) ?? 1);
   /** The rules of the attempt, as the introduction said them; empty without the course. */
   protected readonly summary = launchIntroSummary(

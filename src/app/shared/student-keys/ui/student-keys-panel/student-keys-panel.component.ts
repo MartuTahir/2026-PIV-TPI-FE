@@ -30,7 +30,6 @@ import {
   GenericSearchField,
   GenericSectionCard,
   GenericSegmented,
-  GenericSelect,
   GenericStatusLabel,
   GenericSwitch,
   GenericTable,
@@ -39,7 +38,6 @@ import {
   GenericTitle,
   GenericTooltip,
   GenericViewToggle,
-  type GenericSelectOption,
   type GenericDataItem,
   type GenericRadioOption,
   type GenericSegmentedOption,
@@ -97,12 +95,18 @@ type ModelRow = GenericTableRow & {
   readonly order: number | null;
 };
 
-const RETENTION_BADGE: Readonly<
-  Record<
-    StudentKeysRetentionClass,
-    { readonly tone: 'success' | 'primary' | 'gold'; readonly key: string }
-  >
-> = {
+interface RetentionBadge {
+  readonly tone: 'success' | 'primary' | 'gold' | 'neutral';
+  readonly key: string;
+}
+
+/** A model the organization disabled has no retention the panel knows: it only says why it is off. */
+const ORG_DISABLED_BADGE: RetentionBadge = {
+  tone: 'neutral',
+  key: 'studentKeys.retention.badge.orgDisabled',
+};
+
+const RETENTION_BADGE: Readonly<Record<StudentKeysRetentionClass, RetentionBadge>> = {
   FORCED_NO_STORE: { tone: 'success', key: 'studentKeys.retention.badge.none' },
   NOT_VISIBLE_TO_OWNER: { tone: 'primary', key: 'studentKeys.retention.badge.accepted' },
   OWNER_VISIBLE_POSSIBLE: { tone: 'primary', key: 'studentKeys.retention.badge.accepted' },
@@ -139,7 +143,6 @@ const RETENTION_BADGE: Readonly<
     GenericSearchField,
     GenericSectionCard,
     GenericSegmented,
-    GenericSelect,
     GenericStatusLabel,
     GenericSwitch,
     GenericTable,
@@ -245,17 +248,61 @@ export class StudentKeysPanelComponent {
   protected readonly totalCourseModels = computed(() =>
     this.view().providers.reduce((sum, provider) => sum + provider.modelsEnabled, 0),
   );
+  /** Turning on a provider with no model would save the policy unchanged: it waits for a first model. */
+  // Teacher only: the admin count covers organization models alone, so a provider the courses use can
+  // show 0 there and still have to turn back on (the admin switch admits the provider for every course).
+  protected readonly providerNeedsModel = computed(() => {
+    const selected = this.selectedProvider();
+    return this.isTeacher() && !!selected && !selected.enabled && selected.modelsTotal === 0;
+  });
   protected readonly providerToggleDisabled = computed(() => {
-    if (this.view().busy) return true;
+    if (this.view().busy || this.providerNeedsModel()) return true;
     if (!this.isTeacher() || this.view().main !== 'on') return false;
     const selected = this.selectedProvider();
     return !!selected && this.totalCourseModels() - selected.modelsEnabled === 0;
   });
+  protected readonly providerSwitchHint = computed(() => {
+    this.i18n.lang();
+    if (this.providerNeedsModel()) return this.i18n.t('studentKeys.models.providerNeedsModel');
+    return this.i18n.t(
+      `studentKeys.models.state.${this.selectedProvider()?.enabled ? 'on' : 'off'}`,
+    );
+  });
 
+  /** The selected provider's models plus the ones the organization disabled for the course. */
+  protected readonly providerModels = computed<readonly StudentKeysModelView[]>(() => {
+    const view = this.view();
+    const stale = (view.staleModels ?? [])
+      .filter(model => model.provider === view.selectedProvider)
+      .map<StudentKeysModelView>(model => ({
+        deploymentId: model.deploymentId,
+        modelId: model.modelId,
+        enabled: false,
+        retentionClass: 'UNKNOWN',
+        accepted: false,
+        needsAcceptance: false,
+        probeMode: null,
+        position: null,
+        lastEnabled: false,
+        orgDisabled: true,
+      }));
+    return stale.length ? [...view.models, ...stale] : view.models;
+  });
+  /**
+   * Teacher: models the organization disabled that no provider list shows, because their provider
+   * is not listed or the course keys are off. They keep their own list so they can still be removed.
+   */
+  protected readonly orphanStaleModels = computed(() => {
+    const view = this.view();
+    if (view.role !== 'teacher' || (view.main !== 'on' && view.main !== 'off')) return [];
+    const stale = view.staleModels ?? [];
+    const listed = new Set(view.providers.map(provider => provider.id));
+    return stale.filter(model => !listed.has(model.provider));
+  });
   protected readonly filteredModels = computed(() => {
     const query = this.search().trim().toLocaleLowerCase();
-    if (!query) return this.view().models;
-    return this.view().models.filter(model => model.modelId.toLocaleLowerCase().includes(query));
+    if (!query) return this.providerModels();
+    return this.providerModels().filter(model => model.modelId.toLocaleLowerCase().includes(query));
   });
   protected readonly pagedModels = computed(() => {
     const start = this.page() * this.pageSize();
@@ -301,7 +348,7 @@ export class StudentKeysPanelComponent {
   protected readonly detailModel = computed<StudentKeysModelView | undefined>(() => {
     const state = this.drawer();
     if (state?.kind !== 'model') return undefined;
-    return this.view().models.find(model => model.deploymentId === state.deploymentId);
+    return this.providerModels().find(model => model.deploymentId === state.deploymentId);
   });
   protected readonly detailItems = computed<GenericDataItem[]>(() => {
     this.i18n.lang();
@@ -385,23 +432,26 @@ export class StudentKeysPanelComponent {
       { value: OTHER_PROVIDER, label: this.i18n.t('studentKeys.catalog.otherProvider') },
     ];
   });
-  protected readonly modelProviderOptions = computed<GenericSelectOption[]>(() => [
-    ...(this.isAdmin() ? [{ value: CODEX_PROVIDER, label: 'ChatGPT Codex' }] : []),
-    ...(this.catalog()?.providers ?? []).map(provider => ({
-      value: provider.provider,
-      label: provider.label,
-    })),
-  ]);
   /** Codex never asks for the retention; for the rest the panel does not know it, so it asks. */
   protected readonly showRetention = computed(() => this.modelProvider() !== CODEX_PROVIDER);
-  protected readonly canAddModel = computed(
-    () =>
-      (this.catalog()?.canAdd ?? false) &&
-      (this.isAdmin() || this.modelProviderOptions().length > 0),
-  );
+  protected readonly canAddModel = computed(() => this.catalog()?.canAdd ?? false);
   /** Models of a catalog provider can be taken out of the catalog, like Codex's. */
-  protected readonly selectedIsCatalog = computed(() =>
-    (this.catalog()?.providers ?? []).some(p => p.provider === this.view().selectedProvider),
+  protected readonly selectedCatalogProvider = computed(
+    () =>
+      (this.catalog()?.providers ?? []).find(p => p.provider === this.view().selectedProvider) ??
+      null,
+  );
+  protected readonly selectedIsCatalog = computed(() => this.selectedCatalogProvider() !== null);
+  /** The same provider can come in organization and course scope; removal targets the removable row. */
+  protected readonly removableCatalogProvider = computed(
+    () =>
+      (this.catalog()?.providers ?? []).find(
+        p => p.provider === this.view().selectedProvider && p.removable,
+      ) ?? null,
+  );
+  /** With a model's details open, its error shows inside the drawer instead of behind it. */
+  protected readonly pageError = computed(() =>
+    this.drawer()?.kind === 'model' ? null : this.view().error,
   );
   protected readonly providerError = computed(() =>
     this.submitted() && this.providerChoice() === ''
@@ -433,11 +483,11 @@ export class StudentKeysPanelComponent {
   protected readonly modelIdHintKey = computed(() =>
     this.showRetention() ? 'studentKeys.catalog.idHint' : 'studentKeys.catalog.idHintCodex',
   );
-  protected readonly modelsHintKey = computed(() => {
-    if (this.isAdmin() && this.isCodex()) return 'studentKeys.models.hint.adminCodex';
-    if (this.isAdmin() && this.selectedIsCatalog()) return 'studentKeys.models.hint.adminCatalog';
-    return `studentKeys.models.hint.${this.view().role}`;
-  });
+  protected readonly modelsHintKey = computed(() =>
+    this.isAdmin() && this.isCodex()
+      ? 'studentKeys.models.hint.adminCodex'
+      : `studentKeys.models.hint.${this.view().role}`,
+  );
   protected readonly confirmTitle = computed(() =>
     this.i18n.t('studentKeys.catalog.removeConfirm.title', {
       model: this.confirmRemove()?.modelId ?? '',
@@ -481,7 +531,7 @@ export class StudentKeysPanelComponent {
     effect(() => {
       const state = this.drawer();
       if (state?.kind !== 'model') return;
-      if (!this.view().models.some(model => model.deploymentId === state.deploymentId)) {
+      if (!this.providerModels().some(model => model.deploymentId === state.deploymentId)) {
         this.drawer.set(null);
         if (this.returnFocusToModels) {
           this.returnFocusToModels = false;
@@ -521,6 +571,20 @@ export class StudentKeysPanelComponent {
     return `${this.i18n.t(`studentKeys.providers.state.${provider.enabled ? 'on' : 'off'}`)} · ${this.i18n.t('studentKeys.providers.count', { enabled: provider.modelsEnabled, total: provider.modelsTotal })}`;
   }
 
+  /**
+   * Codex belongs to the organization and a catalog provider says its own scope. Anything else
+   * gets no tag: the panel does not know where it comes from, so it does not guess.
+   */
+  protected scopeLabels(provider: StudentKeysProviderView): string[] {
+    const scopes =
+      provider.id === CODEX_PROVIDER
+        ? ['ORGANIZATION']
+        : (this.catalog()?.providers ?? [])
+            .filter(found => found.provider === provider.id)
+            .map(found => found.scope);
+    return [...new Set(scopes)].map(scope => this.i18n.t(`studentKeys.providers.scope.${scope}`));
+  }
+
   protected authLabel(provider: StudentKeysProviderView): string {
     return this.i18n.t(`studentKeys.providers.auth.${provider.auth}`);
   }
@@ -551,10 +615,6 @@ export class StudentKeysPanelComponent {
     if (this.view().busy) return;
     this.mode.set(mode);
     persistViewMode(`tpi.view.student-keys.${this.view().role}`, mode);
-  }
-
-  protected removeStale(deploymentId: string): void {
-    if (!this.view().busy) this.staleModelRemoved.emit(deploymentId);
   }
 
   protected selectProvider(value: string | undefined): void {
@@ -625,10 +685,10 @@ export class StudentKeysPanelComponent {
     this.drawer.set({ kind: 'catalogProvider' });
   }
 
-  protected openModelDrawer(preselected?: string): void {
+  protected openModelDrawer(provider: string): void {
     if (this.view().busy) return;
     this.dismissedError.set(this.view().addError);
-    this.modelProvider.set(preselected ?? this.modelProviderOptions()[0]?.value ?? '');
+    this.modelProvider.set(provider);
     this.modelId.set('');
     this.acceptRetention.set(false);
     this.submitted.set(false);
@@ -711,6 +771,13 @@ export class StudentKeysPanelComponent {
     this.catalogAdd.emit(id);
   }
 
+  /** Teacher: unpins a model the organization disabled; it leaves the list, so focus goes to the heading. */
+  protected removeStale(deploymentId: string): void {
+    if (this.view().busy) return;
+    this.returnFocusToModels = this.drawer()?.kind === 'model';
+    this.staleModelRemoved.emit(deploymentId);
+  }
+
   protected askRemove(model: StudentKeysModelView): void {
     if (this.view().busy) return;
     this.confirmRemove.set(model);
@@ -746,15 +813,16 @@ export class StudentKeysPanelComponent {
   }
 
   protected modelOf(row: GenericTableRow): StudentKeysModelView | undefined {
-    return this.view().models.find(model => model.deploymentId === row['deploymentId']);
+    return this.providerModels().find(model => model.deploymentId === row['deploymentId']);
   }
 
   /** The switch is blocked while a model awaits the retention acceptance, or is the last one. */
   protected modelDisabled(model: StudentKeysModelView): boolean {
-    return this.view().busy || model.needsAcceptance || model.lastEnabled;
+    return this.view().busy || model.needsAcceptance || model.lastEnabled || !!model.orgDisabled;
   }
 
   protected modelTooltip(model: StudentKeysModelView): string | null {
+    if (model.orgDisabled) return this.i18n.t('studentKeys.models.orgDisabled');
     if (model.needsAcceptance) return this.i18n.t('studentKeys.models.needsAcceptance');
     if (model.lastEnabled) return this.i18n.t('studentKeys.models.lastEnabled');
     return null;
@@ -766,10 +834,8 @@ export class StudentKeysPanelComponent {
     });
   }
 
-  protected retentionBadge(model: StudentKeysModelView): {
-    readonly tone: 'success' | 'primary' | 'gold';
-    readonly key: string;
-  } {
+  protected retentionBadge(model: StudentKeysModelView): RetentionBadge {
+    if (model.orgDisabled) return ORG_DISABLED_BADGE;
     if (model.retentionClass === 'FORCED_NO_STORE') return RETENTION_BADGE.FORCED_NO_STORE;
     return model.accepted
       ? RETENTION_BADGE.NOT_VISIBLE_TO_OWNER

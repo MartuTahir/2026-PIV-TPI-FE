@@ -361,7 +361,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/sections/:sectionId/content/:nodeId/edit',
         canMatch: [permissionGuard('editRoadmap')],
-        title: titleOf('roadmapNodes.newContentHeading'),
+        title: titleOf('courseBuilder.editNodeHeading'),
         canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
@@ -386,7 +386,7 @@ export const COURSES_ROUTES: Routes = [
       {
         path: 'general/content/:nodeId/edit',
         canMatch: [permissionGuard('editRoadmap')],
-        title: titleOf('roadmapNodes.newContentHeading'),
+        title: titleOf('courseBuilder.editNodeHeading'),
         canActivate: [roadmapCreationGuard],
         canDeactivate: [unsavedChangesGuard],
         providers: provideRoadmapEditor(),
@@ -405,6 +405,32 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('../roadmap/pages/content-node-create-page/content-node-create-page.component').then(
             m => m.ContentNodeCreatePageComponent,
+          ),
+      },
+      // «Añadir a la sección → Actividad o recurso»: the wizard of the resources as a page.
+      {
+        path: 'general/sections/:sectionId/resource-wizard',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('resourceWizard.newTitle'),
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/resource-wizard-page/resource-wizard-page.component').then(
+            m => m.ResourceWizardPageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/resource-wizard',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('resourceWizard.newTitle'),
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/resource-wizard-page/resource-wizard-page.component').then(
+            m => m.ResourceWizardPageComponent,
           ),
       },
       // An HTML page of the course, shown as a web page and never as source.
@@ -600,6 +626,8 @@ export const COURSES_ROUTES: Routes = [
       },
       {
         path: 'sections/:sectionId',
+        title: titleOf('courses.sectionDetail.breadcrumbSection'),
+        data: { breadcrumbHidden: true },
         canActivate: [cohortCapabilityGuard('readCourseContent', 'participants')],
         loadComponent: () =>
           import('./pages/cohort-section-detail-page/cohort-section-detail-page.component').then(
@@ -871,6 +899,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'questions/new',
+            canMatch: [permissionGuard('writeTheoreticalBank')],
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
             loadComponent: () =>
@@ -880,6 +909,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'questions/:itemId/edit',
+            canMatch: [permissionGuard('writeTheoreticalBank')],
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
             loadComponent: () =>
@@ -890,6 +920,7 @@ export const COURSES_ROUTES: Routes = [
           {
             // HU108: import questions into this course's bank from a file. Same constant as the bank button.
             path: IMPORT_QUESTIONS_PATH,
+            canMatch: [permissionGuard('writeTheoreticalBank')],
             title: () => inject(I18nPort).t('theoryBankUi.import.title'),
             loadComponent: () =>
               import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(

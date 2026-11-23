@@ -41,7 +41,10 @@ import {
   MotorAttemptResult,
   MotorExperienceBreakdown,
 } from '../../practical-review/data-access/attempt-feedback.models';
-import { AttemptLifeOutcomeState } from '../../data-access/attempt-life-outcome.models';
+import {
+  AttemptLifeOutcomeState,
+  isLifeOutcomeResultsHidden,
+} from '../../data-access/attempt-life-outcome.models';
 import {
   AttemptEconomicBreakdown,
   EconomicAccountNow,
@@ -766,12 +769,13 @@ export class AttemptSettlementService {
         if (state.kind === 'timeout') {
           if (state.lastBreakdown) {
             // The wait also ends on coins or items still pending: lives already confirmed in the
-            // last answer stay confirmed, so the pending blocks do not hold the result.
-            const lives = lifeOutcomeStateFromBreakdown(state.lastBreakdown);
+            // last answer stay confirmed, and hidden exam results stay RESULTS_HIDDEN instead of
+            // falling back to a retryable unconfirmed-lives timeout.
+            const lives = this.lifeOutcomeOfBreakdown(state.lastBreakdown, motor);
             return of({
               ...this.settlementFromBreakdown(state.lastBreakdown, motor),
               lifeOutcomeState:
-                lives.kind === 'confirmed'
+                lives.kind === 'confirmed' || isLifeOutcomeResultsHidden(lives)
                   ? lives
                   : { kind: 'timeout', retryable: state.retryable },
             });
@@ -825,6 +829,21 @@ export class AttemptSettlementService {
     );
   }
 
+  private lifeOutcomeOfBreakdown(
+    breakdown: AttemptEconomicBreakdown,
+    motor: MotorAttemptResult,
+  ): AttemptLifeOutcomeState {
+    const raw = lifeOutcomeStateFromBreakdown(breakdown);
+    const resultsHidden =
+      breakdown.source === 'PENDING_CLOSURE' &&
+      motor.status === MOTOR_STATUS_COMPLETED &&
+      motor.score === null &&
+      motor.verdict === null;
+    return resultsHidden && raw.kind === 'pending'
+      ? { ...raw, pendingReason: 'RESULTS_HIDDEN' }
+      : raw;
+  }
+
   /** Builds {@link AttemptSettlement} directly from Motor's economic breakdown without ledger calls. */
   private settlementFromBreakdown(
     breakdown: AttemptEconomicBreakdown,
@@ -841,7 +860,7 @@ export class AttemptSettlementService {
       };
     }
 
-    const lifeOutcomeState = lifeOutcomeStateFromBreakdown(breakdown);
+    const lifeOutcomeState = this.lifeOutcomeOfBreakdown(breakdown, motor);
 
     const livesStatus = breakdown.lives?.status ?? 'PENDING';
     const coinsStatus = breakdown.coins?.status ?? 'PENDING';

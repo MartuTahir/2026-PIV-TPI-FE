@@ -138,6 +138,16 @@ describe('blockReasonOf (HU-14)', () => {
     );
   });
 
+  it('does not offer a recovery node that has no challenge yet', () => {
+    const empty = act('r', 'theoretical-challenge', { livesPolicy: 'RECOVERY' });
+    expect(blockReasonOf(roadmap(), empty, progress([], 0))).toBe('node_unavailable');
+    const ready = act('r', 'theoretical-challenge', {
+      livesPolicy: 'RECOVERY',
+      challengeId: 'c-1',
+    });
+    expect(blockReasonOf(roadmap(), ready, progress([], 0))).not.toBe('node_unavailable');
+  });
+
   it('reports a node that is on but whose challenge is not published', () => {
     const waiting = act('x', 'practical-challenge', { available: true, challengePublished: false });
     expect(blockReasonOf(roadmap(), waiting, progress())).toBe('challenge_not_published');
@@ -153,7 +163,10 @@ describe('blockReasonOf (HU-14)', () => {
   });
 
   it('offers the recovery challenge only to a student without lives', () => {
-    const recovery = act('r-1', 'theoretical-challenge', { livesPolicy: 'RECOVERY' });
+    const recovery = act('r-1', 'theoretical-challenge', {
+      livesPolicy: 'RECOVERY',
+      challengeId: 'c-recovery',
+    });
     const rm = roadmap({ sections: [{ ...unit, activities: [recovery] }] });
 
     // With free lives the backend refuses it (`lives_available`), and the front mirrors that.

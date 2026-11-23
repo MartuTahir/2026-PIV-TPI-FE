@@ -353,7 +353,16 @@ const COHORT_KEYS = keysOf(
   'biomes',
   'professors',
 );
-const UNIT_KEYS = keysOf('ref', 'name', 'description', 'isVisible', 'sections', 'challenges');
+const UNIT_KEYS = keysOf(
+  'ref',
+  'name',
+  'description',
+  'isVisible',
+  'materials',
+  'pendingFiles',
+  'sections',
+  'challenges',
+);
 const SECTION_KEYS = keysOf(
   'ref',
   'name',
@@ -533,8 +542,14 @@ function unitOf(value: unknown, path: string, state: NormalizeState): unknown {
   if (!isPlainObject(value)) return value;
   const unit = pick(value, path, UNIT_KEYS, state);
   withDefault(unit, 'isVisible', true);
+  withDefault(unit, 'materials', []);
+  withDefault(unit, 'pendingFiles', []);
   withDefault(unit, 'sections', []);
   withDefault(unit, 'challenges', []);
+  mapField(unit, 'materials', path, state, (item, itemPath) => materialOf(item, itemPath, state));
+  mapField(unit, 'pendingFiles', path, state, (item, itemPath) =>
+    isPlainObject(item) ? pick(item, itemPath, PENDING_FILE_KEYS, state) : item,
+  );
   mapField(unit, 'sections', path, state, (item, itemPath) => sectionOf(item, itemPath, state));
   mapField(unit, 'challenges', path, state, (item, itemPath) => challengeOf(item, itemPath, state));
   return unit;

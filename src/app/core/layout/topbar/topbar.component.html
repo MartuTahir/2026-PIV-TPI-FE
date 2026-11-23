@@ -2,8 +2,26 @@
   @if (showCoursePill()) {
     <app-student-course-pill />
   }
+  <app-home-course-pill />
   @if (hasOrganizationContext()) {
     <app-course-pill-menu [routePrefix]="routePrefix()" />
+    @if (adminHomeCourseScope.active()) {
+      <app-course-picker
+        class="admin-home-course-picker"
+        appearance="pill"
+        [inline]="true"
+        [labelHidden]="true"
+        [allowEmptyOptions]="true"
+        [selectOnTab]="true"
+        [label]="'admin.backoffice.home.course.label' | t"
+        [allLabel]="'admin.courseCatalog.allCourses' | t"
+        [allowAll]="adminHomeCourseScope.allowAll()"
+        [value]="adminHomeCourseScope.value()"
+        [extraIds]="adminHomeCourseScope.extraIds()"
+        [extraNames]="adminHomeCourseScope.extraNames()"
+        (valueChange)="adminHomeCourseScope.select($event)"
+      />
+    }
     <!-- Messages and notifications go together: the student tour points at both at once. -->
     <div class="inbox">
       @if (hasChat()) {
@@ -179,13 +197,6 @@
             </li>
           }
         </ul>
-
-        <a class="menu-item" [routerLink]="termsPath()" (click)="closeMenu()">
-          <svg class="tpi-icon" aria-hidden="true" focusable="false">
-            <use href="#nav-report" />
-          </svg>
-          {{ 'navbar.sidebar.terms' | t }}
-        </a>
 
         <app-account-preferences (navigated)="closeMenu()" />
 

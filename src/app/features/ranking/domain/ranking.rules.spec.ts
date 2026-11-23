@@ -22,6 +22,7 @@ function row(over: Partial<RankingRow>): RankingRow {
     fileNumber: '0',
     avatar: defaultAvatar('unspecified'),
     xpTotal: 1000,
+    levelProgressPct: null,
     nodeLevel: 5,
     percentile: 0,
     zone: 'none',

@@ -1,14 +1,31 @@
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, catchError, forkJoin, from, map, mergeMap, of, timeout, toArray } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  forkJoin,
+  from,
+  map,
+  mergeMap,
+  of,
+  switchMap,
+  timeout,
+  toArray,
+} from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { APPEALS_PATH } from '../../challenges/theoretical-challenges/data-access/appeal-queue.service';
 import type { PendingAppeal } from '../../challenges/theoretical-challenges/data-access/appeal.models';
-import { PENDING_BY_CONTENT_PATH } from '../../challenges/theoretical-challenges/data-access/manual-correction.service';
-import type { PendingByContent } from '../../challenges/theoretical-challenges/data-access/manual-correction.models';
+import {
+  PENDING_BY_CONTENT_PATH,
+  PENDING_CORRECTIONS_PATH,
+} from '../../challenges/theoretical-challenges/data-access/manual-correction.service';
+import type {
+  PendingByContent,
+  PendingCorrection,
+} from '../../challenges/theoretical-challenges/data-access/manual-correction.models';
 import type { CohortSummary } from '../../courses/data-access/cohort-dashboard.models';
 import {
   cohortProgressEndpoint,
@@ -22,7 +39,7 @@ import { ProfessorCourseOverview } from './professor-overview.models';
 /** A read slower than this shows as "no data": it cannot hold the to-do list back. */
 const READ_TIMEOUT_MS = 10000;
 /**
- * Courses read at the same time. Each one is four requests and the browser opens only a few
+ * Courses read at the same time. Each one is four or five requests and the browser opens only a few
  * connections per host: reading all eight at once queued the last ones past the timeout, and the
  * table came back empty.
  */
@@ -42,6 +59,41 @@ export function mostUrgentContentId(items: readonly PendingByContent[] | null): 
     .filter(item => !!due(item))
     .sort((a, b) => (due(a) ?? '').localeCompare(due(b) ?? ''));
   return (dated[0] ?? open[0])?.contentId ?? null;
+}
+
+/**
+ * Challenges with answers waiting for the professor. A challenge can hold several contents, so the
+ * contents are grouped by their challenge; one the service sends without it counts on its own.
+ *
+ * @param items the pending answers of each content
+ * @returns how many challenges wait, or `null` when the list could not be read
+ */
+export function challengesToGrade(items: readonly PendingByContent[] | null): number | null {
+  if (!items) return null;
+  return new Set(
+    items.filter(item => item.pending > 0).map(item => item.challengeId ?? item.contentId),
+  ).size;
+}
+
+/**
+ * Attempts waiting for a grade in each content. The service lists the pending answers, one per
+ * question: the answers of one student to one content are one attempt (a student has one attempt
+ * of a content waiting at a time). An answer without its student counts on its own.
+ *
+ * @param answers the pending answers of a course, or null when they could not be read
+ * @returns attempts by content id, or `null` when unread
+ */
+export function attemptsByContent(
+  answers: readonly PendingCorrection[] | null,
+): ReadonlyMap<string, number> | null {
+  if (!answers) return null;
+  const attempts = new Map<string, Set<string>>();
+  for (const answer of answers) {
+    const students = attempts.get(answer.contentId) ?? new Set<string>();
+    students.add(answer.studentId ?? `answer:${answer.correctionId}`);
+    attempts.set(answer.contentId, students);
+  }
+  return new Map([...attempts].map(([content, students]) => [content, students.size]));
 }
 
 /**
@@ -80,9 +132,17 @@ export class ProfessorOverviewService {
       summary: this.read<CohortSummary>(cohortSummaryEndpoint(id)),
       progress: this.read<ApiResponse<RoadmapCohortProgressWire>>(cohortProgressEndpoint(id)),
       answers: this.read<PendingByContent[]>(PENDING_BY_CONTENT_PATH, params),
+      // The appeals themselves, for the oldest one and the widget of the home.
       appeals: this.read<PendingAppeal[]>(APPEALS_PATH, params),
     }).pipe(
-      map(({ summary, progress, answers, appeals }) => {
+      // Only a course with answers waiting asks for them, to count the attempts behind them.
+      switchMap(read =>
+        (read.answers?.some(item => item.pending > 0)
+          ? this.read<PendingCorrection[]>(PENDING_CORRECTIONS_PATH, params)
+          : of(read.answers ? [] : null)
+        ).pipe(map(pending => ({ ...read, attempts: attemptsByContent(pending) }))),
+      ),
+      map(({ summary, progress, answers, appeals, attempts }) => {
         const wire = progress?.data ?? null;
         const dues = (answers ?? [])
           .map(item => item.nextTeacherDueAt ?? item.nextDueAt)
@@ -93,12 +153,15 @@ export class ProfessorOverviewService {
           name: cohortDisplayName(cohort),
           active: wire?.activeLast7Days ?? wire?.activeLast_7Days ?? null,
           enrolled: wire?.totalEnrolled ?? null,
-          // One row per challenge: the home counts challenges with something to grade, not answers.
-          pendingChallenges: answers ? answers.filter(item => item.pending > 0).length : null,
+          // The home counts challenges with something to grade, not answers nor contents.
+          pendingChallenges: challengesToGrade(answers),
           answersContentId: mostUrgentContentId(answers),
           nextDueAt: dues[0] ?? null,
           appeals: appeals?.length ?? null,
           requests: summary ? (summary.enrollments.byStatus.PENDING ?? 0) : null,
+          pendingByContent: answers,
+          pendingAttempts: attempts,
+          pendingAppeals: appeals,
         };
       }),
     );

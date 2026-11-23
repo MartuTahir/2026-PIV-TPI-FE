@@ -14,10 +14,12 @@ import {
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
+import type { NotebookPdfSettings } from './notebook-pdf-settings.models';
 import type { NotebookSettings } from './notebook-settings.models';
 import { NotebookSettingsService } from './notebook-settings.service';
 
 const URL = '/api/llm/admin/notebook/settings';
+const PDF_URL = '/api/llm/admin/notebook/settings/pdf';
 
 const values = {
   notebook_enabled: true,
@@ -106,5 +108,47 @@ describe('NotebookSettingsService', () => {
     request.flush(body);
 
     expect(result?.updatedBy).toBe('admin-1');
+  });
+
+  it('reads the PDF summaries quietly, with the read-only fields when they come', () => {
+    let result: NotebookPdfSettings | undefined;
+    service.pdfSettings().subscribe(value => (result = value));
+
+    const request = http.expectOne(PDF_URL);
+    expect(request.request.method).toBe('GET');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({
+      pdf_enabled: true,
+      pdf_max_pages: 12,
+      service_enabled: false,
+      technical_max_pages: 100,
+    });
+
+    expect(result).toEqual({
+      pdfEnabled: true,
+      pdfMaxPages: 12,
+      serviceEnabled: false,
+      technicalMaxPages: 100,
+    });
+  });
+
+  it('sends only the two PDF values, in snake_case, and returns what was stored', () => {
+    let result: NotebookPdfSettings | undefined;
+    service
+      .savePdf({
+        pdfEnabled: true,
+        pdfMaxPages: 8,
+        serviceEnabled: true,
+        technicalMaxPages: 100,
+      } as NotebookPdfSettings)
+      .subscribe(value => (result = value));
+
+    const request = http.expectOne(PDF_URL);
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(request.request.body).toEqual({ pdf_enabled: true, pdf_max_pages: 8 });
+    request.flush({ pdf_enabled: true, pdf_max_pages: 8 });
+
+    expect(result).toEqual({ pdfEnabled: true, pdfMaxPages: 8 });
   });
 });

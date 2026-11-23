@@ -58,6 +58,27 @@
   white-space: nowrap;
 }
 
+.points-value.is-changed {
+  animation: points-pulse 0.7s ease-out;
+}
+
+@keyframes points-pulse {
+  0% {
+    transform: scale(1.25);
+    color: var(--tpi-primary);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .points-value.is-changed {
+    animation: none;
+  }
+}
+
 .points-value.is-error {
   color: var(--tpi-danger);
 }

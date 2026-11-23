@@ -91,7 +91,12 @@ function toRouletteTile(prize: ChestStudentPrize | OrderChestReward, i18n: I18nP
   selector: 'app-chest-roulette',
   imports: [ItemArtComponent],
   template: `
-    <div #track class="roulette" [class.spinning]="spinning()" [class.looping]="looping()">
+    <div
+      #track
+      class="roulette tpi-card tpi-studs"
+      [class.spinning]="spinning()"
+      [class.looping]="looping()"
+    >
       <span class="marker" aria-hidden="true"></span>
       <ol
         #strip

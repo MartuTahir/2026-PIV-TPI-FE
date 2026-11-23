@@ -15,7 +15,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { Router } from '@angular/router';
 
 import { Subscription, concat, defer, switchMap, toArray } from 'rxjs';
 
@@ -32,10 +31,6 @@ import {
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import {
-  organizationPathPrefix,
-  scopeOrganizationPath,
-} from '../../../../../core/organization/organization-route.util';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
@@ -258,7 +253,6 @@ export class GradingPlanTabComponent {
   private readonly languageCatalog = inject(LanguageCatalogService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
-  private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -900,15 +894,6 @@ export class GradingPlanTabComponent {
     if (index >= 0) return LEVEL_ICONS[index % LEVEL_ICONS.length];
     return this.selectedTemplate() ? 'folder' : 'sliders';
   });
-  /** The way to recalculate earlier attempts, for a teacher who may use it. */
-  readonly recalculationLink = computed(() =>
-    this.permissions.can('recalculateGrades')
-      ? scopeOrganizationPath(
-          organizationPathPrefix(this.router.url),
-          '/challenges/practical/recalculation/' + encodeURIComponent(this.challengeId()),
-        )
-      : null,
-  );
 
   thresholdError(): string {
     const issue = this.issues().find(candidate => candidate.target === 'threshold');

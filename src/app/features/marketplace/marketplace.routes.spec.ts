@@ -120,6 +120,13 @@ function setup(
           path: 'marketplace',
           children: blankRoutes(MARKETPLACE_ROUTES),
         },
+        {
+          path: 'o/:slug',
+          children: [
+            ...courseMarketRoutes(),
+            { path: 'marketplace', children: blankRoutes(MARKETPLACE_ROUTES) },
+          ],
+        },
       ]),
       { provide: TokenStoreService, useValue: stubStore(roles) },
       {
@@ -246,6 +253,14 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     await harness.navigateByUrl(legacyUrl);
 
     expect(router.url).toBe(redirectedUrl);
+  });
+
+  it('keeps the organization prefix of the legacy URL', async () => {
+    const router = setup(['PROFESSOR']);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/o/tup/marketplace/course/c-1/goals?returnTo=%2Fx');
+
+    expect(router.url).toBe('/o/tup/courses/c-1/market/goals?returnTo=%2Fx');
   });
 
   it('redirects /courses/:cohortId/market/chests/publish to /chests/new', async () => {

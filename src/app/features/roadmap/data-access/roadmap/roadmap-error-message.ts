@@ -47,6 +47,7 @@ const LEGACY_CODES: Readonly<Record<string, string>> = {
   'date.restricted': 'ROADMAP_DATE_RESTRICTED',
   'group.restricted': 'ROADMAP_GROUP_RESTRICTED',
   'graph.availability-window-invalid': 'ROADMAP_AVAILABILITY_WINDOW_INVALID',
+  // Only a backend older than tpi-roadmap#526 sends it: since then the start and end can be deleted.
   'node.boundary-required': 'ROADMAP_NODE_BOUNDARY_REQUIRED',
   'node.leaves-without-path': 'ROADMAP_NODE_LEAVES_WITHOUT_PATH',
   'node.prerequisite-duplicate': 'ROADMAP_NODE_PREREQUISITE_DUPLICATE',

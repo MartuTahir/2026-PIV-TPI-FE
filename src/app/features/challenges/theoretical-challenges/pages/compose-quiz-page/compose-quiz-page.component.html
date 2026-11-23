@@ -301,6 +301,17 @@
                     [listLabel]="'myQuiz.composer.view.list' | t"
                     [listTitle]="'myQuiz.composer.view.listTitle' | t"
                   />
+                  @if (isEditing() && challengeId()) {
+                    <a
+                      genericButton
+                      variant="secondary"
+                      [routerLink]="['/challenges/theoretical/history', challengeId()]"
+                      [queryParams]="historyQuery()"
+                      (click)="leaveForHistory()"
+                    >
+                      {{ 'quizHistory.action' | t }}
+                    </a>
+                  }
                   @if (!readOnly()) {
                     <ng-container [ngTemplateOutlet]="addMenu" />
                   }
@@ -525,6 +536,13 @@
             />
           }
         }
+        @if (audienceNobody()) {
+          <generic-callout
+            class="audience-validation"
+            tone="warning"
+            [title]="'challengeAudience.nobodyPicked' | t"
+          />
+        }
         <app-quiz-review-step
           [rows]="questionRows()"
           [navigationLabel]="navigationLabel()"
@@ -562,8 +580,9 @@
     (tabChange)="onAddTab($event)"
     [aiAvailable]="canCreateAiQuiz()"
     [picked]="pickedLines()"
-    [written]="writtenAdded() + pendingWritten()"
+    [written]="writtenCount()"
     [adding]="addingPicked()"
+    [confirmBlocked]="addConfirmBlocked()"
     (closed)="requestCloseAdd()"
     (confirm)="confirmPicked()"
     (remove)="removePicked($event)"
@@ -925,7 +944,7 @@
             type="button"
             size="sm"
             [attr.aria-label]="'myQuiz.composer.closeEditorProblems' | t"
-            (click)="editorProblems.set([])"
+            (click)="dismissEditorProblems()"
           >
             <generic-icon name="close" [size]="16" />
           </button>

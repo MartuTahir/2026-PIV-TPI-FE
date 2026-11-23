@@ -3,9 +3,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
+  effect,
   inject,
   input,
   output,
+  signal,
 } from '@angular/core';
 
 import { GenericBadge, GenericButton, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
@@ -29,7 +32,16 @@ import { QuizQuestionRow } from './quiz-composer.models';
 export class QuizQuestionRowComponent {
   private readonly i18n = inject(I18nPort);
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.pulseTimer));
+  }
+
   readonly row = input.required<QuizQuestionRow>();
+
+  /** True for a moment after the points change, so the professor sees the share being recalculated. */
+  protected readonly pointsChanged = signal(false);
+  private lastPoints: string | null = null;
+  private pulseTimer: ReturnType<typeof setTimeout> | undefined;
 
   readonly edit = output<void>();
 
@@ -53,6 +65,16 @@ export class QuizQuestionRowComponent {
   readonly metaLine = computed(() =>
     [this.row().typeLabel, ...(this.row().categories ?? [])].join(' · '),
   );
+
+  private readonly pulseOnChange = effect(() => {
+    const points = this.row().pointsInput;
+    const previous = this.lastPoints;
+    this.lastPoints = points;
+    if (previous === null || previous === points) return;
+    clearTimeout(this.pulseTimer);
+    this.pointsChanged.set(true);
+    this.pulseTimer = setTimeout(() => this.pointsChanged.set(false), 700);
+  });
 
   /** The entries of the ⋮ menu, in the order Figma's menu lists them. */
   readonly menuItems = computed<GenericMenuItem[]>(() => {

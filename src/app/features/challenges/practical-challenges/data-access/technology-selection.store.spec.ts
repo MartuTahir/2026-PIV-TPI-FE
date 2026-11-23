@@ -282,6 +282,77 @@ describe('TechnologySelectionStore', () => {
     expect(store.disabledReason(limited)).toBe('No template');
   });
 
+  it('offers every entry under a VPCR challenge so the incompatible ones read as disabled', () => {
+    fakeLanguageCatalog().options.set([
+      option('java', { language: 'JAVA' }),
+      option('sql', { language: 'SQL', kind: 'neutral' }),
+      option('angular', { kind: 'frontend' }),
+      option('h2', { kind: 'persistence' }),
+    ]);
+    store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+
+    expect(store.offeredOptions().map(entry => entry.id)).toEqual(['java', 'sql', 'angular', 'h2']);
+    const [java, sql, angular, h2] = store.options();
+    expect(store.disabledReason(java)).toBeNull();
+    expect(store.disabledReason(sql)).toBeNull();
+    expect(store.disabledReason(angular)).toBe('technologySelector.vpcrNotAllowed');
+    expect(store.disabledReason(h2)).toBe('technologySelector.vpcrNotAllowed');
+  });
+
+  it('keeps the catalog reason of an unavailable entry over the VPCR one', () => {
+    const unavailableJava = option('java', {
+      language: 'JAVA',
+      available: false,
+      reason: 'The base image is not published',
+    });
+    store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+
+    expect(store.disabledReason(unavailableJava)).toBe('The base image is not published');
+  });
+
+  describe('under a VPCR challenge', () => {
+    const LANGUAGES = [
+      option('java', { language: 'JAVA' }),
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+      option('angular', { language: 'TYPESCRIPT', framework: 'angular', kind: 'frontend' }),
+    ];
+
+    beforeEach(() => fakeLanguageCatalog().options.set(LANGUAGES));
+
+    it('replaces the pick instead of adding a second base language', async () => {
+      store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+      store.toggle('java', true);
+      await settle();
+      http.match(URL);
+
+      store.toggle('javascript', true);
+      await settle();
+
+      expect(store.selection()).toEqual(['javascript']);
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['javascript'],
+        challenge_type: 'VIRTUAL_PEER_CODE_REVIEW',
+      });
+    });
+
+    it('keeps the first standalone language when the type becomes VPCR', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settle();
+      http.match(URL);
+      expect(store.selection()).toEqual(['java', 'angular']);
+
+      store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+      await settle();
+      http.match(URL);
+
+      expect(store.selection()).toEqual(['java']);
+      expect(store.dropped()).toEqual(['angular']);
+    });
+  });
+
   describe('technology and modality picked together', () => {
     const JAVA = option('java', {
       language: 'JAVA',
@@ -871,6 +942,38 @@ describe('TechnologySelectionStore', () => {
         http.match(URL);
       });
 
+      it('draws no stack for a VPCR challenge and drops one a previous modality chose', async () => {
+        store.challengeType.set('ALGORITHMS');
+        await readStacks(BOTH);
+        store.toggle('java', true);
+        await settle();
+        http.match(URL);
+        store.chooseStack('spring-boot');
+        expect(store.chosenStackId()).toBe('spring-boot');
+
+        store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+        await settle();
+        http.match(URL);
+
+        expect(ids()).toEqual([]);
+        expect(store.chosenStackId()).toBeNull();
+        // The selector still draws, with only its "no specific stack" card.
+        expect(store.stackSelectorVisible()).toBe(true);
+      });
+
+      it('shows the stack selector only when a stack can be offered or the challenge is VPCR', async () => {
+        // Nothing read yet and not a VPCR challenge: there is nothing to draw.
+        store.challengeType.set('ALGORITHMS');
+        await settle();
+        http.match(URL);
+        expect(store.stackSelectorVisible()).toBe(false);
+
+        store.challengeType.set('VIRTUAL_PEER_CODE_REVIEW');
+        await settle();
+        http.match(URL);
+        expect(store.stackSelectorVisible()).toBe(true);
+      });
+
       it('hides every stack of another technology under refactoring once C# is ticked', async () => {
         fakeLanguageCatalog().options.set([
           option('java', {
@@ -1317,28 +1420,57 @@ describe('TechnologySelectionStore', () => {
       expect(store.chosenStackId()).toBe('spring-boot');
     });
 
-    it('drops the database of the previous stack when switching to one without it', async () => {
+    it('unticks the database when a stack without it is chosen, straight from the one with it', async () => {
       await readStacks();
       store.chooseStack('spring-boot-jpa-h2');
       await settlePick();
       expect(store.selection()).toEqual(['java', 'h2']);
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
 
-      // With the database in the pick, the stack that carries none is not offered: the author
-      // removes the database first instead of losing that choice when switching stacks.
-      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+      store.chooseStack('spring-boot');
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
+    });
+
+    it('moves to the stack without the database when the database row is unticked', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot-jpa-h2');
+      await settlePick();
 
       store.toggle('h2', false);
       await settlePick();
-      expect(store.chosenStackId()).toBeNull();
-      expect(store.stackBlocks()['spring-boot']).toBeNull();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
     });
 
-    it('blocks the database row while the chosen stack brings none', async () => {
+    it('moves to the stack with the database when the database row is ticked', async () => {
+      await readStacks();
+      store.chooseStack('spring-boot');
+      await settlePick();
+      expect(store.technologyBlocks()['h2']).toBeNull();
+
+      store.toggle('h2', true);
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot-jpa-h2');
+      expect(store.selection()).toEqual(['java', 'h2']);
+    });
+
+    it('keeps the database row off for refactoring, which refuses Spring Boot with JPA/H2', async () => {
+      store.challengeType.set('REFACTORING');
       await readStacks();
       store.chooseStack('spring-boot');
       await settlePick();
 
-      expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+      expect(store.technologyBlocks()['h2']).toBe('CHALLENGE_TYPE_UNSUPPORTED');
+      store.toggle('h2', true);
+      await settlePick();
+
+      expect(store.chosenStackId()).toBe('spring-boot');
+      expect(store.selection()).toEqual(['java']);
     });
 
     it('blocks a technology that stands alone once another one is picked', async () => {
@@ -1371,14 +1503,18 @@ describe('TechnologySelectionStore', () => {
       await settlePick();
     });
 
-    it('blocks a stack without a database when the project already picked one', async () => {
+    it('offers both Spring stacks once the database is ticked without a stack', async () => {
       await readStacks();
       store.toggle('java', true);
       store.toggle('h2', true);
       await settlePick();
 
-      expect(store.stackBlocks()['spring-boot']).toBe('PERSISTENCE_CONFLICT');
+      expect(store.stackBlocks()['spring-boot']).toBeNull();
       expect(store.stackBlocks()['spring-boot-jpa-h2']).toBeNull();
+
+      store.chooseStack('spring-boot');
+      await settlePick();
+      expect(store.selection()).toEqual(['java']);
     });
 
     describe('the database a stack carries', () => {
@@ -1419,11 +1555,11 @@ describe('TechnologySelectionStore', () => {
         expect(composition.stackId).toBe('spring-boot-jpa-h2');
       });
 
-      it('keeps blocking the database row of a stack that carries none', async () => {
+      it('lets the database row of a stack that carries none switch it to its twin', async () => {
         await pickWithStack('spring-boot');
         http.match(URL);
 
-        expect(store.technologyBlocks()['h2']).toBe('STACK_WITHOUT_DATABASE');
+        expect(store.technologyBlocks()['h2']).toBeNull();
       });
 
       it('keeps sending the database when no stack carries it', async () => {

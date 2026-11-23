@@ -30,6 +30,7 @@ import { SubmissionTrackingService } from '../../../data-access/submission-track
 import { AppealsCountService } from '../../data-access/appeals-count.service';
 import { ChallengeAudience } from '../../data-access/challenge-audience.models';
 import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
+import { ContentCatalogService } from '../../data-access/content-catalog.service';
 import { PendingCorrection, SuggestionStatus } from '../../data-access/manual-correction.models';
 import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
@@ -245,6 +246,10 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     reload: pageReload,
   };
 
+  /** The quiz history: its versions, or a failed read, whose value() throws as the real resource's. */
+  const historyEntries = signal<{ versionNumber: number }[] | undefined>(undefined);
+  const historyFails = signal(false);
+
   const catalogValue = signal({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
   const versionsValue = signal([
     { versionNumber: 1, contentReference: 'old-content' },
@@ -404,6 +409,18 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         { provide: ChallengesService, useValue: challengesServiceMock },
         { provide: ChallengeAudienceService, useValue: audienceServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
+        {
+          provide: ContentCatalogService,
+          useValue: {
+            historyResource: () => ({
+              hasValue: () => !historyFails() && historyEntries() !== undefined,
+              value: () => {
+                if (historyFails()) throw new Error('ResourceValueError');
+                return historyEntries();
+              },
+            }),
+          },
+        },
         { provide: ManualCorrectionService, useValue: manualCorrectionMock },
         { provide: ToastService, useValue: { success } },
         { provide: StudentExceptionsService, useValue: exceptionsServiceMock },
@@ -1155,6 +1172,22 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     const fixture = render();
     expect(appealsServiceMock.resource.mock.calls[0]?.[0]()).toBe('challenge-1');
     expect(fixture.componentInstance.appealsTooltipText()).not.toBe('Sin cuestionario asociado');
+  });
+
+  it('muestra la versión del cuestionario, la misma del Historial', () => {
+    historyEntries.set([{ versionNumber: 1 }, { versionNumber: 6 }, { versionNumber: 3 }]);
+    const fixture = render();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.context')?.textContent).toContain(
+      '6',
+    );
+  });
+
+  it('si falla la lectura del historial, Seguimiento sigue visible con la versión del Motor', () => {
+    historyFails.set(true);
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.context')?.textContent).toContain('2');
+    expect(host.querySelectorAll('.stats generic-stat').length).toBeGreaterThan(0);
   });
 
   it('cuenta las apelaciones por desafío, para sumar las de todas sus versiones', () => {

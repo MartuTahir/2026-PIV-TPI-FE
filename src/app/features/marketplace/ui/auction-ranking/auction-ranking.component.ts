@@ -13,12 +13,16 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { auctionView, minBid, myBidState } from '../../data-access/auction-bid-rules';
 import { RankingWindow, rankingWindow } from '../../data-access/auction-ranking-window';
+import { auctionStage } from '../../data-access/auction-stage';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
   AuctionRanking,
   StudentAuctionItem,
 } from '../../data-access/course-auctions-student.models';
 import { parseMarketDateTime } from '../../data-access/offer-publication';
+
+/** How a closed auction went for the student. */
+export type AuctionResult = 'WON' | 'LOST';
 
 /** The student's own bid in an auction. */
 export interface OwnBidSummary {
@@ -111,7 +115,24 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
             [attr.data-flash]="flashOn('standing')"
           >
             <generic-icon [name]="m.position === 1 ? 'trophy' : 'user'" [size]="20" />
-            @if (m.position === 1) {
+            @if (closed()) {
+              <!-- The result comes from the final status of the bid, as in the Resultado card. -->
+              @if (result(); as r) {
+                <strong>{{ 'marketplace.studentAuctions.ranking.banner.' + r | t }}</strong>
+                @if (r === 'WON') {
+                  <span class="detail">
+                    {{ 'marketplace.studentAuctions.ranking.wonDetail' | t }}
+                  </span>
+                }
+              } @else {
+                <strong>
+                  {{
+                    'marketplace.studentAuctions.ranking.banner.finalPosition'
+                      | t: { position: m.position, total: m.total }
+                  }}
+                </strong>
+              }
+            } @else if (m.position === 1) {
               <strong>{{ 'marketplace.studentAuctions.ranking.banner.LEADING' | t }}</strong>
               <span class="detail">
                 {{ 'marketplace.studentAuctions.ranking.leadingDetail' | t }}
@@ -156,11 +177,13 @@ const TONE_BY_POSITION: Readonly<Record<number, string>> = { 1: 'gold', 2: 'silv
           <ng-container [ngTemplateOutlet]="emptyTpl" />
         }
       } @else {
-        @if (state() !== 'NONE') {
+        @if (bannerKey(); as key) {
           <div class="banner" [attr.data-state]="state()" [attr.data-flash]="flashOn('standing')">
             <generic-icon [name]="state() === 'LEADING' ? 'trophy' : 'user'" [size]="20" />
-            <strong>{{ 'marketplace.studentAuctions.ranking.banner.' + state() | t }}</strong>
-            <span class="detail">{{ bannerDetail() }}</span>
+            <strong>{{ 'marketplace.studentAuctions.ranking.banner.' + key | t }}</strong>
+            @if (bannerDetail(); as detail) {
+              <span class="detail">{{ detail }}</span>
+            }
           </div>
         }
 
@@ -254,12 +277,33 @@ export class AuctionRankingComponent {
    * row and `leader` the leading bid shown without the ranking.
    */
   readonly flash = input<ReadonlySet<string>>(new Set());
+  /**
+   * How a closed auction went for the student, from the final status of their bid (WINNING or
+   * RELEASED). Without it the banner infers the result from the leading amount.
+   */
+  readonly result = input<AuctionResult | null>(null);
 
   protected readonly view = computed(() => auctionView(this.auction(), this.now()));
   protected readonly state = computed(() =>
     myBidState(this.auction(), this.myBid()?.amount, this.now()),
   );
   protected readonly leaderAmount = computed(() => this.auction().bestBid ?? null);
+  /**
+   * The auction no longer takes bids (closed, cancelled or past its end): the banner stops telling
+   * the live standing. Who won comes only from `result`, never from the place or the amounts.
+   */
+  protected readonly closed = computed(
+    () => auctionStage(this.auction(), this.now()).stage === 'closed',
+  );
+  /**
+   * Banner title without the ranking: the standing while open; once closed, the result of the bid,
+   * or no banner while it is unknown (a cancelled auction, or one still settling).
+   */
+  protected readonly bannerKey = computed((): string | null => {
+    const state = this.state();
+    if (!this.closed()) return state === 'NONE' ? null : state;
+    return this.result();
+  });
 
   private readonly youLabel = computed(() => {
     this.i18n.lang();
@@ -311,6 +355,12 @@ export class AuctionRankingComponent {
   protected readonly bannerDetail = computed(() => {
     this.i18n.lang();
     const own = this.myBid()?.amount;
+    if (this.closed()) {
+      // A closed auction can no longer be won: no "missing to lead".
+      return this.bannerKey() === 'WON'
+        ? this.i18n.t('marketplace.studentAuctions.ranking.wonDetail')
+        : '';
+    }
     if (this.state() === 'LEADING') {
       return this.i18n.t('marketplace.studentAuctions.ranking.leadingDetail');
     }

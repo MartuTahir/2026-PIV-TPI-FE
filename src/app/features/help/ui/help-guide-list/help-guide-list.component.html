@@ -1,114 +1,80 @@
-@if (guides(); as flat) {
-  @if (layout() === 'cards') {
-    <ul class="cards">
-      @for (guide of flat; track guide.id) {
-        <li>
-          <generic-card padding="none" fill stack>
-            <app-help-guide-art
-              class="thumb"
-              [tone]="guide.tone ?? 'info'"
-              [icon]="guide.icon"
-              [scheme]="guide.scheme"
-            />
-            <div class="body">
-              <h3 class="title">{{ guide.title }}</h3>
-              <p class="purpose">{{ guide.purpose }}</p>
-              <div class="foot">
-                <a
-                  genericButton
-                  variant="secondary"
-                  size="sm"
-                  [routerLink]="[]"
-                  [queryParams]="{ article: guide.id }"
-                  queryParamsHandling="merge"
-                  [attr.aria-label]="'helpCenter.readGuideNamed' | t: { title: guide.title }"
-                >
-                  {{ 'helpCenter.readGuide' | t }}
-                </a>
-              </div>
-            </div>
-          </generic-card>
-        </li>
+<!-- Number and chapter of a manual guide, over its title; a hand-written guide has neither. -->
+<ng-template #eyebrow let-guide>
+  @if (guide.number || guide.chapter) {
+    <span class="eyebrow">
+      @if (guide.number) {
+        <span class="number">{{ guide.number }}</span>
       }
-    </ul>
-  } @else {
-    <ul class="rows">
-      @for (guide of flat; track guide.id) {
-        <li>
-          <a
-            class="guide-link"
-            [routerLink]="[]"
-            [queryParams]="{ article: guide.id }"
-            queryParamsHandling="merge"
-          >
-            <app-help-guide-art
-              class="thumb"
-              [tone]="guide.tone ?? 'info'"
-              [icon]="guide.icon"
-              [scheme]="guide.scheme"
-            />
-            <span class="text">
-              <span class="title">{{ guide.title }}</span>
-              <span class="purpose">{{ guide.purpose }}</span>
-            </span>
-            <generic-icon name="chevron" [size]="20" />
-          </a>
-        </li>
+      @if (guide.chapter) {
+        <span class="chapter">{{ guide.chapter }}</span>
       }
-    </ul>
+    </span>
   }
-} @else {
-  @for (chapter of chapters(); track chapter.key) {
-    <generic-disclosure
-      class="task-group"
-      titleVariant="heading"
-      [title]="chapter.title"
-      [count]="chapter.guides.length"
-      [open]="openKeys().has(chapter.key)"
-      (openChange)="chapterToggled.emit({ key: chapter.key, open: $event })"
-    >
-      @if (layout() === 'cards') {
-        <ul class="cards cards-plain">
-          @for (guide of chapter.guides; track guide.id) {
-            <li>
-              <generic-card>
-                <a
-                  class="guide-link"
-                  [routerLink]="[]"
-                  [queryParams]="{ article: guide.id }"
-                  queryParamsHandling="merge"
-                >
-                  @if (guide.number) {
-                    <span class="number">{{ guide.number }}</span>
-                  }
-                  <span class="title">{{ guide.title }}</span>
-                </a>
-              </generic-card>
-            </li>
-          }
-        </ul>
-      } @else {
-        <ul class="tasks">
-          @for (guide of chapter.guides; track guide.id) {
-            <li>
+</ng-template>
+
+@if (layout() === 'cards') {
+  <ul class="cards">
+    @for (guide of guides(); track guide.id) {
+      <li>
+        <generic-card padding="none" fill stack>
+          <app-help-guide-art
+            class="thumb"
+            [tone]="guide.tone ?? 'info'"
+            [icon]="guide.icon"
+            [scheme]="guide.scheme"
+          />
+          <div class="body">
+            <ng-container
+              [ngTemplateOutlet]="eyebrow"
+              [ngTemplateOutletContext]="{ $implicit: guide }"
+            />
+            <h3 class="title">{{ guide.title }}</h3>
+            <p class="purpose">{{ guide.purpose }}</p>
+            <div class="foot">
               <a
-                class="guide-link"
+                genericButton
+                variant="secondary"
+                size="sm"
                 [routerLink]="[]"
                 [queryParams]="{ article: guide.id }"
                 queryParamsHandling="merge"
+                [attr.aria-label]="'helpCenter.readGuideNamed' | t: { title: guide.title }"
               >
-                @if (guide.number) {
-                  <span class="number">{{ guide.number }}</span>
-                }
-                <span class="text">
-                  <span class="title">{{ guide.title }}</span>
-                </span>
-                <generic-icon name="chevron" [size]="20" />
+                {{ 'helpCenter.readGuide' | t }}
               </a>
-            </li>
-          }
-        </ul>
-      }
-    </generic-disclosure>
-  }
+            </div>
+          </div>
+        </generic-card>
+      </li>
+    }
+  </ul>
+} @else {
+  <ul class="rows">
+    @for (guide of guides(); track guide.id) {
+      <li>
+        <a
+          class="guide-link"
+          [routerLink]="[]"
+          [queryParams]="{ article: guide.id }"
+          queryParamsHandling="merge"
+        >
+          <app-help-guide-art
+            class="thumb"
+            [tone]="guide.tone ?? 'info'"
+            [icon]="guide.icon"
+            [scheme]="guide.scheme"
+          />
+          <span class="text">
+            <ng-container
+              [ngTemplateOutlet]="eyebrow"
+              [ngTemplateOutletContext]="{ $implicit: guide }"
+            />
+            <span class="title">{{ guide.title }}</span>
+            <span class="purpose">{{ guide.purpose }}</span>
+          </span>
+          <generic-icon name="chevron" [size]="20" />
+        </a>
+      </li>
+    }
+  </ul>
 }

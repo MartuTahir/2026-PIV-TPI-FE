@@ -913,9 +913,27 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
   );
   app.get(
     '/api/llm/admin/institutional-calibration/runs',
-    templateAdminRoute((req, res) =>
-      send(res, 200, { items: [...institutional.runs].reverse().map(institutionalRun) }),
-    ),
+    templateAdminRoute((req, res) => {
+      const readInteger = value =>
+        value === undefined ? null : /^-?\d+$/.test(String(value)) ? Number(value) : NaN;
+      const limit = readInteger(req.query.limit);
+      const offset = readInteger(req.query.offset);
+      if (
+        (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > 100)) ||
+        (offset !== null && (!Number.isSafeInteger(offset) || offset < 0))
+      ) {
+        return problem(res, 400, 'validation_error', 'Paginación inválida.');
+      }
+      const runs = [...institutional.runs].reverse();
+      const start = offset ?? 0;
+      const end = limit === null ? undefined : start + limit;
+      return send(res, 200, {
+        items: runs.slice(start, end).map(institutionalRun),
+        total: runs.length,
+        limit,
+        offset,
+      });
+    }),
   );
   app.post(
     '/api/llm/admin/institutional-calibration/runs',

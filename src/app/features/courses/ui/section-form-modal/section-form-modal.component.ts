@@ -15,13 +15,18 @@ import {
   GenericCallout,
   GenericInput,
   GenericDrawer,
+  GenericSelect,
   GenericSwitch,
   GenericTabs,
   GenericTextarea,
+  type GenericSelectOption,
   type GenericTabItem,
 } from '@2026-p4-fe/ui';
 import { PrerequisitePickerComponent } from '../../../roadmap/ui/prerequisite-picker/prerequisite-picker.component';
 import type { PrerequisiteSection } from '../../../roadmap/domain/prerequisite-options';
+import { isValidMinXp, parseMinXp } from '../../../roadmap/domain/rule-tree';
+import type { Biome } from '../../../roadmap/data-access/roadmap/biomes';
+import { BIOME_LABEL, SELECTABLE_BIOMES } from '../../../roadmap/ui/labels';
 
 import { SectionResponse } from '../../data-access/section.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -38,17 +43,26 @@ export interface SectionFormValue {
   isVisible: boolean;
   /** Units the student has to complete before this one; empty when none was picked. */
   prerequisiteIds?: string[];
+  /** Optional minimum XP required to unlock the section or subsection. */
+  minXp?: number;
+  /** Look of the roadmap unit on the map; only when the form shows the map fields. */
+  biome?: Biome;
 }
 
 type SectionFormTab = 'information' | 'prerequisites';
 
 const TITLE_MAX_LENGTH = 200;
+/** A roadmap unit's name, as the roadmap service accepts it. */
+const MAP_TITLE_MIN_LENGTH = 3;
+const MAP_TITLE_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 1000;
+const DEFAULT_BIOME: Biome = 'Forest';
 
 /**
  * Presentational modal to create or edit a cohort section (US #2197 — T2).
  *
- * Validates the title locally (required, trimmed, up to 200 chars), keeps the
+ * Validates the title locally (required, trimmed, up to 200 chars; 3 to 80 with the map fields,
+ * which add the roadmap unit's biome), keeps the
  * entered data on server errors, and blocks the submit button while a request
  * is in flight. The parent owns the API call, submitting and requestError state.
  * Focus handling (first field on open, return to opener on close) is provided by
@@ -63,6 +77,7 @@ const DESCRIPTION_MAX_LENGTH = 1000;
     GenericCallout,
     GenericInput,
     GenericDrawer,
+    GenericSelect,
     GenericSwitch,
     GenericTabs,
     GenericTextarea,
@@ -108,6 +123,20 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             aria-labelledby="section-form-tab-prerequisites"
           >
             <p class="hint">{{ 'courses.sectionForm.prerequisitesHint' | t }}</p>
+            <generic-input
+              class="xp-field"
+              type="number"
+              [stepper]="false"
+              inputmode="numeric"
+              [min]="0"
+              [label]="'graphEditor.unlock.xpAria' | t"
+              [placeholder]="'graphEditor.unlock.xpPlaceholder' | t"
+              [hint]="'requirementsPicker.xpHint' | t"
+              [error]="minXpError()"
+              [value]="minXpText()"
+              [disabled]="submitting()"
+              (valueChange)="minXpText.set($event)"
+            />
             <app-prerequisite-picker
               [label]="'courses.sectionForm.prerequisitesLabel' | t"
               [sections]="prerequisiteOptions()"
@@ -123,23 +152,34 @@ const DESCRIPTION_MAX_LENGTH = 1000;
             cdkFocusInitial
             [label]="'courses.sectionForm.title' | t"
             [placeholder]="'courses.sectionForm.titlePlaceholder' | t"
-            [maxlength]="titleMaxLength"
+            [maxlength]="titleMaxLength()"
             [hint]="titleHint()"
             [error]="titleError()"
             [disabled]="submitting()"
             [(value)]="title"
           />
 
-          <generic-textarea
-            [label]="'courses.sectionForm.description' | t"
-            [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
-            [rows]="5"
-            [showCount]="true"
-            [maxLength]="descriptionMaxLength"
-            [error]="descriptionError()"
-            [disabled]="submitting()"
-            [(value)]="description"
-          />
+          @if (showDescription()) {
+            <generic-textarea
+              [label]="'courses.sectionForm.description' | t"
+              [placeholder]="'courses.sectionForm.descriptionPlaceholder' | t"
+              [rows]="5"
+              [showCount]="true"
+              [maxLength]="descriptionMaxLength"
+              [error]="descriptionError()"
+              [disabled]="submitting()"
+              [(value)]="description"
+            />
+          }
+
+          @if (showMapFields()) {
+            <generic-select
+              [label]="'nodeWizard.sectionBiome' | t"
+              [options]="biomeOptions()"
+              [disabled]="submitting()"
+              [(value)]="biomeValue"
+            />
+          }
 
           <generic-switch
             [label]="'courses.sectionForm.visible' | t"
@@ -184,6 +224,15 @@ const DESCRIPTION_MAX_LENGTH = 1000;
       margin: 0;
     }
 
+    .prerequisites {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .xp-field {
+      max-width: 16rem;
+    }
+
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -210,14 +259,57 @@ export class SectionFormModalComponent {
   /** Existing section to prefill the form when editing. */
   readonly section = input<SectionResponse | null>(null);
   readonly submitting = input(false);
+  /** Whether to show the description field; false for roadmap-only units that store no description. */
+  readonly showDescription = input(true);
   /** Offers the prerequisites tab: units the student completes before this one. */
   readonly showPrerequisites = input(false);
   /** Units that can be required, as the picker lists them. */
   readonly prerequisiteOptions = input<readonly PrerequisiteSection[]>([]);
+  /** Initial minimum XP to prefill when editing with prerequisites enabled. */
+  readonly initialMinXp = input<number | undefined>(undefined);
+  /**
+   * Adds the roadmap unit's map field (biome) and asks for the name the roadmap accepts (3 to 80
+   * characters). Creating a section from the roadmap map turns it on; the Courses views do not.
+   */
+  readonly showMapFields = input(false);
+  readonly biome = signal<Biome>(DEFAULT_BIOME);
+
+  /** Biomes a unit can have (the ones the backend stores), by their translated name. */
+  readonly biomeOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return SELECTABLE_BIOMES.map(biome => ({
+      value: biome,
+      label: this.i18n.t(BIOME_LABEL[biome].label),
+    }));
+  });
+
+  /** String bridge of the biome selector with the union. */
+  get biomeValue(): string {
+    return this.biome();
+  }
+  set biomeValue(value: string | undefined) {
+    if (value && (SELECTABLE_BIOMES as readonly string[]).includes(value)) {
+      this.biome.set(value as Biome);
+    }
+  }
 
   readonly activeTab = signal<SectionFormTab>('information');
   /** Units picked as prerequisites, in course order. */
   readonly prerequisiteIds = signal<readonly string[]>([]);
+  /** Minimum XP as typed in the prerequisites step; blank means no minimum. */
+  readonly minXpText = linkedSignal(() => {
+    const initial = this.initialMinXp();
+    return initial !== undefined ? String(initial) : '';
+  });
+  readonly parsedMinXp = computed(() => parseMinXp(this.minXpText()));
+  readonly invalidMinXp = computed(() => {
+    const parsed = this.parsedMinXp();
+    return parsed !== undefined && !isValidMinXp(parsed);
+  });
+  readonly minXpError = computed(() => {
+    this.i18n.lang();
+    return this.invalidMinXp() ? this.i18n.t('requirementsPicker.xpInvalid') : '';
+  });
 
   /** Tabs of the form; the rule only exists where the roadmap owns the section. */
   readonly tabs = computed<GenericTabItem[]>(() => {
@@ -226,10 +318,11 @@ export class SectionFormModalComponent {
       { id: 'information', label: this.i18n.t('courses.sectionForm.tabs.information') },
     ];
     if (this.showPrerequisites()) {
+      const xpCount = this.parsedMinXp() !== undefined && !this.invalidMinXp() ? 1 : 0;
       tabs.push({
         id: 'prerequisites',
         label: this.i18n.t('courses.sectionForm.tabs.prerequisites'),
-        count: this.prerequisiteIds().length,
+        count: this.prerequisiteIds().length + xpCount,
       });
     }
     return tabs;
@@ -257,8 +350,11 @@ export class SectionFormModalComponent {
   readonly isVisible = linkedSignal(() => this.section()?.isVisible ?? this.defaultVisible());
   readonly hasSubmitted = signal(false);
 
-  readonly titleMaxLength = TITLE_MAX_LENGTH;
-  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength}`);
+  readonly titleMinLength = computed(() => (this.showMapFields() ? MAP_TITLE_MIN_LENGTH : 1));
+  readonly titleMaxLength = computed(() =>
+    this.showMapFields() ? MAP_TITLE_MAX_LENGTH : TITLE_MAX_LENGTH,
+  );
+  readonly titleHint = computed(() => `${this.title().length} / ${this.titleMaxLength()}`);
   protected readonly descriptionMaxLength = DESCRIPTION_MAX_LENGTH;
 
   readonly modalTitle = computed(() => {
@@ -316,17 +412,42 @@ export class SectionFormModalComponent {
     this.i18n.lang();
     const title = this.title().trim();
     if (!title) return this.i18n.t('courses.sectionForm.errors.titleRequired');
-    return title.length <= TITLE_MAX_LENGTH
+    const min = this.titleMinLength();
+    const max = this.titleMaxLength();
+    if (this.showMapFields()) {
+      return title.length >= min && title.length <= max
+        ? ''
+        : this.i18n.t('nodeWizard.nameRange', { min, max });
+    }
+    return title.length <= max
       ? ''
-      : this.i18n.t('courses.sectionForm.errors.titleLength', { max: TITLE_MAX_LENGTH });
+      : this.i18n.t('courses.sectionForm.errors.titleLength', { max });
   });
 
   readonly descriptionError = computed(() => {
-    if (!this.hasSubmitted() || this.description().length <= DESCRIPTION_MAX_LENGTH) return '';
+    if (
+      !this.showDescription() ||
+      !this.hasSubmitted() ||
+      this.description().length <= DESCRIPTION_MAX_LENGTH
+    )
+      return '';
     this.i18n.lang();
     return this.i18n.t('courses.sectionForm.errors.descriptionLength', {
       max: DESCRIPTION_MAX_LENGTH,
     });
+  });
+
+  /**
+   * Whether the first step is complete, so the next one may be opened: a name that fits and a
+   * description that fits. The strip of steps shows the later ones locked until then.
+   */
+  readonly canAdvance = computed(() => {
+    const title = this.title().trim();
+    return (
+      title.length >= this.titleMinLength() &&
+      title.length <= this.titleMaxLength() &&
+      this.description().length <= DESCRIPTION_MAX_LENGTH
+    );
   });
 
   /** Position of the step on screen among the tabs. */
@@ -360,15 +481,25 @@ export class SectionFormModalComponent {
   submit(event?: Event): void {
     event?.preventDefault();
     this.hasSubmitted.set(true);
-    if (this.titleError() || this.descriptionError()) return;
+    if (this.titleError() || this.descriptionError()) {
+      this.activeTab.set('information');
+      return;
+    }
+    if (this.showPrerequisites() && this.invalidMinXp()) {
+      this.activeTab.set('prerequisites');
+      return;
+    }
 
+    const minXp = this.showPrerequisites() ? this.parsedMinXp() : undefined;
     this.submitted.emit({
       title: this.title().trim(),
-      description: this.description().trim(),
+      description: this.showDescription() ? this.description().trim() : '',
       isVisible: this.isVisible(),
       ...(this.prerequisiteIds().length > 0
         ? { prerequisiteIds: [...this.prerequisiteIds()] }
         : {}),
+      ...(minXp !== undefined ? { minXp } : {}),
+      ...(this.showMapFields() ? { biome: this.biome() } : {}),
     });
   }
 }

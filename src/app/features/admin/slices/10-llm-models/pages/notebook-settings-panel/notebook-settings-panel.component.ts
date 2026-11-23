@@ -6,6 +6,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
@@ -45,6 +46,7 @@ import {
   type NotebookSettingsValues,
 } from '../../data-access/notebook-settings.models';
 import { NotebookSettingsService } from '../../data-access/notebook-settings.service';
+import { NotebookPdfSettingsSectionComponent } from '../notebook-pdf-settings-section/notebook-pdf-settings-section.component';
 
 /** A course of the organization, as the page already knows it. */
 export interface NotebookCourseLabel {
@@ -73,6 +75,7 @@ const PREFIX = 'admin.llm.notebookSettings';
     GenericSelect,
     GenericSkeleton,
     GenericSwitch,
+    NotebookPdfSettingsSectionComponent,
     TPipe,
   ],
   templateUrl: './notebook-settings-panel.component.html',
@@ -99,12 +102,18 @@ export class NotebookSettingsPanelComponent {
   protected readonly saveError = signal('');
   protected readonly saved = signal(false);
 
-  /** Unsaved edits: the page asks before leaving. */
-  readonly dirty = computed(() => {
+  /** "Resúmenes en PDF": its own resource and its own save. */
+  private readonly pdfSection = viewChild(NotebookPdfSettingsSectionComponent);
+  /** Unsaved edits of the notebook values themselves. */
+  protected readonly mainDirty = computed(() => {
     const draft = this.draft();
     const stored = this.baseline();
     return !!draft && !!stored && !sameValues(draft, stored);
   });
+  /** Unsaved edits of the notebook or of its PDF summaries: the page asks before leaving. */
+  readonly dirty = computed(() => this.mainDirty() || (this.pdfSection()?.dirty() ?? false));
+  /** The PDF summaries in the side summary; `null` while they load. */
+  protected readonly pdfPreview = computed(() => this.pdfSection()?.preview() ?? null);
 
   protected readonly errors = computed(() => {
     const draft = this.draft();
@@ -272,7 +281,7 @@ export class NotebookSettingsPanelComponent {
 
   protected save(): void {
     const draft = this.draft();
-    if (!draft || !this.dirty() || this.invalid() || this.saving()) return;
+    if (!draft || !this.mainDirty() || this.invalid() || this.saving()) return;
     this.saving.set(true);
     this.saveError.set('');
     this.saved.set(false);

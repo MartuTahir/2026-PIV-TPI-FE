@@ -6,6 +6,7 @@ import {
   isEditableActivity,
   minXpRuleCountOf,
   prerequisiteModeOf,
+  unitBoundariesOf,
   type Activity,
   type Section,
 } from './roadmap.models';
@@ -62,6 +63,15 @@ describe('boundary nodes (HU-64)', () => {
       isCountableActivity(activity({ type: 'practical-challenge', livesPolicy: 'RECOVERY' })),
     ).toBe(false);
     expect(isCountableActivity(activity({ boundary: 'end', type: 'theory' }))).toBe(false);
+  });
+
+  it('finds the start and the end of a unit, and nothing for a unit without them', () => {
+    const start = activity({ id: 's', name: 'Bienvenidos', boundary: 'start' });
+    const end = activity({ id: 'e', name: 'Felicitaciones', boundary: 'end' });
+    const theory = activity({ id: 't', type: 'theory' });
+
+    expect(unitBoundariesOf({ activities: [theory, end, start] })).toEqual({ start, end });
+    expect(unitBoundariesOf({ activities: [theory] })).toEqual({});
   });
 });
 

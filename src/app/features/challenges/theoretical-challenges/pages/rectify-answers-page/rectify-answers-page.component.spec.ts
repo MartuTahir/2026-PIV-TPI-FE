@@ -625,7 +625,7 @@ describe('RectifyAnswersPageComponent', () => {
     expect(service.resource.mock.calls[0]?.[0]()).toBe('content-1');
     expect(fixture.componentInstance.versionOptions().map(option => option.label)).toEqual([
       'Versión 2 (3 intentos)',
-      'Versión 1 (1 intentos)',
+      'Versión 1 (1 intento)',
     ]);
     versionsValue.set([]);
     fixture.detectChanges();
@@ -705,7 +705,8 @@ describe('RectifyAnswersPageComponent', () => {
     const host = render().nativeElement as HTMLElement;
     expect(host.textContent).toContain('Nota sugerida por IA: 1,50');
     expect(host.textContent).toContain('Nota sugerida por IA: 0,00');
-    expect(host.textContent).toContain('Sin sugerencia de IA');
+    // Without a suggestion there is nothing to say: no chip announcing the absence.
+    expect(host.textContent).not.toContain('Sin sugerencia de IA');
   });
 
   it('muestra abiertas y cortas en el orden del backend, sin alumnos ni tiempos', () => {
@@ -732,13 +733,11 @@ describe('RectifyAnswersPageComponent', () => {
         card.getAttribute('data-correction'),
       ),
     ).toEqual(['random-z', 'random-a', 'random-b']);
-    expect(host.textContent).toContain('Respuesta abierta');
-    expect(host.textContent).toContain('Respuesta corta');
     expect(host.innerHTML).not.toContain('private-student');
     expect(host.innerHTML).not.toContain('Persona secreta');
   });
 
-  it('muestra el contexto de cada respuesta sin identidad: aviso, pregunta, versión y referencia corta', () => {
+  it('muestra solo el contexto que ayuda a corregir, sin identidad ni datos técnicos', () => {
     value.set([
       answer({ correctionId: 'a1b2c3d4-e5f6', questionNumber: 4, gradedBy: 'AI' }),
       answer({ correctionId: 'z9y8x7w6-v5u4', questionNumber: undefined, gradedBy: 'TEACHER' }),
@@ -749,11 +748,12 @@ describe('RectifyAnswersPageComponent', () => {
     );
     const [first, second] = [...host.querySelectorAll<HTMLElement>('.grading-context')];
     expect(first.textContent).toContain('Pregunta 4');
-    expect(first.textContent).toContain('Versión 2 del contenido');
-    expect(first.textContent).toContain('Respuesta #a1b2c3');
     expect(first.textContent).toContain('Nota asentada por: IA');
     expect(second.textContent).not.toContain('Pregunta 4');
-    expect(second.textContent).toContain('Respuesta #z9y8x7');
+    expect(second.textContent).toContain('Nota asentada por: Docente');
+    // The version is already in the filters and the reference is only a technical id.
+    expect(host.textContent).not.toContain('Versión 2 del contenido');
+    expect(host.textContent).not.toContain('Respuesta #a1b2c3');
     expect(host.innerHTML).not.toContain('private-student');
   });
 
@@ -808,7 +808,10 @@ describe('RectifyAnswersPageComponent', () => {
     pending.complete();
     fixture.detectChanges();
     expect(page.submitting()).toBeNull();
-    expect(host.textContent).toContain('La nota rectificada quedó asentada.');
+    expect(page.justSettledId()).toBe('random-z');
+    expect(host.querySelector('[data-correction="random-z"]')?.textContent).toContain(
+      'Nota asentada',
+    );
     expect(page.typed()['random-z']).toBeUndefined();
     expect(page.reasons()['random-z']).toBeUndefined();
   });
@@ -833,8 +836,13 @@ describe('RectifyAnswersPageComponent', () => {
     await Promise.resolve();
     const alert = host.querySelector('[role="alert"]');
     expect(alert).not.toBeNull();
-    expect(alert?.textContent).toContain('Venció el plazo para modificar esta respuesta');
+    expect(alert?.textContent).toContain('El plazo de corrección de esta entrega ya cerró');
     expect(page.expired()).toBe(true);
+    // Trying again would fail the same way: the card says so and its button is off.
+    expect(page.lockedIds().has('random-z')).toBe(true);
+    const card = host.querySelector('[data-correction="random-z"]');
+    expect(card?.textContent).toContain('Plazo de corrección cerrado');
+    expect(card?.querySelector('generic-button[disabled], button[disabled]')).not.toBeNull();
     expect(page.typed()['random-z']).toBe('25');
     expect(page.reasons()['random-z']).toBe('Motivo suficiente');
   });
@@ -888,7 +896,7 @@ describe('RectifyAnswersPageComponent', () => {
     pending.next({ correctionId: 'random-z', pointsObtained: 10, challengeGraded: true });
     pending.complete();
     expect(reload).not.toHaveBeenCalled();
-    expect(page.notice()).toBe(false);
+    expect(page.justSettledId()).toBeNull();
   });
 
   it('pagina las respuestas de a diez y vuelve a la primera página al cambiar un filtro', () => {
@@ -909,6 +917,37 @@ describe('RectifyAnswersPageComponent', () => {
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1', result: 'partial' }));
     fixture.detectChanges();
     expect(shown()[0]).toBe('c-0');
+  });
+
+  it('no muestra el paginador cuando todas las respuestas entran en una página', () => {
+    value.set(Array.from({ length: 10 }, (_, i) => answer({ correctionId: `c-${i}` })));
+    const host = render().nativeElement as HTMLElement;
+    expect(host.querySelector('generic-pagination')).toBeNull();
+  });
+
+  it('enciende la tarjeta de la respuesta asentada y la apaga al editarla de nuevo', () => {
+    service.settle.mockReturnValue(
+      of({ correctionId: 'random-z', pointsObtained: 10, challengeGraded: true }),
+    );
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.typeReason('random-z', 'Motivo suficiente');
+    page.settle(answer());
+    fixture.detectChanges();
+    const card = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('[data-correction="random-z"]')
+        ?.closest('app-correction-card') ?? null;
+    expect(page.justSettledId()).toBe('random-z');
+    expect(card()?.classList.contains('is-confirmed')).toBe(true);
+    expect(card()?.textContent).toContain('Nota asentada');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.rectify-page > generic-callout'),
+    ).toBeNull();
+
+    page.type('random-z', '9');
+    fixture.detectChanges();
+    expect(card()?.classList.contains('is-confirmed')).toBe(false);
   });
 
   it('mantiene las respuestas a la vista mientras se recargan', () => {
@@ -998,28 +1037,33 @@ describe('RectifyAnswersPageComponent', () => {
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
     const bulkButton = [...host.querySelectorAll('generic-button')].find(btn =>
-      btn.textContent?.includes('Rectificar las'),
+      btn.textContent?.includes('Rectificar la'),
     );
     expect(bulkButton).toBeDefined();
-    expect(bulkButton?.textContent).toContain('Rectificar las 1 respuestas');
+    expect(bulkButton?.textContent).toContain('Rectificar la respuesta');
     expect(bulkButton?.getAttribute('disabled')).toBeNull();
 
-    // Sin pregunta elegida: queda deshabilitado y muestra ayuda visible
+    // Sin pregunta elegida: queda deshabilitado
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1' }));
     fixture.detectChanges();
     const noQuestionBtn = [...host.querySelectorAll('generic-button')].find(btn =>
-      btn.textContent?.includes('Rectificar las'),
+      btn.textContent?.includes('Rectificar la'),
     );
     expect(noQuestionBtn?.querySelector('button')?.disabled).toBe(true);
+    // The disabled action explains how to enable it without opening the help.
     expect(host.querySelector('.bulk-question-help')?.textContent).toContain(
       'Elegí una pregunta para rectificar en masa',
     );
+    expect(noQuestionBtn?.querySelector('button')?.getAttribute('aria-describedby')).toBe(
+      'bulk-question-help',
+    );
+    expect(host.querySelector('.bulk-action-area app-field-help')).not.toBeNull();
 
     // Con pregunta elegida pero 0 respuestas
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1', question: '7', result: 'failed' }));
     fixture.detectChanges();
     const disabledButton = [...host.querySelectorAll('generic-button')].find(btn =>
-      btn.textContent?.includes('Rectificar las'),
+      btn.textContent?.includes('Rectificar la'),
     );
     expect(disabledButton?.textContent).toContain('Rectificar las 0 respuestas');
     expect(disabledButton?.querySelector('button')?.disabled).toBe(true);
@@ -1066,7 +1110,7 @@ describe('RectifyAnswersPageComponent', () => {
     expect(drawer?.textContent).toContain('Es lo que suben o bajan, sumadas');
 
     // Botón de confirmación con N
-    expect(drawer?.textContent).toContain('Rectificar 1 respuestas');
+    expect(drawer?.textContent).toContain('Rectificar la respuesta');
 
     // Cerrar drawer
     page.closeBulkDrawer();

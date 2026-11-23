@@ -605,7 +605,7 @@ describe('QuestionEditorPageComponent', () => {
       );
     });
 
-    it('keeps what the other types were holding, and clears only the type saved', () => {
+    it('R3-7: clears discarded drafts of other types on "Guardar y crear otra" so "Listo" leaves without confirmation', () => {
       const page = render();
       form().statement.set('Left in multiple choice');
       writeClaim();
@@ -613,11 +613,20 @@ describe('QuestionEditorPageComponent', () => {
       clickButton('Guardar y crear otra');
       fixture.detectChanges();
 
-      expect(page.visitedTypes()).toEqual(['MULTIPLE_CHOICE', 'TRUE_FALSE']);
+      expect(page.visitedTypes()).toEqual(['TRUE_FALSE']);
       expect(form().statement()).toBe('');
+      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(page.canLeave('/courses/course-1/question-bank')).toBe(true);
+      expect(page.pendingNavigation()).toBeNull();
+
+      page.done();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank'], {
+        queryParams: { created: 99 },
+      });
+
       chooseType('MULTIPLE_CHOICE');
-      expect(form().statement()).toBe('Left in multiple choice');
-      expect(page.hasUnsavedChanges()).toBe(true);
+      expect(form().statement()).toBe('');
     });
 
     it('does not ask about unsaved changes right after saving, but does once the next one is edited', () => {
@@ -992,13 +1001,16 @@ describe('QuestionEditorPageComponent', () => {
       );
     });
 
-    it('asks before leaving when a type the professor left holds edits', () => {
+    it('checks only the active form for unsaved changes when another visited type holds a draft', () => {
       const page = render();
       chooseType('MULTIPLE_CHOICE');
       form().statement.set('Left behind');
       chooseType('TRUE_FALSE');
       fixture.detectChanges();
 
+      expect(page.hasUnsavedChanges()).toBe(false);
+
+      chooseType('MULTIPLE_CHOICE');
       expect(page.hasUnsavedChanges()).toBe(true);
     });
 
@@ -2313,7 +2325,7 @@ describe('QuestionEditorPageComponent', () => {
   describe('open answer (HU13)', () => {
     const INSTRUCTIONS = 'Ej.: «Explicalo con un ejemplo propio»';
     const RUBRIC =
-      'Una respuesta correcta y completa. Se usa para sugerir la corrección cuando no corrige la IA; el alumno no la ve.';
+      'Una respuesta correcta y completa. La usa el corrector léxico para sugerir la corrección; el alumno no la ve.';
 
     const OPEN_ITEM: TheoryItem = {
       ...EXISTING_ITEM,

@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericDrawer,
+  GenericIcon,
   GenericImportButton,
   GenericModal,
   GenericStep,
@@ -25,11 +26,19 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CONTENT_FILE_ACCEPT, formatFileSize } from '../../data-access/course-content.models';
 import {
   CourseImportAssetsService,
   CourseImportLanguage,
 } from '../../data-access/course-import/course-import-assets.service';
 import type { CourseImportKeyLanguage } from '../../data-access/course-import/course-import.aliases';
+import {
+  ImportFilePlace,
+  ImportFilesPlan,
+  importPlaceText,
+  importPlacesOf,
+  planImportFiles,
+} from '../../data-access/course-import/course-import.files';
 import { parseCourseImport } from '../../data-access/course-import/course-import.parser';
 import {
   CourseImportDocument,
@@ -37,8 +46,11 @@ import {
   courseImportIssueKey,
 } from '../../data-access/course-import/course-import.schema';
 
-/** Steps in the order the teacher follows: ask an AI, fill the template, load the result. */
-const STEP_IDS = ['prompt', 'template', 'load'] as const;
+/**
+ * Steps in the order the teacher follows: ask an AI with the prompt and the template, load the
+ * result, then deliver the files the document declares as pending (optional).
+ */
+const STEP_IDS = ['guide', 'json', 'files'] as const;
 type DrawerStep = (typeof STEP_IDS)[number];
 /** The two read-and-edit viewers. */
 type EditableViewer = 'prompt' | 'template';
@@ -53,6 +65,22 @@ interface IssueRow {
   readonly column?: number;
 }
 
+/** A declared file in the preview: its name, and where it goes in words. */
+interface FileRow {
+  readonly name: string;
+  readonly place: string;
+}
+
+/** The file preview as the template shows it: names, and the translated reason of each rejection. */
+interface FileRows {
+  /** Pending files the document declares, matched or not. */
+  readonly declared: number;
+  readonly matched: readonly FileRow[];
+  readonly missing: readonly FileRow[];
+  readonly extra: readonly string[];
+  readonly rejected: readonly { readonly name: string; readonly reason: string }[];
+}
+
 /** 1-based line and column of a character offset. */
 function positionOf(text: string, offset: number): { line: number; column: number } {
   const before = text.slice(0, offset);
@@ -60,14 +88,21 @@ function positionOf(text: string, offset: number): { line: number; column: numbe
   return { line, column: offset - (before.lastIndexOf('\n') + 1) + 1 };
 }
 
+/** Two picks of the same file are one file: same name, size and modification time. */
+function fileKey(file: File): string {
+  return `${file.name}|${file.size}|${file.lastModified}`;
+}
+
 /** Name the template gets when the browser downloads it. */
 const TEMPLATE_FILE_NAME = 'plantilla-curso.json';
+/** Name the prompt and the template get together when the browser downloads them. */
+const GUIDE_FILE_NAME = 'prompt-y-plantilla-curso.md';
 
 /**
  * Drawer to create a whole course from one JSON document, as a three-step flow: (1) copy the prompt
- * for an AI assistant, (2) download or copy the template, (3) paste or pick the JSON, review it
- * (nothing is created here) and apply it to the cohort form. Steps are free to visit in any order,
- * because a teacher may already hold a JSON.
+ * and the template for an AI assistant, (2) paste or pick the JSON and review it (nothing is created
+ * here), (3) optionally deliver the files the document declares as pending. Steps are free to visit
+ * in any order, because a teacher may already hold a JSON.
  */
 @Component({
   selector: 'app-course-import-drawer',
@@ -76,6 +111,7 @@ const TEMPLATE_FILE_NAME = 'plantilla-curso.json';
     GenericButton,
     GenericCallout,
     GenericDrawer,
+    GenericIcon,
     GenericImportButton,
     GenericModal,
     GenericStepper,
@@ -97,6 +133,8 @@ export class CourseImportDrawerComponent {
   readonly apply = output<CourseImportDocument>();
   /** Language of the keys of the applied document, sent just before `apply` so the form can name paths. */
   readonly applyLanguages = output<Readonly<Record<string, CourseImportKeyLanguage>>>();
+  /** Files delivered with the document, sent just before `apply`; they are uploaded once the import stops. */
+  readonly applyFiles = output<readonly File[]>();
 
   /** Index into STEP_IDS of the visible step. */
   readonly currentStep = signal(0);
@@ -120,21 +158,25 @@ export class CourseImportDrawerComponent {
   readonly result = signal<CourseImportParseResult | null>(null);
   /** Set when the picked file cannot be read: the browser refused it, not the document. */
   readonly readError = signal('');
-  /** Text the AI tab says after a copy or a download. Also read by screen readers. */
+  /** Text the guide says after a copy or a download. Also read by screen readers. */
   readonly feedback = signal('');
-  /** Prompt shown read-only in the AI tab; empty until the tab is first opened. */
+  /** Prompt shown read-only in the guide; empty until the step is first opened. */
   readonly promptText = signal('');
   /** The prompt as the server shipped it, to restore it after the teacher edited it. */
   private readonly promptOriginal = signal('');
   readonly promptEdited = computed(() => this.promptText() !== this.promptOriginal());
   private promptLang: CourseImportLanguage | null = null;
-  /** Template shown read-only in its tab; empty until the tab is first opened. */
+  /** Template shown read-only in the guide; empty until the step is first opened. */
   readonly templateText = signal('');
   private readonly templateOriginal = signal('');
   readonly templateEdited = computed(() => this.templateText() !== this.templateOriginal());
   private templateLang: CourseImportLanguage | null = null;
   /** Text the picked file held; a review of any other text is a review of pasted or edited text. */
   private fileText = '';
+  /** Files delivered for the document's pending files, in the order they were picked. */
+  readonly files = signal<readonly File[]>([]);
+  /** Types the file picker offers: the ones the content upload accepts. */
+  readonly acceptFiles = CONTENT_FILE_ACCEPT;
 
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
@@ -155,6 +197,38 @@ export class CourseImportDrawerComponent {
       unit.challenges.some(challenge => challenge.type === 'PRACTICAL'),
     ),
   );
+
+  /** How the delivered files fit the reviewed document; null while there is no valid document. */
+  readonly filePlan = computed<ImportFilesPlan | null>(() => {
+    const document = this.result()?.document;
+    return this.canApply() && document ? planImportFiles(document, this.files()) : null;
+  });
+
+  readonly fileRows = computed<FileRows | null>(() => {
+    this.i18n.lang();
+    const plan = this.filePlan();
+    if (!plan) return null;
+    const document = this.result()?.document;
+    const places = document ? importPlacesOf(document) : new Map<string, ImportFilePlace>();
+    const placeOf = (sectionRef: string): string =>
+      importPlaceText(places.get(sectionRef), (key, params) => this.i18n.t(key, params));
+    return {
+      declared: plan.matched.length + plan.missing.length,
+      matched: plan.matched.map(match => ({
+        name: match.file.name,
+        place: placeOf(match.sectionRef),
+      })),
+      missing: plan.missing.map(item => ({
+        name: item.pending.name,
+        place: placeOf(item.sectionRef),
+      })),
+      extra: plan.extra.map(file => file.name),
+      rejected: plan.rejected.map(item => ({
+        name: item.file.name,
+        reason: this.i18n.t(`courses.import.ui.files.reason.${item.reason}`),
+      })),
+    };
+  });
 
   /** Issues listed at most; a document with many broken units would otherwise flood the drawer. */
   private static readonly MAX_ISSUE_ROWS = 50;
@@ -268,10 +342,38 @@ export class CourseImportDrawerComponent {
     if (file) void this.onFilesSelected([file]);
   }
 
+  /** Adds the picked files to the delivered ones; a file already listed is not listed twice. */
+  onFilesPicked(picked: FileList | File[]): void {
+    const known = new Set(this.files().map(fileKey));
+    const added = Array.from(picked).filter(file => {
+      const key = fileKey(file);
+      if (known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    this.files.update(list => [...list, ...added]);
+  }
+
+  onFilesDrop(event: DragEvent): void {
+    event.preventDefault();
+    const dropped = event.dataTransfer?.files;
+    if (dropped?.length) this.onFilesPicked(dropped);
+  }
+
+  removeFile(index: number): void {
+    this.files.update(list => list.filter((_, position) => position !== index));
+  }
+
+  /** Size of a delivered file in the list, in the same format the content pages use. */
+  formatSize(bytes: number): string {
+    return formatFileSize(bytes);
+  }
+
   applyImport(): void {
     const parsed = this.result();
     if (!parsed?.ok || !parsed.document) return;
     this.applyLanguages.emit(parsed.keyLanguages ?? {});
+    this.applyFiles.emit(this.files());
     this.apply.emit(parsed.document);
     this.openChange.emit(false);
   }
@@ -295,15 +397,16 @@ export class CourseImportDrawerComponent {
     this.goToStep(this.currentStep() - 1);
   }
 
-  /** Clears the last copy/download message and loads the preview the new step shows. */
+  /** Clears the last copy/download message and loads the texts the new step shows. */
   private enterStep(): void {
     this.feedback.set('');
-    const step = this.activeStep();
-    if (step === 'prompt') void this.loadPromptPreview();
-    if (step === 'template') void this.loadTemplatePreview();
+    if (this.activeStep() === 'guide') {
+      void this.loadPromptPreview();
+      void this.loadTemplatePreview();
+    }
   }
 
-  /** Reads the prompt once per language so the AI tab can show it before it is copied. */
+  /** Reads the prompt once per language so the guide can show it before it is copied. */
   private async loadPromptPreview(): Promise<void> {
     const lang = this.assetLang();
     if (this.promptLang === lang) return;
@@ -317,7 +420,7 @@ export class CourseImportDrawerComponent {
     this.promptText.set(prompt);
   }
 
-  /** Reads the template once per language so its tab can show it before it is downloaded. */
+  /** Reads the template once per language so the guide can show it before it is downloaded. */
   private async loadTemplatePreview(): Promise<void> {
     const lang = this.assetLang();
     if (this.templateLang === lang) return;
@@ -381,9 +484,7 @@ export class CourseImportDrawerComponent {
   }
 
   async copyPrompt(): Promise<void> {
-    const prompt =
-      this.promptText() ||
-      (await this.readAsset(() => firstValueFrom(this.assets.prompt(this.assetLang()))));
+    const prompt = await this.currentPrompt();
     if (prompt === null) return this.failAsset();
     const copied = await this.copyText(prompt);
     this.feedback.set(
@@ -392,9 +493,7 @@ export class CourseImportDrawerComponent {
   }
 
   async copyTemplate(): Promise<void> {
-    const template =
-      this.templateText() ||
-      (await this.readAsset(() => firstValueFrom(this.assets.template(this.assetLang()))));
+    const template = await this.currentTemplate();
     if (template === null) return this.failAsset();
     const copied = await this.copyText(template);
     this.feedback.set(
@@ -403,12 +502,53 @@ export class CourseImportDrawerComponent {
   }
 
   async downloadTemplate(): Promise<void> {
-    const template =
-      this.templateText() ||
-      (await this.readAsset(() => firstValueFrom(this.assets.template(this.assetLang()))));
+    const template = await this.currentTemplate();
     if (template === null) return this.failAsset();
     this.download(TEMPLATE_FILE_NAME, template, 'application/json');
     this.feedback.set(this.i18n.t('courses.import.ui.ai.downloaded'));
+  }
+
+  /** Copies the prompt and the template as one text: the prompt, then the template in a JSON block. */
+  async copyGuide(): Promise<void> {
+    const guide = await this.guideText();
+    if (guide === null) return this.failAsset();
+    const copied = await this.copyText(guide);
+    this.feedback.set(
+      this.i18n.t(copied ? 'courses.import.ui.ai.copied' : 'courses.import.ui.ai.copyFailed'),
+    );
+  }
+
+  /** Downloads the same text `copyGuide` copies, as one file. */
+  async downloadGuide(): Promise<void> {
+    const guide = await this.guideText();
+    if (guide === null) return this.failAsset();
+    this.download(GUIDE_FILE_NAME, guide, 'text/markdown');
+    this.feedback.set(this.i18n.t('courses.import.ui.ai.downloaded'));
+  }
+
+  /** The prompt as the teacher sees it, edits included; read from the server when the viewer is empty. */
+  private async currentPrompt(): Promise<string | null> {
+    return (
+      this.promptText() ||
+      (await this.readAsset(() => firstValueFrom(this.assets.prompt(this.assetLang()))))
+    );
+  }
+
+  /** The template as the teacher sees it, edits included; read from the server when the viewer is empty. */
+  private async currentTemplate(): Promise<string | null> {
+    return (
+      this.templateText() ||
+      (await this.readAsset(() => firstValueFrom(this.assets.template(this.assetLang()))))
+    );
+  }
+
+  /** The prompt, a blank line, and the template in a ```json block. Null when an asset cannot be read. */
+  private async guideText(): Promise<string | null> {
+    const prompt = await this.currentPrompt();
+    if (prompt === null) return null;
+    const template = await this.currentTemplate();
+    if (template === null) return null;
+    return `${prompt.trimEnd()}\n\n\`\`\`json\n${template.trimEnd()}\n\`\`\`\n`;
   }
 
   /** Reads an asset; null when it cannot be read, so the caller says so on screen. */
