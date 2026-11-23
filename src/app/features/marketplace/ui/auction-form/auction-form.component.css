@@ -52,8 +52,11 @@
   gap: var(--space-4);
 }
 
+/* One column that can shrink: the picked template's row (name, type, "Cambiar tipo") truncates on a
+   phone instead of widening the pane and scrolling the panel sideways. */
 .pane {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   min-width: 0;
   margin: 0;
@@ -310,12 +313,15 @@
   margin-inline: 0;
 }
 
+/* Pinned to the very bottom of the panel: it reaches down through the panel's own bottom padding
+   (`--editor-pad-bottom`), so the form never shows under it while it scrolls. */
 .is-single .form > .actions {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--editor-pad-bottom, 0px));
   z-index: 1;
   margin-top: auto;
-  padding: var(--space-2) 0;
+  margin-bottom: calc(-1 * var(--editor-pad-bottom, 0px));
+  padding: var(--space-2) 0 calc(var(--space-2) + var(--editor-pad-bottom, 0px));
   background: var(--bg-surface);
 }
 

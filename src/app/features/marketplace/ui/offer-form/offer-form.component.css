@@ -489,12 +489,15 @@ app-template-picker {
   padding: var(--space-2) 0 var(--space-3);
 }
 
+/* Pinned to the very bottom of the panel: it reaches down through the panel's own bottom padding
+   (`--editor-pad-bottom`), so the form never shows under it while it scrolls. */
 .offer-form.is-single .offer-actions {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--editor-pad-bottom, 0px));
   z-index: 1;
   margin-top: auto;
-  padding: var(--space-2) 0;
+  margin-bottom: calc(-1 * var(--editor-pad-bottom, 0px));
+  padding: var(--space-2) 0 calc(var(--space-2) + var(--editor-pad-bottom, 0px));
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface);
 }
