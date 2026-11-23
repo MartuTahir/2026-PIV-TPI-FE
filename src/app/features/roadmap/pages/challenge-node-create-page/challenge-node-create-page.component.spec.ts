@@ -5849,6 +5849,44 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(page.audienceFailedFor()).toBeNull();
   });
 
+  it('writes the audience of an edited quiz even when no question changed', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+    page.existingId.set(CREATED.id);
+    Object.defineProperty(page, 'composer', {
+      value: signal({ hasUnsavedComposition: () => false, selected: signal([]) }),
+    });
+    // The professor only added a student to the audience.
+    page.audienceSelection.set({ mode: 'RESTRICTED', groups: [], students: ['u-1'] });
+
+    (page as unknown as { saveEditedQuiz(): void }).saveEditedQuiz();
+
+    const write = http.expectOne(
+      req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+    );
+    expect(write.request.body).toEqual({ mode: 'RESTRICTED', groups: [], students: ['u-1'] });
+    write.flush({
+      mode: 'RESTRICTED',
+      groups: [],
+      students: ['u-1'],
+      updatedBy: null,
+      updatedAt: null,
+    });
+  });
+
+  it('writes nothing when an edited quiz has no new question and the audience did not change', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+    page.existingId.set(CREATED.id);
+    Object.defineProperty(page, 'composer', {
+      value: signal({ hasUnsavedComposition: () => false, selected: signal([]) }),
+    });
+
+    (page as unknown as { saveEditedQuiz(): void }).saveEditedQuiz();
+
+    http.expectNone(req => req.url.endsWith('/audience'));
+  });
+
   it('warns that the stored audience could not be read, instead of showing «Todos» as if it were true', () => {
     reachQuizContent();
     const http = TestBed.inject(HttpTestingController);
