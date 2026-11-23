@@ -1,5 +1,5 @@
-import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { FakeResizeObserver } from '../../../../core/testing/fake-resize-observer';
@@ -516,6 +516,28 @@ describe('StaffMovementsTableComponent', () => {
       expect(moreButtons(host)[0].querySelector('.tpi-sr-only')?.textContent).toContain(
         'accounting.movements.more',
       );
+    });
+
+    it('drops the avatar with the same width the columns follow', async () => {
+      const host = await render(rows([coins('c1', {})]));
+      await resize(host, 900);
+      expect(host.classList.contains('no-avatar')).toBe(false);
+      await resize(host, 750);
+      expect(host.classList.contains('no-avatar')).toBe(true);
+      expect(host.classList.contains('narrow')).toBe(false);
+    });
+
+    it('in the list of one student styles the layout its columns use, not the width of the box', async () => {
+      const host = await render(rows([coins('c1', {})]));
+      fixture.componentRef.setInput('showStudent', false);
+      // 450px of box is a phone for the page, but without the student column it holds the tablet
+      // layout: the stylesheet must not give the title the width of a phone.
+      await resize(host, 450);
+      expect(headers(host)).toContain('accounting.staffEconomy.col.amount');
+      expect(headers(host)).toContain('accounting.staffEconomy.col.date');
+      expect(host.classList.contains('narrow')).toBe(false);
+      await resize(host, 300);
+      expect(host.classList.contains('narrow')).toBe(true);
     });
 
     it('on a tablet joins what came in and what went out in one column', async () => {

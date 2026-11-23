@@ -81,6 +81,8 @@ const WIDE_MIN = 700;
 const MEDIUM_MIN = 520;
 /** Least width, in px, where "Más info" shows its text beside every column. */
 const ROOMY_MIN = 1040;
+/** Least width, in px, where the avatar fits beside the name with "Entrada" and "Salida" apart. */
+const AVATAR_MIN = 820;
 /** About what the column of the student takes: a list without it fits in that much less. */
 const STUDENT_COLUMN = 140;
 
@@ -111,6 +113,12 @@ const REQUESTERS: ReadonlySet<string> = new Set(['PROFESSOR', 'ADMIN', 'GESTOR']
   templateUrl: './staff-movements-table.component.html',
   styleUrl: './staff-movements-table.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The stylesheet decides with the same widths as the columns (`room`), never with a breakpoint of
+  // its own: in the list of one student the room is wider than the box, by the student column.
+  host: {
+    '[class.narrow]': "layout() === 'narrow'",
+    '[class.no-avatar]': '!avatarFits()',
+  },
 })
 export class StaffMovementsTableComponent {
   private readonly i18n = inject(I18nPort);
@@ -152,6 +160,12 @@ export class StaffMovementsTableComponent {
   protected readonly roomy = computed(() => {
     const room = this.room();
     return room === null || room >= ROOMY_MIN;
+  });
+
+  /** True while the avatar fits beside the name; below it the name keeps its room. */
+  protected readonly avatarFits = computed(() => {
+    const room = this.room();
+    return room === null || room >= AVATAR_MIN;
   });
 
   /** Columns of the detail grid: fewer as the table narrows, so no value is squeezed. */

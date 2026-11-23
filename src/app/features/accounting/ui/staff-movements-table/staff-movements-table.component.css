@@ -48,11 +48,9 @@
 }
 
 /* The avatar only repeats the name: it goes first, so "Entrada" and "Salida" stay apart beside the
-   column of the cards. */
-@container (width < 51.25rem) {
-  .who generic-avatar {
-    display: none;
-  }
+   column of the cards. The class comes from the same width the columns follow (`AVATAR_MIN`). */
+:host(.no-avatar) .who generic-avatar {
+  display: none;
 }
 
 /* Two lines for the name, cut with an ellipsis after the second one. */
@@ -89,14 +87,13 @@
   min-width: 0;
 }
 
-/* On a phone the name and the title share, in halves, the room the amount and the chevron leave
-   (about 11rem with the padding of the cells), so nothing scrolls sideways. */
-@container (width < 32.5rem) {
-  .summary,
-  .title {
-    width: max(4.5rem, calc((100cqi - 11rem) / 2));
-    max-width: none;
-  }
+/* On a phone (the `narrow` layout of the columns, the same decision) the name and the title share,
+   in halves, the room the amount and the chevron leave (about 11rem with the padding of the cells),
+   so nothing scrolls sideways. */
+:host(.narrow) .summary,
+:host(.narrow) .title {
+  width: max(4.5rem, calc((100cqi - 11rem) / 2));
+  max-width: none;
 }
 
 .file-number {
