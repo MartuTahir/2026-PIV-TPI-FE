@@ -9317,6 +9317,7 @@
       "whereTerm": "Dónde aplica",
       "usableInExamsTerm": "¿Se puede usar en exámenes?",
       "usableInExamsHint": "Si lo activás, también se puede usar en desafíos con nota.",
+      "usableInExamsSwitch": "Permitir en exámenes",
       "xpMultiplierTerm": "Multiplicador de XP",
       "coinsMultiplierTerm": "Multiplicador de monedas",
       "modeTerm": "Modo y duración",
@@ -9488,7 +9489,14 @@
       "tips": {
         "where": "En qué desafíos funciona el ítem. Todos los desafíos: teóricos y prácticos. Solo teóricos o Solo prácticos: únicamente ese tipo. Los exámenes se eligen aparte.",
         "boostMode": "Por tiempo: multiplica durante los minutos que configures, desde que el alumno lo equipa. Por intentos: multiplica en los próximos intentos que haga el alumno, en los desafíos donde aplique, tantos como configures.",
-        "rule": "Se gasta en cada intento: cada intento que termina descuenta uno, apruebe o no. Solo se gasta si el alumno aprueba: si desaprueba, conserva el intento para el próximo."
+        "rule": "Se gasta en cada intento: cada intento que termina descuenta uno, apruebe o no. Solo se gasta si el alumno aprueba: si desaprueba, conserva el intento para el próximo.",
+        "charges": "Cuántos fallos cubre el escudo: cada uno se absorbe sin que el alumno pierda una vida. De 1 a 99.",
+        "lives": "Cuántas vidas recupera el alumno al usarla. Nunca supera el máximo de vidas del curso. De 1 a 10.",
+        "multiplier": "Por cuánto se multiplica la XP que gana el alumno. Por ejemplo, 1.5 da 50 % más. Hasta x10.",
+        "coinsMultiplier": "Por cuánto se multiplican las monedas que gana el alumno. Por ejemplo, 1.5 da 50 % más. Hasta x10.",
+        "duration": "Cuántos minutos queda activo el potenciador desde que el alumno lo equipa. Hasta 20.160 minutos (14 días).",
+        "attempts": "En cuántos intentos de desafíos se aplica el potenciador. De 1 a 99.",
+        "usableInExams": "Si lo activás, el alumno también puede usarlo en desafíos con nota (exámenes)."
       }
     },
     "errors": {

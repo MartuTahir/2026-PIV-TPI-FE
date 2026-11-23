@@ -9317,6 +9317,7 @@
       "whereTerm": "Where it applies",
       "usableInExamsTerm": "Can it be used in exams?",
       "usableInExamsHint": "When enabled, this item can also be used in graded challenges.",
+      "usableInExamsSwitch": "Allow in exams",
       "xpMultiplierTerm": "XP multiplier",
       "coinsMultiplierTerm": "Coin multiplier",
       "modeTerm": "Mode and duration",
@@ -9488,7 +9489,14 @@
       "tips": {
         "where": "Which challenges the item works in. All challenges: theoretical and practical. Theoretical only or Practical only: just that kind. Exams are chosen separately.",
         "boostMode": "By time: it multiplies for the minutes you set, from when the student equips it. By attempts: it multiplies in the student's next attempts, in the challenges where it applies, as many as you set.",
-        "rule": "Used up on every attempt: each finished attempt uses one, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one."
+        "rule": "Used up on every attempt: each finished attempt uses one, passed or not. Only used up if the student passes: a failed exam keeps the attempt for the next one.",
+        "charges": "How many failures the shield covers: each one is absorbed without the student losing a life. From 1 to 99.",
+        "lives": "How many lives the student gets back when using it. It never goes over the course life limit. From 1 to 10.",
+        "multiplier": "How much the XP the student earns is multiplied. For example, 1.5 gives 50% more. Up to x10.",
+        "coinsMultiplier": "How much the coins the student earns are multiplied. For example, 1.5 gives 50% more. Up to x10.",
+        "duration": "How many minutes the booster stays active from the moment the student equips it. Up to 20,160 minutes (14 days).",
+        "attempts": "How many challenge attempts the booster applies to. From 1 to 99.",
+        "usableInExams": "When enabled, the student can also use it in graded challenges (exams)."
       }
     },
     "errors": {

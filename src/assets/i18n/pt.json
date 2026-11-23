@@ -9317,6 +9317,7 @@
       "whereTerm": "Onde se aplica",
       "usableInExamsTerm": "Pode ser usado em exames?",
       "usableInExamsHint": "Quando ativado, este item também pode ser usado em desafios avaliados.",
+      "usableInExamsSwitch": "Permitir em exames",
       "xpMultiplierTerm": "Multiplicador de XP",
       "coinsMultiplierTerm": "Multiplicador de moedas",
       "modeTerm": "Modo e duração",
@@ -9488,7 +9489,14 @@
       "tips": {
         "where": "Em quais desafios o item funciona. Todos os desafios: teóricos e práticos. Apenas teóricos ou Somente práticos: só esse tipo. Os exames são escolhidos à parte.",
         "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o equipa. Por tentativas: multiplica nas próximas tentativas do aluno, nos desafios em que se aplica, tantas quanto você configurar.",
-        "rule": "É gasto em cada tentativa: cada tentativa concluída desconta uma, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo."
+        "rule": "É gasto em cada tentativa: cada tentativa concluída desconta uma, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo.",
+        "charges": "Quantas falhas o escudo cobre: cada uma é absorvida sem que o aluno perca uma vida. De 1 a 99.",
+        "lives": "Quantas vidas o aluno recupera ao usá-la. Nunca ultrapassa o máximo de vidas do curso. De 1 a 10.",
+        "multiplier": "Por quanto é multiplicada a XP que o aluno ganha. Por exemplo, 1.5 dá 50% a mais. Até x10.",
+        "coinsMultiplier": "Por quanto são multiplicadas as moedas que o aluno ganha. Por exemplo, 1.5 dá 50% a mais. Até x10.",
+        "duration": "Quantos minutos o potencializador fica ativo desde que o aluno o equipa. Até 20.160 minutos (14 dias).",
+        "attempts": "Em quantas tentativas de desafios o potencializador se aplica. De 1 a 99.",
+        "usableInExams": "Quando ativado, o aluno também pode usá-lo em desafios avaliados (exames)."
       }
     },
     "errors": {
