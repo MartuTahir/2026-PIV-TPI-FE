@@ -33,9 +33,10 @@
   gap: var(--space-5) var(--space-7);
 }
 
+/* The palettes and the preview take all the room the picker leaves. */
 .main-col {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 24rem;
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
@@ -67,9 +68,12 @@
   gap: var(--space-2);
 }
 
+/* The palettes share the width of their row. */
 .palette {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
   padding: var(--space-1) var(--space-3);
   font: inherit;
@@ -204,6 +208,7 @@
 
 .zone {
   display: flex;
+  flex: 1 1 7.5rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;

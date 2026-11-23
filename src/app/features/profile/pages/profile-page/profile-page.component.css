@@ -135,21 +135,19 @@
   color: var(--tpi-text-secondary);
 }
 
+/* The modes spread across the card: the dyslexia switch ends at its right edge, like the picker. */
 .modes {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-4) var(--space-7);
 }
 
-/*
- * The modes row and the colour block share the first column, as wide as the modes row (never wider
- * than the card), so the colour picker ends right under the dyslexia switch. The notes and the rule
- * between the two blocks span the whole card.
- */
+/* The modes row, the notes, a rule and the colour block, each across the whole card. */
 .appearance-body {
   display: grid;
-  grid-template-columns: fit-content(100%) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4) 0;
   padding-top: var(--space-4);
   border-top: 1px solid var(--tpi-border);
@@ -172,11 +170,7 @@
   border-top: 1px solid var(--tpi-border);
 }
 
-/*
- * The colour block spans the card and shares its columns: the palettes and the picker stay in the
- * first one (the picker ends under the dyslexia switch), and reset and save end at the card's
- * right edge.
- */
+/* The colour block shares the card's column, so its palettes, picker and actions fill the card. */
 .appearance-body > .accent {
   display: grid;
   grid-column: 1 / -1;
