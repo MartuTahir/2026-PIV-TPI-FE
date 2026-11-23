@@ -259,9 +259,8 @@ describe('CatalogManageListPageComponent', () => {
       fixture.componentRef.setInput('subtitle', STUDENT_SUBTITLE);
       fixture.detectChanges();
 
-      expect(element().querySelector('h1')?.textContent?.trim()).toBe('Tienda');
-      expect(element().querySelector('generic-title')).toBeNull();
-      expect(element().querySelector('.page-subtitle')?.textContent?.trim()).toBe(
+      expect(element().querySelector('generic-title')?.textContent?.trim()).toBe('Tienda');
+      expect(element().querySelector('generic-subtitle')?.textContent?.trim()).toBe(
         'Cada curso tiene su propia vitrina y sus propias monedas. Elegí dónde querés gastar.',
       );
       expect(element().textContent).not.toContain('MERCADO DEL ALUMNO');
@@ -477,7 +476,7 @@ describe('CatalogManageListPageComponent', () => {
     fixture.detectChanges();
 
     expect(element().querySelector('generic-title, h1')?.textContent).toContain('Tienda');
-    expect(element().querySelector('.page-subtitle')?.textContent).toContain(
+    expect(element().querySelector('generic-subtitle')?.textContent).toContain(
       'Elegí una cohorte para abrir su vitrina.',
     );
   });
@@ -550,11 +549,9 @@ describe('CatalogManageListPageComponent', () => {
       switch (key) {
         case 'marketplace.misc.list.nounCohorts':
           return 'cohorts';
-        case 'marketplace.misc.list.pageInfo':
-          return `Page ${params?.['page']} of ${params?.['pages']} (${params?.['total']} ${params?.['noun']})`;
-        case 'marketplace.misc.list.paginationNav':
+        case 'common.pagination.nav':
           return 'Pagination of';
-        case 'marketplace.misc.list.pageLabel':
+        case 'common.pagination.page':
           return 'Page';
         default:
           return translate(key, params);
@@ -564,7 +561,7 @@ describe('CatalogManageListPageComponent', () => {
     fixture.detectChanges();
 
     const pagination = element().querySelector('generic-pagination');
-    expect(pagination?.textContent).toContain('Page 1 of 3 (21 cohorts)');
+    expect(pagination?.textContent).toContain('21 cohorts');
     expect(pagination?.querySelector('nav')?.getAttribute('aria-label')).toBe(
       'Pagination of cohorts',
     );

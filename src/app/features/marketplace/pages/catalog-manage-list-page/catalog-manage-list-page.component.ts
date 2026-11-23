@@ -19,11 +19,11 @@ import {
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
-  GenericTitle,
   GenericViewToggle,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
+import { PageComponent } from '../../../../core/layout/page/page.component';
 import { valueOr } from '../../../../core/http';
 import { PAGE_SIZE_OPTIONS, persistedViewPageSize } from '../../../../core/pagination';
 import {
@@ -81,7 +81,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
     GenericPagination,
     GenericSegmented,
     GenericSkeleton,
-    GenericTitle,
+    PageComponent,
     RouterLink,
     GenericViewToggle,
     ShopCourseItemComponent,
@@ -89,40 +89,30 @@ const SCOPE_VALUES = ['active', 'all'] as const;
     VitrinaCardComponent,
   ],
   template: `
-    <section class="catalog-manage-page">
-      <header class="page-header">
-        <div class="head-text">
-          @if (pickerMode() === 'enter') {
-            <h1>{{ headingText() }}</h1>
-          } @else {
-            <generic-title [level]="1">{{ headingText() }}</generic-title>
-          }
-          <p class="page-subtitle">{{ subtitleText() }}</p>
-        </div>
-        <div class="head-tools">
-          @if (pickerMode() === 'manage') {
-            <generic-segmented
-              size="sm"
-              [label]="'marketplace.misc.list.scopeLabel' | t"
-              [options]="scopeOptions()"
-              [(value)]="scope"
-            />
-          }
-          <generic-view-toggle
-            [groupLabel]="
-              (pickerMode() === 'manage'
-                ? 'marketplace.misc.list.viewCohorts'
-                : 'marketplace.misc.list.viewCourses'
-              ) | t
-            "
-            [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
-            [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
-            [listLabel]="'marketplace.catalog.store.viewList' | t"
-            [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
-            [(mode)]="view"
+    <app-page [title]="headingText()" [subtitle]="subtitleText()">
+      <div actions class="head-tools">
+        @if (pickerMode() === 'manage') {
+          <generic-segmented
+            size="sm"
+            [label]="'marketplace.misc.list.scopeLabel' | t"
+            [options]="scopeOptions()"
+            [(value)]="scope"
           />
-        </div>
-      </header>
+        }
+        <generic-view-toggle
+          [groupLabel]="
+            (pickerMode() === 'manage'
+              ? 'marketplace.misc.list.viewCohorts'
+              : 'marketplace.misc.list.viewCourses'
+            ) | t
+          "
+          [cardsLabel]="'marketplace.catalog.store.viewCards' | t"
+          [cardsTitle]="'marketplace.catalog.store.viewCardsTitle' | t"
+          [listLabel]="'marketplace.catalog.store.viewList' | t"
+          [listTitle]="'marketplace.catalog.store.viewListTitle' | t"
+          [(mode)]="view"
+        />
+      </div>
 
       <div class="page-body">
         @if (pickerMode() === 'enter') {
@@ -218,36 +208,26 @@ const SCOPE_VALUES = ['active', 'all'] as const;
                 appAnnouncePagination
                 class="pagination"
                 [noun]="noun()"
-                [summaryText]="
-                  'marketplace.misc.list.pageInfo'
-                    | t
-                      : {
-                          page: page() + 1,
-                          pages: totalPages(),
-                          total: totalElements(),
-                          noun: noun(),
-                        }
-                "
-                [navLabel]="'marketplace.misc.list.paginationNav' | t"
-                [pageLabel]="'marketplace.misc.list.pageLabel' | t"
                 [total]="totalElements()"
                 [pageSize]="pageSize()"
                 [pageSizeOptions]="pageSizeOptions()"
                 allowCustomPageSize
                 [page]="page()"
-                [previousLabel]="'marketplace.misc.list.previousAria' | t"
-                [nextLabel]="'marketplace.misc.list.nextAria' | t"
                 (pageChange)="page.set($event)"
                 (pageSizeChange)="setPageSize($event)"
                 [showingLabel]="'common.pagination.showing' | t"
                 [ofLabel]="'common.pagination.of' | t"
                 [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
               />
             }
           }
         </div>
       </div>
-    </section>
+    </app-page>
   `,
   styleUrl: './catalog-manage-list-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -383,7 +363,6 @@ export class CatalogManageListPageComponent {
     return sortCohortsForPicker(raw);
   });
   readonly totalElements = computed(() => this.lastPage()?.totalElements ?? 0);
-  readonly totalPages = computed(() => this.lastPage()?.totalPages ?? 0);
   readonly isLoading = computed(() => this.cohortsResource.isLoading());
   /** Only the first load shows placeholders; a new page keeps the previous cards, marked busy. */
   readonly firstLoad = computed(() => this.isLoading() && !this.lastPage());
