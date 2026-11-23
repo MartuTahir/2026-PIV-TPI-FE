@@ -1,20 +1,22 @@
 import { spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   alignRowsToTypedBlanks,
   countClozeBlanks,
   countTypedBlanks,
   ERROR_CODES,
+  isTheoryServiceUnavailable,
   needsConfirmation,
   normalizeTypedBlanks,
   parseBackendError,
   splitClozeText,
   summarizeImpacts,
   TheoryItemImpact,
+  theoryServiceRetryAfterSeconds,
 } from './theory-bank.models';
 
 /**
@@ -549,5 +551,102 @@ describe('HU122: rows that follow their own blank when the text changes', () => 
       'nuevo',
       'nuevo',
     ]);
+  });
+});
+
+describe('isTheoryServiceUnavailable and theoryServiceRetryAfterSeconds (R2-4)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const apiError = (
+    status: number,
+    extra: { retryAfterSeconds?: number; params?: Record<string, unknown> } = {},
+  ): ApiError =>
+    new ApiError(
+      {
+        type: 'about:blank',
+        title: 'Unavailable',
+        status,
+        detail: '',
+        instance: '/api/theoretical-challenge/items',
+        requestId: 'req-1',
+        ...extra,
+      },
+      status === 503 ? 'service-unavailable' : null,
+    );
+
+  it.each([502, 503, 504])(
+    'detects HTTP %i as service unavailable on ApiError and HttpErrorResponse',
+    status => {
+      expect(isTheoryServiceUnavailable(apiError(status))).toBe(true);
+      expect(isTheoryServiceUnavailable(new HttpErrorResponse({ status }))).toBe(true);
+    },
+  );
+
+  it.each([0, 400, 403, 409, 500])('returns false for HTTP %i', status => {
+    expect(isTheoryServiceUnavailable(apiError(status))).toBe(false);
+    expect(isTheoryServiceUnavailable(new HttpErrorResponse({ status }))).toBe(false);
+  });
+
+  it('returns false for non-HTTP values', () => {
+    expect(isTheoryServiceUnavailable(null)).toBe(false);
+    expect(isTheoryServiceUnavailable(undefined)).toBe(false);
+    expect(isTheoryServiceUnavailable('503')).toBe(false);
+  });
+
+  it('reads positive Retry-After seconds from ApiError and HttpErrorResponse', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-22T12:00:00.000Z'));
+
+    expect(theoryServiceRetryAfterSeconds(apiError(503, { retryAfterSeconds: 30 }))).toBe(30);
+    expect(
+      theoryServiceRetryAfterSeconds(apiError(503, { params: { retryAfterSeconds: 12 } })),
+    ).toBe(12);
+    expect(
+      theoryServiceRetryAfterSeconds(
+        new HttpErrorResponse({
+          status: 503,
+          headers: new HttpHeaders({ 'Retry-After': ' 45 ' }),
+        }),
+      ),
+    ).toBe(45);
+    expect(
+      theoryServiceRetryAfterSeconds(
+        new HttpErrorResponse({
+          status: 503,
+          headers: new HttpHeaders({ 'Retry-After': new Date(Date.now() + 9_000).toUTCString() }),
+        }),
+      ),
+    ).toBe(9);
+    expect(
+      theoryServiceRetryAfterSeconds(
+        new HttpErrorResponse({
+          status: 503,
+          error: { params: { retry_after_seconds: 20 } },
+        }),
+      ),
+    ).toBe(20);
+  });
+
+  it('returns undefined when Retry-After is missing, zero, or invalid', () => {
+    expect(theoryServiceRetryAfterSeconds(apiError(503))).toBeUndefined();
+    expect(theoryServiceRetryAfterSeconds(new HttpErrorResponse({ status: 503 }))).toBeUndefined();
+    expect(
+      theoryServiceRetryAfterSeconds(
+        new HttpErrorResponse({
+          status: 503,
+          headers: new HttpHeaders({ 'Retry-After': '0' }),
+        }),
+      ),
+    ).toBeUndefined();
+    expect(
+      theoryServiceRetryAfterSeconds(
+        new HttpErrorResponse({
+          status: 503,
+          headers: new HttpHeaders({ 'Retry-After': 'not-a-delay' }),
+        }),
+      ),
+    ).toBeUndefined();
   });
 });

@@ -3,9 +3,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   input,
+  linkedSignal,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -35,6 +38,7 @@ import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import {
   failureAnswer,
   formatScore,
+  HistoryPage,
   HistoryRun,
   isFinalRun,
   meetsPar14,
@@ -62,6 +66,8 @@ export const HISTORY_PAGE_SIZE: number = PAGE_SIZE.dense;
 export const HISTORY_FILTERS = ['ALL', 'QUEUED', 'RUNNING', 'PASSED', 'FAILED'] as const;
 export type HistoryFilter = (typeof HISTORY_FILTERS)[number];
 
+type HistoryResult = Pick<HistoryPage, 'items' | 'total_elements'>;
+
 /** A version of a rubric or a Golden Set, as the course lists it. */
 interface NamedVersion {
   id: string;
@@ -72,9 +78,9 @@ interface NamedVersion {
 /**
  * Calibration history of a course (`/courses/:cohortId/ai-consumption/calibration/history`) or,
  * with `scope="platform"`, of the platform (`/admin/llm/golden-set/history`): the same table over
- * the platform's runs, which are read all at once and have nothing to reactivate.
+ * the platform's runs, which have nothing to reactivate.
  *
- * Every run of the course, newest first and one page at a time, with its state, its PAR-14
+ * Runs are read newest first and one page at a time, with their state, PAR-14
  * numbers and a link to its detail. The backend pages the whole history and does not filter it, so
  * the state filter is only offered while every run is on screen: on one page of many it would say
  * there are no runs of a state that other pages have.
@@ -168,19 +174,33 @@ export class CalibrationHistoryPageComponent {
     const courseId = this.courseId();
     return courseId ? { courseId, page: this.page(), size: this.pageSize() } : undefined;
   }, QUIET_WIRE);
-  /** The platform lists every run at once: the page is cut here, as the course's backend does. */
-  private readonly platformRuns = computed(() =>
-    (this.calibration?.runs.groups() ?? []).flatMap(group => group.runs),
-  );
+  private readonly readPage = computed<HistoryResult | undefined>(() => {
+    if (!this.platform()) return this.courseHistory.value();
+    const runs = this.calibration?.runs;
+    const groups = runs?.groups();
+    const total = runs?.total();
+    return groups === undefined || total === undefined
+      ? undefined
+      : { items: groups.flatMap(group => group.runs), total_elements: total };
+  });
+  private readonly displayedPage = linkedSignal<
+    { scope: string | undefined; answer: HistoryResult | undefined },
+    HistoryResult | undefined
+  >({
+    source: () => ({
+      scope: this.platform() ? 'platform' : this.courseId(),
+      answer: this.readPage(),
+    }),
+    computation: ({ scope, answer }, previous) => {
+      if (!scope) return undefined;
+      if (previous?.source.scope === scope) return answer ?? previous?.value;
+      return previous?.source.answer === answer ? undefined : answer;
+    },
+  });
+
   /** The page shows a failed read itself (an error state, or a callout over the last page). */
   readonly history = {
-    value: computed<{ items: HistoryRun[]; total_elements: number } | undefined>(() => {
-      if (!this.platform()) return this.courseHistory.value();
-      if (this.calibration?.runs.groups() === undefined) return undefined;
-      const all = this.platformRuns();
-      const start = this.page() * this.pageSize();
-      return { items: all.slice(start, start + this.pageSize()), total_elements: all.length };
-    }),
+    value: this.displayedPage.asReadonly(),
     error: computed(() =>
       this.platform() ? this.calibration?.runs.error() : this.courseHistory.error(),
     ),
@@ -245,6 +265,21 @@ export class CalibrationHistoryPageComponent {
       verdict: this.verdict(run),
     }));
   });
+
+  constructor() {
+    effect(() => {
+      if (!this.platform()) return;
+      const page = this.page();
+      const size = this.pageSize();
+      untracked(() => this.calibration?.runs.setPage(page, size));
+    });
+    effect(() => {
+      const answer = this.readPage();
+      if (!answer) return;
+      const lastPage = Math.max(0, Math.ceil(answer.total_elements / this.pageSize()) - 1);
+      if (this.page() > lastPage) this.page.set(lastPage);
+    });
+  }
 
   /** Reads again only the lists that failed. */
   retryVersions(): void {

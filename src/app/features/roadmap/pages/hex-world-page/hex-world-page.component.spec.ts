@@ -4677,8 +4677,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
 
       comp.openReview();
 
+      // The roadmap already played the item recap: the review does not play it again.
       expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
         queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
+        state: { itemRecapSeen: true },
       });
       fixture.destroy();
     });

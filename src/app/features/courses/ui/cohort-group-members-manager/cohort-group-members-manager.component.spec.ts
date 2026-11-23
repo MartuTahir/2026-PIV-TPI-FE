@@ -77,13 +77,19 @@ describe('CohortGroupMembersManagerComponent', () => {
       fixture.detectChanges();
     });
 
-    it('shows the shared pagination only when there is more than one page', () => {
+    it('shows the shared pagination only when the list does not fit the smallest page', () => {
       expect(compiled().querySelector('generic-pagination')).not.toBeNull();
 
       fixture.componentRef.setInput('totalPages', 1);
+      fixture.componentRef.setInput('totalElements', 15);
       fixture.detectChanges();
 
       expect(compiled().querySelector('generic-pagination')).toBeNull();
+
+      fixture.componentRef.setInput('totalElements', 21);
+      fixture.detectChanges();
+
+      expect(compiled().querySelector('generic-pagination')).not.toBeNull();
     });
 
     it('emits the zero-based page the user picks', () => {

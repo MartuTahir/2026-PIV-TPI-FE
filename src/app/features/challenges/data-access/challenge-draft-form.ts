@@ -52,6 +52,170 @@ export const CREATE_SETTINGS: ChallengeSettings = {
 export const isWorkspaceType = (value: string): boolean =>
   (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
 
+const CLOSING_TAG_PATTERN = /<\/[a-z][a-z0-9-]*\s*>/i;
+const SELF_CLOSING_TAG_PATTERN = /<[a-z][a-z0-9-]*(?:\s[^>]*)?\/>/i;
+const TAG_WITH_EQ_ATTR_PATTERN =
+  /<[a-z][a-z0-9-]*(?:\s+[a-z_:][a-z0-9_.:-]*)*\s+[a-z_:][a-z0-9_.:-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+)[^>]*>/i;
+const KNOWN_TAG_OPENING_PATTERN = /<([a-z][a-z0-9-]*)(\s+[^>]*)?\s*>/gi;
+const BOOLEAN_ATTR_LIST_PATTERN = /^\s+[a-z_:][a-z0-9_.:-]*(?:\s+[a-z_:][a-z0-9_.:-]*)*$/i;
+const IDENTIFIER_CHAR_PATTERN = /[A-Za-z0-9_$]/;
+
+const KNOWN_HTML_TAGS: ReadonlySet<string> = new Set([
+  'a',
+  'abbr',
+  'address',
+  'area',
+  'article',
+  'aside',
+  'audio',
+  'b',
+  'base',
+  'bdi',
+  'bdo',
+  'blockquote',
+  'body',
+  'br',
+  'button',
+  'canvas',
+  'caption',
+  'cite',
+  'code',
+  'col',
+  'colgroup',
+  'data',
+  'datalist',
+  'dd',
+  'del',
+  'details',
+  'dfn',
+  'dialog',
+  'div',
+  'dl',
+  'dt',
+  'em',
+  'embed',
+  'fieldset',
+  'figcaption',
+  'figure',
+  'footer',
+  'form',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'head',
+  'header',
+  'hgroup',
+  'hr',
+  'html',
+  'i',
+  'iframe',
+  'img',
+  'input',
+  'ins',
+  'kbd',
+  'label',
+  'legend',
+  'li',
+  'link',
+  'main',
+  'map',
+  'mark',
+  'marquee',
+  'math',
+  'menu',
+  'meta',
+  'meter',
+  'nav',
+  'noscript',
+  'object',
+  'ol',
+  'optgroup',
+  'option',
+  'output',
+  'p',
+  'param',
+  'picture',
+  'pre',
+  'progress',
+  'q',
+  'rp',
+  'rt',
+  'ruby',
+  's',
+  'samp',
+  'script',
+  'search',
+  'section',
+  'select',
+  'slot',
+  'small',
+  'source',
+  'span',
+  'strong',
+  'style',
+  'sub',
+  'summary',
+  'sup',
+  'svg',
+  'table',
+  'tbody',
+  'td',
+  'template',
+  'textarea',
+  'tfoot',
+  'th',
+  'thead',
+  'time',
+  'title',
+  'tr',
+  'track',
+  'u',
+  'ul',
+  'var',
+  'video',
+  'wbr',
+]);
+
+/**
+ * Whether a string contains HTML/XML markup (closing tags like `</b>`, self-closing tags like
+ * `<br/>`, tags with explicit `=` attributes like `<img src=x>`, `Hola<img src=x>` or
+ * `<custom-tag attr=1>`, or known HTML opening tags such as `<br>`, `<div>`, `<script async>` or
+ * `<input disabled>` not immediately preceded by an identifier character).
+ * Generic type syntax such as `List<T>`, `Optional<String>`, `Map<K, V>`, `Set<S>`,
+ * `Ordenar con <T extends Comparable<T>>`, and mathematical comparisons like
+ * `Complejidad O(n) < O(n²)` or `Si a <b y c> d` are allowed.
+ */
+export const hasHtmlTags = (value: string): boolean => {
+  if (
+    CLOSING_TAG_PATTERN.test(value) ||
+    SELF_CLOSING_TAG_PATTERN.test(value) ||
+    TAG_WITH_EQ_ATTR_PATTERN.test(value)
+  ) {
+    return true;
+  }
+
+  for (const match of value.matchAll(KNOWN_TAG_OPENING_PATTERN)) {
+    const tagName = match[1]?.toLowerCase() ?? '';
+    const attrs = match[2] ?? '';
+    const prevChar = match.index > 0 ? value[match.index - 1] : '';
+    if (IDENTIFIER_CHAR_PATTERN.test(prevChar) || !KNOWN_HTML_TAGS.has(tagName)) {
+      continue;
+    }
+    if (!attrs) return true;
+    // Known HTML tags with boolean attributes (e.g. `<script async>`, `<input disabled>`).
+    // Single-letter tags with loose prose tokens (e.g. `Si a <b y c> d`) are kept allowed unless
+    // they carry `=` attributes (handled above) or closing/self-closing syntax.
+    if (tagName.length > 1 && BOOLEAN_ATTR_LIST_PATTERN.test(attrs)) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
 const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
 
 /** Language and frontend of a form where nothing has been picked yet. */
@@ -285,6 +449,7 @@ export function createChallengeDraftForm() {
     const value = title().trim();
     if (!value) return i18n.t('challengeCreate.ui.validation.titleRequired');
     if (value.length > 100) return i18n.t('challengeForm.validation.titleTooLong');
+    if (hasHtmlTags(value)) return i18n.t('challengeForm.validation.titleNoHtml');
     return refusal('title', title());
   });
 
@@ -355,6 +520,7 @@ export function createChallengeDraftForm() {
     return (
       !!value &&
       value.length <= 100 &&
+      !hasHtmlTags(value) &&
       description().trim().length <= DESCRIPTION_HTML_MAX_LENGTH &&
       (type() === 'PRACTICAL' || type() === 'THEORETICAL') &&
       DIFFICULTIES.includes(difficulty())
