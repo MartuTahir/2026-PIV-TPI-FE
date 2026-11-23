@@ -4574,8 +4574,19 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       return;
     }
     const composer = this.composer();
-    // Nothing to write leaves at once, also when the quiz could not load (a node of someone else's challenge).
+    // Nothing of the quiz to write leaves at once, also when the quiz could not load (a node of someone else's challenge).
     if (this.form.type() !== 'THEORETICAL' || !composer?.hasUnsavedComposition()) {
+      // The audience is saved on its own: adding a student without touching a question still has
+      // to be written, or the picker would say one thing and the backend keep another.
+      const challengeId = this.existingId();
+      if (
+        this.form.type() === 'THEORETICAL' &&
+        challengeId &&
+        !sameAudience(this.audienceSelection(), this.audiencePersisted())
+      ) {
+        this.writeAudience(challengeId);
+        return;
+      }
       this.finishEditedNode();
       return;
     }
