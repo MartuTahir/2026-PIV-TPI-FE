@@ -284,7 +284,7 @@ describe('ChestEditorComponent', () => {
       expect(component.value().prizes.map(p => p.sourceOfferId)).toEqual([2]);
     });
 
-    it('blocks a saved prize whose copy is a boost by duration until it is removed', () => {
+    it('lets a saved prize whose copy is a boost by duration stay in the chest', () => {
       const draft: ChestResponse = {
         chestId: 7,
         courseId: 'c-prog4',
@@ -321,15 +321,8 @@ describe('ChestEditorComponent', () => {
       component.next();
       fixture.detectChanges();
 
-      expect(component.step()).toBe(1);
-      expect(text()).toContain(
-        'Quitá XP de fin de semana: los boosts por tiempo no pueden ser premio.',
-      );
-
-      component.toggleOffer(3);
-      component.toggleOffer(1);
-      component.next();
       expect(component.step()).toBe(2);
+      expect(text()).not.toContain('no pueden ser premio');
     });
 
     it('changes nothing in a published chest', () => {

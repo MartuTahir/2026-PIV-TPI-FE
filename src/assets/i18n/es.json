@@ -10956,9 +10956,6 @@
           "INACTIVE": "pausada",
           "EXPIRED": "vencida"
         },
-        "blocked": {
-          "TTL_BOOST": "boost por tiempo"
-        },
         "noEligible": "Ninguna oferta del curso se puede dar como premio todavía. Creá una oferta de escudo, vida o boost para usarla en el cofre.",
         "createOffer": "Crear una oferta",
         "loadFailedTitle": "No se pudieron cargar las ofertas del curso",
@@ -11346,7 +11343,7 @@
             "title": "Premios del cofre",
             "step1": "Son las ofertas del curso que pueden salir al abrir el cofre; podés agregar hasta 100.",
             "step2": "El cofre guarda una copia de cada oferta: si después la editás o la pausás, el cofre no cambia.",
-            "step3": "Los boosts por tiempo no se pueden dar como premio."
+            "step3": "Cualquier ítem del curso puede ser premio, también los boosts por tiempo."
           },
           "rarities": {
             "title": "Rarezas y pesos",
@@ -11368,8 +11365,7 @@
           "prizesCountMany": "{{ count }} premios",
           "noPrizes": "Sin premios todavía",
           "prizesTitle": "Premios del cofre",
-          "removeAria": "Quitar {{ name }} del cofre",
-          "blockedPrize": "Hay que quitarlo: {{ reason }}"
+          "removeAria": "Quitar {{ name }} del cofre"
         },
         "errors": {
           "nameRequired": "El nombre es obligatorio.",
@@ -11379,8 +11375,7 @@
           "priceRange": "El precio debe ser un número entero entre 1 y 999.999 monedas.",
           "limitMaxRequired": "Ingresá un número entero mayor que cero.",
           "prizesRequired": "Elegí al menos un premio para el cofre.",
-          "prizesTooMany": "Un cofre puede tener hasta {{ max }} premios.",
-          "prizesBlocked": "Quitá {{ names }}: los boosts por tiempo no pueden ser premio."
+          "prizesTooMany": "Un cofre puede tener hasta {{ max }} premios."
         },
         "review": {
           "hint": "Revisá el cofre antes de guardarlo o publicarlo. Para cambiar algo, volvé a su paso con los pasos de arriba.",

@@ -10956,9 +10956,6 @@
           "INACTIVE": "paused",
           "EXPIRED": "expired"
         },
-        "blocked": {
-          "TTL_BOOST": "boost by duration"
-        },
         "noEligible": "No course offer can be a prize yet. Create a shield, life or boost offer to use it in the chest.",
         "createOffer": "Create an offer",
         "loadFailedTitle": "The course offers could not be loaded",
@@ -11346,7 +11343,7 @@
             "title": "Chest prizes",
             "step1": "They are the course offers a student can get when opening the chest; you can add up to 100.",
             "step2": "The chest keeps a copy of each offer: if you edit or pause it later, the chest does not change.",
-            "step3": "Time-based boosts cannot be given as prizes."
+            "step3": "Any course item can be a prize, time-based boosts included."
           },
           "rarities": {
             "title": "Rarities and weights",
@@ -11368,8 +11365,7 @@
           "prizesCountMany": "{{ count }} prizes",
           "noPrizes": "No prizes yet",
           "prizesTitle": "Chest prizes",
-          "removeAria": "Remove {{ name }} from the chest",
-          "blockedPrize": "Must be removed: {{ reason }}"
+          "removeAria": "Remove {{ name }} from the chest"
         },
         "errors": {
           "nameRequired": "Name is required.",
@@ -11379,8 +11375,7 @@
           "priceRange": "Price must be an integer between 1 and 999,999 coins.",
           "limitMaxRequired": "Enter an integer greater than zero.",
           "prizesRequired": "Pick at least one prize for the chest.",
-          "prizesTooMany": "A chest can have up to {{ max }} prizes.",
-          "prizesBlocked": "Remove {{ names }}: boosts by duration cannot be prizes."
+          "prizesTooMany": "A chest can have up to {{ max }} prizes."
         },
         "review": {
           "hint": "Check the chest before you save or publish it. To change something, go back to its step with the steps above.",
