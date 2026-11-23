@@ -210,6 +210,7 @@ function sessionOut(session) {
     revision: session.revision,
     turn_count: session.turn_count,
     turn_limit: TURN_LIMIT,
+    turn_limit_reached: session.turn_count >= TURN_LIMIT,
     expires_at: session.expires_at,
     bundle_draft: session.bundle_draft,
     checklist: checklistOf(session),
@@ -653,6 +654,10 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
       phase: null,
       progress: null,
       error_code: null,
+      retryable: false,
+      last_progress: null,
+      idempotency_key: null,
+      notice: null,
       quick_options: [],
       stage_suggestion: null,
       patch: [],
@@ -669,7 +674,7 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
   // Stage opening turn: PENDING without teacher text (JSON omits null text, like Jackson NON_NULL).
   const openingTurn = (session, req) =>
     newTurn(session, {
-      view: {},
+      view: { idempotency_key: randomUUID() },
       work: { kind: 'opening', fail: shouldFailOpening(session, req) },
     });
 
@@ -750,6 +755,9 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
         view.status = 'FAILED';
         view.phase = null;
         view.error_code = 'COPILOT_PROVIDER_UNAVAILABLE';
+        view.retryable = true;
+        view.last_progress = view.progress;
+        view.progress = null;
         return;
       }
       const script = scriptFor(session, turn.teacherText ?? '', turn.kind === 'opening');
@@ -933,6 +941,18 @@ export function registerCalibrationCopilotMock(app, { requireSession }) {
           session.pending = turn;
         }
         return res.status(202).json(turnOut(turn));
+      }
+      // A failed stage opening is requested again with the key it stored (H08): it is not a
+      // teacher message, so no text is required and no second turn is opened.
+      const opening = [...session.works.values()].find(turn => turn.view.idempotency_key === key);
+      if (opening) {
+        if (opening.view.status === 'FAILED' && !session.pending) {
+          opening.view.status = 'PENDING';
+          opening.view.error_code = null;
+          opening.reads = 0;
+          session.pending = opening;
+        }
+        return res.status(202).json(turnOut(opening));
       }
       const text = typeof body.text === 'string' ? body.text.trim() : '';
       if (text === '' || text.length > 2000)

@@ -64,11 +64,17 @@ test('creates the session once per course and challenge with a pending opening t
     assert.equal(created.body.stage, 'SCOPE');
     assert.equal(created.body.revision, 1);
     assert.equal(created.body.turn_limit, 40);
+    assert.equal(created.body.turn_limit_reached, false);
     assert.equal(created.body.checklist.length, 7);
     assert.ok(created.body.pending_turn, 'new session enqueues an opening turn');
     assert.equal(created.body.pending_turn.author, 'COPILOT');
     assert.equal(created.body.pending_turn.status, 'PENDING');
     assert.equal('text' in created.body.pending_turn, false, 'opening turn omits null text');
+    assert.equal(
+      typeof created.body.pending_turn.idempotency_key,
+      'string',
+      'a failed opening can be requested again with this key',
+    );
 
     const opened = await finishTurn(call, created.body.id, created.body.pending_turn.id);
     assert.equal(opened.turn.status, 'SUCCEEDED');
@@ -210,6 +216,7 @@ test('a message with #fallar ends FAILED with COPILOT_PROVIDER_UNAVAILABLE', asy
     });
     const ended = await finishTurn(call, session.id, sent.body.id);
     assert.equal(ended.turn.status, 'FAILED');
+    assert.equal(ended.turn.retryable, true, 'a provider failure can be retried');
     assert.equal(ended.turn.error_code, 'COPILOT_PROVIDER_UNAVAILABLE');
     assert.equal(ended.session.revision, session.revision, 'a failed turn changes nothing');
     const retried = await call('POST', `/sessions/${session.id}/turns`, {
@@ -868,6 +875,17 @@ test('opening failure mode ends FAILED with COPILOT_PROVIDER_UNAVAILABLE, keeps 
     assert.equal('text' in failed.turn, false);
     assert.equal(failed.session.stage, 'SCOPE');
     assert.equal(failed.session.pending_turn, null);
+
+    // The failed opening can be requested again with the key it stored, without a teacher message.
+    const retried = await call('POST', `/sessions/${created.body.id}/turns`, {
+      course,
+      key: failed.turn.idempotency_key,
+      body: { text: '', revision: failed.session.revision, focus: null },
+    });
+    assert.equal(retried.status, 202);
+    assert.equal(retried.body.id, failed.turn.id, 'the same opening turn is queued again');
+    const failedAgain = await finishTurn(call, created.body.id, retried.body.id, course);
+    assert.equal(failedAgain.turn.status, 'FAILED');
 
     // Asking via a normal teacher turn succeeds and completes SCOPE.
     const asked = await call('POST', `/sessions/${created.body.id}/turns`, {
