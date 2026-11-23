@@ -9,7 +9,7 @@
           class="phase"
           [class.is-current]="phase.current"
           [class.is-complete]="phase.complete"
-          [disabled]="phase.locked"
+          [disabled]="disabled() || phase.locked"
           [attr.aria-current]="phase.current ? 'step' : null"
           (click)="phaseSelect.emit(phase.key)"
         >

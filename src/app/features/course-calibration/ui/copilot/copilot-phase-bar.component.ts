@@ -32,6 +32,8 @@ export class CopilotPhaseBarComponent {
   private readonly injector = inject(Injector);
 
   readonly phases = input.required<readonly CopilotPhaseView[]>();
+  /** A finished conversation cannot move stages: its segments are only there to be read. */
+  readonly disabled = input(false);
   private readonly currentPhase = computed(() => this.phases().find(phase => phase.current)?.key);
   /** A phase is picked: the page shows its first open task. */
   readonly phaseSelect = output<CopilotPhaseKey>();

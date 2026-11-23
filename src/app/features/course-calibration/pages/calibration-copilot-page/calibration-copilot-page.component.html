@@ -89,7 +89,11 @@
   }
 
   @if (session()) {
-    <app-copilot-phase-bar [phases]="phases()" (phaseSelect)="selectPhase($event)" />
+    <app-copilot-phase-bar
+      [phases]="phases()"
+      [disabled]="finished()"
+      (phaseSelect)="selectPhase($event)"
+    />
   }
 
   @if (finished()) {
@@ -110,6 +114,9 @@
           ) | t
         }}
       </p>
+      @if (terminalNotice(); as message) {
+        <generic-callout tone="info">{{ message }}</generic-callout>
+      }
       <div class="terminal-actions">
         @if (stage() === 'DONE') {
           <button genericButton variant="primary" type="button" (click)="goToReview()">
@@ -429,6 +436,7 @@
   <app-copilot-journey-map
     [open]="journeyOpen()"
     [tasks]="tasks()"
+    [disabled]="finished()"
     (goTo)="goToStage($event)"
     (closed)="journeyOpen.set(false)"
   />

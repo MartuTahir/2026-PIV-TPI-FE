@@ -18,7 +18,7 @@
                 type="button"
                 class="journey-task"
                 [class.is-current]="task.state === 'current'"
-                [disabled]="!task.reached || task.state === 'current'"
+                [disabled]="disabled() || !task.reached || task.state === 'current'"
                 (click)="goTo.emit(task.stage)"
               >
                 <span class="mark" aria-hidden="true">

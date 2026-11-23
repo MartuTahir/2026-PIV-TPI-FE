@@ -15,6 +15,7 @@ import { Router } from '@angular/router';
 
 import {
   GenericButtonStyle,
+  GenericCallout,
   GenericEmptyState,
   GenericInput,
   GenericTextarea,
@@ -131,6 +132,7 @@ function markIntroSeen(id: string): void {
     CopilotSummaryComponent,
     CopilotTaskListComponent,
     GenericButtonStyle,
+    GenericCallout,
     GenericEmptyState,
     GenericInput,
     GenericConfirmModal,
@@ -405,6 +407,13 @@ export class CalibrationCopilotPageComponent {
     }
     return turnNoticeOf(this.store.turnNotice(), this.translate, this.canGoToCases());
   });
+  /**
+   * The notice of a terminal conversation (e.g. a write the server answered with
+   * `COPILOT_SESSION_FINISHED`): the assistant panel is hidden, so it is told here.
+   */
+  readonly terminalNotice = computed(() =>
+    this.finished() && this.store.notice() !== null ? (this.failure()?.text ?? null) : null,
+  );
   readonly target = computed(() =>
     chatTarget(
       this.translate,

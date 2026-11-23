@@ -20,6 +20,8 @@ import { CopilotPhaseKey, CopilotTaskView, STAGE_KEY } from './copilot-journey';
 export class CopilotJourneyMapComponent {
   readonly open = input(false);
   readonly tasks = input.required<readonly CopilotTaskView[]>();
+  /** A finished conversation cannot be moved anymore: the map is only there to be read. */
+  readonly disabled = input(false);
   /** Translation keys of the three phase names. */
   readonly stageGroups: Readonly<Record<CopilotPhaseKey, string>> = {
     define: 'calibrationCopilot.phaseGroups.define',

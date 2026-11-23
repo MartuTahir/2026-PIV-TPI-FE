@@ -1208,6 +1208,26 @@ describe('CalibrationCopilotPageComponent', () => {
       expect(store.abandon).not.toHaveBeenCalled();
     });
 
+    it('does not let a finished conversation move stages, and tells the finished code in the terminal screen', () => {
+      setUp({ session: sessionView({ stage: 'DONE' }), notice: 'COPILOT_SESSION_FINISHED' });
+
+      const phaseButtons = [...root(fixture).querySelectorAll<HTMLButtonElement>('.phase')];
+      expect(phaseButtons.length).toBeGreaterThan(0);
+      expect(phaseButtons.every(button => button.disabled)).toBe(true);
+      expect(text()).toContain('errors.byCode.COPILOT_SESSION_FINISHED');
+    });
+
+    it('does not let the journey map jump out of a finished conversation', () => {
+      setUp({ session: sessionView({ stage: 'ABANDONED' }) });
+
+      fixture.componentInstance.journeyOpen.set(true);
+      fixture.detectChanges();
+
+      const tasks = [...root(fixture).querySelectorAll<HTMLButtonElement>('.journey-task')];
+      expect(tasks.length).toBeGreaterThan(0);
+      expect(tasks.every(button => button.disabled)).toBe(true);
+    });
+
     it('tells the reached limit in the header too', () => {
       setUp({ session: sessionView({ turn_count: 40, turn_limit: 40 }) });
       expect(text()).toContain('calibrationCopilot.limitReachedHeader');
