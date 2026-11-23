@@ -37467,6 +37467,7 @@
       "yamlInvalid": "O arquivo YAML é inválido.",
       "needsProfile": "Escolha um perfil de execução.",
       "cardErrors": "Corrija os erros marcados nos testes.",
+      "invalidLimits": "Corrija o limite personalizado de tempo ou memória.",
       "sandboxInvalid": "O Sandbox encontrou erros na configuração. Revise os testes marcados.",
       "sandboxValidating": "Validando a configuração no Sandbox…"
     },

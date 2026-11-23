@@ -683,16 +683,101 @@ describe('ExecutionLimitsFormComponent', () => {
       expect(emitted).toEqual([]);
     });
 
-    it('clears the error and emits nothing while the field is empty', () => {
+    it('emits nothing and shows a field error while a custom field is emptied', () => {
       const host = setup();
       const emitted: number[] = [];
       component.timeoutChange.subscribe((sec: number) => emitted.push(sec));
-      type(host, 'timeout-custom', '999');
+      component.memoryChange.subscribe((mb: number) => emitted.push(mb));
 
+      type(host, 'timeout-custom', '45');
+      type(host, 'memory-custom', '700');
+      emitted.length = 0;
       type(host, 'timeout-custom', '');
+      type(host, 'memory-custom', '');
 
       expect(emitted).toEqual([]);
-      expect(host.querySelector('[data-testid="timeout-custom-error"]')).toBeNull();
+      expect(host.querySelector('[data-testid="timeout-custom-error"]')?.textContent?.trim()).toBe(
+        'Escribí un número entero de 1 o más.',
+      );
+      expect(host.querySelector('[data-testid="memory-custom-error"]')?.textContent?.trim()).toBe(
+        'Escribí un número entero de 1 o más.',
+      );
+    });
+
+    describe('custom limit validity', () => {
+      let validity: boolean[];
+
+      beforeEach(() => {
+        validity = [];
+        component.customLimitInvalidChange.subscribe((invalid: boolean) => validity.push(invalid));
+      });
+
+      it('reports invalid for a custom timeout above the maximum, below the minimum or not whole', () => {
+        const host = setup();
+        fixture.componentRef.setInput('timeoutMin', 10);
+        fixture.detectChanges();
+
+        for (const bad of ['999', '5', '12.5', '']) {
+          type(host, 'timeout-custom', '45');
+          type(host, 'timeout-custom', bad);
+          expect(validity[validity.length - 1], bad).toBe(true);
+        }
+      });
+
+      it('reports invalid for a custom memory above the maximum and for an empty one', () => {
+        const host = setup();
+
+        type(host, 'memory-custom', '99999');
+        expect(validity[validity.length - 1]).toBe(true);
+
+        type(host, 'memory-custom', '700');
+        type(host, 'memory-custom', '');
+        expect(validity[validity.length - 1]).toBe(true);
+      });
+
+      it('reports valid again and emits the value once the custom limit is fixed', () => {
+        const host = setup();
+        const emitted: number[] = [];
+        component.timeoutChange.subscribe((sec: number) => emitted.push(sec));
+
+        type(host, 'timeout-custom', '999');
+        expect(validity[validity.length - 1]).toBe(true);
+
+        type(host, 'timeout-custom', '45');
+        expect(validity[validity.length - 1]).toBe(false);
+        expect(emitted).toEqual([45]);
+      });
+
+      it('reports valid again when a preset is chosen after an invalid custom value', () => {
+        const host = setup();
+        type(host, 'timeout-custom', '999');
+        expect(validity[validity.length - 1]).toBe(true);
+
+        component.onTimeoutChange('30');
+        fixture.detectChanges();
+
+        expect(validity[validity.length - 1]).toBe(false);
+        expect(host.querySelector('[data-testid="timeout-custom-error"]')).toBeNull();
+      });
+
+      it('stays invalid while only the other custom limit is fixed', () => {
+        const host = setup();
+        type(host, 'timeout-custom', '999');
+        type(host, 'memory-custom', '99999');
+
+        type(host, 'memory-custom', '700');
+
+        expect(validity[validity.length - 1]).toBe(true);
+      });
+
+      it('never reports invalid for valid custom values', () => {
+        const host = setup();
+
+        type(host, 'timeout-custom', '45');
+        type(host, 'memory-custom', '700');
+
+        expect(validity.every(invalid => !invalid)).toBe(true);
+      });
     });
 
     it('shows a value that is not a preset in the custom field and selects no preset', () => {

@@ -1953,6 +1953,59 @@ suites: []
       expect(component.saveBarStatus()).toBe('ready');
     });
 
+    describe('custom limits', () => {
+      const hostEl = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+      function typeCustom(testId: string, text: string): void {
+        const input = hostEl().querySelector<HTMLInputElement>(`[data-testid="${testId}"] input`);
+        expect(input).not.toBeNull();
+        input!.value = text;
+        input!.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+      }
+
+      beforeEach(() => {
+        timeoutOptionsSignal.set([30, 60, 120]);
+        memoryOptionsSignal.set([256, 512, 1024]);
+        editSoItIsReadyToSave();
+      });
+
+      it('blocks saving while a custom limit is invalid and saves again once it is valid', () => {
+        const sent: string[] = [];
+        component.gradingYamlChange.subscribe(yaml => sent.push(yaml));
+        component.saveRequested.subscribe(done => done(true));
+
+        typeCustom('timeout-custom', '999');
+
+        expect(component.saveBlocker()?.key).toBe('limits');
+        expect(component.saveBarStatus()).toBe('blocked');
+        component.onSave();
+        expect(sent).toEqual([]);
+
+        typeCustom('timeout-custom', '45');
+
+        expect(component.saveBlocker()).toBeNull();
+        expect(component.saveBarStatus()).toBe('ready');
+      });
+
+      it('blocks saving for an emptied custom memory and frees it when a preset is chosen again', () => {
+        typeCustom('memory-custom', '700');
+        typeCustom('memory-custom', '');
+
+        expect(component.saveBlocker()?.key).toBe('limits');
+
+        hostEl()
+          .querySelector<HTMLElement>(
+            '[data-testid="memory-segmented"] [role="radio"], [data-testid="memory-segmented"] button',
+          )
+          ?.click();
+        fixture.detectChanges();
+
+        expect(component.saveBlocker()).toBeNull();
+        expect(component.saveBarStatus()).toBe('ready');
+      });
+    });
+
     it('is blocked with the store reason when the store refuses the save', () => {
       editSoItIsReadyToSave();
       canSaveSignal.set(false);

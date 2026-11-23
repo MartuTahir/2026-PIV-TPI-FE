@@ -524,9 +524,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     return null;
   });
 
+  /** True while the limits form reports an invalid custom ("Otro") timeout or memory value. */
+  readonly customLimitInvalid = signal(false);
+
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
-    key: 'errors' | 'empty' | 'unsupported' | 'profile' | 'store';
+    key: 'errors' | 'empty' | 'unsupported' | 'profile' | 'limits' | 'store';
     text: string;
   } | null>(() => {
     this.i18n.lang();
@@ -540,6 +543,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       return {
         key: 'profile',
         text: this.i18n.t('autoGrading.saveDisabled.needsProfile'),
+      };
+    }
+    if (this.customLimitInvalid()) {
+      return {
+        key: 'limits',
+        text: this.i18n.t('autoGrading.saveDisabled.invalidLimits'),
       };
     }
     const errorsCount = this.cardErrorsSummary().length;
@@ -599,6 +608,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         this.patchError.set(null);
         this.savedYaml.set(null);
         this.limitsRaisedOnLoad.set(false);
+        this.customLimitInvalid.set(false);
         this.store.reset();
         this.store.setLanguage(this.languageCode());
         this.applyGradingYaml(this.gradingYaml());
@@ -857,6 +867,14 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       this.reviewFirstError();
     } else if (blocker.key === 'store') {
       this.reviewFirstError();
+    } else if (blocker.key === 'limits') {
+      if (typeof document !== 'undefined') {
+        const field = document.querySelector<HTMLElement>(
+          'app-execution-limits-form [aria-invalid="true"]',
+        );
+        field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        field?.focus();
+      }
     } else if (blocker.key === 'empty') {
       if (typeof document !== 'undefined') {
         const section = document.querySelector<HTMLElement>('app-test-cards-section');

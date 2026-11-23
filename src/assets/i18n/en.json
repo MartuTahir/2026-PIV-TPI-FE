@@ -37349,6 +37349,7 @@
       "yamlInvalid": "The YAML file is not valid.",
       "needsProfile": "Choose an execution profile.",
       "cardErrors": "Fix the errors marked in the tests.",
+      "invalidLimits": "Fix the custom time or memory limit.",
       "sandboxInvalid": "The Sandbox found errors in the configuration. Check the marked tests.",
       "sandboxValidating": "Validating configuration against Sandbox…"
     },

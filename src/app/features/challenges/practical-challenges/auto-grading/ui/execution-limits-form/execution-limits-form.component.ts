@@ -133,6 +133,8 @@ export class ExecutionLimitsFormComponent {
   readonly memoryChange = output<number>();
   /** The teacher chose another CI. */
   readonly targetChange = output<string>();
+  /** True while a custom ("Otro") timeout or memory value is invalid, so the host blocks saving. */
+  readonly customLimitInvalidChange = output<boolean>();
 
   /**
    * Value of the custom timeout input, empty when a preset is selected.
@@ -158,6 +160,7 @@ export class ExecutionLimitsFormComponent {
 
   readonly timeoutCustomError = signal('');
   readonly memoryCustomError = signal('');
+  private lastCustomLimitInvalid = false;
 
   /** Ids the "Otro" timeout input is described by: the min/max hint, plus the error when shown. */
   readonly timeoutDescribedBy = computed(() =>
@@ -260,7 +263,7 @@ export class ExecutionLimitsFormComponent {
    * @param value selected option string value
    */
   onTimeoutChange(value: string): void {
-    this.timeoutCustomError.set('');
+    this.setTimeoutError('');
     this.timeoutCustomValue.set('');
     const numericValue = Number(value);
     if (!Number.isNaN(numericValue)) {
@@ -274,7 +277,7 @@ export class ExecutionLimitsFormComponent {
    * @param value selected option string value
    */
   onMemoryChange(value: string): void {
-    this.memoryCustomError.set('');
+    this.setMemoryError('');
     this.memoryCustomValue.set('');
     const numericValue = Number(value);
     if (!Number.isNaN(numericValue)) {
@@ -291,29 +294,29 @@ export class ExecutionLimitsFormComponent {
     this.timeoutCustomValue.set(raw);
     const trimmed = raw.trim();
     if (trimmed === '') {
-      this.timeoutCustomError.set('');
+      this.setTimeoutError(this.i18n.t('autoGrading.limitWholeNumber'));
       return;
     }
 
     const n = Number(trimmed);
     if (!/^-?\d+$/.test(trimmed) || n < 1) {
-      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitWholeNumber'));
+      this.setTimeoutError(this.i18n.t('autoGrading.limitWholeNumber'));
       return;
     }
 
     const max = this.timeoutMax();
     if (max !== null && n > max) {
-      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitMaxTimeout', { n: max }));
+      this.setTimeoutError(this.i18n.t('autoGrading.limitMaxTimeout', { n: max }));
       return;
     }
 
     const min = this.timeoutMin();
     if (min !== null && n < min) {
-      this.timeoutCustomError.set(this.i18n.t('autoGrading.limitMinTimeout', { n: min }));
+      this.setTimeoutError(this.i18n.t('autoGrading.limitMinTimeout', { n: min }));
       return;
     }
 
-    this.timeoutCustomError.set('');
+    this.setTimeoutError('');
     this.timeoutChange.emit(n);
   }
 
@@ -326,29 +329,48 @@ export class ExecutionLimitsFormComponent {
     this.memoryCustomValue.set(raw);
     const trimmed = raw.trim();
     if (trimmed === '') {
-      this.memoryCustomError.set('');
+      this.setMemoryError(this.i18n.t('autoGrading.limitWholeNumber'));
       return;
     }
 
     const n = Number(trimmed);
     if (!/^-?\d+$/.test(trimmed) || n < 1) {
-      this.memoryCustomError.set(this.i18n.t('autoGrading.limitWholeNumber'));
+      this.setMemoryError(this.i18n.t('autoGrading.limitWholeNumber'));
       return;
     }
 
     const max = this.memoryMax();
     if (max !== null && n > max) {
-      this.memoryCustomError.set(this.i18n.t('autoGrading.limitMaxMemory', { n: max }));
+      this.setMemoryError(this.i18n.t('autoGrading.limitMaxMemory', { n: max }));
       return;
     }
 
     const min = this.memoryMin();
     if (min !== null && n < min) {
-      this.memoryCustomError.set(this.i18n.t('autoGrading.limitMinMemory', { n: min }));
+      this.setMemoryError(this.i18n.t('autoGrading.limitMinMemory', { n: min }));
       return;
     }
 
-    this.memoryCustomError.set('');
+    this.setMemoryError('');
     this.memoryChange.emit(n);
+  }
+
+  private setTimeoutError(message: string): void {
+    this.timeoutCustomError.set(message);
+    this.reportCustomLimitValidity();
+  }
+
+  private setMemoryError(message: string): void {
+    this.memoryCustomError.set(message);
+    this.reportCustomLimitValidity();
+  }
+
+  /** Tells the host, only when it changes, whether any custom limit is invalid. */
+  private reportCustomLimitValidity(): void {
+    const invalid = this.timeoutCustomError() !== '' || this.memoryCustomError() !== '';
+    if (invalid !== this.lastCustomLimitInvalid) {
+      this.lastCustomLimitInvalid = invalid;
+      this.customLimitInvalidChange.emit(invalid);
+    }
   }
 }
