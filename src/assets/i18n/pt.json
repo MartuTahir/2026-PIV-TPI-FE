@@ -8779,8 +8779,8 @@
       "targetCoins": "as moedas",
       "multiplies": "Multiplica por {{ factor }} {{ target }} que você ganha",
       "whenApplies": "Quando se aplica",
-      "duringOne": "Durante {{ n }} minuto desde que você o ativa",
-      "duringMany": "Durante {{ n }} minutos desde que você o ativa",
+      "duringOne": "Durante {{ n }} minuto desde que você o equipa",
+      "duringMany": "Durante {{ n }} minutos desde que você o equipa",
       "nextExam": "Na sua próxima tentativa",
       "nextExams": "Nas suas próximas {{ n }} tentativas",
       "consumptionLabel": "Consumo",
@@ -9142,7 +9142,7 @@
       "pricePlaceholder": "Ex. {{ n }}",
       "tips": {
         "where": "Em quais desafios o item funciona. Todos os desafios: teóricos e práticos. Apenas teóricos ou Somente práticos: só esse tipo. Os exames são escolhidos à parte.",
-        "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o ativa. Por tentativas: multiplica nas próximas tentativas do aluno, nos desafios em que se aplica, tantas quanto você configurar.",
+        "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o equipa. Por tentativas: multiplica nas próximas tentativas do aluno, nos desafios em que se aplica, tantas quanto você configurar.",
         "rule": "É gasto em cada tentativa: cada tentativa concluída desconta uma, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo."
       }
     },
@@ -20981,6 +20981,13 @@
     },
     "inventory": {
       "uses": "{{ left }} de {{ max }} usos disponíveis",
+      "ttlNotActivatedOne": "Ativa ao equipar · dura {{ n }} minuto",
+      "ttlNotActivatedMany": "Ativa ao equipar · dura {{ n }} minutos",
+      "ttlActivated": "Vence {{ date }}",
+      "ttlConfirm": {
+        "title": "Equipar {{ name }}?",
+        "message": "Começa a correr agora e dura {{ n }} min; não pausa mesmo que você o desequipe."
+      },
       "backpackOf": "Mochila de {{ course }}",
       "backpackPicture": "{{ backpack }}: {{ used }}",
       "search": "Pesquise um item",
