@@ -10,7 +10,6 @@ import { LaunchSoundsService } from '../../data-access/launch-sounds.service';
 
 import { LaunchWizardComponent } from './launch-wizard.component';
 
-const PULL = "irm 'https://x.test/install.ps1?lang=ES' | iex";
 const INSTALL = "curl -fsSL 'https://x.test/install-vm.sh' | sh";
 
 /** A page that projects its own statement and failure into the wizard. */
@@ -86,7 +85,6 @@ describe('LaunchWizardComponent', () => {
     fixture.componentRef.setInput('repoStatus', options.repo ?? null);
     fixture.componentRef.setInput('code', options.code ?? null);
     fixture.componentRef.setInput('statement', 'Resolvé el problema.');
-    fixture.componentRef.setInput('pullCommand', PULL);
     fixture.componentRef.setInput('macosInstallCommand', INSTALL);
     fixture.componentRef.setInput('canRequest', true);
     fixture.detectChanges();
@@ -118,7 +116,7 @@ describe('LaunchWizardComponent', () => {
     const fixture = render('empty');
     press(fixture, 'level-2');
 
-    expect(text(fixture)).toContain('STAGE 1');
+    expect(text(fixture)).toContain('ETAPA 1');
     expect(text(fixture)).toContain('Superado');
     expect(text(fixture)).not.toContain('Clear');
   });
@@ -327,6 +325,141 @@ describe('LaunchWizardComponent', () => {
     expect(el(fixture).querySelector('[data-testid="short-fallback-note"]')).not.toBeNull();
   });
 
+  it('keeps the generate button off and says why while the attempt is not active yet', () => {
+    const fixture = render('empty');
+    press(fixture, 'level-2');
+    const generate = (): HTMLButtonElement | null =>
+      el(fixture).querySelector<HTMLButtonElement>('[data-testid="request-command"] button');
+    expect(generate()?.disabled).toBe(false);
+    expect(el(fixture).querySelector('[data-testid="wait-activation"]')).toBeNull();
+
+    fixture.componentRef.setInput('waitingForActivation', true);
+    fixture.detectChanges();
+    expect(generate()?.disabled).toBe(true);
+    expect(el(fixture).querySelector('[data-testid="wait-activation"]')?.textContent).toContain(
+      'Esperá a que el intento esté listo',
+    );
+  });
+
+  it('hides the docker run with a spent code from Help once the app connected or the code expired', () => {
+    const fixture = render('live', { code: { ...CODE, desktopImageRef: 'x' } });
+    fixture.componentRef.setInput('runCommand', { ok: true, value: 'docker run --rm app' });
+    fixture.componentRef.setInput('selectedOs', 'linux');
+    fixture.detectChanges();
+    press(fixture, 'wizard-help');
+    expect(el(fixture).querySelector('[data-testid="full-command"]')).not.toBeNull();
+
+    for (const state of ['connected', 'expired'] as const) {
+      fixture.componentRef.setInput('state', state);
+      fixture.detectChanges();
+      expect(el(fixture).querySelector('[data-testid="full-command"]')).toBeNull();
+    }
+  });
+
+  it('exposes the mute toggle as a pressed button and swaps its icon', () => {
+    const fixture = render('empty');
+    const button = (): HTMLButtonElement | null =>
+      el(fixture).querySelector<HTMLButtonElement>('[data-testid="wizard-sound"] button');
+    const icon = (): string | undefined =>
+      el(fixture).querySelector('[data-testid="wizard-sound"] generic-icon')?.innerHTML;
+    expect(button()?.getAttribute('aria-pressed')).toBe('false');
+    const unmuted = icon();
+
+    press(fixture, 'wizard-sound');
+    expect(button()?.getAttribute('aria-pressed')).toBe('true');
+    expect(icon()).not.toBe(unmuted);
+  });
+
+  describe('copying', () => {
+    async function settle(fixture: ComponentFixture<LaunchWizardComponent>): Promise<void> {
+      await Promise.resolve();
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+
+    function stubClipboard(writeText: () => Promise<void>): ReturnType<typeof vi.fn> {
+      const spy = vi.fn(writeText);
+      Object.defineProperty(window.navigator, 'clipboard', {
+        value: { writeText: spy },
+        configurable: true,
+      });
+      return spy;
+    }
+
+    it('says "Copiado" only after the clipboard accepted the text, then goes back', async () => {
+      const write = stubClipboard(() => Promise.resolve());
+      const fixture = render('live', { code: CODE });
+      press(fixture, 'copy-code');
+      await settle(fixture);
+
+      expect(write).toHaveBeenCalledWith('7KQX-M2XP');
+      expect(el(fixture).querySelector('[data-testid="copy-code"]')?.textContent).toContain(
+        'Copiado',
+      );
+
+      vi.advanceTimersByTime(5000);
+      fixture.detectChanges();
+      expect(el(fixture).querySelector('[data-testid="copy-code"]')?.textContent).toContain(
+        'Copiar código',
+      );
+    });
+
+    it('does not say "Copiado" when the clipboard refuses the text', async () => {
+      stubClipboard(() => Promise.reject(new Error('denied')));
+      const fixture = render('live', { code: CODE });
+      press(fixture, 'copy-code');
+      await settle(fixture);
+
+      expect(el(fixture).querySelector('[data-testid="copy-code"]')?.textContent).toContain(
+        'Copiar código',
+      );
+    });
+
+    it('forgets the copied mark when another code is requested', async () => {
+      stubClipboard(() => Promise.resolve());
+      const fixture = render('live', { code: CODE });
+      press(fixture, 'copy-code');
+      await settle(fixture);
+      expect(text(fixture)).toContain('Copiado');
+
+      press(fixture, 'request-another');
+      expect(text(fixture)).not.toContain('Copiado');
+    });
+  });
+
+  it('moves the focus into the new drawer content when switching Help to Requirements', () => {
+    const fixture = render('empty');
+    press(fixture, 'wizard-next');
+    press(fixture, 'wizard-help');
+    el(fixture).querySelector<HTMLElement>('.drawer-help')?.focus();
+    const link = el(fixture).querySelector<HTMLElement>(
+      '[data-testid="cant-open-help"], .drawer-help button',
+    );
+    expect(el(fixture).querySelector('.drawer-help')).not.toBeNull();
+    link?.focus();
+
+    press(fixture, 'wizard-requirements');
+    fixture.detectChanges();
+
+    expect(document.activeElement).toBe(
+      el(fixture).querySelector('[data-testid="requirements-drawer"]'),
+    );
+  });
+
+  it('lists the official links of each system in the requirements drawer', () => {
+    const fixture = render('empty');
+    press(fixture, 'wizard-next');
+    press(fixture, 'wizard-requirements');
+
+    const links = Array.from(
+      el(fixture).querySelectorAll<HTMLAnchorElement>('[data-testid="requirements-drawer"] a'),
+    );
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(link.getAttribute('href')).toMatch(/^https:\/\//);
+    }
+  });
+
   describe('phases of the flow', () => {
     function host(
       phase: 'preparing',
@@ -363,6 +496,14 @@ describe('LaunchWizardComponent', () => {
       expect(root(fixture).querySelector('[data-testid="link-pending"]')).not.toBeNull();
       expect(root(fixture).querySelector('[data-testid="request-command"]')).toBeNull();
       expect(root(fixture).querySelector('[data-testid="own-failure"]')).toBeNull();
+    });
+
+    it('clamps a saved stage that is out of range to the stages the wizard has', () => {
+      const fixture = host('preparing', 9);
+      expect(root(fixture).querySelector('.wz')?.getAttribute('data-step')).toBe('2');
+
+      const low = host('preparing', 0);
+      expect(root(low).querySelector('.wz')?.getAttribute('data-step')).toBe('1');
     });
 
     it('takes the student to Stage 2 to see why the attempt was refused', () => {

@@ -778,7 +778,8 @@
 }
 
 .bug-guard {
-  display: block;
+  display: grid;
+  place-items: center;
   container-type: size;
   flex: 1;
   width: 100%;

@@ -21059,11 +21059,11 @@
         "title": "Conditions for a P90 place",
         "lostLives": "Lives lost (maximum {{ max }})",
         "lostLivesValue": "{{ n }} lost",
-        "mandatory": "Mandatory challenges passed (minimum\u00a0{{ min }}%)",
+        "mandatory": "Mandatory challenges passed (minimum {{ min }}%)",
         "mandatoryEmpty": "There are no mandatory challenges in the course yet.",
         "mandatoryEmptyBadge": "No challenges",
-        "mandatoryValue": "{{ pct }}\u00a0% of mandatory challenges passed",
-        "mandatoryCount": "{{ passed }} of {{ total }} mandatory challenges passed ({{ pct }}\u00a0%)",
+        "mandatoryValue": "{{ pct }} % of mandatory challenges passed",
+        "mandatoryCount": "{{ passed }} of {{ total }} mandatory challenges passed ({{ pct }} %)",
         "mandatoryNote": "The remaining challenges are not recorded as passed; some may not have been attempted.",
         "toComplete": "To complete",
         "ok": "Met",
@@ -28516,24 +28516,20 @@
       },
       "levelHint": {
         "1": "Read the challenge statement",
-        "2": "Install if needed and connect the app",
-        "3": "Generate the code and connect the app"
+        "2": "Install if needed and connect the app"
       },
       "stages": {
         "1": "Battle plan",
-        "2": "Jump into action",
-        "3": "Connect"
+        "2": "Jump into action"
       },
       "titles": {
         "0": "The challenge",
         "1": "Battle plan",
-        "2": "Jump into action",
-        "3": "Connect the app"
+        "2": "Jump into action"
       },
       "back": "Back",
       "next": "Next",
       "start": "Start",
-      "skip": "I already have the app",
       "readme": "README",
       "help": "Help",
       "drawerClose": "Close",
@@ -28569,8 +28565,6 @@
         "need": "What you need",
         "verify": "Check it in 10 seconds",
         "verifyIntro": "Paste this in your terminal. If it answers with a version, your computer is ready.",
-        "errorLead": "Did it fail?",
-        "errorLink": "See the most common errors",
         "recordTitle": "What the app records while you solve",
         "recordBody": "Only the activity inside the assessment environment (files, terminal, Git and conversations with the AI tutor), not the rest of your computer. The app shows you the full text and asks you to accept it before you start.",
         "os": {
@@ -28580,12 +28574,6 @@
         }
       },
       "download": {
-        "lead": "One command, only once. It needs no code. It runs in your terminal: this page cannot see its progress.",
-        "open": "Open your terminal",
-        "paste": "Paste the command and run it",
-        "wait": "Wait for the cursor to come back",
-        "sample": "What you will see",
-        "afterCode": "The command to download the app shows up when you generate your code in level 3.",
         "unavailable": "The install command is not published yet. Tell your teacher."
       },
       "os": {
@@ -28644,7 +28632,6 @@
           "command": "Code generated. Paste the command in your terminal.",
           "app": "Code generated. Tap Start in the app."
         },
-        "expired": "The code expired. Generate another one.",
         "codeLabel": "Pairing code",
         "validity": "Expires in",
         "openApp": "Start in the app",
@@ -28689,16 +28676,9 @@
           "macos": "Install on macOS",
           "linux": "Terminal command (Linux)"
         },
-        "cmdTag": {
-          "windows": "Installs if missing and links the attempt",
-          "macos": "First time only (~570 MB · ~/Applications)",
-          "linux": "Installs if missing and links the attempt"
-        },
         "cmdPending": "Generate your pairing code below to get the ready-to-paste command.",
         "connectedTitle": "App linked successfully",
-        "connectedSubtitle": "Your environment is getting ready. Continue in the TPI Assessment window.",
         "recoverTitle": "Closed the app by mistake?",
-        "recoverBody": "Your code and progress in the repository are safe. Generate a new code to reopen it.",
         "stepCommand": "Paste the command above in {{ terminal }}"
       },
       "bugGuard": {

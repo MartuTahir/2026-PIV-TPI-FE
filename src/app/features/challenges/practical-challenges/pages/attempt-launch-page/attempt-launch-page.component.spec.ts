@@ -357,7 +357,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(requestCode).toHaveBeenCalledTimes(1);
     });
 
-    it('SWF-003: requests a code and shows the docker pull and the docker run with that code', () => {
+    it('SWF-003: requests a code and shows the docker run with that code', () => {
       render();
       click('request-command');
 
@@ -366,9 +366,6 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(text).toContain('docker run --rm --name tpi-desktop');
       expect(text).toContain('-e TPI_PAIRING_CODE=7KQ2-M9XP');
       expect(text).not.toContain('docker pull');
-
-      openStage(2);
-      expect(fixture.componentInstance.pullCommand()).toContain(`docker pull '${IMAGE}'`);
     });
 
     it('requests the VM runtime when macOS is selected', () => {
@@ -446,38 +443,12 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       });
     });
 
-    it('shows the platform docker pull before requesting a pairing code', () => {
-      render();
-      openStage(2);
-
-      expect(fixture.componentInstance.pullCommand()).toContain(`docker pull '${IMAGE}'`);
-      expect(requestCode).not.toHaveBeenCalled();
-    });
-
     it('does not invent a docker pull while the public environment has no image', () => {
       environmentResource.answer.set(undefined);
       render();
       openStage(2);
 
       expect(textOf(fixture)).not.toContain('docker pull');
-    });
-
-    it('falls back to the image of the pairing code when the public environment has none', () => {
-      environmentResource.answer.set(undefined);
-      render();
-      click('request-command');
-      openStage(2);
-
-      expect(fixture.componentInstance.pullCommand()).toContain(`docker pull '${IMAGE}'`);
-    });
-
-    it('falls back to the image of the pairing code when the public environment answers null', () => {
-      environmentResource.answer.set({ imageRef: null });
-      render();
-      click('request-command');
-      openStage(2);
-
-      expect(fixture.componentInstance.pullCommand()).toContain(`docker pull '${IMAGE}'`);
     });
 
     it('reads the macOS installer only when macOS is the selected system', () => {
@@ -490,7 +461,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(enableInstallCommand).toHaveBeenCalled();
     });
 
-    it('switching the terminal changes both commands', () => {
+    it('switching the terminal changes the command', () => {
       render();
       click('request-command');
       expect(query('[data-testid="run-command"]')?.textContent).toContain(`'${IMAGE}'`);
@@ -500,10 +471,6 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
 
       expect(query('[data-testid="run-command"]')?.textContent).toContain(` ${IMAGE}`);
       expect(query('[data-testid="run-command"]')?.textContent).not.toContain(`'${IMAGE}'`);
-
-      openStage(2);
-      expect(fixture.componentInstance.pullCommand()).toContain(`docker pull ${IMAGE}`);
-      expect(fixture.componentInstance.pullCommand()).not.toContain(`'${IMAGE}'`);
     });
 
     it('SWF-004: another code replaces the one in the command', () => {

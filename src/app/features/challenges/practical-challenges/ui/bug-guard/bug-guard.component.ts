@@ -357,8 +357,9 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
     const dt = Math.min((now - this.last) / 1000 || 0, 0.04);
     this.last = now;
     const c = this.canvas().nativeElement;
+    // `fill` forces a square in CSS, so the canvas must be drawn square whatever `ratio` says.
     const aspect =
-      this.ratio() === '1 / 1'
+      this.fill() || this.ratio() === '1 / 1'
         ? 1
         : this.ratio() === '4 / 3'
           ? 4 / 3

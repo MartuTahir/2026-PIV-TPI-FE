@@ -21059,11 +21059,11 @@
         "title": "Condições para ocupar uma vaga P90",
         "lostLives": "Vidas perdidas (máximo {{ max }})",
         "lostLivesValue": "{{ n }} perdidas",
-        "mandatory": "Desafios obrigatórios concluídos (mínimo\u00a0{{ min }}\u00a0%)",
+        "mandatory": "Desafios obrigatórios concluídos (mínimo {{ min }} %)",
         "mandatoryEmpty": "Ainda não há desafios obrigatórios no curso.",
         "mandatoryEmptyBadge": "Sem desafios",
-        "mandatoryValue": "{{ pct }}\u00a0% dos desafios obrigatórios concluídos",
-        "mandatoryCount": "{{ passed }} de {{ total }} desafios obrigatórios concluídos ({{ pct }}\u00a0%)",
+        "mandatoryValue": "{{ pct }} % dos desafios obrigatórios concluídos",
+        "mandatoryCount": "{{ passed }} de {{ total }} desafios obrigatórios concluídos ({{ pct }} %)",
         "mandatoryNote": "Os restantes ainda não constam como concluídos; alguns podem não ter sido tentados.",
         "toComplete": "Por concluir",
         "ok": "Cumprido",
@@ -28508,7 +28508,7 @@
       "label": "Etapas do desafio",
       "detailUnavailable": "Não foi possível carregar os dados do desafio. Tente novamente mais tarde.",
       "levels": "Níveis",
-      "level": "STAGE {{ n }}",
+      "level": "ETAPA {{ n }}",
       "levelState": {
         "done": "Concluído",
         "current": "Em jogo",
@@ -28516,24 +28516,20 @@
       },
       "levelHint": {
         "1": "Leia o enunciado do desafio",
-        "2": "Instale se precisar e conecte o app",
-        "3": "Gere o código e conecte o app"
+        "2": "Instale se precisar e conecte o app"
       },
       "stages": {
         "1": "Plano de batalha",
-        "2": "Entrar em ação",
-        "3": "Conectar"
+        "2": "Entrar em ação"
       },
       "titles": {
         "0": "O desafio",
         "1": "Plano de batalha",
-        "2": "Entrar em ação",
-        "3": "Conecte o app"
+        "2": "Entrar em ação"
       },
       "back": "Voltar",
       "next": "Próximo",
       "start": "Começar",
-      "skip": "Já tenho o app",
       "readme": "README",
       "help": "Ajuda",
       "drawerClose": "Fechar",
@@ -28569,8 +28565,6 @@
         "need": "O que você precisa",
         "verify": "Verifique em 10 segundos",
         "verifyIntro": "Cole isto no seu terminal. Se responder com uma versão, seu computador está pronto.",
-        "errorLead": "Deu erro?",
-        "errorLink": "Veja os erros mais comuns",
         "recordTitle": "O que o app registra enquanto você resolve",
         "recordBody": "Só a atividade dentro do ambiente de avaliação (arquivos, terminal, Git e conversas com o tutor de IA), não o resto do seu computador. O app mostra o texto completo e pede que você o aceite antes de começar.",
         "os": {
@@ -28580,12 +28574,6 @@
         }
       },
       "download": {
-        "lead": "Um só comando, uma só vez. Não precisa de código. Roda no seu terminal: esta página não vê o progresso.",
-        "open": "Abra seu terminal",
-        "paste": "Cole o comando e execute",
-        "wait": "Espere o cursor voltar",
-        "sample": "O que você vai ver",
-        "afterCode": "O comando para baixar o app aparece quando você gerar seu código no nível 3.",
         "unavailable": "O comando de instalação ainda não foi publicado. Avise seu professor."
       },
       "os": {
@@ -28644,7 +28632,6 @@
           "command": "Código gerado. Cole o comando no seu terminal.",
           "app": "Código gerado. Toque em Iniciar no app."
         },
-        "expired": "O código expirou. Gere outro.",
         "codeLabel": "Código de vinculação",
         "validity": "Expira em",
         "openApp": "Iniciar no app",
@@ -28689,16 +28676,9 @@
           "macos": "Instalar no macOS",
           "linux": "Comando no Terminal (Linux)"
         },
-        "cmdTag": {
-          "windows": "Instala se faltar e vincula a tentativa",
-          "macos": "Só na primeira vez (~570 MB · ~/Applications)",
-          "linux": "Instala se faltar e vincula a tentativa"
-        },
         "cmdPending": "Gere seu código de vinculação abaixo para obter o comando pronto para colar.",
         "connectedTitle": "App vinculado com sucesso",
-        "connectedSubtitle": "Seu ambiente está sendo preparado. Continue na janela do TPI Assessment.",
         "recoverTitle": "Fechou o app por engano?",
-        "recoverBody": "Seu código e progresso no repositório continuam salvos. Gere um novo código para abrir novamente.",
         "stepCommand": "Cole o comando acima no {{ terminal }}"
       },
       "bugGuard": {

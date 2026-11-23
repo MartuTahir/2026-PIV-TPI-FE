@@ -3,6 +3,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   afterRenderEffect,
   computed,
   effect,
@@ -167,11 +169,11 @@ const COPY_FEEDBACK_MS = 1_500;
                   : 'attemptLaunch.wizard.soundUnmute'
                 ) | t
               "
-              [attr.aria-pressed]="!sounds.enabled()"
+              [pressed]="!sounds.enabled()"
               (click)="toggleSound()"
               data-testid="wizard-sound"
             >
-              <generic-icon name="audio" [size]="16" />
+              <generic-icon [name]="sounds.enabled() ? 'volume-high' : 'volume-off'" [size]="16" />
             </generic-button>
           }
         </div>
@@ -370,7 +372,7 @@ const COPY_FEEDBACK_MS = 1_500;
                         variant="ghost"
                         size="sm"
                         [disabled]="!canRequest()"
-                        (click)="requestCode.emit()"
+                        (click)="request()"
                         data-testid="request-command"
                       >
                         {{ 'attemptLaunch.wizard.link.closedApp' | t }}
@@ -547,7 +549,7 @@ const COPY_FEEDBACK_MS = 1_500;
                             variant="primary"
                             size="sm"
                             [disabled]="!canGenerate()"
-                            (click)="requestCode.emit()"
+                            (click)="request()"
                             data-testid="request-command"
                             [attr.data-focus-target]="state() === 'expired' ? 'expired' : null"
                           >
@@ -559,6 +561,11 @@ const COPY_FEEDBACK_MS = 1_500;
                             }}
                             <generic-icon name="arrow-right" [size]="14" />
                           </generic-button>
+                          @if (waitingForActivation()) {
+                            <p class="small" data-testid="wait-activation">
+                              {{ 'attemptLaunch.wizard.link.waitActivation' | t }}
+                            </p>
+                          }
                         </div>
                       }
                     </div>
@@ -606,7 +613,7 @@ const COPY_FEEDBACK_MS = 1_500;
                               variant="ghost"
                               size="sm"
                               [disabled]="!canGenerate()"
-                              (click)="requestCode.emit()"
+                              (click)="request()"
                               data-testid="request-another"
                             >
                               {{ 'attemptLaunch.requestAnother' | t }}
@@ -781,7 +788,12 @@ const COPY_FEEDBACK_MS = 1_500;
         [closeLabel]="'attemptLaunch.wizard.drawerClose' | t"
       >
         @if (drawer() === 'requirements') {
-          <div class="drawer-reqs" data-testid="requirements-drawer">
+          <div
+            class="drawer-reqs"
+            data-testid="requirements-drawer"
+            data-drawer-focus
+            tabindex="-1"
+          >
             <generic-segmented
               size="sm"
               [options]="osOptions()"
@@ -836,14 +848,20 @@ const COPY_FEEDBACK_MS = 1_500;
             </generic-disclosure>
           </div>
         } @else if (drawer() === 'help') {
-          <div class="drawer-help">
+          <div class="drawer-help" data-drawer-focus tabindex="-1">
             <app-launch-help
               [troubles]="troubles()"
               [diagnostics]="diagnostics()"
               [showPairing]="showPairing()"
               [pairingCode]="pairingCode()"
             />
-            @if (guide().launch === 'command' && runCommand(); as full) {
+            @if (
+              guide().launch === 'command' &&
+                state() !== 'connected' &&
+                state() !== 'expired' &&
+                runCommand();
+              as full
+            ) {
               @if (full.ok) {
                 <generic-disclosure
                   [title]="'attemptLaunch.fullCommand.title' | t"
@@ -904,6 +922,7 @@ export class LaunchWizardComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
 
   /**
    * Screen the wizard is on. `preparing`: the attempt is being created; `attempt`: the attempt
@@ -942,8 +961,6 @@ export class LaunchWizardComponent {
 
   /** Moment of Stage 2, decided by the container. */
   readonly state = input.required<LaunchState>();
-  /** Install/pull command for Windows and Linux (kept for parent compatibility). */
-  readonly pullCommand = input<string | null>(null);
   /** Command that installs the macOS app, or null while none is published. */
   readonly macosInstallCommand = input<string | null>(null);
   /** Long `docker run` with the code, shown in Help (or as fallback if no short command). */
@@ -1040,7 +1057,9 @@ export class LaunchWizardComponent {
   protected readonly repoReady = computed(() => this.repoStatus() === 'READY');
   protected readonly phraseVisible = computed(() => this.creating() || this.readyShown());
   protected readonly forgeVisible = computed(() => this.phraseVisible());
-  protected readonly canGenerate = computed(() => this.canRequest());
+  protected readonly canGenerate = computed(
+    () => this.canRequest() && !this.waitingForActivation(),
+  );
   protected readonly forgeValue = computed(() =>
     this.repoReady() ? 100 : forgeProgress(this.elapsedMs()),
   );
@@ -1186,8 +1205,23 @@ export class LaunchWizardComponent {
   }
 
   protected openDrawer(kind: 'readme' | 'help' | 'requirements'): void {
+    const switching = this.drawerOpen() && this.drawer() !== kind;
     this.drawer.set(kind);
     this.drawerOpen.set(true);
+    if (switching) {
+      // The button that was pressed lives in the content that just went away: move the focus to
+      // the new content instead of letting it fall on <body>.
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>('[data-drawer-focus]')?.focus(),
+        { injector: this.injector },
+      );
+    }
+  }
+
+  protected request(): void {
+    clearTimeout(this.copyTimer);
+    this.copiedTarget.set(null);
+    this.requestCode.emit();
   }
 
   protected toggleSound(): void {
@@ -1195,10 +1229,19 @@ export class LaunchWizardComponent {
   }
 
   protected copyText(value: string, target: 'command' | 'code'): void {
-    void this.document.defaultView?.navigator.clipboard?.writeText(value).catch(() => undefined);
-    this.copiedTarget.set(target);
-    clearTimeout(this.copyTimer);
-    this.copyTimer = setTimeout(() => this.copiedTarget.set(null), COPY_FEEDBACK_MS);
+    const clipboard = this.document.defaultView?.navigator.clipboard;
+    if (!clipboard) {
+      return;
+    }
+    // Only a copy that went through says "Copied": a rejected write leaves the label alone.
+    void clipboard.writeText(value).then(
+      () => {
+        this.copiedTarget.set(target);
+        clearTimeout(this.copyTimer);
+        this.copyTimer = setTimeout(() => this.copiedTarget.set(null), COPY_FEEDBACK_MS);
+      },
+      () => undefined,
+    );
   }
 
   private focusInside(selector: string): void {
