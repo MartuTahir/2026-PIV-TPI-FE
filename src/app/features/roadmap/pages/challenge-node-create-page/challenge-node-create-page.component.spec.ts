@@ -7886,6 +7886,8 @@ describe('ChallengeNodeCreatePageComponent — draft persistence and reload reco
     page.next();
     page.form.difficulty.set('BASIC');
     page.form.approvalThreshold.set('70');
+    // An exam needs its time per attempt before «Reglas» lets the wizard go on.
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 60 }));
     page.next();
     page.setPrerequisitesOn('some');
     page.isMandatory.set(false);
