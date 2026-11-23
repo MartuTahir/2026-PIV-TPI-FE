@@ -153,9 +153,12 @@ describe('ReviewAttemptPageComponent', () => {
   });
 
   it('blocks a comment without a body', () => {
-    component.filePath.set('src/Main.java');
-    component.startLine.set('1');
-    component.endLine.set('1');
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
 
     call('addComment');
 
@@ -163,11 +166,13 @@ describe('ReviewAttemptPageComponent', () => {
     expect(component.commentProblems()).toContain('vpcr.validation.commentBodyRequired');
   });
 
-  it('adds a FILE comment with the selected line and severity', () => {
-    component.filePath.set('src/Main.java');
-    component.side.set('NEW');
-    component.startLine.set('1');
-    component.endLine.set('1');
+  it('adds a FILE comment with the range picked in the diff and the severity', () => {
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'ADD',
+      oldLine: null,
+      newLine: 1,
+    });
     component.severity.set('MAJOR');
     component.body.set('Body');
 
@@ -184,8 +189,8 @@ describe('ReviewAttemptPageComponent', () => {
     });
   });
 
-  it('selects a line from the structured diff and keeps the side', () => {
-    call('pickLine', {
+  it('picks a line on the modified side from a click', () => {
+    call('toggleLine', {
       filePath: 'src/Main.java',
       kind: 'ADD',
       oldLine: null,
@@ -200,39 +205,52 @@ describe('ReviewAttemptPageComponent', () => {
     });
   });
 
-  it('selects a deleted line on the OLD side', () => {
-    call('pickLine', {
+  it('never picks a deleted line: it has no number on the modified side', () => {
+    call('toggleLine', {
       filePath: 'src/Main.java',
       kind: 'DEL',
       oldLine: 1,
       newLine: null,
     });
 
-    expect(component.selection()).toEqual({
-      filePath: 'src/Main.java',
-      side: 'OLD',
-      startLine: 1,
-      endLine: 1,
-    });
-    expect(component.side()).toBe('OLD');
+    expect(component.selection()).toBeNull();
   });
 
-  it('adds a FILE comment anchored to the OLD side', () => {
-    component.targetType.set('FILE');
-    component.filePath.set('src/Main.java');
-    component.side.set('OLD');
-    component.startLine.set('1');
-    component.endLine.set('1');
-    component.body.set('Old side feedback');
-
-    call('addComment');
-
-    expect(component.comments()[0]).toMatchObject({
-      targetType: 'FILE',
-      side: 'OLD',
-      startLine: 1,
-      endLine: 1,
+  it('grows the range with a drag and shrinks it with a click on its edge', () => {
+    call('setRange', { filePath: 'src/Main.java', startLine: 2, endLine: 5 });
+    expect(component.selection()).toEqual({
+      filePath: 'src/Main.java',
+      side: 'NEW',
+      startLine: 2,
+      endLine: 5,
     });
+
+    // A line above the range extends it instead of starting over.
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'CTX',
+      oldLine: 1,
+      newLine: 1,
+    });
+    expect(component.selection()).toMatchObject({ startLine: 1, endLine: 5 });
+
+    // The edge of the range leaves it.
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'CTX',
+      oldLine: 1,
+      newLine: 1,
+    });
+    expect(component.selection()).toMatchObject({ startLine: 2, endLine: 5 });
+
+    // A line in the middle cannot split the range in two: it clears it.
+    call('toggleLine', {
+      filePath: 'src/Main.java',
+      kind: 'CTX',
+      oldLine: 3,
+      newLine: 3,
+    });
+    expect(component.selection()).toBeNull();
   });
 
   it('adds a PR_MESSAGE comment without file fields', () => {
@@ -361,7 +379,7 @@ describe('ReviewAttemptPageComponent', () => {
     expect(component.pendingLocalDraft()).toBeNull();
   });
 
-  it('restores a compatible local draft with an OLD-side comment', () => {
+  it('refuses a local draft written on the base side, which this screen cannot draw', () => {
     const draft: VpcrStudentDraft = {
       schemaVersion: 1,
       contentVersionId: 'v1',
@@ -388,8 +406,8 @@ describe('ReviewAttemptPageComponent', () => {
 
     call('restoreLocalDraft');
 
-    expect(component.comments()[0].side).toBe('OLD');
-    expect(component.comments()[0].body).toBe('Review the removed line.');
+    expect(component.comments()).toHaveLength(0);
+    expect(component.localDraftMessage()).toBe('vpcr.localDraft.incompatible');
   });
 
   it('clears the attempt draft after a successful submission', () => {

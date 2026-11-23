@@ -18,7 +18,6 @@ import {
   GenericCallout,
   GenericDisclosure,
   GenericEmptyState,
-  GenericInput,
   GenericPageLoading,
   GenericRadioGroup,
   type GenericRadioOption,
@@ -52,7 +51,6 @@ import {
   VPCR_MAX_SUMMARY_CHARS,
   VPCR_PR_PARTS,
   VPCR_SEVERITIES,
-  VPCR_SIDES,
   VpcrBranchRole,
   VpcrCommentDraft,
   VpcrDecision,
@@ -67,7 +65,6 @@ import {
   isVpcrLanguage,
   isVpcrPrPart,
   isVpcrSeverity,
-  isVpcrSide,
   isVpcrTargetType,
   toVpcrCommentInput,
   vpcrCommentProblems,
@@ -83,6 +80,13 @@ import { ReviewSubmissionSummaryComponent } from '../../ui/review-submission-sum
 
 /** Beyond this many conventions the section folds: the list would push the rest of the screen away. */
 const FOLDED_CONVENTIONS = 6;
+
+/** The range problems the composer hint already covers while no line is picked. */
+const RANGE_PROBLEMS: readonly string[] = [
+  'vpcr.validation.startLineRequired',
+  'vpcr.validation.endLineRequired',
+  'vpcr.validation.sideRequired',
+];
 
 const DEFAULT_LIMITS: VpcrSubmissionLimits = {
   maxComments: VPCR_MAX_COMMENTS,
@@ -101,7 +105,6 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     GenericBadge,
     GenericDisclosure,
     GenericEmptyState,
-    GenericInput,
     GenericPageLoading,
     GenericRadioGroup,
     GenericSectionCard,
@@ -232,9 +235,11 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           <h2>{{ 'vpcr.codeChanges' | t }}</h2>
           <app-vpcr-diff-viewer
             [files]="current.diff.files"
-            [allowedSides]="studentSides"
+            [allowedSides]="commentSides"
             [selection]="selection()"
-            (linePicked)="pickLine($event)"
+            [toggleMode]="true"
+            (lineToggled)="toggleLine($event)"
+            (rangePicked)="setRange($event)"
           />
         </section>
 
@@ -263,26 +268,12 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             }
           </div>
           @if (targetType() === 'FILE') {
-            <div class="grid three">
-              <generic-select
-                [label]="'vpcr.side' | t"
-                [options]="sideOptions()"
-                [value]="side()"
-                (valueChange)="setSide($event)"
-              />
-              <generic-input
-                [label]="'vpcr.startLine' | t"
-                type="number"
-                [value]="startLine()"
-                (valueChange)="setStartLine($event)"
-              />
-              <generic-input
-                [label]="'vpcr.endLine' | t"
-                type="number"
-                [value]="endLine()"
-                (valueChange)="setEndLine($event)"
-              />
-            </div>
+            <!-- The range is picked in the diff: one source, so the comment cannot point elsewhere. -->
+            @if (selection()) {
+              <p class="muted">{{ 'vpcr.selectedRange' | t }}: {{ selectionLabel() }}</p>
+            } @else {
+              <p class="muted">{{ 'vpcr.pickLineHint' | t }}</p>
+            }
           } @else {
             <div class="grid two">
               <generic-select
@@ -319,14 +310,6 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
             [showCount]="true"
             [rows]="2"
           />
-          @if (selection(); as selected) {
-            <p class="muted">
-              {{ 'vpcr.selectedRange' | t }}: {{ selected.filePath }}:{{ selected.startLine }}-{{
-                selected.endLine
-              }}
-              [{{ selected.side }}]
-            </p>
-          }
           <generic-button
             variant="secondary"
             size="sm"
@@ -335,10 +318,10 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
           >
             {{ 'vpcr.addComment' | t }}
           </generic-button>
-          @if (commentProblems().length) {
+          @if (composerProblems().length) {
             <generic-callout tone="danger" [title]="'vpcr.errors.invalidComment' | t">
               <ul>
-                @for (problem of commentProblems(); track problem) {
+                @for (problem of composerProblems(); track problem) {
                   <li>{{ problem | t }}</li>
                 }
               </ul>
@@ -483,9 +466,6 @@ export class ReviewAttemptPageComponent {
   readonly targetType = signal<VpcrTargetType>('FILE');
   readonly severity = signal<VpcrSeverity>('MAJOR');
   readonly filePath = signal('');
-  readonly side = signal<VpcrSide>('NEW');
-  readonly startLine = signal('1');
-  readonly endLine = signal('1');
   readonly prPart = signal<VpcrPrPart>('GENERAL');
   readonly branchRole = signal<VpcrBranchRole | null>(null);
   readonly body = signal('');
@@ -505,6 +485,15 @@ export class ReviewAttemptPageComponent {
     }
     return problems;
   });
+  /**
+   * What the composer tells as an error. While no line is picked, `vpcr.pickLineHint` asks for one,
+   * so the range problems are not repeated; they still block adding the comment.
+   */
+  protected readonly composerProblems = computed(() =>
+    this.selection()
+      ? this.commentProblems()
+      : this.commentProblems().filter(problem => !RANGE_PROBLEMS.includes(problem)),
+  );
   /** The problems that keep the review from being sent. They belong to the submit action. */
   /**
    * The problems the hint at the foot of the panel does not explain. A missing comment or decision
@@ -540,11 +529,21 @@ export class ReviewAttemptPageComponent {
     { value: 'FILE', label: this.i18n.t('vpcr.targetTypeFile') },
     { value: 'PR_MESSAGE', label: this.i18n.t('vpcr.targetTypePrMessage') },
   ]);
-  protected readonly studentSides: readonly VpcrSide[] = VPCR_SIDES;
-  protected readonly sideOptions = computed<GenericSelectOption[]>(() => [
-    { value: 'OLD', label: this.i18n.t('vpcr.sideOld') },
-    { value: 'NEW', label: this.i18n.t('vpcr.sideNew') },
-  ]);
+  /** Only the proposed code can be commented: the base side is what the change replaces. */
+  protected readonly commentSides: readonly VpcrSide[] = ['NEW'];
+  /** Where the picked range points, in the words the comment cards use. */
+  protected readonly selectionLabel = computed(() => {
+    const selection = this.selection();
+    if (!selection) return '';
+    return vpcrCommentLocation(this.i18n, {
+      targetType: 'FILE',
+      filePath: selection.filePath,
+      startLine: selection.startLine,
+      endLine: selection.endLine,
+      prPart: null,
+      branchRole: null,
+    });
+  });
   protected readonly prPartOptions = computed<GenericSelectOption[]>(() =>
     VPCR_PR_PARTS.map(part => ({
       value: part,
@@ -662,6 +661,8 @@ export class ReviewAttemptPageComponent {
   protected setTargetType(value: string): void {
     if (isVpcrTargetType(value)) {
       this.targetType.set(value);
+      // A message comment targets no file: the range picked for a file no longer applies.
+      if (value !== 'FILE') this.selection.set(null);
       this.invalidateKey();
     }
   }
@@ -676,24 +677,6 @@ export class ReviewAttemptPageComponent {
   protected setFilePath(value: string): void {
     this.filePath.set(value);
     this.selection.set(null);
-    this.invalidateKey();
-  }
-
-  protected setSide(value: string): void {
-    if (isVpcrSide(value)) {
-      this.side.set(value);
-      this.selection.set(null);
-      this.invalidateKey();
-    }
-  }
-
-  protected setStartLine(value: string): void {
-    this.startLine.set(value);
-    this.invalidateKey();
-  }
-
-  protected setEndLine(value: string): void {
-    this.endLine.set(value);
     this.invalidateKey();
   }
 
@@ -741,27 +724,57 @@ export class ReviewAttemptPageComponent {
     this.invalidateKey();
   }
 
-  protected pickLine(pick: VpcrDiffLinePick): void {
-    const side: VpcrSide = pick.kind === 'DEL' ? 'OLD' : 'NEW';
-    const number = side === 'OLD' ? pick.oldLine : pick.newLine;
+  /**
+   * A click on a line of the proposed code grows the range when the line is outside it, shrinks it
+   * from its end when the line is on the edge, and clears it when the line sits in the middle —
+   * the same gesture the authoring screen offers. A deleted line carries no number on the
+   * modified side, so it is never part of the range.
+   */
+  protected toggleLine(pick: VpcrDiffLinePick): void {
+    const number = pick.newLine;
     if (number === null) return;
-    this.side.set(side);
-    this.filePath.set(pick.filePath);
     const current = this.selection();
-    if (current?.filePath !== pick.filePath || current.side !== side) {
-      this.selection.set({ filePath: pick.filePath, side, startLine: number, endLine: number });
-      this.startLine.set(String(number));
-      this.endLine.set(String(number));
-    } else {
-      const next = {
-        ...current,
-        startLine: Math.min(current.startLine, number),
-        endLine: Math.max(current.endLine, number),
-      };
-      this.selection.set(next);
-      this.startLine.set(String(next.startLine));
-      this.endLine.set(String(next.endLine));
+    if (current?.filePath !== pick.filePath) {
+      this.selectRange(pick.filePath, number, number);
+      return;
     }
+    if (number < current.startLine || number > current.endLine) {
+      this.selectRange(
+        pick.filePath,
+        Math.min(current.startLine, number),
+        Math.max(current.endLine, number),
+      );
+      return;
+    }
+    if (current.startLine === current.endLine) {
+      this.selection.set(null);
+      this.invalidateKey();
+      return;
+    }
+    if (number === current.startLine) {
+      this.selectRange(pick.filePath, current.startLine + 1, current.endLine);
+      return;
+    }
+    if (number === current.endLine) {
+      this.selectRange(pick.filePath, current.startLine, current.endLine - 1);
+      return;
+    }
+    this.selection.set(null);
+    this.invalidateKey();
+  }
+
+  /** The range a drag covered, from the pressed line to the hovered one. */
+  protected setRange(range: {
+    readonly filePath: string;
+    readonly startLine: number;
+    readonly endLine: number;
+  }): void {
+    this.selectRange(range.filePath, range.startLine, range.endLine);
+  }
+
+  private selectRange(filePath: string, startLine: number, endLine: number): void {
+    this.selection.set({ filePath, side: 'NEW', startLine, endLine });
+    this.filePath.set(filePath);
     this.invalidateKey();
   }
 
@@ -787,7 +800,10 @@ export class ReviewAttemptPageComponent {
     if (
       draft.comments.length > this.limits().maxComments ||
       draft.summary.length > this.limits().maxSummaryChars ||
-      draft.comments.some(comment => vpcrCommentProblems(comment, this.limits()).length > 0)
+      draft.comments.some(comment => vpcrCommentProblems(comment, this.limits()).length > 0) ||
+      // A comment on the base side can no longer be drawn or edited here: its lines belong to the
+      // other side, and the composer only offers the proposed code.
+      draft.comments.some(comment => comment.targetType === 'FILE' && comment.side !== 'NEW')
     ) {
       this.localDraftMessage.set('vpcr.localDraft.incompatible');
       return;
@@ -797,17 +813,27 @@ export class ReviewAttemptPageComponent {
     this.decision.set(draft.decision);
     this.summary.set(draft.summary);
     this.filePath.set(draft.activeFile);
-    if (draft.pendingComment) {
-      this.targetType.set(draft.pendingComment.targetType);
-      this.filePath.set(draft.pendingComment.filePath);
-      this.side.set(draft.pendingComment.side);
-      this.startLine.set(String(draft.pendingComment.startLine));
-      this.endLine.set(String(draft.pendingComment.endLine));
-      this.prPart.set(draft.pendingComment.prPart);
-      this.branchRole.set(draft.pendingComment.branchRole);
-      this.severity.set(draft.pendingComment.severity);
-      this.body.set(draft.pendingComment.body);
-      this.suggestedFix.set(draft.pendingComment.suggestedFix);
+    const pendingComment = draft.pendingComment;
+    if (pendingComment) {
+      this.targetType.set(pendingComment.targetType);
+      this.filePath.set(pendingComment.filePath);
+      this.prPart.set(pendingComment.prPart);
+      this.branchRole.set(pendingComment.branchRole);
+      this.severity.set(pendingComment.severity);
+      this.body.set(pendingComment.body);
+      this.suggestedFix.set(pendingComment.suggestedFix);
+      // The range comes from a line picked in the diff: a draft written on the base side keeps its
+      // text but not its range, which would point at the wrong lines.
+      this.selection.set(
+        pendingComment.side === 'NEW' && pendingComment.targetType === 'FILE'
+          ? {
+              filePath: pendingComment.filePath,
+              side: 'NEW',
+              startLine: pendingComment.startLine,
+              endLine: pendingComment.endLine,
+            }
+          : null,
+      );
     }
     this.pendingLocalDraft.set(null);
     this.draftTouched.set(true);
@@ -919,13 +945,18 @@ export class ReviewAttemptPageComponent {
     return attemptReturnLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
+  /**
+   * The comment being written. On a file, where it points is the range picked in the diff: nothing
+   * else can name a line, so the card and the range can never disagree.
+   */
   private draft(): VpcrCommentDraft {
+    const range = this.targetType() === 'FILE' ? this.selection() : null;
     return {
       targetType: this.targetType(),
-      filePath: this.targetType() === 'FILE' ? this.filePath() : '',
-      side: this.targetType() === 'FILE' ? this.side() : 'NEW',
-      startLine: this.targetType() === 'FILE' ? Number(this.startLine()) : 0,
-      endLine: this.targetType() === 'FILE' ? Number(this.endLine()) : 0,
+      filePath: range?.filePath ?? '',
+      side: 'NEW',
+      startLine: range?.startLine ?? 0,
+      endLine: range?.endLine ?? 0,
       prPart: this.targetType() === 'PR_MESSAGE' ? this.prPart() : 'GENERAL',
       branchRole: this.targetType() === 'PR_MESSAGE' ? this.branchRole() : null,
       severity: this.severity(),
