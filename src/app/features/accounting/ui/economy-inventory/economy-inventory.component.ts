@@ -1100,18 +1100,24 @@ export class EconomyInventoryComponent {
 
   /**
    * Keeps a page as large as the list: the columns its grid draws times the rows of tiles that fit
-   * its height. Stacked on a small screen the list grows with its page, so the page stays fixed.
+   * its height. Stacked on a small screen, or in the menu strip, the list grows with its page, so
+   * the page stays fixed.
    */
   private fitPageToList(): void {
     const list = this.results()?.nativeElement;
     if (!list || typeof ResizeObserver === 'undefined') return;
     const fit = (): void => {
+      const style = getComputedStyle(list);
+      const columns = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+      // The menu strip has no height of its own: it grows with its page, so a page is a few rows.
+      if (this.menuLayout()) {
+        this.pageSize.set(columns * MIN_POOL_ROWS);
+        return;
+      }
       if (window.matchMedia(STACKED_LAYOUT).matches) {
         this.pageSize.set(POOL_PAGE_SIZE);
         return;
       }
-      const style = getComputedStyle(list);
-      const columns = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1;
       const gap = parseFloat(style.rowGap) || 0;
       const room =
         list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
