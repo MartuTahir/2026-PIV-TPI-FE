@@ -375,7 +375,9 @@ export class CourseGoalsStudentPageComponent {
     ),
   );
   private readonly goalsScope = computed(() => `${this.courseId()}|${this.statusFilter()}`);
-  private readonly goalsState = retainedResource(this.goalsResource, this.goalsScope);
+  private readonly goalsState = retainedResource(this.goalsResource, this.goalsScope, () =>
+    JSON.stringify(this.query()),
+  );
   private readonly benefitCountStates = this.benefitCounts.map(count =>
     retainedResource(count, this.goalsScope),
   );

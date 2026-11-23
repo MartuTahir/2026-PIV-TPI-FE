@@ -837,7 +837,17 @@ export class CatalogPageComponent {
   };
 
   /** Retained catalog state: keeps the last good page across background reloads and transient failures. */
-  private readonly catalogState = retainedResource(this.catalog, this.courseId);
+  /** Parameters of the page asked for: a failure of a new page or filter is shown, not hidden. */
+  private readonly catalogRequest = computed(() =>
+    this.sharedCatalog()
+      ? 'shared'
+      : `${this.typeFilter()}|${this.appliedSearch()}|${this.affordableOnly() ? this.balance() : ''}|${this.sort()}|${this.requestedPage()}|${this.pageSize()}`,
+  );
+  private readonly catalogState = retainedResource(
+    this.catalog,
+    this.courseId,
+    this.catalogRequest,
+  );
   private readonly loaded = this.catalogState.value;
 
   /** Offers of the page shown, empty while nothing arrived or the first request failed. */

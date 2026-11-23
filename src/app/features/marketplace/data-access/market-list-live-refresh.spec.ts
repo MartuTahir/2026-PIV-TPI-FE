@@ -138,4 +138,30 @@ describe('retainedResource', () => {
     expect(state.value()).toBeUndefined();
     expect(state.initialError()).toBe(boom);
   });
+
+  it('surfaces the error of a new request (page or filter) while keeping its data quiet on reloads', () => {
+    const { resource, raw, isLoading, error } = fakeResource<string>();
+    const request = signal('page-0');
+    const state = TestBed.runInInjectionContext(() =>
+      retainedResource(resource, () => 'c-1', request),
+    );
+
+    raw.set('page 0');
+    expect(state.value()).toBe('page 0');
+
+    // The user asks for another page and it fails: the error is shown, not the old page as if new.
+    request.set('page-1');
+    raw.set(undefined);
+    isLoading.set(true);
+    expect(state.isFirstLoading()).toBe(false);
+    const boom = new Error('500');
+    isLoading.set(false);
+    error.set(boom);
+    expect(state.initialError()).toBe(boom);
+
+    // Back on the page on screen, a failed background reload stays quiet again.
+    request.set('page-0');
+    expect(state.initialError()).toBeUndefined();
+    expect(state.value()).toBe('page 0');
+  });
 });
