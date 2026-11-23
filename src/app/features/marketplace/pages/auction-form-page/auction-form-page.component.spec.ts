@@ -19,6 +19,7 @@ import {
   emptyAuctionForm,
   localDateTimeValue,
 } from '../../data-access/auction-form';
+import { wireCatalogPage } from '../../data-access/catalog-page.testing';
 import { toMarketDateTime } from '../../data-access/goal-closes-at';
 import { AuctionFormComponent } from '../../ui/auction-form/auction-form.component';
 import { MANAGE_COURSE_ROUTES } from '../../marketplace.routes';
@@ -52,6 +53,25 @@ const TEMPLATES = [
     default_configuration: { credits_quantity: 50 },
   },
 ];
+
+/** The course shop as tpi-market lists it: a life and a skin, which no lot can copy, and a boost. */
+const SHOP = [
+  { id: 1, item_type: 'LIFE', name: 'Vida', configuration: { lives_granted: 1 } },
+  { id: 2, item_type: 'ROBOT_SKIN', name: 'Skin dorada', configuration: {} },
+  {
+    id: 120,
+    item_type: 'BOOST_COINS',
+    name: 'Monedas',
+    configuration: { multiplier: 2, boost_mode: 'PER_EXAM', attempts: 3 },
+  },
+].map(offer => ({
+  course_id: 'C1',
+  template_id: 'tpl',
+  coin_price: 10,
+  units_sold: 0,
+  active: true,
+  ...offer,
+}));
 
 const FORM: AuctionFormValue = {
   ...emptyAuctionForm(),
@@ -99,6 +119,12 @@ describe('AuctionFormPageComponent', () => {
     fixture.detectChanges();
     TestBed.tick();
     if (flushTemplates) http.expectOne('/api/market/templates').flush(TEMPLATES);
+    // The shop offers a lot can copy: the whole course catalog, read once.
+    for (const request of http.match(req =>
+      req.url.startsWith('/api/market/courses/C1/catalog/manage'),
+    )) {
+      request.flush(wireCatalogPage(SHOP));
+    }
   }
 
   async function settle(): Promise<void> {
@@ -189,6 +215,30 @@ describe('AuctionFormPageComponent', () => {
 
     expect(success).toHaveBeenCalledWith('Borrador de subasta guardado.');
     expect(navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'auctions']);
+  });
+
+  it('offers the boosts of the shop and saves a draft that copies one, with no template', async () => {
+    await render();
+    await settle();
+
+    expect(
+      form()
+        .offers()
+        .map(offer => offer.name),
+    ).toEqual(['Monedas']);
+
+    form().submitted.emit({
+      ...FORM,
+      source: 'OFFER',
+      offerId: 120,
+      templateId: '',
+      itemType: 'BOOST_COINS',
+      launch: 'DRAFT',
+    });
+    const request = http.expectOne(`${BASE}/drafts`);
+    const body = request.request.body as { lot: Record<string, unknown> };
+    expect(body.lot).toEqual({ source_offer_id: 120 });
+    request.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 0 });
   });
 
   it('schedules a new auction as a draft and then its opening', async () => {
@@ -303,9 +353,63 @@ describe('AuctionFormPageComponent', () => {
     await settle();
 
     expect(error.mock.calls[0]?.[0]).toBe('No pudimos guardar la subasta');
+    expect(error.mock.calls[0]?.[1]).toBe(
+      'El servidor no pudo guardar la subasta. Intentá de nuevo en unos minutos.',
+    );
     expect(textOf(fixture)).not.toContain('No pudimos guardar la subasta');
     expect(form()).toBeTruthy();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('shows our text, not the gateway English, when the server fails with a message', async () => {
+    await render();
+    await settle();
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    form().submitted.emit({ ...FORM, launch: 'DRAFT' });
+    http
+      .expectOne(`${BASE}/drafts`)
+      .flush(
+        { status: 503, title: 'Service Unavailable', detail: 'Upstream service unavailable' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    await settle();
+
+    expect(error.mock.calls[0]?.[1]).toBe(
+      'El servidor no pudo guardar la subasta. Intentá de nuevo en unos minutos.',
+    );
+  });
+
+  it('still shows the reason tpi-market gives for a refused save', async () => {
+    await render();
+    await settle();
+    const error = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    form().submitted.emit({ ...FORM, launch: 'DRAFT' });
+    http
+      .expectOne(`${BASE}/drafts`)
+      .flush(
+        { status: 400, title: 'Bad Request', detail: 'La plantilla no existe.' },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await settle();
+
+    expect(error.mock.calls[0]?.[1]).toBe('La plantilla no existe.');
+  });
+
+  it('keeps the source of a saved draft: the form does not offer to change it', async () => {
+    await render('a1');
+    http.expectOne(`${BASE}/a1`).flush({
+      id: 'a1',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      version: 3,
+      lot: { template_id: 'shield', item_type: 'SHIELD', configuration: { charges: 2 } },
+      duration_minutes: 1440,
+    });
+    await settle();
+
+    expect(form().sourceLocked()).toBe(true);
   });
 
   it('edits a saved draft with a merge patch carrying its version', async () => {

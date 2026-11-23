@@ -9357,6 +9357,7 @@
       "whereTerm": "Dónde aplica",
       "usableInExamsTerm": "¿Se puede usar en exámenes?",
       "usableInExamsHint": "Si lo activás, también se puede usar en desafíos con nota.",
+      "usableInExamsSwitch": "Permitir en exámenes",
       "xpMultiplierTerm": "Multiplicador de XP",
       "coinsMultiplierTerm": "Multiplicador de monedas",
       "modeTerm": "Modo y duración",
@@ -9528,7 +9529,14 @@
       "tips": {
         "where": "En qué desafíos funciona el ítem. Todos los desafíos: teóricos y prácticos. Solo teóricos o Solo prácticos: únicamente ese tipo. Los exámenes se eligen aparte.",
         "boostMode": "Por tiempo: multiplica durante los minutos que configures, desde que el alumno lo equipa. Por intentos: multiplica en los próximos intentos que haga el alumno, en los desafíos donde aplique, tantos como configures.",
-        "rule": "Se gasta en cada intento: cada intento que termina descuenta uno, apruebe o no. Solo se gasta si el alumno aprueba: si desaprueba, conserva el intento para el próximo."
+        "rule": "Se gasta en cada intento: cada intento que termina descuenta uno, apruebe o no. Solo se gasta si el alumno aprueba: si desaprueba, conserva el intento para el próximo.",
+        "charges": "Cuántos fallos cubre el escudo: cada uno se absorbe sin que el alumno pierda una vida. De 1 a 99.",
+        "lives": "Cuántas vidas recupera el alumno al usarla. Nunca supera el máximo de vidas del curso. De 1 a 10.",
+        "multiplier": "Por cuánto se multiplica la XP que gana el alumno. Por ejemplo, 1.5 da 50 % más. Hasta x10.",
+        "coinsMultiplier": "Por cuánto se multiplican las monedas que gana el alumno. Por ejemplo, 1.5 da 50 % más. Hasta x10.",
+        "duration": "Cuántos minutos queda activo el potenciador desde que el alumno lo equipa. Hasta 20.160 minutos (14 días).",
+        "attempts": "En cuántos intentos de desafíos se aplica el potenciador. De 1 a 99.",
+        "usableInExams": "Si lo activás, el alumno también puede usarlo en desafíos con nota (exámenes)."
       }
     },
     "errors": {
@@ -11187,6 +11195,7 @@
           "templatesFailed": "No pudimos cargar las plantillas base.",
           "saveFailedTitle": "No pudimos guardar la subasta",
           "saveFallback": "Revisá los datos e intentá de nuevo.",
+          "saveServerFailed": "El servidor no pudo guardar la subasta. Intentá de nuevo en unos minutos.",
           "notEditable": "Solo se pueden editar los borradores y las subastas programadas.",
           "errors": {
             "template": "Elegí una plantilla base.",
@@ -11201,7 +11210,8 @@
             "increment": "Ingresá de 1 a 999.999 monedas.",
             "finalPhase": "Ingresá los minutos de la fase final; tiene que ser menor que la duración.",
             "start": "Elegí una apertura en el futuro.",
-            "startClose": "Con esta apertura, el cierre queda a menos de 1 hora o a más de 14 días. Mové la apertura o el cierre."
+            "startClose": "Con esta apertura, el cierre queda a menos de 1 hora o a más de 14 días. Mové la apertura o el cierre.",
+            "offer": "Elegí la oferta de la tienda que vas a subastar."
           },
           "requiredNote": "Los campos con * son obligatorios.",
           "timingGroup": "Duración y cierre",
@@ -11223,7 +11233,27 @@
             "increment": "Cuánto tiene que superar cada oferta a la mejor del momento. Por ejemplo, con 10, si la mejor es 100 la siguiente tiene que ser de 110 o más. Vacío: alcanza con superarla por 1 moneda. Solo existe en la puja visible."
           },
           "previewEmptyName": "Elegí un ítem para la subasta",
-          "previewEmptyMeta": "El tipo y la mecánica aparecen al elegir la plantilla."
+          "previewEmptyMeta": "El tipo y la mecánica aparecen al elegir la plantilla.",
+          "sourceLabel": "Origen del ítem",
+          "sourceTemplate": "Plantilla base",
+          "sourceOffer": "Oferta de la tienda",
+          "sourceLockedNote": "Origen del ítem: {{ source }}. No se puede cambiar en una subasta guardada.",
+          "offerLabel": "Oferta de la tienda a subastar",
+          "offerSearchLabel": "Buscar oferta",
+          "offerSearchPlaceholder": "Buscá por nombre o descripción",
+          "offerSearchClear": "Borrar búsqueda",
+          "offersLoading": "Cargando las ofertas de la tienda…",
+          "offersFailed": "No pudimos cargar las ofertas de la tienda.",
+          "noOffers": "La tienda no tiene ofertas para subastar",
+          "noOffersBody": "Solo se pueden subastar escudos y potenciadores. Publicá uno en la tienda o usá una plantilla base.",
+          "offerNoMatch": "Ninguna oferta coincide con la búsqueda.",
+          "offerMissing": "Ya no está en la tienda",
+          "offerState": {
+            "INACTIVE": "pausada en la tienda",
+            "EXPIRED": "vencida en la tienda"
+          },
+          "offerMechanicsTitle": "Mecánica de la oferta",
+          "offerMechanicsBody": "Se subasta tal como está en la tienda: solo podés cambiar el nombre y la descripción del lote."
         },
         "viewLabel": "Vista de las subastas",
         "bids": {

@@ -9357,6 +9357,7 @@
       "whereTerm": "Onde se aplica",
       "usableInExamsTerm": "Pode ser usado em exames?",
       "usableInExamsHint": "Quando ativado, este item também pode ser usado em desafios avaliados.",
+      "usableInExamsSwitch": "Permitir em exames",
       "xpMultiplierTerm": "Multiplicador de XP",
       "coinsMultiplierTerm": "Multiplicador de moedas",
       "modeTerm": "Modo e duração",
@@ -9528,7 +9529,14 @@
       "tips": {
         "where": "Em quais desafios o item funciona. Todos os desafios: teóricos e práticos. Apenas teóricos ou Somente práticos: só esse tipo. Os exames são escolhidos à parte.",
         "boostMode": "Por tempo: multiplica durante os minutos que você configurar, a partir de quando o aluno o equipa. Por tentativas: multiplica nas próximas tentativas do aluno, nos desafios em que se aplica, tantas quanto você configurar.",
-        "rule": "É gasto em cada tentativa: cada tentativa concluída desconta uma, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo."
+        "rule": "É gasto em cada tentativa: cada tentativa concluída desconta uma, com ou sem aprovação. Só é gasto se o aluno for aprovado: se reprovar, mantém a tentativa para o próximo.",
+        "charges": "Quantas falhas o escudo cobre: cada uma é absorvida sem que o aluno perca uma vida. De 1 a 99.",
+        "lives": "Quantas vidas o aluno recupera ao usá-la. Nunca ultrapassa o máximo de vidas do curso. De 1 a 10.",
+        "multiplier": "Por quanto é multiplicada a XP que o aluno ganha. Por exemplo, 1.5 dá 50% a mais. Até x10.",
+        "coinsMultiplier": "Por quanto são multiplicadas as moedas que o aluno ganha. Por exemplo, 1.5 dá 50% a mais. Até x10.",
+        "duration": "Quantos minutos o potencializador fica ativo desde que o aluno o equipa. Até 20.160 minutos (14 dias).",
+        "attempts": "Em quantas tentativas de desafios o potencializador se aplica. De 1 a 99.",
+        "usableInExams": "Quando ativado, o aluno também pode usá-lo em desafios avaliados (exames)."
       }
     },
     "errors": {
@@ -11187,6 +11195,7 @@
           "templatesFailed": "Não conseguimos carregar os templates base.",
           "saveFailedTitle": "Não foi possível salvar o leilão",
           "saveFallback": "Verifique os dados e tente novamente.",
+          "saveServerFailed": "O servidor não conseguiu salvar o leilão. Tente novamente em alguns minutos.",
           "notEditable": "Só podem ser editados os rascunhos e os leilões programados.",
           "errors": {
             "template": "Escolha um template base.",
@@ -11201,7 +11210,8 @@
             "increment": "Digite de 1 a 999.999 moedas.",
             "finalPhase": "Insira os minutos da fase final; Tem que ser menor que a duração.",
             "start": "Escolha uma abertura no futuro.",
-            "startClose": "Com esta abertura, o encerramento fica a menos de 1 hora ou a mais de 14 dias. Mude a abertura ou o encerramento."
+            "startClose": "Com esta abertura, o encerramento fica a menos de 1 hora ou a mais de 14 dias. Mude a abertura ou o encerramento.",
+            "offer": "Escolha a oferta da loja que você vai leiloar."
           },
           "requiredNote": "Os campos com * são obrigatórios.",
           "timingGroup": "Duração e encerramento",
@@ -11223,7 +11233,27 @@
             "increment": "Quanto cada lance precisa superar o melhor do momento. Por exemplo, com 10, se o melhor é 100 o próximo precisa ser 110 ou mais. Vazio: basta superar por 1 moeda. Só existe no lance visível."
           },
           "previewEmptyName": "Escolha um item para o leilão",
-          "previewEmptyMeta": "O tipo e a mecânica aparecem ao escolher o template."
+          "previewEmptyMeta": "O tipo e a mecânica aparecem ao escolher o template.",
+          "sourceLabel": "Origem do item",
+          "sourceTemplate": "Template base",
+          "sourceOffer": "Oferta da loja",
+          "sourceLockedNote": "Origem do item: {{ source }}. Não pode ser alterada em um leilão salvo.",
+          "offerLabel": "Oferta da loja para leiloar",
+          "offerSearchLabel": "Buscar oferta",
+          "offerSearchPlaceholder": "Busque por nome ou descrição",
+          "offerSearchClear": "Limpar busca",
+          "offersLoading": "Carregando as ofertas da loja…",
+          "offersFailed": "Não conseguimos carregar as ofertas da loja.",
+          "noOffers": "A loja não tem ofertas para leiloar",
+          "noOffersBody": "Só é possível leiloar escudos e potencializadores. Publique um na loja ou use um template base.",
+          "offerNoMatch": "Nenhuma oferta corresponde à busca.",
+          "offerMissing": "Não está mais na loja",
+          "offerState": {
+            "INACTIVE": "pausada na loja",
+            "EXPIRED": "vencida na loja"
+          },
+          "offerMechanicsTitle": "Mecânica da oferta",
+          "offerMechanicsBody": "É leiloada como está na loja: você só pode mudar o nome e a descrição do lote."
         },
         "viewLabel": "Visualização dos leilões",
         "bids": {

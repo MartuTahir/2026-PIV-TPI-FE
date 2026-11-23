@@ -1,16 +1,20 @@
 import {
   ApplicableChallenges,
   BoostMode,
+  CatalogOfferConfiguration,
   ConsumptionRule,
   ItemType,
 } from './catalog-manage.models';
 import {
   AuctionLaunchLot,
   AuctionLaunchRequest,
+  AuctionLotConfiguration,
   AuctionMode,
   AuctionPatchRequest,
   AuctionResponse,
 } from './auction-manage.models';
+import { mapOffer, ManageCatalogPage } from './catalog-manage.service';
+import { OfferPublicationState, publicationState } from './offer-publication';
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
 import { LOT_ICON_CHOICE_AVAILABLE, type ItemIconColor, itemIconOf } from './item-icon';
 import {
@@ -32,8 +36,17 @@ export const AUCTION_FORM_STEPS = ['type', 'info', 'rules', 'launch'] as const;
 export const AUCTION_MIN_MINUTES = 60;
 export const AUCTION_MAX_MINUTES = 20160;
 
+/**
+ * Where the lot comes from: a base template the professor tunes, or an offer of the course shop
+ * that tpi-market copies as it is (`lot.source_offer_id`).
+ */
+export type AuctionLotSource = 'TEMPLATE' | 'OFFER';
+
 /** Every field as typed: numbers stay text until the payload is built. */
 export interface AuctionFormValue {
+  readonly source: AuctionLotSource;
+  /** The shop offer of an `OFFER` lot; `null` until one is picked. */
+  readonly offerId: number | null;
   readonly templateId: string;
   readonly itemType: ItemType | '';
   readonly name: string;
@@ -73,6 +86,8 @@ export function emptyAuctionForm(): AuctionFormValue {
   const now = new Date();
   now.setHours(now.getHours() + 1, 0, 0, 0);
   return {
+    source: 'TEMPLATE',
+    offerId: null,
     templateId: '',
     itemType: '',
     name: '',
@@ -152,13 +167,19 @@ function closesOf(opening: number, minutes: number): string {
 /** The errors of one step; an empty object means the step can be left. */
 export function auctionFormErrors(value: AuctionFormValue, step: number): AuctionFormErrors {
   const errors: AuctionFormErrors = {};
-  if (step === 0 && !value.templateId) {
-    errors.templateId = 'template';
+  if (step === 0) {
+    if (value.source === 'OFFER') {
+      if (value.offerId === null) errors.offerId = 'offer';
+    } else if (!value.templateId) {
+      errors.templateId = 'template';
+    }
   }
   if (step === 1) {
     if (value.name.length > 150) errors.name = 'name';
     if (value.description.length > 500) errors.description = 'description';
-    if (value.itemType === 'SHIELD') {
+    if (value.source === 'OFFER') {
+      // The lot keeps the offer's mechanics: there is nothing of them to check here.
+    } else if (value.itemType === 'SHIELD') {
       const charges = wholeOf(value.charges);
       if (charges === null || charges < 1 || charges > MAX_ITEM_CHARGES) {
         errors.charges = 'charges';
@@ -237,10 +258,21 @@ function validMultiplier(text: string): number | undefined {
   return n !== null && n >= 1.1 && isBoostMultiplierWithinCap(n) ? n : undefined;
 }
 
-/** The lot override: name and description only when typed, the mechanics of its type. */
+/**
+ * The lot override: name and description only when typed, and either the offer it copies or the
+ * template with the mechanics of its type.
+ */
 function lotOf(value: AuctionFormValue): AuctionLaunchLot {
   const name = value.name.trim();
   const description = value.description.trim();
+  if (value.source === 'OFFER') {
+    // tpi-market copies the offer as it is: it takes no template, mechanics or icon with it.
+    return {
+      ...(value.offerId !== null ? { sourceOfferId: value.offerId } : {}),
+      ...(name ? { name } : {}),
+      ...(description ? { description } : {}),
+    };
+  }
   // Shields and boosts share where they apply and whether they work in exams.
   const scope = { applicableChallenges: value.applies, usableInExams: value.usableInExams };
   const configuration = !value.itemType
@@ -336,12 +368,26 @@ export function toAuctionPatch(
     baseAmount: launch.baseAmount ?? null,
     // Always sent, so a switch to a visible auction resets a stored true.
     allowRebidAfterWithdrawal: !visible && value.allowRebidAfterWithdrawal,
-    // A cleared name or description is `null` (clear); `lotOf` leaves them out when empty.
-    lot: {
-      ...launch.lot,
-      name: launch.lot.name ?? null,
-      description: launch.lot.description ?? null,
-    },
+    // A cleared name or description is `null` (clear); `lotOf` leaves them out when empty. The
+    // source not in use is `null` too, so a draft can move from a template to an offer and back.
+    lot:
+      value.source === 'OFFER'
+        ? {
+            sourceOfferId: launch.lot.sourceOfferId ?? null,
+            templateId: null,
+            configuration: null,
+            iconShape: null,
+            iconVariant: null,
+            name: launch.lot.name ?? null,
+            description: launch.lot.description ?? null,
+          }
+        : {
+            ...launch.lot,
+            sourceOfferId: null,
+            name: launch.lot.name ?? null,
+            description: launch.lot.description ?? null,
+          },
+    sourceOfferId: null,
     ...(scheduled && value.start ? { scheduledStartAt: toAuctionStart(value.start) } : {}),
   };
 }
@@ -357,8 +403,11 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
   const start = toLocalDateTimeInput(auction.scheduledStartAt);
   const opening = start ? new Date(start).getTime() : Date.now();
   const icon = itemIconOf(auction.lot?.itemType, auction.lot, config);
+  const offerId = auction.sourceCatalogOfferId ?? null;
   return {
     ...empty,
+    source: offerId === null ? 'TEMPLATE' : 'OFFER',
+    offerId,
     templateId: auction.lot?.templateId ?? '',
     itemType: auction.lot?.itemType ?? '',
     name: auction.lot?.name ?? '',
@@ -383,4 +432,89 @@ export function formFromAuction(auction: AuctionResponse): AuctionFormValue {
     launch: auction.status === 'SCHEDULED' ? 'SCHEDULED' : 'DRAFT',
     start,
   };
+}
+
+/**
+ * A course shop offer the professor can auction as it is (`lot.source_offer_id`): tpi-market
+ * copies its item type, mechanics and icon into the lot.
+ */
+export interface AuctionOfferOption {
+  readonly id: number;
+  readonly name: string;
+  readonly description?: string;
+  readonly itemType: ItemType;
+  readonly coinPrice: number;
+  /** Its state in the shop: a paused or expired offer can still be auctioned. */
+  readonly state: OfferPublicationState;
+  /** The mechanics the lot copies. */
+  readonly configuration: AuctionLotConfiguration;
+  readonly iconShape: number;
+  readonly iconVariant: ItemIconColor;
+}
+
+/** Item types a lot can copy from a shop offer: lives and robot skins are refused by tpi-market. */
+const AUCTIONABLE_OFFER_TYPES: ReadonlySet<ItemType> = new Set<ItemType>([
+  'SHIELD',
+  'BOOST_XP',
+  'BOOST_COINS',
+]);
+
+/** The mechanics of a shield or boost offer, as a lot stores them. */
+function lotConfigurationOf(config: CatalogOfferConfiguration): AuctionLotConfiguration {
+  switch (config.itemType) {
+    case 'SHIELD':
+      return {
+        charges: config.charges,
+        applicableChallenges: config.applicableChallenges,
+        usableInExams: config.usableInExams,
+      };
+    case 'BOOST_XP':
+    case 'BOOST_COINS':
+      return {
+        multiplier: config.multiplier,
+        boostMode: config.boostMode,
+        durationMinutes: config.durationMinutes,
+        attempts: config.attempts,
+        consumptionRule: config.consumptionRule,
+        applicableChallenges: config.applicableChallenges,
+        usableInExams: config.usableInExams,
+      };
+    default:
+      return {};
+  }
+}
+
+/**
+ * The shop offers of a course that a lot can copy, the ones on sale first and then by name.
+ * tpi-market has no listing purpose for auctions (tpi-market#353 covers chests and goals), so the
+ * whole catalog is read and the types are kept here. AI credits are left out, as their template:
+ * the server keeps auctions of credits off.
+ * @param rows the manage offers of the course, as the server sends them
+ * @param now the moment the publication state is read at
+ */
+export function auctionOfferOptions(
+  rows: readonly ManageCatalogPage['content'][number][],
+  now: Date = new Date(),
+): AuctionOfferOption[] {
+  return rows
+    .filter(row => AUCTIONABLE_OFFER_TYPES.has(row.itemType))
+    .map(row => {
+      // An offer without configuration still gets its card instead of breaking the list.
+      const offer = mapOffer({ ...row, configuration: row.configuration ?? {} });
+      return {
+        id: offer.id,
+        name: offer.customName,
+        description: offer.customDescription,
+        itemType: offer.itemType,
+        coinPrice: offer.coinPrice,
+        state: publicationState(offer, now),
+        configuration: lotConfigurationOf(offer.configuration),
+        iconShape: offer.icon.shape,
+        iconVariant: offer.icon.variant,
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.state === 'ACTIVE') - Number(a.state === 'ACTIVE') || a.name.localeCompare(b.name),
+    );
 }

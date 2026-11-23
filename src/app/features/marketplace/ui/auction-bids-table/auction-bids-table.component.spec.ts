@@ -39,6 +39,32 @@ describe('AuctionBidsTableComponent pagination', () => {
   });
 });
 
+describe('AuctionBidsTableComponent bid time', () => {
+  it('reads a time without offset as UTC, like the rest of the market', () => {
+    TestBed.configureTestingModule({
+      imports: [AuctionBidsTableComponent],
+      providers: [provideSpanishI18n()],
+    });
+    const fixture = TestBed.createComponent(AuctionBidsTableComponent);
+    // The auction closed at 22:59:55 UTC (19:59 in Córdoba): its winning bid cannot read 22:00.
+    fixture.componentRef.setInput('bids', [
+      {
+        bidId: 1,
+        studentId: 's-1',
+        displayName: 'Ana P.',
+        amount: 5,
+        placedAt: '2026-11-22T22:00:21.03565',
+        status: 'WINNING',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const row = (fixture.nativeElement as HTMLElement).querySelector('tbody tr');
+    expect(row?.textContent).toContain('22/11/2026 19:00');
+    expect(row?.textContent).not.toContain('22:00');
+  });
+});
+
 describe('AuctionBidsTableComponent new bids', () => {
   it('marks the rows of the bids that just arrived with the kit tone and a hidden "new bid"', () => {
     TestBed.configureTestingModule({
