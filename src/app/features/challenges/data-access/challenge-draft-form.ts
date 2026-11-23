@@ -39,11 +39,13 @@ import { AuthoringParametersService } from './authoring-parameters.service';
 import type { ChallengeFormField, RefusedValues } from './challenge-refusal';
 
 /**
- * Settings a new challenge starts with. Rewards are not authorable: the engine resolves the XP
- * from the difficulty (PAR-01) and the coins from the platform amount (PAR-03), so both stay null.
+ * Settings a new challenge starts with: one hour per attempt. Rewards are not authorable: the engine
+ * resolves the XP from the difficulty (PAR-01) and the coins from the platform amount (PAR-03), so
+ * both stay null.
  */
 export const CREATE_SETTINGS: ChallengeSettings = {
   ...CHALLENGE_SETTINGS_DEFAULTS,
+  timeLimitMinutes: 60,
   coins: null,
   llmAllowed: false,
 };
@@ -430,8 +432,14 @@ export function createChallengeDraftForm() {
   const settingsToSend = (llmAllowed: boolean): ChallengeSettings => {
     // The IDE tutorial never uses the AI, whatever the page decided: the student could spend it for nothing.
     const ai = llmAllowed && !ideTutorial();
+    const current = settings();
     const chosen: ChallengeSettings = {
-      ...settings(),
+      ...current,
+      // A time with no action chosen sends the one the rules step shows for this type.
+      onTimeLimit:
+        current.timeLimitMinutes === null
+          ? current.onTimeLimit
+          : (current.onTimeLimit ?? (type() === 'THEORETICAL' ? 'SUBMIT' : 'MARK_LATE')),
       llmAllowed: ai,
       // The tutor type only exists with the AI on; none chosen means the one the engine applies anyway.
       tutorMode: ai ? (settings().tutorMode ?? DEFAULT_TUTOR_MODE) : null,

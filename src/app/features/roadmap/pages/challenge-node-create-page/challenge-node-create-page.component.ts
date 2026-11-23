@@ -419,8 +419,8 @@ type ChallengeSource = 'new' | 'existing' | 'replacement';
 const NODE_NAME_MIN_LENGTH = 2;
 /** Retries a course challenge offers at most; the engine's PAR-13 can lower it. */
 const MAX_RETRY_CHOICE = 3;
-/** Most time per attempt a course challenge allows: 24 h (the engine accepts more). */
-const TIME_LIMIT_MAX = 24 * 60;
+/** Most time per attempt a challenge allows: 7 days, the engine maximum (`SettingsValidation`). */
+const TIME_LIMIT_MAX = 7 * 24 * 60;
 /**
  * What a failed attempt does to the student's lives. «None» saves the LLM policy (the historic name
  * of the profile that takes no life) and «recovery» saves RECOVERY. How many lives a node takes or

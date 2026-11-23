@@ -46116,7 +46116,18 @@
         "minutes": "{{ minutes }} minutes",
         "hour": "1 hour",
         "hours": "{{ hours }} hours",
-        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min",
+        "day": "1 day",
+        "days": "{{ days }} days",
+        "unitLabel": "Unit",
+        "units": {
+          "MINUTES": "Minutes",
+          "HOURS": "Hours",
+          "DAYS": "Days"
+        },
+        "hint": "Empty: no limit.",
+        "invalid": "Enter a whole number above 0.",
+        "max": "The maximum is {{ time }}."
       },
       "timeActionHint": "Only applies if you set a time.",
       "summary": {

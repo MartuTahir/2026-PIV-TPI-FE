@@ -2211,7 +2211,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.livesMode()).toBe('STANDARD');
       const settings = page.form.settings();
       expect(settings.scoreRounding).toBe('HALF_UP');
-      expect(settings.timeLimitMinutes).toBeNull();
+      expect(settings.timeLimitMinutes).toBe(60);
       expect(settings.onTimeLimit).toBeNull();
       expect(settings.itemsAllowed).toBe(true);
       expect(settings.allowedItemEffects.length).toBeGreaterThan(0);
@@ -3120,7 +3120,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
   it('offers none to three retries and the time limit range', () => {
     expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
-    expect(page.timeLimitMax).toBe(1440);
+    expect(page.timeLimitMax).toBe(10080);
   });
 
   it('turns store items off and on again, giving back the ones that were chosen', () => {

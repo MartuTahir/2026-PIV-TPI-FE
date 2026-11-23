@@ -124,31 +124,60 @@ describe('ChallengeRulesStepComponent', () => {
     expect(labels()).not.toContain('Cuándo ve las respuestas correctas');
   });
 
-  it('offers no limit and the fixed times up to the course maximum, plus a time already held', () => {
-    expect(step.timeOptions().map(option => option.label)).toEqual([
-      'Sin límite',
-      '15 minutos',
-      '30 minutos',
-      '45 minutos',
-      '1 hora',
-      '1 h 30 min',
-      '2 horas',
+  it('shows a held time in the largest unit it divides into', () => {
+    expect(step.timeAmount()).toBe('');
+    expect(step.timeUnitOptions().map(option => option.label)).toEqual([
+      'Minutos',
+      'Horas',
+      'Días',
     ]);
+
+    host.settings.update(settings => ({ ...settings, timeLimitMinutes: 120 }));
+    fixture.detectChanges();
+    expect(step.timeUnit()).toBe('HOURS');
+    expect(step.timeAmount()).toBe('2');
 
     host.settings.update(settings => ({ ...settings, timeLimitMinutes: 37 }));
     fixture.detectChanges();
-    expect(step.timeOptions().map(option => option.value)).toContain('37');
+    expect(step.timeUnit()).toBe('MINUTES');
+    expect(step.timeAmount()).toBe('37');
+  });
+
+  it('saves the typed number in the chosen unit and keeps the unit while typing', () => {
+    step.setTimeAmount('60');
+    expect(host.settings().timeLimitMinutes).toBe(60);
+    expect(step.timeUnit()).toBe('MINUTES');
+
+    step.setTimeAmount('1');
+    step.setTimeUnit('HOURS');
+    expect(host.settings().timeLimitMinutes).toBe(60);
+    expect(step.timeAmount()).toBe('1');
+  });
+
+  it('does not save a time over the maximum or not whole, and restores it on leaving', () => {
+    step.setTimeAmount('30');
+    step.setTimeAmount('3');
+    step.setTimeUnit('HOURS');
+    expect(step.timeError()).toBe('El máximo es 2 horas.');
+    expect(host.settings().timeLimitMinutes).toBe(3);
+
+    step.setTimeUnit('MINUTES');
+    step.setTimeAmount('1.5');
+    expect(step.timeError()).toBe('Escribí un número entero mayor a 0.');
+    step.restoreTime();
+    expect(step.timeAmount()).toBe('3');
+    expect(step.timeError()).toBe('');
   });
 
   it('sets a time with its default action and clears both for no limit', () => {
-    step.setTime('30');
+    step.setTimeAmount('30');
     expect(host.settings().timeLimitMinutes).toBe(30);
     expect(host.settings().onTimeLimit).toBe('SUBMIT');
 
     step.setTimeAction('CLOSE');
     expect(host.settings().onTimeLimit).toBe('CLOSE');
 
-    step.setTime('none');
+    step.setTimeAmount('');
     expect(host.settings().timeLimitMinutes).toBeNull();
     expect(host.settings().onTimeLimit).toBeNull();
     step.setTimeAction('SUBMIT');
@@ -177,7 +206,7 @@ describe('ChallengeRulesStepComponent', () => {
       'Consume una vida si desaprueba · ningún intento sin perder vida · sin límite de tiempo',
     );
     host.retries.set('2');
-    step.setTime('30');
+    step.setTimeAmount('30');
     fixture.detectChanges();
     expect(step.attemptsSummary()).toBe(
       'Consume una vida si desaprueba · 2 intentos sin perder vida · 30 minutos por intento',
@@ -208,6 +237,8 @@ describe('ChallengeRulesStepComponent', () => {
   });
 
   it('projects the lives and the AI, and tells the page about items and defaults', () => {
+    host.type.set('PRACTICAL');
+    fixture.detectChanges();
     expect(query('.projected-lives')).not.toBeNull();
     expect(query('.projected-ai')).not.toBeNull();
 
@@ -219,7 +250,13 @@ describe('ChallengeRulesStepComponent', () => {
     expect(host.resets).toBe(1);
   });
 
+  it('leaves out the AI section for a theoretical challenge', () => {
+    expect(query('.projected-ai')).toBeNull();
+    expect(query('.projected-lives')).not.toBeNull();
+  });
+
   it('leaves out the AI section when the course has no AI', () => {
+    host.type.set('PRACTICAL');
     host.aiShown.set(false);
     fixture.detectChanges();
 
@@ -237,7 +274,7 @@ describe('ChallengeRulesStepComponent', () => {
     expect(query('.projected-items')).toBeNull();
 
     // Node-level overrides remain mutable in nodeScope.
-    step.setTime('30');
+    step.setTimeAmount('30');
     expect(host.settings().timeLimitMinutes).toBe(30);
     step.setItemsAllowed('on');
     expect(host.itemsAllowed).toEqual([true]);

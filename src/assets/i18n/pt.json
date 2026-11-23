@@ -45666,7 +45666,18 @@
         "minutes": "{{ minutes }} minutos",
         "hour": "1 hora",
         "hours": "{{ hours }} horas",
-        "hoursMinutes": "{{ hours }} h {{ minutes }} min"
+        "hoursMinutes": "{{ hours }} h {{ minutes }} min",
+        "day": "1 dia",
+        "days": "{{ days }} dias",
+        "unitLabel": "Unidade",
+        "units": {
+          "MINUTES": "Minutos",
+          "HOURS": "Horas",
+          "DAYS": "Dias"
+        },
+        "hint": "Vazio: sem limite.",
+        "invalid": "Digite um número inteiro maior que 0.",
+        "max": "O máximo é {{ time }}."
       },
       "timeActionHint": "Só vale se você definir um tempo.",
       "summary": {
