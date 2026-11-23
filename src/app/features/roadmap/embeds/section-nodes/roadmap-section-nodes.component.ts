@@ -38,7 +38,6 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { withFragment } from '../../../../core/utils/with-fragment';
 import {
@@ -313,7 +312,6 @@ export class RoadmapSectionNodesComponent {
   readonly recovery = inject(RecoveryStore);
   private readonly i18n = inject(I18nPort);
   private readonly challenges = inject(ChallengesService);
-  private readonly permissions = inject(PermissionsService);
   private readonly auth = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   /** Viewer identity for the node dialog: only the author of a challenge edits its quiz questions. */
@@ -355,8 +353,6 @@ export class RoadmapSectionNodesComponent {
   readonly canWrite = input(true);
   /** Whether the course has the platform AI on: with it off the node editor locks the AI switch. */
   readonly aiEnabled = input(true);
-  /** Whether the dialog may start the challenge authoring flow (a GESTOR needs an assignment). */
-  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** Emitted when a challenge node is clicked (typically by a student). */
   readonly openChallenge = output<Activity>();
 
