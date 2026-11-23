@@ -486,6 +486,56 @@ describe('RoadmapStore', () => {
     expect(feedback).not.toHaveBeenCalled();
   });
 
+  describe('editBoundaryText (HU-64)', () => {
+    it('sends only the name and the text of the start or end node, then confirms', () => {
+      store.open(COURSE_SEED_ID);
+      const sent = vi
+        .spyOn(port, 'updateBoundaryText')
+        .mockReturnValue(of({ id: 'start', name: 'Arranque', boundary: 'start' } as Activity));
+      const onOk = vi.fn();
+
+      store.editBoundaryText('unit', 'start', { name: 'Arranque', description: 'Hola' }, onOk);
+
+      expect(sent).toHaveBeenCalledWith(COURSE_SEED_ID, 'unit', 'start', {
+        name: 'Arranque',
+        description: 'Hola',
+      });
+      expect(onOk).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the failure to the screen that shows it inline', () => {
+      store.open(COURSE_SEED_ID);
+      vi.spyOn(port, 'updateBoundaryText').mockReturnValue(throwError(() => new Error('refused')));
+      const toast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
+      const onError = vi.fn();
+
+      store.editBoundaryText(
+        'unit',
+        'start',
+        { name: 'Arranque', description: '' },
+        vi.fn(),
+        onError,
+        { inlineError: true },
+      );
+
+      expect(onError).toHaveBeenCalledOnce();
+      expect(toast).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('restoreBoundaries (HU-64)', () => {
+    it('asks the backend for the missing start and end of the unit, then confirms', () => {
+      store.open(COURSE_SEED_ID);
+      const restore = vi.spyOn(port, 'restoreBoundaries').mockReturnValue(of([]));
+      const onOk = vi.fn();
+
+      store.restoreBoundaries('unit', onOk);
+
+      expect(restore).toHaveBeenCalledWith(COURSE_SEED_ID, 'unit');
+      expect(onOk).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('failed operations tell the teacher what happened and what to do (audit ERR-241)', () => {
     function failRemoval(error: object): MockInstance<SaveFeedbackService['error']> {
       store.open(COURSE_SEED_ID);

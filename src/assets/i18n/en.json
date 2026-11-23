@@ -533,7 +533,7 @@
       "ROADMAP_DATE_RESTRICTED": "This content is outside its availability period. Check the unit dates or contact the teacher.",
       "ROADMAP_GROUP_RESTRICTED": "This content is restricted to another group. Check the selected group or contact the teacher.",
       "ROADMAP_AVAILABILITY_WINDOW_INVALID": "The opening date must be before the closing date. Correct the dates and save again.",
-      "ROADMAP_NODE_BOUNDARY_REQUIRED": "Start and end nodes are required and cannot be deleted. Select another node to remove.",
+      "ROADMAP_NODE_BOUNDARY_REQUIRED": "The server does not allow deleting the start or end of a unit yet. Try again once it is updated.",
       "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "It cannot be deleted: {{ nodes }} requires it and would be left with no path from the start. Change its requirements first.",
       "ROADMAP_NODE_PREREQUISITE_DUPLICATE": "A condition is repeated. Remove the duplicate and save the rules again.",
       "ROADMAP_SECTION_PREREQUISITE_INVALID": "A prerequisite unit is invalid: it cannot be the same unit or belong to another roadmap. Correct the selection and save.",
@@ -30523,7 +30523,11 @@
     "reservedLifeOne": "1 life is held by «{{ title }}». Finish that attempt to use it.",
     "reservedLifeMany": "{{ count }} lives are held by «{{ title }}». Finish those attempts to use them.",
     "reservedLifeUnknownOne": "1 life is held by an open attempt. Finish it to use it.",
-    "reservedLifeUnknownMany": "{{ count }} lives are held by open attempts. Finish them to use them."
+    "reservedLifeUnknownMany": "{{ count }} lives are held by open attempts. Finish them to use them.",
+    "boundary": {
+      "startFallback": "This is the start of the unit. Follow the path to discover its contents and challenges.",
+      "endFallback": "You reached the end of this unit's path."
+    }
   },
   "roadmapLabels": {
     "biome": {
@@ -31913,6 +31917,33 @@
         "embeddingUnavailable": "There was a system problem.",
         "unknown": "This material could not be prepared."
       }
+    },
+    "boundary": {
+      "startKind": "Start",
+      "endKind": "End",
+      "startAria": "Start: {{ name }}",
+      "endAria": "End: {{ name }}",
+      "startGuide": "This is how the section begins. To add nodes, use «+ Add to the section» and pick a resource, a GitHub repository, a challenge or a subsection. Every node you add shows up in this list, between the start and the end, and you can drag it to change its order.",
+      "endGuide": "This is how the section ends. The nodes you add with «+ Add to the section» go before this closing. You can replace this text with a message for your students.",
+      "edit": "Edit",
+      "editAria": "Edit «{{ name }}»",
+      "nameLabel": "Name",
+      "nameRange": "The name must be between {{ min }} and {{ max }} characters.",
+      "textLabel": "Text",
+      "textHint": "If you leave it empty, the guide to add nodes is shown.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "remove": "Delete",
+      "removeAria": "Delete «{{ name }}»",
+      "removeTitle": "Delete «{{ name }}»?",
+      "removeLead": "It is removed from the section and no longer shows in adventure mode. You can restore it later, but it comes back with its default name and text.",
+      "removeConfirm": "Delete",
+      "restore": {
+        "start": "Restore start",
+        "end": "Restore end",
+        "both": "Restore start and end"
+      }
     }
   },
   "islandCard": {
@@ -32124,7 +32155,9 @@
     "lastRecoveryNode": "The course needs at least one recovery node: you cannot remove it or change its profile.",
     "recoveryRulesFailed": "The node is now a recovery one, but its prerequisites could not be removed. Check the unit rules and try again.",
     "templateOk": "Roadmap created from the template",
-    "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again."
+    "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again.",
+    "boundariesRestored": "The start and end of the section were restored.",
+    "boundariesRestoreFailed": "The start and end could not be restored. Try again in a moment."
   },
   "rulesWizard": {
     "discard": {

@@ -28,6 +28,7 @@ import type { BackendTypedRelationResponse } from './backend-graph-view.dto';
 import { HttpRoadmapAdapter, RoadmapApiError } from './http-roadmap.adapter';
 import { CONTENT_LINK_FAILED } from '../roadmap/roadmap.models';
 import type {
+  Activity,
   CatalogRelationType,
   CourseMaterials,
   NodeDetail,
@@ -1275,6 +1276,85 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(failure?.code).not.toBe(CONTENT_LINK_FAILED);
       expect(httpService.writeEndpoints).toEqual(['/roadmap/nodes/n-1']);
+    });
+  });
+
+  describe('start and end of a unit (HU-64)', () => {
+    it('saves only the name and text of a start through PATCH /nodes/{id} and maps it back', () => {
+      httpService.patchHandler = (): Observable<never> =>
+        of(
+          wrap({
+            id: 'start-1',
+            type: 'START',
+            name: 'Arranque',
+            description: 'Empezamos acá',
+            sortOrder: 0,
+            mandatory: true,
+          }),
+        ) as Observable<never>;
+      let saved: Activity | undefined;
+
+      adapter
+        .updateBoundaryText('c-1', 's-1', 'start-1', {
+          name: 'Arranque',
+          description: 'Empezamos acá',
+        })
+        .subscribe(activity => (saved = activity));
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/nodes/start-1');
+      expect(httpService.lastBody).toEqual({ name: 'Arranque', description: 'Empezamos acá' });
+      // The screen tells the failure next to the form, so the request does not toast it.
+      expect(httpService.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(saved).toMatchObject({
+        id: 'start-1',
+        name: 'Arranque',
+        description: 'Empezamos acá',
+        boundary: 'start',
+      });
+    });
+
+    it('clears the text of a start with an empty description', () => {
+      httpService.patchHandler = (): Observable<never> =>
+        of(
+          wrap({ id: 'end-1', type: 'END', name: 'Fin', sortOrder: 9, mandatory: true }),
+        ) as Observable<never>;
+
+      adapter
+        .updateBoundaryText('c-1', 's-1', 'end-1', { name: 'Fin', description: '' })
+        .subscribe();
+
+      expect(httpService.lastBody).toEqual({ name: 'Fin', description: '' });
+    });
+
+    it('restores the start and end through POST /sections/{id}/boundaries and maps the nodes', () => {
+      httpService.postResult = [
+        { id: 'start-2', type: 'START', name: 'Bienvenidos', sortOrder: 0, mandatory: true },
+        { id: 'end-2', type: 'END', name: 'Felicitaciones', sortOrder: 9, mandatory: true },
+      ];
+      let restored: Activity[] = [];
+
+      adapter.restoreBoundaries('c-1', 's-1').subscribe(nodes => (restored = nodes));
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/sections/s-1/boundaries');
+      expect(httpService.lastBody).toEqual({});
+      expect(httpService.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      expect(restored.map(node => [node.id, node.boundary])).toEqual([
+        ['start-2', 'start'],
+        ['end-2', 'end'],
+      ]);
+    });
+
+    it('turns a failed restore into a RoadmapApiError with its status', () => {
+      httpService.postHandler = (): Observable<never> =>
+        throwError(() => new HttpErrorResponse({ status: 400, statusText: 'Bad Request' }));
+      let failure: unknown;
+
+      adapter
+        .restoreBoundaries('c-1', 'zone-1')
+        .subscribe({ error: (error: unknown) => (failure = error) });
+
+      expect(failure).toBeInstanceOf(RoadmapApiError);
+      expect((failure as RoadmapApiError).status).toBe(400);
     });
   });
 

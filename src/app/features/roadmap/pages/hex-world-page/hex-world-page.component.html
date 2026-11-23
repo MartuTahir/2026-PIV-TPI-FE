@@ -392,6 +392,26 @@
         [frame]="talk.frame"
         (choose)="onTalkChoice($event)"
       />
+    } @else if (interactionTarget()?.kind === 'boundary' ? shownBoundary() : null; as sign) {
+      <!-- HU-64: the sign of the unit's start or end shows the text the teacher wrote, nothing else. -->
+      <aside class="hud-panel hud-panel-center" aria-live="polite">
+        <p class="hud-icon" aria-hidden="true">
+          <generic-icon [name]="sign.boundary === 'start' ? 'map' : 'trophy'" [size]="36" />
+        </p>
+        <generic-title [level]="2" class="hud-title">{{ sign.node.name }}</generic-title>
+        @if (sign.node.description?.trim()) {
+          <p class="hud-text hud-boundary-text">{{ sign.node.description }}</p>
+        } @else {
+          <p class="hud-text">
+            {{
+              (sign.boundary === 'start'
+                ? 'hexWorld.boundary.startFallback'
+                : 'hexWorld.boundary.endFallback'
+              ) | t
+            }}
+          </p>
+        }
+      </aside>
     } @else if (interactionTarget()?.kind === 'castle') {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
         @if (allComplete()) {

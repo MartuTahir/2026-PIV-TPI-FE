@@ -533,7 +533,7 @@
       "ROADMAP_DATE_RESTRICTED": "El contenido está fuera del período habilitado. Revisá las fechas de la unidad o consultá al profesor.",
       "ROADMAP_GROUP_RESTRICTED": "Este contenido está reservado para otra comisión. Revisá la comisión seleccionada o consultá al profesor.",
       "ROADMAP_AVAILABILITY_WINDOW_INVALID": "La fecha de apertura debe ser anterior a la de cierre. Corregí las fechas y guardá de nuevo.",
-      "ROADMAP_NODE_BOUNDARY_REQUIRED": "Los nodos de inicio y fin son necesarios y no se pueden eliminar. Elegí otro nodo para quitar.",
+      "ROADMAP_NODE_BOUNDARY_REQUIRED": "El servidor todavía no permite borrar el inicio o el fin de una unidad. Volvé a intentarlo cuando esté actualizado.",
       "ROADMAP_NODE_LEAVES_WITHOUT_PATH": "No se puede borrar: {{ nodes }} lo exige y quedaría sin camino desde el inicio. Cambiá primero sus requisitos.",
       "ROADMAP_NODE_PREREQUISITE_DUPLICATE": "Hay una condición repetida. Quitá la repetición y guardá las reglas de nuevo.",
       "ROADMAP_SECTION_PREREQUISITE_INVALID": "Una unidad requisito no es válida: no puede ser la misma unidad ni pertenecer a otro roadmap. Corregí la selección y guardá.",
@@ -30523,7 +30523,11 @@
     "reservedLifeOne": "Tenés 1 vida reservada en «{{ title }}». Terminá ese intento para poder usarla.",
     "reservedLifeMany": "Tenés {{ count }} vidas reservadas en «{{ title }}». Terminá esos intentos para poder usarlas.",
     "reservedLifeUnknownOne": "Tenés 1 vida reservada por un intento abierto. Terminá ese intento para poder usarla.",
-    "reservedLifeUnknownMany": "Tenés {{ count }} vidas reservadas por intentos abiertos. Terminá esos intentos para poder usarlas."
+    "reservedLifeUnknownMany": "Tenés {{ count }} vidas reservadas por intentos abiertos. Terminá esos intentos para poder usarlas.",
+    "boundary": {
+      "startFallback": "Este es el comienzo de la unidad. Seguí el camino para descubrir sus contenidos y desafíos.",
+      "endFallback": "Llegaste al final del camino de esta unidad."
+    }
   },
   "roadmapLabels": {
     "biome": {
@@ -31913,6 +31917,33 @@
         "embeddingUnavailable": "Hubo un problema del sistema.",
         "unknown": "No se pudo preparar este material."
       }
+    },
+    "boundary": {
+      "startKind": "Inicio",
+      "endKind": "Fin",
+      "startAria": "Inicio: {{ name }}",
+      "endAria": "Fin: {{ name }}",
+      "startGuide": "Así empieza la sección. Para sumar nodos usá «+ Añadir a la sección» y elegí un recurso, un repositorio de GitHub, un desafío o una subsección. Cada nodo que agregues aparece en esta lista, entre el inicio y el fin, y podés arrastrarlo para cambiar su orden.",
+      "endGuide": "Así termina la sección. Los nodos que sumes con «+ Añadir a la sección» quedan antes de este cierre. Podés cambiar este texto por un mensaje para tus alumnos.",
+      "edit": "Editar",
+      "editAria": "Editar «{{ name }}»",
+      "nameLabel": "Nombre",
+      "nameRange": "El nombre tiene que tener entre {{ min }} y {{ max }} caracteres.",
+      "textLabel": "Texto",
+      "textHint": "Si lo dejás vacío se muestra la guía para sumar nodos.",
+      "cancel": "Cancelar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "remove": "Borrar",
+      "removeAria": "Borrar «{{ name }}»",
+      "removeTitle": "¿Borrar «{{ name }}»?",
+      "removeLead": "Se quita de la sección y deja de verse en el modo aventura. Después podés restaurarlo, pero vuelve con su nombre y texto por defecto.",
+      "removeConfirm": "Borrar",
+      "restore": {
+        "start": "Restaurar inicio",
+        "end": "Restaurar fin",
+        "both": "Restaurar inicio y fin"
+      }
     }
   },
   "islandCard": {
@@ -32124,7 +32155,9 @@
     "lastRecoveryNode": "El curso necesita al menos un nodo de recuperación: no podés quitarlo ni cambiarle el perfil.",
     "recoveryRulesFailed": "El nodo quedó como recuperación, pero no pudimos quitar sus prerrequisitos. Revisá las reglas de la unidad y volvé a intentar.",
     "templateOk": "Roadmap creado a partir de la plantilla",
-    "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo."
+    "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo.",
+    "boundariesRestored": "Se restauraron el inicio y el fin de la sección.",
+    "boundariesRestoreFailed": "No se pudieron restaurar el inicio y el fin. Probá de nuevo en un momento."
   },
   "rulesWizard": {
     "discard": {
