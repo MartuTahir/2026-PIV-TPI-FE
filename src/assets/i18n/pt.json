@@ -19088,6 +19088,33 @@
         "unnamedCourse": "Curso sem nome"
       },
       "notebookSettings": {
+        "pdf": {
+          "title": "Resumos em PDF",
+          "description": "Os alunos transformam um resumo do caderno em um PDF para baixar. Cada PDF ocupa um lugar dos seus arquivos e, com a key do curso, usa uma interação a cada duas páginas.",
+          "enabled": "Permitir criar PDF",
+          "enabledHint": "Desligado, nenhum curso pode ligá-lo. Os PDFs já criados continuam disponíveis para baixar.",
+          "maxPages": "Máximo de páginas por PDF",
+          "maxPagesHint": "Com a key da instituição, o professor só pode reduzi-lo. Com a key própria do aluno, até {{ technical }} páginas.",
+          "pagesUnit": "páginas",
+          "serviceOff": "O serviço está com os PDFs desligados: o que você salvar aqui vai valer quando forem ligados.",
+          "loadError": "Não conseguimos carregar os resumos em PDF.",
+          "saveError": "Não conseguimos salvar os resumos em PDF.",
+          "save": "Salvar PDF",
+          "saving": "Salvando…",
+          "discard": "Descartar",
+          "saved": "Resumos em PDF salvos.",
+          "updated": "Última alteração: {{ date }}",
+          "errors": {
+            "min": "Tem que ser 1 ou mais.",
+            "max": "Até {{ max }} páginas.",
+            "integer": "Tem que ser um número inteiro."
+          },
+          "preview": {
+            "label": "Resumos em PDF",
+            "off": "Desligado",
+            "pages": "Até {{ pages }} páginas"
+          }
+        },
         "loadError": "Não foi possível carregar a configuração do caderno.",
         "saveError": "Não foi possível salvar a configuração do caderno.",
         "saved": "Configuração do caderno salva.",
