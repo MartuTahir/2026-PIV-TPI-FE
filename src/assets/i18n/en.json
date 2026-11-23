@@ -9730,13 +9730,8 @@
         "toMyCourses": "Go to my courses",
         "regionEnter": "Courses to enter the shop",
         "regionManage": "Courses available to manage",
-        "paginationNav": "Pagination of",
-        "pageLabel": "Page",
         "paginationAria": "Pagination of {{ noun }}",
-        "pageInfo": "Page {{ page }} of {{ pages }} ({{ total }} {{ noun }})",
-        "previousAria": "Previous page",
         "previous": "Previous",
-        "nextAria": "Next page",
         "next": "Next",
         "statusCourseOne": "{{ total }} course",
         "statusCourseMany": "{{ total }} courses"
