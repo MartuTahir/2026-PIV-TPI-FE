@@ -178,10 +178,11 @@ describe('calibration bundle (wire contract)', () => {
 
   it('starts the run from the draft with the key of that press and a request id', () => {
     let result: unknown;
-    service.startRun('c1', 'd1', 'key-run').subscribe(value => (result = value));
+    service.startRun('c1', 'd1', 'key-run', 'deployment-1').subscribe(value => (result = value));
     const request = http.expectOne('/api/llm/courses/c1/calibration-drafts/d1/runs');
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('Idempotency-Key')).toBe('key-run');
+    expect(request.request.body).toEqual({ deployment_id: 'deployment-1' });
     expect(request.request.headers.get('X-Request-Id')).toEqual(expect.any(String));
     request.flush({ id: 'run-1', state: 'QUEUED' }, { status: 202, statusText: 'Accepted' });
     expect(result).toEqual({ id: 'run-1', state: 'QUEUED' });
