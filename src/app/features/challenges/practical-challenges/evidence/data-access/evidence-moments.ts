@@ -137,7 +137,32 @@ interface Context {
   readonly byCall: ReadonlyMap<string, readonly Entry[]>;
   readonly claimed: Set<Entry>;
   readonly starts: SessionStarts;
+  /** Where each session ends: its end, or the current instant while it is still open. */
+  readonly ends: ReadonlyMap<string, number>;
   readonly lastMs: number;
+}
+
+/** The end of each session; an open one counts up to `nowMs`. */
+function sessionEndsOf(
+  sessions: readonly EvidenceSession[],
+  nowMs: number,
+): ReadonlyMap<string, number> {
+  const ends = new Map<string, number>();
+  for (const session of sessions) {
+    const end = session.endedAt === null ? nowMs : Date.parse(session.endedAt);
+    if (Number.isFinite(end)) ends.set(session.sessionId, end);
+  }
+  return ends;
+}
+
+/** Where a focus loss still open stops: the last event read, never past the end of its session. */
+function openLossEnd(
+  lostMs: number,
+  session: string,
+  ends: ReadonlyMap<string, number>,
+  lastMs: number,
+): number {
+  return Math.max(lostMs, Math.min(lastMs, ends.get(session) ?? lastMs));
 }
 
 /** A request to the AI with the events that make its turn. */
@@ -616,14 +641,15 @@ function buildFocus(ctx: Context): Draft[] {
     }
   }
   for (const lost of open.values()) {
+    const endMs = openLossEnd(lost.ms, lost.item.sessionId, ctx.ends, ctx.lastMs);
     drafts.push(
       draft({
         kind: 'focusAway',
         category: 'focus',
         actor: 'student',
         events: take(ctx, [lost]),
-        endMs: Math.max(lost.ms, ctx.lastMs),
-        facts: { durationMs: Math.max(0, ctx.lastMs - lost.ms) },
+        endMs,
+        facts: { durationMs: endMs - lost.ms },
       }),
     );
   }
@@ -897,7 +923,8 @@ function planPhases(
         kind: 'turn',
         turnNumber: turn.turnNumber,
         startMs: turn.startMs,
-        endMs: next ? next.startMs : ownEnd,
+        // A freeze or a submit inside the turn ends it: the delivery phase never overlaps it.
+        endMs: Math.max(turn.startMs, Math.min(next ? next.startMs : ownEnd, cap)),
       });
     });
     const last = phases[phases.length - 1];
@@ -939,8 +966,8 @@ function assignPhases(
   const startPhase = plan.phases[0];
   const hasTurns = moments.some(moment => moment.kind === 'turn');
   const pick = (moment: EvidenceMoment): string => {
-    if (moment.turnNumber !== null) return `turn-${moment.turnNumber}`;
     if (deliveryStartMs !== null && moment.startMs >= deliveryStartMs) return 'delivery';
+    if (moment.turnNumber !== null) return `turn-${moment.turnNumber}`;
     const inStart = hasTurns
       ? moment.startMs < startPhase.endMs
       : moment.startMs <= startPhase.startMs + STARTER_LOAD_WINDOW_MS;
@@ -1001,7 +1028,9 @@ function sessionAbsences(
       close(session, from, at);
     }
   }
-  for (const [session, from] of open) close(session, from, Math.max(from, lastMs));
+  for (const [session, from] of open) {
+    close(session, from, openLossEnd(from, session, sessionEnds, lastMs));
+  }
   return { count, ms };
 }
 
@@ -1024,12 +1053,7 @@ function buildStats(
     sessionMs += Math.max(0, end - start);
     lastEndMs = Math.max(lastEndMs ?? end, end);
   }
-  const sessionEnds = new Map<string, number>();
-  for (const session of sessions) {
-    const end = session.endedAt === null ? nowMs : Date.parse(session.endedAt);
-    if (Number.isFinite(end)) sessionEnds.set(session.sessionId, end);
-  }
-  const absences = sessionAbsences(items, sessionEnds);
+  const absences = sessionAbsences(items, sessionEndsOf(sessions, nowMs));
   const turns = moments.filter(moment => moment.kind === 'turn');
   const submitted = [...moments]
     .reverse()
@@ -1108,6 +1132,7 @@ export function buildEvidenceProcess(input: EvidenceProcessInput): EvidenceProce
     byCall,
     claimed: new Set<Entry>(),
     starts,
+    ends: sessionEndsOf(input.sessions, input.nowMs),
     lastMs: entries.length > 0 ? entries[entries.length - 1].ms : 0,
   };
   const drafts: Draft[] = [

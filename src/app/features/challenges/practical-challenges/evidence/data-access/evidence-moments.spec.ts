@@ -422,6 +422,13 @@ describe('buildEvidenceProcess', () => {
           { sessions: [SESSION, s2] },
         ),
       );
+      const away = byId(model.moments, 'lost');
+      expect(away.endMs).toBe(at(600));
+      expect(away.facts.durationMs).toBe(500_000);
+      const fileChange = byId(model.moments, 'fc');
+      expect(momentsDuring(model.moments, away).map(moment => moment.id)).not.toContain(
+        fileChange.id,
+      );
       expect(model.stats.awayMs).toBe(500_000);
       expect(model.stats.awayMs).toBeLessThanOrEqual(model.stats.sessionMs);
       expect(model.stats.awayMs / model.stats.sessionMs).toBeLessThanOrEqual(1);
@@ -601,6 +608,25 @@ describe('buildEvidenceProcess', () => {
   });
 
   describe('phases', () => {
+    it('ends a turn where the delivery begins, so the two phases do not overlap', () => {
+      const model = buildEvidenceProcess(
+        input([
+          item('AI_REQUEST', 10, 'tq'),
+          item('AI_RESPONSE', 40, 'tr'),
+          item('ATTEMPT_FROZEN', 20, 'frozen'),
+          item('FILE_CHANGED', 30, 'fc', { preview: { subject: 'a.ts', detail: 'MODIFY' } }),
+        ]),
+      );
+      const turn = model.phases.find(phase => phase.id === 'turn-1');
+      const delivery = model.phases.find(phase => phase.id === 'delivery');
+      expect(turn?.endMs).toBeLessThanOrEqual(delivery?.startMs ?? -1);
+      expect(delivery?.startMs).toBe(at(20));
+      expect(byId(model.moments, 'fc').phaseId).toBe('delivery');
+      model.phases.slice(1).forEach((phase, index) => {
+        expect(phase.startMs).toBeGreaterThanOrEqual(model.phases[index].endMs);
+      });
+    });
+
     it('does not let the start phase overlap the first turn, so moments stay in time order', () => {
       const model = buildEvidenceProcess(
         input([
