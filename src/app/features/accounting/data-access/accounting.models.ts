@@ -160,6 +160,10 @@ export interface AccountingItem {
   remainingUses?: number;
   /** Uses each unit was created with (Accounting `max_charges`). */
   maxCharges?: number;
+  /** Expiration timestamp for time-based items; null while the item was never equipped. */
+  expiresAt?: string | null;
+  /** Duration in minutes for time-based items; null for items with charges. */
+  durationMinutes?: number | null;
   /** Accounting item instances grouped into this item, one per unit. */
   instanceIds?: string[];
   /**

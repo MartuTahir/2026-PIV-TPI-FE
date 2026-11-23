@@ -5,6 +5,7 @@ import type { PodiumSceneContent } from './podium-scene/scene';
 import type { PodiumPresentationFrame } from './podium-scene/presentation';
 import type { RankingPodiumStageStep } from './ranking-podium-3d.models';
 import type { AvatarDanceId } from '../../../harbor/data-access/avatar-dances';
+import { sanitizeAvatarDance } from '../../../harbor/data-access/avatar-dances';
 import type { CelebrationLook } from '../../data-access/ranking.models';
 
 export type PodiumDanceLoader = (id: AvatarDanceId) => Promise<import('three').AnimationClip>;
@@ -30,7 +31,11 @@ export interface PodiumSceneHandle {
   setPresentationListener(listener: ((frame: PodiumPresentationFrame | null) => void) | null): void;
   viewTable(): void;
   inspectCharacter(tier: RankingPodiumStageStep['tier'] | null): void;
-  playStepDance(tier: RankingPodiumStageStep['tier'], clip: import('three').AnimationClip): void;
+  playStepDance(
+    tier: RankingPodiumStageStep['tier'],
+    clip: import('three').AnimationClip,
+    repeat?: boolean,
+  ): void;
   setDanceStateListener(listener: ((available: boolean, dancing: boolean) => void) | null): void;
   setTableViewListener(listener: ((active: boolean) => void) | null): void;
   /** Title, course, the list beside the podium and the words of the page. */
@@ -156,7 +161,7 @@ export const PODIUM_AVATAR_LOADER = new InjectionToken<PodiumAvatarLoader>('PODI
       let dance = await (await import('./podium-scene/winner-animation')).loadPodiumAnimation(tier);
       if (danceId) {
         try {
-          dance = await loadAvatarDance(danceId);
+          dance = await loadAvatarDance(sanitizeAvatarDance(danceId));
         } catch {
           /* Keep the default clip on asset failure. */
         }

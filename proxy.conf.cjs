@@ -1,6 +1,9 @@
-// Local dev proxy. `/api/notifications` (chat, bell, SSE and STOMP) needs the
-// gateway identity headers. The browser cannot set them on WebSocket or EventSource,
-// so this reads the session cookies published by `publishDevGatewayIdentity`.
+// Local dev proxy (`npm run dev`): `proxy.conf.json` plus the entries that need the identity of the
+// person signed in, read from the session cookies published by `publishDevGatewayIdentity`.
+// - `/api/notifications` (chat, bell, SSE and STOMP): the browser cannot set the gateway identity
+//   headers on WebSocket or EventSource.
+// - `/api/llm/v1/help` (Help Center and help assistant): llm-service picks the manual by the role
+//   of the caller, so each role must read its own manual instead of the fixed docente of `/api/llm`.
 const base = require('./proxy.conf.json');
 
 function readCookie(header, name) {
@@ -34,4 +37,17 @@ if (notifications) {
   };
 }
 
-module.exports = base;
+// Goes before `/api/llm`, the first matching entry wins. Same llm-service, without the fixed identity.
+const llm = base['/api/llm'];
+const help = llm
+  ? {
+      '/api/llm/v1/help': {
+        target: llm.target,
+        secure: llm.secure,
+        changeOrigin: llm.changeOrigin,
+        configure: proxy => proxy.on('proxyReq', applyIdentity),
+      },
+    }
+  : {};
+
+module.exports = { ...help, ...base };

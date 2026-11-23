@@ -48,7 +48,10 @@ import { CourseMarketContextService } from '../../data-access/course-market-cont
 import { chestErrorMessage, marketErrorMessage } from '../../data-access/market-api-error';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
-import { ChestSpinRound } from '../../ui/chest-roulette/chest-roulette.component';
+import {
+  ChestSpinRound,
+  ROULETTE_WINNER_ART,
+} from '../../ui/chest-roulette/chest-roulette.component';
 import { ChestsViewComponent } from '../../ui/chests-view/chests-view.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
@@ -174,27 +177,25 @@ export const CHEST_COINS_CREDIT_LATE_MS = 15000;
             (prizeRetried)="retryLoadPrize()"
             (stopped)="onRouletteStopped($event)"
           >
-            @if (totalChests() > pageSizeOptions[0]) {
-              <div class="pagination-wrapper">
-                <generic-pagination
-                  [page]="page()"
-                  [pageSize]="pageSize()"
-                  [pageSizeOptions]="pageSizeOptions"
-                  allowCustomPageSize
-                  [total]="totalChests()"
-                  [noun]="'marketplace.chests.student.noun' | t"
-                  [showingLabel]="'common.pagination.showing' | t"
-                  [ofLabel]="'common.pagination.of' | t"
-                  [pageSizeLabel]="'common.pagination.pageSize' | t"
-                  [navLabel]="'common.pagination.nav' | t"
-                  [previousLabel]="'common.pagination.previous' | t"
-                  [nextLabel]="'common.pagination.next' | t"
-                  [pageLabel]="'common.pagination.page' | t"
-                  (pageChange)="onPageChange($event)"
-                  (pageSizeChange)="setPageSize($event)"
-                />
-              </div>
-            }
+            <div class="pagination-wrapper">
+              <generic-pagination
+                [page]="page()"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
+                allowCustomPageSize
+                [total]="totalChests()"
+                [noun]="'marketplace.chests.student.noun' | t"
+                [showingLabel]="'common.pagination.showing' | t"
+                [ofLabel]="'common.pagination.of' | t"
+                [pageSizeLabel]="'common.pagination.pageSize' | t"
+                [navLabel]="'common.pagination.nav' | t"
+                [previousLabel]="'common.pagination.previous' | t"
+                [nextLabel]="'common.pagination.next' | t"
+                [pageLabel]="'common.pagination.page' | t"
+                (pageChange)="onPageChange($event)"
+                (pageSizeChange)="setPageSize($event)"
+              />
+            </div>
           </app-chests-view>
         }
       </ng-template>
@@ -553,13 +554,17 @@ export class CourseChestsStudentPageComponent {
           ? `${won} ${this.i18n.t('marketplace.chests.student.xpCreditedSoon')}`
           : won,
     );
-    // XP does not go to the wallet of the header, so it does not fly there.
+    // XP does not go to the wallet of the header, so it does not fly there. The prize takes off
+    // from the tile the roulette stopped on, read now, before the result re-renders the view.
     if (!this.lifeNotCredited() && !this.wonXp()) {
-      this.walletFlight.fly({
-        kind: this.prizeKind(prize),
-        tier: prize.iconShape ?? 1,
-        variant: this.prizeIconVariant(prize.iconVariant),
-      });
+      this.walletFlight.fly(
+        {
+          kind: this.prizeKind(prize),
+          tier: prize.iconShape ?? 1,
+          variant: this.prizeIconVariant(prize.iconVariant),
+        },
+        this.host.nativeElement.querySelector(ROULETTE_WINNER_ART),
+      );
     }
 
     this.headerData.reloadAccount();

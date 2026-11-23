@@ -108,15 +108,8 @@ describe('VisibilitySelectorComponent', () => {
     ]);
   });
 
-  it('puts the visibility help beside the radio group, outside its legend and labels', () => {
-    const trigger = selector().querySelector<HTMLButtonElement>('app-help-hint button');
-
-    expect(trigger?.getAttribute('aria-label')).toBe('Ayuda: Qué ve el alumno');
-    expect(trigger?.closest('legend, label, fieldset')).toBeNull();
-    expect(trigger?.closest('app-help-hint')?.classList).toContain('field-help-slot');
-    expect(
-      trigger?.closest('.field-with-help')?.querySelector('generic-radio-group'),
-    ).not.toBeNull();
+  it('leaves the help to the card that titles the group', () => {
+    expect(selector().querySelector('app-help-hint')).toBeNull();
     expect(selector().querySelector('fieldset legend')?.textContent?.trim()).toBe('El alumno ve');
   });
 

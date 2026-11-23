@@ -24,7 +24,9 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PAGE_SIZE_OPTIONS } from '../../../../core/pagination';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ExportService } from '../../../../core/services/export.service';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { COURSES_POLL_FAST_MS } from '../../data-access/courses-poll';
 import { CoursesService } from '../../data-access/courses.service';
 import { userErrorMessage } from '../../data-access/http-error.utils';
 import { RosterFacade } from '../../data-access/roster.facade';
@@ -76,7 +78,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
       </div>
 
       <main class="roster-section" aria-live="polite">
-        @if (isLoading()) {
+        @if (facade.isFirstLoad()) {
           <div
             class="state-container"
             [attr.aria-label]="'courses.roster.loadingAria' | t"
@@ -329,6 +331,15 @@ export class CohortRosterPageComponent {
    * How many times the roster was refetched after an upload; asserted by the specs.
    */
   readonly rosterReloadCount = signal(0);
+
+  /**
+   * Students enrolled by other professors or by an invitation show up without F5: the roster is
+   * read again in the background, keeping the rows on screen, except while an upload is open.
+   */
+  private readonly keepFresh = pollEvery(() => this.facade.reload(), {
+    intervalMs: COURSES_POLL_FAST_MS,
+    isBusy: () => this.isLoading() || this.isUploadModalOpen(),
+  });
 
   constructor() {
     effect(() =>

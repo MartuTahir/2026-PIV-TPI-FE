@@ -617,7 +617,12 @@ describe('WorldsComponent (island map)', () => {
     it('says it is loading, with the shared 3D loader, while the course is on its way', async () => {
       const fixture = await create({ port: portAnswering(NEVER) });
 
-      expect(fixture.debugElement.query(By.css('app-avatar-run-loader'))).toBeTruthy();
+      const loader = fixture.debugElement.query(
+        By.css('.worlds-loading-page app-avatar-run-loader'),
+      );
+      expect(loader).toBeTruthy();
+      // Same as the world: the loader sits on the page without its own card.
+      expect((loader.nativeElement as HTMLElement).classList.contains('is-bare')).toBe(true);
       expect(text(fixture)).toContain('Cargando…');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
     });
@@ -678,7 +683,12 @@ describe('WorldsComponent (island map)', () => {
       );
 
       const fixture = await create({ webgl: true });
-      expect(fixture.debugElement.query(By.css('.worlds-loading-overlay'))).toBeTruthy();
+      const overlayLoader = fixture.debugElement.query(
+        By.css('.worlds-loading-overlay app-avatar-run-loader'),
+      );
+      expect(overlayLoader).toBeTruthy();
+      // The overlay covers the scene; the loader floats on it without its own card.
+      expect((overlayLoader.nativeElement as HTMLElement).classList.contains('is-bare')).toBe(true);
 
       finishInit();
       await fixture.whenStable();

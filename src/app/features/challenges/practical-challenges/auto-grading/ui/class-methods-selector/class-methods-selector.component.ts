@@ -22,6 +22,7 @@ import {
 
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
+import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { METHODS_CARD_TYPE_ID, TestCard } from '../../data-access/cards/test-card.model';
 import {
@@ -53,6 +54,7 @@ let nextSelectorId = 0;
     GenericInput,
     GenericSearchField,
     GenericTextarea,
+    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
   ],
@@ -149,25 +151,6 @@ export class ClassMethodsSelectorComponent {
       options.push({ value: current, label: current });
     }
     return options;
-  });
-
-  /** Component that holds the chosen class, or '' when the form has not chosen one of a component. */
-  readonly selectedComponent = computed(
-    () => this.classes().find(testClass => testClass.name === this.className())?.component ?? '',
-  );
-
-  /**
-   * Helper under the class field: the full class name, followed by its component ("com.x.FooTest ·
-   * componente api") when the chosen class belongs to one. Empty while no class is chosen.
-   */
-  readonly classHelperText = computed(() => {
-    this.i18n.lang();
-    const name = this.className();
-    const component = this.selectedComponent();
-    if (name === '' || component === '') {
-      return name;
-    }
-    return this.i18n.t('autoGrading.cardUi.classFqnHint', { name, component });
   });
 
   /** Hint of the class field typed by hand; a component test file is a path, not a class name. */

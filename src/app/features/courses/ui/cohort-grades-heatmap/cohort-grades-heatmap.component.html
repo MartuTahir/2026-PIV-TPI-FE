@@ -1,18 +1,19 @@
-@if (total() > 0) {
+@if (rows().length > 0) {
   <div class="heatmap">
     <generic-table
       [caption]="'dashboards.course.summary.grades.heatmap.caption' | t"
       [columns]="tableColumns()"
       [rows]="tableRows()"
       [searchable]="false"
-      [pageSize]="pageSize"
+      [pageSize]="pageSize()"
       rowKey="id"
     />
     <div class="footer">
       @if (cut()) {
         <p class="note">
           {{
-            'dashboards.course.summary.grades.heatmap.showing' | t: { shown: shown, total: total() }
+            'dashboards.course.summary.grades.heatmap.showing'
+              | t: { shown: shown(), total: total() }
           }}
         </p>
       }

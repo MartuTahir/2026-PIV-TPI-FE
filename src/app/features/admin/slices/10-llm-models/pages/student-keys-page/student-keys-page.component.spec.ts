@@ -1,6 +1,8 @@
 import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
+import { Observable, of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -16,7 +18,10 @@ import type {
   StudentKeysProbeChange,
   StudentKeysProviderToggle,
 } from '../../../../../../shared/student-keys/ui/student-keys-panel/student-keys-panel.types';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { StudentKeysAdminFacade } from '../../data-access/student-keys-admin.facade';
+import { StudentKeysSettings } from '../../data-access/student-keys-admin.models';
+import { StudentKeysAdminService } from '../../data-access/student-keys-admin.service';
 import { StudentKeysPageComponent } from './student-keys-page.component';
 
 const view: StudentKeysPanelView = {
@@ -179,5 +184,62 @@ describe('StudentKeysPageComponent', () => {
     expect(state?.textContent).toContain('No pudimos leer las keys');
     state?.querySelector<HTMLButtonElement>('generic-button button')?.click();
     expect(facade.retry).toHaveBeenCalledOnce();
+  });
+});
+
+describe('StudentKeysPageComponent with the real panel', () => {
+  const settings: StudentKeysSettings = {
+    enabled: false,
+    locked: false,
+    lockedReason: null,
+    disabledReason: null,
+    updatedAt: '2026-11-19T10:00:00Z',
+    updatedBy: 'Ana Admin',
+    teachersCanAdd: false,
+  };
+  let saveSettings: Subject<StudentKeysSettings>;
+
+  beforeEach(async () => {
+    saveSettings = new Subject<StudentKeysSettings>();
+    await TestBed.configureTestingModule({
+      imports: [StudentKeysPageComponent],
+      providers: [
+        provideFakeI18n(),
+        provideRouter([]),
+        { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+        {
+          provide: StudentKeysAdminService,
+          useValue: {
+            settings: (): Observable<StudentKeysSettings> => of(settings),
+            providers: (): Observable<never[]> => of([]),
+            models: (): Observable<never[]> => of([]),
+            byokProviders: (): Observable<{ known: never[]; providers: never[] }> =>
+              of({ known: [], providers: [] }),
+            saveSettings: (): Observable<StudentKeysSettings> => saveSettings,
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  it('puts the main switch back off when saving it fails', async () => {
+    const fixture = TestBed.createComponent(StudentKeysPageComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-switch input',
+    );
+    expect(input?.checked).toBe(false);
+
+    input?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(input?.checked).toBe(true);
+
+    saveSettings.error(new Error('offline'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(input?.checked).toBe(false);
   });
 });

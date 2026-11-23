@@ -1316,6 +1316,69 @@ describe('AttemptPageComponent', () => {
         expect(pageHost().querySelectorAll('app-attempt-summary li.earned-chip').length).toBe(1);
       });
 
+      it('says the student entered without items when Motor reports an empty list', () => {
+        settle().mockReturnValue(
+          of({ ...nothing(), legacyFallback: true, legacyItems: { consumed: [], pending: false } }),
+        );
+        service.result.mockReturnValue(
+          of({ ...delivered('GRADED'), submittedAt: '2026-10-01T10:00:00Z' }),
+        );
+
+        render();
+        fixture.detectChanges();
+
+        const column =
+          pageHost().querySelector('app-attempt-summary .earned-items')?.textContent ?? '';
+        expect(column).toContain('Entraste sin ítems en este intento.');
+        expect(column).not.toContain('No pudimos leer los ítems usados.');
+        expect(pageHost().querySelector('app-attempt-summary .earned-chip')).toBeNull();
+      });
+
+      it('says the items are not verifiable, not entered, when the settlement cannot tell them', () => {
+        settle().mockReturnValue(
+          of({
+            ...nothing(),
+            legacyFallback: true,
+            itemsStatus: 'UNKNOWN',
+            legacyItems: { consumed: [], pending: false },
+          }),
+        );
+        service.result.mockReturnValue(
+          of({ ...delivered('GRADED'), submittedAt: '2026-10-01T10:00:00Z' }),
+        );
+
+        render();
+        fixture.detectChanges();
+
+        const column =
+          pageHost().querySelector('app-attempt-summary .earned-items')?.textContent ?? '';
+        expect(column).toContain('No verificable.');
+        expect(column).not.toContain('Entraste sin ítems en este intento.');
+        expect(column).not.toContain('No pudimos leer los ítems usados.');
+      });
+
+      it('is loading the items while the correction runs', () => {
+        settle().mockReturnValue(of({ kind: 'correcting' }));
+        service.result.mockReturnValue(
+          of({ ...delivered('GRADED'), submittedAt: '2026-10-01T10:00:00Z' }),
+        );
+
+        render();
+
+        expect(fixture.componentInstance.itemsLoading()).toBe(true);
+        expect(pageHost().textContent).not.toContain('No pudimos leer los ítems usados.');
+      });
+
+      it('is not loading the items once the settlement answered', () => {
+        service.result.mockReturnValue(
+          of({ ...delivered('GRADED'), submittedAt: '2026-10-01T10:00:00Z' }),
+        );
+
+        render();
+
+        expect(fixture.componentInstance.itemsLoading()).toBe(false);
+      });
+
       it('does not leave the items column loading when the student moves to another attempt', () => {
         service.result.mockReturnValue(
           of({
@@ -1985,7 +2048,7 @@ describe('AttemptPageComponent', () => {
       fixture.detectChanges();
 
       expect(service.submit).not.toHaveBeenCalled();
-      expect(pageText()).toContain('Se terminó el tiempo');
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.closingTitle');
 
       vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
       fixture.detectChanges();
@@ -1993,7 +2056,7 @@ describe('AttemptPageComponent', () => {
       expect(page.result()?.status).toBe('CLOSED_BY_ENGINE');
       expect(page.submitted()).toBe(false);
       expect(page.waitingForEngine()).toBe(false);
-      expect(pageText()).toContain('El intento se cerró');
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.closedTitle');
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
       ).toBeNull();
@@ -2011,7 +2074,7 @@ describe('AttemptPageComponent', () => {
 
       expect(service.result).toHaveBeenCalledTimes(ENGINE_CLOSE_POLL_LIMIT);
       expect(page.engineWaitTimedOut()).toBe(true);
-      expect(pageText()).toContain('theoretical.attempt.engineWait.timeoutTitle');
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.confirmingTitle');
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
       ).toBeNull();
@@ -2097,13 +2160,13 @@ describe('AttemptPageComponent', () => {
       fixture.detectChanges();
 
       expect(page.result()?.status).toBe('OPEN');
-      expect(pageText()).toContain('Se está entregando');
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.closingSubmit');
 
       vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * ENGINE_CLOSE_POLL_LIMIT);
       fixture.detectChanges();
 
       expect(page.engineWaitTimedOut()).toBe(true);
-      expect(pageText()).toContain('theoretical.attempt.engineWait.timeoutTitle');
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.confirmingTitle');
       expect(pageText()).toContain('theoretical.attempt.engineWait.retry');
     });
 
@@ -2151,7 +2214,7 @@ describe('AttemptPageComponent', () => {
       expect(page.delivery()).toBe('idle');
     });
 
-    it('in the arcade, says what happens, never submits, and takes the tour back with a grade', () => {
+    it('in the arcade, the closing screen replaces the scene: no walkway, and it never submits', () => {
       service.view.mockReturnValue(
         of({ ...view, onTimeLimit: 'SUBMIT' as const, presentationMode: 'ARCADE' as const }),
       );
@@ -2162,19 +2225,25 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(0);
       fixture.detectChanges();
 
+      const element = fixture.nativeElement as HTMLElement;
       expect(page.arcade()).toBe(true);
-      expect(pageText()).toContain('Se está entregando');
+      expect(element.querySelector('app-arcade-walkway')).toBeNull();
+      expect(element.querySelector('app-attempt-deadline-closure')).not.toBeNull();
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.closingSubmit');
       page.submit();
       expect(service.submit).not.toHaveBeenCalled();
 
       service.result.mockReturnValue(of(graded));
       vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS);
+      fixture.detectChanges();
 
       expect(page.submitted()).toBe(true);
       expect(page.delivery()).toBe('idle');
+      expect(element.querySelector('app-arcade-walkway')).toBeNull();
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.deliveredTitle');
     });
 
-    it('in the arcade, an attempt the engine closed with CLOSE says so', () => {
+    it('in the arcade, an attempt the engine closed with CLOSE says so, without the scene', () => {
       service.view.mockReturnValue(
         of({ ...view, onTimeLimit: 'CLOSE' as const, presentationMode: 'ARCADE' as const }),
       );
@@ -2182,7 +2251,8 @@ describe('AttemptPageComponent', () => {
       render();
       fixture.detectChanges();
 
-      expect(pageText()).toContain('El intento se cerró');
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.closedTitle');
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-arcade-walkway')).toBeNull();
     });
 
     it('autosaves at once close to the deadline, so an answer within the time is not lost', () => {
@@ -2201,6 +2271,195 @@ describe('AttemptPageComponent', () => {
       vi.advanceTimersByTime(0);
 
       expect(service.saveDraft).toHaveBeenCalledTimes(1);
+    });
+
+    it('at zero with the confirmation open, locks the page: no game, no clock, no delivery', () => {
+      service.view.mockReturnValue(
+        of({ ...view, onTimeLimit: 'SUBMIT' as const, presentationMode: 'ARCADE' as const }),
+      );
+      const page = render();
+      page.askToSubmit();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(page.deadlineLocked()).toBe(true);
+      expect(page.delivery()).toBe('idle');
+      expect(element.querySelector('app-arcade-walkway')).toBeNull();
+      expect(element.querySelector('app-attempt-timer')).toBeNull();
+      expect(element.querySelector('generic-confirm-modal')).toBeNull();
+      expect(element.querySelector('app-attempt-deadline-closure')).not.toBeNull();
+
+      page.submit();
+      expect(service.submit).not.toHaveBeenCalled();
+    });
+
+    it('in the classic view, the closing screen replaces the questions and the clock', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('app-attempt-stepper')).toBeNull();
+      expect(element.querySelector('app-attempt-timer')).toBeNull();
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.closingTitle');
+      expect(pageText()).not.toContain('theoretical.attempt.engineWait');
+    });
+
+    it('when the result stays open, the same screen says it is still confirming and asks again on retry', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'CLOSE' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result.mockReturnValue(of({ ...open, status: 'DEADLINE_PASSED' as const }));
+
+      page.timeUp();
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * ENGINE_CLOSE_POLL_LIMIT);
+      fixture.detectChanges();
+
+      expect(page.deadlineClosure()).toBe('confirming');
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.confirmingTitle');
+      const asked = service.result.mock.calls.length;
+
+      service.result.mockReturnValue(of({ ...open, status: 'CLOSED_BY_ENGINE' as const }));
+      page.retryEngineWait();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(service.result.mock.calls.length).toBeGreaterThan(asked);
+      expect(page.deadlineClosure()).toBe('closed');
+    });
+
+    it('reloaded after the deadline, shows the closure the engine already made, without waiting', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'CLOSE' as const }));
+      service.result.mockReturnValue(of({ ...open, status: 'CLOSED_BY_ENGINE' as const }));
+      const page = render();
+      fixture.detectChanges();
+
+      expect(page.deadlineClosure()).toBe('closed');
+      expect(page.engineWaitTimedOut()).toBe(false);
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.closedTitle');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-attempt-stepper'),
+      ).toBeNull();
+    });
+
+    it('reloaded after a SUBMIT delivered past the deadline, shows its review as always', () => {
+      service.view.mockReturnValue(
+        of({
+          ...view,
+          onTimeLimit: 'SUBMIT' as const,
+          closesAt: '2026-10-15T12:00:00Z',
+          serverTime: '2026-10-15T12:00:30Z',
+        }),
+      );
+      service.result.mockReturnValue(of({ ...graded, submittedAt: '2026-10-15T12:00:05Z' }));
+      const page = render();
+      fixture.detectChanges();
+
+      expect(page.deadlineClosure()).toBeNull();
+      expect(page.deadlineLocked()).toBe(false);
+      expect(page.showDetail()).toBe(true);
+      expect(service.awaitEngineClosure).not.toHaveBeenCalled();
+    });
+
+    it('a delivery already on its way when the time is up finishes, and the closure reads it', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const delivered = new Subject<AttemptResult>();
+      service.submit.mockReturnValue(delivered);
+      const page = render();
+      service.result.mockReturnValue(of(open));
+
+      page.submit();
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      expect(page.deadlineLocked()).toBe(true);
+
+      delivered.next(graded);
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledTimes(1);
+      expect(page.submitted()).toBe(true);
+      expect(page.deadlineClosure()).toBe('graded');
+    });
+
+    it('a delivery the deadline refuses (409) is not sent again: the closure is read instead', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      service.submit.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 409,
+              error: {
+                code: 'THEORY_ATTEMPT_DEADLINE_PASSED',
+                detail: 'el plazo del intento ya paso',
+              },
+            }),
+        ),
+      );
+      const page = render();
+      // The engine closes the attempt only after the student asked to deliver.
+      service.result.mockReturnValue(of({ ...open, status: 'CLOSED_BY_ENGINE' as const }));
+
+      page.submit();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(service.submit).toHaveBeenCalledTimes(1);
+      expect(page.submitError()).toBeNull();
+      expect(page.deadlineClosure()).toBe('closed');
+    });
+
+    it('a delivery under review says it is still being graded, and nothing keeps polling', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result.mockReturnValue(
+        of({
+          ...open,
+          status: 'UNDER_REVIEW' as const,
+          submitted: true,
+          correction: 'DEFERRED' as const,
+        }),
+      );
+
+      page.timeUp();
+      vi.advanceTimersByTime(ENGINE_CLOSE_POLL_MS * 3);
+      fixture.detectChanges();
+
+      expect(page.deadlineClosure()).toBe('underReview');
+      expect(pageText()).toContain('theoretical.attempt.deadlineClosure.underReview');
+      expect(service.result).toHaveBeenCalledTimes(1);
+    });
+
+    it('a graded delivery after the deadline offers its result, which opens the summary', () => {
+      service.view.mockReturnValue(of({ ...view, onTimeLimit: 'SUBMIT' as const }));
+      const page = render();
+      service.result.mockReset();
+      service.result.mockReturnValue(of(graded));
+
+      page.timeUp();
+      vi.advanceTimersByTime(0);
+      fixture.detectChanges();
+
+      expect(page.deadlineClosure()).toBe('graded');
+      const element = fixture.nativeElement as HTMLElement;
+      const viewResult = [...element.querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('theoretical.attempt.deadlineClosure.viewResult'),
+      );
+      expect(viewResult).toBeDefined();
+      (viewResult as HTMLElement).click();
+      fixture.detectChanges();
+
+      expect(page.deadlineSummaryOpen()).toBe(true);
+      expect(element.querySelector('app-attempt-summary')).not.toBeNull();
     });
 
     it('still submits at zero with MARK_LATE, as before', () => {

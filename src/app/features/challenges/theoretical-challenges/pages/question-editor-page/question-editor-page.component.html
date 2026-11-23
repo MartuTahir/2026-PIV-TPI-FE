@@ -47,11 +47,13 @@
         <app-theory-item-form
           class="editor-form"
           [courseHasAi]="courseHasAi()"
+          [courseAiUnconfirmed]="courseAiUnconfirmed()"
           [type]="type"
           [item]="seedFor(type)"
           [fieldErrors]="type === selectedType() ? fieldErrors() : {}"
           [key]="'bank-' + type"
           (stepsChange)="recordSteps(type, $event)"
+          (courseAiRetry)="retryCourseAi()"
         >
           <!-- HU110: the categories belong to the question, not to its content: saving only them keeps the version. -->
           <section formTrail class="editor-categories">

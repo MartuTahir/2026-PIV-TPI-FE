@@ -194,10 +194,6 @@
   background: var(--tpi-surface);
 }
 
-.prize-row.is-blocked {
-  border-color: var(--tpi-danger);
-}
-
 .prize-text {
   display: flex;
   flex-direction: column;
@@ -216,12 +212,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-}
-
-.prize-blocked {
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  color: var(--tpi-danger);
 }
 
 .preview-prizes-summary:focus {

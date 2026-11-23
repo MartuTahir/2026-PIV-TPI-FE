@@ -6,6 +6,7 @@ import {
   input,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router } from '@angular/router';
 
 import { GenericCallout, GenericConfirmModal, GenericSkeleton } from '@2026-p4-fe/ui';
@@ -43,10 +44,12 @@ import { ManageForbiddenStateComponent } from '../../ui/manage-forbidden-state';
     CourseClosedNoticeComponent,
     ManageForbiddenStateComponent,
     ChestEditorComponent,
+    NgTemplateOutlet,
     TPipe,
   ],
   templateUrl: './chest-edit-manage-page.component.html',
   styleUrl: './chest-edit-manage-page.component.css',
+  host: { '[class.is-embedded]': 'embedded()' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChestEditManagePageComponent implements LeaveConfirmable {
@@ -58,6 +61,21 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
 
   readonly courseId = input.required<string>();
   readonly chestId = input.required<string>();
+  /** Rendered inside the section's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
+  /** Section to return to after save or close (`chests`, or empty for catalog). */
+  readonly returnTo = input<string | undefined>(undefined);
+
+  /** Where a save or a cancel lands: the panel's section, or the chest's detail as a page. */
+  protected returnTarget(): (string | number)[] {
+    const section = this.returnTo();
+    if (section !== undefined) {
+      return section ? this.link(this.courseId(), section) : this.link(this.courseId());
+    }
+    return this.embedded()
+      ? this.link(this.courseId(), 'chests')
+      : this.link(this.courseId(), 'chests', this.chestId());
+  }
 
   private readonly editor = viewChild(ChestEditorComponent);
   readonly leave = new FormLeave(() => this.editor()?.isDirty() ?? false);
@@ -91,7 +109,7 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
     // A resource in error state throws on `value()`.
     chest: (): ChestResponse | undefined =>
       this.chestResource.error() ? undefined : this.chestResource.value(),
-    done: (): void => this.leave.leaveAfterSave(this.link(this.courseId(), 'chests')),
+    done: (): void => this.leave.leaveAfterSave(this.afterSaveTarget()),
   });
 
   readonly forbidden = computed(
@@ -115,7 +133,14 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
     this.chestResource.reload();
   }
 
+  /** A page saves back to the section list; the panel closes onto its own section. */
+  private afterSaveTarget(): (string | number)[] {
+    return this.returnTo() !== undefined
+      ? this.returnTarget()
+      : this.link(this.courseId(), 'chests');
+  }
+
   goBack(): void {
-    void this.router.navigate(this.link(this.courseId(), 'chests', this.chestId()));
+    void this.router.navigate(this.returnTarget());
   }
 }

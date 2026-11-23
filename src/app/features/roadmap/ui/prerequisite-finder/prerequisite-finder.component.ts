@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -106,9 +107,9 @@ import { PrerequisitePickerComponent } from '../prerequisite-picker/prerequisite
           [layout]="layout()"
           [sections]="filtered()"
           [selected]="selected()"
-          [selecting]="true"
+          [selecting]="!readOnly()"
           [startCollapsed]="true"
-          (toggled)="toggled.emit($event)"
+          (toggled)="!readOnly() && toggled.emit($event)"
         />
       </div>
     </div>
@@ -127,6 +128,8 @@ export class PrerequisiteFinderComponent {
   readonly toggled = output<string>();
   /** `cards`: the new challenge wizard (Figma 2.7b–d); search and filters in one row. */
   readonly layout = input<'tree' | 'cards'>('tree');
+  /** Read-only inspection: search, filters and expand/collapse work while selection cannot change. */
+  readonly readOnly = input(false, { transform: booleanAttribute });
   protected readonly cards = computed(() => this.layout() === 'cards');
 
   protected readonly search = signal('');

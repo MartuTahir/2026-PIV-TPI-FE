@@ -58,7 +58,8 @@ type ItemsNote =
   | 'attemptResult.reward.items.pending'
   | 'attemptResult.reward.items.loading'
   | 'attemptResult.reward.items.unavailable'
-  | 'attemptResult.reward.items.noNews';
+  | 'attemptResult.reward.items.noNews'
+  | 'attemptResult.reward.items.noneEntered';
 
 /** Blank that keeps the height of a hint line with nothing to say. */
 const BLANK = ' ';
@@ -893,6 +894,8 @@ export class AttemptSummaryComponent {
       const items = this.items();
       if (!items) return 'attemptResult.reward.items.unavailable';
       if (items.pending) return 'attemptResult.reward.items.noNews';
+      // Motor's summary has no item of this attempt: the student entered without items.
+      return 'attemptResult.reward.items.noneEntered';
     }
     return 'attemptResult.attempt.earned.noItems';
   });

@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericPopover, GenericSelect } from '@2026-p4-fe/ui';
+import { GenericPopover, GenericRadioGroup, GenericSelect } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TheoryQuestionAnswerComponent } from './theory-question-answer.component';
@@ -318,5 +318,116 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     );
     change('generic-input', 'CLR');
     expect(component.response()).toEqual(saved);
+  });
+
+  describe('read-only (the review of a submitted attempt)', () => {
+    it('does not change a choice from the keyboard or the pointer', () => {
+      const component = render('TRUE_FALSE', {}, { value: true }, true);
+      const picked = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        'input[type="radio"]:checked',
+      );
+      expect(picked).not.toBeNull();
+      picked?.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      picked?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      fixture.detectChanges();
+      expect(component.response()).toEqual({ value: true });
+    });
+
+    it('does not change a multiple choice, a calculated choice or a number from its controls', () => {
+      const multiple = render(
+        'MULTIPLE_CHOICE',
+        { options: ['A', 'B'] },
+        { selectedIndex: 0 },
+        true,
+      );
+      change('generic-multiple-choice', '1');
+      expect(multiple.response()).toEqual({ selectedIndex: 0 });
+
+      const calculated = render(
+        'CALCULATED_MULTIPLE_CHOICE',
+        { values: { a: 1 }, options: [3, 4] },
+        { selectedIndex: 1 },
+        true,
+      );
+      change('generic-multiple-choice', '0');
+      expect(calculated.response()).toEqual({ selectedIndex: 1 });
+
+      const number = render('NUMERIC', {}, { value: 0 }, true);
+      change('generic-input', '5');
+      expect(number.response()).toEqual({ value: 0 });
+      change('generic-input', 'abc');
+      expect(number.response()).toEqual({ value: 0 });
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
+        'Escribí solo un número',
+      );
+
+      const short = render('SHORT_ANSWER', {}, { answer: 'JVM' }, true);
+      change('generic-input', 'CLR');
+      expect(short.response()).toEqual({ answer: 'JVM' });
+    });
+
+    it('lets a student read a long CLOZE choice in read-only mode without allowing edits', () => {
+      const longOption = 'long option '.repeat(10);
+      const saved = { blanks: [{ index: 0, response: { selectedIndex: 0 } }] };
+      const component = render(
+        'CLOZE',
+        {
+          text: 'Java ___ works',
+          blanks: [{ type: 'MULTIPLE_CHOICE', payload: { options: [longOption, 'second'] } }],
+        },
+        saved,
+        true,
+      );
+      const picker = fixture.debugElement.query(By.directive(GenericPopover))
+        .componentInstance as GenericPopover;
+      expect(picker.disabled()).toBe(false);
+      expect(picker.triggerLabel()).toContain(longOption);
+      const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[popoverTrigger]',
+      );
+      expect(trigger?.getAttribute('title')).toContain(longOption);
+
+      picker.open.set(true);
+      fixture.detectChanges();
+      const radio = fixture.debugElement.query(By.directive(GenericRadioGroup))
+        .componentInstance as GenericRadioGroup;
+      expect(radio.disabled()).toBe(true);
+      change('generic-radio-group', '1');
+      expect(component.response()).toEqual(saved);
+    });
+
+    it('does not change a pairing or a gap of a missing word', () => {
+      const matching = render(
+        'MATCHING',
+        { left: ['a'], right: ['1', '2'] },
+        { pairs: [{ left: 'a', right: '1' }] },
+        true,
+      );
+      change('generic-select', '2');
+      expect(matching.response()).toEqual({ pairs: [{ left: 'a', right: '1' }] });
+
+      const gap = render(
+        'MISSING_WORD',
+        { text: 'Hola ___', gaps: [{ options: ['x', 'y'] }] },
+        { selectedIndexes: [0] },
+        true,
+      );
+      change('generic-select', '1');
+      expect(gap.response()).toEqual({ selectedIndexes: [0] });
+    });
+
+    it('shows no control that moves an ordering, and no drag handle in any type', () => {
+      render('ORDERING', { items: ['x', 'y'] }, { order: ['y', 'x'] }, true);
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelectorAll('generic-button').length).toBe(0);
+      expect(el.querySelector('.ordering-pending')).toBeNull();
+      expect(el.querySelectorAll('[draggable="true"], [cdkDrag]').length).toBe(0);
+
+      render('MATCHING', { left: ['a'], right: ['1'] }, { pairs: [] }, true);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('[draggable="true"], [cdkDrag]')
+          .length,
+      ).toBe(0);
+    });
   });
 });

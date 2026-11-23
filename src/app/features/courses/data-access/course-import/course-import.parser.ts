@@ -387,7 +387,10 @@ const PRACTICAL_KEYS = keysOf(
   'stack',
   'frontend',
   'persistence',
+  'template',
 );
+const TEMPLATE_KEYS = keysOf('starterFiles', 'visibleTests', 'hiddenTests');
+const TEMPLATE_FILE_KEYS = keysOf('path', 'content');
 const THEORY_QUESTION_KEYS = keysOf(
   'ref',
   'type',
@@ -604,6 +607,9 @@ function challengeOf(value: unknown, path: string, state: NormalizeState): unkno
     mapField(challenge, 'technologies', path, state, item =>
       typeof item === 'string' ? canonicalIdValue(item) : item,
     );
+    if (challenge['template'] !== undefined) {
+      challenge['template'] = templateOf(challenge['template'], childPath(path, 'template'), state);
+    }
   }
   mapField(challenge, 'questions', path, state, (item, itemPath) => {
     if (!isPlainObject(item)) return item;
@@ -615,6 +621,18 @@ function challengeOf(value: unknown, path: string, state: NormalizeState): unkno
     return question;
   });
   return challenge;
+}
+
+/** The files a practical challenge starts with: each list of files, and each file, in the teacher's keys. */
+function templateOf(value: unknown, path: string, state: NormalizeState): unknown {
+  if (!isPlainObject(value)) return value;
+  const template = pick(value, path, TEMPLATE_KEYS, state);
+  for (const key of ['starterFiles', 'visibleTests', 'hiddenTests']) {
+    mapField(template, key, path, state, (item, itemPath) =>
+      isPlainObject(item) ? pick(item, itemPath, TEMPLATE_FILE_KEYS, state) : item,
+    );
+  }
+  return template;
 }
 
 /**

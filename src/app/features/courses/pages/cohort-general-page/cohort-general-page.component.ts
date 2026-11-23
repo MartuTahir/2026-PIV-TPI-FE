@@ -40,6 +40,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { withFragment } from '../../../../core/utils/with-fragment';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -67,6 +68,7 @@ import {
 } from '../../data-access/section.models';
 import { SectionRestrictionsService } from '../../data-access/section-restrictions.service';
 import { SectionsService } from '../../data-access/sections.service';
+import { COURSES_POLL_SLOW_MS } from '../../data-access/courses-poll';
 import { SectionDeleteConfirmModalComponent } from '../../ui/section-delete-confirm-modal/section-delete-confirm-modal.component';
 import {
   SectionFormModalComponent,
@@ -85,6 +87,7 @@ import { ChallengePoolStore } from '../../../roadmap/data-access/challenge-pool/
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { SectionLoadTracker } from './section-load-tracker';
 import {
+  isEditableActivity,
   type MaterialChoices,
   type Section as RoadmapSection,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
@@ -370,7 +373,7 @@ const STUDENT_REVALIDATION_MS = 45_000;
                   [resourceCounts]="resourceCounts()"
                   [contentsBySection]="contentsBySection()"
                   [bulkExpanded]="bulkExpanded()"
-                  [collapsedForStudent]="isStudent() && section.id !== currentSectionId()"
+                  [notCurrentForStudent]="isStudent() && section.id !== currentSectionId()"
                   (action)="handleSectionAction($event.section, $event.item)"
                   (completionRequested)="toggleSectionCompletion($event)"
                   (contentsChanged)="reloadSectionContents()"
@@ -758,10 +761,17 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   private readonly lastLoadedSections = signal<SectionResponse[]>([]);
   /** Optimistic root order while a section move is being persisted. */
   private readonly optimisticSectionIds = signal<readonly string[] | null>(null);
-  readonly allSections = computed<SectionResponse[]>(() => {
-    if (this.sectionsResource.error()) return [];
-    return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
-  });
+  /**
+   * Equal when the sections did not change: a background read that answers the same list must not
+   * read the restrictions and contents of every section again.
+   */
+  readonly allSections = computed<SectionResponse[]>(
+    () => {
+      if (this.sectionsResource.error()) return [];
+      return this.sectionsResource.value()?.content ?? this.lastLoadedSections();
+    },
+    { equal: (left, right) => JSON.stringify(left) === JSON.stringify(right) },
+  );
   readonly blockedByById = computed<Record<string, readonly SectionBlockedBy[]>>(() =>
     Object.fromEntries(this.allSections().map(section => [section.id, section.blockedBy ?? []])),
   );
@@ -929,7 +939,12 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
   readonly contentSummary = computed<string>(() => {
     this.i18n.lang();
     const units = this.cardSections().length;
-    const nodes = this.roadmapStore.sections().flatMap(section => section.activities);
+    // Only real activities: the start/end boundaries («Bienvenidos», «Felicitaciones») of each
+    // section are not something the teacher added.
+    const nodes = this.roadmapStore
+      .sections()
+      .flatMap(section => section.activities)
+      .filter(isEditableActivity);
     const readings = this.isNonPrimaryRoadmap()
       ? 0
       : nodes.filter(node => node.type === 'theory').length;
@@ -1010,6 +1025,26 @@ export class CohortGeneralPageComponent implements LeaveConfirmable {
     orderedIds: string[];
   } | null = null;
   private confirmedSectionIds: readonly string[] | null = null;
+
+  /**
+   * Units created, edited or published by other professors show up without F5: the list of
+   * sections (only that, not the roadmap) is read again in the background, keeping the tree on
+   * screen. Skipped while a unit is being edited, deleted, completed or moved.
+   */
+  private readonly keepSectionsFresh = pollEvery(() => this.sectionsResource.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () =>
+      this.sectionsResource.isLoading() ||
+      this.editingSection() !== null ||
+      this.isEditingSection() ||
+      this.mutatingSectionId() !== null ||
+      this.completingSectionId() !== null ||
+      this.deleteSectionTarget() !== null ||
+      this.isDeletingSection() ||
+      this.isReordering() ||
+      this.isDraggingSection() ||
+      this.optimisticSectionIds() !== null,
+  });
   private sectionOrderSnapshot: readonly SectionResponse[] | null = null;
   private sectionReorderEpoch = 0;
 

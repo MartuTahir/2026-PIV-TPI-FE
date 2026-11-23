@@ -56,7 +56,7 @@ export function unknownScopes(items: readonly BackendEquipSummaryItem[]): string
   return [...new Set(unknown)];
 }
 
-/** Owned items of a course split by state. Consumed instances are left out. */
+/** Owned items of a course split by state. */
 export interface ItemsByStatus {
   available: AccountingItem[];
   equipped: AccountingItem[];
@@ -76,7 +76,11 @@ type OwnedInstance = BackendEquipSummaryItem &
  */
 function groupKey(instance: BackendEquipSummaryItem): string {
   const catalog = instance.catalogItemId ?? `${instance.itemType}:${instance.itemName}`;
-  const base = `${catalog}:${instance.remainingUses ?? ''}`;
+  const ttlSuffix =
+    instance.durationMinutes != null || instance.expiresAt != null
+      ? `:ttl:${instance.durationMinutes ?? ''}:${instance.expiresAt ?? ''}`
+      : '';
+  const base = `${catalog}:${instance.remainingUses ?? ''}${ttlSuffix}`;
   const key = goesIntoExams(instance) ? base : `${base}:no-exams`;
   const { iconShape, iconVariant } = instance;
   return iconShape == null && iconVariant == null
@@ -124,6 +128,10 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
       quantity: 1,
       ...(instance.maxCharges !== undefined ? { maxCharges: instance.maxCharges } : {}),
       ...(instance.remainingUses !== undefined ? { remainingUses: instance.remainingUses } : {}),
+      ...(instance.durationMinutes !== undefined
+        ? { durationMinutes: instance.durationMinutes }
+        : {}),
+      ...(instance.expiresAt !== undefined ? { expiresAt: instance.expiresAt } : {}),
       instanceIds: [instance.itemInstanceId],
       ...(instance.createdDatetime
         ? { instanceCreated: { [instance.itemInstanceId]: instance.createdDatetime } }
@@ -134,7 +142,7 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
   return [...grouped.values()];
 }
 
-/** Splits the inventory by state; `CONSUMED` instances belong to the history, not here. */
+/** Splits the owned instances by state: `ownedItemsResource` asks for no `CONSUMED` one. */
 export function itemsByStatus(items: OwnedInstance[]): ItemsByStatus {
   const of = (status: BackendItemStatus): AccountingItem[] =>
     backendItemsToAccountingItems(items.filter(item => item.status === status));

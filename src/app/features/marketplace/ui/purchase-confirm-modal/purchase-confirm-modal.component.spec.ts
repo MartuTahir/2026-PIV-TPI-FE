@@ -195,7 +195,7 @@ describe('PurchaseConfirmModalComponent', () => {
     });
 
     expect(fact('Efecto')).toBe('Multiplica por 2 la XP que ganás');
-    expect(fact('Cuándo aplica')).toBe('Durante 30 minutos desde que lo activás');
+    expect(fact('Cuándo aplica')).toBe('Durante 30 minutos desde que lo equipás');
     expect(fact('Consumo')).toBe('Se gasta en cada intento, apruebes o no');
     expect(fact('Resumen')).toBe('Doble XP durante media hora');
 

@@ -38,6 +38,7 @@ import { PAGE_SIZE, PAGE_SIZE_OPTIONS, persistedPageSize } from '../../../../cor
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
+import { pollEvery } from '../../../../core/utils/poll-every';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {
   CourseBaseCourse,
@@ -51,6 +52,7 @@ import {
   UpdateCourseBaseRequest,
 } from '../../data-access/course-base.models';
 import { CourseBasesService } from '../../data-access/course-bases.service';
+import { COURSES_POLL_SLOW_MS } from '../../data-access/courses-poll';
 import { CoursesService } from '../../data-access/courses.service';
 import { nameConflictOf } from '../../data-access/http-error.utils';
 import { CourseBaseFormModalComponent } from '../../ui/course-base-form-modal/course-base-form-modal.component';
@@ -139,6 +141,20 @@ export class SubjectsPageComponent {
     () => this.subjectsResource.isLoading() && !this.subjectsResource.hasValue(),
   );
   readonly loadFailed = computed(() => !!this.subjectsResource.error());
+
+  /**
+   * Subjects created or edited by other people show up without F5: they are read again in the
+   * background, keeping the list on screen, except while a form, a confirmation or a change is open.
+   */
+  private readonly keepFresh = pollEvery(() => this.subjectsResource.reload(), {
+    intervalMs: COURSES_POLL_SLOW_MS,
+    isBusy: () =>
+      this.subjectsResource.isLoading() ||
+      this.form() !== null ||
+      this.saving() ||
+      this.confirmOpen() ||
+      this.busyId() !== null,
+  });
 
   readonly query = signal('');
   readonly status = signal<CourseBaseStatusFilter>('ACTIVE');

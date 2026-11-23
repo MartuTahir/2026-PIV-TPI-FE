@@ -3,10 +3,11 @@ import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
-import { toLastCourse } from '../courses/data-access/course-access.guard';
+import { toLastCourseSection } from '../courses/data-access/course-access.guard';
 
 /**
- * Student attempt history, mounted by the root router at `/attempts`.
+ * Mounted by the root router at `/attempts`: its list redirects to the course section and only the
+ * practical review lives here.
  *
  * Deliberately outside `CHALLENGES_ROUTES`: that hub is the authoring catalog
  * and only PROFESSOR opens it, so keeping the student screen under
@@ -22,16 +23,12 @@ export const ATTEMPTS_ROUTES: Routes = [
     data: { breadcrumbPath: '/attempts' },
     children: [
       {
+        // The global list was retired: everyone lands on "Mis intentos" of their course (or on
+        // their courses when they have none). Only the practical review lives under /attempts.
         path: '',
         pathMatch: 'full',
-        canMatch: [permissionGuard('viewOwnAttempts')],
-        // A student's attempts live in each course, under Mi progreso.
-        canActivate: [toLastCourse('progress', 'attempts')],
-        title: () => inject(I18nPort).t('myAttempts.title'),
-        loadComponent: () =>
-          import('./pages/my-attempts-page/my-attempts-page.component').then(
-            m => m.MyAttemptsPageComponent,
-          ),
+        canActivate: [toLastCourseSection('progress', 'attempts')],
+        children: [],
       },
       {
         // Review of a corrected practical attempt. The challenge id travels as a query param

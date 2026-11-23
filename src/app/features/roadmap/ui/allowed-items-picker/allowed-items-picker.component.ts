@@ -1,4 +1,5 @@
 import {
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -123,6 +124,8 @@ export class AllowedItemsPickerComponent {
   readonly layout = input<'table' | 'cards'>('table');
   /** Effects the node allows. */
   readonly selected = model<ItemEffect[]>([]);
+  /** Read-only / disabled: search and filters keep working while selection cannot change. */
+  readonly disabled = input(false, { transform: booleanAttribute });
   /**
    * Effects the linked challenge allows, so the node can only narrow them (issue #1954): `null`
    * offers every effect, `[]` means the challenge takes no item, and a list leaves the rest out.
@@ -311,6 +314,7 @@ export class AllowedItemsPickerComponent {
    * before the challenge changed can still be unticked, and opening the editor never drops it.
    */
   toggle(row: AllowedItemRow): void {
+    if (this.disabled()) return;
     if (!this.isAvailable(row) && !this.isSelected(row)) return;
     this.selected.update(current =>
       current.includes(row.effect)
@@ -324,6 +328,7 @@ export class AllowedItemsPickerComponent {
    * clears the whole selection, so no effect missing from the course catalog stays allowed.
    */
   setAll(checked: boolean): void {
+    if (this.disabled()) return;
     const visible = this.visibleEffects();
     if (checked) {
       this.selected.update(current => [...new Set([...current, ...visible])]);

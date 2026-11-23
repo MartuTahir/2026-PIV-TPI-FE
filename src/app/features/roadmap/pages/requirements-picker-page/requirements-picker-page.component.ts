@@ -755,6 +755,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * not touched: an empty field asks for nothing.
    */
   openXp(): void {
+    if (!this.ownerMayRequire()) return;
     this.xpRequested.set(true);
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLInputElement>('.xp-field input')?.focus(),
@@ -778,6 +779,8 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * checked by `save()`) and clears the error the last save left.
    */
   setXp(text: string): void {
+    // A recovery owner may only empty its rule: a minimum XP is never typed in, only removed.
+    if (!this.ownerMayRequire() && text.trim() !== '') return;
     this.invalidXp.set(false);
     this.commit(setDraftMinXp(this.draft(), ROOT_GROUP, text));
   }
@@ -866,8 +869,16 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
   // «Combinar condiciones»: groups such as `A y (B o C)`, in a modal that works on a copy.
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * Whether the owner may require anything. A life-recovery node may only empty its rule: no
+   * minimum XP and no groups are offered, as in the challenge page.
+   */
+  readonly ownerMayRequire = computed(() => this.canvas()?.ownerMayRequire !== false);
+
   /** Offered once there is something to combine (three or more) or the rule already combines. */
-  readonly showCombine = computed(() => this.leafIds().length >= 3 || this.hasGroups());
+  readonly showCombine = computed(
+    () => this.ownerMayRequire() && (this.leafIds().length >= 3 || this.hasGroups()),
+  );
 
   /**
    * The copy the modal edits; «Aplicar regla» writes it to the draft, «Cancelar» drops it. `null`
@@ -883,6 +894,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * draft helpers never mutate, they return new objects, so the reference itself is a safe copy.
    */
   openCombine(): void {
+    if (!this.ownerMayRequire()) return;
     this.combo.set(this.draft());
   }
 
@@ -1024,6 +1036,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * the main rule; left empty, `draftToRule` drops it, so it never reaches the backend.
    */
   comboAddGroup(): void {
+    if (!this.ownerMayRequire()) return;
     this.editCombo(draft => addEmptyDraftGroup(draft, ROOT_GROUP, 'OR')?.draft ?? null);
   }
 

@@ -29,8 +29,6 @@ const LEDGER_ENTRY: WalletMovement = {
   amount: 1,
   title: 'Escudo',
   auction: false,
-  reversal: false,
-  correction: false,
   reversed: false,
   orderId: 'o-1',
   item: {
@@ -1425,6 +1423,142 @@ describe('EconomyInventoryComponent', () => {
         direction: 'in',
         art: shield2.art,
       });
+      expect(selection).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('timed boost (TTL) item equipping and activation', () => {
+    const ttlItem = (overrides: Partial<AccountingItem> = {}): AccountingItem =>
+      item('Poción de XP', {
+        name: 'Poción de XP',
+        art: { kind: 'xp-boost', tier: 1 },
+        durationMinutes: 60,
+        expiresAt: null,
+        ...overrides,
+      });
+
+    const confirmModal = (): HTMLElement | null =>
+      host.querySelector('generic-confirm-modal [role="alertdialog"]');
+
+    const modalButtons = (): HTMLButtonElement[] =>
+      Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button'));
+
+    it('shows not-activated text in popup for a TTL item without expiresAt', () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [ttlItem()],
+      });
+
+      click(poolTile('Poción de XP'));
+      expect(popupText()).toContain('Se activa al equiparlo · dura 60 minutos');
+    });
+
+    it('shows activated text in popup for a TTL item with expiresAt', () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [ttlItem({ expiresAt: '2026-11-22T20:00:00Z' })],
+      });
+
+      click(poolTile('Poción de XP'));
+      expect(popupText()).toContain('Vence');
+    });
+
+    it('prompts confirmation when equipping a not-activated TTL item for the first time', () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [ttlItem()],
+      });
+
+      doubleClick(poolTile('Poción de XP'));
+
+      expect(confirmModal()).not.toBeNull();
+      expect(confirmModal()?.textContent).toContain('¿Equipar Poción de XP?');
+      expect(confirmModal()?.textContent).toContain(
+        'Empieza a correr ahora y dura 60 min; no se pausa aunque lo desequipes.',
+      );
+      expect(titles('.compartment:nth-child(1)')).toEqual([]);
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('cancels equipping when cancel button in modal is pressed', () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [ttlItem()],
+      });
+
+      doubleClick(poolTile('Poción de XP'));
+      expect(confirmModal()).not.toBeNull();
+
+      const buttons = modalButtons();
+      buttons[0].click();
+      fixture.detectChanges();
+
+      expect(confirmModal()).toBeNull();
+      expect(titles('.compartment:nth-child(1)')).toEqual([]);
+      expect(selection).not.toHaveBeenCalled();
+    });
+
+    it('equips item when confirm button in modal is pressed', () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [ttlItem()],
+      });
+
+      doubleClick(poolTile('Poción de XP'));
+      expect(confirmModal()).not.toBeNull();
+
+      const buttons = modalButtons();
+      buttons[buttons.length - 1].click();
+      fixture.detectChanges();
+
+      expect(confirmModal()).toBeNull();
+      expect(titles('.compartment:nth-child(3)').map(t => t.split(/[:·]/)[0].trim())).toEqual([
+        'Poción de XP',
+      ]);
+      expect(selection).toHaveBeenCalledTimes(1);
+    });
+
+    it('equips directly without modal for already activated TTL item', () => {
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [ttlItem({ expiresAt: '2026-11-22T20:00:00Z' })],
+      });
+
+      doubleClick(poolTile('Poción de XP'));
+
+      expect(confirmModal()).toBeNull();
+      expect(titles('.compartment:nth-child(3)').map(t => t.split(/[:·]/)[0].trim())).toEqual([
+        'Poción de XP',
+      ]);
+      expect(selection).toHaveBeenCalledTimes(1);
+    });
+
+    it('equips directly without modal for items with charges', () => {
+      const chargeItem = item('Escudo', {
+        name: 'Escudo',
+        maxCharges: 3,
+        remainingUses: 3,
+        durationMinutes: null,
+        expiresAt: null,
+      });
+      show({
+        ...course,
+        equippedItems: [],
+        unlockedItems: [chargeItem],
+      });
+
+      doubleClick(poolTile('Escudo'));
+
+      expect(confirmModal()).toBeNull();
+      expect(titles('.compartment:nth-child(3)').map(t => t.split(/[:·]/)[0].trim())).toEqual([
+        'Escudo',
+      ]);
       expect(selection).toHaveBeenCalledTimes(1);
     });
   });

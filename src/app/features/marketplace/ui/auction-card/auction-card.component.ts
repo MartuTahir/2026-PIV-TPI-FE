@@ -9,6 +9,8 @@ import { statusView } from '../../../../core/ui/status/status-tone';
 import {
   AuctionAction,
   AuctionCardView,
+  auctionActionsFor,
+  auctionEditLink,
   auctionIsOver,
 } from '../../data-access/auction-manage-view';
 import { AuctionActionsComponent } from '../auction-actions/auction-actions.component';
@@ -55,7 +57,7 @@ import { AuctionCountdownComponent } from '../auction-countdown/auction-countdow
               <!-- The preview sits under its own "Vista previa" heading. -->
               <h3 class="lot-name is-preview">{{ auction().name }}</h3>
             } @else {
-              <a class="lot-link" [routerLink]="detailLink()">
+              <a class="lot-link" [routerLink]="openLink()">
                 <h2 class="lot-name">{{ auction().name }}</h2>
               </a>
             }
@@ -203,6 +205,12 @@ export class AuctionCardComponent {
   /** Route of the auction detail. */
   readonly detailLink = input<readonly unknown[] | string>([]);
   readonly readOnly = input(false);
+  /** The card opens the editor in the side panel while the auction is an editable draft, its detail otherwise. */
+  protected readonly openLink = computed(() =>
+    auctionActionsFor(this.auction(), this.readOnly()).menu.includes('edit')
+      ? auctionEditLink(this.detailLink())
+      : this.detailLink(),
+  );
   /** An action on this auction is running: its buttons wait. */
   readonly busy = input(false);
   /** Form preview: no links and no actions. */

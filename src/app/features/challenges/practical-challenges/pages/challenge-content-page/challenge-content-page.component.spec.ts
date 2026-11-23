@@ -289,6 +289,22 @@ describe('ChallengeContentPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
   });
 
+  it('keeps a VPCR challenge on the setup page after the hand-off', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
+    setChallenge('challenge-1', 'course-1', undefined, ChallengeType.VirtualPeerCodeReview);
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.VirtualPeerCodeReview,
+      undefined,
+      ...javaArguments,
+    );
+    // The review workbench lives here: the template editor has no repository to show for it.
+    expect(navigate).not.toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
+  });
+
   const selection = (): FakeTechnologySelectionStore =>
     fixture.debugElement.injector.get(
       TechnologySelectionStore,
@@ -2749,6 +2765,68 @@ describe('ChallengeContentPageComponent', () => {
     expect(page.publicTestFiles().length).toBe(1);
     expect(page.hiddenTestFiles().length).toBe(1);
     expect(page.languageForPath('src/index.js')).toBe('javascript');
+  });
+
+  describe('VPCR challenge', () => {
+    const seedVpcr = (): void => {
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.VirtualPeerCodeReview,
+      });
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => [];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.componentRef.setInput('courseId', undefined);
+      fixture.detectChanges();
+    };
+
+    it('keeps a prepared VPCR challenge on setup and renders the workbench', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      seedVpcr();
+      fixture.detectChanges();
+
+      expect(navigate).not.toHaveBeenCalled();
+      const workbench = fixture.debugElement.query(By.css('app-review-authoring-workbench'));
+      expect(workbench).not.toBeNull();
+    });
+
+    it('does not hide the VPCR workbench behind a repository-provisioning notice', () => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.VirtualPeerCodeReview,
+        provisioningStatus: 'PROVISIONING',
+      });
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => [];
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.componentRef.setInput('courseId', undefined);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.repositoryPending()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(fixture.debugElement.query(By.css('app-review-authoring-workbench'))).not.toBeNull();
+    });
+
+    it('asks before the tab is closed with unsaved workbench edits', () => {
+      seedVpcr();
+      fixture.detectChanges();
+
+      const clean = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      const workbench = fixture.debugElement.query(By.css('app-review-authoring-workbench'))
+        .componentInstance as unknown as { setTitle(value: string): void };
+      workbench.setTitle('Edited title');
+      fixture.detectChanges();
+
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    });
   });
 
   describe('SQL query challenge', () => {

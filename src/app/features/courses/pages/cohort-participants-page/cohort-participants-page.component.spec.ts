@@ -37,7 +37,7 @@ import {
 import { CoursesService } from '../../data-access/courses.service';
 import { CsvImportResult } from '../../data-access/csv-import.models';
 import { CsvImportService } from '../../data-access/csv-import.service';
-import { EnrollmentPageResponse, EnrollmentResponse } from '../../data-access/enrollment.models';
+import { EnrollmentResponse } from '../../data-access/enrollment.models';
 import {
   ManualEnrollmentRequest,
   ManualEnrollmentResult,
@@ -107,48 +107,11 @@ class MockCohortGroupsService {
 }
 
 class MockCoursesService {
-  readonly enrollmentsData = signal<EnrollmentPageResponse>({
-    content: [
-      {
-        id: 'enr-1',
-        courseCohortId: 'cohort-100',
-        studentId: 'stud-1',
-        studentNumber: '12345',
-        status: 'PENDING',
-        enrollmentType: 'REGULAR',
-        active: true,
-        createdAt: '2026-03-01T10:00:00Z',
-      },
-    ],
-    page: 0,
-    size: 10,
-    totalElements: 1,
-    totalPages: 1,
-  });
-
-  readonly enrollmentsLoading = signal(false);
-  readonly enrollmentsError = signal<unknown>(null);
   exportCalled = false;
   lastApproved?: { id: string; reason: string };
   lastRejected?: { id: string; reason: string };
   lastWithdrawn?: { id: string; reason: string };
   failWithdraw = false;
-  reloaded = false;
-
-  getCohortEnrollmentsResource(): HttpResourceRef<EnrollmentPageResponse | undefined> {
-    return {
-      value: this.enrollmentsData,
-      hasValue: () => this.enrollmentsData() !== undefined,
-      isLoading: this.enrollmentsLoading,
-      error: this.enrollmentsError,
-      status: () =>
-        this.enrollmentsLoading() ? 'loading' : this.enrollmentsError() ? 'error' : 'resolved',
-      reload: () => {
-        this.reloaded = true;
-        return true;
-      },
-    } as unknown as HttpResourceRef<EnrollmentPageResponse | undefined>;
-  }
 
   withdrawEnrollment(enrollmentId: string, reason: string): Observable<EnrollmentResponse> {
     this.lastWithdrawn = { id: enrollmentId, reason };

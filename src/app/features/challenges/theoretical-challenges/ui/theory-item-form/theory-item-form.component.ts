@@ -686,9 +686,14 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       break;
     }
     case 'NUMERIC': {
-      const criterion = item.criterion as { expected_value?: number; tolerance?: number } | null;
-      if (criterion?.expected_value !== undefined && criterion.expected_value !== null) {
-        seed.numExpectedValue = String(criterion.expected_value);
+      // The HTTP client camel-cases the response keys, as the true/false key and the cloze gaps read them.
+      const criterion = item.criterion as {
+        expectedValue?: number | null;
+        tolerance?: number;
+      } | null;
+      const expected = criterion?.expectedValue;
+      if (expected !== undefined && expected !== null) {
+        seed.numExpectedValue = String(expected);
       }
       if (criterion?.tolerance !== undefined && criterion.tolerance !== null) {
         seed.numTolerance = String(criterion.tolerance);
@@ -824,6 +829,16 @@ export class TheoryItemFormComponent {
 
   /** Whether the course has AI: only then an open answer offers the AI correction switch. */
   readonly courseHasAi = input(false);
+
+  /**
+   * Whether reading the course failed, so it is not known if it has AI. An open answer then says so
+   * where the switch goes, with a way to read the course again. Saving is never blocked: the open
+   * question is created without the AI correction and graded by key terms.
+   */
+  readonly courseAiUnconfirmed = input(false);
+
+  /** Asks the host to read the course again, to know whether it has AI. */
+  readonly courseAiRetry = output<void>();
 
   private readonly seed = computed(() => seedFrom(this.item()));
 

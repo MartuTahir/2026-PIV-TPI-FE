@@ -26,6 +26,7 @@ export const PURCHASE_ERROR_KEYS = {
   LIFE_CAP_REACHED: 'marketplace.errors.purchase.LIFE_CAP_REACHED',
   LIFE_CAP_REACHED_MAX: 'marketplace.errors.purchase.LIFE_CAP_REACHED_MAX',
   INSUFFICIENT_FUNDS: 'marketplace.errors.purchase.INSUFFICIENT_FUNDS',
+  ALREADY_OWNED: 'marketplace.errors.purchase.ALREADY_OWNED',
 } as const;
 
 /**
@@ -42,6 +43,7 @@ export const MARKET_PURCHASE_CODES = {
   IDEMPOTENCY_CONFLICT: 'MARKET_IDEMPOTENCY_KEY_CONFLICT',
   COURSE_DISABLED: 'MARKET_COURSE_DISABLED',
   ORDER_ACCESS_DENIED: 'MARKET_ORDER_ACCESS_DENIED',
+  ROBOT_SKIN_ALREADY_OWNED: 'MARKET_ROBOT_SKIN_ALREADY_OWNED',
 } as const;
 
 /**
@@ -58,6 +60,7 @@ const MARKET_SLUGS = {
   OFFER_OUT_OF_STOCK: 'catalog-offer-out-of-stock',
   OFFER_EXPIRED: 'catalog-offer-expired',
   IDEMPOTENCY_CONFLICT: 'idempotency-key-conflict',
+  ROBOT_SKIN_ALREADY_OWNED: 'robot-skin-already-owned',
   COURSE_CLOSED,
 } as const;
 
@@ -169,6 +172,13 @@ function mapPayloadToMessage(i18n: I18nPort, payload: MarketProblemPayload): str
     slug === MARKET_SLUGS.IDEMPOTENCY_CONFLICT
   ) {
     return i18n.t(PURCHASE_ERROR_KEYS.IDEMPOTENCY_CONFLICT);
+  }
+
+  if (
+    code === MARKET_PURCHASE_CODES.ROBOT_SKIN_ALREADY_OWNED ||
+    slug === MARKET_SLUGS.ROBOT_SKIN_ALREADY_OWNED
+  ) {
+    return i18n.t(PURCHASE_ERROR_KEYS.ALREADY_OWNED);
   }
 
   if (

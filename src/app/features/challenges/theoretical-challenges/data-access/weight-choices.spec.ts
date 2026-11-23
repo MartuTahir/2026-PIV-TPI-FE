@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   formatWeight,
+  formatWeightShare,
   isNearTotal,
   isValidWeight,
   MOODLE_WEIGHTS,
@@ -129,6 +130,19 @@ describe('weight choices', () => {
       expect(formatWeight(12.5)).toBe('12,5');
       expect(formatWeight(50)).toBe('50');
       expect(formatWeight(-25)).toBe('-25');
+    });
+  });
+
+  describe('formatWeightShare', () => {
+    it('shows at most two decimals in the locale, without trailing zeros', () => {
+      expect(formatWeightShare(33.33333, 'es')).toBe('33,33');
+      expect(formatWeightShare(71.66666, 'es')).toBe('71,67');
+      expect(formatWeightShare(50, 'es')).toBe('50');
+      expect(formatWeightShare(33.33333, 'en')).toBe('33.33');
+    });
+
+    it('leaves the saved weight alone: formatWeight keeps five decimals', () => {
+      expect(formatWeight(33.33333)).toBe('33,33333');
     });
   });
 

@@ -489,8 +489,8 @@ SPINNER | src/app/features/courses/pages/course-agent-panel/course-agent-panel.c
 ```text
 SPINNER | src/app/features/challenges/pages/challenge-list-page/challenge-list-page.component.html:169 | texto | "Cargando desafíos…" visible junto al skeleton (además del status oculto de la línea 163)
 SPINNER | src/app/features/challenges/pages/challenge-list-page/challenge-list-page.component.html:172 | generic-skeleton | primera carga y búsqueda del catálogo (4 placeholders card/text)
-SPINNER | src/app/features/challenges/pages/challenge-detail-page/challenge-detail-page.component.html:32 | generic-skeleton | carga del desafío (catálogo, versiones, apertura)
-SPINNER | src/app/features/challenges/pages/challenge-detail-page/challenge-detail-page.component.html:242 | texto | "Estamos consultando la fecha de apertura…" en el pie (saveBlockedKey)
+SPINNER | src/app/features/challenges/pages/challenge-detail-page (2026-11-22: pantalla eliminada; el desafío se edita en el asistente del nodo del curso)/challenge-detail-page.component.html:32 | generic-skeleton | carga del desafío (catálogo, versiones, apertura)
+SPINNER | src/app/features/challenges/pages/challenge-detail-page (2026-11-22: pantalla eliminada; el desafío se edita en el asistente del nodo del curso)/challenge-detail-page.component.html:242 | texto | "Estamos consultando la fecha de apertura…" en el pie (saveBlockedKey)
 SPINNER | src/app/features/challenges/pages/challenge-create-page/challenge-create-page.component.html:14 | generic-skeleton | carga del desafío a editar/ver
 SPINNER | src/app/features/challenges/pages/challenge-create-page/challenge-create-page.component.html:143 | texto | "Estamos consultando la fecha de apertura…" en el pie (openingDateBlockedKey)
 SPINNER | src/app/features/challenges/pages/challenge-library-page/challenge-library-page.component.html:32 | generic-spinner sm | recarga con datos previos
@@ -511,7 +511,7 @@ SPINNER | src/app/features/challenges/ui/challenge-side-panel/challenge-side-pan
 SPINNER | src/app/features/challenges/ui/challenge-side-panel/challenge-side-panel.component.html:224 | generic-spinner sm | comisiones de "Seguimiento de intentos"
 SPINNER | src/app/features/challenges/ui/challenge-side-panel/challenge-side-panel.component.html:275 | generic-spinner sm | historial de versiones
 SPINNER | src/app/features/challenges/theoretical-challenges/pages/submission-tracking-page/submission-tracking-page.component.html:32 | generic-skeleton | carga y cada recarga del seguimiento teórico
-SPINNER | src/app/features/challenges/theoretical-challenges/pages/my-quizzes-page/my-quizzes-page.component.ts:65 | generic-skeleton | primera carga de la tabla de cuestionarios
+SPINNER | src/app/features/challenges/theoretical-challenges/pages/my-quizzes (2026-11-22: ruta redirigida al curso; la pantalla de Mis cuestionarios fue eliminada)-page/my-quizzes-page.component.ts:65 | generic-skeleton | primera carga de la tabla de cuestionarios
 SPINNER | src/app/features/challenges/theoretical-challenges/pages/quiz-preview-page/quiz-preview-page.component.ts:32 | generic-page-loading | carga de la vista previa del cuestionario
 SPINNER | src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component.html:29 | generic-spinner (sin size) | carga del cuestionario en edición (primera carga de página)
 SPINNER | src/app/features/challenges/theoretical-challenges/pages/compose-quiz-page/compose-quiz-page.component.html:269 | generic-spinner (sin size) | vista previa de una pregunta en el compositor

@@ -13,13 +13,13 @@ export interface RankingQuery {
 }
 
 /**
- * What a roadmap ranking read can carry besides the roadmap and the group. An options object so
- * that other readers can add to it (`courseCohortId`, in #3042) without another positional
- * parameter.
+ * Extra options for a roadmap ranking read.
  */
 export interface RoadmapRankingOptions {
   /** Paging, order, search and zone, as for the course ranking. */
   query?: RankingQuery;
+  /** Course whose roster enriches staff rows. */
+  courseCohortId?: string;
 }
 
 /** What the detail reads of the student's Accounting account. */

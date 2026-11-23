@@ -1,34 +1,69 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { By } from '@angular/platform-browser';
 
-import { HttpErrorResponse } from '@angular/common/http';
-import { GenericTooltip } from '@2026-p4-fe/ui';
+import { snakeToCamel, transformKeys } from '../../../../../core/utils/case-converter.util';
 import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { ResourceInvalidationService } from '../../../../../core/realtime/resource-invalidation.service';
 import { MiniProfileService } from '../../../../../core/services/mini-profile.service';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
-import { ChallengesService } from '../../../data-access/challenges.service';
-import { TrackingSnapshot } from '../../../data-access/submission-tracking.models';
-import { SubmissionTrackingService } from '../../../data-access/submission-tracking.service';
-import { AppealsCountService } from '../../data-access/appeals-count.service';
-import { PendingCorrection, SuggestionStatus } from '../../data-access/manual-correction.models';
-import { ManualCorrectionService } from '../../data-access/manual-correction.service';
-import { StudentException } from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
-import { StudentExceptionsService } from '../../../../roadmap/data-access/student-exceptions/student-exceptions.service';
 import { CohortParticipant } from '../../../../courses/data-access/cohort-groups.models';
 import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
+import { StudentException } from '../../../../roadmap/data-access/student-exceptions/student-exception.models';
+import { StudentExceptionsService } from '../../../../roadmap/data-access/student-exceptions/student-exceptions.service';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import {
+  TrackingAttempt,
+  TrackingHeader,
+  TrackingPage,
+  TrackingPageQuery,
+  TrackingRow,
+  TrackingSummary,
+} from '../../../data-access/submission-tracking.models';
+import { SubmissionTrackingService } from '../../../data-access/submission-tracking.service';
+import { AppealsCountService } from '../../data-access/appeals-count.service';
 import { ChallengeAudience } from '../../data-access/challenge-audience.models';
 import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
-import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
+import { PendingCorrection, SuggestionStatus } from '../../data-access/manual-correction.models';
+import { ManualCorrectionService } from '../../data-access/manual-correction.service';
 import { TheoreticalSubmissionTrackingPageComponent } from './submission-tracking-page.component';
 
-const data: TrackingSnapshot = {
+const attempt = (overrides: Partial<TrackingAttempt> = {}): TrackingAttempt => ({
+  attemptId: 'a1',
+  challengeId: 'challenge-1',
+  courseId: 'cohort-1',
+  studentId: 's1',
+  attemptNumber: 1,
+  status: 'STARTED',
+  score: null,
+  effectiveScore: null,
+  verdict: null,
+  closureReason: null,
+  late: false,
+  startedAt: '2026-10-03T10:00:00',
+  submittedAt: null,
+  completedAt: null,
+  ...overrides,
+});
+
+const studentRow = (overrides: Partial<TrackingRow> = {}): TrackingRow => ({
+  id: 's1',
+  studentId: 's1',
+  name: 'Test Student',
+  studentNumber: '001',
+  enrolled: true,
+  attempt: attempt(),
+  attemptCount: 1,
+  ...overrides,
+});
+
+const defaultHeader: TrackingHeader = {
   context: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
   challenge: {
     id: 'challenge-1',
@@ -45,55 +80,51 @@ const data: TrackingSnapshot = {
     endDate: '2026-12-01',
     professorRole: 'PROFESSOR',
   },
-  enrollments: [
-    {
-      id: 'e1',
-      studentId: 's1',
-      studentNumber: '001',
-      courseCohortId: 'cohort-1',
-      status: 'VALIDATED',
-      active: true,
-      enrollmentType: 'NORMAL',
-      createdAt: '2026-01-01',
-    },
-  ],
-  roster: [
-    {
-      studentNumber: '001',
-      firstName: 'Test',
-      lastName: 'Student',
-      institutionalEmail: '',
-      status: 'ENROLLED',
-    },
-  ],
-  attempts: [
-    {
-      attemptId: 'a1',
-      challengeId: 'challenge-1',
-      courseId: 'cohort-1',
-      studentId: 's1',
-      attemptNumber: 1,
-      status: 'STARTED',
-      score: null,
-      effectiveScore: null,
-      verdict: null,
-      closureReason: null,
-      late: false,
-      startedAt: '2026-10-03T10:00:00',
-      submittedAt: null,
-      completedAt: null,
-    },
-  ],
-  rosterUnavailable: false,
-  names: new Map(),
 };
+
+const defaultSummary: TrackingSummary = {
+  total: 1,
+  solving: 1,
+  pending: 0,
+  finished: 0,
+  notStarted: 0,
+  other: 0,
+};
+
+const defaultPage = (overrides: Partial<TrackingPage> = {}): TrackingPage => ({
+  rows: [studentRow()],
+  total: 1,
+  variantPool: null,
+  ...overrides,
+});
 
 describe('TheoreticalSubmissionTrackingPageComponent', () => {
   let hasEvidenceCapability = false;
-  const response = signal<TrackingSnapshot | undefined>(data);
-  const loading = signal(false);
-  const error = signal<unknown>(undefined);
-  const reload = vi.fn();
+  const headerValue = signal<TrackingHeader | undefined>(defaultHeader);
+  const headerLoading = signal(false);
+  const headerStatus = signal<'loading' | 'resolved' | 'error'>('resolved');
+  const headerError = signal<unknown>(undefined);
+  const headerReload = vi.fn();
+
+  const summaryValue = signal<TrackingSummary | undefined>(defaultSummary);
+  const summaryReload = vi.fn();
+
+  const pageValue = signal<TrackingPage | undefined>(defaultPage());
+  const pageLoading = signal(false);
+  const pageStatus = signal<'loading' | 'resolved' | 'error'>('resolved');
+  const pageError = signal<unknown>(undefined);
+  const pageReload = vi.fn();
+  let capturedQuery: (() => TrackingPageQuery | undefined) | undefined;
+
+  const studentHistory = vi.fn(() => of<TrackingAttempt[]>([]));
+  let watched: { scope: () => unknown; onChange: () => void } | undefined;
+  const watch = vi.fn(
+    (_resource: string, scope: () => unknown, onChange: () => void): (() => void) => {
+      watched = { scope, onChange };
+      return () => undefined;
+    },
+  );
+
   const namesOf = vi.fn((ids: readonly string[]) =>
     of(new Map(ids.map(id => [id, 'Ana Perez'] as const))),
   );
@@ -101,6 +132,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   let canCorrectTheory = true;
   let canAuthorAudience = true;
   let canEditRoadmap = true;
+
   /** The nodes the challenge sits on in the course, read by the exceptions service. */
   const reopenNodes = vi.fn(() => of<string[]>(['node-1']));
   const reopenList = vi.fn(() => of<StudentException[]>([]));
@@ -110,6 +142,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     putStudentException: vi.fn(),
     deleteStudentException: vi.fn(),
   };
+
   /** The groups of the cohort and its students with their groups, read for the batch selector. */
   const cohortGroupsValue = signal<
     { id: string; courseCohortId: string; name: string }[] | undefined
@@ -129,6 +162,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       error: (): null => null,
     }),
   };
+
   const pendingGroups = signal<
     { contentId: string; challengeId?: string | null; pending: number }[] | undefined
   >(undefined);
@@ -155,6 +189,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       };
     }),
   };
+
   /** One open answer of the course queue, written by student s1 in the tracked challenge. */
   const queued = (
     status: SuggestionStatus,
@@ -175,20 +210,39 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       suggestion: { status },
       ...overrides,
     }) as PendingCorrection;
+
   /** The tracked attempt, delivered and waiting for its grade. */
-  const delivered = (status = 'PENDING_MANUAL'): TrackingSnapshot => ({
-    ...data,
-    attempts: [{ ...data.attempts[0], status, submittedAt: '2026-10-03T10:30:00' }],
-  });
+  const delivered = (status = 'PENDING_MANUAL'): TrackingPage =>
+    defaultPage({
+      rows: [studentRow({ attempt: attempt({ status, submittedAt: '2026-10-03T10:30:00' }) })],
+    });
+
   const annul = vi.fn();
-  const refreshAttempts = vi.fn((snapshot: TrackingSnapshot) => of(snapshot));
   const success = vi.fn();
-  const resource = {
-    value: response,
-    hasValue: (): boolean => response() !== undefined,
-    isLoading: loading,
-    error,
-    reload,
+
+  const headerResource = {
+    value: headerValue,
+    hasValue: (): boolean => headerValue() !== undefined,
+    isLoading: headerLoading,
+    status: headerStatus,
+    error: headerError,
+    reload: headerReload,
+  };
+  const summaryResource = {
+    value: summaryValue,
+    hasValue: (): boolean => summaryValue() !== undefined,
+    isLoading: signal(false),
+    status: signal<'resolved'>('resolved'),
+    error: signal<unknown>(undefined),
+    reload: summaryReload,
+  };
+  const pageResource = {
+    value: pageValue,
+    hasValue: (): boolean => pageValue() !== undefined,
+    isLoading: pageLoading,
+    status: pageStatus,
+    error: pageError,
+    reload: pageReload,
   };
 
   const catalogValue = signal({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
@@ -217,12 +271,18 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
   /** The audience stored for the challenge: read when the drawer opens, written on save. */
   const storedAudience = signal<ChallengeAudience | undefined>(undefined);
+  /** A failed read of the audience. Like Angular's resource, `value()` then throws. */
+  const audienceError = signal<Error | undefined>(undefined);
   const audienceSave = vi.fn();
   const audienceServiceMock = {
     audienceResource: vi.fn(() => ({
-      value: storedAudience,
-      hasValue: (): boolean => storedAudience() !== undefined,
-      error: (): undefined => undefined,
+      value: (): ChallengeAudience | undefined => {
+        const error = audienceError();
+        if (error) throw error;
+        return storedAudience();
+      },
+      hasValue: (): boolean => !audienceError() && storedAudience() !== undefined,
+      error: audienceError,
       isLoading: (): boolean => false,
       reload: vi.fn(),
     })),
@@ -248,17 +308,37 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     hasEvidenceCapability = false;
     isProfessor = true;
     canCorrectTheory = true;
+    canAuthorAudience = true;
     pendingGroups.set(undefined);
     queueValue.set(undefined);
     queueReload.mockReset();
     countReload.mockReset();
     namesOf.mockClear();
-    response.set(data);
-    loading.set(false);
-    error.set(undefined);
-    reload.mockReset();
+
+    storedAudience.set(undefined);
+    audienceError.set(undefined);
+    headerValue.set(defaultHeader);
+    headerLoading.set(false);
+    headerStatus.set('resolved');
+    headerError.set(undefined);
+    headerReload.mockReset();
+
+    summaryValue.set(defaultSummary);
+    summaryReload.mockReset();
+
+    pageValue.set(defaultPage());
+    pageLoading.set(false);
+    pageStatus.set('resolved');
+    pageError.set(undefined);
+    pageReload.mockReset();
+    capturedQuery = undefined;
+
+    studentHistory.mockReset();
+    studentHistory.mockImplementation(() => of<TrackingAttempt[]>([]));
+    watch.mockClear();
+    watched = undefined;
     annul.mockReset();
-    refreshAttempts.mockClear();
+
     canEditRoadmap = true;
     reopenNodes.mockReset();
     reopenNodes.mockImplementation(() => of<string[]>(['node-1']));
@@ -271,6 +351,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     );
     cohortGroupsValue.set(undefined);
     cohortRosterValue.set(undefined);
+    rosterLoading.set(false);
     success.mockReset();
 
     catalogValue.set({ id: 'challenge-1', type: 'THEORETICAL', currentVersion: 2 });
@@ -308,8 +389,18 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         },
         {
           provide: SubmissionTrackingService,
-          useValue: { resource: (): typeof resource => resource, annul, refreshAttempts },
+          useValue: {
+            headerResource: (): typeof headerResource => headerResource,
+            summaryResource: (): typeof summaryResource => summaryResource,
+            pageResource: (query: () => TrackingPageQuery | undefined): typeof pageResource => {
+              capturedQuery = query;
+              return pageResource;
+            },
+            studentHistory,
+            annul,
+          },
         },
+        { provide: ResourceInvalidationService, useValue: { watch } },
         { provide: ChallengesService, useValue: challengesServiceMock },
         { provide: ChallengeAudienceService, useValue: audienceServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
@@ -331,6 +422,179 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       ],
     });
     vi.spyOn(TestBed.inject(TokenStoreService), 'hasAnyRole').mockImplementation(() => isProfessor);
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  /** The tracked cohort with three students on the visible page. */
+  const threeStudents = (): TrackingPage =>
+    defaultPage({
+      total: 3,
+      rows: [
+        studentRow({ id: 's1', studentId: 's1', name: 'Test Student', studentNumber: '001' }),
+        studentRow({
+          id: 's2',
+          studentId: 's2',
+          name: 'Lucia Gomez',
+          studentNumber: '002',
+          attempt: null,
+          attemptCount: 0,
+        }),
+        studentRow({
+          id: 's3',
+          studentId: 's3',
+          name: 'Mateo Ruiz',
+          studentNumber: '003',
+          attempt: null,
+          attemptCount: 0,
+        }),
+      ],
+    });
+
+  const batchRequest = {
+    availableUntil: '2030-01-10T23:59:00.000Z',
+    allowedRetries: 1,
+    note: 'Faltó a la clase',
+  };
+
+  it('groupPickIncludesStudentsOnOtherPages', () => {
+    cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
+    cohortRosterValue.set({
+      content: [
+        {
+          userId: 's1',
+          firstName: 'Test',
+          lastName: 'Student',
+          groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }],
+        },
+        {
+          userId: 's3',
+          firstName: 'Mateo',
+          lastName: 'Ruiz',
+          groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }],
+        },
+        {
+          userId: 's9',
+          firstName: 'Sofia',
+          lastName: 'Diaz',
+          groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }],
+        },
+        { userId: 's2', firstName: 'Lucia', lastName: 'Gomez', groups: [] },
+      ] as CohortParticipant[],
+    });
+    // Only s1 and s2 are on the currently visible page; s3 and s9 live on other pages.
+    pageValue.set(
+      defaultPage({
+        total: 4,
+        rows: [
+          studentRow({ id: 's1', studentId: 's1', name: 'Test Student' }),
+          studentRow({
+            id: 's2',
+            studentId: 's2',
+            name: 'Lucia Gomez',
+            attempt: null,
+            attemptCount: 0,
+          }),
+        ],
+      }),
+    );
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.batch-group')).not.toBeNull();
+
+    fixture.componentInstance.pickGroup('g1');
+    fixture.detectChanges();
+
+    expect([...fixture.componentInstance.batchPicked()].sort()).toEqual(['s1', 's3', 's9']);
+    expect(host.querySelector('.batch-count')?.textContent).toContain('3 alumnos seleccionados');
+  });
+
+  it('batchTargetsPickedStudentsFromOtherPages', () => {
+    cohortRosterValue.set({
+      content: [
+        { userId: 's1', firstName: 'Test', lastName: 'Student', groups: [] },
+        { userId: 's9', firstName: 'Sofia', lastName: 'Diaz', groups: [] },
+      ] as CohortParticipant[],
+    });
+    // Page 1 shows s1 only; s9 lives on page 2.
+    pageValue.set(defaultPage({ total: 2, rows: [studentRow()] }));
+    const fixture = render();
+    const component = fixture.componentInstance;
+
+    component.selectTableRows(['s1']);
+    component.toggleBatchStudent('s9', true);
+
+    // Selecting/unselecting on page 1 keeps s9 from page 2 intact.
+    component.selectTableRows(['s1']);
+    expect([...component.batchPicked()].sort()).toEqual(['s1', 's9']);
+
+    component.openBatch();
+    fixture.detectChanges();
+    expect(component.batchTargets()).toEqual([
+      { studentId: 's1', name: 'Test Student' },
+      { studentId: 's9', name: 'Sofia Diaz' },
+    ]);
+
+    component.saveBatch(batchRequest);
+    expect(exceptionsServiceMock.putStudentException).toHaveBeenCalledTimes(2);
+    expect(exceptionsServiceMock.putStudentException).toHaveBeenCalledWith(
+      'node-1',
+      's1',
+      batchRequest,
+    );
+    expect(exceptionsServiceMock.putStudentException).toHaveBeenCalledWith(
+      'node-1',
+      's9',
+      batchRequest,
+    );
+  });
+
+  it('hideNotStartedUsesTheAttemptsView', async () => {
+    summaryValue.set({ ...defaultSummary, total: 3, solving: 1, notStarted: 2 });
+    pageValue.set(threeStudents());
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(capturedQuery?.()).toMatchObject({ hideNotStarted: false, sort: 'name', page: 0 });
+    page.onPageChange(2);
+    expect(capturedQuery?.()?.page).toBe(2);
+
+    const toggle = host.querySelector<HTMLInputElement>('.not-started-switch input[role="switch"]');
+    expect(toggle).not.toBeNull();
+    toggle!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.hideNotStarted()).toBe(true);
+    // Switches the server query to the attempts view (resets page to 0), without client filtering.
+    expect(capturedQuery?.()).toMatchObject({
+      hideNotStarted: true,
+      sort: 'started_at_desc',
+      page: 0,
+    });
+    expect(page.tableRows().length).toBe(page.rows().length);
+  });
+
+  it('reloadsTheSamePageOnInvalidation', () => {
+    const fixture = render();
+    const page = fixture.componentInstance;
+    page.search.set('Lucia');
+    page.applySearchNow();
+    page.onPageChange(1);
+    fixture.detectChanges();
+
+    expect(watched?.scope()).toEqual({ courseId: 'cohort-1', challengeId: 'challenge-1' });
+    pageReload.mockClear();
+    summaryReload.mockClear();
+
+    watched?.onChange();
+    fixture.detectChanges();
+
+    expect(pageReload).toHaveBeenCalledTimes(1);
+    expect(summaryReload).toHaveBeenCalledTimes(1);
+    expect(capturedQuery?.()).toMatchObject({ page: 1, search: 'Lucia' });
   });
 
   it('abre la rectificación en una ruta aparte conservando el contexto del curso', () => {
@@ -359,7 +623,6 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
   it('no ofrece Corregir pendientes mientras no se conocen los pendientes del desafío', () => {
     const host = render().nativeElement as HTMLElement;
-
     expect(host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')).toBeNull();
   });
 
@@ -369,19 +632,17 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       { contentId: 'content-9', challengeId: 'other', pending: 4 },
     ]);
     const host = render().nativeElement as HTMLElement;
-
     expect(host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')).toBeNull();
   });
 
   it('no ofrece Corregir pendientes a quien no puede corregir', () => {
     canCorrectTheory = false;
     const host = render().nativeElement as HTMLElement;
-
     expect(host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')).toBeNull();
   });
 
   it('nombra por su cuenta al alumno que el padrón no encuentra, en una sola lectura', () => {
-    response.set({ ...data, roster: [] });
+    pageValue.set(defaultPage({ rows: [studentRow({ name: null })] }));
     const fixture = render();
     expect(namesOf).toHaveBeenCalledTimes(1);
     expect(namesOf).toHaveBeenCalledWith(['s1']);
@@ -390,18 +651,101 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(host.textContent).not.toContain('Nombre no disponible');
   });
 
-  it('no pide nombres de cuentas si el padrón ya los tiene', () => {
+  it('no pide nombres de cuentas si la fila ya trae nombre', () => {
     render();
     expect(namesOf).not.toHaveBeenCalled();
   });
 
-  it('ofrece Ver entrega aunque la cohorte no informe el rol, y lleva al detalle con el alumno', () => {
-    response.set({
-      ...data,
-      cohort: { ...data.cohort, professorRole: undefined },
-      roster: [],
-      attempts: [{ ...data.attempts[0], status: 'SUBMITTED', submittedAt: '2026-10-03T11:00:00' }],
+  const rowsOf = (...ids: string[]): TrackingPage =>
+    defaultPage({
+      rows: [
+        studentRow({ studentId: 's1', id: 's1', attempt: attempt({ status: 'SUBMITTED' }) }),
+        ...ids.map(id => studentRow({ studentId: id, id, attempt: null, attemptCount: 0 })),
+      ],
     });
+
+  it('deja afuera de la pagina a quien la audiencia no admite, pero no a quien ya tiene un intento (QA H-07)', () => {
+    pageValue.set(rowsOf('s2', 's3'));
+    storedAudience.set({
+      mode: 'RESTRICTED',
+      groups: [{ id: 'g-1', name: 'Grupo C' }],
+      students: [],
+      updatedBy: null,
+      updatedAt: null,
+      admittedStudentIds: ['s3'],
+    });
+    const page = render().componentInstance;
+
+    expect(page.rows().map(row => row.studentId)).toEqual(['s1', 's3']);
+    storedAudience.set(undefined);
+  });
+
+  it('muestra a todos mientras no se sabe quien esta en la audiencia', () => {
+    pageValue.set(rowsOf('s2'));
+    storedAudience.set({
+      mode: 'RESTRICTED',
+      groups: [{ id: 'g-1', name: 'Grupo C' }],
+      students: [],
+      updatedBy: null,
+      updatedAt: null,
+      admittedStudentIds: null,
+    });
+    const page = render().componentInstance;
+
+    expect(page.rows().map(row => row.studentId)).toContain('s2');
+    storedAudience.set(undefined);
+  });
+
+  describe('contrato combinado con el back, audiencia restringida (QA H-07)', () => {
+    const LOOSE = 'c4a0c0de-0000-4000-8000-000000000012';
+    const IN_GROUP = 'c4a0c0de-0000-4000-8000-000000000011';
+    const OUTSIDE = 'c4a0c0de-0000-4000-8000-000000000013';
+    const GROUP = 'c4a0c0de-0000-4000-8000-00000000000a';
+    const TEACHER = 'c4a0c0de-0000-4000-8000-000000000021';
+
+    const fromBack = (json: string): ChallengeAudience =>
+      transformKeys(JSON.parse(json), snakeToCamel) as ChallengeAudience;
+
+    const withRoster = `{"mode":"RESTRICTED","groups":[{"id":"${GROUP}","name":"Grupo A"}],"students":[{"id":"${LOOSE}"}],"updated_by":"${TEACHER}","admitted_student_ids":["${LOOSE}","${IN_GROUP}"]}`;
+    const withoutRoster = `{"mode":"RESTRICTED","groups":[{"id":"${GROUP}","name":null}],"students":[{"id":"${LOOSE}"}],"updated_by":"${TEACHER}","admitted_student_ids":["${LOOSE}"]}`;
+
+    it('con roster: los admitidos sin intentos aparecen y el que no entra no aparece', () => {
+      pageValue.set(rowsOf(LOOSE, IN_GROUP, OUTSIDE));
+      storedAudience.set(fromBack(withRoster));
+      const page = render().componentInstance;
+
+      const ids = page.rows().map(row => row.studentId);
+      expect(ids).toEqual(expect.arrayContaining(['s1', LOOSE, IN_GROUP]));
+      expect(ids).not.toContain(OUTSIDE);
+    });
+
+    it('sin roster: entran solo los alumnos sueltos, y el de un grupo sin intentos queda afuera', () => {
+      pageValue.set(rowsOf(LOOSE, IN_GROUP, OUTSIDE));
+      storedAudience.set(fromBack(withoutRoster));
+      const page = render().componentInstance;
+
+      const ids = page.rows().map(row => row.studentId);
+      expect(ids).toEqual(expect.arrayContaining(['s1', LOOSE]));
+      expect(ids).not.toContain(IN_GROUP);
+      expect(ids).not.toContain(OUTSIDE);
+    });
+  });
+
+  it('ofrece Ver entrega aunque la cohorte no informe el rol, y lleva al detalle con el alumno', () => {
+    headerValue.set({
+      ...defaultHeader,
+      cohort: { ...defaultHeader.cohort, professorRole: undefined },
+    });
+    pageValue.set(
+      defaultPage({
+        rows: [
+          studentRow({
+            name: null,
+            attempt: attempt({ status: 'SUBMITTED', submittedAt: '2026-10-03T11:00:00' }),
+          }),
+        ],
+      }),
+    );
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const host = fixture.nativeElement as HTMLElement;
@@ -441,7 +785,10 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   });
 
   it('ofrece rectificar aunque el rol en la cohorte no permita anular intentos', () => {
-    response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
+    headerValue.set({
+      ...defaultHeader,
+      cohort: { ...defaultHeader.cohort, professorRole: undefined },
+    });
     const fixture = render();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rectificar respuestas');
   });
@@ -484,40 +831,8 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(host.textContent).toContain('no está en el mapa de la cohorte');
   });
 
-  /** The tracked cohort with three students, each one in the roster with a name. */
-  const threeStudents = (): TrackingSnapshot => ({
-    ...data,
-    enrollments: [
-      ...data.enrollments,
-      { ...data.enrollments[0], id: 'e2', studentId: 's2', studentNumber: '002' },
-      { ...data.enrollments[0], id: 'e3', studentId: 's3', studentNumber: '003' },
-    ],
-    roster: [
-      ...data.roster,
-      {
-        studentNumber: '002',
-        firstName: 'Lucia',
-        lastName: 'Gomez',
-        institutionalEmail: '',
-        status: 'ENROLLED',
-      },
-      {
-        studentNumber: '003',
-        firstName: 'Mateo',
-        lastName: 'Ruiz',
-        institutionalEmail: '',
-        status: 'ENROLLED',
-      },
-    ],
-  });
-  const batchRequest = {
-    availableUntil: '2030-01-10T23:59:00.000Z',
-    allowedRetries: 1,
-    note: 'Faltó a la clase',
-  };
-
   it('ofrece la casilla de cada alumno y la barra de lote a quien puede editar el mapa', () => {
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
     expect(host.querySelectorAll('tbody input[type="checkbox"]').length).toBe(3);
     expect(host.querySelector('.batch-bar')).toBeNull();
@@ -526,14 +841,14 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   it('no ofrece casillas ni lote a quien no puede editar el mapa', () => {
     canEditRoadmap = false;
     cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
     expect(host.querySelector('tbody input[type="checkbox"]')).toBeNull();
     expect(host.querySelector('.batch-bar')).toBeNull();
   });
 
   it('reabre en lote a los alumnos marcados con la misma fecha, intentos y motivo', () => {
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const fixture = render();
     const component = fixture.componentInstance;
     component.toggleBatchStudent('s1', true);
@@ -566,27 +881,6 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(host.textContent).toContain('2 excepciones creadas');
   });
 
-  it('elige un grupo de la cohorte y marca a sus alumnos que están en la lista', () => {
-    cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
-    cohortRosterValue.set({
-      content: [
-        { userId: 's1', groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }] },
-        { userId: 's3', groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }] },
-        { userId: 's9', groups: [{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }] },
-        { userId: 's2', groups: [] },
-      ] as CohortParticipant[],
-    });
-    response.set(threeStudents());
-    const fixture = render();
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.batch-group')).not.toBeNull();
-
-    fixture.componentInstance.pickGroup('g1');
-    fixture.detectChanges();
-    expect([...fixture.componentInstance.batchPicked()].sort()).toEqual(['s1', 's3']);
-    expect(host.querySelector('.batch-count')?.textContent).toContain('2 alumnos seleccionados');
-  });
-
   it('no marca a los alumnos de un grupo mientras la lista completa todavía se lee', () => {
     cohortGroupsValue.set([{ id: 'g1', courseCohortId: 'cohort-1', name: 'Grupo A' }]);
     cohortRosterValue.set({
@@ -604,7 +898,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   });
 
   it('nombra al alumno en la casilla de cada fila, sin repetir el nombre en pantalla', () => {
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const host = render().nativeElement as HTMLElement;
     const check = host.querySelector('tbody input[type="checkbox"]');
     expect(check?.getAttribute('aria-label')).toContain('Elegir a Test Student');
@@ -612,7 +906,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   });
 
   it('marca al alumno con la selección de la tabla y lo desmarca al destildarlo', () => {
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const fixture = render();
     const component = fixture.componentInstance;
     const firstKey = String(component.tableRows()[0]['id']);
@@ -623,26 +917,6 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
     component.selectTableRows([]);
     expect(component.batchCount()).toBe(0);
-  });
-
-  it('desmarca a un alumno con dos intentos al destildar cualquiera de sus filas', () => {
-    response.set({
-      ...threeStudents(),
-      attempts: [
-        ...data.attempts,
-        { ...data.attempts[0], attemptId: 'a2', attemptNumber: 2, status: 'SUBMITTED' },
-      ],
-    });
-    const fixture = render();
-    const component = fixture.componentInstance;
-
-    component.selectTableRows(['a1']);
-    expect(component.batchCount()).toBe(1);
-    expect(component.selectedRowKeys()).toEqual(['a1', 'a2']);
-
-    component.selectTableRows(['a2']);
-    expect(component.batchCount()).toBe(0);
-    expect(component.selectedRowKeys()).toEqual([]);
   });
 
   it('cuenta los alumnos del lote que ya tienen una reapertura, para avisar que se reemplaza', () => {
@@ -660,7 +934,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         },
       ]),
     );
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const fixture = render();
     const component = fixture.componentInstance;
     component.toggleBatchStudent('s1', true);
@@ -676,7 +950,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
   it('no abre el lote mientras la lista de reaperturas no está cargada', () => {
     reopenList.mockImplementation(() => NEVER);
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const fixture = render();
     const component = fixture.componentInstance;
     component.toggleBatchStudent('s1', true);
@@ -686,7 +960,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   });
 
   it('no cierra el lote mientras se guarda', () => {
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const fixture = render();
     const component = fixture.componentInstance;
     component.toggleBatchStudent('s1', true);
@@ -727,7 +1001,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
           ? throwError(() => new HttpErrorResponse({ status: 422 }))
           : of({ studentId, availableUntil: null, allowedRetries: 1, note: null }),
     );
-    response.set(threeStudents());
+    pageValue.set(threeStudents());
     const fixture = render();
     const component = fixture.componentInstance;
     component.toggleBatchStudent('s1', true);
@@ -773,222 +1047,13 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(item?.textContent).toContain('Quitar');
   });
 
-  it('ofrece Audiencia en el resumen a quien puede escribir el desafío', () => {
+  it('no ofrece editar la audiencia desde el seguimiento, ni a quien puede escribir el desafío', () => {
     canAuthorAudience = true;
     const host = render().nativeElement as HTMLElement;
-    const action = Array.from(host.querySelectorAll('.summary-actions generic-button')).find(
-      candidate => candidate.textContent?.includes('Audiencia'),
-    );
-    expect(action).toBeDefined();
-  });
-
-  it('no ofrece Audiencia a quien no puede escribir el desafío', () => {
-    canAuthorAudience = false;
-    const host = render().nativeElement as HTMLElement;
-    const action = Array.from(host.querySelectorAll('.summary-actions generic-button')).find(
-      candidate => candidate.textContent?.includes('Audiencia'),
+    const action = Array.from(host.querySelectorAll('generic-button')).find(candidate =>
+      candidate.textContent?.includes('Audiencia'),
     );
     expect(action).toBeUndefined();
-  });
-
-  describe('Quiénes pueden hacerlo (drawer)', () => {
-    const GROUP_A = { id: 'g-1', courseCohortId: 'cohort-1', name: 'Comisión A' };
-    const STUDENT_JUAN: CohortParticipant = {
-      id: 'e-2',
-      userId: 'u-2',
-      firstName: 'Juan',
-      lastName: 'Pérez',
-      role: 'STUDENT',
-      groups: [],
-    };
-    const everyone = (): ChallengeAudience => ({
-      mode: 'ALL',
-      groups: [],
-      students: [],
-      updatedBy: null,
-      updatedAt: null,
-    });
-
-    /** Stored audience as the backend answers it after a save. */
-    const stored = (selection: { groups: string[]; students: string[] }): ChallengeAudience => ({
-      mode: selection.groups.length > 0 || selection.students.length > 0 ? 'RESTRICTED' : 'ALL',
-      groups: selection.groups.map(id => ({ id, name: 'Comisión A' })),
-      students: selection.students.map(id => ({ id })),
-      updatedBy: 'Prof',
-      updatedAt: '2026-11-16T10:00:00Z',
-    });
-
-    beforeEach(() => {
-      canAuthorAudience = true;
-      storedAudience.set(everyone());
-      audienceSave.mockReset();
-      audienceSave.mockImplementation(
-        (_id: string, selection: { groups: string[]; students: string[] }) => of(stored(selection)),
-      );
-      cohortGroupsValue.set([GROUP_A]);
-      cohortRosterValue.set({ content: [STUDENT_JUAN] });
-    });
-
-    /** Renders the page and opens the drawer through its Audiencia button. */
-    const openDrawer = (): ComponentFixture<TheoreticalSubmissionTrackingPageComponent> => {
-      const fixture = render();
-      const button = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.summary-actions generic-button'),
-      ).find(candidate => candidate.textContent?.includes('Audiencia'));
-      (button as HTMLElement).click();
-      fixture.detectChanges();
-      return fixture;
-    };
-    const pickerOf = (
-      fixture: ComponentFixture<TheoreticalSubmissionTrackingPageComponent>,
-    ): ChallengeAudiencePickerComponent =>
-      fixture.debugElement.query(By.directive(ChallengeAudiencePickerComponent))
-        .componentInstance as ChallengeAudiencePickerComponent;
-    const saveButtonOf = (
-      fixture: ComponentFixture<TheoreticalSubmissionTrackingPageComponent>,
-    ): HTMLElement =>
-      Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('.audience-actions generic-button'),
-      ).find(candidate => candidate.textContent?.includes('Guardar audiencia')) as HTMLElement;
-    const isDisabled = (element: HTMLElement): boolean =>
-      element.querySelector('button')?.disabled ?? element.hasAttribute('disabled');
-    const save = (fixture: ComponentFixture<TheoreticalSubmissionTrackingPageComponent>): void => {
-      saveButtonOf(fixture).click();
-      fixture.detectChanges();
-    };
-
-    it('carga "Todos" cuando la audiencia guardada no tiene grupos ni alumnos', () => {
-      const fixture = openDrawer();
-      expect(pickerOf(fixture).mode()).toBe('ALL');
-      expect((fixture.nativeElement as HTMLElement).querySelector('.chosen')).toBeNull();
-    });
-
-    it('carga "Solo algunos" con los chips de los grupos y alumnos guardados', () => {
-      storedAudience.set({
-        mode: 'RESTRICTED',
-        groups: [{ id: 'g-1', name: 'Comisión A' }],
-        students: [{ id: 'u-2' }],
-        updatedBy: null,
-        updatedAt: null,
-      });
-      const fixture = openDrawer();
-      const host = fixture.nativeElement as HTMLElement;
-      expect(pickerOf(fixture).mode()).toBe('RESTRICTED');
-      expect(host.querySelector('.chosen')?.textContent).toContain('Comisión A');
-      expect(host.querySelector('.chosen')?.textContent).toContain('Pérez, Juan');
-    });
-
-    it('guarda solo grupos con el body de grupos', () => {
-      const fixture = openDrawer();
-      pickerOf(fixture).setMode('RESTRICTED');
-      pickerOf(fixture).toggleGroup('g-1', true);
-      fixture.detectChanges();
-      save(fixture);
-      expect(audienceSave).toHaveBeenCalledWith(
-        'challenge-1',
-        { mode: 'RESTRICTED', groups: ['g-1'], students: [] },
-        true,
-      );
-    });
-
-    it('guarda solo alumnos con el body de alumnos', () => {
-      const fixture = openDrawer();
-      pickerOf(fixture).setMode('RESTRICTED');
-      pickerOf(fixture).toggleStudent('u-2', true);
-      fixture.detectChanges();
-      save(fixture);
-      expect(audienceSave).toHaveBeenCalledWith(
-        'challenge-1',
-        { mode: 'RESTRICTED', groups: [], students: ['u-2'] },
-        true,
-      );
-    });
-
-    it('guarda grupos y alumnos juntos con los dos en el body', () => {
-      const fixture = openDrawer();
-      pickerOf(fixture).setMode('RESTRICTED');
-      pickerOf(fixture).toggleGroup('g-1', true);
-      pickerOf(fixture).toggleStudent('u-2', true);
-      fixture.detectChanges();
-      save(fixture);
-      expect(audienceSave).toHaveBeenCalledWith(
-        'challenge-1',
-        { mode: 'RESTRICTED', groups: ['g-1'], students: ['u-2'] },
-        true,
-      );
-    });
-
-    it('guarda "Todos" como selección vacía aunque antes hubiera elegidos', () => {
-      storedAudience.set(stored({ groups: ['g-1'], students: [] }));
-      const fixture = openDrawer();
-      pickerOf(fixture).setMode('ALL');
-      fixture.detectChanges();
-      save(fixture);
-      expect(audienceSave).toHaveBeenCalledWith(
-        'challenge-1',
-        { mode: 'ALL', groups: [], students: [] },
-        true,
-      );
-    });
-
-    it('con "Solo algunos" sin nadie deshabilita Guardar, avisa y no envía nada', () => {
-      const fixture = openDrawer();
-      pickerOf(fixture).setMode('RESTRICTED');
-      fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).toContain('Elegí al menos un grupo o alumno, o volvé a «Todos».');
-      expect(isDisabled(saveButtonOf(fixture))).toBe(true);
-      save(fixture);
-      expect(audienceSave).not.toHaveBeenCalled();
-    });
-
-    it('volver a "Todos" habilita Guardar y quita el aviso', () => {
-      const fixture = openDrawer();
-      pickerOf(fixture).setMode('RESTRICTED');
-      fixture.detectChanges();
-      pickerOf(fixture).setMode('ALL');
-      fixture.detectChanges();
-      const host = fixture.nativeElement as HTMLElement;
-      expect(host.textContent).not.toContain('Elegí al menos un grupo o alumno');
-      expect(isDisabled(saveButtonOf(fixture))).toBe(false);
-    });
-
-    it('si el guardado falla muestra el aviso de error y no cierra el drawer', () => {
-      audienceSave.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
-      const fixture = openDrawer();
-      pickerOf(fixture).setMode('RESTRICTED');
-      pickerOf(fixture).toggleGroup('g-1', true);
-      fixture.detectChanges();
-      save(fixture);
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'No pudimos guardar quiénes pueden hacerlo',
-      );
-      expect(fixture.componentInstance.audienceOpen()).toBe(true);
-      expect(fixture.componentInstance.audienceSaving()).toBe(false);
-    });
-
-    it('si el guardado funciona cierra el drawer', () => {
-      const fixture = openDrawer();
-      pickerOf(fixture).setMode('RESTRICTED');
-      pickerOf(fixture).toggleGroup('g-1', true);
-      fixture.detectChanges();
-      save(fixture);
-      expect(fixture.componentInstance.audienceOpen()).toBe(false);
-      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain(
-        'Quiénes pueden hacerlo',
-      );
-    });
-
-    it('el botón Audiencia explica con un tooltip quién puede empezar el desafío', () => {
-      const fixture = render();
-      const tooltip = fixture.debugElement
-        .queryAll(By.directive(GenericTooltip))
-        .find(item => (item.nativeElement as HTMLElement).textContent?.includes('Audiencia'));
-      expect(tooltip).toBeDefined();
-      expect((tooltip!.componentInstance as GenericTooltip).text()).toBe(
-        'Elegí qué alumnos pueden empezar este desafío',
-      );
-    });
   });
 
   it('abre la revisión de integridad del desafío en este curso, con las dos cosas en la URL', () => {
@@ -1020,39 +1085,6 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     expect(statsText).toContain('Finalizados');
     expect(statsText).toContain('Sin empezar');
     expect(statsText).toContain('Preguntas con apelación');
-  });
-
-  it('oculta a quienes no empezaron cuando se activa el interruptor', () => {
-    const fixture = render();
-    const page = fixture.componentInstance;
-    const total = page.rows().length;
-    const started = page.rows().filter(row => row.attempt).length;
-    expect(page.tableRows().length).toBe(total);
-
-    page.hideNotStarted.set(true);
-    expect(page.tableRows().length).toBe(started);
-
-    page.hideNotStarted.set(false);
-    expect(page.tableRows().length).toBe(total);
-  });
-
-  it('al tocar el interruptor, la tabla deja de dibujar a quienes no empezaron', async () => {
-    response.set(threeStudents());
-    const fixture = render();
-    const host = fixture.nativeElement as HTMLElement;
-    const total = fixture.componentInstance.rows().length;
-    const started = fixture.componentInstance.rows().filter(row => row.attempt).length;
-    expect(host.querySelectorAll('.student-name').length).toBe(total);
-
-    const toggle = host.querySelector<HTMLInputElement>('.not-started-switch input[role="switch"]');
-    expect(toggle).not.toBeNull();
-    toggle!.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.hideNotStarted()).toBe(true);
-    expect(host.querySelectorAll('.student-name').length).toBe(started);
   });
 
   it('muestra el número de preguntas apeladas y tono de atención si pending > 0', () => {
@@ -1159,8 +1191,6 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   });
 
   describe('progreso de la corrección', () => {
-    afterEach(() => vi.useRealTimers());
-
     const stateText = (fixture: ComponentFixture<unknown>): string =>
       (fixture.nativeElement as HTMLElement).querySelector('.attempt-state')?.textContent?.trim() ??
       '';
@@ -1177,7 +1207,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     });
 
     it('marca la corrección en proceso mientras la sugerencia no llegó, con un indicador', () => {
-      response.set(delivered());
+      pageValue.set(delivered());
       queueValue.set([queued('REQUESTED')]);
       const fixture = render();
 
@@ -1188,7 +1218,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     });
 
     it('marca la entrega lista para corregir cuando todas sus respuestas tienen sugerencia', () => {
-      response.set(delivered());
+      pageValue.set(delivered());
       queueValue.set([queued('SUGGESTED'), queued('NO_ORIGIN', { correctionId: 'c2' })]);
       const fixture = render();
 
@@ -1199,7 +1229,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     });
 
     it('conserva el estado del motor mientras la cola no se conoce', () => {
-      response.set(delivered());
+      pageValue.set(delivered());
       const fixture = render();
 
       expect(stateText(fixture)).toBe('Esperando corrección');
@@ -1207,7 +1237,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
     it('vuelve a leer la cola y los pendientes mientras hay una corrección en proceso', () => {
       vi.useFakeTimers();
-      response.set(delivered());
+      pageValue.set(delivered());
       queueValue.set([queued('REQUESTED')]);
       render();
 
@@ -1215,35 +1245,34 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
       expect(queueReload).toHaveBeenCalledTimes(1);
       expect(countReload).toHaveBeenCalledTimes(1);
-      expect(refreshAttempts).not.toHaveBeenCalled();
+      expect(pageReload).not.toHaveBeenCalled();
     });
 
-    it('no vuelve a leer la cola cuando ninguna corrección está en proceso, pero sí el tablero', () => {
+    it('no relee ni la cola ni los intentos por timer cuando ninguna corrección está en proceso', () => {
       vi.useFakeTimers();
-      response.set(delivered());
+      pageValue.set(delivered());
       queueValue.set([queued('SUGGESTED')]);
       render();
 
-      // Una entrega nueva no aparece de otra forma: el tablero se relee solo.
-      vi.advanceTimersByTime(10_000);
+      // The 10 s base poll is gone (replaced by SSE push); the 5 s poll is idle when no correction runs.
+      vi.advanceTimersByTime(15_000);
 
       expect(queueReload).not.toHaveBeenCalled();
-      // Only the attempts are read again, never the whole tracking.
-      expect(refreshAttempts).toHaveBeenCalledTimes(1);
-      expect(reload).not.toHaveBeenCalled();
+      expect(pageReload).not.toHaveBeenCalled();
+      expect(summaryReload).not.toHaveBeenCalled();
     });
 
-    it('relee también los intentos mientras una entrega todavía no llegó a la cola', () => {
+    it('relee también los intentos en segundo plano mientras una entrega todavía no llegó a la cola', () => {
       vi.useFakeTimers();
-      response.set(delivered('SUBMITTED'));
+      pageValue.set(delivered('SUBMITTED'));
       queueValue.set([]);
       const fixture = render();
 
       vi.advanceTimersByTime(5_000);
 
       expect(queueReload).toHaveBeenCalledTimes(1);
-      expect(refreshAttempts).toHaveBeenCalledTimes(1);
-      expect(reload).not.toHaveBeenCalled();
+      expect(pageReload).toHaveBeenCalledTimes(1);
+      expect(summaryReload).toHaveBeenCalledTimes(1);
       // The background read keeps the table on screen instead of the skeleton.
       fixture.detectChanges();
       expect((fixture.nativeElement as HTMLElement).querySelector('generic-skeleton')).toBeNull();
@@ -1251,7 +1280,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     });
 
     it('anuncia la entrega que pasa a estar lista para corregir', () => {
-      response.set(delivered());
+      pageValue.set(delivered());
       queueValue.set([queued('REQUESTED')]);
       const fixture = render();
       const status = (): string =>
@@ -1284,16 +1313,17 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   });
 
   it('keeps a real zero score and does not invent a /100 scale', () => {
-    response.set({ ...data, attempts: [{ ...data.attempts[0], score: 0 }] });
+    pageValue.set(defaultPage({ rows: [studentRow({ attempt: attempt({ score: 0 }) })] }));
     const page = render().componentInstance;
     expect(page.scoreLabel(page.rows()[0])).toBe('0');
   });
 
   it('shows the effective score and keeps the original when the retry penalty applied', () => {
-    response.set({
-      ...data,
-      attempts: [{ ...data.attempts[0], score: 8, effectiveScore: 6.4 }],
-    });
+    pageValue.set(
+      defaultPage({
+        rows: [studentRow({ attempt: attempt({ score: 8, effectiveScore: 6.4 }) })],
+      }),
+    );
     const page = render().componentInstance;
 
     expect(page.scoreLabel(page.rows()[0])).toBe('6,4');

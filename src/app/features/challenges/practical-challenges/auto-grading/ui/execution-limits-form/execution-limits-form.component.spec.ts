@@ -710,6 +710,16 @@ describe('ExecutionLimitsFormComponent', () => {
       ).toBe(0);
     });
 
+    it('asks for the numeric keyboard on both custom fields without changing their type', () => {
+      const host = setup();
+
+      for (const testId of ['timeout-custom', 'memory-custom']) {
+        const input = host.querySelector<HTMLInputElement>(`[data-testid="${testId}"] input`);
+        expect(input?.getAttribute('inputmode')).toBe('numeric');
+        expect(input?.type).toBe('text');
+      }
+    });
+
     it('keeps the custom field empty when the value is one of the presets', () => {
       const host = setup();
 
@@ -829,6 +839,27 @@ describe('ExecutionLimitsFormComponent', () => {
       const ids = (input?.getAttribute('aria-describedby') ?? '').split(' ');
       expect(ids).toContain('execution-limits-timeout-hint');
       expect(ids).toContain('execution-limits-timeout-custom-error');
+    });
+
+    it('marks the custom input invalid only while its error shows', () => {
+      const host = setupMin();
+      const invalidOf = (id: string): string | null =>
+        host
+          .querySelector<HTMLInputElement>(`[data-testid="${id}-custom"] input`)!
+          .getAttribute('aria-invalid');
+
+      expect(invalidOf('timeout')).not.toBe('true');
+      expect(invalidOf('memory')).not.toBe('true');
+
+      typeMin(host, 'timeout-custom', '10');
+      typeMin(host, 'memory-custom', '100');
+      expect(invalidOf('timeout')).toBe('true');
+      expect(invalidOf('memory')).toBe('true');
+
+      typeMin(host, 'timeout-custom', '45');
+      typeMin(host, 'memory-custom', '512');
+      expect(invalidOf('timeout')).not.toBe('true');
+      expect(invalidOf('memory')).not.toBe('true');
     });
 
     it('shows the notice that saved limits were raised only when asked to', () => {

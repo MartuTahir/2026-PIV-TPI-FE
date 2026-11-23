@@ -97,9 +97,11 @@
   margin-bottom: var(--space-2);
 }
 
+/* The stepper's − and + buttons (plus their gaps) share this width with the box,
+   so it must leave room for values up to five digits (e.g. 10000 XP). */
 .field-input-number {
-  width: 9rem;
-  min-width: 9rem;
+  width: 12rem;
+  min-width: 12rem;
 }
 
 .field-row {
