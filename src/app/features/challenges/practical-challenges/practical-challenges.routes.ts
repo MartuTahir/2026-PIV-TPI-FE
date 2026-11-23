@@ -82,6 +82,9 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     title: () => inject(I18nPort).t('challengeForm.editTitle'),
     canMatch: [permissionGuard('authorChallenges')],
     canDeactivate: [unsavedChangesGuard],
+    // The page is reused between challenges (base to variant): the guard must run on a param change so the
+    // revision of the challenge being left is frozen first.
+    runGuardsAndResolvers: 'paramsChange',
     loadComponent: () =>
       import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
         m => m.TemplateAuthoringV2PageComponent,

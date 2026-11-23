@@ -91,7 +91,11 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import type { TeachingDestination } from '../../../challenges/data-access/teaching-options.models';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
-import { isPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import {
+  isPracticalContentSaved,
+  isPracticalRevisionFrozen,
+  markPracticalRevisionFrozen,
+} from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import { RevisionPublicationComponent } from '../../../challenges/practical-challenges/retest/ui/revision-publication/revision-publication.component';
 import { GRADING_PLAN_ENABLED } from '../../../challenges/practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../../challenges/practical-challenges/data-access/grading-plan.service';
@@ -4654,11 +4658,17 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Ends the edit once everything is saved; a published practical challenge publishes its new revision first. */
   private finishEditedNode(): void {
     this.leaveConfirmed = true;
-    if (this.editedPublishedPractical()) {
+    // The editor freezes by itself when it is left without the hand-back (browser back): never twice.
+    if (this.editedPublishedPractical() && !isPracticalRevisionFrozen(this.existingId())) {
       this.publishingRevisionOf.set(this.existingId());
       return;
     }
     this.leaveEditedNode();
+  }
+
+  /** The revision was frozen here: the editor must not freeze it again on a later exit. */
+  protected markRevisionFrozen(challengeId: string): void {
+    markPracticalRevisionFrozen(challengeId);
   }
 
   /**

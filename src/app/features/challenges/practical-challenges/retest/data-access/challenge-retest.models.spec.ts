@@ -113,6 +113,10 @@ describe('challenge retest models', () => {
       expect(canConfirm(batch({ summary: summary({ awaitingAi: 1, aiCalls: 2 }) }))).toBe(false);
       expect(canConfirm(batch({ summary: null }))).toBe(false);
     });
+
+    it('refuses a finished batch while the AI is still scoring an attempt', () => {
+      expect(canConfirm(batch({ items: [item({ aiState: 'RUNNING' })] }))).toBe(false);
+    });
   });
 
   describe('awaitsAiAuthorization', () => {

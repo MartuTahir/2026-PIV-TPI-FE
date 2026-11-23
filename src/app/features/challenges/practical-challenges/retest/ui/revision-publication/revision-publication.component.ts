@@ -108,6 +108,9 @@ export class RevisionPublicationComponent implements OnInit {
   /** The professor can leave: the revision was published, or the professor chose to go on without it. */
   readonly finished = output<void>();
 
+  /** The freeze succeeded (not emitted when the professor goes on after a failure). */
+  readonly frozen = output<void>();
+
   protected readonly state = signal<PublicationState>('publishing');
   private readonly failure = signal<unknown>(null);
 
@@ -138,5 +141,6 @@ export class RevisionPublicationComponent implements OnInit {
   /** The freeze succeeded: the notice tells how many submitted attempts have an older revision. */
   private published(): void {
     this.state.set('published');
+    this.frozen.emit();
   }
 }

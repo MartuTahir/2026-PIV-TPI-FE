@@ -93,6 +93,7 @@ import {
 import {
   isPracticalContentSaved,
   markPracticalContentSaved,
+  markPracticalRevisionFrozen,
 } from '../../data-access/practical-content-saved.store';
 import {
   BaselineReconciliation,
@@ -1707,6 +1708,7 @@ function liveMessage(): (() => string) & { set(value: '' | (() => string)): void
         @if (publishingRevision()) {
           <tpi-revision-publication
             [challengeId]="challengeId()"
+            (frozen)="markRevisionFrozen()"
             (finished)="finishRevisionExit()"
           />
         }
@@ -2018,10 +2020,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
 
   /**
    * Whether leaving now must publish the new revision: a commit landed in this session on a published practical
-   * challenge. An editor opened from «Contenido» never does: the wizard it returns to freezes it with its final save.
+   * challenge. Whoever opened the editor from «Contenido» and leaves through its own hand-back button is excused
+   * (see `startRevisionExit`): the wizard freezes it with its final save.
    */
   private readonly freezesOnExit = computed(
-    () => this.committedInSession() && this.publishedPractical() && !this.opensFromContent(),
+    () => this.committedInSession() && this.publishedPractical(),
   );
   /** The rubric tab was opened once: its course is read once and kept for the next visits. */
   protected readonly rubricVisited = signal(false);
@@ -3718,6 +3721,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.variants.select(this.variantsFlag ? id : undefined);
       if (this.preSeedResetFor !== id) {
         this.preSeedResetFor = id;
+        // The component is reused between challenges (base to variant): nothing of the last edit flow may leak.
+        this.committedInSession.set(false);
+        this.publishedPractical.set(false);
+        this.publishedRead = false;
+        this.publishingRevision.set(false);
+        this.exitUrlAfterRevision = null;
         this.savePromptOpen.set(false);
         this.commitMessage.set('');
         this.commitMessageError.set(null);
@@ -5052,11 +5061,20 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   private startRevisionExit(url: string | null): boolean {
     if (!this.freezesOnExit() || this.publishingRevision()) return false;
+    // The explicit hand-back (no navigation url) returns to the wizard, which freezes once with its final save.
+    // Any other departure (browser back, a sidebar link) never reaches the wizard's hand-back: freeze here.
+    if (url === null && this.opensFromContent()) return false;
     this.exitUrlAfterRevision = url;
     // Asked once: the navigation the dialog may start (the retest) must not ask again.
     this.committedInSession.set(false);
     this.publishingRevision.set(true);
     return true;
+  }
+
+  /** The revision was frozen: whoever finishes the edit later must not freeze it again. */
+  protected markRevisionFrozen(): void {
+    const id = this.challengeId();
+    if (id) markPracticalRevisionFrozen(id);
   }
 
   /** The revision dialog ended: the editor goes where the professor was heading. */
@@ -7042,7 +7060,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private noteCommit(): void {
     this.committedInSession.set(true);
     const id = this.challengeId();
-    if (this.publishedRead || !id || this.opensFromContent()) return;
+    if (this.publishedRead || !id) return;
     this.publishedRead = true;
     // error-toast-exempt: only decides whether leaving publishes the revision; without it nothing is published.
     this.challengesCatalog

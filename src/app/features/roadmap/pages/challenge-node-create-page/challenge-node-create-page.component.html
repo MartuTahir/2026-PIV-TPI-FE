@@ -2339,5 +2339,9 @@
 }
 
 @if (publishingRevisionOf(); as challengeId) {
-  <tpi-revision-publication [challengeId]="challengeId" (finished)="leaveEditedNode()" />
+  <tpi-revision-publication
+    [challengeId]="challengeId"
+    (frozen)="markRevisionFrozen(challengeId)"
+    (finished)="leaveEditedNode()"
+  />
 }

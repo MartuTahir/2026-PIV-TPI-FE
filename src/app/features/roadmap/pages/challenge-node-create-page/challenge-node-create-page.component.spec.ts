@@ -30,7 +30,11 @@ import { provideFakeAuthoringParameters } from '../../../challenges/data-access/
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
-import { markPracticalContentSaved } from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
+import {
+  markPracticalContentSaved,
+  markPracticalRevisionFrozen,
+  practicalRevisionFrozenKey,
+} from '../../../challenges/practical-challenges/data-access/practical-content-saved.store';
 import {
   provideFakeLanguageCatalog,
   publishingOption,
@@ -1020,6 +1024,18 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
       expect(urls.serialize(navigateByUrl.mock.calls[0][0] as UrlTree)).toContain(
         'select=node-edit',
       );
+    });
+
+    it('does not freeze again a revision the editor already froze when it was left by the browser back', async () => {
+      catalogOverride.set({ type: 'PRACTICAL', status: 'PUBLISHED' });
+      markPracticalRevisionFrozen(CREATED.id);
+      page.submit();
+      await settle();
+      fixture.detectChanges();
+
+      expect(publication()).toBeNull();
+      expect(navigateByUrl).toHaveBeenCalledOnce();
+      sessionStorage.removeItem(practicalRevisionFrozenKey(CREATED.id));
     });
 
     it('does not publish a revision for a practical challenge that is not published', async () => {
@@ -2496,7 +2512,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(page.contentState()).toBe('generated');
     expect(page.contentStepValid()).toBe(true);
     expect(sessionStorage.getItem(DRAFT_KEY)).toContain('"contentSaved":true');
-    // A browser back only unlocks the step: the wizard never submits by itself.
+    // A browser back only unlocks the step: the wizard never submits by itself (the editor froze the revision on its way out).
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 

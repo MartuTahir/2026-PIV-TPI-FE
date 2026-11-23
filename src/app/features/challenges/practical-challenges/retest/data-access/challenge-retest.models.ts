@@ -283,7 +283,10 @@ export const awaitsAiAuthorization = (batch: RetestBatch): boolean =>
  * @returns true when it finished, nothing waits for the AI and it was not confirmed yet
  */
 export const canConfirm = (batch: RetestBatch): boolean =>
-  batch.confirmedAt == null && batch.summary?.finished === true && !awaitsAiAuthorization(batch);
+  batch.confirmedAt == null &&
+  batch.summary?.finished === true &&
+  !awaitsAiAuthorization(batch) &&
+  phaseOf(batch) === 'READY';
 
 /**
  * Tells whether the screen has to keep reading the batch: attempts are still running, or the AI is about to score
@@ -333,7 +336,11 @@ const dispatchedStage = (item: RetestItem): RetestItemStage => {
   if (item.aiState === 'RUNNING') {
     return 'RUNNING';
   }
-  if (item.aiState === 'UNAVAILABLE' || item.runStatus === 'ERROR') {
+  if (
+    item.aiState === 'UNAVAILABLE' ||
+    item.runStatus === 'ERROR' ||
+    item.runStatus === 'NO_COMPILE'
+  ) {
     return 'FAILED';
   }
   if (item.proposedQuality != null) {

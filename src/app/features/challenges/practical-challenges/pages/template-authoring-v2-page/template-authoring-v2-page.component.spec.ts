@@ -2432,9 +2432,47 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.leaveAfterCommit();
       fixture.detectChanges();
 
-      expect(getChallenge).not.toHaveBeenCalled();
       expect(freezePublication).not.toHaveBeenCalled();
       expect(navigateByUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('freezes by itself when the wizard editor is left without the hand-back (browser back)', () => {
+      openFromWizard();
+      commit();
+
+      expect(fixture.componentInstance.canLeave(RETURN_URL)).toBe(false);
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+      expect(host().querySelector('tpi-revision-publication')).not.toBeNull();
+      // Asked once: the same flow does not freeze again.
+      expect(fixture.componentInstance.canLeave(RETURN_URL)).toBe(true);
+      expect(freezePublication).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets the commit of the last challenge when the page is reused for another one', () => {
+      openStandalone();
+      commit();
+
+      fixture.componentRef.setInput('challengeId', 'challenge-variant');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.canLeave('/elsewhere')).toBe(true);
+      expect(freezePublication).not.toHaveBeenCalled();
+      expect(host().querySelector('tpi-revision-publication')).toBeNull();
+    });
+
+    it('freezes the revision of the base when the page leaves it for a variant', () => {
+      openStandalone();
+      commit();
+
+      // The router asks the guard before the reused page gets the new param.
+      expect(
+        fixture.componentInstance.canLeave('/challenges/practical/edit/challenge-variant'),
+      ).toBe(false);
+      fixture.detectChanges();
+
+      expect(freezePublication).toHaveBeenCalledWith('challenge-1');
     });
 
     it('does not freeze a challenge that is not published', () => {
