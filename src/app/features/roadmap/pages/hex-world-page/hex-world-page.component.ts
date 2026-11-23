@@ -54,6 +54,7 @@ import {
   type Activity,
   type Connection,
   type MissingRule,
+  type NodeBoundary,
   type NodeDetail,
   type Roadmap,
   type Section,
@@ -61,6 +62,7 @@ import {
   type UnlockedNodeDetail,
   activitiesOf,
   sectionPath,
+  unitBoundariesOf,
   unitWithZoneNodes,
   withSubsections,
   zonesComplete,
@@ -91,6 +93,7 @@ import {
   drawableConnections,
   isContentStretch,
   isSectionHidden,
+  routeEndsOf,
   worldSectionOf,
   worldZoneOf,
   zonePortalsOf,
@@ -457,6 +460,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly isZone = computed(
     () => !!this.store.sectionById(this.activeUnitId())?.parentSectionId,
   );
+  /**
+   * Start and end nodes of the current unit (HU-64), each one a sign in the world with the text the
+   * teacher wrote. A zone uses the ones of its unit, at its unit's island, so it has none here.
+   */
+  protected readonly unitBoundaries = computed(() => {
+    const section = this.store.sectionById(this.activeUnitId());
+    return section && !section.parentSectionId ? unitBoundariesOf(section) : {};
+  });
+  /** First and last node of the drawn route: where the start and end signs stand (HU-64). */
+  private readonly routeEnds = signal<{ first?: string; last?: string }>({});
+  /** The sign of the start or end the student stands next to; null = none. */
+  protected readonly nearBoundary = signal<NodeBoundary | null>(null);
+  /** The start or end node of the sign the student stands next to. */
+  protected readonly shownBoundary = computed(() => {
+    const boundary = this.nearBoundary();
+    const node = boundary ? this.unitBoundaries()[boundary] : undefined;
+    return boundary && node ? { boundary, node } : null;
+  });
   readonly title = signal('');
   readonly missing = signal(false);
   /** Course of the route when its unit was not found: the way out goes to its archipelago. */
@@ -692,6 +713,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (annex) return { kind: 'attachment', id: annex.attachmentId };
     const tower = this.nearTower();
     if (tower) return { kind: 'tower', id: tower.moduleId };
+    // A sign stands beside the node it is tied to: walking up to that node selects the node.
+    const boundary = this.shownBoundary();
+    if (boundary) return { kind: 'boundary', id: boundary.boundary };
     if (this.nearRewardChest() && this.isStudentSession()) return { kind: 'chest', id: 'chest' };
     const market = this.nearMarket();
     if (market) return { kind: 'market', id: market.moduleId };
@@ -1534,7 +1558,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (!courseId) return;
     for (const entry of entries) {
       if (
-        (entry.type === 'practical-challenge' || entry.type === 'theoretical-challenge') &&
+        (entry.type === 'practical-challenge' ||
+          entry.type === 'theoretical-challenge' ||
+          entry.type === 'boss') &&
         entry.status !== 'locked'
       ) {
         const activity = this.activityOf(entry.id);
@@ -1731,6 +1757,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.world3d.setInteractionTarget?.(hidden ? null : target);
     });
     effect(() => this.syncRewardChestAvailability());
+    effect(() => {
+      const { start, end } = this.unitBoundaries();
+      const { first, last } = this.routeEnds();
+      this.world3d.setBoundarySigns?.({
+        ...(start ? { start: { label: start.name, anchorId: first } } : {}),
+        ...(end ? { end: { label: end.name, anchorId: last } } : {}),
+      });
+    });
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
       intervalMs: 15_000,
       isBusy: () => this.countedAttemptPollBusy,
@@ -2011,6 +2045,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.store.refreshProgress();
 
     this.activeUnitId.set(u.id);
+    // The signs are rebuilt with the new island: none is near until the engine says so.
+    this.nearBoundary.set(null);
+    this.routeEnds.set(routeEndsOf(u));
     // A zone says which unit it belongs to: «Unidad 2 › Bosque de práctica» (HU-58)
     this.title.set(u.parentTitle ? `${u.parentTitle} › ${u.title}` : u.title);
     this.layout = genOrganicSectionWorld(u, id);
@@ -2054,6 +2091,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
             this.atCastle.set(atCastle);
             if (atCastle) this.maybeCelebrate();
           },
+          onNearBoundary: boundary => this.nearBoundary.set(boundary),
           onNearNpc: near => {
             this.nearNpc.set(near);
             if (near?.role === 'keeper') {
@@ -2359,6 +2397,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** Known backend states mapped to translation keys, with safe copy for future values. */
   feedbackStateKey(state: string): string {
+    if (state === 'RESULTS_HIDDEN') {
+      return 'hexWorld.feedback.state.WITHHELD_BY_POLICY';
+    }
     const knownStates = [
       'AVAILABLE',
       'IN_PROGRESS',
@@ -3271,7 +3312,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const activity = this.activityOf(tower.moduleId);
     if (
       !this.isStudentSession() ||
-      (activity?.type !== 'practical-challenge' && activity?.type !== 'theoretical-challenge') ||
+      (activity?.type !== 'practical-challenge' &&
+        activity?.type !== 'theoretical-challenge' &&
+        activity?.type !== 'boss') ||
       !activity.challengeId ||
       this.countedAttempts().has(tower.moduleId) ||
       this.countedAttemptReads.has(tower.moduleId)
@@ -3305,6 +3348,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private isPendingCountedAttempt(attempt: NodeCountedAttempt): boolean {
     return (
       attempt.state === 'PENDING_CORRECTION' ||
+      attempt.state === 'RESULTS_HIDDEN' ||
       (attempt.state === 'COUNTED' && attempt.verdict === 'PENDING')
     );
   }
@@ -3316,7 +3360,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const activity = this.activityOf(nodeId);
       return (
         this.isPendingCountedAttempt(attempt) &&
-        (activity?.type === 'practical-challenge' || activity?.type === 'theoretical-challenge') &&
+        (activity?.type === 'practical-challenge' ||
+          activity?.type === 'theoretical-challenge' ||
+          activity?.type === 'boss') &&
         !!activity.challengeId
       );
     });
@@ -3335,6 +3381,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
                 quiet: true,
               }),
             );
+            // RESULTS_HIDDEN is stored: a corrected-but-hidden exam must stop saying "to correct".
             if (attempt.state === 'IN_PROGRESS' || attempt.state === 'PENDING_CORRECTION') return;
             const safe = await this.countedForDisplay(attempt);
             if (this.worldPageDestroyed) return;

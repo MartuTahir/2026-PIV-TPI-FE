@@ -32,13 +32,20 @@ const TEXT_PARAMS = ['max', 'min', 'expected', 'actual', 'allowed', 'supported']
 
 const MISSING = '—';
 
+/** i18n key of `REQUIRED` on `suites` itself: the configuration has no test at all. */
+const SUITES_REQUIRED_KEY = 'grading.errors.SUITES_REQUIRED';
+
 /**
  * i18n key of a Sandbox error. A rule without its own text uses the `UNSPECIFIED` one, so no error
- * is left without a message.
+ * is left without a message. `REQUIRED` on `suites` says a test is missing instead of the generic
+ * "required field", which names no field.
  * @param error mapped Sandbox error
  * @returns e.g. `grading.errors.POINTS_SUM`
  */
 export function serverErrorKey(error: ServerFieldError): string {
+  if (error.field === 'suites' && error.rule === 'REQUIRED') {
+    return SUITES_REQUIRED_KEY;
+  }
   const known = (KNOWN_SERVER_RULES as readonly string[]).includes(error.rule);
   return `grading.errors.${known ? error.rule : UNSPECIFIED_RULE}`;
 }

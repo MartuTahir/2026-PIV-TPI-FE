@@ -524,9 +524,14 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     return null;
   });
 
+  private readonly limitsForm = viewChild(ExecutionLimitsFormComponent);
+
+  /** True while the limits form shows an invalid custom ("Otro") limit; the form is the only source. */
+  readonly customLimitInvalid = computed(() => this.limitsForm()?.customLimitInvalid() ?? false);
+
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
-    key: 'errors' | 'empty' | 'unsupported' | 'profile' | 'store';
+    key: 'errors' | 'empty' | 'unsupported' | 'profile' | 'limits' | 'store';
     text: string;
   } | null>(() => {
     this.i18n.lang();
@@ -540,6 +545,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       return {
         key: 'profile',
         text: this.i18n.t('autoGrading.saveDisabled.needsProfile'),
+      };
+    }
+    if (this.customLimitInvalid()) {
+      return {
+        key: 'limits',
+        text: this.i18n.t('autoGrading.saveDisabled.invalidLimits'),
       };
     }
     const errorsCount = this.cardErrorsSummary().length;
@@ -857,6 +868,14 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       this.reviewFirstError();
     } else if (blocker.key === 'store') {
       this.reviewFirstError();
+    } else if (blocker.key === 'limits') {
+      if (typeof document !== 'undefined') {
+        const field = document.querySelector<HTMLElement>(
+          'app-execution-limits-form [aria-invalid="true"]',
+        );
+        field?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        field?.focus();
+      }
     } else if (blocker.key === 'empty') {
       if (typeof document !== 'undefined') {
         const section = document.querySelector<HTMLElement>('app-test-cards-section');

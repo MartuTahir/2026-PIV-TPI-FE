@@ -897,6 +897,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'questions/new',
+            canMatch: [permissionGuard('writeTheoreticalBank')],
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('theoryBankUi.editor.newTitle'),
             loadComponent: () =>
@@ -906,6 +907,7 @@ export const COURSES_ROUTES: Routes = [
           },
           {
             path: 'questions/:itemId/edit',
+            canMatch: [permissionGuard('writeTheoreticalBank')],
             canDeactivate: [unsavedChangesGuard],
             title: () => inject(I18nPort).t('theoryBankUi.editor.editTitle'),
             loadComponent: () =>
@@ -916,6 +918,7 @@ export const COURSES_ROUTES: Routes = [
           {
             // HU108: import questions into this course's bank from a file. Same constant as the bank button.
             path: IMPORT_QUESTIONS_PATH,
+            canMatch: [permissionGuard('writeTheoreticalBank')],
             title: () => inject(I18nPort).t('theoryBankUi.import.title'),
             loadComponent: () =>
               import('../challenges/theoretical-challenges/pages/question-import-page/question-import-page.component').then(

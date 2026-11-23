@@ -121,7 +121,7 @@ export class CohortInvitationsPageComponent {
   /** Cohort identifier taken from the `:cohortId` route parameter. */
   readonly cohortId = input<string>();
 
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = this.facade.canInviteProfessors;
 
   readonly search = signal('');
   /** `search` once typing paused; only this one reaches the roster request. */

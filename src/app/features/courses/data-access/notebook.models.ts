@@ -201,6 +201,30 @@ export interface NotebookKey {
   readonly courseProviders: readonly string[];
 }
 
+/** A model the student can pick to answer with their own key. */
+export interface NotebookKeyModel {
+  readonly deploymentId: string;
+  readonly modelId: string;
+  readonly displayName: string;
+  readonly provider: string;
+  readonly providerLabel: string;
+}
+
+/** `GET|PUT /llm/courses/{cohortId}/agent/notebook/key/model`. */
+export interface NotebookKeyModels {
+  /** Providers of the models the teacher pinned and the admin enabled, whatever keys the student has. */
+  readonly pinnedProviders: readonly string[];
+  /** Pinned models that run on a provider the student has an active key for. */
+  readonly models: readonly NotebookKeyModel[];
+  /**
+   * The model the own key answers with now, chosen or default; `null` while the course key
+   * answers. Not the student's choice: see `chosenDeploymentId`.
+   */
+  readonly selectedDeploymentId: string | null;
+  /** The model the student chose with PUT, while it is still in models; null for the default one. */
+  readonly chosenDeploymentId?: string | null;
+}
+
 /** `GET /llm/courses/{cohortId}/agent/notebook`. */
 export interface NotebookInfo {
   /** `false` when the course has no AI or the notebook is off: the notebook is not offered. */

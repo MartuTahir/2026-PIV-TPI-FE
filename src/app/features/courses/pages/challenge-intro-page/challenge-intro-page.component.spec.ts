@@ -708,6 +708,23 @@ describe('ChallengeIntroPageComponent', () => {
       expect(startButton().disabled).toBe(false);
     });
 
+    it('prefers the gate allowedRetries budget over the route override and challenge value', () => {
+      fixture.componentRef.setInput('nodeAllowedRetries', '2');
+      gateAnswer.next({
+        eligible: true,
+        reason: null,
+        challengeId: 'challenge-1',
+        attemptType: 'EXAM',
+        aiAllowed: false,
+        allowedRetries: 0,
+      });
+      fixture.detectChanges();
+      setHistory([]);
+
+      expect(page().effectiveRetries()).toBe(0);
+      expect(fact('attempts')).toBe('0');
+    });
+
     it('uses the node time limit and items instead of the challenge value', () => {
       fixture.componentRef.setInput('nodeTimeLimitMinutes', '20');
       fixture.componentRef.setInput('itemEffects', '');

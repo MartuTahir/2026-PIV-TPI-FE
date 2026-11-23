@@ -17,6 +17,7 @@ import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
   Activity,
+  type BoundaryText,
   activitiesOf,
   CONTENT_LINK_FAILED,
   type CreatedActivity,
@@ -1548,6 +1549,60 @@ export class RoadmapStore {
     this.editActivity(sectionId, id, dto, saveAvailability, options.onInlineError ?? onError, {
       inlineError: options.inlineError,
       silent: options.silent,
+    });
+  }
+
+  /**
+   * Saves the name and the text of a unit's start or end node (HU-64). With `inlineError` a failure
+   * is left to the screen, which shows it next to its form.
+   */
+  editBoundaryText(
+    sectionId: string,
+    activityId: string,
+    text: BoundaryText,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    this.port.updateBoundaryText(courseCohortId, sectionId, activityId, text).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.nodeSaved'));
+        onOk();
+      },
+      error: err => {
+        this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
+        onError(err);
+      },
+    });
+  }
+
+  /** Creates again the start and the end the teacher deleted from a unit (HU-64). */
+  restoreBoundaries(
+    sectionId: string,
+    onOk: () => void = noop,
+    onError: (err: unknown) => void = noop,
+  ): void {
+    const courseCohortId = this.courseCohortId();
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
+    this.port.restoreBoundaries(courseCohortId, sectionId).subscribe({
+      next: () => {
+        this.reload();
+        this.feedback.ok(this.i18n.t('roadmapStore.boundariesRestored'));
+        onOk();
+      },
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.boundariesRestoreFailed')));
+        onError(err);
+      },
     });
   }
 

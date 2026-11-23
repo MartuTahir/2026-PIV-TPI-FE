@@ -15,17 +15,29 @@
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
+
+  /* Studs and the resting depth shadow come from the kit's `tpi-card tpi-studs` classes. The fill is
+     background-color so it does not wipe the studs (a background-image of the same element). */
+  background-color: var(--color-surface);
   border: var(--border-width) solid var(--color-line);
   border-radius: var(--radius-card);
-  transition: box-shadow var(--duration-fast) ease;
+  transition:
+    background-color var(--duration-fast) ease,
+    border-color var(--duration-fast) ease;
 }
 
+/* The sober appearance has no resting shadow (arcade keeps the kit's card depth). */
+:host-context([data-appearance='sober']) .chest-row {
+  box-shadow: none;
+}
+
+/* A row highlights on hover and focus (no lift, no shadow change), like the auction and goal rows.
+   background-color, not the shorthand, so the arcade studs (a background-image) stay. The selector
+   is more specific than the resting rules above, so it wins by specificity, not source order. */
 :host(:hover) .chest-row,
 :host(:focus-within) .chest-row {
-  box-shadow:
-    var(--shadow-card),
-    0 0 0 3px var(--focus-glow);
+  background-color: var(--bg-surface-alt);
+  border-color: var(--border-highlight);
 }
 
 @media (prefers-reduced-motion: reduce) {

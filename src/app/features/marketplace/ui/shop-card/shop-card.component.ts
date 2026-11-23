@@ -50,7 +50,7 @@ import { RobotSkinIconComponent } from '../robot-skin-icon/robot-skin-icon.compo
       </div>
     </ng-template>
 
-    <article class="shop-card">
+    <article class="shop-card tpi-card tpi-studs">
       @if (manage()) {
         <!-- The professor's card puts type and status on a full-width row, where a long type
              ("Potenciador de monedas") and the status still fit side by side. -->

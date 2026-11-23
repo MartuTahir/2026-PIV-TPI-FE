@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, vi } from 'vitest';
 import {
   AuctionFormValue,
   auctionFormErrors,
+  auctionOfferOptions,
   durationOf,
   emptyAuctionForm,
   formFromAuction,
@@ -10,6 +11,7 @@ import {
   toAuctionPatch,
   toLaunchRequest,
 } from './auction-form';
+import { ManageCatalogPage } from './catalog-manage.service';
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
 
 // Every duration is measured from this local "now": 2026-10-20 12:00.
@@ -299,6 +301,7 @@ describe('auction-form', () => {
       allowRebidAfterWithdrawal: false,
       lot: {
         templateId: 'shield',
+        sourceOfferId: null,
         name: 'Escudo del final',
         description: null,
         configuration: {
@@ -307,6 +310,7 @@ describe('auction-form', () => {
           usableInExams: true,
         },
       },
+      sourceOfferId: null,
     });
     expect(
       toAuctionPatch({ ...shield, launch: 'SCHEDULED', start: '2026-10-28T09:00' }, 7, true)
@@ -478,5 +482,120 @@ describe('auction-form', () => {
     expect(JSON.stringify(toLaunchRequest({ ...shield, charges: '2,5' }).lot)).not.toContain(
       'charges',
     );
+  });
+
+  describe('lot from a shop offer', () => {
+    const fromOffer: AuctionFormValue = {
+      ...shield,
+      source: 'OFFER',
+      offerId: 120,
+      templateId: '',
+      itemType: 'BOOST_COINS',
+      name: '',
+      description: '',
+    };
+
+    it('asks for an offer instead of a template', () => {
+      expect(auctionFormErrors({ ...fromOffer, offerId: null }, 0)).toEqual({ offerId: 'offer' });
+      expect(auctionFormErrors(fromOffer, 0)).toEqual({});
+    });
+
+    it('does not check mechanics it does not send', () => {
+      expect(auctionFormErrors({ ...fromOffer, multiplier: 'x', attempts: '0' }, 1)).toEqual({});
+    });
+
+    it('sends only the offer and the typed name and description, never a template or mechanics', () => {
+      expect(toLaunchRequest(fromOffer).lot).toEqual({ sourceOfferId: 120 });
+      expect(
+        toLaunchRequest({ ...fromOffer, name: ' Imán final ', description: 'Para el TP' }).lot,
+      ).toEqual({ sourceOfferId: 120, name: 'Imán final', description: 'Para el TP' });
+    });
+
+    it('patches a draft to the offer and clears the template, its mechanics and its icon', () => {
+      expect(toAuctionPatch(fromOffer, 4, false)).toMatchObject({
+        version: 4,
+        lot: {
+          sourceOfferId: 120,
+          templateId: null,
+          configuration: null,
+          iconShape: null,
+          iconVariant: null,
+          name: null,
+          description: null,
+        },
+        sourceOfferId: null,
+      });
+    });
+
+    it('patches a draft back to a template and clears the offer it pointed at', () => {
+      const patch = toAuctionPatch(shield, 4, false);
+      expect(patch.lot).toMatchObject({ templateId: 'shield', sourceOfferId: null });
+      expect(patch.sourceOfferId).toBeNull();
+    });
+
+    it('reopens a draft made from an offer with that offer picked', () => {
+      const form = formFromAuction({
+        id: 'a2',
+        status: 'DRAFT',
+        mode: 'VISIBLE',
+        version: 1,
+        sourceCatalogOfferId: 120,
+        lot: {
+          templateId: 'tpl-boost-coins',
+          itemType: 'BOOST_COINS',
+          name: 'Monedas',
+          configuration: { multiplier: 2, boostMode: 'PER_EXAM', attempts: 3 },
+        },
+        durationMinutes: 4320,
+      });
+      expect(form).toMatchObject({ source: 'OFFER', offerId: 120, itemType: 'BOOST_COINS' });
+      expect(
+        formFromAuction({ id: 'a3', status: 'DRAFT', mode: 'VISIBLE', version: 1 }).source,
+      ).toBe('TEMPLATE');
+    });
+
+    it('lists the shields and boosts of the shop, the ones on sale first', () => {
+      const row = (
+        id: number,
+        name: string,
+        itemType: string,
+        extra: Record<string, unknown> = {},
+      ): ManageCatalogPage['content'][number] =>
+        ({
+          id,
+          courseId: 'c1',
+          templateId: 'tpl',
+          itemType,
+          name,
+          coinPrice: 10,
+          unitsSold: 0,
+          active: true,
+          configuration: { charges: 1, applicableChallenges: 'ALL', usableInExams: true },
+          ...extra,
+        }) as unknown as ManageCatalogPage['content'][number];
+      const options = auctionOfferOptions(
+        [
+          row(1, 'Vida', 'LIFE'),
+          row(2, 'Skin', 'ROBOT_SKIN'),
+          row(3, 'Créditos', 'AI_CREDITS'),
+          row(4, 'Zeta pausada', 'SHIELD', { active: false }),
+          row(5, 'Beta', 'BOOST_XP', {
+            configuration: { multiplier: 1.5, boostMode: 'TTL', durationMinutes: 120 },
+          }),
+          row(6, 'Alfa', 'SHIELD'),
+        ],
+        NOW,
+      );
+      expect(options.map(option => [option.name, option.state])).toEqual([
+        ['Alfa', 'ACTIVE'],
+        ['Beta', 'ACTIVE'],
+        ['Zeta pausada', 'INACTIVE'],
+      ]);
+      expect(options[1].configuration).toMatchObject({
+        multiplier: 1.5,
+        boostMode: 'TTL',
+        durationMinutes: 120,
+      });
+    });
   });
 });

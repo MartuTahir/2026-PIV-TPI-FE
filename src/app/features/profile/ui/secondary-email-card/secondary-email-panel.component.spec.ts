@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -138,23 +138,130 @@ describe('SecondaryEmailPanelComponent', () => {
     expect(text()).not.toContain('Código');
   });
 
-  it('does not draw an action error on the card', () => {
-    api.request.mockReturnValue(throwError(() => problem('secondary-email-taken')));
+  function clickLabel(label: string): void {
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find(item => item.textContent?.includes(label))
+      ?.click();
+    fixture.detectChanges();
+  }
+
+  function typeInField(value: string): void {
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'generic-input input',
+    );
+    input!.value = value;
+    input!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  }
+
+  /** The drawer sits above toasts, so a failure of the address is said on its field. */
+  it.each([
+    ['secondary-email-taken', 'Ese correo ya está usado'],
+    ['same-as-main-email', 'Tiene que ser distinto de tu correo principal'],
+    ['institutional-email', 'Tiene que ser un correo personal'],
+  ])('shows a %s failure on the address field, not in a toast', (slug, message) => {
+    api.request.mockReturnValue(throwError(() => problem(slug)));
+    clickLabel('Agregar correo');
     fixture.componentInstance.request('ada@gmail.com');
     fixture.detectChanges();
-    expect(toast.error).toHaveBeenCalledWith('Ese correo ya está usado');
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(text()).toContain(message);
+    expect(text()).toContain('Correo de respaldo');
+  });
+
+  it('clears the failure on the field as soon as the person types again', () => {
+    api.request.mockReturnValue(throwError(() => problem('secondary-email-taken')));
+    clickLabel('Agregar correo');
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.detectChanges();
+    expect(text()).toContain('Ese correo ya está usado');
+
+    typeInField('otro@gmail.com');
+
     expect(text()).not.toContain('Ese correo ya está usado');
   });
 
-  it('explains a backup e-mail equal to the main one', () => {
-    api.request.mockReturnValue(throwError(() => problem('same-as-main-email')));
+  it('asks for the code in the row and says it went to the main mailbox', () => {
+    clickLabel('Agregar correo');
     fixture.componentInstance.request('ada@gmail.com');
-    expect(toast.error).toHaveBeenCalledWith('Tiene que ser distinto de tu correo principal');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-drawer [role="dialog"]')).toBeNull();
+    expect(host.querySelector('.srow generic-input')).not.toBeNull();
+    expect(text()).toContain('Código');
+    expect(text()).toContain('correo principal de tu cuenta');
   });
 
-  it('keeps the old institutional slug for older backends', () => {
-    api.request.mockReturnValue(throwError(() => problem('institutional-email')));
+  it('shows a wrong code on the code field in the row, not in a toast', () => {
+    api.confirm.mockReturnValue(throwError(() => problem('invalid-code')));
+    clickLabel('Agregar correo');
     fixture.componentInstance.request('ada@gmail.com');
-    expect(toast.error).toHaveBeenCalledWith('Tiene que ser un correo personal');
+    fixture.detectChanges();
+
+    fixture.componentInstance.confirm('123456');
+    fixture.detectChanges();
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(text()).toContain('El código no es válido');
+    expect(text()).toContain('Código');
+  });
+
+  it('goes back to the address, filled in, when confirm fails because of the address', () => {
+    api.confirm.mockReturnValue(throwError(() => problem('secondary-email-taken')));
+    clickLabel('Agregar correo');
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.detectChanges();
+
+    fixture.componentInstance.confirm('123456');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(host.querySelector('generic-drawer [role="dialog"]')).not.toBeNull();
+    expect(text()).toContain('Correo de respaldo');
+    expect(text()).toContain('Ese correo ya está usado');
+    expect(host.querySelector<HTMLInputElement>('generic-drawer input')?.value).toBe(
+      'ada@gmail.com',
+    );
+  });
+
+  it('keeps the confirmed address in the row while the profile reloads', () => {
+    profile.me.mockReturnValue(NEVER);
+    clickLabel('Agregar correo');
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.componentInstance.confirm('123456');
+    fixture.detectChanges();
+
+    expect(text()).toContain('ada@gmail.com');
+    expect(text()).toContain('Pendiente');
+    expect(text()).not.toContain('Agregar correo');
+  });
+
+  it('cancelling the code step goes back to the card without calling the backend', () => {
+    clickLabel('Agregar correo');
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.detectChanges();
+    api.request.mockClear();
+
+    clickLabel('Cancelar');
+
+    expect(text()).not.toContain('Código');
+    expect(text()).toContain('Agregar correo');
+    expect(api.request).not.toHaveBeenCalled();
+    expect(api.confirm).not.toHaveBeenCalled();
+  });
+
+  it('keeps a toast for a failure of remove, where no field is open', () => {
+    TestBed.inject(AccountLinksState).seed(
+      me({ secondaryEmail: 'ada@gmail.com', secondaryEmailVerified: true }),
+    );
+    api.remove.mockReturnValue(throwError(() => problem('secondary-not-found')));
+    fixture.detectChanges();
+
+    (fixture.componentInstance as unknown as { remove: () => void }).remove();
+
+    expect(toast.error).toHaveBeenCalledWith('No hay un correo secundario');
   });
 });

@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseWallet } from '../../data-access/market-header-data.service';
@@ -20,8 +20,16 @@ import { StudentAuctionItem } from '../../data-access/course-auctions-student.mo
 import { GoalPageResponse } from '../../data-access/course-goals-manage.models';
 import { CourseGoalsStudentService } from '../../data-access/course-goals-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
-import { MarketplaceService } from '../../data-access/marketplace.service';
+import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import {
+  MarketplaceService,
+  StorefrontPage,
+  StorefrontQuery,
+} from '../../data-access/marketplace.service';
 import { MARKET_LIST_POLL_MS } from '../../data-access/market-list-live-refresh';
+import { OrderTrackingService } from '../../data-access/order-tracking.service';
+import { OrdersService } from '../../data-access/orders.service';
+import { RobotSkinOwnershipService } from '../../data-access/robot-skin-ownership.service';
 import { CatalogPageComponent } from '../catalog-page/catalog-page.component';
 import { MarketDashboardPageComponent } from './market-dashboard-page.component';
 
@@ -31,9 +39,11 @@ class CatalogStub {
   readonly showcase = input(false);
   readonly showcaseLimit = input<number | null>(null);
   readonly showHeading = input(true);
+  readonly sharedCatalog = input<unknown>(null);
   readonly emptyTitle = input('');
   readonly emptyDescription = input('');
   readonly resourcesChanged = output<void>();
+  readonly isPurchaseRunning = signal(false);
 }
 
 const AUCTION = {
@@ -279,6 +289,8 @@ describe('MarketDashboardPageComponent', () => {
       fixture.detectChanges();
 
       expect(element().querySelector('.hero')?.getAttribute('data-kind')).toBe('auction');
+      expect(element().querySelector('.hero')?.classList).toContain('tpi-card');
+      expect(element().querySelector('.hero')?.classList).toContain('tpi-studs');
       expect(text('.hero h2')).toBe('Escudo raro');
       expect(text('.hero-price')).toBe('Oferta actual: 120');
       expect(element().querySelector('.hero-copy a')?.getAttribute('href')).toBe(
@@ -650,5 +662,186 @@ describe('MarketDashboardPageComponent', () => {
       expect(element().querySelector('.hero-carousel generic-empty-state')).not.toBeNull();
       expect(loadingAnnouncements()).toBe(0);
     });
+  });
+});
+
+describe('MarketDashboardPageComponent with embedded catalog showcase', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('shares one storefront read with the embedded showcase and polls 4 reads per tick (no duplicate catalog poll)', async () => {
+    vi.useFakeTimers();
+
+    const offer = (id: number, name: string): MarketplaceOffer => ({
+      id,
+      courseId: 'c-1',
+      templateId: `tpl-${id}`,
+      itemType: 'SHIELD',
+      name,
+      coinPrice: 120,
+      limitedStock: false,
+      active: true,
+      status: 'ACTIVE',
+    });
+    const storefrontPage: StorefrontPage = {
+      content: [offer(1, 'Escudo destacado'), offer(2, 'Escudo extra'), offer(3, 'Escudo final')],
+      page: { number: 0, size: 3, totalElements: 3, totalPages: 1 },
+    };
+
+    const reloadAuctions = vi.fn();
+    const reloadGoals = vi.fn();
+    const reloadChests = vi.fn();
+    const catalogQueries: StorefrontQuery[] = [];
+    const catalogReloads: ReturnType<typeof vi.fn>[] = [];
+    const catalogTotalReload = vi.fn();
+
+    interface TestFeed<T> {
+      value: ReturnType<typeof signal<T | undefined>>;
+      error: ReturnType<typeof signal<unknown>>;
+      isLoading: ReturnType<typeof signal<boolean>>;
+      hasValue: () => boolean;
+      reload: ReturnType<typeof vi.fn>;
+    }
+    const makeFeed = <T>(
+      val: ReturnType<typeof signal<T | undefined>>,
+      reload: ReturnType<typeof vi.fn>,
+    ): TestFeed<T> => ({
+      value: val,
+      error: signal<unknown>(undefined),
+      isLoading: signal(false),
+      hasValue: (): boolean => val() !== undefined,
+      reload,
+    });
+
+    const auctionsVal = signal<StudentAuctionItem[] | undefined>([AUCTION]);
+    const goalsVal = signal<GoalPageResponse | undefined>(GOAL);
+    const chestsVal = signal<readonly ChestStudentView[] | undefined>(CHESTS);
+    const storefrontVal = signal<StorefrontPage | undefined>(storefrontPage);
+
+    await TestBed.configureTestingModule({
+      imports: [MarketDashboardPageComponent],
+      providers: [
+        provideMarketHeaderTesting(
+          signal<CourseWallet | null>({ available: 500, reserved: 0 }),
+          vi.fn(),
+        ),
+        provideSpanishI18n(),
+        provideRouter([]),
+        {
+          provide: AccountingService,
+          useValue: { userAccounting: { value: signal(undefined), error: signal(undefined) } },
+        },
+        {
+          provide: AccountingApiService,
+          useValue: {
+            myAccountResource: vi.fn(),
+            myItemsResource: vi.fn().mockReturnValue({
+              value: signal(undefined),
+              isLoading: signal(false),
+              error: signal(undefined),
+              reload: vi.fn(),
+            }),
+          },
+        },
+        {
+          provide: MarketplaceService,
+          useValue: {
+            catalog: (query: StorefrontQuery): TestFeed<StorefrontPage> => {
+              catalogQueries.push(query);
+              const reload = vi.fn();
+              catalogReloads.push(reload);
+              return makeFeed(storefrontVal, reload);
+            },
+            catalogTotal: (): TestFeed<StorefrontPage> =>
+              makeFeed(signal<StorefrontPage | undefined>(undefined), catalogTotalReload),
+          },
+        },
+        {
+          provide: CourseAuctionsStudentService,
+          useValue: {
+            openAuctions: (): TestFeed<StudentAuctionItem[]> =>
+              makeFeed(auctionsVal, reloadAuctions),
+          },
+        },
+        {
+          provide: CourseGoalsStudentService,
+          useValue: { list: (): TestFeed<GoalPageResponse> => makeFeed(goalsVal, reloadGoals) },
+        },
+        {
+          provide: ChestStudentService,
+          useValue: {
+            chests: (): TestFeed<readonly ChestStudentView[]> => makeFeed(chestsVal, reloadChests),
+          },
+        },
+        {
+          provide: CourseMarketContextService,
+          useValue: {
+            courseName: (): ReturnType<typeof signal<string>> => signal('Curso real'),
+            canSeeOwnInventory: signal(true),
+            canManageCatalog: signal(false),
+            courseClosed: (): ReturnType<typeof signal<boolean>> => signal(false),
+          },
+        },
+        { provide: OrdersService, useValue: { createOrder: vi.fn(), cancelOrder: vi.fn() } },
+      ],
+    })
+      .overrideComponent(CatalogPageComponent, {
+        set: {
+          providers: [
+            {
+              provide: OrderTrackingService,
+              useValue: {
+                event: signal(null),
+                interrupted: signal(false),
+                start: vi.fn(),
+                retry: vi.fn(),
+                reset: vi.fn(),
+              },
+            },
+            {
+              provide: RobotSkinOwnershipService,
+              useValue: { owns: (): boolean => false, request: vi.fn(), refresh: vi.fn() },
+            },
+          ],
+        },
+      })
+      .compileComponents();
+
+    const embeddedFixture = TestBed.createComponent(MarketDashboardPageComponent);
+    embeddedFixture.componentRef.setInput('courseId', 'c-1');
+    embeddedFixture.detectChanges();
+
+    // Only the dashboard's storefront query is active; the embedded catalog leaves its own courseId undefined.
+    const activeCatalogQueries = catalogQueries.filter(q => q.courseId() !== undefined);
+    expect(activeCatalogQueries).toHaveLength(1);
+    expect(activeCatalogQueries[0].sort?.()).toBe('featured');
+    expect(activeCatalogQueries[0].page?.()).toBe(0);
+    expect(activeCatalogQueries[0].size?.()).toBe(3);
+
+    // Both the hero item slide and the embedded showcase render from the shared storefront read.
+    const root = embeddedFixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('app-catalog-page app-shop-card')).toHaveLength(3);
+    expect(root.textContent).toContain('Escudo destacado');
+
+    // One poll tick performs exactly 4 reloads: auctions, goals, chests, and 1 shared storefront.
+    reloadAuctions.mockClear();
+    reloadGoals.mockClear();
+    reloadChests.mockClear();
+    catalogTotalReload.mockClear();
+    for (const r of catalogReloads) r.mockClear();
+
+    vi.advanceTimersByTime(MARKET_LIST_POLL_MS);
+
+    const totalCatalogReloads = catalogReloads.reduce((sum, r) => sum + r.mock.calls.length, 0);
+    expect(reloadAuctions).toHaveBeenCalledTimes(1);
+    expect(reloadGoals).toHaveBeenCalledTimes(1);
+    expect(reloadChests).toHaveBeenCalledTimes(1);
+    expect(totalCatalogReloads).toBe(1);
+    expect(catalogTotalReload).not.toHaveBeenCalled();
+    expect(
+      reloadAuctions.mock.calls.length +
+        reloadGoals.mock.calls.length +
+        reloadChests.mock.calls.length +
+        totalCatalogReloads,
+    ).toBe(4);
   });
 });

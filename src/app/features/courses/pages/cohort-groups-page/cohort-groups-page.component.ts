@@ -392,7 +392,7 @@ export class CohortGroupsPageComponent {
 
   readonly cohortId = input<string>();
   readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
-  readonly canWrite = this.facade.canWrite;
+  readonly canWrite = this.facade.canManageGroups;
   /** A draft course can't have groups yet: the backend only accepts them once it is active. */
   readonly isDraft = computed(() => this.facade.cohort()?.status === 'DRAFT');
 

@@ -6,7 +6,8 @@ import { expect } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementOf, textOf } from '../../../../testing/dom.testing';
-import { AuctionFormValue } from '../../data-access/auction-form';
+import { AuctionFormValue, AuctionOfferOption } from '../../data-access/auction-form';
+import { ItemArtComponent } from '../item-art/item-art.component';
 import { AuctionFormComponent, AuctionTemplateOption } from './auction-form.component';
 
 const TEMPLATES: AuctionTemplateOption[] = [
@@ -436,5 +437,142 @@ describe('AuctionFormComponent', () => {
     next();
     expect(form.step()).toBe(2);
     expect(text()).toContain('Ingresá los minutos de la fase final');
+  });
+
+  describe('lot from a shop offer', () => {
+    const OFFERS: AuctionOfferOption[] = [
+      {
+        id: 120,
+        name: 'Monedas',
+        itemType: 'BOOST_COINS',
+        coinPrice: 10,
+        state: 'ACTIVE',
+        configuration: {
+          multiplier: 2,
+          boostMode: 'PER_EXAM',
+          attempts: 3,
+          consumptionRule: 'CONSUME_ON_PASS_ONLY',
+          applicableChallenges: 'ALL',
+          usableInExams: true,
+        },
+        iconShape: 1,
+        iconVariant: 'default',
+      },
+      {
+        id: 121,
+        name: 'Escudo viejo',
+        itemType: 'SHIELD',
+        coinPrice: 1,
+        state: 'INACTIVE',
+        configuration: {
+          charges: 2,
+          applicableChallenges: 'THEORETICAL_ONLY',
+          usableInExams: true,
+        },
+        iconShape: 1,
+        iconVariant: 'default',
+      },
+    ];
+
+    function pickOfferSource(): void {
+      fixture.componentRef.setInput('offers', OFFERS);
+      fixture.detectChanges();
+      button('Oferta de la tienda')?.click();
+      fixture.detectChanges();
+    }
+
+    it('lists the shop offers with their type, price and state when not on sale', () => {
+      pickOfferSource();
+
+      expect(text()).toContain('Monedas');
+      expect(text()).toContain('Potenciador de monedas · 10 monedas');
+      expect(text()).toContain('Escudo · 1 moneda · pausada en la tienda');
+      expect(text()).not.toContain('Potenciador de XP');
+    });
+
+    it('draws each offer in its shape and its shop colour, not the kit default', () => {
+      fixture.componentRef.setInput('offers', [
+        { ...OFFERS[0], iconShape: 3, iconVariant: 'emerald' },
+      ]);
+      fixture.detectChanges();
+      button('Oferta de la tienda')?.click();
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      const art = fixture.debugElement.query(By.directive(ItemArtComponent))
+        .componentInstance as ItemArtComponent;
+      expect(art.color()).toBe('emerald');
+      expect(art.tier()).toBe(3);
+      expect(art.kind()).toBe('coins-boost');
+    });
+
+    it('asks for an offer before moving on', () => {
+      pickOfferSource();
+      next();
+
+      expect(fixture.componentInstance.step()).toBe(0);
+      expect(text()).toContain('Elegí la oferta de la tienda que vas a subastar.');
+    });
+
+    it('shows the mechanics of the picked offer instead of their fields', () => {
+      pickOfferSource();
+      const option = Array.from(
+        elementOf(fixture).querySelectorAll<HTMLInputElement>('input[type=radio]'),
+      ).find(input => input.value === '120');
+      option?.click();
+      fixture.detectChanges();
+      next();
+
+      expect(fixture.componentInstance.value()).toMatchObject({
+        source: 'OFFER',
+        offerId: 120,
+        itemType: 'BOOST_COINS',
+      });
+      expect(text()).toContain('Mecánica de la oferta');
+      expect(text()).toContain('x2 · Por intento: 3 · Solo si aprueba');
+      expect(text()).toContain('solo podés cambiar el nombre y la descripción del lote');
+      expect(text()).not.toContain('Multiplicador');
+    });
+
+    it('keeps the source and the offer of a saved auction, saying why', () => {
+      fixture.componentRef.setInput('offers', OFFERS);
+      fixture.componentRef.setInput('sourceLocked', true);
+      fixture.componentInstance.patch({ source: 'OFFER', offerId: 120, itemType: 'BOOST_COINS' });
+      fixture.detectChanges();
+
+      expect(button('Plantilla base')).toBeFalsy();
+      expect(text()).toContain(
+        'Origen del ítem: Oferta de la tienda. No se puede cambiar en una subasta guardada.',
+      );
+      const radios = Array.from(
+        elementOf(fixture).querySelectorAll<HTMLInputElement>('input[type=radio]'),
+      );
+      // The kit keeps a disabled card focusable and marks it with aria-disabled.
+      expect(radios.find(input => input.value === '121')?.getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      expect(radios.find(input => input.value === '120')?.hasAttribute('aria-disabled')).toBe(
+        false,
+      );
+
+      radios.find(input => input.value === '121')?.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.value().offerId).toBe(120);
+    });
+
+    it('clears the picked offer when the professor goes back to a template', () => {
+      pickOfferSource();
+      fixture.componentInstance.patch({ source: 'OFFER', offerId: 120, itemType: 'BOOST_COINS' });
+      fixture.detectChanges();
+      button('Plantilla base')?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.value()).toMatchObject({
+        source: 'TEMPLATE',
+        offerId: null,
+        itemType: '',
+      });
+      expect(text()).toContain('Potenciador de XP');
+    });
   });
 });

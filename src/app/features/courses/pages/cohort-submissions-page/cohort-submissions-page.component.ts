@@ -40,8 +40,9 @@ import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state
 import { CohortRetestEntry } from '../../../challenges/practical-challenges/retest/data-access/challenge-retest.models';
 import { ChallengeRetestService } from '../../../challenges/practical-challenges/retest/data-access/challenge-retest.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { CohortGradesService } from '../../data-access/cohort-grades.service';
-import { challengeSubmissions } from '../../data-access/cohort-grades.view';
+import type { ChallengeSubmissions } from '../../data-access/cohort-grades.models';
+import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
+import { challengeSubmissionsOf } from '../../data-access/cohort-grades-summary.view';
 import {
   type PracticalIntegritySummary,
   type TheorySubmissionsSummary,
@@ -49,7 +50,10 @@ import {
   theorySubmissionsSummaryPath,
 } from '../../data-access/submissions-summary.models';
 
-/** Deliveries arrive while the page stays open: the counts are read again this often. */
+/**
+ * Deliveries arrive while the page stays open: the counts are read again this often. Each read is
+ * Motor's summary of the course, a few numbers per challenge, never the grades of every student.
+ */
 const SUBMISSIONS_REFRESH_MS = 30_000;
 
 /** A retest that runs is read this often, so its progress moves on screen without a reload. */
@@ -108,7 +112,8 @@ const VIEW_KEYS = {
 /**
  * "Entregas" of a course: one row per challenge with how many students submitted, passed and wait for
  * a correction, the most pending first, and the way into the submission tracking of each one. The
- * counts come from the same gradebook the grades tab reads, so they always agree with it.
+ * counts come from Motor's grades summary, the same aggregate the course dashboard reads, so they
+ * always agree with it.
  */
 @Component({
   selector: 'app-cohort-submissions-page',
@@ -141,7 +146,7 @@ const VIEW_KEYS = {
               [title]="'courses.submissions.error.title' | t"
               [description]="'courses.submissions.error.description' | t"
               [retryLabel]="'common.actions.retry' | t"
-              (retry)="gradebook.reload()"
+              (retry)="summary.reload()"
             />
           }
           @case ('empty') {
@@ -515,10 +520,8 @@ export class CohortSubmissionsPageComponent {
     // Every part answered without the permission to show alerts: there is nothing to count.
     return parts.length && parts.every(part => part === null) ? undefined : null;
   });
-  readonly gradebook = inject(CohortGradesService).gradebook(() => {
-    const cohortId = this.cohortId();
-    return cohortId ? { cohortId } : undefined;
-  });
+  /** Motor's grades summary of the course with the challenges of its roadmap. */
+  readonly summary = inject(CohortGradesSummaryService).submissionsResource(this.cohortId);
 
   readonly tablePageSize = persistedPageSize(PAGE_SIZE.dense);
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
@@ -547,19 +550,21 @@ export class CohortSubmissionsPageComponent {
    * read keeps the counts already on screen instead of replacing them with the error.
    */
   private readonly challenges = linkedSignal<
-    ReturnType<typeof challengeSubmissions> | undefined,
-    ReturnType<typeof challengeSubmissions> | undefined
+    ChallengeSubmissions[] | undefined,
+    ChallengeSubmissions[] | undefined
   >({
-    source: () =>
-      this.gradebook.hasValue() ? challengeSubmissions(this.gradebook.value()) : undefined,
+    source: () => {
+      const data = this.summary.hasValue() ? this.summary.value() : undefined;
+      return data ? challengeSubmissionsOf(data.summary, data.columns) : undefined;
+    },
     computation: (next, previous) =>
-      next ?? (this.gradebook.status() === 'error' ? previous?.value : undefined),
+      next ?? (this.summary.status() === 'error' ? previous?.value : undefined),
   });
 
   readonly state = computed<'loading' | 'error' | 'empty' | 'ready'>(() => {
     const challenges = this.challenges();
     if (!challenges) {
-      return this.gradebook.status() === 'error' ? 'error' : 'loading';
+      return this.summary.status() === 'error' ? 'error' : 'loading';
     }
     return challenges.length ? 'ready' : 'empty';
   });
@@ -739,9 +744,9 @@ export class CohortSubmissionsPageComponent {
    * background, keeping what is on screen, and at once when the tab is shown again. The summaries of
    * appeals and alerts are not polled: they change seldom and are read when a filter opens.
    */
-  private readonly keepFresh = pollEvery(() => this.gradebook.reload(), {
+  private readonly keepFresh = pollEvery(() => this.summary.reload(), {
     intervalMs: SUBMISSIONS_REFRESH_MS,
-    isBusy: () => this.gradebook.isLoading(),
+    isBusy: () => this.summary.isLoading(),
   });
 
   /** Narrows the challenges to those with something of one kind, or shows them all again. */

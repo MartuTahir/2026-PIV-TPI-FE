@@ -375,6 +375,32 @@ describe('TestTotalsComponent', () => {
     );
   });
 
+  it('says to add at least one test when the Sandbox reports suites as REQUIRED', () => {
+    renderValidation({
+      status: 'invalid',
+      cards: [],
+      serverErrors: [{ field: 'suites', rule: 'REQUIRED', params: {}, target: { kind: 'totals' } }],
+    });
+
+    const text = host.querySelector('[data-testid="totals-server-errors"]')?.textContent ?? '';
+    expect(text).toContain('Agregá al menos una prueba.');
+    expect(text).not.toContain('Este campo es obligatorio.');
+  });
+
+  it('keeps the generic REQUIRED text for any other field under the totals', () => {
+    renderValidation({
+      status: 'invalid',
+      errorCardCount: 1,
+      serverErrors: [
+        { field: 'suites[0].name', rule: 'REQUIRED', params: {}, target: { kind: 'totals' } },
+      ],
+    });
+
+    expect(host.querySelector('[data-testid="totals-server-errors"]')?.textContent).toContain(
+      'Este campo es obligatorio.',
+    );
+  });
+
   it.each([
     [
       'badRequest',
