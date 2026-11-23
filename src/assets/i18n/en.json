@@ -19109,6 +19109,34 @@
         "unnamedCourse": "Unnamed course"
       },
       "notebookSettings": {
+        "pdf": {
+          "title": "PDF summaries",
+          "description": "Students turn a notebook summary into a downloadable PDF. Each PDF takes one of their file slots and, with the course key, uses one interaction every two pages.",
+          "enabled": "Allow creating PDFs",
+          "enabledHint": "When off, no course can turn it on. PDFs already created can still be downloaded.",
+          "maxPages": "Maximum pages per PDF",
+          "maxPagesHint": "With the institution key, teachers can only lower it. With the student's own key, up to {{ technical }} pages.",
+          "pagesUnit": "pages",
+          "serviceOff": "PDFs are turned off in the service: what you save here will apply once they are turned on.",
+          "loadError": "We couldn't load the PDF summaries.",
+          "saveError": "We couldn't save the PDF summaries.",
+          "save": "Save PDF",
+          "saving": "Saving…",
+          "discard": "Discard",
+          "saved": "PDF summaries saved.",
+          "updated": "Last change: {{ date }}",
+          "errors": {
+            "min": "It must be 1 or more.",
+            "max": "Up to {{ max }} pages.",
+            "integer": "It must be a whole number."
+          },
+          "preview": {
+            "label": "PDF summaries",
+            "off": "Off",
+            "noPages": "Maximum pages missing",
+            "pages": "Up to {{ pages }} pages"
+          }
+        },
         "loadError": "We could not load the notebook settings.",
         "saveError": "We could not save the notebook settings.",
         "saved": "Notebook settings saved.",
