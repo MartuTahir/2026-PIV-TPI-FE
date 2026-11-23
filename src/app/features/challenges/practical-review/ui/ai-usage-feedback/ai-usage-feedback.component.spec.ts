@@ -45,6 +45,38 @@ describe('AiUsageFeedbackComponent', () => {
     expect(text).toContain('17 %');
   });
 
+  it('paints the four figures as the AI panel of the professor: icon and tint each, in order', () => {
+    const stats = [...render(FEEDBACK).querySelectorAll('generic-stat')];
+
+    expect(stats.map(stat => stat.getAttribute('data-metric'))).toEqual([
+      'prompts',
+      'turns',
+      'ownCode',
+      'verified',
+    ]);
+    expect(stats.map(stat => /stat-(\w+)/.exec(stat.className)?.[1])).toEqual([
+      'sky',
+      'lime',
+      'pink',
+      'orange',
+    ]);
+  });
+
+  it('marks each strength with a check and each thing to improve with an alert', () => {
+    const root = render(FEEDBACK);
+
+    const strengthIcons = root.querySelectorAll(
+      '[data-testid="ai-usage-strengths"] li generic-icon',
+    );
+    const improveIcons = root.querySelectorAll(
+      '[data-testid="ai-usage-improvements"] li generic-icon',
+    );
+    expect(strengthIcons.length).toBe(3);
+    expect(improveIcons.length).toBe(3);
+    expect(strengthIcons[0].classList.contains('feedback-icon-good')).toBe(true);
+    expect(improveIcons[0].classList.contains('feedback-icon-warn')).toBe(true);
+  });
+
   it('lists at most three strengths and three things to improve, in tú, with params', () => {
     const root = render(FEEDBACK);
 
