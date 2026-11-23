@@ -346,12 +346,14 @@ export class LlmFunctionsPanelComponent {
     {},
   );
   readonly canWriteEvaluationTeam = computed(() => this.permissions.can('manageAiModels'));
-  readonly evaluationTeamFailed = computed(() => !!this.evaluationTeam.error());
+  readonly evaluationTeamFailed = computed(
+    () => !!this.evaluationTeam.error() || !!this.cards.error(),
+  );
   readonly evaluationTeamLoading = computed(
     () =>
       !this.evaluationTeamFailed() &&
-      this.evaluationTeam.isLoading() &&
-      this.evaluationTeam.value() === undefined,
+      ((this.evaluationTeam.isLoading() && this.evaluationTeam.value() === undefined) ||
+        (this.cards.isLoading() && this.cardList().length === 0)),
   );
   readonly principalEvaluatorModel = computed(
     () =>

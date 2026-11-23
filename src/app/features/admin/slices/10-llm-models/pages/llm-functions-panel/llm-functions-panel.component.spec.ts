@@ -2505,5 +2505,70 @@ describe('LlmFunctionsPanelComponent', () => {
       expect(evaluationTeamApi.assign).not.toHaveBeenCalled();
       expect(toast.error.mock.calls[0][1]).toContain('3 modelos registrados');
     });
+
+    it('tells a failed team save once and keeps the card drawer open with what was picked', () => {
+      render();
+      evaluationTeamApi.assign.mockReturnValueOnce(throwError(() => new Error('boom')));
+      const copilotCard = fixture.debugElement
+        .queryAll(By.css('app-evaluation-team-card'))
+        .find(el => el.attributes['data-item'] === 'CALIBRATION_COPILOT')?.componentInstance as {
+        openDrawer: () => void;
+        pickCredential: (id: string) => void;
+        pickModel: (id: string) => void;
+        requestSave: () => void;
+        drawerOpen: () => boolean;
+        dirty: () => boolean;
+        deploymentId: () => string;
+      };
+
+      copilotCard.openDrawer();
+      copilotCard.pickCredential('p1');
+      copilotCard.pickModel('d1');
+      copilotCard.requestSave();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(resources['evaluationTeam'].reload).not.toHaveBeenCalled();
+      expect(panel.evaluationTeamBusy().calibration_copilot).toBe(false);
+      expect(copilotCard.drawerOpen()).toBe(true);
+      expect(copilotCard.dirty()).toBe(true);
+      expect(copilotCard.deploymentId()).toBe('d1');
+    });
+
+    it('does not assign a team model when registration fails and keeps the drawer open with the selection', () => {
+      render();
+      providers['registerModel'].mockReturnValueOnce(throwError(() => new Error('network')));
+      const copilotCard = fixture.debugElement
+        .queryAll(By.css('app-evaluation-team-card'))
+        .find(el => el.attributes['data-item'] === 'CALIBRATION_COPILOT')?.componentInstance as {
+        openDrawer: () => void;
+        pickCredential: (id: string) => void;
+        pickModel: (id: string) => void;
+        requestSave: () => void;
+        drawerOpen: () => boolean;
+        deploymentId: () => string;
+      };
+
+      copilotCard.openDrawer();
+      copilotCard.pickCredential('p1');
+      copilotCard.pickModel('p1|llama-3.1-8b-instant');
+      copilotCard.requestSave();
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(evaluationTeamApi.assign).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(copilotCard.drawerOpen()).toBe(true);
+      expect(copilotCard.deploymentId()).toBe('p1|llama-3.1-8b-instant');
+    });
+
+    it('treats a provider credentials read error as an evaluation team load failure', () => {
+      render();
+      resources['cards'].error.set(new Error('cards boom'));
+      fixture.detectChanges();
+
+      expect(panel.evaluationTeamFailed()).toBe(true);
+    });
   });
 });

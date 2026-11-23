@@ -264,6 +264,56 @@ describe('EvaluationTeamCardComponent', () => {
     expect(card.dirty()).toBe(false);
   });
 
+  it('keeps the drawer open with the picked selection when a save fails', () => {
+    render('calibration_copilot');
+    card.openDrawer();
+    card.pickCredential('c2');
+
+    card.requestSave();
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    // Backend failed: busy returns to false without member changing.
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(card.drawerOpen()).toBe(true);
+    expect(card.saving()).toBe(false);
+    expect(card.dirty()).toBe(true);
+    expect(card.deploymentId()).toBe('d-luna');
+  });
+
+  it('closes the drawer automatically once the saved member matches the draft', () => {
+    render('calibration_copilot');
+    card.openDrawer();
+    card.pickCredential('c2');
+
+    card.requestSave();
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    fixture.componentRef.setInput('member', {
+      function: 'calibration_copilot',
+      modelDeploymentId: 'd-luna',
+      credentialId: 'c2',
+      credentialName: 'copilot luna',
+      providerKey: 'openai-compatible',
+      modelId: 'gpt-6-luna',
+      limitsCertified: false,
+      limitsSource: null,
+    });
+    fixture.componentRef.setInput('busy', false);
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(card.drawerOpen()).toBe(false);
+    expect(card.saving()).toBe(false);
+    expect(card.dirty()).toBe(false);
+  });
+
   it('emits moveRequested when reordering via keyboard arrows on the drag handle', () => {
     render('evaluator_b');
     const moves: (-1 | 1)[] = [];

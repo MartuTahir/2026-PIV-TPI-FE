@@ -27,6 +27,7 @@ import {
   GenericStatusIcon,
 } from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ProviderCard } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
@@ -78,6 +79,7 @@ function sameTeamDraft(a: EvaluationTeamDraft, b: EvaluationTeamDraft): boolean 
     GenericSelect,
     GenericSkeleton,
     GenericStatusIcon,
+    OverlayFocusDirective,
     RouterLink,
     TPipe,
   ],

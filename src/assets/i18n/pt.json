@@ -18493,13 +18493,7 @@
         }
       },
       "team": {
-        "title": "Equipe de avaliação e calibração",
-        "lede": "Os modelos que corrigem o uso de IA dos alunos e ajudam os docentes a calibrar. Valem para todos os cursos da organização.",
         "members": {
-          "evaluator": {
-            "name": "Avaliador principal",
-            "role": "Corrige o uso de IA de cada tentativa. É o modelo que a calibração certifica."
-          },
           "evaluator_b": {
             "name": "Segundo avaliador (Modelo B)",
             "role": "Corrige a mesma tentativa separadamente, sem ver o principal, para contrastar a nota. Convém que seja de outra família de modelos."
@@ -18529,10 +18523,6 @@
           "title": "Mesma família do avaliador principal",
           "body": "Dois modelos da mesma família tendem a errar igual, e o contraste vale menos. Dá para salvar, mas convém escolher um de outra família."
         },
-        "principal": {
-          "changeNote": "Muda-se propondo outro modelo no cartão Avaliador, e segue a calibração. Quando muda, as calibrações que o certificaram são suspensas.",
-          "change": "Mudar o avaliador principal"
-        },
         "save": "Salvar",
         "readOnly": "Você pode ver a equipe, mas só um administrador pode alterá-la.",
         "loadError": "Não foi possível carregar a equipe",
@@ -18545,11 +18535,6 @@
           "recalibrate": "Os docentes dos cursos com calibração vigente vão receber um aviso para recalibrar.",
           "action": "Mudar",
           "copilotNote": "A mudança vale a partir da próxima conversa do copiloto."
-        },
-        "empty": {
-          "title": "Ainda não há credenciais",
-          "body": "Adicione uma credencial com um modelo de chat para montar a equipe.",
-          "action": "Ir para Provedores"
         }
       },
       "policy": {
