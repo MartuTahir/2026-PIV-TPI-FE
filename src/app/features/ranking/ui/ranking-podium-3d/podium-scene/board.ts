@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { RankingPodiumListRow } from '../ranking-podium-3d.models';
+import type { RankingPodiumCutoff, RankingPodiumListRow } from '../ranking-podium-3d.models';
 import { createCanvasTexture, fitWidth, fontFamily, wrapLines } from './canvas-text';
 
 const WIDTH = 8.2;
@@ -47,8 +47,6 @@ export interface BoardTexts {
   title: string;
   xp: string;
   score: string;
-  cutP90: string;
-  cutP10: string;
   /** Names of the columns: level, badges and mandatory challenges passed. */
   level: string;
   badges: string;
@@ -58,11 +56,38 @@ export interface BoardTexts {
 
 export interface Board {
   group: THREE.Group;
-  setRows(rows: readonly RankingPodiumListRow[], texts: BoardTexts): void;
+  setRows(
+    rows: readonly RankingPodiumListRow[],
+    texts: BoardTexts,
+    cutoffs?: readonly RankingPodiumCutoff[],
+  ): void;
   /** Width of the board with its frame, in world units. */
   readonly width: number;
   /** Height of its middle above the grass, to look at it. */
   readonly centerY: number;
+}
+
+function drawSharedPlaceMark(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+): void {
+  context.save();
+  context.strokeStyle = context.fillStyle;
+  context.lineWidth = size * 0.085;
+  context.beginPath();
+  for (const offset of [0, size * 0.45]) {
+    const center = x + offset;
+    const head = y - size * 0.18;
+    const shoulders = y + size * 0.3;
+    context.moveTo(center + size * 0.15, head);
+    context.arc(center, head, size * 0.15, 0, Math.PI * 2);
+    context.moveTo(center - size * 0.22, shoulders);
+    context.arc(center, shoulders, size * 0.22, Math.PI, 0);
+  }
+  context.stroke();
+  context.restore();
 }
 
 /**
@@ -100,12 +125,11 @@ export function buildBoard(): Board {
     get centerY(): number {
       return centerY;
     },
-    setRows(rows, texts) {
+    setRows(rows, texts, cutoffs = []) {
       // Height of the parchment: the header and every row with its captions and gaps.
-      let body = PAD + COLUMNS;
+      let body = PAD + COLUMNS + cutoffs.length * CUT;
       for (const row of rows) {
         if (row.gapBefore) body += GAP;
-        if (row.cut) body += CUT;
         body += ROW;
       }
       const total = HEADER + body + PAD;
@@ -207,7 +231,22 @@ export function buildBoard(): Board {
       context.fillRect(px(0.3), px(HEADER + COLUMNS + PAD / 2), width - px(0.6), px(0.02));
 
       let y = px(HEADER + COLUMNS + PAD);
-      for (const row of rows) {
+      const drawCut = (zone: RankingPodiumCutoff['zone'], index: number): void => {
+        const cut = cutoffs.find(item => item.zone === zone && item.beforeRow === index);
+        if (!cut) return;
+        context.fillStyle = CUT_COLOR[zone];
+        context.textAlign = 'left';
+        context.font = `700 ${px(0.17)}px ${family}`;
+        context.fillText(
+          fitWidth(context, cut.label, width - px(0.6)),
+          px(0.3),
+          y + px(CUT) / 2 - px(0.02),
+        );
+        context.fillRect(px(0.3), y + px(CUT) - px(0.07), width - px(0.6), px(0.025));
+        y += px(CUT);
+      };
+      for (const [index, row] of rows.entries()) {
+        drawCut('p90', index);
         if (row.gapBefore) {
           context.fillStyle = '#8a7b5d';
           context.textAlign = 'center';
@@ -215,19 +254,7 @@ export function buildBoard(): Board {
           context.fillText('⋮', width / 2, y + px(GAP) / 2);
           y += px(GAP);
         }
-        if (row.cut) {
-          context.fillStyle = CUT_COLOR[row.cut];
-          context.textAlign = 'left';
-          context.font = `700 ${px(0.17)}px ${family}`;
-          const caption = fitWidth(
-            context,
-            row.cut === 'p90' ? texts.cutP90 : texts.cutP10,
-            width - px(0.6),
-          );
-          context.fillText(caption, px(0.3), y + px(CUT) / 2 - px(0.02));
-          context.fillRect(px(0.3), y + px(CUT) - px(0.07), width - px(0.6), px(0.025));
-          y += px(CUT);
-        }
+        drawCut('p10', index);
         if (row.hidden) {
           const mid = y + px(ROW) / 2;
           context.fillStyle = '#7a6a4c';
@@ -274,7 +301,9 @@ export function buildBoard(): Board {
         context.fillStyle = row.isMe ? '#5a3a00' : '#3b2f22';
         context.textAlign = 'left';
         context.font = `800 ${px(0.3)}px ${family}`;
-        context.fillText(String(row.position), px(COL.place), mid);
+        const shared = row.sharedPosition != null;
+        context.fillText(String(row.position), px(COL.place), mid, px(shared ? 0.43 : 0.65));
+        if (shared) drawSharedPlaceMark(context, px(COL.place + 0.49), mid, px(0.2));
         const unit = row.metric === 'score' ? texts.score : texts.xp;
         context.textAlign = 'right';
         context.font = `800 ${px(0.28)}px ${family}`;
@@ -317,6 +346,8 @@ export function buildBoard(): Board {
         context.fillStyle = 'rgba(94, 60, 32, 0.18)';
         context.fillRect(px(0.3), y - px(0.012), width - px(0.6), px(0.012));
       }
+      drawCut('p90', rows.length);
+      drawCut('p10', rows.length);
       texture.needsUpdate = true;
     },
   };

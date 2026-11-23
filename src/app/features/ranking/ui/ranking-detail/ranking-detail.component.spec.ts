@@ -182,7 +182,7 @@ describe('RankingDetailComponent', () => {
     expect(closing?.textContent).not.toContain('Estar en el 10 % superior');
     const conditionCount: number = closing?.querySelectorAll('.rk-detail-checklist li').length ?? 0;
     expect(conditionCount).toBe(2);
-    expect(closing?.textContent).toContain('8 de 114 desafíos obligatorios superados');
+    expect(closing?.textContent).toContain('8 de 114 desafíos obligatorios superados (7\u00a0%)');
     expect(closing?.textContent).toContain('pueden estar sin intentar');
     expect(closing?.textContent).toContain('Por completar');
   });
@@ -214,7 +214,7 @@ describe('RankingDetailComponent', () => {
     const closing = (fixture.nativeElement as HTMLElement).querySelector('.rk-detail-closing');
     expect(closing?.textContent).toContain('ocupa un puesto P90');
     expect(closing?.textContent).toContain('máximo 1');
-    expect(closing?.textContent).toContain('mínimo 50 %');
+    expect(closing?.textContent).toContain('mínimo\u00a050\u00a0%');
     expect(
       [...(closing?.querySelectorAll('.rk-detail-checklist generic-badge') ?? [])].map(badge =>
         badge.textContent?.trim(),

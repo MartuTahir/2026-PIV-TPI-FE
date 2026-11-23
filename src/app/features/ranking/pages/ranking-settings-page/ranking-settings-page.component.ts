@@ -242,9 +242,10 @@ export class RankingSettingsPageComponent {
     const hiddenField = field[key];
     return !!hiddenField && this.hiddenFields().has(hiddenField);
   }
-  protected readonly previewPosition = computed(
-    () => this.displayedPreview()?.me?.position ?? null,
-  );
+  protected readonly previewPosition = computed(() => {
+    const student = this.displayedPreview()?.me;
+    return student?.displayPosition ?? student?.position ?? null;
+  });
   protected readonly exampleName = computed(() => {
     const profile = this.displayedPreview()?.me?.profile;
     return (
@@ -290,6 +291,7 @@ export class RankingSettingsPageComponent {
           ? 'self'
           : (row.studentId ?? String(index + 1)),
       position: row.position,
+      displayPosition: row.displayPosition ?? null,
       name:
         [row.profile?.firstNames, row.profile?.lastNames].filter(Boolean).join(' ').trim() ||
         this.i18n.t(
