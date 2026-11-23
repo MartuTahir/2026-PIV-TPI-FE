@@ -6717,6 +6717,7 @@
       "modalTitle": "Backup email",
       "emailLabel": "Backup email",
       "codeLabel": "Code",
+      "codeSentHint": "We sent a 6-digit code to your account's main email to confirm it is you.",
       "confirm": "Confirm",
       "cancel": "Cancel",
       "unchanged": "That email is already verified and nothing was sent.",
@@ -32589,11 +32590,15 @@
       "insufficientLives": "This attempt stakes a life and you have none free. You can try again once you have a free life.",
       "contentPending": "The teacher has not finished validating this challenge yet. Try again later.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
+      "cooldownUntil": "You cannot open another attempt yet. You can try again from {{ when }}.",
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
       "gitNotConfigured": "You must set up your {{ provider }} account first.",
       "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again.",
-      "preparing": "This challenge is not available to start an attempt yet. If it stays that way, ask your teacher to publish it."
+      "preparing": "This challenge is not available to start an attempt yet. If it stays that way, ask your teacher to publish it.",
+      "draft": "This challenge is still a draft and cannot be started. Ask your teacher to publish it.",
+      "archived": "This challenge was archived and no longer accepts new attempts. Go back to the course to see the available challenges.",
+      "notOpenYet": "This challenge has not opened yet. You will be able to start it from its opening date."
     }
   },
   "workspaceStatus": {

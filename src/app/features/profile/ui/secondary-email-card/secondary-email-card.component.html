@@ -4,7 +4,47 @@
     <app-help-hint [topic]="help.secondaryEmail" />
   </div>
 
-  @if (!email()) {
+  @if (outcome() === 'code_required') {
+    <div class="srow-body">
+      <p>{{ 'profile.secondaryEmail.codeSentHint' | t }}</p>
+      <generic-input
+        type="text"
+        inputmode="numeric"
+        autocomplete="one-time-code"
+        [label]="'profile.secondaryEmail.codeLabel' | t"
+        [value]="code()"
+        [error]="
+          codeInvalid()
+            ? ('profile.secondaryEmail.errors.codeLength' | t)
+            : error()
+              ? (error()! | t)
+              : ''
+        "
+        [disabled]="busy()"
+        (valueChange)="editCode($event)"
+      />
+    </div>
+    <div class="srow-actions">
+      <generic-button
+        [block]="true"
+        variant="ghost"
+        size="sm"
+        [disabled]="busy()"
+        (click)="codeCancel.emit()"
+      >
+        {{ 'profile.secondaryEmail.cancel' | t }}
+      </generic-button>
+      <generic-button
+        [block]="true"
+        variant="primary"
+        size="sm"
+        [disabled]="busy()"
+        (click)="submitCode()"
+      >
+        {{ (busy() ? 'profile.busy.confirming' : 'profile.secondaryEmail.confirm') | t }}
+      </generic-button>
+    </div>
+  } @else if (!email()) {
     <div class="srow-body">{{ 'profile.secondaryEmail.emptyTitle' | t }}</div>
     <div class="srow-actions">
       <generic-button
@@ -72,37 +112,28 @@
 >
   @if (outcome() === 'unchanged') {
     <p>{{ 'profile.secondaryEmail.unchanged' | t }}</p>
-  } @else if (outcome() === 'code_required') {
-    <generic-input
-      type="text"
-      inputmode="numeric"
-      autocomplete="one-time-code"
-      [label]="'profile.secondaryEmail.codeLabel' | t"
-      [value]="code()"
-      [error]="codeInvalid() ? ('profile.secondaryEmail.errors.codeLength' | t) : ''"
-      [disabled]="busy()"
-      (valueChange)="code.set($event); codeInvalid.set(false)"
-    />
   } @else {
     <generic-input
       type="email"
       autocomplete="email"
       [label]="'profile.secondaryEmail.emailLabel' | t"
       [value]="draft()"
-      [error]="emailMissing() ? ('profile.secondaryEmail.errors.emailRequired' | t) : ''"
+      [error]="
+        emailMissing()
+          ? ('profile.secondaryEmail.errors.emailRequired' | t)
+          : error()
+            ? (error()! | t)
+            : ''
+      "
       [disabled]="busy()"
-      (valueChange)="draft.set($event); emailMissing.set(false)"
+      (valueChange)="editDraft($event)"
     />
   }
-  <div footer class="actions">
+  <div footer class="srow-drawer-actions">
     <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="formOpen.set(false)">
       {{ 'profile.secondaryEmail.cancel' | t }}
     </generic-button>
-    @if (outcome() === 'code_required') {
-      <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitCode()">
-        {{ (busy() ? 'profile.busy.confirming' : 'profile.secondaryEmail.confirm') | t }}
-      </generic-button>
-    } @else if (outcome() !== 'unchanged') {
+    @if (outcome() !== 'unchanged') {
       <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="submitEmail()">
         {{ (busy() ? 'profile.busy.sending' : 'profile.secondaryEmail.confirm') | t }}
       </generic-button>

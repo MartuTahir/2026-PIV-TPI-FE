@@ -6717,6 +6717,7 @@
       "modalTitle": "E-mail secundário",
       "emailLabel": "E-mail de backup",
       "codeLabel": "Código",
+      "codeSentHint": "Enviamos um código de 6 dígitos para o e-mail principal da sua conta para confirmar que é você.",
       "confirm": "Confirmar",
       "cancel": "Cancelar",
       "unchanged": "Esse e-mail já foi verificado e nada foi enviado.",
@@ -32570,10 +32571,14 @@
       "insufficientLives": "Esta tentativa arrisca uma vida e você não tem nenhuma livre. Você poderá tentar de novo quando tiver uma vida livre.",
       "contentPending": "O docente ainda não terminou de validar este desafio. Tente novamente mais tarde.",
       "cooldown": "Você ainda não pode abrir outra tentativa. Aguarde alguns minutos e tente novamente.",
+      "cooldownUntil": "Você ainda não pode abrir outra tentativa. Poderá tentar novamente a partir de {{ when }}.",
       "unavailable": "O serviço de desafios não está respondendo no momento. Tente de novo em alguns segundos.",
       "generic": "Ocorreu um problema ao preparar sua tentativa. Tente novamente em alguns instantes.",
       "gitNotConfigured": "Você deve configurar sua conta {{ provider }} primeiro.",
-      "preparing": "Este desafio ainda não está disponível para iniciar uma tentativa. Se continuar assim, peça ao seu professor para publicá-lo."
+      "preparing": "Este desafio ainda não está disponível para iniciar uma tentativa. Se continuar assim, peça ao seu professor para publicá-lo.",
+      "draft": "Este desafio ainda é um rascunho e não pode ser iniciado. Peça ao seu professor que o publique.",
+      "archived": "Este desafio foi arquivado e não aceita mais tentativas novas. Volte ao curso para ver os desafios disponíveis.",
+      "notOpenYet": "Este desafio ainda não abriu. Você poderá começá-lo a partir da data de abertura."
     },
     "linkGitAccount": "Vincular minha conta"
   },
