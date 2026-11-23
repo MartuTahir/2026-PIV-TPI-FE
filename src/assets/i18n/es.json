@@ -47685,9 +47685,9 @@
     "title": "Ayuda de la plataforma",
     "legend": "Te explico cómo usar la plataforma.",
     "author": "Ayuda",
-    "emptyTitle": "¿Cómo usás la plataforma?",
-    "emptyBody": "Preguntame cómo hacer algo en la plataforma y te respondo con lo que dice el manual.",
-    "placeholder": "Preguntá cómo hacer algo…",
+    "emptyTitle": "¿Tenés dudas sobre el uso de la plataforma?",
+    "emptyBody": "Realizá tu consulta sobre cómo llevar a cabo una actividad y te orientaré con la información del manual de uso.",
+    "placeholder": "Escribí tu consulta…",
     "failure": {
       "unavailable": "Ahora no puedo responderte desde acá. Probá de nuevo más tarde.",
       "blocked": "No pude procesar ese mensaje. Revisalo y probá de nuevo.",
