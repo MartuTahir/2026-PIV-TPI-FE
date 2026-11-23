@@ -449,6 +449,40 @@ describe('StudentKeysPanelComponent', () => {
     expect(emitted).toEqual([{ provider: 'openai', enabled: true }]);
   });
 
+  it('P9b: the admin turns a provider with no organization models off and back on', () => {
+    // The admin count only covers organization models: a provider the courses use can show 0 of 0.
+    const emitted: { provider: string; enabled: boolean }[] = [];
+    const courseOnly = (enabled: boolean): StudentKeysPanelView =>
+      panelView({
+        providers: [
+          provider({ id: 'groq', label: 'Groq', enabled, modelsTotal: 0, modelsEnabled: 0 }),
+        ],
+        selectedProvider: 'groq',
+        models: [],
+      });
+    const providerSwitch = (): HTMLInputElement =>
+      host.querySelector<HTMLInputElement>(
+        'generic-section-card generic-switch input[role="switch"]',
+      )!;
+    render(courseOnly(true));
+    fixture.componentInstance.providerToggled.subscribe(value => emitted.push(value));
+
+    expect(providerSwitch().disabled).toBe(false);
+    providerSwitch().click();
+    fixture.detectChanges();
+    update(courseOnly(false));
+
+    expect(providerSwitch().disabled).toBe(false);
+    expect(host.textContent).not.toContain('Agregá un modelo a este proveedor para habilitarlo.');
+    providerSwitch().click();
+    fixture.detectChanges();
+
+    expect(emitted).toEqual([
+      { provider: 'groq', enabled: false },
+      { provider: 'groq', enabled: true },
+    ]);
+  });
+
   it('P10: list and cards show the same data, and the view is remembered', () => {
     render(panelView({ providers: [provider()], models: [model()] }));
     expect(host.querySelector('generic-table')).not.toBeNull();

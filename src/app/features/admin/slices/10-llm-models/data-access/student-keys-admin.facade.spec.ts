@@ -242,6 +242,32 @@ describe('StudentKeysAdminFacade', () => {
     expect(toast.success).toHaveBeenCalledWith('studentKeys.toast.saved');
   });
 
+  it('A6b turns off and back on a provider the courses use but with no organization model', () => {
+    // The backend counts only organization models for the admin, so a course-only provider is 0 of 0.
+    const courseOnly = (enabled: boolean): StudentKeysProviderEntry =>
+      provider('course-llm', enabled, 0, 0);
+    service.settings.mockReturnValue(of(settings));
+    service.providers.mockReturnValue(of([courseOnly(true)]));
+    service.models.mockReturnValue(of([]));
+    facade.load();
+
+    service.saveProvider.mockReturnValueOnce(of(courseOnly(false)));
+    service.providers.mockReturnValue(of([courseOnly(false)]));
+    facade.providerToggled({ provider: 'course-llm', enabled: false });
+    expect(facade.view()?.providers[0]).toMatchObject({ id: 'course-llm', enabled: false });
+
+    service.saveProvider.mockReturnValueOnce(of(courseOnly(true)));
+    service.providers.mockReturnValue(of([courseOnly(true)]));
+    facade.providerToggled({ provider: 'course-llm', enabled: true });
+
+    expect(service.saveProvider.mock.calls).toEqual([
+      ['course-llm', false],
+      ['course-llm', true],
+    ]);
+    expect(facade.view()?.providers[0]).toMatchObject({ id: 'course-llm', enabled: true });
+    expect(facade.error()).toBeNull();
+  });
+
   it('A7 sends every enabled mark of every provider, without the toggled-off one, and the tutor off', () => {
     load();
     service.saveModels.mockReturnValue(of([]));

@@ -249,9 +249,11 @@ export class StudentKeysPanelComponent {
     this.view().providers.reduce((sum, provider) => sum + provider.modelsEnabled, 0),
   );
   /** Turning on a provider with no model would save the policy unchanged: it waits for a first model. */
+  // Teacher only: the admin count covers organization models alone, so a provider the courses use can
+  // show 0 there and still have to turn back on (the admin switch admits the provider for every course).
   protected readonly providerNeedsModel = computed(() => {
     const selected = this.selectedProvider();
-    return !!selected && !selected.enabled && selected.modelsTotal === 0;
+    return this.isTeacher() && !!selected && !selected.enabled && selected.modelsTotal === 0;
   });
   protected readonly providerToggleDisabled = computed(() => {
     if (this.view().busy || this.providerNeedsModel()) return true;
