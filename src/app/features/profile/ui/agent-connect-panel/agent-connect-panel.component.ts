@@ -1,10 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   inject,
+  Injector,
   input,
   model,
   output,
@@ -15,7 +18,6 @@ import { map } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
-  GenericCard,
   GenericCodeBlock,
   GenericCopyButton,
   GenericDisclosure,
@@ -25,6 +27,8 @@ import {
   GenericOptionCards,
   GenericSegmented,
   GenericSegmentedOption,
+  GenericStep,
+  GenericStepper,
   GenericText,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -41,12 +45,17 @@ import {
   isAgentOs,
 } from '../../data-access/agent-connect.data';
 
-/** Below this width the picker leaves the sidebar and becomes a bar above the steps. */
+/** Below this width the client picker becomes a one-row segmented control. */
 const NARROW_QUERY = '(max-width: 60rem)';
 /** Below this width the client names get short, so the segmented control does not clip them. */
 const PHONE_QUERY = '(max-width: 40rem)';
 
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
 const KEYS = 'profile.agentAccess.install';
+
+/** The five steps, in order; each one's title doubles as its stepper label. */
+const STEP_IDS = ['requirements', 'token', 'save', 'register', 'verify'];
 
 /** Example requests the "Probalo" section offers to copy. */
 const TRY_KEYS = ['cohorts', 'sections', 'question', 'unit'];
@@ -65,7 +74,6 @@ const TROUBLE_KEYS = ['rejected', 'login', 'forbidden', 'rateLimited', 'unavaila
   imports: [
     GenericButton,
     GenericCallout,
-    GenericCard,
     GenericCodeBlock,
     GenericCopyButton,
     GenericDisclosure,
@@ -73,6 +81,7 @@ const TROUBLE_KEYS = ['rejected', 'login', 'forbidden', 'rateLimited', 'unavaila
     GenericListItem,
     GenericOptionCards,
     GenericSegmented,
+    GenericStepper,
     GenericText,
     GenericTitle,
     NgTemplateOutlet,
@@ -85,6 +94,8 @@ const TROUBLE_KEYS = ['rejected', 'login', 'forbidden', 'rateLimited', 'unavaila
 export class AgentConnectPanelComponent {
   private readonly i18n = inject(I18nPort);
   private readonly breakpoints = inject(BreakpointObserver);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Public address of the MCP server the snippets register. */
   readonly serverUrl = input.required<string>();
@@ -101,6 +112,16 @@ export class AgentConnectPanelComponent {
     this.breakpoints.observe(PHONE_QUERY).pipe(map(state => state.matches)),
     { initialValue: false },
   );
+
+  /** The step that is open (UI only); `-1` once the person folds it. */
+  protected readonly currentStep = signal(0);
+  /** Accent of the open step only; the closed ones stay neutral. */
+  protected readonly accent = 'var(--tpi-primary)';
+
+  protected readonly stepItems = computed<GenericStep[]>(() => {
+    this.i18n.lang();
+    return STEP_IDS.map(id => ({ id, label: this.i18n.t(`${KEYS}.steps.${id}.title`) }));
+  });
 
   protected readonly tryKeys = TRY_KEYS;
   protected readonly troubleKeys = TROUBLE_KEYS;
@@ -159,6 +180,25 @@ export class AgentConnectPanelComponent {
     if (!isAgentClientId(value) || value === this.client()) return;
     this.client.set(value);
     this.announce();
+  }
+
+  /** A disclosure was folded or unfolded: unfolding it makes it the only open step. */
+  protected toggleStep(index: number, open: boolean): void {
+    if (open) this.goToStep(index);
+    else if (this.currentStep() === index) this.currentStep.set(-1);
+  }
+
+  protected goToStep(index: number): void {
+    this.currentStep.set(index);
+    afterNextRender(
+      () => {
+        const behavior = this.breakpoints.isMatched(REDUCED_MOTION_QUERY) ? 'auto' : 'smooth';
+        this.host.nativeElement
+          .querySelectorAll('.steps > li')
+          [index]?.scrollIntoView({ behavior, block: 'start' });
+      },
+      { injector: this.injector },
+    );
   }
 
   private announce(): void {
