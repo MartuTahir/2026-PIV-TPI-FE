@@ -9283,6 +9283,7 @@
       "generalSub": "O nome e a descrição aparecem como estão na loja.",
       "nameLabel": "Nome da oferta",
       "namePlaceholder": "Por exemplo: Escudo rúnico de laboratório",
+      "namePlaceholderAiCredits": "Por exemplo: Pacote de 100 créditos de IA",
       "nameLimitReached": "Você atingiu o máximo de {{ max }} caracteres. Você não pode escrever mais.",
       "descriptionLabel": "Descrição",
       "descriptionPlaceholder": "Conte o que este item faz quando um aluno o compra",
