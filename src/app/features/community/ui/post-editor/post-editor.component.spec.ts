@@ -433,13 +433,13 @@ describe('PostEditorComponent', () => {
         expect(element.querySelector('b')).toBeNull();
       });
 
-      it('counts a chosen format as work in progress', () => {
+      it('does not count a chosen format as work in progress', () => {
         const dirty: boolean[] = [];
         component.dirtyChanged.subscribe(value => dirty.push(value));
 
         formatButton('HTML').click();
         fixture.detectChanges();
-        expect(dirty.at(-1)).toBe(true);
+        expect(dirty).not.toContain(true);
       });
 
       it('formats the selection with a button of the bar and keeps the draft in sync', () => {
@@ -846,22 +846,33 @@ describe('PostEditorComponent', () => {
     expect(dirty.at(-1)).toBe(false);
   });
 
-  it('treats the initial forum as pristine and changing only the destination as a draft', () => {
+  it('treats the initial forum as pristine and changing only the destination as not a draft', () => {
     const dirty: boolean[] = [];
     component.dirtyChanged.subscribe(value => dirty.push(value));
     // Re-evaluate the initial state with a different array containing the same valid forums.
     fixture.componentRef.setInput('forums', [...mockForums]);
     fixture.detectChanges();
     expect(component.forumId()).toBe('f-1');
-    expect(dirty.at(-1)).toBe(false);
 
     component.onForumChange('f-2');
     fixture.detectChanges();
-    expect(dirty.at(-1)).toBe(true);
-
     component.onForumChange('f-1');
     fixture.detectChanges();
-    expect(dirty.at(-1)).toBe(false);
+    expect(dirty).not.toContain(true);
+  });
+
+  it('does not count switching the type as a draft, but typing a title still does', () => {
+    const dirty: boolean[] = [];
+    component.dirtyChanged.subscribe(value => dirty.push(value));
+    fixture.detectChanges();
+
+    component.onTypeChange('CHALLENGE_RESOLUTION');
+    fixture.detectChanges();
+    expect(dirty).not.toContain(true);
+
+    component.title.set('Mi pregunta');
+    fixture.detectChanges();
+    expect(dirty.at(-1)).toBe(true);
   });
 
   it.each(['loading', 'postAlreadyCreated'])('locks the draft while %s is true', state => {

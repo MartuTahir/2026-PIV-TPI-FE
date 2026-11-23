@@ -211,6 +211,47 @@ describe('MainLayoutComponent', () => {
     field.remove();
   });
 
+  describe('shell scroll', () => {
+    const scroller = (): HTMLElement =>
+      host.querySelector<HTMLElement>('.shell-body')!.parentElement!;
+
+    it('sends the scroller back to the top when the path changes', async () => {
+      create();
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+      scroller().scrollTop = 500;
+      expect(scroller().scrollTop).toBe(500);
+
+      await router.navigateByUrl('/two');
+      fixture.detectChanges();
+
+      expect(scroller().scrollTop).toBe(0);
+    });
+
+    it('keeps the scroll when the navigation only changes the query or the fragment', async () => {
+      create();
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+      scroller().scrollTop = 500;
+
+      await router.navigateByUrl('/one?q=search');
+      await router.navigateByUrl('/one?q=search#part');
+      fixture.detectChanges();
+
+      expect(scroller().scrollTop).toBe(500);
+    });
+
+    it('does not touch the scroll on the first navigation', async () => {
+      create();
+      scroller().scrollTop = 500;
+
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+
+      expect(scroller().scrollTop).toBe(500);
+    });
+  });
+
   it('builds the navigation of the primary role of the user', () => {
     create('PROFESSOR');
 
