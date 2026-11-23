@@ -2272,6 +2272,74 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         return '';
     }
   }
+  /**
+   * The teacher kept the agent tutor for this bug-fixing challenge from the warning, so it is not
+   * shown again until the modality changes.
+   */
+  private readonly bugFixingAgentKept = signal(false);
+
+  /**
+   * Whether the content step warns that the agent tutor solves a bug-fixing challenge when asked to
+   * fix the bug, and recommends the Socratic or assisted tutor. Only while the challenge written
+   * here can still change its rules, uses the AI and has the agent as its tutor.
+   */
+  readonly bugFixingAgentWarning = computed(
+    () =>
+      !this.bugFixingAgentKept() &&
+      !this.aiHidden() &&
+      !this.challengeLocked() &&
+      this.form.type() === 'PRACTICAL' &&
+      this.form.practicalType() === String(PracticalChallengeType.BugFixing) &&
+      this.form.settings().llmAllowed &&
+      this.challengeTutor() === 'AGENT',
+  );
+
+  /**
+   * The modality select: picks the modality and lets the bug-fixing warning show again for the new
+   * one.
+   *
+   * @param value the modality the teacher chose
+   */
+  chooseModality(value: string): void {
+    if (value !== this.form.practicalType()) this.bugFixingAgentKept.set(false);
+    this.form.chooseModality(value);
+  }
+
+  /**
+   * Switches the challenge's tutor from the bug-fixing warning, without leaving the step: the
+   * «Reglas» step shows the new tutor when the teacher goes back to it. A toast says what changed,
+   * and the focus goes back to the modality select, since the warning that held it disappears.
+   *
+   * @param tutorMode the tutor the teacher picked instead of the agent
+   */
+  useTutorForBugFixing(tutorMode: Exclude<AiTutorMode, 'AGENT'>): void {
+    this.form.settings.update(settings => ({ ...settings, tutorMode }));
+    this.toast.success(
+      this.i18n.t('challengeNodeCreate.content.bugFixingTutor.changed', {
+        tutor: this.i18n.t(`challengeCreate.rules.tutorMode.${tutorMode}`),
+      }),
+    );
+    this.focusModality();
+  }
+
+  /** Keeps the agent tutor from the bug-fixing warning, which stays hidden for this modality. */
+  keepAgentForBugFixing(): void {
+    this.bugFixingAgentKept.set(true);
+    this.focusModality();
+  }
+
+  private focusModality(): void {
+    afterNextRender(
+      () =>
+        this.host.nativeElement
+          .querySelector<HTMLElement>(
+            '#cnModality button, #cnModality [role="combobox"], #cnModality select',
+          )
+          ?.focus(),
+      { injector: this.injector },
+    );
+  }
+
   /** What the chosen modality asks of the teacher, under its select; empty when nothing to add. */
   readonly modalityHint = computed(() => {
     this.i18n.lang();
