@@ -91,11 +91,10 @@ describe('ClassMethodsSelectorComponent', () => {
     });
   }
 
-  it('says the full class name under the chosen class, with its component when it has one', () => {
+  it('does not repeat the chosen class under the field: the combobox already shows it', () => {
     render({ className: BASIC });
 
-    const helper = host.querySelector('.field-message-line')?.textContent?.trim();
-    expect(helper).toBe(BASIC);
+    expect(host.querySelector('.field-message-line')?.textContent?.trim()).toBe('');
   });
 
   it('says nothing under the class field while no class is chosen', () => {
@@ -132,6 +131,14 @@ describe('ClassMethodsSelectorComponent', () => {
     first.dispatchEvent(new Event('change'));
 
     expect(methodChanges).toEqual([['testCaminoDirectoDosNodos', 'testPesoCero']]);
+  });
+
+  it('names the methods group once, through its fieldset legend, with no second group inside', () => {
+    render({ className: BASIC, methods: ['testPesoCero'] });
+
+    const fieldset = host.querySelector('fieldset');
+    expect(fieldset?.querySelector('legend')).not.toBeNull();
+    expect(fieldset?.querySelector('[role="group"]')).toBeNull();
   });
 
   it('keeps every method when two checkboxes change before the next render', () => {
@@ -387,15 +394,14 @@ describe('ClassMethodsSelectorComponent with composition components', () => {
     expect(options[2]).toContain('web');
   });
 
-  it('shows the component of the chosen class and the Vitest rule when one is typed', () => {
+  it('keeps the line under the chosen class empty and accepts a typed Vitest test', () => {
     fixture.componentRef.setInput('selectorKind', 'vitest');
     fixture.componentRef.setInput('className', 'src/sum.spec.ts');
     fixture.componentRef.setInput('methods', ['sums two numbers']);
     fixture.detectChanges();
 
-    expect(host.querySelector('.field-message-line')?.textContent?.trim()).toBe(
-      'src/sum.spec.ts · componente web',
-    );
+    // The combobox already shows the class and its component: the line repeats nothing.
+    expect(host.querySelector('.field-message-line')?.textContent?.trim()).toBe('');
     expect(host.textContent).toContain('sums two numbers');
     expect(host.textContent).not.toContain('no es un nombre de método válido');
   });

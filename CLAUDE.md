@@ -89,6 +89,7 @@ import {
 
 - **Data Fetching (Queries)**: Use `httpResource` from `@angular/common/http` or `HttpGenericService.resource()`.
   - Signal-native: `resource.value()`, `resource.isLoading()`, `resource.error()`, `resource.reload()`.
+  - `resource.reload()` does nothing while the resource is loading; after a write use `reloadAfterWrite(resource, injector)` from `core/http`, which reads again once the current load ends.
   - Automatically tracks signals inside request functions and re-fetches when dependencies change.
   - Do NOT manually subscribe to GET requests in components.
 - **Mutations (Commands)**: Use `HttpGenericService.post()`, `.put()`, `.patch()`, `.delete()`.

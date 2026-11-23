@@ -8,26 +8,30 @@
       @case ('danger') {
         <generic-callout tone="danger">
           <p class="grading-yaml-panel-state-text">
-            @if (cardErrors().length === 1) {
+            @if (cardErrors().length === 0) {
+              {{ blockedReason() }}
+            } @else if (cardErrors().length === 1) {
               {{ 'autoGrading.yamlPanel.blockedErrorsOne' | t }}
             } @else {
               {{ 'autoGrading.yamlPanel.blockedErrorsMany' | t: { count: cardErrors().length } }}
             }
           </p>
-          <ul class="diff-extra">
-            @for (err of displayedErrors(); track err.name) {
-              <!-- A line break before the colon would show as a space, so prettier leaves this item alone. -->
-              <!-- prettier-ignore -->
-              <li>
-                <strong>{{ err.name || ('autoGrading.cards.unnamed' | t) }}</strong>: {{ err.error }}
-              </li>
-            }
-            @if (remainingErrorsCount() > 0) {
-              <li>
-                {{ 'autoGrading.yamlPanel.moreErrors' | t: { count: remainingErrorsCount() } }}
-              </li>
-            }
-          </ul>
+          @if (displayedErrors().length > 0) {
+            <ul class="diff-extra">
+              @for (err of displayedErrors(); track err.name) {
+                <!-- A line break before the colon would show as a space, so prettier leaves this item alone. -->
+                <!-- prettier-ignore -->
+                <li>
+                  <strong>{{ err.name || ('autoGrading.cards.unnamed' | t) }}</strong>: {{ err.error }}
+                </li>
+              }
+              @if (remainingErrorsCount() > 0) {
+                <li>
+                  {{ 'autoGrading.yamlPanel.moreErrors' | t: { count: remainingErrorsCount() } }}
+                </li>
+              }
+            </ul>
+          }
           <generic-button action variant="secondary" size="sm" (click)="review.emit()">
             {{ 'autoGrading.yamlPanel.review' | t }}
           </generic-button>
@@ -51,10 +55,7 @@
         <generic-callout tone="success">
           <p class="grading-yaml-panel-state-text">
             @if (lineSummary().addedLines > 0 || lineSummary().removedLines > 0) {
-              {{
-                'autoGrading.yamlPanel.validWithDiff'
-                  | t: { added: lineSummary().addedLines, removed: lineSummary().removedLines }
-              }}
+              {{ 'autoGrading.yamlPanel.validWithDiff' | t: lineTexts() }}
             } @else {
               {{ 'autoGrading.yamlPanel.valid' | t }}
             }
@@ -83,10 +84,7 @@
     } @else {
       @if (!lineSummary().identical) {
         <generic-text size="sm" [muted]="true">
-          {{
-            'autoGrading.yamlPanel.lineSummary'
-              | t: { added: lineSummary().addedLines, removed: lineSummary().removedLines }
-          }}
+          {{ 'autoGrading.yamlPanel.lineSummary' | t: lineTexts() }}
         </generic-text>
 
         <div class="grading-yaml-panel-diff">

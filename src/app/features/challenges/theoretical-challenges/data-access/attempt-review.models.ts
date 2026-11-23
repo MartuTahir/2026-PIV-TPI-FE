@@ -48,12 +48,15 @@ export interface ReviewQuestion {
   points: number;
   /**
    * The question data as the student got it (options included), without the key; only for the
-   * types the page shows whole (MULTIPLE_CHOICE, TRUE_FALSE), null for the rest.
+   * types the page draws with the answer component, null for the rest (open answers).
    */
   payload: unknown;
   /** What the student answered, in the shape the backend corrector reads; undefined when nothing. */
   response: unknown;
-  /** The key of the question, only once the answers are revealed; undefined otherwise. */
+  /**
+   * The key of the question, only once the answers are revealed; undefined otherwise. A calculated
+   * choice carries the options of the draw too, so the component can mark them.
+   */
   answerKey: unknown;
 }
 
@@ -107,6 +110,8 @@ export interface AttemptReview {
   correctCount: number;
   /** The correction travels: outcomes, points and the key of each question can be shown. */
   correctionVisible: boolean;
+  /** The review shows the right answers: the note that it does not stays hidden. */
+  answersRevealed: boolean;
   /**
    * The questions with the submitted answers can be shown. With the correction withheld they show
    * neutral: what the student picked, never whether it was right. False shows only the summary.

@@ -8,7 +8,9 @@
 .test-totals-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+
+  /* The title row is shorter than the buttons: centred on them, not stuck to the top. */
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-2, 0.5rem) var(--space-4, 1rem);
 }
@@ -52,8 +54,4 @@
 
 .test-totals-split generic-tooltip {
   display: inline-flex;
-}
-
-.test-totals-adjust {
-  display: flex;
 }

@@ -29,8 +29,6 @@ const LEDGER_ENTRY: WalletMovement = {
   amount: 1,
   title: 'Escudo',
   auction: false,
-  reversal: false,
-  correction: false,
   reversed: false,
   orderId: 'o-1',
   item: {

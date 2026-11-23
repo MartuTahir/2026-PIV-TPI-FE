@@ -32,7 +32,7 @@ import { ManageEditorDrawerComponent } from '../../ui/manage-editor-drawer/manag
 import { AuctionsManagePageComponent } from './auctions-manage-page.component';
 
 const BASE = '/api/market/courses/C1/auctions';
-const VIEW_KEY = 'tpi.view.marketplace.auctions';
+const VIEW_KEY = 'tpi.view.marketplace';
 
 /** One auction as tpi-market sends it, in snake_case. */
 interface WireAuction {

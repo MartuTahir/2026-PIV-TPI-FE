@@ -7,9 +7,11 @@ import {
   RankingGroupMembers,
   RankingOrder,
   RankingRow,
+  RankingRules,
   TiebreakCriterion,
   Zone,
 } from '../data-access/ranking.models';
+import { defaultRules } from '../data-access/ranking-settings.transport';
 import { compareText } from '../../../core/format';
 
 /**
@@ -33,16 +35,24 @@ export function activeCutoffs(totalEnrolled: number): boolean {
 // Both rules are also evaluated over the student's ANONYMOUS rows (`RankingAnonRow`),
 // which keep `zone`, `lostLives` and `mandatoryPassedPct`. That is why the
 // parameter is the subset of fields the rule needs, not the whole `RankingRow`.
-type PromotionData = Pick<RankingRow, 'zone' | 'lostLives' | 'mandatoryPassedPct'> &
+type PromotionData = Pick<
+  RankingRow,
+  'rankingState' | 'zone' | 'lostLives' | 'mandatoryPassedPct'
+> &
   Partial<Pick<RankingRow, 'mandatoryTotal'>>;
-type RiskData = Pick<RankingRow, 'zone' | 'mandatoryPassedPct'>;
+type RiskData = Pick<RankingRow, 'rankingState' | 'zone' | 'mandatoryPassedPct' | 'mandatoryTotal'>;
 
 /** Conditions that must be met before a student can occupy a P90 place. */
 export function meetsPromotionRequirements(
-  row: Pick<RankingRow, 'lostLives' | 'mandatoryPassedPct'> &
-    Partial<Pick<RankingRow, 'mandatoryTotal'>>,
+  row: Pick<PromotionData, 'lostLives' | 'mandatoryPassedPct' | 'mandatoryTotal'>,
+  rules: RankingRules = defaultRules,
 ): boolean {
-  return row.lostLives === 0 && row.mandatoryPassedPct >= 100 && row.mandatoryTotal !== 0;
+  return (
+    row.lostLives !== null &&
+    row.lostLives <= rules.maxLostLives &&
+    row.mandatoryPassedPct >= rules.promotionPct &&
+    row.mandatoryTotal !== 0
+  );
 }
 
 /**
@@ -50,16 +60,25 @@ export function meetsPromotionRequirements(
  * mandatory items passed.
  * An unavailable historical count does not prove that no life was lost.
  */
-export function isCandidatePromotion(row: PromotionData): boolean {
-  return row.zone === 'p90' && meetsPromotionRequirements(row);
+export function isCandidatePromotion(
+  row: PromotionData,
+  rules: RankingRules = defaultRules,
+): boolean {
+  if (row.rankingState) return row.rankingState === 'candidate';
+  return row.zone === 'p90' && meetsPromotionRequirements(row, rules);
 }
 
 /**
- * Regularity risk (RF-RNK-06): P10 **and** did not pass all the exercises
- * (approximated with mandatory passed < 100 %).
+ * A positive threshold keeps P10 by place when there are no mandatory challenges.
+ * Otherwise the percentage must be strictly below the configured threshold.
  */
-export function inRiskRegularity(row: RiskData): boolean {
-  return row.zone === 'p10' && row.mandatoryPassedPct < 100;
+export function inRiskRegularity(row: RiskData, rules: RankingRules = defaultRules): boolean {
+  if (row.rankingState) return row.rankingState === 'risk';
+  return (
+    row.zone === 'p10' &&
+    rules.riskPct > 0 &&
+    (row.mandatoryTotal === 0 || row.mandatoryPassedPct < rules.riskPct)
+  );
 }
 
 /** XP or Score between a row and the position right above it (the next one to reach). */
@@ -133,12 +152,21 @@ export interface PromotionChecklist {
  * The three conditions of {@link isCandidatePromotion}, one by one, so the student sees which
  * ones they already meet and which are missing instead of a bare percentile.
  */
-export function promotionChecklist(row: PromotionData, totalEnrolled: number): PromotionChecklist {
+export function promotionChecklist(
+  row: PromotionData,
+  totalEnrolled: number,
+  rules: RankingRules = defaultRules,
+): PromotionChecklist {
   return {
     zone: !activeCutoffs(totalEnrolled) ? 'unknown' : row.zone === 'p90' ? 'ok' : 'pending',
-    lostLives: row.lostLives === null ? 'unknown' : row.lostLives === 0 ? 'ok' : 'failed',
+    lostLives:
+      row.lostLives === null ? 'unknown' : row.lostLives <= rules.maxLostLives ? 'ok' : 'failed',
     mandatory:
-      row.mandatoryTotal === 0 ? 'unknown' : row.mandatoryPassedPct >= 100 ? 'ok' : 'pending',
+      row.mandatoryTotal === 0
+        ? 'unknown'
+        : row.mandatoryPassedPct >= rules.promotionPct
+          ? 'ok'
+          : 'pending',
   };
 }
 

@@ -97,6 +97,13 @@ import {
 } from '../../data-access/authoring-baseline-reconcile';
 import { buildAuthoringTree } from '../../data-access/authoring-worktree';
 import {
+  isMoveGuarded,
+  matchRiskyPath,
+  riskyComponents,
+  riskyLineMatches,
+  RiskyPathMatch,
+} from '../../data-access/risky-paths';
+import {
   AuthoringWorktreeComponent,
   AuthoringWorktreeStatus,
   WorktreeContext,
@@ -228,7 +235,7 @@ import {
   returnsToNode,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
-import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
+import { LineMark, MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RefactoringBaselinePanelComponent } from '../../ui/refactoring-baseline-panel/refactoring-baseline-panel.component';
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
@@ -386,6 +393,21 @@ function undoShortcut(): string {
 
 /** What an undo puts back: the snapshot without what only the merge knows. */
 type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignature'>;
+
+/**
+ * A status text that is a function of the language: `set` takes `''` (clear) or how to build the
+ * sentence, never an already translated string, so a language switch always rewrites it.
+ */
+function liveMessage(): (() => string) & { set(value: '' | (() => string)): void } {
+  const source = signal<'' | (() => string)>('');
+  const text = computed(() => {
+    const value = source();
+    return typeof value === 'string' ? value : value();
+  });
+  return Object.assign(() => text(), {
+    set: (value: '' | (() => string)) => source.set(value),
+  });
+}
 
 /** Isolated v2 authoring screen. Repository paths remain the identity for every edit and save. */
 @Component({
@@ -734,76 +756,19 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     [text]="headerHint() ?? ''"
                     [disabled]="!headerHint()"
                   >
-                    @if (canSave()) {
-                      <generic-popover
-                        [triggerLabel]="'practicalAuthoringV2.save' | t"
-                        [panelLabel]="'practicalAuthoringV2.commitMessageLabel' | t"
-                        placement="bottom"
-                        alignment="end"
-                        [width]="360"
-                        [(open)]="savePromptOpen"
-                        (openChange)="onSavePromptOpenChange($event)"
-                        (opened)="focusCommitMessage()"
-                        [disabled]="saveNativeDisabled()"
-                      >
-                        <span
-                          popoverTrigger
-                          class="save-trigger save-button"
-                          aria-hidden="true"
-                          data-testid="save-challenge"
-                        >
-                          {{ saveLabelKey() | t }}
-                        </span>
-                        <form class="save-prompt" novalidate (submit)="confirmSave($event)">
-                          <div #commitMessageField>
-                            <generic-textarea
-                              [label]="'practicalAuthoringV2.commitMessageLabel' | t"
-                              [required]="true"
-                              [error]="commitMessageError() ?? ''"
-                              [value]="commitMessage()"
-                              (valueChange)="onCommitMessageChange($event)"
-                              [rows]="3"
-                            />
-                          </div>
-                          <div class="save-prompt-actions">
-                            <generic-button
-                              variant="ghost"
-                              size="md"
-                              type="button"
-                              (click)="cancelSavePrompt()"
-                            >
-                              {{ 'common.actions.cancel' | t }}
-                            </generic-button>
-                            <generic-button
-                              variant="primary"
-                              size="md"
-                              type="submit"
-                              [disabled]="saving()"
-                            >
-                              {{
-                                (saving()
-                                  ? 'practicalAuthoringV2.saving'
-                                  : 'practicalAuthoringV2.send'
-                                ) | t
-                              }}
-                            </generic-button>
-                          </div>
-                        </form>
-                      </generic-popover>
-                    } @else {
-                      <button
-                        genericButton
-                        type="button"
-                        variant="primary"
-                        size="md"
-                        class="save-button"
-                        [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
-                        [disabled]="saveNativeDisabled()"
-                        (click)="saveHeader()"
-                      >
-                        {{ saveLabelKey() | t }}
-                      </button>
-                    }
+                    <button
+                      genericButton
+                      type="button"
+                      variant="primary"
+                      size="md"
+                      class="save-button"
+                      data-testid="save-challenge"
+                      [attr.aria-disabled]="!headerCanSave() ? 'true' : null"
+                      [disabled]="saveNativeDisabled()"
+                      (click)="saveHeader()"
+                    >
+                      {{ saveLabelKey() | t }}
+                    </button>
                   </generic-tooltip>
                 </div>
               </div>
@@ -1081,11 +1046,6 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     </button>
                   </div>
                 </div>
-                @if (sampleUnavailableReasonKey(); as reasonKey) {
-                  <p class="group-note" data-testid="sample-unavailable-reason">
-                    {{ reasonKey | t }}
-                  </p>
-                }
                 @if (draftFiles().length === 0) {
                   <p class="group-note" role="status">{{ 'practicalAuthoringV2.noFiles' | t }}</p>
                 }
@@ -1146,6 +1106,7 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     [selectedPath]="selectedPath()"
                     [theme]="treeTheme()"
                     [statuses]="worktreeStatuses()"
+                    [risks]="pathRisks()"
                     (selected)="onTreeSelection($event)"
                     (contextRequested)="openTreeContextMenu($event)"
                   />
@@ -1249,12 +1210,23 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
                     />
                   </div>
                 } @else {
+                  @if (selectedRisk(); as risk) {
+                    <generic-callout
+                      class="risk-banner"
+                      data-testid="risk-banner"
+                      density="compact"
+                      tone="danger"
+                      [title]="'practicalAuthoringV2.risk.banner.critical' | t"
+                    >
+                      {{ risk.messageKey | t }}
+                    </generic-callout>
+                  }
                   <app-monaco-editor
                     class="code-editor"
                     [value]="selectedFile()?.content ?? ''"
                     [language]="languageForPath(selectedPath() ?? '')"
                     [readOnly]="!selectedFile() || saving()"
-                    [lineMarks]="bugFixTestMarks()"
+                    [lineMarks]="editorLineMarks()"
                     [tabFocusHint]="'practicalAuthoringV2.tabFocusHint' | t"
                     (valueChange)="editContent($event)"
                   />
@@ -1559,6 +1531,30 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
             (cancelled)="useRepositoryConfirmOpen.set(false)"
           />
         }
+        @if (riskOpenPending(); as pending) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="pending.title"
+            [message]="'practicalAuthoringV2.risk.confirm.message' | t: { rule: pending.rule }"
+            [confirmLabel]="'practicalAuthoringV2.risk.confirm.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmRiskyFileOpen()"
+            (cancelled)="riskOpenPending.set(null)"
+          />
+        }
+        @if (riskMovePending(); as pending) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.risk.move.title' | t"
+            [message]="'practicalAuthoringV2.risk.move.message' | t: { rule: pending }"
+            [confirmLabel]="'practicalAuthoringV2.risk.move.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="confirmRiskyMove()"
+            (cancelled)="riskMovePending.set(null)"
+          />
+        }
         <!-- Destroyed on close: every open starts from the defaults, never from the last add. -->
         @if (componentAddOpen()) {
           <app-component-add-dialog
@@ -1635,6 +1631,44 @@ type UndoState = Omit<ComponentAddUndoSnapshot, 'componentName' | 'afterSignatur
               </p>
             }
           </generic-confirm-modal>
+        }
+        @if (savePromptOpen()) {
+          <!-- Centered dialog: the commit message is asked in the middle of the screen. -->
+          <generic-modal
+            size="sm"
+            [open]="true"
+            [title]="'practicalAuthoringV2.commitMessageLabel' | t"
+            [closeLabel]="'common.actions.cancel' | t"
+            [dismissable]="!saving()"
+            (closed)="cancelSavePrompt()"
+          >
+            <form class="save-prompt" novalidate (submit)="confirmSave($event)">
+              <div #commitMessageField>
+                <generic-textarea
+                  [label]="'practicalAuthoringV2.commitMessageLabel' | t"
+                  [required]="true"
+                  [error]="commitMessageError() ?? ''"
+                  [value]="commitMessage()"
+                  (valueChange)="onCommitMessageChange($event)"
+                  [rows]="3"
+                />
+              </div>
+              <div class="save-prompt-actions">
+                <generic-button
+                  variant="ghost"
+                  size="md"
+                  type="button"
+                  (click)="cancelSavePrompt()"
+                >
+                  {{ 'common.actions.cancel' | t }}
+                </generic-button>
+                <!-- ui-review: UI-035; the only primary of the save modal, its own region. -->
+                <generic-button variant="primary" size="md" type="submit" [disabled]="saving()">
+                  {{ (saving() ? 'practicalAuthoringV2.saving' : 'practicalAuthoringV2.send') | t }}
+                </generic-button>
+              </div>
+            </form>
+          </generic-modal>
         }
         @if (postCommitOpen()) {
           <!-- A landed commit asks where to go next; staying is the safe default (initial focus
@@ -2648,20 +2682,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     );
   });
   /**
-   * Why the sample cannot be loaded right now, as the i18n key of a short note; `null` when it can. The
-   * conditions mirror `sampleAvailable` (language, composed project) and `sampleTemplatePending`.
-   */
-  readonly sampleUnavailableReasonKey = computed<string | null>(() => {
-    if (!this.sampleLanguageSupported())
-      return 'practicalAuthoringV2.loadSample.unavailableNotJava';
-    if (this.sampleBackendExcluded())
-      return 'practicalAuthoringV2.loadSample.unavailableBackendExcluded';
-    if (!this.sampleAvailable()) return 'practicalAuthoringV2.loadSample.unavailableComposed';
-    return this.sampleTemplatePending()
-      ? 'practicalAuthoringV2.loadSample.unavailablePending'
-      : null;
-  });
-  /**
    * Which sample the loaded challenge gets: the persisted type decides, never a title or a file name. A bug-fixing or
    * refactoring challenge has its own complete file set; any other Java challenge keeps the library sample.
    */
@@ -2766,6 +2786,53 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private sampleLoading = false;
   /** Whether the confirmation to replace the conflicting files with the repository is open. */
   readonly useRepositoryConfirmOpen = signal(false);
+  /**
+   * Critical file the professor asked to open and has not yet confirmed, with the general title and
+   * description of what it configures (no file or field names: the details are in its marked lines).
+   */
+  readonly riskOpenPending = signal<{ path: string; title: string; rule: string } | null>(null);
+  /** Rule text of the protected file a pending rename would move, until it is confirmed. */
+  readonly riskMovePending = signal<string | null>(null);
+  /** Components the draft declares, which decide what counts as a risky file. */
+  readonly riskyComponentsOfDraft = computed(() => riskyComponents(this.draftFiles()));
+  /** Risky files of the draft by path, for the tree icons and the confirmations. */
+  readonly pathRisks = computed(() => {
+    const components = this.riskyComponentsOfDraft();
+    const risks = new Map<string, RiskyPathMatch>();
+    for (const file of this.draftFiles()) {
+      const match = matchRiskyPath(file.path, components);
+      if (match) risks.set(file.path, match);
+    }
+    return risks;
+  });
+  /**
+   * The risk of the open file when it is critical, shown as a banner above its editor. A caution
+   * file says it through its tree icon and its marked lines only.
+   */
+  readonly selectedRisk = computed(() => {
+    const path = this.selectedPath();
+    const risk = path ? this.pathRisks().get(path) : undefined;
+    return risk?.level === 'critical' ? risk : null;
+  });
+  /** Bug-fix test marks plus the sensitive lines of the open risky file, following its edits. */
+  readonly editorLineMarks = computed<readonly LineMark[]>(() => {
+    this.i18n.lang();
+    const path = this.selectedPath();
+    const risky = path
+      ? riskyLineMatches(
+          path,
+          this.selectedFile()?.content ?? '',
+          this.riskyComponentsOfDraft(),
+        ).map((line): LineMark => ({
+          from: line.from,
+          to: line.to,
+          label: this.i18n.t(`practicalAuthoringV2.risk.tag.${line.level}`),
+          detail: this.i18n.t(line.messageKey),
+          tone: line.level === 'critical' ? 'danger' : 'warning',
+        }))
+      : [];
+    return [...this.bugFixTestMarks(), ...risky];
+  });
   readonly componentAdd = inject(ComponentAddStore);
   readonly componentAddOpen = signal(false);
   readonly componentAddBusy = signal(false);
@@ -2842,7 +2909,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly saving = signal(false);
   /** The editor saved this challenge at least once in this tab. */
   private readonly savedContent = signal(false);
-  readonly saveMessage = signal('');
+  /**
+   * The polite status read by screen readers. It keeps what to say, not the sentence, so a
+   * language switch translates it again.
+   */
+  readonly saveMessage = liveMessage();
   readonly saveError = signal('');
   private readonly feedbackAction = signal<'preview' | 'save'>('preview');
   /** The header save prompt: the professor types the commit message for this save. */
@@ -3943,7 +4014,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           this.announceReady = true;
         } else if (this.announceReady && this.seededSource() !== 'SNAPSHOT') {
           this.announceReady = false;
-          this.saveMessage.set(this.i18n.t('challengeProvisioning.ready'));
+          this.saveMessage.set(() => this.i18n.t('challengeProvisioning.ready'));
         }
       });
     });
@@ -3967,7 +4038,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               : errorCode === 'access-denied'
                 ? 'challengeProvisioning.accessDenied'
                 : 'challengeProvisioning.failedAnnouncement';
-          this.saveMessage.set(this.i18n.t(key));
+          this.saveMessage.set(() => this.i18n.t(key));
         }
       });
     });
@@ -4675,7 +4746,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.seededSource.set('REPOSITORY');
     this.verifyingBaseline.set(false);
     this.announceReady = false;
-    this.saveMessage.set(
+    this.saveMessage.set(() =>
       this.i18n.t(
         result.baselineChanged
           ? 'challengeProvisioning.baselineUpdated'
@@ -4979,7 +5050,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (grading?.budgetDirty()) {
       if (grading.budgetSaveDisabled()) {
         this.selectTab('execution');
-        this.saveMessage.set(this.i18n.t('practicalAuthoringV2.budgetInvalid'));
+        this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.budgetInvalid'));
       } else {
         grading.saveBudgetChange();
       }
@@ -4993,7 +5064,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       if (settled) {
         this.persistHeaderSave();
       } else {
-        this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saveError'));
+        this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.saveError'));
       }
     });
   }
@@ -5032,8 +5103,15 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         },
       });
     } else if (this.headerHint()) {
-      // Nothing can be saved: announce why, since the button stays focusable.
-      this.saveMessage.set(this.headerHint() ?? '');
+      // Nothing can be saved: announce why, since the button stays focusable. The reason is fixed
+      // now, so later changes of the hint do not announce anything the teacher did not ask for.
+      const hint = this.headerHint() ?? '';
+      const key = this.saveBlockedKey()
+        ? this.saveBlockedKey()
+        : this.autoGradingSaveReason()
+          ? null
+          : 'practicalAuthoringV2.rubricSaveBlocked';
+      this.saveMessage.set(() => (key ? this.i18n.t(key) : hint));
     }
   }
 
@@ -5051,21 +5129,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.pendingSaveOnCancelled = onCancelled;
     this.commitMessageError.set(null);
     this.savePromptOpen.set(true);
-  }
-
-  /**
-   * Lets the popover open only when there is a file save to ask for; otherwise it announces the
-   * existing reason, so a blocked Save keeps its focusable behavior.
-   * @param open the requested visibility
-   */
-  onSavePromptOpenChange(open: boolean): void {
-    if (!open) {
-      this.cancelSavePrompt();
-      return;
-    }
-    // The popover is only rendered when a file save is eligible. Capture the header intent once;
-    // keep the kit trigger open instead of closing it while computing the intent.
-    if (!this.pendingSaveOnSettled && !this.pendingSaveOnCancelled) this.saveHeader();
+    afterNextRender(() => this.focusCommitMessage(), { injector: this.injector });
   }
 
   /** Keeps the typed message and clears its error as soon as it becomes valid. */
@@ -5909,7 +5973,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.conflictPaths.set([]);
     // Discarding deletes the whole draft, so no stored conflict list can survive it.
     this.clearDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.discarded'));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.discarded'));
     this.saveError.set('');
   }
   /**
@@ -6815,7 +6879,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (!this.service.holdsRepositoryRefs()) {
             this.failSave('practicalAuthoringV2.saveRefsUnavailable', onSettled);
           } else if (result.baselineChanged) {
-            this.saveMessage.set(this.i18n.t(this.baselineChangedKey(result)));
+            this.saveMessage.set(() => this.i18n.t(this.baselineChangedKey(result)));
             this.settleSave(false, onSettled);
           } else {
             this.sendTemplateSync(request, onSettled);
@@ -6838,7 +6902,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     retryStaleRefs = true,
   ): void {
     if (this.isBugFixing())
-      this.saveMessage.set(this.i18n.t('practicalAuthoringV2.validatingSave'));
+      this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.validatingSave'));
     const savedFiles = this.draftFiles().map(file => ({ ...file }));
     const deletedPaths = this.baseline()
       .filter(file => !savedFiles.some(draft => draft.path === file.path))
@@ -6873,7 +6937,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
               this.challengeId(),
               this.retryAfterSeconds(failure.retryAfter),
             );
-            this.saveMessage.set(this.i18n.t('challengeProvisioning.saveRefused'));
+            this.saveMessage.set(() => this.i18n.t('challengeProvisioning.saveRefused'));
             this.saving.set(false);
             onSettled?.(false);
             return;
@@ -6937,7 +7001,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.service.refactoringBaseline.reload();
     this.clearComponentUndo();
     this.componentAdd.refresh();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.saved'));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.saved'));
     this.settleSave(true, onSettled);
   }
 
@@ -7024,9 +7088,8 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     onSettled?: (saved: boolean) => void,
     params?: { component: string },
   ): void {
-    const error = this.i18n.t(key, params);
-    this.saveMessage.set(error);
-    this.saveError.set(error);
+    this.saveMessage.set(() => this.i18n.t(key, params));
+    this.saveError.set(this.i18n.t(key, params));
     this.settleSave(false, onSettled);
   }
 
@@ -7065,7 +7128,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           if (id !== this.challengeId()) return;
           const result = this.incorporateBaseline(read);
           if (result.baselineChanged) {
-            this.saveMessage.set(this.i18n.t('challengeProvisioning.baselineUpdated'));
+            this.saveMessage.set(() => this.i18n.t('challengeProvisioning.baselineUpdated'));
             this.persistDraft();
           }
         },
@@ -7349,6 +7412,18 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.creationError.set(this.i18n.t('practicalAuthoringV2.invalidLanguageTestPath'));
       return;
     }
+    if (path !== target.path && !this.riskMoveConfirmed) {
+      const components = this.riskyComponentsOfDraft();
+      const guarded = this.draftFiles().find(
+        file => replaces(file.path) && isMoveGuarded(file.path, components),
+      );
+      const rule = guarded ? this.pathRisks().get(guarded.path) : undefined;
+      if (guarded && rule) {
+        this.riskMovePending.set(this.i18n.t(rule.messageKey));
+        return;
+      }
+    }
+    this.riskMoveConfirmed = false;
     this.draftFiles.set(renamed);
     this.openPaths.update(paths =>
       paths.map(openPath =>
@@ -7363,8 +7438,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.renameTarget.set(null);
     this.creationError.set('');
     this.persistDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.renamed', { path }));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.renamed', { path }));
   }
+  /** Runs the pending rename the professor confirmed on a protected file. */
+  confirmRiskyMove(): void {
+    this.riskMovePending.set(null);
+    this.riskMoveConfirmed = true;
+    this.renameEntry();
+    this.riskMoveConfirmed = false;
+  }
+  private riskMoveConfirmed = false;
   beginDeletion(target: NonNullable<WorktreeContext['target']>): void {
     if (this.saving()) return;
     this.deleteTarget.set(target);
@@ -7391,7 +7474,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.deleteTarget.set(null);
     this.contextTarget.set(undefined);
     this.persistDraft();
-    this.saveMessage.set(this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
+    this.saveMessage.set(() => this.i18n.t('practicalAuthoringV2.deleted', { path: target.path }));
     afterNextRender(() => this.explorer()?.nativeElement.focus(), { injector: this.injector });
   }
   startExplorerResize(event: PointerEvent, layout: HTMLElement): void {
@@ -7585,7 +7668,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.creationMode.set(null);
     this.creationError.set('');
     this.persistDraft();
-    this.saveMessage.set(
+    this.saveMessage.set(() =>
       this.i18n.t(
         mode === 'folder'
           ? 'practicalAuthoringV2.folderCreated'
@@ -7596,7 +7679,23 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (mode === 'folder') this.selectedFolder.set(path);
     else this.selectFile(path);
   }
+  /** Opens the critical file the professor confirmed, then closes the warning. */
+  confirmRiskyFileOpen(): void {
+    const pending = this.riskOpenPending();
+    this.riskOpenPending.set(null);
+    if (pending) this.selectFile(pending.path);
+  }
   onTreeSelection(path: string): void {
+    const risk = this.pathRisks().get(path);
+    if (risk?.level === 'critical' && !this.openPaths().includes(path)) {
+      const confirm = `practicalAuthoringV2.risk.confirm.rules.${risk.ruleId}`;
+      this.riskOpenPending.set({
+        path,
+        title: this.i18n.t(`${confirm}.title`),
+        rule: this.i18n.t(`${confirm}.description`),
+      });
+      return;
+    }
     if (this.copilotChangePaths().includes(path)) {
       this.copilotPreviewPath.set(path);
       return;

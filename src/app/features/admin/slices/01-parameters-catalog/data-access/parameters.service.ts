@@ -1,10 +1,11 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast, SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
+import { MAX_PAGE_SIZE } from '../../../../../core/pagination';
 
 import {
   GlobalParameter,
@@ -46,6 +47,60 @@ type WireParameter = Omit<
   drift?: boolean;
 };
 
+/** Column the catalog asks the Backoffice to sort by, and in which direction. */
+export interface ParameterCatalogSort {
+  column: 'key' | 'name';
+  direction: 'asc' | 'desc';
+}
+
+/**
+ * One page of one tab of the catalog, as the table asks for it. The filters apply to the whole
+ * catalog on the Backoffice, so the total counts every matching parameter and not only this page.
+ */
+export interface ParameterCatalogQuery {
+  type: ParameterClassification;
+  /** ACTIVE leaves the deprecated out, INACTIVE keeps only them; absent lists every status. */
+  status?: 'ACTIVE' | 'INACTIVE';
+  /** Text searched in the key, the name and the description; absent searches nothing. */
+  search?: string;
+  /** Absent keeps the order by key. */
+  sort?: ParameterCatalogSort;
+  page: number;
+  size: number;
+}
+
+/** A page of the catalog and how many parameters match its query across every page. */
+export interface ParameterCatalogPage {
+  items: GlobalParameter[];
+  total: number;
+}
+
+/** Query string of a catalog page: page and size always, every filter only when it applies. */
+function catalogParams(query: ParameterCatalogQuery): Record<string, string | number> {
+  return {
+    page: query.page,
+    size: query.size,
+    type: query.type,
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.search ? { q: query.search } : {}),
+    ...(query.sort ? { sort: `${query.sort.column},${query.sort.direction}` } : {}),
+  };
+}
+
+/**
+ * Reads the page envelope (`content`, `total_elements`, read without the case converter). A body
+ * that is not an envelope reads as an empty page, like an empty registry.
+ */
+function toCatalogPage(raw: unknown): ParameterCatalogPage {
+  const envelope = (raw ?? {}) as { content?: unknown; total_elements?: unknown };
+  const items = Array.isArray(envelope.content)
+    ? (envelope.content as WireParameter[]).map(toGlobalParameter)
+    : [];
+  const total =
+    typeof envelope.total_elements === 'number' ? envelope.total_elements : items.length;
+  return { items, total };
+}
+
 function toGlobalParameter({
   value_type,
   updated_at,
@@ -70,7 +125,8 @@ function toGlobalParameter({
 /**
  * Data-access service for the global parameters catalog (Slice 01, HU01).
  *
- * The endpoint returns a plain JSON array (no `ApiResponse` envelope).
+ * The list answers a plain JSON array without `page` and `size`, and the page envelope
+ * (`content`, `total_elements`) with them; neither comes in an `ApiResponse` envelope.
  * Resources must be created from an injection context (e.g. a component
  * field initializer).
  */
@@ -97,6 +153,52 @@ export class ParametersService {
         context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
       }),
       { parse: raw => (Array.isArray(raw) ? (raw as WireParameter[]).map(toGlobalParameter) : []) },
+    );
+  }
+
+  /**
+   * Reactive query for one page of one tab of the catalog. The Backoffice filters, sorts and
+   * slices the whole catalog, so the browser never downloads more than the page it shows. Like
+   * the whole list, it skips the case converter and the global toast.
+   *
+   * @param query page, size, tab, filters and order; a change asks the Backoffice again.
+   */
+  catalogPageResource(
+    query: () => ParameterCatalogQuery,
+  ): HttpResourceRef<ParameterCatalogPage | undefined> {
+    return this.httpService.resource<ParameterCatalogPage>(
+      () => ({
+        url: this.inScope(PARAMETERS_ENDPOINT),
+        params: catalogParams(query()),
+        context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
+      }),
+      { parse: toCatalogPage },
+    );
+  }
+
+  /**
+   * Every parameter of one tab, whatever its status, for a JSON or CSV download. It reads the
+   * biggest pages the Backoffice gives, one after another, only when the admin asks for the file.
+   * The page words any failure in its own toast, so the global one is skipped.
+   *
+   * @param type tab of the catalog: SYSTEM or COURSE parameters.
+   * @returns an Observable emitting the parameters of the tab once every page arrived.
+   */
+  catalogTab(type: ParameterClassification): Observable<GlobalParameter[]> {
+    const pageOf = (page: number): Observable<ParameterCatalogPage & { page: number }> =>
+      this.httpService
+        .get<unknown>(PARAMETERS_ENDPOINT, {
+          params: catalogParams({ type, page, size: MAX_PAGE_SIZE }),
+          context: skipErrorToast(skipCaseConversion()),
+        })
+        .pipe(map(raw => ({ page, ...toCatalogPage(raw) })));
+    return pageOf(0).pipe(
+      expand(current =>
+        current.items.length > 0 && (current.page + 1) * MAX_PAGE_SIZE < current.total
+          ? pageOf(current.page + 1)
+          : EMPTY,
+      ),
+      reduce((all: GlobalParameter[], current) => [...all, ...current.items], []),
     );
   }
 

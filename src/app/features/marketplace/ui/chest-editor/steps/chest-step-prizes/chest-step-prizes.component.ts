@@ -92,7 +92,7 @@ interface ChestPickerCard {
 export const CHEST_PRIZE_PAGE_SIZE = 6;
 
 /** Cards or list, remembered per browser like the other lists of the market. */
-const VIEW_STORAGE_KEY = 'tpi.view.marketplace.chestPrizes';
+const VIEW_STORAGE_KEY = 'tpi.view.marketplace';
 
 const ITEM_TYPES: readonly ItemType[] = ['LIFE', 'SHIELD', 'BOOST_XP', 'BOOST_COINS'];
 

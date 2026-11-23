@@ -5002,6 +5002,7 @@
     },
     "publication": {
       "invalidState": "El estado actual del desafío no permite publicarlo. Actualiza la página para consultar su estado.",
+      "gradingPlanModeConflict": "Este práctico tiene un plan de corrección, que solo se aplica cuando las pruebas ponen la nota final. Cambiá la corrección a automático o quitá el plan de corrección, y volvé a publicar.",
       "freezeRejected": "La configuración del desafío todavía no se puede publicar: el servicio práctico rechazó congelar su contenido. Revisá la configuración del práctico y volvé a guardar.",
       "baselineNotReady": "La corrida base del contenido todavía está en curso: esperá unos segundos y volvé a intentar publicar.",
       "validating": "Validando el desafío contra el código original antes de publicarlo. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
@@ -5062,7 +5063,7 @@
     "appealsTooltip": "Apelaciones de alumnos pendientes de revisar en este cuestionario",
     "appealsError": "No se pudieron consultar las apelaciones",
     "appealsNoContent": "Sin cuestionario asociado",
-    "summaryNote": "El resumen cuenta alumnos únicos según su último intento; la tabla muestra una fila por intento. Incluye matriculados activos e históricos con intentos. El puntaje es el valor que informa el corrector, sin una escala fija.",
+    "summaryNote": "El resumen y la tabla muestran un alumno por fila según su último intento; expandí una fila para ver todo su historial. El puntaje es el valor que informa el corrector, sin una escala fija.",
     "hideNotStarted": "Ocultar a quienes no empezaron",
     "otherCount": "Otros estados: {{ count }}.",
     "empty": "No hay alumnos ni entregas",
@@ -5094,7 +5095,8 @@
       "score": "Puntaje",
       "action": "Acción",
       "signals": "Señales a revisar",
-      "similarity": "Similitud"
+      "similarity": "Similitud",
+      "attempts": "Intentos"
     },
     "types": {
       "THEORETICAL": "Teórico",
@@ -5126,6 +5128,35 @@
       "loading": "Calculando las señales y la similitud de cada intento. Pueden tardar unos segundos.",
       "ready": "Las señales y la similitud son motivos para mirar un intento, no un veredicto: no cambian la nota. Abrí «Ver entrega» para ver la evidencia.",
       "failed": "No se pudieron leer las señales de este desafío. Las entregas se pueden abrir igual."
+    },
+    "attemptsCountOne": "1 intento",
+    "attemptsCount": "{{ count }} intentos",
+    "annulAttemptFor": "Anular intento {{ number }} de {{ name }}",
+    "filters": {
+      "bar": "Filtros del seguimiento de entregas",
+      "searchLabel": "Buscar alumno",
+      "searchPlaceholder": "Buscar por nombre o legajo…",
+      "clearSearch": "Limpiar búsqueda",
+      "refine": "Tu búsqueda coincide con más de 100 alumnos. Escribí un término más específico."
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "name": "Nombre (A–Z)",
+      "recent": "Inicio más reciente",
+      "status": "Estado",
+      "scoreDesc": "Mayor puntaje",
+      "scoreAsc": "Menor puntaje"
+    },
+    "pagination": {
+      "noun": "alumnos"
+    },
+    "history": {
+      "title": "Historial de intentos",
+      "column": "Historial",
+      "expand": "Ver historial de intentos",
+      "collapse": "Ocultar historial de intentos",
+      "empty": "No hay intentos registrados para este alumno.",
+      "error": "No pudimos cargar el historial de intentos de este alumno."
     }
   },
   "challengeHistory": {
@@ -8763,7 +8794,8 @@
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
         "LIFE": "Vida extra",
-        "AI_CREDITS": "Créditos de IA"
+        "AI_CREDITS": "Créditos de IA",
+        "ROBOT_SKIN": "Skins del robot"
       },
       "priceOne": "{{ amount }} moneda",
       "priceMany": "{{ amount }} monedas",
@@ -8897,7 +8929,9 @@
       "minus": "menos",
       "youHaveLeft": "Te quedan",
       "showMore": "Mostrar más",
-      "showLess": "Mostrar menos"
+      "showLess": "Mostrar menos",
+      "alreadyOwned": "Ya la tenés",
+      "robotSkinEquipNote": "Se equipa desde el robot del IDE"
     },
     "offerForm": {
       "changeType": "Cambiar tipo",
@@ -8956,6 +8990,7 @@
       "nameLimitReached": "Llegaste al máximo de {{ max }} caracteres. No podés escribir más.",
       "descriptionLabel": "Descripción",
       "descriptionPlaceholder": "Contá qué hace este ítem cuando un alumno lo compra",
+      "descriptionCount": " ({used} de {max} caracteres)",
       "pricingTitle": "Precio y disponibilidad",
       "pricingSub": "Dejá vacío lo que no quieras limitar.",
       "priceLabel": "Precio en monedas",
@@ -9044,6 +9079,7 @@
         "priceRange": "Ingresá un entero entre 1 y 999.999 monedas, con hasta 6 dígitos y sin puntos, comas ni espacios.",
         "priceSpecialCharacters": "No están permitidos caracteres especiales",
         "priceOverLimit": "999.999 Max",
+        "valueOverLimit": "{{ max }} Max",
         "priceInvalid": "El precio tiene que ser un número entero positivo.",
         "stockInvalid": "El stock tiene que ser un número entero positivo.",
         "stockBelowSold": "El stock no puede ser menor que las {{ sold }} unidades ya vendidas.",
@@ -9174,7 +9210,8 @@
         "IDEMPOTENCY_CONFLICT": "Conflicto con la clave de compra. Podés reintentar ahora.",
         "LIFE_CAP_REACHED": "Ya alcanzaste el máximo de vidas de este curso. No se te cobró nada.",
         "LIFE_CAP_REACHED_MAX": "Ya alcanzaste el máximo de vidas de este curso (máximo {{ maxLives }}). No se te cobró nada.",
-        "INSUFFICIENT_FUNDS": "No te alcanzan las monedas. No se te cobró nada."
+        "INSUFFICIENT_FUNDS": "No te alcanzan las monedas. No se te cobró nada.",
+        "ALREADY_OWNED": "Ya tenés esta skin. Podés equiparla desde el robot del IDE."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "No estás cursando esta materia",
@@ -9207,7 +9244,8 @@
         "BOOST_XP": "XP",
         "BOOST_COINS": "Monedas",
         "LIFE": "Vidas",
-        "AI_CREDITS": "Créditos de IA"
+        "AI_CREDITS": "Créditos de IA",
+        "ROBOT_SKIN": "Skins del robot"
       },
       "error": {
         "accessDenied": "Tu rol no tiene acceso a la vitrina de alumnos. Si sos docente, gestioná el catálogo desde el curso.",
@@ -9266,7 +9304,8 @@
         "BOOST_XP": "Potenciadores de XP",
         "BOOST_COINS": "Potenciadores de monedas",
         "LIFE": "Vidas extra",
-        "AI_CREDITS": "Créditos de IA"
+        "AI_CREDITS": "Créditos de IA",
+        "ROBOT_SKIN": "Skins del robot"
       },
       "status": {
         "ALL": "Todas",
@@ -9363,7 +9402,8 @@
         "confirm": "Pausar oferta",
         "message": "La oferta se saca de la tienda para los alumnos; quienes ya la compraron la conservan. Podés activarla de nuevo cuando quieras.",
         "title": "¿Pausar \"{{ name }}\"?"
-      }
+      },
+      "skinFixed": "Skin fija: precio y estado los define la plataforma"
     },
     "misc": {
       "list": {
@@ -10052,6 +10092,28 @@
           "externalBenefitPlaceholder": "Ej. Clase de consulta extra o actividad especial",
           "externalDesc": "Detalles del beneficio externo",
           "externalDescPlaceholder": "Detallá las condiciones o cómo se otorgará",
+          "externalIcon": {
+            "note": "Opcional. Los alumnos lo ven en la meta. Sin elegir, se muestra un trofeo.",
+            "hint": "Opcional. Elegí el ícono que ven los alumnos para este beneficio; por defecto es un trofeo.",
+            "changeAria": "Cambiar ícono (actual: {{ shape }})",
+            "shapes": {
+              "shield": "Escudo",
+              "heart": "Corazón",
+              "xp": "Experiencia",
+              "xpBoost": "Boost de XP",
+              "coinsBoost": "Boost de monedas",
+              "coin": "Moneda",
+              "aiToken": "Token de IA",
+              "chest": "Cofre",
+              "chestCheap": "Cofre barato",
+              "chestIron": "Cofre de hierro",
+              "chestEmerald": "Cofre esmeralda",
+              "chestCoins": "Cofre de monedas",
+              "chestHearts": "Cofre de vidas",
+              "fire": "Llama",
+              "trophy": "Trofeo"
+            }
+          },
           "targetAmount": "Meta total de monedas",
           "targetAmountPlaceholder": "Ej. 500",
           "contributionMode": "Modalidad de aporte",
@@ -10486,7 +10548,8 @@
           "BOOST_XP": "XP",
           "BOOST_COINS": "Monedas",
           "LIFE": "Vidas",
-          "AI_CREDITS": "Créditos de IA"
+          "AI_CREDITS": "Créditos de IA",
+          "ROBOT_SKIN": "Skins"
         },
         "sort": {
           "recent": "Recientes",
@@ -10526,7 +10589,8 @@
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
         "LIFE": "Vida extra",
-        "AI_CREDITS": "Créditos de IA"
+        "AI_CREDITS": "Créditos de IA",
+        "ROBOT_SKIN": "Skins del robot"
       },
       "auctions": {
         "title": "Subastas",
@@ -11638,7 +11702,8 @@
       "reasonPlaceholder": "Ej.: verificar un incidente con tu entrega",
       "reasonHint": "Hasta 100 caracteres. Obligatorio para abrir el soporte.",
       "openSupport": "Abrir soporte",
-      "openError": "No se pudo abrir la conversación de soporte."
+      "openError": "No se pudo abrir la conversación de soporte.",
+      "searchHint": "Escribí al menos 2 caracteres para buscar."
     },
     "panel": {
       "partial": {
@@ -16258,7 +16323,8 @@
         "catalog": {
           "search": {
             "label": "Buscar parámetro",
-            "placeholder": "Buscar por clave, nombre o descripción"
+            "placeholder": "Buscar por clave, nombre o descripción",
+            "tooShort": "Escribí al menos 2 letras para buscar."
           },
           "filter": {
             "statusLabel": "Estado del parámetro",
@@ -19910,7 +19976,8 @@
       "filters": {
         "from": "Desde",
         "to": "Hasta",
-        "searchPlaceholder": "Buscar por curso o indicador…",
+        "searchPlaceholder": "Buscar por curso…",
+        "searchUnavailable": "La búsqueda necesita la lista de cursos, que no se pudo cargar: se muestran todos los cursos. Recargá la página para volver a intentarlo.",
         "searchLabel": "Buscar en el resumen",
         "clearSearch": "Limpiar búsqueda",
         "viewMode": "Modo de visualización",
@@ -20144,7 +20211,16 @@
       "options": "Opciones de vista previa",
       "visibility": "Qué ven los alumnos",
       "fieldsTitle": "Datos de los compañeros",
-      "fieldsDescription": "Elegí qué información aparece en las filas de otros alumnos. El nombre y el avatar de los compañeros no se muestran nunca: cada alumno solo se identifica a sí mismo. Cada vista guarda sus propias opciones y la vista previa muestra el resultado.",
+      "conditions": "Condiciones de promoción y riesgo",
+      "recalculate": "Al guardar, se recalculan los puestos y estados de este curso.",
+      "promotionGroup": "Promoción (P90)",
+      "riskGroup": "Riesgo de regularidad (P10)",
+      "maxLostLives": "Máximo de vidas perdidas",
+      "promotionPct": "Porcentaje mínimo de desafíos obligatorios aprobados",
+      "riskPct": "En riesgo si el porcentaje de obligatorios aprobados es menor que",
+      "unconfirmed": "Roadmap devolvió una configuración distinta. Volvé a cargar la página para ver qué valores quedaron guardados.",
+      "invalidThreshold": "Ingresá un número entero dentro del rango permitido.",
+      "fieldsDescription": "En la vista compacta, el nombre y el avatar de los compañeros quedan difuminados. En la vista completa, se muestran. Elegí qué otros datos se ven en cada vista.",
       "fieldVisible": "Visible",
       "fieldHidden": "Difuminado",
       "ownDataVisible": "Cada alumno siempre ve sus propios datos.",
@@ -20165,7 +20241,7 @@
       "scenePreview": "Participantes en el 3D",
       "reservedPreview": "El alumno ve su puesto y hasta dos compañeros cercanos. Los datos se muestran según esta configuración.",
       "podiumHidden": "Podio 3D oculto.",
-      "publishedPreview": "Se muestra la clasificación completa con los datos visibles que elijas abajo.",
+      "publishedPreview": "Se muestra la clasificación completa con los nombres, los avatares y los datos que habilites.",
       "podiumVisible": "Podio 3D disponible.",
       "order": "Criterio de orden"
     },
@@ -20235,7 +20311,7 @@
       "nextEmotes": "Más emotes",
       "useDance": "Usar este baile",
       "useDanceHint": "Lo verán todos en el podio",
-      "needsCharacter": "Armá tu personaje en el puerto para equipar un baile.",
+      "needsCharacter": "Primero guardá tu personaje en el Puerto. Después volvé al podio para equipar este baile.",
       "sceneView": "Ver en 3D",
       "back": "Volver"
     },
@@ -20280,7 +20356,7 @@
         "data": "Datos de este puesto ocultos"
       },
       "subtitle": {
-        "student": "Tu posición en el curso frente a tus compañeros, que aparecen con un nombre anónimo.",
+        "student": "Tu posición en el curso y los puestos cercanos, con la identidad de tus compañeros difuminada.",
         "staff": "Las posiciones del curso, con las zonas de promoción y de riesgo de cada alumno."
       },
       "export": {
@@ -20365,7 +20441,7 @@
         "p90Score": "P90 · corte por nota",
         "p10": "Corte P10 · zona de riesgo",
         "p90Position": "P90 · candidatos a promoción hasta el puesto {{ position }} de {{ total }}",
-        "p10Position": "P10 · inicio del 10 % inferior · puesto {{ position }} de {{ total }}"
+        "p10Position": "P10 · primer alumno en riesgo · puesto {{ position }} de {{ total }}"
       },
       "requirements": {
         "open": "Ver detalle y condiciones de promoción"
@@ -20512,9 +20588,9 @@
       },
       "checklist": {
         "title": "Condiciones para habilitar P90",
-        "lostLives": "No perder vidas",
+        "lostLives": "Vidas perdidas (máximo {{ max }})",
         "lostLivesValue": "{{ n }} perdidas",
-        "mandatory": "Desafíos obligatorios superados",
+        "mandatory": "Desafíos obligatorios superados (mínimo {{ min }} %)",
         "mandatoryEmpty": "Todavía no hay desafíos obligatorios en el curso.",
         "mandatoryEmptyBadge": "Sin desafíos",
         "mandatoryValue": "{{ pct }} % de desafíos obligatorios superados",
@@ -20534,9 +20610,9 @@
       "promo": {
         "title": "Requisitos de promoción",
         "step1": "El ranking ubica primero a quienes cumplen los requisitos de promoción; dentro de cada grupo aplica el criterio configurado y sus desempates. Solo los primeros puestos habilitados entran en P90.",
-        "step2": "Haber completado y aprobado todos los desafíos obligatorios del curso.",
-        "step3": "No haber perdido ninguna vida durante el curso.",
-        "staff": "El ranking ubica primero a quienes aprobaron todos los desafíos obligatorios y nunca perdieron una vida. Dentro de cada grupo aplica el criterio configurado y sus desempates; solo los primeros alumnos habilitados entran en P90."
+        "step2": "Alcanzar el porcentaje mínimo de desafíos obligatorios aprobados que configuró el equipo docente.",
+        "step3": "Mantener las vidas perdidas dentro del máximo configurado para el curso.",
+        "staff": "El ranking ubica primero a quienes cumplen los límites de vidas perdidas y desafíos obligatorios configurados para el curso. Dentro de cada grupo aplica el criterio de orden y sus desempates. Solo los primeros alumnos habilitados entran en P90."
       }
     },
     "cinematic": {
@@ -21124,7 +21200,10 @@
       },
       "balanceAfter": "Saldo total {{ balance }}",
       "unchanged": "Sin cambios",
-      "truncated": "Mostramos solo los {{ count }} movimientos más recientes de cada tipo, así que los totales y la lista pueden estar incompletos. Elegí un período más corto para ver el detalle.",
+      "truncated": "Mostramos solo los {{ count }} movimientos más recientes, así que la lista puede estar incompleta. Elegí un período más corto para ver el resto.",
+      "xpTruncated": "Roadmap nos da solo tus {{ count }} movimientos de XP más recientes, así que el XP del período puede estar incompleto. Elegí un período más corto.",
+      "xpPlacementFailed": "Puede faltar XP en esta página: no pudimos ubicarlo",
+      "totalsFailed": "No pudimos cargar los totales del período",
       "loading": "Cargando movimientos...",
       "loadErrorTitle": "No pudimos cargar tus movimientos",
       "loadErrorDescription": "Volvé a intentarlo en unos segundos.",
@@ -21147,6 +21226,8 @@
         "coinOther": "monedas",
         "lifeOne": "vida",
         "lifeOther": "vidas",
+        "lifeLostOne": "vida perdida",
+        "lifeLostOther": "vidas perdidas",
         "xp": "XP"
       },
       "withChallenge": {
@@ -21198,9 +21279,7 @@
         "otherXp": "Otro movimiento de XP"
       },
       "withItem": "{{ kind }} - {{ item }}",
-      "itemUnits": "{{ item }} ×{{ units }}",
-      "itemsErrorTitle": "No pudimos cargar los movimientos de ítems",
-      "itemsErrorDescription": "Tus movimientos de monedas y vidas siguen disponibles. Probá de nuevo en unos minutos."
+      "itemUnits": "{{ item }} ×{{ units }}"
     },
     "help": {
       "coins": {
@@ -21315,7 +21394,6 @@
         "subtitle": "Todos sus movimientos en la cursada",
         "subtitleWithNumber": "Legajo {{ number }} · todos sus movimientos en la cursada",
         "count": "Movimientos: {{ count }}",
-        "truncated": "Se muestran solo sus {{ count }} movimientos más recientes: los totales salen de esos y el saldo es el actual.",
         "emptyTitle": "Todavía no tiene movimientos",
         "emptyDescription": "Cuando gane o gaste monedas, vidas o ítems en el curso, van a aparecer acá."
       },
@@ -21658,6 +21736,10 @@
       "errorTitle": "No pudimos cargar esta sección",
       "errorHint": "Probá de nuevo en unos segundos.",
       "retry": "Reintentar",
+      "forbidden": {
+        "title": "No tenés acceso a esta sección",
+        "description": "Está disponible para el equipo docente del curso."
+      },
       "roadmap": {
         "title": "Progreso en el mapa",
         "xp": "XP total",
@@ -23656,7 +23738,8 @@
       "dragHint": "Arrastrá una sección para cambiar su orden en el curso.",
       "roadmap": "Roadmap",
       "prerequisitesPendingTitle": "La regla quedó pendiente",
-      "prerequisitesPendingBody": "La sección se creó, pero el roadmap todavía no la sincronizó: los prerrequisitos se van a poder aplicar cuando aparezca en el mapa."
+      "prerequisitesPendingBody": "La sección se creó, pero el roadmap todavía no la sincronizó: los prerrequisitos se van a poder aplicar cuando aparezca en el mapa.",
+      "createdButNotReturned": "La sección se creó, pero no se pudo volver al curso. Revisá el contenido del curso."
     },
     "sectionCard": {
       "expandSubsection": "Desplegar {{ title }}",
@@ -26835,7 +26918,7 @@
         "attemptsTotal": "{{ total }} en total",
         "attemptsFreeOf": "{{ used }} de {{ total }}",
         "attemptsFreeTotal": "{{ total }}",
-        "attemptsFreeUsed": "0",
+        "attemptsFreeUsed": "Ya los usaste",
         "attemptsFreeNone": "0",
         "recoveryAttempts": "Se abre sin vidas; al aprobar recupera una vida",
         "lives": "Vidas",
@@ -27109,7 +27192,14 @@
         "none": "No quedan pendientes",
         "previous": "Pendiente anterior",
         "next": "Pendiente siguiente",
-        "leave": "Salir de los pendientes"
+        "leave": "Salir de los pendientes",
+        "refine": "La búsqueda coincide con demasiados alumnos. Escribí más del nombre para acotarla.",
+        "noMatch": "Ningún intento pendiente coincide con la búsqueda",
+        "sort": {
+          "label": "Orden de los pendientes",
+          "oldest": "Entregas más antiguas primero",
+          "newest": "Entregas más recientes primero"
+        }
       },
       "columns": {
         "challenge": "Desafío",
@@ -27130,6 +27220,9 @@
       "error": {
         "title": "No se pudieron cargar las entregas",
         "description": "Probá de nuevo en unos instantes."
+      },
+      "filters": {
+        "bar": "Filtros de entregas"
       },
       "appealed": {
         "show": "Ver desafíos con apelaciones ({{ count }})",
@@ -28625,11 +28718,13 @@
       "title": "¿Salir sin guardar los cambios?",
       "message": {
         "statement": "La consigna tiene cambios sin guardar.",
-        "saving": "Hay un guardado en curso que todavía no terminó."
+        "saving": "Hay un guardado en curso que todavía no terminó.",
+        "review": "El contenido de la revisión VPCR tiene cambios sin guardar."
       },
       "warning": {
         "statement": "La consigna no se guarda sola: si salís ahora, se pierden sus cambios. Los archivos conservan un borrador local en este navegador.",
-        "saving": "Si salís ahora, puede que el guardado no se complete."
+        "saving": "Si salís ahora, puede que el guardado no se complete.",
+        "review": "El contenido de la revisión no se guarda solo: si salís ahora, se pierden sus cambios. Se conserva un borrador local en este navegador."
       },
       "stay": "Seguir editando",
       "confirm": "Salir sin guardar"
@@ -31223,7 +31318,8 @@
       "locked": "🔒 BLOQUEADA",
       "completed": "★ ★ ★ SUPERADA",
       "inProgress": "⚔️ EN TRAVESÍA"
-    }
+    },
+    "zonesAria": "Zonas"
   },
   "unlockCelebration": {
     "nodeTitle": "Nodo desbloqueado",
@@ -32398,6 +32494,7 @@
       "notFound": "La pregunta no existe o no es tuya.",
       "loadFailed": "No pudimos cargar la pregunta. Volvé a abrirla desde el banco o intentá nuevamente.",
       "updated": "Pregunta guardada como v{{ number }}",
+      "copiesKeepVersion": "Los cuestionarios que ya la usan conservan su versión.",
       "discardFailed": "No se pudo dar de baja la pregunta",
       "copyOf": "Copia de una pregunta existente: cambiá lo que necesites antes de crearla.",
       "copyFailed": "No pudimos cargar la pregunta a duplicar. Podés cargarla desde cero.",
@@ -32411,9 +32508,9 @@
     },
     "impact": {
       "title": "Confirmar el recálculo",
-      "attention": "Algunas notas pueden bajar",
-      "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden bajar.",
-      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden bajar.",
+      "attention": "Algunas notas pueden cambiar",
+      "warning": "Esto recalcula {{ count }} entregas; algunas notas pueden cambiar.",
+      "warningOne": "Esto recalcula 1 entrega; algunas notas pueden cambiar.",
       "requeued": "{{ count }} respuestas vuelven a tu cola de corrección.",
       "requeuedOne": "1 respuesta vuelve a tu cola de corrección.",
       "contentsTitle": "Contenidos afectados",
@@ -32424,7 +32521,7 @@
       "reasonLabel": "Motivo del cambio (opcional)",
       "reasonHint": "Queda registrado junto al recálculo.",
       "confirm": "Recalcular y guardar",
-      "warningMany": "Estos cambios recalculan entregas de {{ questions }} preguntas; algunas notas pueden bajar.",
+      "warningMany": "Estos cambios recalculan entregas de {{ questions }} preguntas; algunas notas pueden cambiar.",
       "questionsTitle": "Preguntas que recalculan",
       "question": "Pregunta {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recálculos",
@@ -33647,6 +33744,13 @@
       "conflictBody": "Alguien guardó otra versión. Si cargás la versión actual, perdés los cambios que hiciste. Si seguís editando, el próximo guardado se hace sobre la versión actual.",
       "conflictLoad": "Cargar la versión actual",
       "conflictKeep": "Seguir editando",
+      "automaticGradingTitle": "El plan necesita la corrección automática",
+      "automaticGradingBody": "El desafío está en «{{ mode }}» y tiene un plan activo. El plan de corrección solo se aplica cuando las pruebas ponen la nota final, y el motor no deja publicarlo en este estado.",
+      "automaticGradingAction": "Cambiar a automático",
+      "automaticGradingPrompt": "«Cómo se corrige» está en «{{ mode }}». El plan solo se aplica si las pruebas ponen la nota final, así que el motor no va a dejar publicar el desafío. ¿Cambiarlo a automático y guardar el plan?",
+      "automaticGradingConfirm": "Cambiar y guardar",
+      "automaticGradingApplied": "El desafío pasó a corrección automática.",
+      "automaticGradingFailed": "No pudimos cambiar la corrección del desafío. Volvé a intentarlo.",
       "simulation": {
         "tabEdit": "Editar",
         "tabTest": "Probar",
@@ -34525,16 +34629,16 @@
     "unsavedLeave": {
       "title": "¿Salir sin guardar los cambios?",
       "message": {
-        "files": "Hay cambios sin guardar en los archivos: {{ files }}.",
+        "files": "Hay cambios sin guardar en el desafío: {{ files }}.",
         "rubric": "Hay cambios sin guardar en la rúbrica: {{ rubric }}.",
-        "both": "Hay cambios sin guardar en los archivos ({{ files }}) y en la rúbrica ({{ rubric }}).",
+        "both": "Hay cambios sin guardar en el desafío ({{ files }}) y en la rúbrica ({{ rubric }}).",
         "budget": "Hay un cambio sin guardar en el presupuesto de turnos del asistente.",
         "saving": "Hay un guardado en curso que todavía no terminó."
       },
       "warning": {
-        "files": "Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "files": "Tus cambios conservan un borrador local en este navegador, pero no están guardados en el desafío.",
         "rubric": "La rúbrica no se guarda sola: si salís ahora, se pierden sus cambios.",
-        "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Los archivos conservan un borrador local en este navegador, pero no están guardados en el desafío.",
+        "both": "La rúbrica no se guarda sola y sus cambios se pierden si salís. Tus cambios conservan un borrador local en este navegador, pero no están guardados en el desafío.",
         "budget": "El presupuesto no se guarda solo: si salís ahora, se pierde el cambio.",
         "saving": "Si salís ahora, puede que el guardado no se complete."
       },
@@ -34594,10 +34698,6 @@
       "csharpBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en C# (.NET 10 y MSTest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`Shipping.ShippingCostCents`, en `src/Exercise/Shipping.cs`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `ArgumentOutOfRangeException`.\n\n## Qué se pide\n\nEl proyecto compila y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\ndotnet test visible/VisibleTests.csproj\n```\n\nUn fallo de compilación es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "javascriptBugFixingReadme": "# Envíos: costo de despacho\n\nProyecto de ejemplo en JavaScript (Node 22 y Vitest) para un desafío de **corrección de errores**.\n\n## Qué hace\n\n`shippingCostCents`, en `src/shipping.js`, calcula lo que paga el cliente por el envío. Los importes van en centavos (enteros), así que no hay redondeos.\n\n## Reglas\n\n- El envío estándar cuesta 799 centavos (7,99).\n- Si el total del carrito es de 5000 centavos (50,00) **o más**, el envío estándar es gratis.\n- El servicio express suma siempre 1500 centavos (15,00), también cuando el envío estándar es gratis.\n- Un total negativo no es válido: se rechaza con `RangeError`.\n\n## Qué se pide\n\nEl proyecto se ejecuta y los tests visibles pasan, pero hay un error que esos tests no detectan. Encontralo y corregilo sin romper el resto del comportamiento. Los tests de la corrección, que no ves, comprueban las reglas de arriba.\n\n## Cómo validar\n\n```\nnpm ci\nnpm test\n```\n\nUn error de sintaxis, o un `npm` que no arranca, es un problema distinto del error que tenés que corregir: revisá tu código antes de seguir.",
       "typescriptRefactoringReadme": "# Entradas: tabla de precios\n\nProyecto de ejemplo en TypeScript (Node 22 y Vitest) para un desafío de **refactorización**.\n\n## Qué hace\n\n`priceCents`, en `src/ticket-pricer.ts`, calcula el precio de una entrada en centavos (enteros) según la edad, si la persona es estudiante, si es fin de semana y si es socia.\n\n## Reglas (el comportamiento actual es correcto)\n\n| Categoría | Quién | Precio base | Recargo de fin de semana |\n| --- | --- | --- | --- |\n| Niñez | menos de 12 años | 600 | 100 |\n| Mayores | 65 años o más | 800 | 100 |\n| Estudiante | de 12 a 64 años, estudiante | 900 | 200 |\n| General | el resto | 1200 | 200 |\n\n- La edad decide antes que el indicador de estudiante.\n- Ser socia o socio descuenta 100 centavos a cualquier entrada.\n- Una edad negativa se rechaza con `RangeError`.\n\n## Qué se pide\n\nRefactorizá `priceCents` para que el código sea más simple y menos repetitivo **sin cambiar ningún precio**. Los tests que no ves comprueban que el comportamiento se mantiene y la política del desafío mide cuánto mejoró el código.\n\n## Cómo validar\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nUn error de compilación de TypeScript, o un `npm` que no arranca, no es parte del ejercicio: revisá tu código antes de seguir.",
-      "unavailableNotJava": "El desafío de ejemplo solo existe para Java y, en corrección de errores y refactorización, también para TypeScript y C#; en corrección de errores, también para JavaScript: este desafío usa otro lenguaje o tipo.",
-      "unavailableBackendExcluded": "El desafío de ejemplo es el proyecto Java y la evaluación no selecciona al backend. Agregalo a selected_components en tests/composition-evaluation.json para cargarlo.",
-      "unavailableComposed": "El desafío de ejemplo no se ofrece sobre un proyecto compuesto (carpeta components/), porque lo dejaría con dos árboles incompatibles.",
-      "unavailablePending": "Esperá a que termine de prepararse la plantilla del repositorio: después vas a poder cargar el ejemplo.",
       "tooltipBugFixing": "Reemplaza los archivos por un ejemplo de corrección de errores: su código inicial tiene un error que un test privado detecta a propósito",
       "tooltipRefactoring": "Reemplaza los archivos por un ejemplo de refactorización: su código inicial funciona y la política de tests/refactoring.yml mide cuánto mejora",
       "confirmMessageBugFixing": "Se reemplazará el borrador actual por un ejemplo de corrección de errores, cuyo código inicial falla un test privado a propósito. No se guarda nada hasta que presiones Guardar.",
@@ -34695,7 +34795,117 @@
       "javaOnly": "Solo se corren los tests del proyecto Java: plantá el bug en Java. El frontend acompaña al desafío pero no se corrige.",
       "eitherProject": "Se corren los tests del proyecto Java y los del frontend: el bug puede estar en cualquiera de los dos. Alcanza con que un test privado falle en uno de ellos."
     },
-    "budgetInvalid": "El presupuesto de turnos del asistente tiene un valor inválido: corregilo en «Ejecución y límites»."
+    "budgetInvalid": "El presupuesto de turnos del asistente tiene un valor inválido: corregilo en «Ejecución y límites».",
+    "risk": {
+      "confirm": {
+        "message": "{{ rule }} Modificarlo puede romper la ejecución y la corrección y dejar el ejercicio inutilizable. ¿Querés continuar?",
+        "confirm": "Abrir igual",
+        "rules": {
+          "compositionJson": {
+            "title": "Configuración del stack",
+            "description": "Describe la configuración del stack del ejercicio y se genera automáticamente."
+          },
+          "evaluationJson": {
+            "title": "Configuración de la evaluación",
+            "description": "Describe qué se evalúa y dónde, y se genera automáticamente."
+          },
+          "gradingYml": {
+            "title": "Configuración de la corrección",
+            "description": "Describe cómo se ejecuta y se corrige el ejercicio, y se genera automáticamente."
+          },
+          "hiddenDotnetRestore": {
+            "title": "Configuración de los tests ocultos",
+            "description": "Describe cómo se preparan los tests ocultos para la corrección."
+          }
+        }
+      },
+      "banner": {
+        "critical": "Archivo crítico"
+      },
+      "move": {
+        "title": "Mover un archivo protegido",
+        "message": "{{ rule }} Si lo renombrás o lo movés, la plataforma puede dejar de encontrarlo. ¿Continuar?",
+        "confirm": "Continuar"
+      },
+      "level": {
+        "critical": "Archivo crítico: cambiarlo puede romper la corrección de todas las entregas",
+        "caution": "Archivo sensible: revisá el aviso antes de cambiarlo"
+      },
+      "rules": {
+        "compositionJson": "Describe los componentes (ids, carpetas, tecnología, stack); la plataforma lo congela al publicar y de ahí sale cómo se ejecuta y se corrige, así que cambiar id, root, stack_id o technology_id rompe la ejecución y la corrección.",
+        "tpiReserved": "Es una carpeta reservada de la plataforma; los archivos que se agreguen ahí se descartan al armar el template y no llegan al alumno.",
+        "evaluationJson": "Define qué componentes se califican, dónde está el código de cada uno (source_root) y sus tests ocultos; si se cambia, el Sandbox puede no encontrar el código del alumno y la corrección falla con INFRA_FAILED recién después de las entregas.",
+        "gradingYml": "Define el entorno, los límites y las suites de la corrección; un error acá hace que el Sandbox rechace o no califique las entregas.",
+        "hiddenTests": "Cada test oculto tiene que estar en la carpeta de su componente; si se mueve fuera, la suite queda sin componente (GRADING_SUITE_WITHOUT_COMPONENT) y no se puede publicar.",
+        "hiddenJavaTests": "Los tests ocultos de Java tienen que estar en el paquete ar.edu.utn.hidden; si cambia el paquete o la ruta, los selectores de grading.yml dejan de encontrarlos.",
+        "starterTest": "Es un test que siempre pasa y suma 1 punto por cualquier código; si es el único test del componente, ese componente se aprueba sin resolver nada.",
+        "hiddenDotnetRestore": "Son el par exacto que el Sandbox restaura en modo bloqueado; si se cambia uno sin el otro, la restauración falla y no se corrige nada.",
+        "gitignore": "Excluye node_modules/, target/, dist/, .angular/, bin/ y obj/; si se quitan esas entradas, se suben carpetas generadas, la validación da error y el repo puede pasar los límites de tamaño.",
+        "pom": "La corrección no usa Maven: compila solo con los jars de la imagen, Spring Boot 4.0.9 y Java 21, sin red. Revisá las líneas marcadas antes de cambiarlas.",
+        "applicationProperties": "Configura cómo arranca el backend en el Desktop y en la corrección; revisá las líneas marcadas.",
+        "schemaSql": "Define las tablas que crea la app al iniciar; si se cambia sin actualizar entidades y tests, la app no arranca o los tests ocultos fallan.",
+        "dataSql": "Carga los datos de ejemplo, que deben ser siempre los mismos; si se cambian, los tests ocultos que esperan esas filas fallan.",
+        "testApplicationProperties": "Al corregir pisa al de src/main/resources; si se agrega o se cambia, la configuración en la corrección es distinta a la del Desktop.",
+        "applicationClass": "Es la clase principal de Spring Boot que levantan los tests ocultos; si se renombra, se mueve de paquete o se quita @SpringBootApplication, los tests no pueden iniciar la app.",
+        "visibleTests": "La corrección compila todo el componente junto; si un test visible no compila, todo el componente queda en 0.",
+        "mavenWrapper": "No se usan (no hace falta el wrapper); si se agregan con rutas fuera del componente, fallan, porque el proyecto no corre en la raíz del repo.",
+        "ngPackageJson": "El Desktop instala y levanta el frontend desde este archivo; revisá las líneas marcadas.",
+        "ngPackageLock": "Es obligatorio y fija las versiones exactas que instala npm ci; si se borra o queda desincronizado con package.json, la instalación falla y el alumno no puede levantar el frontend.",
+        "ngAngularJson": "Configura cómo compila y se sirve el frontend en el Desktop; revisá las líneas marcadas.",
+        "ngTsconfig": "Define el modo strict, el target ES2022 y la resolución bundler; es obligatorio y, si se cambia, el código puede dejar de compilar en el Desktop.",
+        "ngTsconfigApp": "Define qué archivos compila la app (src/main.ts); es obligatorio y, si se cambia, Angular no encuentra el punto de entrada.",
+        "ngProxyConf": "Reenvía /api al backend usando process.env.TPI_API_TARGET, que inyecta el Desktop; si se pone localhost o una URL fija, el frontend no llega al backend dentro de la sesión.",
+        "ngEntryFiles": "Son archivos obligatorios del layout Angular; si se renombran o se mueven, el template no valida y el frontend no levanta.",
+        "jsPackage": "La corrección los ignora y usa sus propias librerías (vitest 5.0.3, jsdom 31, TypeScript 5.9.3); si se importa un paquete que no está ahí, los tests ocultos fallan.",
+        "jsTsconfig": "La corrección los ignora y compila con tsc --strict y flags fijos; si se relaja la configuración, el código compila en el Desktop pero falla al corregir.",
+        "jsBundlerConfig": "La corrección usa su propia configuración (jsdom con globals: true); si se personaliza, puede comportarse distinto en el Desktop y en la corrección.",
+        "dotnetGlobalJson": "Fija el SDK 10.0.401; si se cambia, el proyecto no compila con el SDK de la imagen.",
+        "dotnetPackagesLock": "La restauración es en modo bloqueado y sin red; si se cambia o queda desincronizado con el .csproj, la restauración falla.",
+        "dotnetNugetConfig": "Apunta al caché local de paquetes; si se agregan fuentes externas, fallan porque no hay red.",
+        "dotnetExerciseCsproj": "Su ruta es fija y los tests la referencian; si se mueve o se le agregan Target, Exec, Import o UsingTask, falla la validación o la compilación.",
+        "dotnetBuildProps": "Se ejecutarían en la compilación del alumno, así que agregarlos es un error de validación."
+      },
+      "lines": {
+        "compositionIdentity": "El id, el stack_id y el technology_id definen cómo se ejecuta y se corrige el componente; cambiarlos rompe la ejecución y la corrección.",
+        "compositionRoot": "La carpeta de cada componente tiene que coincidir con la carpeta real y con el source_root de la evaluación (components/<id> en el backend con stack, frontend en el front); si se mueve a mano, deja de coincidir con los tests y la corrección.",
+        "compositionTests": "Indica dónde están los tests visibles; si no coincide con la carpeta real, el alumno no puede ejecutar sus tests desde el Desktop.",
+        "evaluationSourceRoot": "Indica dónde está el código del componente que se califica; si no coincide con la carpeta real, el Sandbox no encuentra el código del alumno.",
+        "gradingProfile": "Define el entorno de corrección (java21-spring, java21-junit, node22-vitest, dotnet10-mstest); si se cambia, el Sandbox rechaza todas las entregas porque no coincide con el perfil que despacha la plataforma.",
+        "gradingSuiteToComponent": "Lo genera la plataforma y asigna cada suite a un componente; si se edita a mano, puede quedar una suite sin componente y la configuración de corrección se vuelve inválida.",
+        "gradingLimits": "Define el tiempo y la memoria de cada corrección; si se pasa del máximo del perfil (60 s en Spring), la entrega se rechaza o se corta por timeout.",
+        "gradingClasses": "Nombra las clases o archivos de test que se ejecutan; si se renombra o mueve un test sin actualizarlo, la suite no ejecuta nada y ese puntaje se pierde.",
+        "hiddenJavaPackage": "Los tests ocultos de Java tienen que estar en el paquete ar.edu.utn.hidden; si cambia el paquete, los selectores de grading.yml dejan de encontrarlos.",
+        "pomDependencies": "La corrección no usa Maven sino solo los jars ya incluidos en la imagen (web, data-jpa, actuator, h2, test, springdoc 3.2.0); si se agrega otra dependencia, compila en tu máquina pero en la corrección no compila y todos sacan 0.",
+        "pomParent": "La corrección usa siempre Spring Boot 4.0.9; si se cambia la versión, el código que use APIs distintas no compila al corregir.",
+        "pomJavaVersion": "El entorno es Java 21; si se cambia, las características de otra versión fallan en el Desktop o en la corrección.",
+        "pomBootPlugin": "El botón Ejecutar del Desktop lo usa para correr mvn spring-boot:run; si se quita, el alumno no puede levantar el backend.",
+        "pomExtraBuild": "Los plugins y repositorios extra no existen en la corrección, que no tiene red, y en el Desktop necesitan descargas; si se agregan, la ejecución puede fallar o tardar.",
+        "propsServerPort": "El Desktop y el frontend esperan el backend en el puerto 8080; si se cambia, el servidor no se detecta como iniciado y el frontend no lo encuentra.",
+        "propsServerAddress": "El backend tiene que escuchar en todas las interfaces; si se pone 127.0.0.1 o localhost, el frontend y la vista de la API no pueden llegar a él.",
+        "propsDatasource": "Configura H2 en memoria (jdbc:h2:mem:...;DB_CLOSE_DELAY=-1); si se cambia a otra base o se le saca DB_CLOSE_DELAY, la app no arranca o pierde los datos, porque la corrección no tiene red ni otra base.",
+        "propsSqlInit": "El esquema y los datos de ejemplo salen de schema.sql y data.sql, con ddl-auto=none; si se cambia, la base queda vacía o duplicada y los tests ocultos fallan.",
+        "propsSpringdoc": "Define las rutas de OpenAPI y Swagger UI que usa la vista de la API del Desktop; si se cambian, esa vista deja de funcionar.",
+        "propsManagement": "/actuator/health es la verificación de arranque del stack; si se desactiva o se mueve, el backend nunca se da por iniciado.",
+        "applicationClass": "Es la clase principal de Spring Boot que levantan los tests ocultos; si se renombra, se mueve de paquete o se quita @SpringBootApplication, los tests no pueden iniciar la app.",
+        "packageStart": "El Desktop ejecuta npm start, que tiene que ser ng serve --host 0.0.0.0 --proxy-config proxy.conf.js; sin --host 0.0.0.0 el servidor no se detecta y sin el proxy /api no llega al backend.",
+        "packageInstallScripts": "Los scripts de instalación están prohibidos por seguridad; si se agregan, la validación del template da error.",
+        "packageDependencies": "Las dependencias del alumno salen del lockfile del template; si se agregan o se cambian versiones, el alumno tiene que descargarlas, y en entornos sin red la ejecución falla.",
+        "packageAngularVersions": "El template usa Angular ^22 con TypeScript ~6.0 sobre Node 22; si se cambia de versión, puede quedar incompatible con Node 22 o con el builder configurado.",
+        "packageUnsupportedSources": "Las dependencias desde git, http, file: o una ruta no están soportadas; si se usan, la validación del template da error.",
+        "angularBuilder": "Usa @angular/build:application y @angular/build:dev-server; si se cambia el builder, el ng serve del Desktop puede dejar de funcionar.",
+        "angularServe": "Un puerto o host distinto hace que el Desktop no detecte el servidor, y si se quita el proxy se cortan las llamadas a la API.",
+        "angularEntryFiles": "Apuntan a src/main.ts, src/index.html y tsconfig.app.json; si se renombran esos archivos sin actualizar estas opciones, el frontend no compila.",
+        "proxyTarget": "Reenvía /api al backend usando process.env.TPI_API_TARGET, que inyecta el Desktop; si se pone localhost o una URL fija, el frontend no llega al backend dentro de la sesión.",
+        "globalJsonVersion": "Fija el SDK 10.0.401; si se cambia, el proyecto no compila con el SDK de la imagen.",
+        "nugetSources": "Apunta al caché local de paquetes; si se agregan fuentes externas, fallan porque no hay red.",
+        "csprojTargets": "Agregar Target, Exec, Import o UsingTask al .csproj hace que falle la validación o la compilación.",
+        "csprojPackages": "Los paquetes que no están en el caché de la imagen no se pueden restaurar sin red, así que agregarlos genera una advertencia y probablemente un fallo al corregir."
+      },
+      "tag": {
+        "critical": "Crítico",
+        "caution": "Sensible"
+      }
+    }
   },
   "sokoban": {
     "routeTitle": "Depósito — Bloques de Código",
@@ -34853,6 +35063,7 @@
       "invalid": "Escribí una fecha real con el formato dd/mm/aaaa.",
       "outOfRange": "Elegí una fecha dentro del rango permitido."
     },
+    "close": "Cerrar",
     "unknownValue": "Sin especificar"
   },
   "groupProgress": {
@@ -36326,9 +36537,8 @@
     "totals": {
       "weights": "Peso total: {{ p }} %",
       "weightsHint": "Cada peso es el porcentaje de la nota que vale la prueba, y entre todos tienen que sumar 100 %.",
-      "weightsMissing": "Los pesos suman {{ total }} %: faltan {{ amount }} %.",
-      "weightsOver": "Los pesos suman {{ total }} %: sobra {{ amount }} %.",
-      "adjustWeights": "Ajustar a 100 manteniendo proporciones",
+      "weightsMissing": "Los pesos suman {{ total }} %: faltan {{ amount }} %. Corregilos o usá «Repartir en partes iguales».",
+      "weightsOver": "Los pesos suman {{ total }} %: sobra {{ amount }} %. Corregilos o usá «Repartir en partes iguales».",
       "tooManyMethods": "Hay más de 500 métodos en total. Quitá métodos de alguna prueba.",
       "tooManyClasses": "Hay más de 500 clases en total. Quitá alguna prueba.",
       "tooManyTests": "Hay más de 100 pruebas. Quitá las que sobren.",
@@ -36364,7 +36574,7 @@
         "classRequired": "Indicá la clase de test.",
         "classInvalid": "El nombre de la clase no es válido: usá identificadores Java separados por punto.",
         "classNotInTree": "La clase ya no está en los tests del desafío. Elegí otra.",
-        "methodsRequired": "Elegí al menos un método",
+        "methodsRequired": "Elegí al menos un método.",
         "invalidName": "\"{{ name }}\" no es un nombre de método válido.",
         "duplicate": "\"{{ name }}\" está repetido.",
         "tooMany": "Máximo 100 métodos por prueba.",
@@ -36420,7 +36630,7 @@
         "idDuplicate": "Ya hay otra prueba con este ID.",
         "pointsRequired": "Indicá el peso.",
         "pointsMin": "El peso mínimo es 1 %.",
-        "pointsDecimals": "Usá hasta 2 decimales.",
+        "pointsDecimals": "Usá hasta 5 decimales.",
         "pointsMax": "El peso máximo es 100 %.",
         "scoringRequired": "Elegí un modo de puntaje.",
         "scoringInvalid": "Elegí un modo de puntaje válido.",
@@ -36458,7 +36668,6 @@
       "methodsSkippedMany": "Se omitieron {{ count }} métodos que ya están en otra prueba: un método solo puede estar en una.",
       "actionDuplicateMax": "Duplicar (máximo de 100 alcanzado)",
       "actionsMore": "Más acciones de {{ name }}",
-      "classFqnHint": "{{ name }} · componente {{ component }}",
       "scoringHintProportional": "Suma según las pruebas que pasan.",
       "scoringHintAllOrNothing": "Suma solo si pasan todos los métodos.",
       "classFieldLabel": "Clase de test"
@@ -36478,11 +36687,15 @@
       "diffTitle": "Cambios respecto de lo guardado",
       "diffLoading": "Cargando el comparador de cambios...",
       "noChanges": "No hay cambios respecto de la versión guardada.",
-      "lineSummary": "{{ added }} líneas agregadas y {{ removed }} líneas eliminadas.",
+      "lineSummary": "{{ added }} y {{ removed }}.",
+      "linesAddedOne": "1 línea agregada",
+      "linesAddedMany": "{{ count }} líneas agregadas",
+      "linesRemovedOne": "1 línea eliminada",
+      "linesRemovedMany": "{{ count }} líneas eliminadas",
       "neverPublishedTitle": "Todavía no hay una versión guardada",
       "neverPublishedBody": "Este desafío no tiene un archivo grading.yml guardado, así que no hay nada con qué comparar. El YAML de arriba es lo que vas a guardar.",
       "valid": "Listo para guardar",
-      "validWithDiff": "Listo para guardar: {{ added }} líneas agregadas y {{ removed }} quitadas en el YAML.",
+      "validWithDiff": "Listo para guardar: {{ added }} y {{ removed }} en el YAML.",
       "blockedErrorsOne": "Este YAML todavía no se puede guardar: 1 prueba tiene errores.",
       "blockedErrorsMany": "Este YAML todavía no se puede guardar: {{ count }} pruebas tienen errores.",
       "noTests": "No hay pruebas. El YAML no tiene suites todavía.",
@@ -36521,7 +36734,8 @@
         "byClass": "Una por cada {{ what }} del repo…",
         "byClassMax": "Una por cada {{ what }} del repo… (máximo de 100 alcanzado)",
         "import": "Importar desde archivo…",
-        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)"
+        "importMax": "Importar desde archivo… (máximo de 100 alcanzado)",
+        "importNoTree": "Importar desde archivo… (el repo no tiene tests para leer)"
       },
       "emptySearch": {
         "title": "Ninguna prueba coincide.",
@@ -36556,13 +36770,14 @@
         "selectNone": "Ninguna",
         "groupAriaLabel": "{{ classPlural }} disponibles",
         "summaryWillCreate": "Se van a crear {{ count }} {{ testLabel }}.",
+        "summaryWillCreateOne": "Se va a crear 1 prueba.",
         "summaryMustSelect": "Marcá al menos una.",
         "summaryOver": "Solo caben {{ room }} más: el máximo es 100 pruebas. Desmarcá {{ excess }}.",
         "okButton": "Crear {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Crear",
         "cancel": "Cancelar"
       },
-      "importDrawer": {
+      "importModal": {
         "title": "Importar pruebas desde un archivo",
         "help": "Cargá varias pruebas de una vez desde un archivo.",
         "downloadJson": "Descargar plantilla JSON",
@@ -36572,7 +36787,7 @@
         "replaceWarning": "Se van a reemplazar los datos de {{ count }} {{ testLabel }} (nombre, métodos, peso, modo y visibilidad). Podés deshacerlo después.",
         "existingSingular": "prueba existente",
         "existingPlural": "pruebas existentes",
-        "summaryReady": "{{ count }} {{ testLabel }} ({{ added }} nuevas, {{ updated }} actualizaciones)",
+        "summaryReady": "{{ count }} {{ testLabel }} (nuevas: {{ added }}, actualizaciones: {{ updated }})",
         "summaryOmitted": " · {{ count }} con errores, se omiten",
         "badgeNew": "Nueva",
         "badgeUpdate": "Actualiza",
@@ -36587,18 +36802,21 @@
         "okButtonEmpty": "Importar",
         "cancel": "Cancelar",
         "chooseFile": "Elegir archivo",
-        "canUndo": "Podés deshacerlo después."
+        "noFreeMethods": "Todos los métodos del repo ya están en alguna prueba. La plantilla solo muestra el formato: no se puede importar tal cual."
       },
       "importErrors": {
         "fileEmpty": "El archivo está vacío.",
         "notText": "El archivo no es de texto. Usá un .json o un .csv.",
-        "jsonInvalid": "El JSON no es válido: {{ detail }}",
+        "jsonInvalid": "El JSON no es válido en la línea {{ line }}, columna {{ column }}.",
+        "jsonInvalidNoPosition": "El JSON no es válido.",
+        "badExtension": "Solo se aceptan archivos .json o .csv.",
+        "multipleFiles": "Soltaste varios archivos: soltá uno solo.",
         "wrongShape": "Esperaba una lista de pruebas o un objeto con la clave \"pruebas\".",
         "noTests": "El archivo no tiene pruebas.",
         "csvNoNameColumn": "Al CSV le falta la columna \"nombre\" en la primera fila.",
         "tooMany": "Con este archivo habría {{ total }} pruebas y el máximo es {{ max }}.",
         "missingName": "Falta el nombre.",
-        "badPoints": "Peso: ingresá un número de 1 a 100, con hasta 2 decimales.",
+        "badPoints": "Peso: ingresá un número de 1 a 100, con hasta 5 decimales.",
         "badScoring": "Puntaje: usá \"proporcional\" o \"todo_o_nada\".",
         "badVisibility": "Visibilidad: usá \"detalle\", \"estado\" o \"puntaje\".",
         "classMissing": "{{ classLabel }}: «{{ className }}» no existe en el repo.",
@@ -36615,10 +36833,9 @@
         "deletedMultiple": "{{ count }} pruebas eliminadas.",
         "bulkMode": "Cambiaste el modo de puntaje en {{ count }} pruebas.",
         "bulkVis": "Cambiaste qué ve el alumno en {{ count }} pruebas.",
-        "imported": "Importación: {{ added }} nuevas y {{ updated }} actualizadas.",
+        "imported": "Importación lista (nuevas: {{ added }}, actualizadas: {{ updated }}).",
         "created": "Se crearon {{ count }} pruebas.",
         "split": "Pesos repartidos en partes iguales.",
-        "adjust": "Pesos ajustados a 100.",
         "button": "Deshacer",
         "pendingCount": " ({{ count }} en espera)"
       },
@@ -39331,8 +39548,6 @@
           "median": "Mediana",
           "noScore": "Sin notas",
           "distributionCaption": "Distribución de la nota final de los alumnos que ya tienen nota",
-          "largeCohort": "Este curso tiene más de {{ limit }} alumnos: las cuentas se hacen en el navegador y pueden tardar en cargar.",
-          "sourceLocal": "Calculado en el navegador con las notas de Engine.",
           "updatedAt": "Datos al {{ date }}.",
           "noData": {
             "title": "Todavía no hay notas",
@@ -40588,7 +40803,8 @@
         "difficulty": "Dificultad",
         "modalityLocked": "Con {{ language }} sólo está disponible: {{ modality }}.",
         "ideTutorial": "Desafío tutorial del IDE",
-        "ideTutorialHint": "No da experiencia ni monedas. Es informativo, a modo de tutorial para el alumno."
+        "ideTutorialHint": "No da experiencia ni monedas. Es informativo, a modo de tutorial para el alumno.",
+        "ideTutorialRulesNotice": "El tutorial no usa IA, reintentos, nota de aprobación, ítems, tiempo límite, experiencia ni monedas: quedan apagados y no hace falta configurarlos."
       },
       "dateTime": {
         "weekdays": {
@@ -43060,6 +43276,12 @@
     }
   },
   "teacherAttempt": {
+    "appeals": {
+      "title": "Apelación pendiente",
+      "one": "Una respuesta de este intento tiene una apelación sin resolver.",
+      "many": "{{ count }} respuestas de este intento tienen una apelación sin resolver.",
+      "link": "Ir a Apelaciones"
+    },
     "title": "Entrega del intento",
     "back": "Calificaciones",
     "backToTracking": "Seguimiento de entregas",
@@ -44822,7 +45044,7 @@
     "course": {
       "availabilityTitle": "Disponibilidad",
       "visible": "Visible para los alumnos",
-      "visibleHint": "Al guardar con esta opción activa, el desafío se publica. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos del nodo. Publicar requiere el contenido listo.",
+      "visibleHint": "El desafío se publica al crearlo. Esta opción solo controla su visibilidad en este curso. Para iniciarlo, el alumno también debe cumplir las fechas y los prerrequisitos.",
       "visibleHintExisting": "Si lo desmarcás, el nodo queda no disponible hasta que lo habilites.",
       "prerequisitesTitle": "Prerrequisito para desbloquear el nodo",
       "modeLabel": "El alumno tiene que completar",
@@ -44860,15 +45082,16 @@
     "reviewStep": {
       "title": "Revisá y creá el desafío",
       "hint": "Mirá cómo queda. Con «Cambiar» volvés al paso que corresponde.",
-      "publishTitle": "Se publica al guardar",
-      "publishBody": "Los alumnos lo ven apenas lo creás.",
-      "toDraft": "Dejar en borrador",
-      "draftTitle": "Queda en borrador",
-      "draftBody": "Los alumnos no lo van a ver hasta que lo publiques.",
-      "toPublish": "Publicar al guardar",
+      "publishTitle": "Visible para los alumnos",
+      "publishBody": "El desafío se publica al crearlo. Los alumnos podrán acceder desde este curso cuando cumplan las fechas y los prerrequisitos.",
+      "toDraft": "Ocultar en el curso",
+      "draftTitle": "Oculto para los alumnos",
+      "draftBody": "El desafío se publica al crearlo, pero queda oculto en este curso. Para mostrarlo después, activá su visibilidad en el curso.",
+      "toPublish": "Mostrar en el curso",
       "errorTitle": "No pudimos crear el desafío",
       "baselineWaitTitle": "Validando el desafío",
       "baselineWaitBody": "Estamos corriendo los tests contra el código original. Lo publicamos apenas termine; suele tardar menos de un minuto y puede llegar a unos minutos.",
+      "automaticGrading": "Cambiar a corrección automática y publicar",
       "mapLine": "Aprueba {{ threshold }} · {{ xp }} XP",
       "changeLabel": "Cambiar {{ step }}",
       "icon": "Ícono",
@@ -44884,8 +45107,7 @@
       "noClose": "Sin fecha de cierre",
       "prerequisites": "Prerrequisitos",
       "questions": "Preguntas",
-      "create": "Crear desafío",
-      "saveDraft": "Guardar borrador"
+      "create": "Crear desafío"
     },
     "review": {
       "name": "Nombre",
@@ -45015,6 +45237,7 @@
       "nodeNameTaken": "Ya hay un nodo activo con ese nombre en la sección. Elegí otro nombre.",
       "nodeFailed": "El desafío se guardó, pero no pudimos agregarlo a la sección. Tocá «Reintentar»: no se crea otro.",
       "enableFailed": "El desafío quedó publicado, pero el nodo no se habilitó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
+      "hideFailed": "El desafío quedó publicado, pero el nodo no se ocultó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
       "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo."
     },
@@ -45044,7 +45267,7 @@
         "title": "Cómo se arma el práctico",
         "description": "Elegí la modalidad y las tecnologías. Al terminar, el desafío se arma en su editor.",
         "technologyMissing": "Elegí al menos una tecnología.",
-        "draftNotice": "Al terminar se arma el desafío en su editor. Queda en borrador, con su nodo oculto, hasta que lo publiques.",
+        "draftNotice": "Al continuar se crea el borrador y se abre en su editor. Cuando guardes el contenido y termines la creación, el desafío se publica según la visibilidad elegida para este curso.",
         "buildInEditor": "Armar en el editor"
       },
       "publishRequiredTitle": "Contenido obligatorio",
@@ -45072,7 +45295,7 @@
         "runsPending": "Se confirma al verificar las tecnologías",
         "noTechnologies": "Todavía no elegiste tecnologías.",
         "starts": "Queda",
-        "startsDraft": "En borrador, con su nodo oculto",
+        "startsDraft": "En borrador hasta terminar la creación",
         "modalities": {
           "ALGORITHMS_WITH_AUTOMATIC_TESTS": "El alumno escribe la solución y los tests ocultos la corrigen.",
           "BUG_FIXING": "El código trae un bug: el alumno lo arregla hasta que pasen los tests.",
@@ -45198,7 +45421,7 @@
       "prerequisiteSome": "Con prerrequisitos",
       "mandatory": "Obligatorio",
       "mandatoryHint": "Cuenta para completar la unidad y en el ranking.",
-      "visibleHint": "Se publica al guardar. El alumno igual necesita cumplir fechas y prerrequisitos.",
+      "visibleHint": "Controla la visibilidad en este curso. El desafío se publica al crearlo; el alumno también debe cumplir fechas y prerrequisitos.",
       "prerequisitesTitle": "Prerrequisitos",
       "summaryOne": "Tiene que completar 1 elemento antes: {{ names }}",
       "summaryAll": "Tiene que completar {{ count }} elementos antes: {{ names }}",
@@ -47560,5 +47783,233 @@
         }
       }
     }
+  },
+  "vpcr": {
+    "files": "Archivos",
+    "submittedAt": "Enviado",
+    "autoGrade": {
+      "title": "Calificación automática",
+      "quality": "Puntaje",
+      "sourceAutomatic": "Calculada automáticamente",
+      "gradedAt": "Calificada"
+    },
+    "submittedReview": "Revisión enviada",
+    "loadingContent": "Cargando contenido de revisión...",
+    "loadingReview": "Cargando la revisión...",
+    "errorLoadingTitle": "Error al cargar el contenido",
+    "errorLoadingMessage": "No se pudo cargar el contenido de revisión de código entre pares.",
+    "untitled": "Sin título",
+    "pullRequest": "Solicitud de cambios",
+    "prTitle": "Título",
+    "prDescription": "Descripción",
+    "prAuthor": "Autor",
+    "prNumber": "Número del PR",
+    "prStateLabel": "Estado del PR",
+    "headBranch": "Branch de origen",
+    "baseBranch": "Branch destino",
+    "conventions": "Convenciones",
+    "codeChanges": "Cambios en el código",
+    "submitReview": "Enviar revisión",
+    "yourComments": "Tus comentarios",
+    "noCommentsYet": "Aún no hay comentarios",
+    "addComment": "Agregar comentario",
+    "file": "Archivo",
+    "side": "Lado",
+    "targetType": "Tipo de objetivo",
+    "targetTypeFile": "Archivo",
+    "targetTypePrMessage": "Mensaje del PR",
+    "sideOld": "Original",
+    "sideNew": "Modificado",
+    "branchRole": "Rol del branch",
+    "branchRoleSource": "Origen",
+    "branchRoleTarget": "Destino",
+    "prPart": "Parte del PR",
+    "prPartTitle": "Título",
+    "prPartDescription": "Descripción",
+    "prPartBranch": "Branch",
+    "prPartGeneral": "General",
+    "commentBody": "Cuerpo del comentario",
+    "commentPlaceholder": "Escribe tu comentario aquí...",
+    "suggestedFix": "Solución sugerida",
+    "suggestedFixPlaceholder": "Escribe la solución sugerida aquí...",
+    "decision": "Decisión",
+    "decisionApprove": "Aprobar",
+    "decisionRequestChanges": "Solicitar cambios",
+    "decisionCommentOnly": "Solo comentar",
+    "submissionSummary": "Resumen de la revisión",
+    "summarizeYourReview": "Resumí tu revisión de código...",
+    "submissionSuccess": "Revisión enviada correctamente",
+    "submissionError": "No pudimos enviar la revisión",
+    "submissionAlreadySubmitted": "La revisión ya fue enviada",
+    "severity": "Gravedad",
+    "severityBlocker": "Bloqueante",
+    "severityMajor": "Mayor",
+    "severityMinor": "Menor",
+    "severitySuggestion": "Sugerencia",
+    "fileStatusAdded": "Agregado",
+    "fileStatusRemoved": "Eliminado",
+    "fileStatusModified": "Modificado",
+    "fileStatusUnchanged": "Sin cambios",
+    "fileStatusUnknown": "Desconocido",
+    "noFilesToDisplay": "No hay archivos para mostrar",
+    "noNewlineAtEnd": "Sin salto de línea final",
+    "previewRequired": "Generá una vista previa antes de continuar.",
+    "statusReady": "Publicado",
+    "statusDraft": "Borrador",
+    "statusEmpty": "Sin contenido",
+    "version": "Versión",
+    "markReady": "Marcar como listo",
+    "expectedFindings": "Hallazgos esperados",
+    "unavailableTitle": "Contenido de revisión no disponible",
+    "unavailableBody": "No hay una versión publicada de esta revisión para tu intento.",
+    "backToCourse": "Volver al curso",
+    "startLine": "Línea inicial",
+    "endLine": "Línea final",
+    "selectedRange": "Rango seleccionado",
+    "programmingLanguage": {
+      "java": "Java",
+      "javascript": "JavaScript",
+      "typescript": "TypeScript",
+      "csharp": "C#"
+    },
+    "prState": {
+      "OPEN": "Abierto",
+      "DRAFT": "Borrador",
+      "MERGED": "Fusionado",
+      "CLOSED": "Cerrado"
+    },
+    "errors": {
+      "load": "No pudimos cargar el contenido de la revisión. Probá de nuevo.",
+      "preview": "No pudimos generar la vista previa. Revisá los archivos e intentá de nuevo.",
+      "anchor": "No pudimos validar el ancla. Elegí un rango del diff actual.",
+      "save": "No pudimos guardar el borrador. Probá de nuevo.",
+      "ready": "No pudimos publicar el contenido. Revisá los problemas e intentá de nuevo.",
+      "forbidden": "No tenés permisos para realizar esta acción.",
+      "notFound": "No encontramos la revisión solicitada.",
+      "conflict": "Otra persona guardó cambios mientras editabas. Revisá la versión vigente.",
+      "validation": "Revisá los campos marcados y volvé a intentar.",
+      "submit": "No pudimos enviar la revisión. Probá de nuevo en unos segundos.",
+      "invalidComment": "Revisá el comentario antes de agregarlo.",
+      "submissionReadTitle": "No pudimos leer tu entrega",
+      "submissionUnavailable": "No pudimos verificar si ya enviaste esta revisión. Tu borrador local se sigue guardando y podés reintentar.",
+      "conflictIncoming": "La versión {{ version }} llegó mientras editabas. Tus cambios quedan en el borrador local hasta que la tomes.",
+      "conflictIncomingUnknown": "Llegó una versión más nueva mientras editabas. Tus cambios quedan en el borrador local hasta que la tomes.",
+      "conflictTakeIncoming": "Tomar la versión entrante",
+      "conflictResolved": "La versión entrante ya está en pantalla.",
+      "submissionConflict": "Existe una versión más reciente de tu envío. Por favor, revisa los cambios."
+    },
+    "teacher": {
+      "noSubmissionTitle": "Todavía no hay una revisión",
+      "noSubmissionBody": "El alumno no envió una revisión para este intento."
+    },
+    "localDraft": {
+      "restoreTitle": "Hay un borrador local",
+      "restoreMessage": "Encontramos un borrador guardado en este navegador para esta versión. ¿Querés restaurarlo o descartarlo?",
+      "authoringRestoreMessage": "Encontramos cambios de autoría guardados en este navegador. No reemplazan el borrador guardado en el servidor.",
+      "restore": "Restaurar borrador",
+      "discard": "Descartar borrador",
+      "unavailableTitle": "No se pudo acceder al borrador local",
+      "storageError": "No pudimos leer o guardar el borrador en este navegador. Podés continuar y guardar o enviar los cambios manualmente.",
+      "invalid": "El borrador local no es válido y se descartó. Podés continuar con el contenido del servidor.",
+      "incompatible": "El borrador no es compatible con los límites de esta revisión. Descartalo o revisá su contenido.",
+      "versionUnavailable": "No pudimos identificar la versión del contenido; este borrador no se puede guardar en el navegador.",
+      "saving": "Guardando el borrador en este navegador...",
+      "saved": "Borrador guardado en este navegador."
+    },
+    "validation": {
+      "filesRequired": "Agregá al menos un archivo.",
+      "filesLimit": "Podés agregar hasta 10 archivos.",
+      "invalidFileExtension": "Sin soporte para el formato indicado en el archivo.",
+      "duplicatePath": "No puede haber dos archivos con la misma ruta.",
+      "fileContentRequired": "El archivo necesita contenido original o modificado.",
+      "fileBytes": "Un archivo supera el tamaño máximo de 128 KiB.",
+      "fileLines": "Un archivo supera el máximo de 1.000 líneas.",
+      "fileChangeRequired": "Al menos un archivo tiene que tener cambios.",
+      "fileNoChange": "Este archivo no tiene cambios.",
+      "previewRequired": "Generá una vista previa actual antes de publicar.",
+      "findingRequired": "Agregá al menos un hallazgo con un ancla válida.",
+      "commentBodyRequired": "Escribí el cuerpo del comentario.",
+      "commentBodyLimit": "El comentario supera el máximo de caracteres.",
+      "suggestedFixLimit": "La solución sugerida supera el máximo de caracteres.",
+      "fileRequired": "Elegí un archivo.",
+      "startLineRequired": "Indicá una línea inicial válida.",
+      "endLineRequired": "La línea final tiene que ser mayor o igual que la inicial.",
+      "sideRequired": "Elegí el lado del diff.",
+      "prPartRequired": "Elegí la parte del PR.",
+      "branchRoleRequired": "Elegí el rol del branch.",
+      "commentsLimit": "Llegaste al máximo de comentarios.",
+      "commentsRequired": "Agregá al menos un comentario antes de enviar.",
+      "summaryLimit": "El resumen supera el máximo de caracteres.",
+      "anchorRequired": "Elegí un rango y un hallazgo para el ancla.",
+      "anchorFileRequired": "El ancla y el hallazgo tienen que pertenecer al mismo archivo.",
+      "prNumberInvalid": "El número de pull request tiene que ser un número entero positivo.",
+      "titleRequired": "Poné un título para el desafío.",
+      "statementRequired": "Escribí la consigna del desafío.",
+      "findingIncomplete": "Cada hallazgo necesita título, archivo y al menos un ancla.",
+      "submission": "La revisión todavía no se puede enviar"
+    },
+    "authoring": {
+      "title": "Crear Revisión de Código entre Pares",
+      "basicInfo": "Información básica",
+      "titleLabel": "Título",
+      "statementLabel": "Enunciado",
+      "languageLabel": "Lenguaje de programación",
+      "unsupportedLanguageTitle": "Lenguaje de programación no compatible",
+      "unsupportedLanguageMessage": "Esta revisión usa un lenguaje que esta versión no admite. Elegí uno disponible para poder editarla.",
+      "draftSaved": "Borrador guardado correctamente",
+      "published": "Contenido publicado correctamente",
+      "noFiles": "No hay archivos",
+      "addFile": "Agregar archivo",
+      "preview": "Vista previa del diff",
+      "filePath": "Ruta del archivo",
+      "originalContent": "Contenido original",
+      "modifiedContent": "Contenido modificado",
+      "noPreview": "No hay vista previa disponible",
+      "loadExample": "Cargar ejemplo inicial",
+      "noContentTitle": "Todavía no hay contenido",
+      "noContentBody": "Guardá un borrador o cargá el ejemplo inicial para empezar.",
+      "messageTitle": "Estado de la autoría",
+      "problemsTitle": "Revisá estos puntos",
+      "conventionsLabel": "Convenciones de revisión",
+      "conventionsHint": "Una convención por línea.",
+      "filesHint": "Cada archivo usa una ruta relativa con una extensión compatible con el lenguaje seleccionado. Podés usar null para indicar alta o baja.",
+      "noFilesHint": "Agregá al menos un archivo para poder previsualizar.",
+      "addFinding": "Agregar hallazgo",
+      "findingsHint": "Los hallazgos son privados: el alumno no los ve. Para publicar, al menos uno necesita un ancla vigente.",
+      "findingTitle": "Título del hallazgo",
+      "findingExplanation": "Explicación",
+      "noAnchors": "Todavía no tiene anclas.",
+      "noFindings": "No hay hallazgos esperados",
+      "noFindingsHint": "Agregá al menos uno para poder publicar la revisión.",
+      "previewStale": "La vista previa quedó desactualizada",
+      "previewStaleHint": "Volvé a generar la vista previa después de editar el contenido.",
+      "warnings": "Advertencias",
+      "anchorTitle": "Anclar un hallazgo en el diff",
+      "anchorHint": "Elegí un hallazgo y un rango del diff.",
+      "attachAnchor": "Agregar ancla",
+      "previewHint": "Generá la vista previa para revisar el diff y anclar hallazgos.",
+      "anchorAdded": "Ancla agregada al hallazgo.",
+      "fixProblems": "Corregí los puntos indicados y volvé a intentar.",
+      "exampleTitle": "Revisión de código: descuentos",
+      "exampleStatement": "Revisá el cambio del servicio de descuentos. Identificá los problemas de negocio, dejá comentarios anclados en el diff y elegí una decisión.",
+      "exampleConventions": "Los descuentos deben respetar el monto mínimo definido.\nUn comentario debe explicar el impacto y proponer una corrección.",
+      "examplePrTitle": "Aplicar descuentos a los totales",
+      "examplePrDescription": "Se agregan reglas de descuento para clientes estándar y miembros al servicio de totales.",
+      "exampleFinding1Title": "Se excluye incorrectamente el subtotal mínimo exacto",
+      "exampleFinding1Explanation": "El mínimo es inclusivo, pero esta comparación omite un subtotal de exactamente 100.00.",
+      "exampleFinding2Title": "Las pruebas no cubren el límite inclusivo del mínimo",
+      "exampleFinding2Explanation": "Las pruebas cubren montos por debajo y por encima del mínimo, pero no el valor exacto.",
+      "readyAfterSave": "Se guardó el borrador, pero hay cambios nuevos sin guardar. Revisalos y volvé a marcarlo listo.",
+      "warningNoFinalNewlineOriginal": "El archivo original no tiene salto de línea final: el diff muestra la última línea como modificada.",
+      "warningNoFinalNewlineModified": "El archivo modificado no tiene salto de línea final: el diff muestra la última línea como modificada.",
+      "warningNoChanges": "Este archivo no tiene cambios: el diff no muestra nada para revisar.",
+      "warningUnknown": "La vista previa informó una condición que esta pantalla todavía no puede explicar.",
+      "removeFile": "Quitar el archivo {{ path }}",
+      "removeFinding": "Quitar el hallazgo {{ title }}",
+      "pullRequest": "Solicitud de extracción"
+    },
+    "diffLineAdded": "Agregada",
+    "diffLineRemoved": "Eliminada",
+    "submissionStatusSubmitted": "Enviada"
   }
 }

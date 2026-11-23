@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericCallout,
   GenericEmptyState,
   GenericSkeleton,
   GenericStat,
@@ -32,10 +31,6 @@ import {
   FINAL_SCORE_BUCKETS,
   GradesSummaryGradebook,
 } from '../../data-access/cohort-grades-summary.models';
-import {
-  GRADES_SUMMARY_LOCAL_STUDENT_LIMIT,
-  exceedsLocalSummaryLimit,
-} from '../../data-access/cohort-grades-summary.view';
 import { CohortGradesHeatmapComponent } from '../cohort-grades-heatmap/cohort-grades-heatmap.component';
 import { CohortSummarySectionComponent } from '../cohort-summary-section/cohort-summary-section.component';
 
@@ -57,7 +52,6 @@ const KEYS = 'dashboards.course.summary.grades';
     CohortSummarySectionComponent,
     DashboardAccessibleChartComponent,
     ErrorStateComponent,
-    GenericCallout,
     GenericEmptyState,
     GenericSkeleton,
     GenericStat,
@@ -85,17 +79,10 @@ export class CohortGradesSummaryComponent {
   readonly gradesLink = input<readonly string[] | null>(null);
   readonly retry = output<void>();
 
-  protected readonly limit = GRADES_SUMMARY_LOCAL_STUDENT_LIMIT;
-
   /** Whether the section is open: it starts closed and opens on its own. */
   protected readonly open = signal(false);
 
   protected readonly hasData = computed<boolean>(() => this.summary()?.status === 'AVAILABLE');
-
-  protected readonly largeCohort = computed<boolean>(() => {
-    const data = this.summary();
-    return !!data && data.source === 'local' && exceedsLocalSummaryLimit(data.students.total);
-  });
 
   protected readonly distribution = computed(() =>
     FINAL_SCORE_BUCKETS.map(bucket => ({

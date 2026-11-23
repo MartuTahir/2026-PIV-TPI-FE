@@ -54,6 +54,7 @@ class HttpStub {
   fail = false;
   categories: NotificationCategoriesResponse = { categories: [] };
   readonly listParams: RequestOptions['params'][] = [];
+  readonly posts: string[] = [];
 
   get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     if (endpoint.endsWith('/categories')) {
@@ -92,7 +93,8 @@ class HttpStub {
     return of(undefined as T);
   }
 
-  post<T>(): Observable<T> {
+  post<T>(endpoint: string): Observable<T> {
+    this.posts.push(endpoint);
     return of(undefined as T);
   }
 }
@@ -219,6 +221,14 @@ describe('NotificationsPageComponent', () => {
 
   it('pages by ten', () => {
     expect(HISTORY_PAGE_SIZE).toBe(10);
+  });
+
+  it('marks every notice as read through the service', () => {
+    create();
+
+    fixture.componentInstance.markAllRead();
+
+    expect(http.posts.some(endpoint => endpoint.endsWith('/read-all'))).toBe(true);
   });
 
   it('loads the page and filters written in the URL', () => {

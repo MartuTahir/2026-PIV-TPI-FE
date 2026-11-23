@@ -5002,6 +5002,7 @@
     },
     "publication": {
       "invalidState": "The challenge cannot be published in its current state. Refresh the page to check its state.",
+      "gradingPlanModeConflict": "This practical challenge has a grading plan, which only applies when the tests set the final grade. Change the grading to automatic, or remove the grading plan, and publish again.",
       "freezeRejected": "The challenge setup cannot be published yet: the practical service refused to freeze its content. Review the practical configuration and save again.",
       "baselineNotReady": "The base run of the content is still in progress: wait a few seconds and try to publish again.",
       "validating": "Validating the challenge against the original code before publishing it. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
@@ -5062,7 +5063,7 @@
     "appealsTooltip": "Student appeals pending review for this questionnaire",
     "appealsError": "Could not check appeals",
     "appealsNoContent": "No questionnaire associated",
-    "summaryNote": "The summary counts unique students by their latest attempt; the table shows one row per attempt. Includes active enrollments and former students with attempts. The score is the raw value reported by the grader, with no fixed scale.",
+    "summaryNote": "The summary and table show one student per row based on their latest attempt; expand a row to see their full history. The score is the raw value reported by the grader, with no fixed scale.",
     "hideNotStarted": "Hide students who have not started",
     "otherCount": "Other states: {{ count }}.",
     "empty": "No students or submissions",
@@ -5094,7 +5095,8 @@
       "score": "Score",
       "action": "Action",
       "signals": "Signals to review",
-      "similarity": "Similarity"
+      "similarity": "Similarity",
+      "attempts": "Attempts"
     },
     "types": {
       "THEORETICAL": "Theoretical",
@@ -5126,6 +5128,35 @@
       "loading": "Calculating the signals and the similarity of each attempt. It can take a few seconds.",
       "ready": "Signals and similarity are reasons to look at an attempt, not a verdict: they do not change the grade. Open \"View submission\" to see the evidence.",
       "failed": "The signals of this challenge could not be read. The submissions can still be opened."
+    },
+    "attemptsCountOne": "1 attempt",
+    "attemptsCount": "{{ count }} attempts",
+    "annulAttemptFor": "Cancel attempt {{ number }} of {{ name }}",
+    "filters": {
+      "bar": "Submission tracking filters",
+      "searchLabel": "Search student",
+      "searchPlaceholder": "Search by name or student number…",
+      "clearSearch": "Clear search",
+      "refine": "Your search matches more than 100 students. Enter a more specific term."
+    },
+    "sort": {
+      "label": "Sort by",
+      "name": "Name (A–Z)",
+      "recent": "Most recent start",
+      "status": "Status",
+      "scoreDesc": "Highest score",
+      "scoreAsc": "Lowest score"
+    },
+    "pagination": {
+      "noun": "students"
+    },
+    "history": {
+      "title": "Attempt history",
+      "column": "History",
+      "expand": "View attempt history",
+      "collapse": "Hide attempt history",
+      "empty": "No attempts recorded for this student.",
+      "error": "We could not load this student’s attempt history."
     }
   },
   "challengeHistory": {
@@ -8763,7 +8794,8 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "priceOne": "{{ amount }} coin",
       "priceMany": "{{ amount }} coins",
@@ -8897,7 +8929,9 @@
       "minus": "minus",
       "youHaveLeft": "Remaining",
       "showMore": "Show more",
-      "showLess": "Show less"
+      "showLess": "Show less",
+      "alreadyOwned": "You already own it",
+      "robotSkinEquipNote": "Equip it from the IDE robot"
     },
     "offerForm": {
       "changeType": "Change type",
@@ -8956,6 +8990,7 @@
       "nameLimitReached": "You reached the {{ max }}-character maximum. You cannot type any more.",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "Say what this item does when a student buys it",
+      "descriptionCount": " ({used} of {max} characters)",
       "pricingTitle": "Price and availability",
       "pricingSub": "Leave empty whatever you do not want to limit.",
       "priceLabel": "Price in coins",
@@ -9044,6 +9079,7 @@
         "priceRange": "Enter a whole number between 1 and 999,999 coins, with up to 6 digits and no periods, commas or spaces.",
         "priceSpecialCharacters": "Special characters are not allowed",
         "priceOverLimit": "999,999 max",
+        "valueOverLimit": "{{ max }} max",
         "priceInvalid": "The price must be a positive whole number.",
         "stockInvalid": "The stock must be a positive whole number.",
         "stockBelowSold": "The stock cannot be lower than the {{ sold }} units already sold.",
@@ -9174,7 +9210,8 @@
         "IDEMPOTENCY_CONFLICT": "Conflict with the purchase key. You can retry now.",
         "LIFE_CAP_REACHED": "You have already reached the maximum lives for this course. Nothing was charged.",
         "LIFE_CAP_REACHED_MAX": "You have already reached the maximum lives for this course (maximum {{ maxLives }}). Nothing was charged.",
-        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged."
+        "INSUFFICIENT_FUNDS": "You do not have enough coins. Nothing was charged.",
+        "ALREADY_OWNED": "You already own this skin. Equip it from the IDE robot."
       },
       "enrollment": {
         "NOT_ENROLLED_TITLE": "You are not taking this subject",
@@ -9207,7 +9244,8 @@
         "BOOST_XP": "XP",
         "BOOST_COINS": "Coins",
         "LIFE": "Lives",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "error": {
         "accessDenied": "Your role has no access to the student storefront. If you are a teacher, manage the catalog from the course.",
@@ -9266,7 +9304,8 @@
         "BOOST_XP": "XP boosters",
         "BOOST_COINS": "Coin boosters",
         "LIFE": "Extra lives",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "status": {
         "ALL": "All",
@@ -9363,7 +9402,8 @@
         "confirm": "Pause offer",
         "message": "The offer leaves the shop for the students; whoever already bought it keeps it. You can activate it again any time.",
         "title": "Pause \"{{ name }}\"?"
-      }
+      },
+      "skinFixed": "Fixed skin: price and status are set by the platform"
     },
     "misc": {
       "list": {
@@ -10052,6 +10092,28 @@
           "externalBenefitPlaceholder": "E.g. Extra office hours or special activity",
           "externalDesc": "External benefit details",
           "externalDescPlaceholder": "Detail conditions or how it will be granted",
+          "externalIcon": {
+            "note": "Optional. Students see it on the goal. Without a choice, a trophy shows.",
+            "hint": "Optional. Pick the icon students see for this benefit; by default it is a trophy.",
+            "changeAria": "Change icon (current: {{ shape }})",
+            "shapes": {
+              "shield": "Shield",
+              "heart": "Heart",
+              "xp": "Experience",
+              "xpBoost": "XP boost",
+              "coinsBoost": "Coins boost",
+              "coin": "Coin",
+              "aiToken": "AI token",
+              "chest": "Chest",
+              "chestCheap": "Cheap chest",
+              "chestIron": "Iron chest",
+              "chestEmerald": "Emerald chest",
+              "chestCoins": "Coin chest",
+              "chestHearts": "Life chest",
+              "fire": "Flame",
+              "trophy": "Trophy"
+            }
+          },
           "targetAmount": "Total coin target",
           "targetAmountPlaceholder": "E.g. 500",
           "contributionMode": "Contribution mode",
@@ -10486,7 +10548,8 @@
           "BOOST_XP": "XP",
           "BOOST_COINS": "Coins",
           "LIFE": "Lives",
-          "AI_CREDITS": "AI credits"
+          "AI_CREDITS": "AI credits",
+          "ROBOT_SKIN": "Skins"
         },
         "sort": {
           "recent": "Newest",
@@ -10526,7 +10589,8 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life",
-        "AI_CREDITS": "AI credits"
+        "AI_CREDITS": "AI credits",
+        "ROBOT_SKIN": "Robot skins"
       },
       "auctions": {
         "title": "Auctions",
@@ -11638,7 +11702,8 @@
       "reasonPlaceholder": "E.g.: verify an incident with your submission",
       "reasonHint": "Up to 100 characters. Required to open the support chat.",
       "openSupport": "Open support",
-      "openError": "Could not open the support conversation."
+      "openError": "Could not open the support conversation.",
+      "searchHint": "Type at least 2 characters to search."
     },
     "panel": {
       "partial": {
@@ -16258,7 +16323,8 @@
         "catalog": {
           "search": {
             "label": "Search parameter",
-            "placeholder": "Search by key, name or description"
+            "placeholder": "Search by key, name or description",
+            "tooShort": "Type at least 2 letters to search."
           },
           "filter": {
             "statusLabel": "Parameter status",
@@ -19910,7 +19976,8 @@
       "filters": {
         "from": "From",
         "to": "To",
-        "searchPlaceholder": "Search by course or indicator…",
+        "searchPlaceholder": "Search by course…",
+        "searchUnavailable": "Search needs the list of courses, which could not be loaded: every course is shown. Reload the page to try again.",
         "searchLabel": "Search summary",
         "clearSearch": "Clear search",
         "viewMode": "Display mode",
@@ -20144,7 +20211,16 @@
       "options": "Preview options",
       "visibility": "What students see",
       "fieldsTitle": "Classmates' data",
-      "fieldsDescription": "Choose which information appears in other students' rows. Peers' names and avatars are never shown: each student only sees their own identity. Each view has its own settings, and the preview shows the result.",
+      "conditions": "Promotion and risk criteria",
+      "recalculate": "Saving recalculates positions and statuses for this course.",
+      "promotionGroup": "Promotion (P90)",
+      "riskGroup": "At risk (P10)",
+      "maxLostLives": "Maximum lives lost",
+      "promotionPct": "Minimum percentage of required challenges passed",
+      "riskPct": "At risk when the percentage passed is below",
+      "unconfirmed": "Roadmap returned different settings. Reload the page to see which values were saved.",
+      "invalidThreshold": "Enter a whole number within the allowed range.",
+      "fieldsDescription": "The compact view obscures classmates’ names and avatars. The full view displays them. Choose which other data appears in each view.",
       "fieldVisible": "Visible",
       "fieldHidden": "Blurred",
       "ownDataVisible": "Students can always see their own data.",
@@ -20165,7 +20241,7 @@
       "scenePreview": "Participants in the 3D view",
       "reservedPreview": "Students see their position and up to two nearby classmates. Data follows these settings.",
       "podiumHidden": "3D podium hidden.",
-      "publishedPreview": "The full ranking shows the classmates' data you choose below.",
+      "publishedPreview": "The full ranking shows classmates’ names, avatars, and the other data you enable.",
       "podiumVisible": "3D podium available.",
       "order": "Ranking criterion"
     },
@@ -20235,7 +20311,7 @@
       "nextEmotes": "More emotes",
       "useDance": "Use this dance",
       "useDanceHint": "Everyone will see it on the podium",
-      "needsCharacter": "Build your character at the harbor to equip a dance.",
+      "needsCharacter": "Save your character at the harbor first. Then return to the podium to equip this dance.",
       "sceneView": "View in 3D",
       "back": "Back"
     },
@@ -20280,7 +20356,7 @@
         "data": "Data for this position is hidden"
       },
       "subtitle": {
-        "student": "Your place in the course against your classmates, who show under an anonymous name.",
+        "student": "Your place in the course and nearby positions, with classmates’ identities obscured.",
         "staff": "The places of the course, with the promotion and risk zones of each student."
       },
       "export": {
@@ -20365,7 +20441,7 @@
         "p90Score": "P90 · grade cutoff",
         "p10": "P10 cutoff · risk zone",
         "p90Position": "P90 · promotion candidates through position {{ position }} of {{ total }}",
-        "p10Position": "P10 · start of bottom 10% · position {{ position }} of {{ total }}"
+        "p10Position": "P10 · first student at risk · position {{ position }} of {{ total }}"
       },
       "requirements": {
         "open": "View details and promotion requirements"
@@ -20512,9 +20588,9 @@
       },
       "checklist": {
         "title": "Conditions for a P90 place",
-        "lostLives": "Lose no lives",
+        "lostLives": "Lives lost (maximum {{ max }})",
         "lostLivesValue": "{{ n }} lost",
-        "mandatory": "Mandatory challenges passed",
+        "mandatory": "Mandatory challenges passed (minimum {{ min }}%)",
         "mandatoryEmpty": "There are no mandatory challenges in the course yet.",
         "mandatoryEmptyBadge": "No challenges",
         "mandatoryValue": "{{ pct }} % of mandatory challenges passed",
@@ -20534,9 +20610,9 @@
       "promo": {
         "title": "Promotion requirements",
         "step1": "The ranking places students who meet the promotion requirements first, then applies the configured criterion and its tiebreakers within each group. Only the top eligible places enter P90.",
-        "step2": "Complete and pass every mandatory challenge in the course.",
-        "step3": "Never lose a life during the course.",
-        "staff": "The ranking places students who passed every mandatory challenge and never lost a life first. Within each group it applies the configured criterion and its tiebreakers; only the top eligible students enter P90."
+        "step2": "Meet the course minimum for the percentage of mandatory challenges passed.",
+        "step3": "Keep the number of lives lost within the course limit.",
+        "staff": "The ranking places students who meet the course thresholds for lives lost and mandatory challenges first. Within each group it applies the ranking criterion and its tiebreakers. Only the top eligible students enter P90."
       }
     },
     "cinematic": {
@@ -21124,7 +21200,10 @@
       },
       "balanceAfter": "Total balance {{ balance }}",
       "unchanged": "No change",
-      "truncated": "We only show the {{ count }} most recent movements of each kind, so the totals and the list may be incomplete. Pick a shorter period to see the detail.",
+      "truncated": "We only show the {{ count }} most recent movements, so the list may be incomplete. Choose a shorter period to see the rest.",
+      "xpTruncated": "Roadmap only gives us your {{ count }} most recent XP movements, so the XP of the period may be incomplete. Choose a shorter period.",
+      "xpPlacementFailed": "Some XP may be missing from this page: we could not place it",
+      "totalsFailed": "We could not load the totals of the period",
       "loading": "Loading movements...",
       "loadErrorTitle": "We could not load your movements",
       "loadErrorDescription": "Try again in a few seconds.",
@@ -21147,6 +21226,8 @@
         "coinOther": "coins",
         "lifeOne": "life",
         "lifeOther": "lives",
+        "lifeLostOne": "life lost",
+        "lifeLostOther": "lives lost",
         "xp": "XP"
       },
       "withChallenge": {
@@ -21198,9 +21279,7 @@
         "otherXp": "Other XP movement"
       },
       "withItem": "{{ kind }} - {{ item }}",
-      "itemUnits": "{{ item }} ×{{ units }}",
-      "itemsErrorTitle": "We could not load your item movements",
-      "itemsErrorDescription": "Your coin and life movements are still available. Try again in a few minutes."
+      "itemUnits": "{{ item }} ×{{ units }}"
     },
     "help": {
       "coins": {
@@ -21315,7 +21394,6 @@
         "subtitle": "Every movement in the course",
         "subtitleWithNumber": "File {{ number }} · every movement in the course",
         "count": "Movements: {{ count }}",
-        "truncated": "Only their {{ count }} most recent movements are shown: the totals come from those, and the balance is the current one.",
         "emptyTitle": "No movements yet",
         "emptyDescription": "When they earn or spend coins, lives or items in the course, they will show up here."
       },
@@ -21658,6 +21736,10 @@
       "errorTitle": "We could not load this section",
       "errorHint": "Try again in a few seconds.",
       "retry": "Retry",
+      "forbidden": {
+        "title": "You don't have access to this section",
+        "description": "It is available to the course teaching team."
+      },
       "roadmap": {
         "title": "Roadmap progress",
         "xp": "Total XP",
@@ -23656,7 +23738,8 @@
       "dragHint": "Drag a section to change its order in the course.",
       "roadmap": "Roadmap",
       "prerequisitesPendingTitle": "The rule is still pending",
-      "prerequisitesPendingBody": "The section was created, but the roadmap has not synced it yet: the prerequisites can be applied once it shows up on the map."
+      "prerequisitesPendingBody": "The section was created, but the roadmap has not synced it yet: the prerequisites can be applied once it shows up on the map.",
+      "createdButNotReturned": "The section was created, but the app could not return to the course. Check the course content."
     },
     "sectionCard": {
       "expandSubsection": "Expand {{ title }}",
@@ -26835,7 +26918,7 @@
         "attemptsTotal": "{{ total }} in total",
         "attemptsFreeOf": "{{ used }} of {{ total }}",
         "attemptsFreeTotal": "{{ total }}",
-        "attemptsFreeUsed": "0",
+        "attemptsFreeUsed": "All used",
         "attemptsFreeNone": "0",
         "recoveryAttempts": "Opens with no lives; passing it recovers one",
         "lives": "Lives",
@@ -27008,7 +27091,14 @@
         "none": "No pending corrections left",
         "previous": "Previous pending attempt",
         "next": "Next pending attempt",
-        "leave": "Leave the pending list"
+        "leave": "Leave the pending list",
+        "refine": "The search matches too many students. Type more of the name to narrow it down.",
+        "noMatch": "No pending attempt matches the search",
+        "sort": {
+          "label": "Order of the pending attempts",
+          "oldest": "Oldest submissions first",
+          "newest": "Newest submissions first"
+        }
       },
       "columns": {
         "challenge": "Challenge",
@@ -27029,6 +27119,9 @@
       "error": {
         "title": "The submissions could not be loaded",
         "description": "Try again in a moment."
+      },
+      "filters": {
+        "bar": "Submission filters"
       },
       "appealed": {
         "show": "View challenges with appeals ({{ count }})",
@@ -28625,11 +28718,13 @@
       "title": "Leave without saving the changes?",
       "message": {
         "statement": "The statement has unsaved changes.",
-        "saving": "A save is still in progress."
+        "saving": "A save is still in progress.",
+        "review": "The VPCR authoring content has unsaved changes."
       },
       "warning": {
         "statement": "The statement is not saved on its own: if you leave now, its changes are lost. The files keep a local draft in this browser.",
-        "saving": "If you leave now, the save may not complete."
+        "saving": "If you leave now, the save may not complete.",
+        "review": "The review content is not saved on its own: if you leave now, its changes are lost. A local draft is kept in this browser."
       },
       "stay": "Keep editing",
       "confirm": "Leave without saving"
@@ -31223,7 +31318,8 @@
       "locked": "🔒 LOCKED",
       "completed": "★ ★ ★ COMPLETED",
       "inProgress": "⚔️ IN PROGRESS"
-    }
+    },
+    "zonesAria": "Zones"
   },
   "unlockCelebration": {
     "nodeTitle": "Node unlocked",
@@ -32398,6 +32494,7 @@
       "notFound": "The question does not exist or is not yours.",
       "loadFailed": "We could not load the question. Open it from the bank again or retry.",
       "updated": "Question saved as v{{ number }}",
+      "copiesKeepVersion": "Quizzes that already use it keep their version.",
       "discardFailed": "The question could not be retired",
       "copyOf": "Copy of an existing question: change what you need before creating it.",
       "copyFailed": "We could not load the question to duplicate. You can start from scratch.",
@@ -32411,9 +32508,9 @@
     },
     "impact": {
       "title": "Confirm the recalculation",
-      "attention": "Some grades may go down",
-      "warning": "This recalculates {{ count }} submissions; some grades may go down.",
-      "warningOne": "This recalculates 1 submission; some grades may go down.",
+      "attention": "Some grades may change",
+      "warning": "This recalculates {{ count }} submissions; some grades may change.",
+      "warningOne": "This recalculates 1 submission; some grades may change.",
       "requeued": "{{ count }} answers go back to your grading queue.",
       "requeuedOne": "1 answer goes back to your grading queue.",
       "contentsTitle": "Affected contents",
@@ -32424,7 +32521,7 @@
       "reasonLabel": "Reason for the change (optional)",
       "reasonHint": "It is recorded with the recalculation.",
       "confirm": "Recalculate and save",
-      "warningMany": "These changes recalculate submissions of {{ questions }} questions; some grades may go down.",
+      "warningMany": "These changes recalculate submissions of {{ questions }} questions; some grades may change.",
       "questionsTitle": "Questions that recalculate",
       "question": "Question {{ number }}: {{ statement }}",
       "recalculations": "{{ count }} recalculations",
@@ -33647,6 +33744,13 @@
       "conflictBody": "Someone saved another version. If you load the current version, you lose your changes. If you keep editing, the next save is made on top of the current version.",
       "conflictLoad": "Load the current version",
       "conflictKeep": "Keep editing",
+      "automaticGradingTitle": "The plan needs automatic grading",
+      "automaticGradingBody": "The challenge is set to \"{{ mode }}\" and has an active plan. The grading plan only applies when the tests set the final grade, and the engine will not publish it in this state.",
+      "automaticGradingAction": "Switch to automatic",
+      "automaticGradingPrompt": "\"How it is graded\" is set to \"{{ mode }}\". The plan only applies when the tests set the final grade, so the engine will not publish the challenge. Switch to automatic and save the plan?",
+      "automaticGradingConfirm": "Switch and save",
+      "automaticGradingApplied": "The challenge now uses automatic grading.",
+      "automaticGradingFailed": "We could not change how the challenge is graded. Try again.",
       "simulation": {
         "tabEdit": "Edit",
         "tabTest": "Try it",
@@ -34525,16 +34629,16 @@
     "unsavedLeave": {
       "title": "Leave without saving your changes?",
       "message": {
-        "files": "There are unsaved changes in the files: {{ files }}.",
+        "files": "There are unsaved changes in the challenge: {{ files }}.",
         "rubric": "There are unsaved changes in the rubric: {{ rubric }}.",
-        "both": "There are unsaved changes in the files ({{ files }}) and in the rubric ({{ rubric }}).",
+        "both": "There are unsaved changes in the challenge ({{ files }}) and in the rubric ({{ rubric }}).",
         "budget": "There is an unsaved change in the assistant's turn budget.",
         "saving": "A save is still in progress."
       },
       "warning": {
-        "files": "The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "files": "Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "rubric": "The rubric is not saved automatically: if you leave now, its changes are lost.",
-        "both": "The rubric is not saved automatically and its changes are lost if you leave. The files keep a local draft in this browser, but they are not saved in the challenge.",
+        "both": "The rubric is not saved automatically and its changes are lost if you leave. Your changes keep a local draft in this browser, but they are not saved in the challenge.",
         "budget": "The budget is not saved automatically: if you leave now, the change is lost.",
         "saving": "If you leave now, the save may not complete."
       },
@@ -34594,10 +34698,6 @@
       "csharpBugFixingReadme": "# Shipping: delivery cost\n\nSample C# project (.NET 10 and MSTest) for a **bug fixing** challenge.\n\n## What it does\n\n`Shipping.ShippingCostCents`, in `src/Exercise/Shipping.cs`, computes what the customer pays for shipping. Amounts are in cents (integers), so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `ArgumentOutOfRangeException`.\n\n## What is asked\n\nThe project compiles and the visible tests pass, but there is a bug those tests do not catch. Find it and fix it without breaking the rest of the behavior. The tests of the fix, which you cannot see, check the rules above.\n\n## How to check\n\n```\ndotnet test visible/VisibleTests.csproj\n```\n\nA compilation failure is a different problem from the bug you have to fix: check your code before going on.",
       "javascriptBugFixingReadme": "# Shipping: delivery cost\n\nSample JavaScript project (Node 22 and Vitest) for a **bug fixing** challenge.\n\n## What it does\n\n`shippingCostCents`, in `src/shipping.js`, computes what the customer pays for shipping. Amounts are in cents (integers), so there is no rounding.\n\n## Rules\n\n- Standard shipping costs 799 cents (7.99).\n- If the cart total is 5000 cents (50.00) **or more**, standard shipping is free.\n- The express service always adds 1500 cents (15.00), also when standard shipping is free.\n- A negative total is not valid: it is rejected with `RangeError`.\n\n## What is asked\n\nThe project runs and the visible tests pass, but there is a bug those tests do not catch. Find it and fix it without breaking the rest of the behavior. The tests of the fix, which you cannot see, check the rules above.\n\n## How to check\n\n```\nnpm ci\nnpm test\n```\n\nA syntax error, or an `npm` that does not start, is a different problem from the bug you have to fix: check your code before going on.",
       "typescriptRefactoringReadme": "# Tickets: price table\n\nSample TypeScript project (Node 22 and Vitest) for a **refactoring** challenge.\n\n## What it does\n\n`priceCents`, in `src/ticket-pricer.ts`, computes the price of a ticket in cents (integers) from the age, whether the person is a student, whether it is the weekend and whether they are a member.\n\n## Rules (the current behavior is correct)\n\n| Category | Who | Base price | Weekend surcharge |\n| --- | --- | --- | --- |\n| Child | under 12 | 600 | 100 |\n| Senior | 65 or older | 800 | 100 |\n| Student | 12 to 64, student | 900 | 200 |\n| General | everyone else | 1200 | 200 |\n\n- Age decides before the student flag.\n- Being a member takes 100 cents off any ticket.\n- A negative age is rejected with `RangeError`.\n\n## What is asked\n\nRefactor `priceCents` so the code is simpler and less repetitive **without changing any price**. The tests you cannot see check that the behavior is kept, and the challenge policy measures how much the code improved.\n\n## How to check\n\n```\nnpm ci\nnpm run build\nnpm test\n```\n\nA TypeScript compile error, or an `npm` that does not start, is not part of the exercise: check your code before going on.",
-      "unavailableNotJava": "The sample challenge exists for Java and, for bug fixing and refactoring, also for TypeScript and C#; for bug fixing, also for JavaScript: this challenge uses another language or type.",
-      "unavailableBackendExcluded": "The sample challenge is the Java project and the evaluation does not select the backend. Add it to selected_components in tests/composition-evaluation.json to load it.",
-      "unavailableComposed": "The sample challenge is not offered over a composed project (components/ folder), because it would leave it with two incompatible trees.",
-      "unavailablePending": "Wait until the repository template finishes preparing: then you can load the sample.",
       "tooltipBugFixing": "Replace the files with a bug-fixing sample: its starter code has a defect that a private test detects on purpose",
       "tooltipRefactoring": "Replace the files with a refactoring sample: its starter code works and the policy in tests/refactoring.yml measures how much it improves",
       "confirmMessageBugFixing": "The current draft will be replaced by a bug-fixing sample whose starter code fails a private test on purpose. Nothing is saved until you press Save.",
@@ -34695,7 +34795,117 @@
       "javaOnly": "Only the tests of the Java project run: plant the bug in Java. The frontend comes with the challenge but is not graded.",
       "eitherProject": "The tests of the Java project and of the frontend run: the bug can be in either of them. One private test failing in one of them is enough."
     },
-    "budgetInvalid": "The assistant's turn budget has an invalid value: fix it in the execution tab."
+    "budgetInvalid": "The assistant's turn budget has an invalid value: fix it in the execution tab.",
+    "risk": {
+      "confirm": {
+        "message": "{{ rule }} Changing it can break running and grading and leave the exercise unusable. Do you want to continue?",
+        "confirm": "Open anyway",
+        "rules": {
+          "compositionJson": {
+            "title": "Stack configuration",
+            "description": "Describes the stack configuration of the exercise and is generated automatically."
+          },
+          "evaluationJson": {
+            "title": "Evaluation configuration",
+            "description": "Describes what is evaluated and where, and is generated automatically."
+          },
+          "gradingYml": {
+            "title": "Grading configuration",
+            "description": "Describes how the exercise is run and graded, and is generated automatically."
+          },
+          "hiddenDotnetRestore": {
+            "title": "Hidden tests configuration",
+            "description": "Describes how the hidden tests are prepared for grading."
+          }
+        }
+      },
+      "banner": {
+        "critical": "Critical file"
+      },
+      "move": {
+        "title": "Move a protected file",
+        "message": "{{ rule }} If you rename or move it, the platform may no longer find it. Continue?",
+        "confirm": "Continue"
+      },
+      "level": {
+        "critical": "Critical file: changing it can break the grading of every submission",
+        "caution": "Sensitive file: read the notice before changing it"
+      },
+      "rules": {
+        "compositionJson": "It describes the components (ids, folders, technology, stack); the platform freezes it on publish and it drives how the challenge runs and is graded, so changing id, root, stack_id or technology_id breaks running and grading.",
+        "tpiReserved": "This is a folder reserved for the platform; files added here are discarded when the template is built and never reach the student.",
+        "evaluationJson": "It defines which components are graded, where each one's code lives (source_root) and its hidden tests; if it changes, the Sandbox may not find the student's code and grading fails with INFRA_FAILED only after the submissions.",
+        "gradingYml": "It defines the environment, limits and suites of the grading; a mistake here makes the Sandbox reject or not grade the submissions.",
+        "hiddenTests": "Each hidden test has to stay in its component's folder; if it moves out, the suite is left without a component (GRADING_SUITE_WITHOUT_COMPONENT) and cannot be published.",
+        "hiddenJavaTests": "Hidden Java tests have to be in the ar.edu.utn.hidden package; if the package or the path changes, the grading.yml selectors stop finding them.",
+        "starterTest": "This test always passes and gives 1 point for any code; if it is the component's only test, the component passes without solving anything.",
+        "hiddenDotnetRestore": "They are the exact pair the Sandbox restores in locked mode; if one changes without the other, the restore fails and nothing is graded.",
+        "gitignore": "It excludes node_modules/, target/, dist/, .angular/, bin/ and obj/; if those entries are removed, generated folders get uploaded, validation fails and the repo can exceed the size limits.",
+        "pom": "Grading does not use Maven: it compiles only with the image's jars, Spring Boot 4.0.9 and Java 21, with no network. Review the marked lines before changing them.",
+        "applicationProperties": "It configures how the backend starts on the Desktop and in grading; review the marked lines.",
+        "schemaSql": "It defines the tables the app creates on startup; if it changes without updating entities and tests, the app does not start or the hidden tests fail.",
+        "dataSql": "It loads the sample data, which must always be the same; if it changes, the hidden tests that expect those rows fail.",
+        "testApplicationProperties": "During grading it overrides the one in src/main/resources; if it is added or changed, the grading configuration differs from the Desktop one.",
+        "applicationClass": "This is the main Spring Boot class the hidden tests start; if it is renamed, moved to another package or loses @SpringBootApplication, the tests cannot start the app.",
+        "visibleTests": "Grading compiles the whole component together; if a visible test does not compile, the whole component scores 0.",
+        "mavenWrapper": "They are not used (the wrapper is not needed); if added with paths outside the component they fail, because the project does not run at the repo root.",
+        "ngPackageJson": "The Desktop installs and starts the frontend from this file; review the marked lines.",
+        "ngPackageLock": "It is required and pins the exact versions npm ci installs; if it is deleted or out of sync with package.json, the install fails and the student cannot start the frontend.",
+        "ngAngularJson": "It configures how the frontend is built and served on the Desktop; review the marked lines.",
+        "ngTsconfig": "It sets strict mode, the ES2022 target and bundler resolution; it is required and, if changed, the code may stop compiling on the Desktop.",
+        "ngTsconfigApp": "It defines which files the app compiles (src/main.ts); it is required and, if changed, Angular cannot find the entry point.",
+        "ngProxyConf": "It forwards /api to the backend using process.env.TPI_API_TARGET, which the Desktop injects; if localhost or a fixed URL is used, the frontend cannot reach the backend inside the session.",
+        "ngEntryFiles": "These are required files of the Angular layout; if they are renamed or moved, the template does not validate and the frontend does not start.",
+        "jsPackage": "Grading ignores them and uses its own libraries (vitest 5.0.3, jsdom 31, TypeScript 5.9.3); if a package that is not there is imported, the hidden tests fail.",
+        "jsTsconfig": "Grading ignores them and compiles with tsc --strict and fixed flags; if the configuration is relaxed, the code compiles on the Desktop but fails in grading.",
+        "jsBundlerConfig": "Grading uses its own configuration (jsdom with globals: true); if it is customized, it may behave differently on the Desktop and in grading.",
+        "dotnetGlobalJson": "It pins SDK 10.0.401; if changed, the project does not build with the image's SDK.",
+        "dotnetPackagesLock": "Restore runs in locked mode with no network; if it changes or gets out of sync with the .csproj, the restore fails.",
+        "dotnetNugetConfig": "It points to the local package cache; if external sources are added, they fail because there is no network.",
+        "dotnetExerciseCsproj": "Its path is fixed and the tests reference it; if it is moved or gets Target, Exec, Import or UsingTask added, validation or the build fails.",
+        "dotnetBuildProps": "They would run in the student's build, so adding them is a validation error."
+      },
+      "lines": {
+        "compositionIdentity": "The id, stack_id and technology_id define how the component runs and is graded; changing them breaks running and grading.",
+        "compositionRoot": "Each component's folder has to match the real folder and the evaluation's source_root (components/<id> for a stack backend, frontend for the front); if moved by hand, it stops matching the tests and the grading.",
+        "compositionTests": "It says where the visible tests are; if it does not match the real folder, the student cannot run their tests from the Desktop.",
+        "evaluationSourceRoot": "It tells where the code of the graded component is; if it does not match the real folder, the Sandbox cannot find the student's code.",
+        "gradingProfile": "It defines the grading environment (java21-spring, java21-junit, node22-vitest, dotnet10-mstest); if changed, the Sandbox rejects every submission because it does not match the profile the platform dispatches.",
+        "gradingSuiteToComponent": "The platform generates it and assigns each suite to a component; if edited by hand, a suite can be left without a component and the grading configuration becomes invalid.",
+        "gradingLimits": "It defines the time and memory of each grading run; if it exceeds the profile's maximum (60 s on Spring), the submission is rejected or cut off by timeout.",
+        "gradingClasses": "It names the test classes or files that run; if a test is renamed or moved without updating it, the suite runs nothing and that score is lost.",
+        "hiddenJavaPackage": "Hidden Java tests have to be in the ar.edu.utn.hidden package; if the package changes, the grading.yml selectors stop finding them.",
+        "pomDependencies": "Grading does not use Maven, only the jars already in the image (web, data-jpa, actuator, h2, test, springdoc 3.2.0); if another dependency is added, it builds on your machine but not in grading, and everyone scores 0.",
+        "pomParent": "Grading always uses Spring Boot 4.0.9; if the version changes, code that uses different APIs does not compile in grading.",
+        "pomJavaVersion": "The environment is Java 21; if changed, features of another version fail on the Desktop or in grading.",
+        "pomBootPlugin": "The Desktop Run button uses it to run mvn spring-boot:run; if removed, the student cannot start the backend.",
+        "pomExtraBuild": "Extra plugins and repositories do not exist in grading, which has no network, and on the Desktop they need downloads; if added, running may fail or be slow.",
+        "propsServerPort": "The Desktop and the frontend expect the backend on port 8080; if changed, the server is not detected as started and the frontend cannot find it.",
+        "propsServerAddress": "The backend has to listen on all interfaces; if 127.0.0.1 or localhost is set, the frontend and the API view cannot reach it.",
+        "propsDatasource": "It configures in-memory H2 (jdbc:h2:mem:...;DB_CLOSE_DELAY=-1); if switched to another database or DB_CLOSE_DELAY is removed, the app does not start or loses its data, because grading has no network or other database.",
+        "propsSqlInit": "The schema and sample data come from schema.sql and data.sql, with ddl-auto=none; if changed, the database ends up empty or duplicated and the hidden tests fail.",
+        "propsSpringdoc": "It defines the OpenAPI and Swagger UI paths the Desktop API view uses; if changed, that view stops working.",
+        "propsManagement": "/actuator/health is the stack's startup check; if it is disabled or moved, the backend is never considered started.",
+        "applicationClass": "This is the main Spring Boot class the hidden tests start; if it is renamed, moved to another package or loses @SpringBootApplication, the tests cannot start the app.",
+        "packageStart": "The Desktop runs npm start, which has to be ng serve --host 0.0.0.0 --proxy-config proxy.conf.js; without --host 0.0.0.0 the server is not detected and without the proxy /api does not reach the backend.",
+        "packageInstallScripts": "Install scripts are forbidden for security; if added, the template validation fails.",
+        "packageDependencies": "The student's dependencies come from the template's lockfile; if added or versions change, the student has to download them, and without a network the run fails.",
+        "packageAngularVersions": "The template uses Angular ^22 with TypeScript ~6.0 on Node 22; if the version changes, it may become incompatible with Node 22 or the configured builder.",
+        "packageUnsupportedSources": "Dependencies from git, http, file: or a path are not supported; if used, the template validation fails.",
+        "angularBuilder": "It uses @angular/build:application and @angular/build:dev-server; if the builder changes, the Desktop ng serve may stop working.",
+        "angularServe": "A different port or host makes the Desktop not detect the server, and if the proxy is removed API calls are cut off.",
+        "angularEntryFiles": "They point to src/main.ts, src/index.html and tsconfig.app.json; if those files are renamed without updating these options, the frontend does not build.",
+        "proxyTarget": "It forwards /api to the backend using process.env.TPI_API_TARGET, which the Desktop injects; if localhost or a fixed URL is used, the frontend cannot reach the backend inside the session.",
+        "globalJsonVersion": "It pins SDK 10.0.401; if changed, the project does not build with the image's SDK.",
+        "nugetSources": "It points to the local package cache; if external sources are added, they fail because there is no network.",
+        "csprojTargets": "Adding Target, Exec, Import or UsingTask to the .csproj makes validation or the build fail.",
+        "csprojPackages": "Packages that are not in the image cache cannot be restored without a network, so adding them raises a warning and most likely a failure in grading."
+      },
+      "tag": {
+        "critical": "Critical",
+        "caution": "Sensitive"
+      }
+    }
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -34853,6 +35063,7 @@
       "invalid": "Type a real date in the dd/mm/yyyy format.",
       "outOfRange": "Pick a date inside the allowed range."
     },
+    "close": "Close",
     "unknownValue": "Unspecified"
   },
   "groupProgress": {
@@ -36326,9 +36537,8 @@
     "totals": {
       "weights": "Total weight: {{ p }} %",
       "weightsHint": "Each weight is the percentage of the grade the test is worth, and all of them must add up to 100 %.",
-      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing.",
-      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much.",
-      "adjustWeights": "Adjust to 100 keeping proportions",
+      "weightsMissing": "The weights add up to {{ total }} %: {{ amount }} % missing. Fix them or use “Split evenly”.",
+      "weightsOver": "The weights add up to {{ total }} %: {{ amount }} % too much. Fix them or use “Split evenly”.",
       "tooManyMethods": "There are more than 500 methods in total. Remove methods from some test.",
       "tooManyClasses": "There are more than 500 classes in total. Remove some test.",
       "tooManyTests": "There are more than 100 tests. Remove the extra ones.",
@@ -36364,7 +36574,7 @@
         "classRequired": "Enter the test class.",
         "classInvalid": "The class name is not valid: use Java identifiers separated by dots.",
         "classNotInTree": "The class is no longer in the challenge tests. Choose another one.",
-        "methodsRequired": "Choose at least one method",
+        "methodsRequired": "Choose at least one method.",
         "invalidName": "\"{{ name }}\" is not a valid method name.",
         "duplicate": "\"{{ name }}\" is repeated.",
         "tooMany": "At most 100 methods per test.",
@@ -36420,7 +36630,7 @@
         "idDuplicate": "Another test already has this ID.",
         "pointsRequired": "Enter the weight.",
         "pointsMin": "The minimum weight is 1 %.",
-        "pointsDecimals": "Use up to 2 decimals.",
+        "pointsDecimals": "Use up to 5 decimals.",
         "pointsMax": "The maximum weight is 100 %.",
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",
@@ -36458,7 +36668,6 @@
       "methodsSkippedMany": "Skipped {{ count }} methods already used by another test: a method can only belong to one test.",
       "actionDuplicateMax": "Duplicate (maximum of 100 reached)",
       "actionsMore": "More actions for {{ name }}",
-      "classFqnHint": "{{ name }} · component {{ component }}",
       "scoringHintProportional": "Adds up according to the tests that pass.",
       "scoringHintAllOrNothing": "Adds up only if all the methods pass.",
       "classFieldLabel": "Test class"
@@ -36478,11 +36687,15 @@
       "diffTitle": "Changes against the saved version",
       "diffLoading": "Loading the change viewer...",
       "noChanges": "There are no changes against the saved version.",
-      "lineSummary": "{{ added }} lines added and {{ removed }} lines removed.",
+      "lineSummary": "{{ added }} and {{ removed }}.",
+      "linesAddedOne": "1 line added",
+      "linesAddedMany": "{{ count }} lines added",
+      "linesRemovedOne": "1 line removed",
+      "linesRemovedMany": "{{ count }} lines removed",
       "neverPublishedTitle": "There is no saved version yet",
       "neverPublishedBody": "This challenge has no saved grading.yml file, so there is nothing to compare against. The YAML above is what you are going to save.",
       "valid": "Ready to save",
-      "validWithDiff": "Ready to save: {{ added }} lines added and {{ removed }} removed in the YAML.",
+      "validWithDiff": "Ready to save: {{ added }} and {{ removed }} in the YAML.",
       "blockedErrorsOne": "This YAML cannot be saved yet: 1 test has errors.",
       "blockedErrorsMany": "This YAML cannot be saved yet: {{ count }} tests have errors.",
       "noTests": "No tests. The YAML has no suites yet.",
@@ -36521,7 +36734,8 @@
         "byClass": "One for each {{ what }} in the repo…",
         "byClassMax": "One for each {{ what }} in the repo… (maximum of 100 reached)",
         "import": "Import from file…",
-        "importMax": "Import from file… (maximum 100 reached)"
+        "importMax": "Import from file… (maximum 100 reached)",
+        "importNoTree": "Import from file… (the repo has no tests to read)"
       },
       "emptySearch": {
         "title": "No tests match.",
@@ -36556,13 +36770,14 @@
         "selectNone": "Select none",
         "groupAriaLabel": "Available {{ classPlural }}",
         "summaryWillCreate": "{{ count }} {{ testLabel }} will be created.",
+        "summaryWillCreateOne": "1 test will be created.",
         "summaryMustSelect": "Select at least one.",
         "summaryOver": "Only {{ room }} more fit: the maximum is 100 tests. Deselect {{ excess }}.",
         "okButton": "Create {{ count }} {{ testLabel }}",
         "okButtonEmpty": "Create",
         "cancel": "Cancel"
       },
-      "importDrawer": {
+      "importModal": {
         "title": "Import tests from file",
         "help": "Load several tests at once from a file.",
         "downloadJson": "Download JSON template",
@@ -36587,18 +36802,21 @@
         "okButtonEmpty": "Import",
         "cancel": "Cancel",
         "chooseFile": "Choose file",
-        "canUndo": "You can undo it afterwards."
+        "noFreeMethods": "Every method in the repo is already in a test. The template only shows the format: it cannot be imported as it is."
       },
       "importErrors": {
         "fileEmpty": "The file is empty.",
         "notText": "The file is not text. Use a .json or a .csv file.",
-        "jsonInvalid": "The JSON is not valid: {{ detail }}",
+        "jsonInvalid": "The JSON is not valid at line {{ line }}, column {{ column }}.",
+        "jsonInvalidNoPosition": "The JSON is not valid.",
+        "badExtension": "Only .json or .csv files are accepted.",
+        "multipleFiles": "You dropped several files: drop just one.",
         "wrongShape": "Expected a list of tests or an object with a \"pruebas\" key.",
         "noTests": "The file has no tests.",
         "csvNoNameColumn": "The CSV is missing the \"nombre\" column in its first row.",
         "tooMany": "With this file there would be {{ total }} tests and the maximum is {{ max }}.",
         "missingName": "The name is missing.",
-        "badPoints": "Weight: enter a number from 1 to 100, with up to 2 decimals.",
+        "badPoints": "Weight: enter a number from 1 to 100, with up to 5 decimals.",
         "badScoring": "Scoring: use \"proporcional\" or \"todo_o_nada\".",
         "badVisibility": "Visibility: use \"detalle\", \"estado\" or \"puntaje\".",
         "classMissing": "{{ classLabel }}: «{{ className }}» does not exist in the repo.",
@@ -36618,7 +36836,6 @@
         "imported": "Imported: {{ added }} new and {{ updated }} updated.",
         "created": "{{ count }} tests created.",
         "split": "Weights distributed equally.",
-        "adjust": "Weights adjusted to 100.",
         "button": "Undo",
         "pendingCount": " ({{ count }} pending)"
       },
@@ -39331,8 +39548,6 @@
           "median": "Median",
           "noScore": "No scores",
           "distributionCaption": "Distribution of the final score of the students that already have one",
-          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
-          "sourceLocal": "Computed in the browser from the grades of Engine.",
           "updatedAt": "Data as of {{ date }}.",
           "noData": {
             "title": "No grades yet",
@@ -40588,7 +40803,8 @@
         "difficulty": "Difficulty",
         "modalityLocked": "With {{ language }}, only {{ modality }} is available.",
         "ideTutorial": "IDE tutorial challenge",
-        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student."
+        "ideTutorialHint": "It gives no experience or coins. It is informative, a tutorial for the student.",
+        "ideTutorialRulesNotice": "The tutorial uses no AI, retries, pass mark, items, time limit, experience or coins: they are switched off and need no setup."
       },
       "dateTime": {
         "weekdays": {
@@ -43060,6 +43276,12 @@
     }
   },
   "teacherAttempt": {
+    "appeals": {
+      "title": "Pending appeal",
+      "one": "One answer of this attempt has an unresolved appeal.",
+      "many": "{{ count }} answers of this attempt have an unresolved appeal.",
+      "link": "Go to Appeals"
+    },
     "title": "Attempt delivery",
     "back": "Grades",
     "backToTracking": "Submission tracking",
@@ -44822,7 +45044,7 @@
     "course": {
       "availabilityTitle": "Availability",
       "visible": "Visible to students",
-      "visibleHint": "Saving with this option enabled publishes the challenge. Starting it also requires meeting the node dates and prerequisites. Publishing requires ready content.",
+      "visibleHint": "The challenge is published when created. This option only controls its visibility in this course. To start it, the student must also meet its dates and prerequisites.",
       "visibleHintExisting": "Unchecked, the node stays unavailable until you enable it.",
       "prerequisitesTitle": "Prerequisite to unlock the node",
       "modeLabel": "Students must complete",
@@ -44860,15 +45082,16 @@
     "reviewStep": {
       "title": "Review and create the challenge",
       "hint": "See how it looks. «Change» takes you back to its step.",
-      "publishTitle": "Published on save",
-      "publishBody": "Students see it as soon as you create it.",
-      "toDraft": "Keep as draft",
-      "draftTitle": "Stays as a draft",
-      "draftBody": "Students will not see it until you publish it.",
-      "toPublish": "Publish on save",
+      "publishTitle": "Visible to students",
+      "publishBody": "The challenge is published when created. Students can access it from this course once they meet its dates and prerequisites.",
+      "toDraft": "Hide in this course",
+      "draftTitle": "Hidden from students",
+      "draftBody": "The challenge is published when created, but stays hidden in this course. To show it later, enable its visibility in the course.",
+      "toPublish": "Show in this course",
       "errorTitle": "We could not create the challenge",
       "baselineWaitTitle": "Validating the challenge",
       "baselineWaitBody": "We are running the tests against the original code. We publish it as soon as it finishes; it usually takes less than a minute and can take up to a few minutes.",
+      "automaticGrading": "Switch to automatic grading and publish",
       "mapLine": "Passes at {{ threshold }} · {{ xp }} XP",
       "changeLabel": "Change {{ step }}",
       "icon": "Icon",
@@ -44884,8 +45107,7 @@
       "noClose": "No closing date",
       "prerequisites": "Prerequisites",
       "questions": "Questions",
-      "create": "Create challenge",
-      "saveDraft": "Save draft"
+      "create": "Create challenge"
     },
     "review": {
       "name": "Name",
@@ -45015,6 +45237,7 @@
       "nodeNameTaken": "There is already an active node with that name in the section. Choose another name.",
       "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
       "enableFailed": "The challenge was published, but its node could not be enabled. Select «Retry»: it is neither created nor published again.",
+      "hideFailed": "The challenge was published, but its node could not be hidden. Select «Retry»: it is neither created nor published again.",
       "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
       "draftFailed": "The browser did not let the page be kept to come back to it. Try again."
     },
@@ -45044,7 +45267,7 @@
         "title": "How the practical challenge is built",
         "description": "Choose the modality and the technologies. When you finish, the challenge is built in its editor.",
         "technologyMissing": "Choose at least one technology.",
-        "draftNotice": "When you finish, the challenge is built in its editor. It stays as a draft, with its node hidden, until you publish it.",
+        "draftNotice": "Continuing creates a draft and opens it in its editor. Once you save its content and finish creation, the challenge is published with the visibility chosen for this course.",
         "buildInEditor": "Build in the editor"
       },
       "publishRequiredTitle": "Content required",
@@ -45072,7 +45295,7 @@
         "runsPending": "Confirmed once the technologies are verified",
         "noTechnologies": "You have not chosen any technologies yet.",
         "starts": "Stays",
-        "startsDraft": "As a draft, with its node hidden",
+        "startsDraft": "As a draft until creation is finished",
         "modalities": {
           "ALGORITHMS_WITH_AUTOMATIC_TESTS": "The student writes the solution and hidden tests grade it.",
           "BUG_FIXING": "The code has a bug: the student fixes it until the tests pass.",
@@ -45198,7 +45421,7 @@
       "prerequisiteSome": "With prerequisites",
       "mandatory": "Mandatory",
       "mandatoryHint": "It counts to complete the unit and in the ranking.",
-      "visibleHint": "It is published on save. The student still has to meet the dates and prerequisites.",
+      "visibleHint": "Controls visibility in this course. The challenge is published when created; the student must also meet its dates and prerequisites.",
       "prerequisitesTitle": "Prerequisites",
       "summaryOne": "Has to complete 1 element first: {{ names }}",
       "summaryAll": "Has to complete {{ count }} elements first: {{ names }}",
@@ -47560,5 +47783,233 @@
         }
       }
     }
+  },
+  "vpcr": {
+    "files": "Files",
+    "submittedAt": "Submitted at",
+    "autoGrade": {
+      "title": "Automatic grade",
+      "quality": "Score",
+      "sourceAutomatic": "Calculated automatically",
+      "gradedAt": "Graded"
+    },
+    "submittedReview": "Submitted review",
+    "loadingContent": "Loading review content...",
+    "loadingReview": "Loading the review...",
+    "errorLoadingTitle": "Error loading content",
+    "errorLoadingMessage": "Could not load the virtual peer code review content.",
+    "untitled": "Untitled",
+    "pullRequest": "Pull request",
+    "prTitle": "Title",
+    "prDescription": "Description",
+    "prAuthor": "Author",
+    "prNumber": "PR number",
+    "prStateLabel": "PR state",
+    "headBranch": "Source branch",
+    "baseBranch": "Target branch",
+    "conventions": "Conventions",
+    "codeChanges": "Code changes",
+    "submitReview": "Submit review",
+    "yourComments": "Your comments",
+    "noCommentsYet": "No comments yet",
+    "addComment": "Add comment",
+    "file": "File",
+    "side": "Side",
+    "targetType": "Target type",
+    "targetTypeFile": "File",
+    "targetTypePrMessage": "PR message",
+    "sideOld": "Original",
+    "sideNew": "Modified",
+    "branchRole": "Branch role",
+    "branchRoleSource": "Source",
+    "branchRoleTarget": "Target",
+    "prPart": "PR part",
+    "prPartTitle": "Title",
+    "prPartDescription": "Description",
+    "prPartBranch": "Branch",
+    "prPartGeneral": "General",
+    "commentBody": "Comment body",
+    "commentPlaceholder": "Write your comment here...",
+    "suggestedFix": "Suggested fix",
+    "suggestedFixPlaceholder": "Write the suggested fix here...",
+    "decision": "Decision",
+    "decisionApprove": "Approve",
+    "decisionRequestChanges": "Request changes",
+    "decisionCommentOnly": "Comment only",
+    "submissionSummary": "Review summary",
+    "summarizeYourReview": "Summarize your code review...",
+    "submissionSuccess": "Review submitted successfully",
+    "submissionError": "Could not submit the review",
+    "submissionAlreadySubmitted": "The review was already submitted",
+    "severity": "Severity",
+    "severityBlocker": "Blocker",
+    "severityMajor": "Major",
+    "severityMinor": "Minor",
+    "severitySuggestion": "Suggestion",
+    "fileStatusAdded": "Added",
+    "fileStatusRemoved": "Removed",
+    "fileStatusModified": "Modified",
+    "fileStatusUnchanged": "Unchanged",
+    "fileStatusUnknown": "Unknown",
+    "noFilesToDisplay": "No files to display",
+    "noNewlineAtEnd": "No newline at end of file",
+    "previewRequired": "Generate a preview before continuing.",
+    "statusReady": "Published",
+    "statusDraft": "Draft",
+    "statusEmpty": "No content",
+    "version": "Version",
+    "markReady": "Mark as ready",
+    "expectedFindings": "Expected findings",
+    "unavailableTitle": "Review content unavailable",
+    "unavailableBody": "There is no published version of this review for the attempt.",
+    "backToCourse": "Back to the course",
+    "startLine": "Start line",
+    "endLine": "End line",
+    "selectedRange": "Selected range",
+    "programmingLanguage": {
+      "java": "Java",
+      "javascript": "JavaScript",
+      "typescript": "TypeScript",
+      "csharp": "C#"
+    },
+    "prState": {
+      "OPEN": "Open",
+      "DRAFT": "Draft",
+      "MERGED": "Merged",
+      "CLOSED": "Closed"
+    },
+    "errors": {
+      "load": "Could not load the review content. Try again.",
+      "preview": "Could not generate the preview. Check the files and try again.",
+      "anchor": "Could not validate the anchor. Pick a range from the current diff.",
+      "save": "Could not save the draft. Try again.",
+      "ready": "Could not publish the content. Fix the problems and try again.",
+      "forbidden": "You do not have permission to do this.",
+      "notFound": "The requested review was not found.",
+      "conflict": "Someone else saved changes while you were editing. Review the current version.",
+      "validation": "Check the marked fields and try again.",
+      "submit": "Could not submit the review. Try again in a few seconds.",
+      "invalidComment": "Check the comment before adding it.",
+      "submissionReadTitle": "Could not read your submission",
+      "submissionUnavailable": "We could not check whether you already submitted this review. Your local draft keeps being saved, and you can try again.",
+      "conflictIncoming": "Version {{ version }} arrived while you were editing. Your changes stay in the local draft until you take it.",
+      "conflictIncomingUnknown": "A newer version arrived while you were editing. Your changes stay in the local draft until you take it.",
+      "conflictTakeIncoming": "Take the incoming version",
+      "conflictResolved": "The incoming version is on screen now.",
+      "submissionConflict": "There is a more recent version of your submission. Please review the changes."
+    },
+    "teacher": {
+      "noSubmissionTitle": "No review yet",
+      "noSubmissionBody": "The student has not submitted a review for this attempt."
+    },
+    "localDraft": {
+      "restoreTitle": "A local draft is available",
+      "restoreMessage": "We found a draft saved in this browser for this content version. Restore it or discard it?",
+      "authoringRestoreMessage": "We found authoring changes saved in this browser. They do not replace the draft saved on the server.",
+      "restore": "Restore draft",
+      "discard": "Discard draft",
+      "unavailableTitle": "The local draft is unavailable",
+      "storageError": "We could not read or save the draft in this browser. You can continue and save or submit your changes manually.",
+      "invalid": "The local draft is invalid and was discarded. You can continue with the content from the server.",
+      "incompatible": "The draft is not compatible with this review's limits. Discard it or check its contents.",
+      "versionUnavailable": "We could not identify the content version, so this draft cannot be saved in the browser.",
+      "saving": "Saving the draft in this browser...",
+      "saved": "Draft saved in this browser."
+    },
+    "validation": {
+      "filesRequired": "Add at least one file.",
+      "filesLimit": "You can add up to 10 files.",
+      "invalidFileExtension": "Format not supported for the file extension.",
+      "duplicatePath": "Two files cannot share the same path.",
+      "fileContentRequired": "The file needs original or modified content.",
+      "fileBytes": "A file exceeds the 128 KiB limit.",
+      "fileLines": "A file exceeds the 1,000-line limit.",
+      "fileChangeRequired": "At least one file must have changes.",
+      "fileNoChange": "This file has no changes.",
+      "previewRequired": "Generate a current preview before publishing.",
+      "findingRequired": "Add at least one finding with a valid anchor.",
+      "commentBodyRequired": "Write the comment body.",
+      "commentBodyLimit": "The comment exceeds the character limit.",
+      "suggestedFixLimit": "The suggested fix exceeds the character limit.",
+      "fileRequired": "Pick a file.",
+      "startLineRequired": "Enter a valid start line.",
+      "endLineRequired": "The end line must be greater than or equal to the start line.",
+      "sideRequired": "Pick the diff side.",
+      "prPartRequired": "Pick the PR part.",
+      "branchRoleRequired": "Pick the branch role.",
+      "commentsLimit": "You reached the maximum number of comments.",
+      "commentsRequired": "Add at least one comment before submitting.",
+      "summaryLimit": "The summary exceeds the character limit.",
+      "anchorRequired": "Pick a range and a finding for the anchor.",
+      "anchorFileRequired": "The anchor and the finding must belong to the same file.",
+      "prNumberInvalid": "The pull request number must be a positive whole number.",
+      "titleRequired": "Add a title for the challenge.",
+      "statementRequired": "Write the challenge statement.",
+      "findingIncomplete": "Every finding needs a title, a file and at least one anchor.",
+      "submission": "The review is not ready to be sent"
+    },
+    "authoring": {
+      "title": "Create Virtual Peer Code Review",
+      "basicInfo": "Basic information",
+      "titleLabel": "Title",
+      "statementLabel": "Statement",
+      "languageLabel": "Programming language",
+      "unsupportedLanguageTitle": "Unsupported programming language",
+      "unsupportedLanguageMessage": "This review uses a language this version does not support. Choose an available language to edit it.",
+      "draftSaved": "Draft saved successfully",
+      "published": "Content published successfully",
+      "noFiles": "No files",
+      "addFile": "Add file",
+      "preview": "Diff preview",
+      "filePath": "File path",
+      "originalContent": "Original content",
+      "modifiedContent": "Modified content",
+      "noPreview": "No preview available",
+      "loadExample": "Load initial example",
+      "noContentTitle": "No content yet",
+      "noContentBody": "Save a draft or load the initial example to start.",
+      "messageTitle": "Authoring status",
+      "problemsTitle": "Review these points",
+      "conventionsLabel": "Review conventions",
+      "conventionsHint": "One convention per line.",
+      "filesHint": "Each file uses a relative path with an extension supported by the selected language. Null original or modified content means added or deleted.",
+      "noFilesHint": "Add at least one file before previewing.",
+      "addFinding": "Add finding",
+      "findingsHint": "Findings are private: students do not see them. At least one needs a current anchor to publish.",
+      "findingTitle": "Finding title",
+      "findingExplanation": "Explanation",
+      "noAnchors": "No anchors yet.",
+      "noFindings": "No expected findings",
+      "noFindingsHint": "Add at least one to publish the review.",
+      "previewStale": "Preview is out of date",
+      "previewStaleHint": "Generate the preview again after editing the content.",
+      "warnings": "Warnings",
+      "anchorTitle": "Anchor a finding in the diff",
+      "anchorHint": "Pick a finding and a diff range.",
+      "attachAnchor": "Add anchor",
+      "previewHint": "Generate the preview to inspect the diff and anchor findings.",
+      "anchorAdded": "Anchor added to the finding.",
+      "fixProblems": "Fix the listed points and try again.",
+      "exampleTitle": "Code review: discounts",
+      "exampleStatement": "Review the discount service change. Identify business problems, leave anchored comments on the diff, and choose a decision.",
+      "exampleConventions": "Discounts must respect the defined minimum amount.\nA comment must explain the impact and propose a fix.",
+      "examplePrTitle": "Apply discounts to totals",
+      "examplePrDescription": "Discount rules are added for standard and member customers to the totals service.",
+      "exampleFinding1Title": "The exact minimum subtotal is incorrectly excluded",
+      "exampleFinding1Explanation": "The minimum is inclusive, but this comparison omits a subtotal of exactly 100.00.",
+      "exampleFinding2Title": "Tests do not cover the inclusive minimum limit",
+      "exampleFinding2Explanation": "Tests cover amounts below and above the minimum, but not the exact value.",
+      "readyAfterSave": "The draft was saved, but there are newer unsaved changes. Review them and mark it ready again.",
+      "warningNoFinalNewlineOriginal": "The original file has no final newline: the diff shows the last line as changed.",
+      "warningNoFinalNewlineModified": "The modified file has no final newline: the diff shows the last line as changed.",
+      "warningNoChanges": "This file has no changes: the diff shows nothing to review.",
+      "warningUnknown": "The preview reported a condition this screen cannot explain yet.",
+      "removeFile": "Remove the file {{ path }}",
+      "removeFinding": "Remove the finding {{ title }}",
+      "pullRequest": "Pull Request"
+    },
+    "diffLineAdded": "Added",
+    "diffLineRemoved": "Removed",
+    "submissionStatusSubmitted": "Submitted"
   }
 }

@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
+import { itemIconKinds } from '../../../../testing/dom.testing';
 import { GoalCardComponent } from './goal-card.component';
 
 /** A month before the mock goal closes: far from any closing warning. */
@@ -82,6 +83,14 @@ describe('GoalCardComponent', () => {
     expect(root.querySelectorAll('app-item-art')).toHaveLength(1);
     expect(root.querySelector('.goal-title-link app-item-art.goal-icon')).toBeTruthy();
     expect(root.querySelector('.goal-benefit-box app-item-art')).toBeNull();
+  });
+
+  it('draws the icon picked for an external benefit, and a trophy when none was picked', () => {
+    render({ benefitType: 'EXTERNAL', externalBenefit: { title: 'Pizza', icon: 'fire' } });
+    expect(itemIconKinds(fixture, '.goal-title-link')).toEqual(['fire']);
+
+    render({ benefitType: 'EXTERNAL', externalBenefit: { title: 'Pizza', icon: null } });
+    expect(itemIconKinds(fixture, '.goal-title-link')).toEqual(['trophy']);
   });
 
   it('renders external benefit with badge and description', () => {
@@ -218,7 +227,16 @@ describe('GoalCardComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('makes the whole card a link to the goal detail', () => {
+  it('makes the whole card open the editor while the goal can be edited', () => {
+    fixture.componentRef.setInput('goal', { ...mockGoal, status: 'OPEN' });
+    fixture.detectChanges();
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a.goal-title-link');
+    expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/goals/42/edit');
+  });
+
+  it('makes the whole card a link to the goal detail once it can no longer be edited', () => {
+    fixture.componentRef.setInput('goal', { ...mockGoal, status: 'CANCELLED' });
+    fixture.detectChanges();
     const link = (fixture.nativeElement as HTMLElement).querySelector('a.goal-title-link');
     expect(link?.getAttribute('href')).toBe('/courses/COURSE_PROG4_2026/market/goals/42');
   });

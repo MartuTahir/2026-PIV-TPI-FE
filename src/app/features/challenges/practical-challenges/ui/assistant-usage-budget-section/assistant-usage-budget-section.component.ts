@@ -76,12 +76,10 @@ const PRESETS = [10, 20, 50] as const;
       </div>
     </div>
     @if (draft().mode === 'unlimited') {
-      <generic-callout
-        class="cost-note"
-        tone="warning"
-        density="compact"
-        [title]="'assistantUsageBudget.costNote' | t"
-      />
+      <!-- A sentence, not a heading: in the body it keeps the size of the rest of the card. -->
+      <generic-callout class="cost-note" tone="warning" density="compact">
+        {{ 'assistantUsageBudget.costNote' | t }}
+      </generic-callout>
     }
   `,
   styleUrl: './assistant-usage-budget-section.component.css',

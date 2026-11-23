@@ -138,6 +138,69 @@ describe('createChallengeDraftForm with the real selection store', () => {
     });
   });
 
+  describe('what the IDE tutorial switches off', () => {
+    const request = (): ReturnType<typeof form.createRequest> => form.createRequest(true);
+
+    it('sends no AI even when the page allows it, and neutral rules', () => {
+      form.settings.update(s => ({
+        ...s,
+        itemsAllowed: true,
+        allowedItemEffects: ['X'],
+        timeLimitMinutes: 30,
+        cooldownMinutes: 5,
+      }));
+      form.retries.set('3');
+      form.approvalThreshold.set('80');
+      form.chooseIdeTutorial(true);
+
+      const sent = request();
+      expect(sent.ideTutorial).toBe(true);
+      expect(sent.settings?.llmAllowed).toBe(false);
+      expect(sent.settings?.tutorMode).toBeNull();
+      expect(sent.settings?.aiAdjustmentEnabled).toBe(false);
+      expect(sent.settings?.itemsAllowed).toBe(false);
+      expect(sent.settings?.allowedItemEffects).toEqual([]);
+      expect(sent.settings?.timeLimitMinutes).toBeNull();
+      expect(sent.settings?.onTimeLimit).toBeNull();
+      expect(sent.settings?.cooldownMinutes).toBe(0);
+      expect(sent.retries).toBe(0);
+      expect(sent.approvalThreshold).toBe(0);
+      expect(form.aiEvaluator()).toBe(false);
+    });
+
+    it('still sends no AI if the author turns it on again after choosing the tutorial', () => {
+      form.chooseIdeTutorial(true);
+      form.settings.update(s => ({ ...s, llmAllowed: true, tutorMode: 'SOCRATIC_TUTOR' }));
+      expect(request().settings?.llmAllowed).toBe(false);
+      expect(request().settings?.tutorMode).toBeNull();
+    });
+
+    it('leaves a normal challenge exactly as the author set it', () => {
+      form.retries.set('3');
+      form.approvalThreshold.set('80');
+      const sent = request();
+      expect(sent.settings?.llmAllowed).toBe(true);
+      expect(sent.retries).toBe(3);
+      expect(sent.approvalThreshold).toBe(80);
+    });
+
+    it('changes nothing when the tutorial is not offered (inline modality)', () => {
+      form.practicalType.set('SQL_QUERY');
+      form.retries.set('3');
+      form.chooseIdeTutorial(true);
+      expect(form.ideTutorial()).toBe(false);
+      expect(form.retries()).toBe('3');
+      expect(request().settings?.llmAllowed).toBe(true);
+    });
+
+    it('keeps the rules valid, so «Reglas» never blocks a tutorial', () => {
+      form.chooseIdeTutorial(true);
+      expect(form.rulesValid()).toBe(true);
+      expect(form.approvalThresholdError()).toBe('');
+      expect(form.retriesError()).toBe('');
+    });
+  });
+
   it('never changes a chosen modality when technologies are ticked in any order', () => {
     for (const sequence of [
       ['csharp'],

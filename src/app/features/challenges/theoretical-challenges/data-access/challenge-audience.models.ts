@@ -21,6 +21,11 @@ export interface ChallengeAudience {
   updatedBy: string | null;
   /** ISO instant of the last change, or null when it was never changed. */
   updatedAt: string | null;
+  /**
+   * The students who may start it, loose or through a group (QA H-07). Null when it is for everyone
+   * or when the course could not say who is in each group: null is "unknown", never "nobody".
+   */
+  admittedStudentIds?: string[] | null;
 }
 
 /**

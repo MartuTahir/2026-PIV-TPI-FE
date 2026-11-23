@@ -177,6 +177,51 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(text()).toContain('Programación II');
   });
 
+  describe('in the side panel', () => {
+    async function renderEmbedded(detail: object = OPEN_DETAIL): Promise<void> {
+      await render();
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('returnTo', 'auctions');
+      http.expectOne(DETAIL_URL).flush(detail);
+      await settle();
+    }
+
+    it('draws the auction without the page header, back link or course name', async () => {
+      await renderEmbedded();
+
+      const element = elementOf(fixture);
+      expect(element.querySelector('app-back-link')).toBeNull();
+      expect(element.querySelector('h1')).toBeNull();
+      expect(element.querySelector('.page.is-embedded')).not.toBeNull();
+      expect(element.querySelector('.embedded-title')?.textContent?.trim()).toBe(
+        'Escudo del final',
+      );
+      expect(text()).not.toContain('Programación II');
+    });
+
+    it('keeps Editar pointing at the edit form of the same section', async () => {
+      await renderEmbedded({ ...OPEN_DETAIL, status: 'DRAFT', starts_at: null, ends_at: null });
+
+      const edit = Array.from(elementOf(fixture).querySelectorAll('a')).find(
+        link => link.textContent?.trim() === 'Editar',
+      );
+      expect(edit?.getAttribute('href')).toBe('/courses/C1/market/auctions/a1/edit');
+    });
+
+    it('leads back to the section from the not found state', async () => {
+      await render();
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('returnTo', 'auctions');
+      http.expectOne(DETAIL_URL).flush({}, { status: 404, statusText: 'Not Found' });
+      await settle();
+
+      const element = elementOf(fixture);
+      expect(element.querySelector('h1')).toBeNull();
+      expect(text()).toContain('No encontramos esta subasta');
+      expect(element.querySelector('a[href="/courses/C1/market/auctions"]')).not.toBeNull();
+    });
+  });
+
   it('renders lot description and detailed configuration parameters', async () => {
     await render();
     http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);

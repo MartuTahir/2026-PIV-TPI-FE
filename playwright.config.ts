@@ -11,6 +11,8 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     ...(channel ? { channel } : {}),
+    // The specs assert the Spanish copy; the app boots in the browser's language when supported.
+    locale: 'es-AR',
     baseURL,
     trace: 'retain-on-failure',
   },

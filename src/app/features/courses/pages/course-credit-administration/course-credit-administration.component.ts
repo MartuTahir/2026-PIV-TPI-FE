@@ -112,6 +112,11 @@ export class CourseCreditAdministrationComponent {
     () => !this.saving() && !this.pending() && (!!this.credits() || !!this.reason().trim()),
   );
   readonly saved = output<void>();
+  /**
+   * The top-up failed: over the budget (409), a timeout or the service down. The figures the
+   * header and the distributable limit show may be old, so whoever holds them reads them again.
+   */
+  readonly failed = output<void>();
   readonly i18n = inject(I18nPort);
   private readonly commands = inject(CourseCreditCommandsService);
   private readonly destroyRef = inject(DestroyRef);
@@ -514,6 +519,7 @@ export class CourseCreditAdministrationComponent {
             return;
           this.invalidFields.set(invalidFieldsOf(error));
           this.error.set(this.commandError(error));
+          this.failed.emit();
         },
       });
   }

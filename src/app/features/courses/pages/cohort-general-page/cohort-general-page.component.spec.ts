@@ -49,7 +49,11 @@ import type { CourseRoadmap } from '../../../roadmap/data-access/course-roadmaps
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { InMemoryRoadmapAdapter } from '../../../roadmap/data-access/roadmap/in-memory-roadmap.adapter';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
-import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import {
+  isEditableActivity,
+  type Roadmap,
+  type Section as RoadmapSection,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { RecoveryJob } from '../../../roadmap/data-access/recovery/recovery.models';
 import { RecoveryService } from '../../../roadmap/data-access/recovery/recovery.service';
 import { RecoveryStore } from '../../../roadmap/data-access/recovery/recovery.store';
@@ -465,7 +469,8 @@ describe('CohortGeneralPageComponent', () => {
 
       const nodes = TestBed.inject(RoadmapStore)
         .sections()
-        .flatMap(section => section.activities);
+        .flatMap(section => section.activities)
+        .filter(isEditableActivity);
       const otherNodes = nodes.filter(node => node.type !== 'theory').length;
       const component = fixture.componentInstance;
       expect(component.contentSummary()).toBe(
@@ -479,7 +484,8 @@ describe('CohortGeneralPageComponent', () => {
 
       const nodes = TestBed.inject(RoadmapStore)
         .sections()
-        .flatMap(section => section.activities);
+        .flatMap(section => section.activities)
+        .filter(isEditableActivity);
       const component = fixture.componentInstance;
       expect(component.resourceCounts()).toBeNull();
       const activities = nodes.length;
@@ -487,6 +493,27 @@ describe('CohortGeneralPageComponent', () => {
         activities === 0 && component.sections().length === 0
           ? ''
           : `${component.sections().length} secciones · ${activities} actividades`,
+      );
+    });
+
+    it('leaves the start and end boundaries of each section out of the activities', () => {
+      contentService.contentsBySection.set(undefined);
+      const roadmapStore = TestBed.inject(RoadmapStore);
+      vi.spyOn(roadmapStore, 'sections').mockReturnValue([
+        {
+          ...roadmapStore.sections()[0],
+          activities: [
+            { id: 'welcome', boundary: 'start' },
+            { id: 'quiz', type: 'theoretical-challenge' },
+            { id: 'congrats', boundary: 'end' },
+          ],
+        } as RoadmapSection,
+      ]);
+
+      // Read straight from the summary: rendering would hand this partial section to the cards.
+      const component = fixture.componentInstance;
+      expect(component.contentSummary()).toBe(
+        `${component.sections().length} secciones · 1 actividades`,
       );
     });
   });
