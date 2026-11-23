@@ -45424,7 +45424,8 @@
         "useSocratic": "Use Socratic tutor",
         "useAssisted": "Use assisted",
         "keepAgent": "Keep agentic",
-        "changed": "Done: the AI tutor is now «{{ tutor }}». You can change it in «Rules»."
+        "changed": "Done: the AI tutor is now «{{ tutor }}». You can change it in «Rules».",
+        "blocked": "To build it in the editor, first choose which AI tutor to use in the warning under the modality."
       },
       "practicalEdit": {
         "title": "Practical content",

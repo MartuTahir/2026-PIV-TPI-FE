@@ -6078,6 +6078,53 @@ describe('ChallengeNodeCreatePageComponent — the tutor warning of a bug-fixing
       'Listo: el tutor de IA ahora es «Asistido». Lo podés cambiar en «Reglas».',
     );
   });
+
+  it('sits in the column of the modality, not across the whole row', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    const callout = byTestId('bug-fixing-tutor-warning');
+    expect(callout?.closest('.cn-practical-row > .field')).not.toBeNull();
+    expect(callout?.classList).toContain('cn-tutor-warning');
+    expect(callout?.querySelectorAll('.cn-tutor-actions generic-button').length).toBe(3);
+  });
+
+  it('keeps «Armar en el editor» off, and says why, until the warning is answered', async () => {
+    const next = (): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>('[data-testid="next-step"]');
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    expect(next()?.textContent?.trim()).toBe('Armar en el editor');
+    expect(next()?.disabled).toBe(true);
+    expect(byTestId('bug-fixing-tutor-pending-hint')?.textContent?.trim()).toBe(
+      'Para armarlo en el editor, primero elegí qué tutor de IA usar en la advertencia de la modalidad.',
+    );
+
+    // The guard behind the button does not build it either.
+    page.advance();
+    await settle();
+    expect(page.generating()).toBe(false);
+
+    byTestId('bug-fixing-tutor-keep')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.form.settings().tutorMode).toBe('AGENT');
+    expect(byTestId('bug-fixing-tutor-pending-hint')).toBeNull();
+    expect(page.bugFixingTutorPending()).toBe(false);
+  });
+
+  it('frees «Armar en el editor» once a recommended tutor is picked', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+    expect(page.bugFixingTutorPending()).toBe(true);
+
+    byTestId('bug-fixing-tutor-socratic')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.bugFixingTutorPending()).toBe(false);
+    expect(byTestId('bug-fixing-tutor-pending-hint')).toBeNull();
+  });
 });
 
 describe('ChallengeNodeCreatePageComponent — technology summary', () => {

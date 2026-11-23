@@ -45496,7 +45496,8 @@
         "useSocratic": "Usar tutor socrático",
         "useAssisted": "Usar assistido",
         "keepAgent": "Manter agêntico",
-        "changed": "Pronto: o tutor de IA agora é «{{ tutor }}». Você pode mudá-lo em «Regras»."
+        "changed": "Pronto: o tutor de IA agora é «{{ tutor }}». Você pode mudá-lo em «Regras».",
+        "blocked": "Para montá-lo no editor, primeiro escolha qual tutor de IA usar no aviso da modalidade."
       },
       "practicalEdit": {
         "title": "Conteúdo do prático",

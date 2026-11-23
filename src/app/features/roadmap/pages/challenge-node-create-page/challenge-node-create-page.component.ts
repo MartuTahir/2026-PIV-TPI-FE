@@ -2295,6 +2295,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   );
 
   /**
+   * «Armar en el editor» waits for the teacher to answer the bug-fixing warning, by switching the
+   * tutor or keeping the agentic one, so the challenge is never built without that decision. The
+   * footer says why the button is off.
+   */
+  readonly bugFixingTutorPending = computed(
+    () => this.step() === 'content' && this.nextGenerates() && this.bugFixingAgentWarning(),
+  );
+
+  /**
    * The modality select: picks the modality and lets the bug-fixing warning show again for the new
    * one.
    *
@@ -3430,7 +3439,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * once), then opens its editor. The editor hands it back to «Contenido» on this same page.
    */
   generatePractical(): void {
-    if (this.isReadOnly() || this.saving()) return;
+    if (this.isReadOnly() || this.saving() || this.bugFixingTutorPending()) return;
     const invalid = this.wizardSteps().find(
       step =>
         step !== 'content' && step !== 'review' && !this.skipped(step) && !this.stepValid(step),

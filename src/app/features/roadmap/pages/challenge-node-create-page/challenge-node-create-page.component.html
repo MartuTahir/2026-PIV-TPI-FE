@@ -863,49 +863,54 @@
 
             @case ('content') {
               <!-- The agent tutor fixes the bug when a student asks it to: recommend another tutor,
-                   change it here without leaving the step, or keep it. Shared by both layouts. -->
+                   change it here without leaving the step, or keep it. It sits in the modality's
+                   column, and its three choices share one row under the text. Shared by both layouts. -->
               <ng-template #bugFixingTutorNotice>
                 @if (bugFixingAgentWarning()) {
                   <generic-callout
+                    class="cn-tutor-warning"
                     tone="warning"
                     density="compact"
                     [title]="'challengeNodeCreate.content.bugFixingTutor.title' | t"
                     data-testid="bug-fixing-tutor-warning"
                   >
                     <p>{{ 'challengeNodeCreate.content.bugFixingTutor.body' | t }}</p>
-                    <generic-button
-                      action
-                      variant="secondary"
-                      size="sm"
-                      type="button"
-                      data-testid="bug-fixing-tutor-socratic"
-                      [disabled]="saving()"
-                      (click)="useTutorForBugFixing('SOCRATIC_TUTOR')"
+                    <div
+                      class="cn-tutor-actions"
+                      role="group"
+                      [attr.aria-label]="'challengeNodeCreate.content.bugFixingTutor.title' | t"
                     >
-                      {{ 'challengeNodeCreate.content.bugFixingTutor.useSocratic' | t }}
-                    </generic-button>
-                    <generic-button
-                      action
-                      variant="secondary"
-                      size="sm"
-                      type="button"
-                      data-testid="bug-fixing-tutor-assisted"
-                      [disabled]="saving()"
-                      (click)="useTutorForBugFixing('ASSISTED')"
-                    >
-                      {{ 'challengeNodeCreate.content.bugFixingTutor.useAssisted' | t }}
-                    </generic-button>
-                    <generic-button
-                      action
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      data-testid="bug-fixing-tutor-keep"
-                      [disabled]="saving()"
-                      (click)="keepAgentForBugFixing()"
-                    >
-                      {{ 'challengeNodeCreate.content.bugFixingTutor.keepAgent' | t }}
-                    </generic-button>
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        data-testid="bug-fixing-tutor-socratic"
+                        [disabled]="saving()"
+                        (click)="useTutorForBugFixing('SOCRATIC_TUTOR')"
+                      >
+                        {{ 'challengeNodeCreate.content.bugFixingTutor.useSocratic' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="secondary"
+                        size="sm"
+                        type="button"
+                        data-testid="bug-fixing-tutor-assisted"
+                        [disabled]="saving()"
+                        (click)="useTutorForBugFixing('ASSISTED')"
+                      >
+                        {{ 'challengeNodeCreate.content.bugFixingTutor.useAssisted' | t }}
+                      </generic-button>
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        data-testid="bug-fixing-tutor-keep"
+                        [disabled]="saving()"
+                        (click)="keepAgentForBugFixing()"
+                      >
+                        {{ 'challengeNodeCreate.content.bugFixingTutor.keepAgent' | t }}
+                      </generic-button>
+                    </div>
                   </generic-callout>
                 }
               </ng-template>
@@ -1122,6 +1127,7 @@
                           [disabled]="saving()"
                           [required]="true"
                         />
+                        <ng-container [ngTemplateOutlet]="bugFixingTutorNotice" />
                       </div>
                       @if (wizardStackShown()) {
                         <app-web-stack-selector
@@ -1134,8 +1140,6 @@
                         />
                       }
                     </div>
-
-                    <ng-container [ngTemplateOutlet]="bugFixingTutorNotice" />
 
                     <!-- Under the row that builds the practical: what the stack decides, in view. -->
                     @if (technologySummaryState() === 'ready') {
@@ -2180,6 +2184,11 @@
                 {{ 'recovery.actions.reviewBlocked' | t }}
               </p>
             }
+            @if (bugFixingTutorPending()) {
+              <p class="cn-next-hint" role="status" data-testid="bug-fixing-tutor-pending-hint">
+                {{ 'challengeNodeCreate.content.bugFixingTutor.blocked' | t }}
+              </p>
+            }
           }
           @if (stepIndex() > 0) {
             <generic-button class="cn-back" variant="ghost" [disabled]="saving()" (click)="back()">
@@ -2221,7 +2230,8 @@
                 (nextGenerates()
                   ? !practicalInWizard() && !challengeLocked() && !canGenerate()
                   : nextBlocked()) ||
-                (recoveryIsGuided() && step() === 'content' && !contentReady())
+                (recoveryIsGuided() && step() === 'content' && !contentReady()) ||
+                bugFixingTutorPending()
               "
               (click)="advance()"
             >
