@@ -73,6 +73,8 @@ import {
   awaitsManualCorrection,
   canRetryLifeOutcome,
   lifeOutcomePendingBodyKey,
+  lifeOutcomePendingTitleKey,
+  lifeOutcomeRetryLabelKey,
 } from '../../../data-access/attempt-life-outcome.models';
 import { spentBreakdownItems } from '../../../data-access/attempt-economic-breakdown.models';
 import { AttemptLifeOutcomeService } from '../../../data-access/attempt-life-outcome.service';
@@ -555,7 +557,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
            the screen reader announces. Once the delivery is in, the wait for the items can be
            skipped: the result shows without their recap. In the arcade it sits over the scene. -->
       <ng-template #lifeOutcomeWait>
-        <generic-callout tone="info" [title]="'practicalReview.states.lifePending.title' | t">
+        <generic-callout tone="info" [title]="lifePendingTitleKey() | t">
           {{
             (lifeGateLoading()
               ? 'practicalReview.states.lifePending.body'
@@ -566,7 +568,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           }}
           @if (!lifeGateLoading() && canRetryLife()) {
             <generic-button action variant="secondary" (click)="retryLifeOutcome()">
-              {{ 'common.actions.retry' | t }}
+              {{ lifeRetryLabelKey() | t }}
             </generic-button>
           }
         </generic-callout>
@@ -1801,6 +1803,12 @@ export class AttemptPageComponent {
     const outcome = this.resolvedLifeOutcome();
     return outcome ? canRetryLifeOutcome(outcome) : true;
   });
+  readonly lifeRetryLabelKey = computed(() => lifeOutcomeRetryLabelKey(this.resolvedLifeOutcome()));
+  readonly lifePendingTitleKey = computed(() =>
+    this.lifeGateLoading() || this.reward()?.kind === 'pending-manual'
+      ? 'practicalReview.states.lifePending.title'
+      : lifeOutcomePendingTitleKey(this.resolvedLifeOutcome()),
+  );
   readonly lifePendingBodyKey = computed(() =>
     this.reward()?.kind === 'pending-manual'
       ? 'attemptResult.reward.pendingManual'

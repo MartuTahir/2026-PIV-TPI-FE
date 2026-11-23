@@ -2811,6 +2811,25 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(named).toBe('chal-pool');
     });
 
+    it('maps customParameters.allowedRetries from the gate eligibility response (preserving 0)', () => {
+      let decision: { allowedRetries?: number | null } | null | undefined;
+      service.eligibilityOf('c-1', 'n-1').subscribe(value => (decision = value));
+      httpTesting.expectOne(gateUrl).flush({
+        data: {
+          eligible: true,
+          reason: null,
+          challengeId: 'chal-exam',
+          attemptType: 'EXAM',
+          aiAllowed: false,
+          customParameters: { allowedRetries: 0 },
+        },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+
+      expect(decision?.allowedRetries).toBe(0);
+    });
+
     it('answers null when the gate cannot be consulted, so the caller still opens', () => {
       let named: string | null | undefined;
       service.challengeOfNode('c-1', 'n-1').subscribe(value => (named = value));

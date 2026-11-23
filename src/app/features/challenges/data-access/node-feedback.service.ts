@@ -19,6 +19,8 @@ export interface NodeCountedAttempt {
   maxScore?: number | null;
   verdict: string | null;
   attemptsLeft: number | null;
+  /** ISO instant when hidden results become visible (`results_visible_at`); set only for `RESULTS_HIDDEN`. */
+  resultsVisibleAt?: string | null;
 }
 
 /** One correction finding; wire keys are converted to camelCase by the shared interceptor. */
@@ -152,6 +154,12 @@ export const ITEM_RECAP_KINDS: Readonly<Record<string, AttemptItemRecapItem['kin
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
 };
+
+/**
+ * Navigation state the roadmap sets when it opens the practical review of an attempt whose item
+ * recap it already played, so the review does not play it again.
+ */
+export const ITEM_RECAP_SEEN_STATE = 'itemRecapSeen';
 
 /** The charges an item has left, as the student's inventory reads them. */
 export interface ItemCharges {

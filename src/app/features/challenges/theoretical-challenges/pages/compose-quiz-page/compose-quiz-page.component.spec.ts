@@ -1,5 +1,10 @@
 import { Location } from '@angular/common';
-import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpHeaders,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import {
   HttpTestingController,
   TestRequest,
@@ -2207,6 +2212,60 @@ describe('ComposeQuizPageComponent', () => {
         const list = (fixture.nativeElement as HTMLElement).querySelector('.editor-problems');
         expect(list?.textContent).toContain('suman 110');
       });
+
+      it('updates editorProblems live when fixing AI criteria without clicking Save again (R2-M3)', async () => {
+        const form = await steppedQuestion();
+        form.nextStep();
+        form.nextStep();
+        form.nextStep();
+        form.openCriteria.set([
+          { key: 'a', name: 'A', description: 'a', weight: 70 },
+          { key: 'b', name: 'B', description: 'b', weight: 40 },
+        ]);
+        fixture.detectChanges();
+
+        page.confirmEditor();
+        fixture.detectChanges();
+        expect(page.editorProblems()).toContain(
+          'Los pesos de los criterios suman 110 y tienen que sumar 100. Corregilos para guardar la pregunta.',
+        );
+
+        form.openCriteria.set([
+          { key: 'a', name: 'A', description: 'a', weight: 70 },
+          { key: 'b', name: 'B', description: 'b', weight: 30 },
+        ]);
+        fixture.detectChanges();
+
+        expect(page.editorProblems()).toEqual([]);
+        expect((fixture.nativeElement as HTMLElement).querySelector('.editor-problems')).toBeNull();
+      });
+
+      it('dismisses editorProblems with the close button until the professor confirms again (R2-M3)', async () => {
+        const form = await steppedQuestion();
+        form.nextStep();
+        form.nextStep();
+        form.nextStep();
+        form.openCriteria.set([
+          { key: 'a', name: 'A', description: 'a', weight: 70 },
+          { key: 'b', name: 'B', description: 'b', weight: 40 },
+        ]);
+        fixture.detectChanges();
+
+        page.confirmEditor();
+        fixture.detectChanges();
+        expect(page.editorProblems().length).toBeGreaterThan(0);
+
+        const closeBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+          'button[aria-label="Cerrar este aviso"]',
+        );
+        expect(closeBtn).not.toBeNull();
+        closeBtn?.click();
+        fixture.detectChanges();
+        expect(page.editorProblems()).toEqual([]);
+
+        page.confirmEditor();
+        expect(page.editorProblems().length).toBeGreaterThan(0);
+      });
     });
 
     it('leaves the grading to each multiple choice question, with no quiz-wide rule', async () => {
@@ -3223,6 +3282,267 @@ describe('ComposeQuizPageComponent', () => {
         courseCohortId,
         undefined,
       );
+    });
+
+    it('keeps sending remaining questions when multiple 400s fail in a batch, marks all failed drafts, emits validation, and avoids duplicating the saved one (R2-3)', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const saveFailed = vi.fn();
+      page.saveFailed.subscribe(saveFailed);
+      await createOpenAnswer('Primera pregunta inválida.');
+      await createOpenAnswer('Segunda pregunta válida.');
+      await createOpenAnswer('Tercera pregunta inválida.');
+      const [firstKey, , thirdKey] = page.selected().map(selection => selection.key);
+      const badStatement = new HttpErrorResponse({
+        status: 400,
+        error: { status: 400, message: 'statement: item.statement.required' },
+      });
+      const badFormula = new HttpErrorResponse({
+        status: 400,
+        error: {
+          status: 400,
+          message: 'criterion.formula: item.criterion.calculated.formula_invalid',
+        },
+      });
+      createItem
+        .mockReturnValueOnce(throwError(() => badStatement))
+        .mockReturnValueOnce(of(savedDetail))
+        .mockReturnValueOnce(throwError(() => badFormula));
+
+      page.save(challengeId);
+
+      expect(createItem).toHaveBeenCalledTimes(3);
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitting()).toBe(false);
+      expect(saveFailed).toHaveBeenCalledWith('validation');
+      expect(page.selected().map(selection => selection.kind)).toEqual(['draft', 'bank', 'draft']);
+      expect(page.draftErrors()).toEqual({
+        [firstKey]: { statement: 'El enunciado no puede estar vacío' },
+        [thirdKey]: {
+          'criterion.formula': 'La fórmula no es válida: revisá los operadores y los paréntesis',
+        },
+      });
+      expect(page.submitError()).toBe(
+        'No se pudieron guardar 2 preguntas (1, 3). Revisá los errores marcados y volvé a intentar.',
+      );
+      expect(page.editor()?.key).toBe(firstKey);
+
+      page.closeEditor();
+      createItem
+        .mockReturnValueOnce(of({ ...savedDetail, itemId: 8, itemVersionId: 80 }))
+        .mockReturnValueOnce(of({ ...savedDetail, itemId: 9, itemVersionId: 90 }));
+      page.save(challengeId);
+
+      expect(createItem).toHaveBeenCalledTimes(5);
+      expect(compose).toHaveBeenCalledTimes(1);
+    });
+
+    it('on 503 with Retry-After, aborts remaining bank writes, shows wait seconds, does not mark draftErrors or open the editor, and emits saveFailed("unavailable") (R2-4)', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const saveFailed = vi.fn();
+      page.saveFailed.subscribe(saveFailed);
+      await createOpenAnswer('Primera pregunta.');
+      await createOpenAnswer('Segunda pregunta.');
+      createItem.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 503,
+              headers: new HttpHeaders({ 'Retry-After': '30' }),
+            }),
+        ),
+      );
+
+      page.save(challengeId);
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.draftErrors()).toEqual({});
+      expect(page.editor()).toBeNull();
+      expect(page.submitError()).toBe(
+        'El servicio no está disponible; probá de nuevo en 30 segundos.',
+      );
+      expect(saveFailed).toHaveBeenCalledWith('unavailable');
+    });
+
+    it('on 503 without Retry-After or 502 on compose, shows serviceUnavailable without seconds and emits saveFailed("unavailable") (R2-4)', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const saveFailed = vi.fn();
+      page.saveFailed.subscribe(saveFailed);
+      await createOpenAnswer('Primera pregunta.');
+      createItem.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Unavailable',
+                status: 503,
+                detail: '',
+                instance: '/api/theoretical-challenge/items',
+                requestId: 'r-503',
+              },
+              'service-unavailable',
+            ),
+        ),
+      );
+
+      page.save(challengeId);
+
+      expect(page.draftErrors()).toEqual({});
+      expect(page.editor()).toBeNull();
+      expect(page.submitError()).toBe(
+        'El servicio de preguntas no está disponible en este momento. Probá de nuevo en unos minutos.',
+      );
+      expect(saveFailed).toHaveBeenLastCalledWith('unavailable');
+
+      createItem.mockReturnValueOnce(of(savedDetail));
+      compose.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 502 })));
+
+      page.save(challengeId);
+
+      expect(page.submitError()).toBe(
+        'El servicio de preguntas no está disponible en este momento. Probá de nuevo en unos minutos.',
+      );
+      expect(saveFailed).toHaveBeenLastCalledWith('unavailable');
+    });
+
+    it('aborts remaining bank writes immediately on 403 without opening the question editor', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const saveFailed = vi.fn();
+      page.saveFailed.subscribe(saveFailed);
+      await createOpenAnswer('Primera pregunta.');
+      await createOpenAnswer('Segunda pregunta.');
+      createItem.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })));
+
+      page.save(challengeId);
+
+      expect(createItem).toHaveBeenCalledTimes(1);
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.draftErrors()).toEqual({});
+      expect(page.editor()).toBeNull();
+      expect(saveFailed).toHaveBeenCalledWith('other');
+    });
+
+    it('sets submitError before saveFailed("validation") fires for both single and multiple failed questions', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const observedErrors: { reason: string; submitError: string | null }[] = [];
+      page.saveFailed.subscribe(reason => {
+        observedErrors.push({ reason, submitError: page.submitError() });
+      });
+      await createOpenAnswer('Primera pregunta inválida.');
+      const badStatement = new HttpErrorResponse({
+        status: 400,
+        error: { status: 400, message: 'statement: item.statement.required' },
+      });
+      createItem.mockReturnValueOnce(throwError(() => badStatement));
+
+      page.save(challengeId);
+
+      expect(observedErrors).toEqual([
+        {
+          reason: 'validation',
+          submitError:
+            'No se pudo guardar la pregunta 1 en tu banco: El enunciado no puede estar vacío',
+        },
+      ]);
+
+      page.closeEditor();
+      await createOpenAnswer('Segunda pregunta inválida.');
+      const badFormula = new HttpErrorResponse({
+        status: 400,
+        error: {
+          status: 400,
+          message: 'criterion.formula: item.criterion.calculated.formula_invalid',
+        },
+      });
+      createItem
+        .mockReturnValueOnce(throwError(() => badStatement))
+        .mockReturnValueOnce(throwError(() => badFormula));
+
+      page.save(challengeId);
+
+      expect(observedErrors).toHaveLength(2);
+      expect(observedErrors[1]).toEqual({
+        reason: 'validation',
+        submitError:
+          'No se pudieron guardar 2 preguntas (1, 2). Revisá los errores marcados y volvé a intentar.',
+      });
+    });
+
+    it('preserves earlier 422 draft field errors when a later bank write aborts the batch with 503', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const saveFailed = vi.fn();
+      page.saveFailed.subscribe(saveFailed);
+      await createOpenAnswer('Primera pregunta inválida.');
+      await createOpenAnswer('Segunda pregunta con servicio caído.');
+      await createOpenAnswer('Tercera pregunta no enviada.');
+      const [firstKey] = page.selected().map(selection => selection.key);
+      const badStatement = new HttpErrorResponse({
+        status: 422,
+        error: { status: 422, message: 'statement: item.statement.required' },
+      });
+      createItem
+        .mockReturnValueOnce(throwError(() => badStatement))
+        .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+
+      page.save(challengeId);
+
+      expect(createItem).toHaveBeenCalledTimes(2);
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitError()).toBe(
+        'El servicio de preguntas no está disponible en este momento. Probá de nuevo en unos minutos.',
+      );
+      expect(saveFailed).toHaveBeenCalledWith('unavailable');
+      expect(page.editor()).toBeNull();
+      expect(page.draftErrors()).toEqual({
+        [firstKey]: { statement: 'El enunciado no puede estar vacío' },
+      });
+    });
+
+    it('surfaces an HU51 impactRejection even when a batch has multiple failures', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+      const observedErrors: { reason: string; submitError: string | null }[] = [];
+      page.saveFailed.subscribe(reason => {
+        observedErrors.push({ reason, submitError: page.submitError() });
+      });
+      await createOpenAnswer('Primera pregunta inválida.');
+      await createOpenAnswer('Segunda pregunta de curso archivado.');
+      const [firstKey] = page.selected().map(selection => selection.key);
+      const badStatement = new HttpErrorResponse({
+        status: 400,
+        error: { status: 400, message: 'statement: item.statement.required' },
+      });
+      const archivedCourse = new HttpErrorResponse({
+        status: 409,
+        error: { status: 409, message: 'course_cohort_id: item.edit.course_archived' },
+      });
+      createItem
+        .mockReturnValueOnce(throwError(() => badStatement))
+        .mockReturnValueOnce(throwError(() => archivedCourse));
+
+      page.save(challengeId);
+
+      expect(createItem).toHaveBeenCalledTimes(2);
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.submitError()).toBe(
+        'La pregunta está en un curso archivado: ya no se puede editar',
+      );
+      expect(observedErrors).toEqual([
+        {
+          reason: 'other',
+          submitError: 'La pregunta está en un curso archivado: ya no se puede editar',
+        },
+      ]);
+      expect(page.draftErrors()[firstKey]).toEqual({
+        statement: 'El enunciado no puede estar vacío',
+      });
     });
 
     it('shows a safe generic message when saving fails with an unknown error', async () => {

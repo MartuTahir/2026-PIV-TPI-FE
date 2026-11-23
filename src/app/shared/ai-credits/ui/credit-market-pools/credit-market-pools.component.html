@@ -2,7 +2,14 @@
   <div class="block">
     @if (canWrite() && createLink() && cards().length > 0) {
       <div class="head-actions">
-        <a genericButton variant="secondary" size="sm" [routerLink]="createLink()" data-create-pool>
+        <a
+          genericButton
+          variant="secondary"
+          size="sm"
+          [routerLink]="createLink()"
+          [queryParams]="createParams"
+          data-create-pool
+        >
           {{ t('create') }}
         </a>
       </div>
@@ -53,6 +60,7 @@
                   variant="primary"
                   size="sm"
                   [routerLink]="createLink()"
+                  [queryParams]="createParams"
                   data-create-pool
                 >
                   {{ t('create') }}

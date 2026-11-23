@@ -287,16 +287,16 @@ function deleteCohortErrorKey(status: number): string {
               [cohortName]="cohortName()"
               [endDate]="current.endDate"
               [endsInFuture]="endsInFuture()"
-              [canWrite]="facade.canWrite()"
+              [canWrite]="facade.canArchiveCohort()"
               [archiving]="isArchiving()"
               [archiveError]="archiveError()"
-              [finalStatusMissing]="archiveMissingFinalStatus() && facade.canWrite()"
+              [finalStatusMissing]="archiveMissingFinalStatus() && facade.canArchiveCohort()"
               [(confirmationOpen)]="isArchiveConfirmationOpen"
               (archive)="archiveCohort()"
               (goToFinalStatus)="openFinalStatus()"
             />
 
-            @if (current.status !== 'ARCHIVED' && facade.canWrite()) {
+            @if (current.status !== 'ARCHIVED' && facade.canChangeCohortLifecycle()) {
               <article class="danger-item delete-card">
                 <div class="card-title">
                   <generic-icon name="trash" [size]="20" />
@@ -646,8 +646,8 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     if (status === 'ARCHIVED') return 'neutral';
     return 'gold';
   });
-  /** The Gestor and professors with write access on the cohort can activate it. */
-  readonly canActivate = computed(() => this.facade.canWrite());
+  /** The lifecycle permission or a teaching assignment permits activation. */
+  readonly canActivate = this.facade.canChangeCohortLifecycle;
   /** Unsaved changes reported by the configuration form, rendered once the cohort is loaded. */
   protected readonly formDirty = signal(false);
   /** Whether the form holds changes that were not saved. */
@@ -660,12 +660,12 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   /** Why the form cannot be edited, or an empty string when it can. */
   readonly readOnlyReason = computed(() => {
     this.i18n.lang();
-    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.hasWriteRole());
+    const key = cohortReadOnlyReasonKey(this.cohort()?.status, this.facade.canConfigureCohort());
     return key ? this.i18n.t(key) : '';
   });
 
   /** Whether the form is locked, also while the cohort reloads (which shows no reason). */
-  readonly readOnly = computed(() => !this.facade.canWrite());
+  readonly readOnly = computed(() => !this.facade.canConfigureCohort());
 
   readonly isLeaveConfirmationOpen = signal(false);
   /** URL the router was heading to when the leave confirmation opened. */
@@ -831,7 +831,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
 
   archiveCohort(): void {
     const currentCohort = this.cohort();
-    if (!currentCohort || this.isArchiving()) return;
+    if (!currentCohort || !this.facade.canArchiveCohort() || this.isArchiving()) return;
 
     this.isArchiving.set(true);
     this.archiveError.set('');
@@ -1098,14 +1098,15 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   }
 
   openDeleteModal(): void {
-    if (this.cohort()?.status === 'ARCHIVED' || !this.facade.canWrite()) return;
+    if (this.cohort()?.status === 'ARCHIVED' || !this.facade.canChangeCohortLifecycle()) return;
     this.deleteError.set('');
     this.isDeleteModalOpen.set(true);
   }
 
   confirmDeactivateDraft(): void {
     const current = this.cohort();
-    if (!current || current.status === 'ARCHIVED' || !this.facade.canWrite()) return;
+    if (!current || current.status === 'ARCHIVED' || !this.facade.canChangeCohortLifecycle())
+      return;
     this.isDeleting.set(true);
     this.deleteError.set('');
     this.service

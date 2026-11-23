@@ -377,6 +377,7 @@
       [names]="visibleNodeNames()"
       (dismissed)="closeNodeMenuDetail()"
       (navigate)="navigateFromNodeMenu($event)"
+      (read)="readFromNodeMenu($event)"
     />
 
     @if (dialogue(); as talk) {
@@ -454,7 +455,14 @@
       </aside>
     } @else if (reading()) {
       <aside class="hud-panel hud-panel-reading" aria-live="polite">
-        <p class="hud-icon">{{ emoji(reading()!.type) }}</p>
+        <!-- The same icon the world floats over the node; still, like the challenges' icons, and drawn once. -->
+        <div class="hud-icon hud-icon-3d">
+          @for (kind of [readingKind()]; track kind) {
+            @if (kind) {
+              <app-icon-3d [model]="contentIconModelOf(kind)" [size]="56" />
+            }
+          }
+        </div>
         <generic-title [level]="2" class="hud-title">{{ reading()!.title }}</generic-title>
         @if (textReading(reading()!)) {
           <div class="hud-reading">
@@ -609,7 +617,12 @@
       </aside>
     } @else if (interactionTarget()?.kind === 'attachment' ? shownAnnex() : null; as annex) {
       <aside class="hud-panel hud-panel-center" aria-live="polite">
-        <p class="hud-icon">{{ emoji(annex.type) }}</p>
+        <!-- The icon the world floats over this node; still, like the challenges' icons, and drawn once. -->
+        <div class="hud-icon hud-icon-3d">
+          @for (kind of [chestKindOf(annex)]; track kind) {
+            <app-icon-3d [model]="contentIconModelOf(kind)" [size]="56" />
+          }
+        </div>
         @if (isContentNode(annex.attachmentId)) {
           <!-- HU-05: a content chest shows the node detail from the backend, which applies
              the unlock rule. A locked one only says it exists: no title and no reading. -->
@@ -771,7 +784,12 @@
           } @else if (towerDisplayState(nearTower()!.moduleId) === 'pending') {
             <div role="status">
               <generic-callout tone="info">
-                {{ 'hexWorld.feedback.state.PENDING_CORRECTION' | t }}
+                {{
+                  (countedAttemptState(nearTower()!) === 'RESULTS_HIDDEN'
+                    ? 'studentNodeStatus.resultPending'
+                    : 'hexWorld.feedback.state.PENDING_CORRECTION'
+                  ) | t
+                }}
               </generic-callout>
             </div>
             @if (activityOf(nearTower()!.moduleId)?.livesPolicy !== 'RECOVERY') {

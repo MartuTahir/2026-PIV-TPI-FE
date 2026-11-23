@@ -465,7 +465,14 @@
                     <li>
                       <span class="uploaded-resource-copy">
                         <strong>{{ resource.title }}</strong>
-                        <span>{{ 'entityEditor.uploadedResourceStatus' | t }}</span>
+                        <span>
+                          {{
+                            (resource.id === pendingResourceId
+                              ? 'entityEditor.pendingResourceStatus'
+                              : 'entityEditor.uploadedResourceStatus'
+                            ) | t
+                          }}
+                        </span>
                       </span>
                       <span class="row-actions">
                         @if (canEditResource(resource)) {

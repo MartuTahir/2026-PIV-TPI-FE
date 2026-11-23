@@ -76,6 +76,8 @@ export interface ChallengeEligibility {
    * is still the one that decides the workspace, so this only explains the screen.
    */
   aiAllowed: boolean;
+  /** Effective attempt budget returned by the roadmap eligibility gate. */
+  allowedRetries?: number | null;
 }
 
 /** Node types that open a Motor attempt through the roadmap. */

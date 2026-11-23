@@ -57,4 +57,24 @@ describe('BackLinkComponent', () => {
       '/profile?tab=security&section=sessions',
     );
   });
+
+  it('parses a string destination containing a query string into a UrlTree', () => {
+    const host = render({
+      to: '/roadmap/teacher/course/c1/map?roadmap=rm-2&group=g1',
+      label: 'Volver al mapa',
+    });
+
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(
+      '/roadmap/teacher/course/c1/map?roadmap=rm-2&group=g1',
+    );
+  });
+
+  it('parses a string destination containing a fragment into a UrlTree', () => {
+    const host = render({
+      to: '/courses/c1/general#section-1',
+      label: 'Volver',
+    });
+
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/courses/c1/general#section-1');
+  });
 });
