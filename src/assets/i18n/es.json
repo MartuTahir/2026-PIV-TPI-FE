@@ -32574,11 +32574,15 @@
       "insufficientLives": "Este intento arriesga una vida y no te queda ninguna libre. Vas a poder intentarlo de nuevo cuando tengas una vida libre.",
       "contentPending": "El docente todavía no terminó de validar este desafío. Volvé a intentarlo más tarde.",
       "cooldown": "Todavía no podés abrir otro intento. Esperá unos minutos y volvé a probar.",
+      "cooldownUntil": "Todavía no podés abrir otro intento. Vas a poder volver a probar desde el {{ when }}.",
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
       "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
       "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar.",
-      "preparing": "Este desafío todavía no está disponible para empezar un intento. Si sigue igual, pedile a tu docente que lo publique."
+      "preparing": "Este desafío todavía no está disponible para empezar un intento. Si sigue igual, pedile a tu docente que lo publique.",
+      "draft": "Este desafío todavía es un borrador y no se puede empezar. Pedile a tu docente que lo publique.",
+      "archived": "Este desafío fue archivado y ya no admite intentos nuevos. Volvé al curso para ver los desafíos disponibles.",
+      "notOpenYet": "Este desafío todavía no abrió. Vas a poder empezarlo a partir de su fecha de apertura."
     }
   },
   "workspaceStatus": {
