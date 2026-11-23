@@ -34994,8 +34994,6 @@
       "filters": "Filters",
       "clearFilters": "Clear filters",
       "clearFiltersCount": "Clear filters ({{ count }})",
-      "noFilesForFindind": "No files to add findings",
-      "selectFindingToAnchor": "Select a finding from the list to anchor comments",
       "back": "Back",
       "backTo": "Back to {{ name }}",
       "close": "Close",
@@ -47851,7 +47849,8 @@
       "java": "Java",
       "javascript": "JavaScript",
       "typescript": "TypeScript",
-      "csharp": "C#"
+      "csharp": "C#",
+      "sql": "SQL"
     },
     "prState": {
       "OPEN": "Open",
@@ -47935,7 +47934,7 @@
       "titleLabel": "Title",
       "statementLabel": "Statement",
       "unsupportedLanguageTitle": "Unsupported programming language",
-      "unsupportedLanguageMessage": "This review uses a language this version does not support. Choose an available language to edit it.",
+      "unsupportedLanguageMessage": "This review uses a language this version does not support. Go back and choose an available one to edit it.",
       "draftSaved": "Draft saved successfully",
       "published": "Content published successfully",
       "noFiles": "No files",
@@ -47952,6 +47951,7 @@
       "conventionsHint": "One convention per line.",
       "filesHint": "Each file uses a relative path with an extension supported by the selected language. Null original or modified content means added or deleted.",
       "noFilesHint": "Add at least one file before previewing.",
+      "noFilesForFinding": "Add at least one file before creating a finding.",
       "addFinding": "Add finding",
       "findingsHint": "Findings are private: students do not see them. At least one needs a current anchor to publish.",
       "findingTitle": "Finding title",

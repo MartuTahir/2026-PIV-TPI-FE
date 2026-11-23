@@ -34994,8 +34994,6 @@
       "filters": "Filtros",
       "clearFilters": "Limpiar filtros",
       "clearFiltersCount": "Limpiar filtros ({{ count }})",
-      "noFilesForFindind": "No hay archivos para aadir hallazgos",
-      "selectFindingToAnchor": "Selecciona un hallazgo de la lista para anclar comentarios",
       "back": "Volver",
       "backTo": "Volver a {{ name }}",
       "close": "Cerrar",
@@ -47851,7 +47849,8 @@
       "java": "Java",
       "javascript": "JavaScript",
       "typescript": "TypeScript",
-      "csharp": "C#"
+      "csharp": "C#",
+      "sql": "SQL"
     },
     "prState": {
       "OPEN": "Abierto",
@@ -47935,7 +47934,7 @@
       "titleLabel": "Título",
       "statementLabel": "Enunciado",
       "unsupportedLanguageTitle": "Lenguaje de programación no compatible",
-      "unsupportedLanguageMessage": "Esta revisión usa un lenguaje que esta versión no admite. Elegí uno disponible para poder editarla.",
+      "unsupportedLanguageMessage": "Esta revisión usa un lenguaje que esta versión no admite. Volvé y elegí uno disponible para poder editarla.",
       "draftSaved": "Borrador guardado correctamente",
       "published": "Contenido publicado correctamente",
       "noFiles": "No hay archivos",
@@ -47952,6 +47951,7 @@
       "conventionsHint": "Una convención por línea.",
       "filesHint": "Cada archivo usa una ruta relativa con una extensión compatible con el lenguaje seleccionado. Podés usar null para indicar alta o baja.",
       "noFilesHint": "Agregá al menos un archivo para poder previsualizar.",
+      "noFilesForFinding": "Agregá al menos un archivo antes de crear un hallazgo.",
       "addFinding": "Agregar hallazgo",
       "findingsHint": "Los hallazgos son privados: el alumno no los ve. Para publicar, al menos uno necesita un ancla vigente.",
       "findingTitle": "Título del hallazgo",
