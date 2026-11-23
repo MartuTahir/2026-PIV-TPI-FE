@@ -12,6 +12,8 @@ import { expect, vi } from 'vitest';
 import { GenericIcon } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { withFragment } from '../../../../core/utils/with-fragment';
+import { ResourceWizardHandoffService } from '../../../roadmap/ui/resource-wizard/resource-wizard-handoff.service';
 import {
   ApiError,
   ProblemDetails,
@@ -2023,6 +2025,7 @@ describe('CohortGeneralPageComponent', () => {
         const router = TestBed.inject(Router);
         const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
         const store = TestBed.inject(RoadmapStore);
+        const handoffService = TestBed.inject(ResourceWizardHandoffService);
         const component = fixture.componentInstance;
         vi.spyOn(store, 'sectionById').mockImplementation(id => {
           if (id === 'unit-courses') {
@@ -2032,7 +2035,16 @@ describe('CohortGeneralPageComponent', () => {
               courseSectionId: 'sec-courses',
               xpThreshold: 0,
               order: 1,
-              activities: [],
+              activities: [
+                {
+                  id: 'act-1',
+                  name: 'Apunte 1',
+                  type: 'theory',
+                  isMandatory: true,
+                  positionX: 0,
+                  positionY: 0,
+                },
+              ],
             };
           }
           if (id === 'unit-own') {
@@ -2041,7 +2053,16 @@ describe('CohortGeneralPageComponent', () => {
               name: 'Unidad OWN',
               xpThreshold: 0,
               order: 2,
-              activities: [],
+              activities: [
+                {
+                  id: 'act-own',
+                  name: 'Lectura OWN',
+                  type: 'theory',
+                  isMandatory: true,
+                  positionX: 0,
+                  positionY: 0,
+                },
+              ],
             };
           }
           return undefined;
@@ -2052,23 +2073,38 @@ describe('CohortGeneralPageComponent', () => {
         expect(sectionCommands).toEqual(['/courses', 'cohort-200', 'general', 'section', 'new']);
         expect(sectionExtras?.queryParams?.['returnUrl']).toBe(router.url);
 
-        // Resource: Courses-backed vs OWN
+        // Resource: Courses-backed vs OWN -> shared resource-wizard page with handoff (N-19)
         component.onAssistantChosen({ kind: 'resource', sectionId: 'unit-courses' });
+        const coursesHandoff = handoffService.take();
+        expect(coursesHandoff?.edit).toBeNull();
+        expect(coursesHandoff?.unitRows.map(row => row.id)).toEqual(['act-1']);
         expect(navigateSpy).toHaveBeenLastCalledWith(
-          ['/courses', 'cohort-200', 'general', 'resources', 'new'],
-          { queryParams: { sectionId: 'sec-courses', returnUrl: router.url } },
+          ['/courses', 'cohort-200', 'general', 'sections', 'sec-courses', 'resource-wizard'],
+          {
+            queryParams: {
+              nodeUnitId: 'unit-courses',
+              roadmapId: store.roadmapId(),
+              group: store.selectedGroupId(),
+              returnUrl: withFragment(router.url, 'section-sec-courses'),
+            },
+            state: coursesHandoff,
+          },
         );
 
         component.onAssistantChosen({ kind: 'resource', sectionId: 'unit-own' });
+        const ownHandoff = handoffService.take();
+        expect(ownHandoff?.edit).toBeNull();
+        expect(ownHandoff?.unitRows.map(row => row.id)).toEqual(['act-own']);
         expect(navigateSpy).toHaveBeenLastCalledWith(
-          ['/courses', 'cohort-200', 'general', 'content', 'new'],
+          ['/courses', 'cohort-200', 'general', 'resource-wizard'],
           {
             queryParams: {
               nodeUnitId: 'unit-own',
               roadmapId: store.roadmapId(),
               group: store.selectedGroupId(),
-              returnUrl: router.url,
+              returnUrl: withFragment(router.url, 'section-unit-own'),
             },
+            state: ownHandoff,
           },
         );
 
