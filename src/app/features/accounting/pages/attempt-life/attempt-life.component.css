@@ -37,10 +37,12 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .life-inline-value {
+  white-space: nowrap;
   color: var(--tpi-danger);
   font-family: var(--font-mono);
   font-size: var(--fs-h2);
@@ -50,6 +52,8 @@
 
 .life-inline-hint {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-lead);
+  overflow-wrap: break-word;
 }
 
 /* The result card keeps the sentence for screen readers only. */

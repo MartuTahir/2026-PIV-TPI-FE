@@ -337,10 +337,22 @@ type SideTab = 'statement' | 'answer';
             <generic-button variant="primary" [disabled]="locked()" (click)="openReview()">
               {{ 'inlineWorkbench.attempt.review' | t }}
             </generic-button>
-          } @else if (backLink(); as link) {
-            <a genericButton variant="primary" [routerLink]="link">
-              {{ 'inlineWorkbench.attempt.back' | t }}
-            </a>
+          } @else {
+            <!-- Once graded, the way on is the summary (its item recap first), as a theoretical attempt. -->
+            @if (backLink(); as link) {
+              <a
+                genericButton
+                [variant]="result() && summaryLink() ? 'secondary' : 'primary'"
+                [routerLink]="link"
+              >
+                {{ 'inlineWorkbench.attempt.back' | t }}
+              </a>
+            }
+            @if (result() && summaryLink(); as link) {
+              <a genericButton variant="primary" [routerLink]="link">
+                {{ 'theoretical.attempt.result.viewSummary' | t }}
+              </a>
+            }
           }
         </div>
       </div>
@@ -426,6 +438,8 @@ export class InlineAttemptWorkbenchComponent {
   readonly deadline = input<string | null>(null);
   /** Where the student goes back once graded; null hides the link. */
   readonly backLink = input<string | readonly unknown[] | UrlTree | null>(null);
+  /** The summary of the graded attempt (the practical review); null hides the link. */
+  readonly summaryLink = input<string | readonly unknown[] | UrlTree | null>(null);
   /** Emits the answer after each change. */
   readonly answerChange = output<InlineAnswer>();
   /** Emits when the student confirmed the submission. */

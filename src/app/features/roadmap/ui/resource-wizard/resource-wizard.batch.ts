@@ -137,6 +137,8 @@ export class ResourceBatchState {
    */
   seed(draft: ResourceDraft, availability: AvailabilityDraft, requirement: RequirementDraft): void {
     this.active().state.draft.set(draft);
+    // The file of the resource is already in Courses: the edit needs no new one to go on.
+    this.active().state.keepsFile.set(draft.kind === 'file');
     this.active().state.availability.set(availability);
     this.active().state.requirement.set(requirement);
     this.shared.reached.set(3);

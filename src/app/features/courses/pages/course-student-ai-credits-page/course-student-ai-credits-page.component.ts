@@ -8,7 +8,6 @@ import {
   computed,
   effect,
   inject,
-  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -48,7 +47,6 @@ import {
 } from '../../data-access/course-ai-credit-context';
 import { pollEvery } from '../../../../core/utils/poll-every';
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
-import { CREDIT_HISTORY_MAX_ITEMS } from '../../data-access/course-credit-history';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 
@@ -58,8 +56,7 @@ import { getParticipantDisplayName } from '../../data-access/cohort-participant.
  * debt, quality nor technical states. The AI usage itself (features, tokens, cost) is on the
  * Consumption tab of the course.
  *
- * The movements come by cursor without a total. The kit paginator uses the rows already loaded
- * while the remaining pages (up to 2 000 movements) arrive. One view only: a history is read, not browsed as cards.
+ * The movement history reads one cursor page at a time, with no exact total.
  */
 @Component({
   selector: 'app-course-student-ai-credits-page',
@@ -154,23 +151,13 @@ export class CourseStudentAiCreditsPageComponent {
 
   // Movements --------------------------------------------------------------------------------
 
-  readonly history = this.service.studentFullHistoryResource(this.studentQuery);
-  readonly historyWindow = this.history.window;
-  readonly movements = computed(() => this.historyWindow()?.items ?? []);
-  readonly capped = computed(() => !!this.historyWindow()?.capped);
-  readonly cappedCount = CREDIT_HISTORY_MAX_ITEMS;
   readonly pageSize = persistedPageSize(PAGE_SIZE.list);
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.list;
   protected readonly skeletonRows = Array.from({ length: PAGE_SIZE.list }, (_, i) => i);
-  /** Zero-based page; another student or range starts again at the first one. */
-  readonly page = linkedSignal({
-    source: () => JSON.stringify(this.studentQuery() ?? null),
-    computation: () => 0,
-  });
-  readonly pageItems = computed(() => {
-    const start = this.page() * this.pageSize();
-    return this.movements().slice(start, start + this.pageSize());
-  });
+  readonly history = this.service.studentMovementsResource(this.studentQuery, this.pageSize);
+  readonly historyWindow = this.history.window;
+  readonly movements = computed(() => this.historyWindow()?.items ?? []);
+  readonly page = this.history.page;
 
   constructor() {
     effect(() => {
@@ -205,14 +192,6 @@ export class CourseStudentAiCreditsPageComponent {
       if (!this.studentQuery()) this.detail.set(undefined);
       if (!this.context.query()) this.roster.set(undefined);
     });
-    // A page left past the end after a new read goes back to the last one.
-    effect(() => {
-      const total = this.movements().length;
-      const size = this.pageSize();
-      const page = this.page();
-      if (page > 0 && page * size >= total)
-        untracked(() => this.page.set(Math.max(0, Math.ceil(total / size) - 1)));
-    });
   }
   /** Automatic refresh is one detail request; the history follows only when the account moved. */
   refreshDetail(): void {
@@ -225,7 +204,7 @@ export class CourseStudentAiCreditsPageComponent {
   }
   /** Another page: the focus goes to the top of the list and the range is announced. */
   goToPage(page: number): void {
-    this.page.set(page);
+    if (!this.history.goToPage(page)) return;
     afterNextRender(
       () => this.host.nativeElement.querySelector<HTMLElement>('#student-credit-history')?.focus(),
       { injector: this.injector },
@@ -234,6 +213,5 @@ export class CourseStudentAiCreditsPageComponent {
   /** A new page size starts again at the first page. */
   setPageSize(size: number): void {
     this.pageSize.set(size);
-    this.page.set(0);
   }
 }

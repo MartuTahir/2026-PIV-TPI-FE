@@ -77,6 +77,12 @@ export interface CourseImportCohortPayload extends ImportCohort {
 }
 
 /**
+ * A unit of the payload. Courses does not know the unit's own materials and pending files: the
+ * front keeps them out of the payload and creates them after the import.
+ */
+export type CourseImportPayloadUnit = Omit<ImportUnit, 'materials' | 'pendingFiles'>;
+
+/**
  * Payload of the import (`CourseImportPayloadDto`, format `tpi.course-create/v1`). The request carries
  * the one `buildCourseImportPayload` builds; the answer carries the stored one, which
  * `documentOfPayload` maps back to a document.
@@ -85,7 +91,7 @@ export interface CourseImportPayload {
   readonly format: typeof COURSE_IMPORT_FORMAT;
   readonly subject: CourseImportSubjectRef;
   readonly cohort: CourseImportCohortPayload;
-  readonly units: readonly ImportUnit[];
+  readonly units: readonly CourseImportPayloadUnit[];
 }
 
 /** Body of `POST /course/course-imports`. */
@@ -119,6 +125,11 @@ export interface CourseImportResponse {
   /** The stored payload; present on reads, where the orchestrator rebuilds the plan from it. */
   readonly payload?: CourseImportPayload | null;
   readonly payloadHash?: string;
+  /**
+   * True when an AI agent created the import (`created_by_agent` on the wire). The teacher finishes
+   * it from the cohort page; an absent value reads as false.
+   */
+  readonly createdByAgent?: boolean;
 }
 
 /**

@@ -75,8 +75,9 @@ export class MarketReturnService {
     const prefix = organizationPathPrefix(rawUrl);
     const segments = (tree.root.children['primary']?.segments ?? []).map(segment => segment.path);
     // A route scoped to an organization starts with `o/:slug`: the market comes after it.
-    const [feature, scope, courseId] = prefix ? segments.slice(2) : segments;
-    if (feature !== 'marketplace' || scope !== 'course' || !courseId) return null;
+    const [feature, courseId, scope] = prefix ? segments.slice(2) : segments;
+    // The course market lives in the course shell (`/courses/:courseId/market/**`).
+    if (feature !== 'courses' || scope !== 'market' || !courseId) return null;
     const url = worldReturnUrl(tree.queryParamMap.get(MARKET_RETURN_PARAM), prefix);
     if (url) return { courseId, url };
     return previous?.courseId === courseId ? previous : null;

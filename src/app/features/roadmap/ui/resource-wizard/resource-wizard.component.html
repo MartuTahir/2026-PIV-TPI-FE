@@ -1,58 +1,37 @@
-<header class="wizard-head">
-  <div class="head-row">
-    <generic-button
-      variant="ghost"
-      size="sm"
-      type="button"
-      class="back"
-      [disabled]="busy()"
-      [ariaLabel]="'resourceWizard.actions.cancel' | t"
-      (click)="cancel()"
-    >
-      &larr;
-    </generic-button>
-    <div class="titles">
-      @if (editing()) {
-        <h1>{{ 'resourceWizard.edit.title' | t }}</h1>
-        <p class="lead">{{ 'resourceWizard.edit.lead' | t }}</p>
-      } @else {
-        <h1>{{ 'resourceWizard.title' | t }}</h1>
-        <p class="lead">{{ 'resourceWizard.lead' | t }}</p>
-      }
-    </div>
-  </div>
-
-  <nav class="stepper" [attr.aria-label]="'resourceWizard.stepsLabel' | t">
-    @for (step of steps; track step.number) {
-      @let isDone = state.reached() > step.number && state.step() !== step.number;
-      @let isActive = state.step() === step.number;
-      <button
-        type="button"
-        genericButton
+@if (!onPage()) {
+  <header class="wizard-head">
+    <div class="head-row">
+      <generic-button
         variant="ghost"
         size="sm"
-        class="step"
-        [class.active]="isActive"
-        [class.done]="isDone"
-        [class.err]="step.number === 1 && state.contentErrorsShown() && !state.contentValid()"
-        [disabled]="busy() || step.number > state.reached()"
-        [attr.aria-current]="isActive ? 'step' : null"
-        (click)="goTo(step.number)"
+        type="button"
+        class="back"
+        [disabled]="busy()"
+        [ariaLabel]="'resourceWizard.actions.cancel' | t"
+        (click)="cancel()"
       >
-        <span class="num" aria-hidden="true">{{ isDone ? '✓' : step.number }}</span>
-        <span class="label">{{ step.key | t }}</span>
-      </button>
-      @if (!$last) {
-        <span
-          class="step-line"
-          [class.active]="isActive"
-          [class.done]="isDone"
-          aria-hidden="true"
-        ></span>
-      }
-    }
-  </nav>
-</header>
+        &larr;
+      </generic-button>
+      <div class="titles">
+        @if (editing()) {
+          <h1>{{ 'resourceWizard.edit.title' | t }}</h1>
+          <p class="lead">{{ 'resourceWizard.edit.lead' | t }}</p>
+        } @else {
+          <h1>{{ 'resourceWizard.title' | t }}</h1>
+          <p class="lead">{{ 'resourceWizard.lead' | t }}</p>
+        }
+      </div>
+    </div>
+
+    <app-resource-wizard-steps
+      [steps]="steps"
+      [state]="state"
+      [busy]="busy()"
+      [editing]="editing()"
+      (stepSelected)="goTo($event)"
+    />
+  </header>
+}
 
 <section class="content" [attr.inert]="busy() ? '' : null" [attr.aria-busy]="busy()">
   @switch (state.step()) {

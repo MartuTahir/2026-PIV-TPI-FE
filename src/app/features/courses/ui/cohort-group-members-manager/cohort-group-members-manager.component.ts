@@ -130,6 +130,7 @@ interface ParticipantOption {
             class="add-action"
             variant="primary"
             size="sm"
+            block
             [disabled]="!canWrite() || busy() || selectedCandidateIds().size === 0"
             (click)="addSelected()"
           >
@@ -144,6 +145,7 @@ interface ParticipantOption {
             variant="ghost"
             destructive
             size="sm"
+            block
             [disabled]="!canWrite() || busy() || selectedMemberIds().size === 0"
             (click)="askRemove()"
           >
@@ -205,7 +207,7 @@ interface ParticipantOption {
         </section>
       </div>
 
-      @if (totalPages() > 1) {
+      @if (totalElements() > pageSizeOptions[0]) {
         <!-- A disabled fieldset disables the pager buttons while a membership change is in flight. -->
         <fieldset class="pagination" [disabled]="busy()">
           <generic-pagination
@@ -296,13 +298,15 @@ interface ParticipantOption {
 
     .transfer-grid {
       display: grid;
-      grid-template-columns: minmax(0, 38fr) auto minmax(0, 62fr);
+      /* The middle column has a fixed width: its buttons change text («Añadir (9)») and must not resize the panels. */
+      grid-template-columns: minmax(0, 38fr) 8.5rem minmax(0, 62fr);
       gap: var(--space-4);
       align-items: stretch;
     }
 
     .participant-panel {
-      min-height: 20rem;
+      /* Enough for a full page of students in three columns, so the panel does not jump with its content. */
+      min-height: 26rem;
       padding: var(--space-4);
       overflow: auto;
       border: 1px solid var(--tpi-border);
@@ -312,6 +316,7 @@ interface ParticipantOption {
 
     .participant-options {
       display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
       gap: var(--space-2);
     }
 

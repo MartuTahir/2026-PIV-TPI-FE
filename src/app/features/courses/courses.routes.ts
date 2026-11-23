@@ -407,6 +407,32 @@ export const COURSES_ROUTES: Routes = [
             m => m.ContentNodeCreatePageComponent,
           ),
       },
+      // «Añadir a la sección → Actividad o recurso»: the wizard of the resources as a page.
+      {
+        path: 'general/sections/:sectionId/resource-wizard',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('resourceWizard.newTitle'),
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/resource-wizard-page/resource-wizard-page.component').then(
+            m => m.ResourceWizardPageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/resource-wizard',
+        canMatch: [permissionGuard('editRoadmap')],
+        title: titleOf('resourceWizard.newTitle'),
+        canActivate: [roadmapCreationGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/resource-wizard-page/resource-wizard-page.component').then(
+            m => m.ResourceWizardPageComponent,
+          ),
+      },
       // An HTML page of the course, shown as a web page and never as source.
       {
         path: 'general/pages/:contentId',

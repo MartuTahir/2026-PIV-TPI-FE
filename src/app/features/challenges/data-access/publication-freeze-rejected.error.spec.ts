@@ -113,11 +113,31 @@ describe('challengePublicationErrorKey for a refused freeze', () => {
   it.each<[string, string]>([
     ['BASELINE_NOT_READY', 'teacherCatalog.publication.baselineNotReady'],
     ['COMPOSITION_NOT_PUBLISHABLE', 'teacherCatalog.publication.compositionNotPublishable'],
+    ['HIDDEN_TEST_OUTSIDE_COMPONENT', 'teacherCatalog.publication.hiddenTestOutsideComponent'],
+    ['HIDDEN_TEST_SYNTAX_ERROR', 'teacherCatalog.publication.hiddenTestSyntaxError'],
+    ['POOL_VARIANTS_NOT_PUBLISHABLE', 'teacherCatalog.publication.poolVariantsNotPublishable'],
     ['SOMETHING_ELSE', 'teacherCatalog.publication.freezeRejected'],
   ])('maps the diagnostic %s', (code, key) => {
     expect(
       challengePublicationErrorKey(new PublicationFreezeRejectedError('REJECTED', [code])),
     ).toBe(key);
+  });
+
+  // A misplaced hidden test of a stack challenge reached the professor as the generic text (2026-11-22).
+  it('names the misplaced hidden test even when the engine relays it as "CODE: message"', () => {
+    const relayed = new HttpErrorResponse({
+      status: 409,
+      error: {
+        status: 'REJECTED',
+        diagnostics: [
+          'HIDDEN_TEST_OUTSIDE_COMPONENT: tests/src/test/java/ar/edu/utn/hidden/ExtraTest.java is not under tests/components/<component id>/',
+        ],
+      },
+    });
+
+    expect(challengePublicationErrorKey(PublicationFreezeRejectedError.from(relayed))).toBe(
+      'teacherCatalog.publication.hiddenTestOutsideComponent',
+    );
   });
 
   it('keeps the generic text without diagnostics', () => {

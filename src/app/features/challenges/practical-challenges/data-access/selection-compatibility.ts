@@ -6,11 +6,11 @@ import { ExecutionFunction, TechnologyOption, WebStackOption } from './technolog
  * stands alone joins nothing but the frontends the catalog publishes for it, and a chosen stack
  * names the persistence the project has.
  */
-export type TechnologyBlockCode = 'STANDS_ALONE' | 'STACK_WITHOUT_DATABASE';
+export type TechnologyBlockCode =
+  'STANDS_ALONE' | 'STACK_WITHOUT_DATABASE' | 'CHALLENGE_TYPE_UNSUPPORTED';
 
 /** Why a web stack cannot be added to the current pick, or null when it can. */
-export type StackBlockCode =
-  'TECHNOLOGY_REQUIRED' | 'PERSISTENCE_CONFLICT' | 'CHALLENGE_TYPE_UNSUPPORTED';
+export type StackBlockCode = 'TECHNOLOGY_REQUIRED' | 'CHALLENGE_TYPE_UNSUPPORTED';
 
 /** What the rules read: the catalog, the pick and the stack already chosen. */
 export interface CompatibilityInput {
@@ -18,6 +18,11 @@ export interface CompatibilityInput {
   readonly selection: readonly string[];
   /** The stack the author chose, or null when none survived into the pick. */
   readonly chosenStack: WebStackOption | null;
+  /**
+   * The web stacks the platform publishes, so the database row can tell whether the chosen stack
+   * has a twin with the in-process database to switch to. Absent where no stack is offered.
+   */
+  readonly stacks?: readonly WebStackOption[];
   /**
    * Frontend kinds the catalog publishes for the language that stands alone (C#). C# is a standalone
    * language, but a deployment that pins frontends for it offers them like it does for Java, so this
@@ -159,9 +164,66 @@ export function stackPersistenceId(
 }
 
 /**
- * Why a stack cannot be picked with the current selection, or null when it can. The pick made
- * first wins: a stack whose technology is not picked yet is offered only while the pick is empty,
- * and a stack that carries no database cannot join a project that already picked one.
+ * The twin of a stack with or without the in-process database: the stack of the same technology
+ * (Spring Boot with JPA/H2 for Spring Boot, and the other way round) that the challenge type admits
+ * and the platform offers. The database row and the stack select are bound through it.
+ * @param stack the stack chosen now
+ * @param withDatabase true for the twin that carries the in-process H2, false for the one without
+ * @param stacks the stacks the platform publishes
+ * @param challengeType the challenge type being authored
+ * @returns the twin, null when the platform offers none the type admits
+ */
+export function databaseTwin(
+  stack: WebStackOption,
+  withDatabase: boolean,
+  stacks: readonly WebStackOption[],
+  challengeType: string | null | undefined,
+): WebStackOption | null {
+  return (
+    stacks.find(
+      candidate =>
+        candidate.id !== stack.id &&
+        candidate.available &&
+        candidate.technologyId === stack.technologyId &&
+        (persistenceCode(candidate.persistence) === H2_STACK_PERSISTENCE) === withDatabase &&
+        (withDatabase ||
+          !candidate.persistence ||
+          persistenceCode(candidate.persistence) === 'none') &&
+        !stackUnsupportedForType(candidate, challengeType),
+    ) ?? null
+  );
+}
+
+/**
+ * Why the database row cannot be ticked while a stack without the database is chosen: ticking it
+ * switches to the stack's twin with the database, so it is blocked only when there is none. The
+ * reason says whether the challenge type refuses that twin (refactoring refuses Spring Boot with
+ * JPA/H2) or the platform offers none at all.
+ * @param chosen the stack chosen now
+ * @param input the catalog, the pick, the published stacks and the challenge type
+ * @returns the reason code, null when the row can be ticked
+ */
+function databaseRowBlock(
+  chosen: WebStackOption,
+  input: CompatibilityInput,
+): TechnologyBlockCode | null {
+  if (persistenceCode(chosen.persistence) === H2_STACK_PERSISTENCE) return null;
+  const stacks = input.stacks ?? [];
+  if (databaseTwin(chosen, true, stacks, input.challengeType)) return null;
+  const refused = stacks.some(
+    candidate =>
+      candidate.technologyId === chosen.technologyId &&
+      persistenceCode(candidate.persistence) === H2_STACK_PERSISTENCE &&
+      stackUnsupportedForType(candidate, input.challengeType),
+  );
+  return refused ? 'CHALLENGE_TYPE_UNSUPPORTED' : 'STACK_WITHOUT_DATABASE';
+}
+
+/**
+ * Why a stack cannot be picked with the current selection, or null when it can. A stack whose
+ * technology is not picked yet is offered only while the pick is empty. The database is not a
+ * reason: the stack and the database row are bound, so choosing a stack without the database
+ * unticks it and choosing one with it ticks it.
  * @param stack the stack being offered
  * @param input the catalog, the pick and the stack already chosen
  * @returns the reason code, null when the stack can be picked
@@ -174,20 +236,14 @@ export function stackBlockCode(
   if (input.chosenStack?.id === stack.id) return null;
   if (input.selection.length === 0) return null;
   if (!input.selection.includes(stack.technologyId)) return 'TECHNOLOGY_REQUIRED';
-  const persistence = persistenceOption(input.options);
-  const withDatabase = persistence != null && input.selection.includes(persistence.id);
-  // The database the project states is part of the pick: a stack that carries none cannot express
-  // it, even when the stack chosen right now carries one. To change stacks, the author removes the
-  // database first (which drops the stack) instead of losing a choice silently.
-  if (withDatabase && stack.persistence !== H2_STACK_PERSISTENCE) return 'PERSISTENCE_CONFLICT';
   return null;
 }
 
 /**
  * Why a technology cannot be added to the current pick, or null when it can. A technology that
  * stands alone never joins another one, except the frontend of a deployment that publishes one for
- * it; a stack without a database blocks the persistence row while it is chosen, so the author
- * clears the stack instead of losing the choice silently.
+ * it. The persistence row is bound to the chosen stack: ticking it switches to the stack's twin with
+ * the database, so it is blocked only while the chosen stack has no such twin the type admits.
  * @param option the catalog entry being offered
  * @param input the catalog, the pick and the stack already chosen
  * @returns the reason code, null when the technology can be picked
@@ -199,7 +255,7 @@ export function technologyBlockCode(
   if (input.selection.includes(option.id)) return null;
   const persistence = persistenceOption(input.options);
   if (option.id === persistence?.id && input.chosenStack != null) {
-    return input.chosenStack.persistence === H2_STACK_PERSISTENCE ? null : 'STACK_WITHOUT_DATABASE';
+    return databaseRowBlock(input.chosenStack, input);
   }
   if (option.kind === 'persistence') return null;
   const standalone = standaloneOption(input.options);

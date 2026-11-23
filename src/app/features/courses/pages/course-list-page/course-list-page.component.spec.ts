@@ -598,19 +598,9 @@ describe('CourseListPageComponent', () => {
         link => link.textContent?.trim() === 'Volver al inicio',
       );
 
-    it('offers a manager with Backoffice access a header action to the Backoffice home', () => {
-      const link = backofficeLink(renderAs('gestor', ['openBackoffice']));
-
-      expect(link?.getAttribute('href')).toBe('/admin');
-      expect(link?.closest('.back-to-home')).not.toBeNull();
-    });
-
-    it('keeps the organization of the current URL in the destination', () => {
-      vi.spyOn(router, 'url', 'get').mockReturnValue('/o/tup/courses');
-
-      const link = backofficeLink(renderAs('admin', ['openBackoffice']));
-
-      expect(link?.getAttribute('href')).toBe('/o/tup/admin');
+    it('does not render a duplicate back-to-home link in the page body (the shell provides it)', () => {
+      expect(backofficeLink(renderAs('gestor', ['openBackoffice']))).toBeUndefined();
+      expect(backofficeLink(renderAs('admin', ['openBackoffice']))).toBeUndefined();
     });
 
     it('hides it from an admin without Backoffice access, whose /admin would be a 404', () => {

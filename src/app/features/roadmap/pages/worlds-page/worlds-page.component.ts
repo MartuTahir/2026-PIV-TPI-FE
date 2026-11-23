@@ -8,7 +8,7 @@ import {
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
-import { requestRankingScene } from '../../../ranking/data-access/ranking-view-preference';
+import { ARCHIPELAGO_RANKING_NAVIGATION } from '../../../ranking/data-access/ranking-view-preference';
 import {
   Component,
   ElementRef,
@@ -187,19 +187,24 @@ function supportsWebgl(): boolean {
             <div class="worlds-status">
               <app-level-hud class="worlds-level" [level]="level()" [xpTotal]="xpTotal()" />
               @if (store.progress()) {
-                <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
+                <app-streak
+                  class="worlds-streak"
+                  [current]="streak()"
+                  [max]="maxStreak()"
+                  [showBest]="false"
+                />
               }
             </div>
-            @if (!professor()) {
+            @if (canOpenRankingScene()) {
               <!-- The course's ranking, one step from the map, straight into its 3D podium. -->
               <a
                 genericIconButton
                 size="sm"
                 class="worlds-action"
                 [routerLink]="rankingLink()"
+                [info]="rankingNavigation"
                 [attr.aria-label]="'courses.nav.ranking' | t"
                 [attr.title]="'courses.nav.ranking' | t"
-                (click)="requestRankingScene()"
               >
                 <generic-icon name="trophy" [size]="18" rendering="line" />
               </a>
@@ -485,8 +490,7 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   readonly store = inject(RoadmapStore);
   protected readonly student = computed(() => this.auth.currentUser()?.role === 'STUDENT');
-  /** Teacher view (professor, gestor, admin): no ranking shortcut. */
-  protected readonly professor = computed(() => this.roles.role() === 'TEACHER');
+  protected readonly canOpenRankingScene = computed(() => this.auth.roles() === 'student');
   protected readonly activeRoadmapId = signal('');
   protected readonly roadmapChoicesResource = this.courseRoadmaps.listResource(() =>
     this.student() ? this.courseId : '',
@@ -506,8 +510,9 @@ export class WorldsPageComponent implements OnDestroy {
    * store already loads. 0 while the progress is not available, so the flame stays inactive.
    */
   protected readonly streak = computed(() => this.store.progress()?.currentStreak ?? 0);
-  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
+  /** Best streak: not written in the header, it is the tooltip of the flame. */
   protected readonly maxStreak = computed(() => this.store.progress()?.maxStreak ?? 0);
+  /** Longest streak reached in the cohort (HU-73, T-73.3); 0 while the progress is not available. */
   /** Groups of the student, as options of the selector (HU-44, T-33.1). */
   protected readonly groupOptions = computed<GenericSelectOption[]>(() =>
     this.store.availableGroups().map(group => ({ value: group.id, label: group.name })),
@@ -559,12 +564,14 @@ export class WorldsPageComponent implements OnDestroy {
     }
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
-  protected readonly requestRankingScene = requestRankingScene;
-  protected readonly rankingLink = computed(() => [
-    '/courses',
-    this.course()?.id ?? this.courseId,
-    'ranking',
-  ]);
+  protected readonly rankingNavigation = ARCHIPELAGO_RANKING_NAVIGATION;
+  protected readonly rankingLink = computed(() => {
+    const courseId = this.course()?.id ?? this.courseId;
+    return scopeOrganizationPath(
+      organizationPathPrefix(this.router.url),
+      `/courses/${encodeURIComponent(courseId)}/ranking`,
+    );
+  });
   private readonly roles = inject(RoadmapRoleService);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly logger = inject(LoggerService);

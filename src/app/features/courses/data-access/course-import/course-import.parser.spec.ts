@@ -214,6 +214,33 @@ describe('parseCourseImport', () => {
     }
   });
 
+  it('reads the materials and pending files of a unit in any language, and defaults them to none', () => {
+    const withUnitContent = {
+      ...EN,
+      units: [
+        {
+          ...EN.units[0],
+          materials: [{ ref: 'mu1', type: 'LINK', title: 'Programa', url: 'https://angular.dev' }],
+          pendingFiles: [{ name: 'programa.pdf' }],
+        },
+      ],
+    };
+    const english = parseObject(withUnitContent);
+    expect(english.errors).toEqual([]);
+    expect(english.document?.units[0].materials.map(material => material.ref)).toEqual(['mu1']);
+    expect(english.document?.units[0].pendingFiles.map(file => file.name)).toEqual([
+      'programa.pdf',
+    ]);
+
+    const spanish = parseObject(rename(withUnitContent, ES_KEYS));
+    expect(spanish.errors).toEqual([]);
+    expect(spanish.document).toEqual(english.document);
+
+    const plain = parseObject(EN);
+    expect(plain.document?.units[0].materials).toEqual([]);
+    expect(plain.document?.units[0].pendingFiles).toEqual([]);
+  });
+
   it('ignores accents and case in keys', () => {
     const result = parseObject({
       FORMATO: EN.format,

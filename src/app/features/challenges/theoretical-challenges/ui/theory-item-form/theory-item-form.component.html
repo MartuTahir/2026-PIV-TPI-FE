@@ -81,7 +81,7 @@
         [weights]="mcWeights()"
         [correctIndexes]="mcCorrectSet()"
         [correctIndex]="mcCorrectIndex()"
-        [errors]="fieldErrors()"
+        [errors]="activeFieldErrors()"
         (kindChanged)="setMcKind($event)"
         (partialChanged)="setMcPartial($event)"
         (splitWeights)="splitMcWeightsEvenly()"
@@ -160,7 +160,7 @@
         [pairIds]="matchingPairIds()"
         [distractorIds]="matchingDistractorIds()"
         [right]="matchingRight()"
-        [errors]="fieldErrors()"
+        [errors]="activeFieldErrors()"
         (pairAdded)="addMatchingPair()"
         (pairRemoved)="removeMatchingPair($event)"
         (conceptChanged)="updateMatchingLeft($event.index, $event.value)"
@@ -176,7 +176,7 @@
       <app-theory-ordering-editor
         [items]="orderingItems()"
         [itemIds]="orderingIds()"
-        [errors]="fieldErrors()"
+        [errors]="activeFieldErrors()"
         (addItem)="addOrderingItem()"
         (removeItem)="removeOrderingItem($event)"
         (itemChanged)="updateOrderingItem($event.index, $event.value)"
@@ -201,6 +201,7 @@
             <p>{{ getFieldError('criterion.answers') || getFieldError('criterion') }}</p>
           </generic-callout>
         }
+        <p class="answer-hint">{{ 'theoryForm.saComparisonHint' | t }}</p>
         <ol class="row-list">
           @for (id of saAnswerIds(); track id) {
             @let answer = saAnswers()[$index];
@@ -510,7 +511,7 @@
               [(rubricRef)]="openRubricRef"
               [(savedRubricRef)]="openSavedRubricRef"
               [otherRows]="effectivePenalties()"
-              [errors]="fieldErrors()"
+              [errors]="activeFieldErrors()"
             />
           </app-open-answer-criterion>
         }
@@ -526,7 +527,7 @@
               [(criteria)]="openPenalties"
               [(savedRubricRef)]="openSavedPenaltySetRef"
               [otherRows]="effectiveCriteria()"
-              [errors]="fieldErrors()"
+              [errors]="activeFieldErrors()"
             />
             @if (
               getFieldError('criterion.penalties') ||
@@ -550,7 +551,7 @@
         [typeOptions]="clozeBlankTypeOptions()"
         [pointsSum]="clozePointsSum()"
         [totalPoints]="clozeTotalPoints"
-        [errors]="fieldErrors()"
+        [errors]="activeFieldErrors()"
         [blankErrors]="clozeBlankErrors()"
         (textChanged)="setClozeText($event)"
         (splitPoints)="splitClozePointsEvenly()"

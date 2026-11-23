@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +11,7 @@ import { CreateTypeChooserComponent } from './create-type-chooser.component';
 describe('CreateTypeChooserComponent', () => {
   async function create(
     sections: Section[] = [{ id: 'unit', name: 'Unit', xpThreshold: 0, order: 1, activities: [] }],
-  ) {
+  ): Promise<ComponentFixture<CreateTypeChooserComponent>> {
     await TestBed.configureTestingModule({
       imports: [CreateTypeChooserComponent],
       providers: [provideFakeI18n()],
@@ -22,16 +22,36 @@ describe('CreateTypeChooserComponent', () => {
     return fixture;
   }
 
+  it('offers the five creation options matching the simple view plus section', async () => {
+    const fixture = await create();
+    const cards = fixture.debugElement.query(By.directive(GenericOptionCards))
+      .componentInstance as GenericOptionCards;
+    expect(cards.options().map(option => option.value)).toEqual([
+      'resource',
+      'repository',
+      'challenge',
+      'subsection',
+      'section',
+    ]);
+    expect(cards.options().map(option => option.title)).toEqual([
+      'courses.contentActions.resource',
+      'courses.contentActions.repository',
+      'courses.contentActions.challenge',
+      'courses.contentActions.subsection',
+      'graphEditor.create.kind.section.title',
+    ]);
+  });
+
   it('emits the selected kind and destination', async () => {
     const fixture = await create();
     const chosen = vi.fn();
     fixture.componentInstance.chosen.subscribe(chosen);
     const cards = fixture.debugElement.query(By.directive(GenericOptionCards));
-    (cards.componentInstance as GenericOptionCards).value.set('practical-challenge');
+    (cards.componentInstance as GenericOptionCards).value.set('challenge');
     fixture.detectChanges();
     const buttons = fixture.debugElement.queryAll(By.directive(GenericButton));
     buttons[1].triggerEventHandler('click', new MouseEvent('click'));
-    expect(chosen).toHaveBeenCalledWith({ kind: 'practical-challenge', sectionId: 'unit' });
+    expect(chosen).toHaveBeenCalledWith({ kind: 'challenge', sectionId: 'unit' });
   });
 
   it('does not allow creating a node without a section', async () => {

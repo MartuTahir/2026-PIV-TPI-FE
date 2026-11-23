@@ -273,6 +273,7 @@ function cohortYear(startDate: string): number {
             [open]="true"
             (openChange)="importOpen.set($event)"
             (applyLanguages)="importKeyLanguages.set($event)"
+            (applyFiles)="importFiles.set($event)"
             (apply)="onImportApply($event)"
           />
         }
@@ -1324,6 +1325,33 @@ function cohortYear(startDate: string): number {
                     <p class="import-text">{{ 'courses.import.ui.content.hiddenUnit' | t }}</p>
                   }
 
+                  @if (unit.materials.length + unit.pendingFiles.length > 0) {
+                    <h5 class="import-subtitle">
+                      {{ 'courses.import.ui.content.unitContent' | t }}
+                    </h5>
+                    <ul class="import-tree import-nested">
+                      @for (material of unit.materials; track material.ref) {
+                        <li class="import-item">
+                          <span class="import-line">
+                            {{ 'courses.import.ui.content.materialType.' + material.type | t }}:
+                            <span class="import-item-title">{{ material.title }}</span>
+                          </span>
+                          <span class="import-sub" [title]="material.url">
+                            {{ material.url }}
+                          </span>
+                        </li>
+                      }
+                      @for (file of unit.pendingFiles; track file.name) {
+                        <li class="import-item">
+                          <span class="import-line">
+                            {{ 'courses.import.ui.content.pendingFile' | t }}:
+                            <span class="import-item-title">{{ file.name }}</span>
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  }
+
                   @if (unit.sections.length > 0) {
                     <h5 class="import-subtitle">{{ 'courses.import.ui.content.sections' | t }}</h5>
                     <ul class="import-tree">
@@ -2266,6 +2294,8 @@ export class CourseCohortFormModalComponent {
   );
   /** Language the teacher wrote each object's keys in, to name the server's paths in their keys. */
   readonly importKeyLanguages = signal<Readonly<Record<string, CourseImportKeyLanguage>>>({});
+  /** Files the teacher delivered with the imported document, uploaded once the import stops. */
+  readonly importFiles = signal<readonly File[]>([]);
   /** How the document matched the subjects and professors the form offers. */
   readonly importMapping = signal<CourseImportFormMapping | null>(null);
   readonly importCheck = signal<ImportCheck>({ status: 'idle' });
@@ -3594,6 +3624,7 @@ export class CourseCohortFormModalComponent {
     this.importCheckSubscription?.unsubscribe();
     this.importedDocument.set(null);
     this.importKeyLanguages.set({});
+    this.importFiles.set([]);
     this.importMapping.set(null);
     this.importCheck.set({ status: 'idle' });
     if (this.currentStep() > 1) this.currentStep.set(1);
@@ -3653,12 +3684,15 @@ export class CourseCohortFormModalComponent {
     return `courses.import.ui.content.unavailable.${reason}`;
   }
 
-  /** Length of a unit in the content step: its sections, materials and challenges. */
+  /** Length of a unit in the content step: sections, materials (its own too) and challenges. */
   unitSummary(unit: ImportUnit): string {
     this.i18n.lang();
     return this.i18n.t('courses.import.ui.content.unitSummary', {
       sections: unit.sections.length,
-      materials: unit.sections.reduce((total, section) => total + section.materials.length, 0),
+      materials: unit.sections.reduce(
+        (total, section) => total + section.materials.length,
+        unit.materials.length,
+      ),
       challenges: unit.challenges.length,
     });
   }
@@ -3759,6 +3793,7 @@ export class CourseCohortFormModalComponent {
         subject: importSubject,
         cohort: this.buildCohortRequest(),
         publishChallenges: this.publishImportedChallenges(),
+        files: this.importFiles(),
       } satisfies CourseImportSubmission);
       return;
     }

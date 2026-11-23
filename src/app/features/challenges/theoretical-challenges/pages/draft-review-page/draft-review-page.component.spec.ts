@@ -348,6 +348,35 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.approve-set .hint')).toBeNull();
   });
 
+  describe('the way to the last step', () => {
+    const closingButton = (fixture: ComponentFixture<DraftReviewPageComponent>): HTMLElement =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.approve-set button')!;
+
+    it('goes down to «Aprobar el conjunto» and focuses it when the last question is approved', async () => {
+      const fixture = render(draftOf([question({ reviewStatus: 'PENDING' })]));
+      const scrollSpy = vi.fn();
+      (fixture.nativeElement as HTMLElement).querySelector('.approve-set')!.scrollIntoView =
+        scrollSpy;
+
+      resource.value.set(draftOf([question({ reviewStatus: 'APPROVED' })]));
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(scrollSpy).toHaveBeenCalledOnce();
+      expect(document.activeElement).toBe(closingButton(fixture));
+    });
+
+    it('does not move the page when a review that is already complete is opened', async () => {
+      const fixture = render(draftOf([question({ reviewStatus: 'APPROVED' })]));
+      const scrollSpy = vi.fn();
+      (fixture.nativeElement as HTMLElement).querySelector('.approve-set')!.scrollIntoView =
+        scrollSpy;
+      await fixture.whenStable();
+
+      expect(scrollSpy).not.toHaveBeenCalled();
+    });
+  });
+
   it('HU92 - says the version in review in a badge beside the title', () => {
     const fixture = render(draftOf([question()]));
 

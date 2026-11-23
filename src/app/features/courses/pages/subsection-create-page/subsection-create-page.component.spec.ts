@@ -330,6 +330,109 @@ describe('SubsectionCreatePageComponent', () => {
     store.sections.set([]);
   });
 
+  it('saves a minimum-XP-only rule when creating a top-level section', () => {
+    mount({ kind: 'section', sectionId: '' });
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Unidad XP',
+      description: '',
+      isVisible: true,
+      minXp: 300,
+    });
+
+    expect(syncSections).toHaveBeenCalledTimes(1);
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-new',
+      {
+        mode: 'AND',
+        prerequisiteIds: [],
+        rule: { op: 'AND', operands: [], minXp: 300 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('saves minimum XP together with prerequisite elements for a subsection', () => {
+    mount();
+    syncSections.mockImplementation((options: { onOk?: () => void }) => options.onOk?.());
+    unitOfCourseSection.mockReturnValue({ id: 'unit-new' });
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Subsección XP',
+      description: '',
+      isVisible: false,
+      prerequisiteIds: ['unit-1'],
+      minXp: 150,
+    });
+
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-new',
+      {
+        mode: 'AND',
+        prerequisiteIds: ['unit-1'],
+        rule: { op: 'AND', operands: [{ elementId: 'unit-1' }], minXp: 150 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('saves minimum XP on a roadmap-only section without calling Courses', () => {
+    mount({ kind: 'section', sectionId: '', roadmapId: 'rm-2' });
+    addSection.mockImplementation(
+      (_dto: unknown, _position: string, onOk: (section: { id: string }) => void): void =>
+        onOk({ id: 'unit-own' }),
+    );
+    saveUnitRules.mockImplementation((_id: string, _choice: unknown, done: () => void): void =>
+      done(),
+    );
+
+    fixture.componentInstance.create({
+      title: 'Unidad propia XP',
+      description: '',
+      isVisible: true,
+      minXp: 200,
+    });
+
+    expect(createSection).not.toHaveBeenCalled();
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'unit-own',
+      {
+        mode: 'AND',
+        prerequisiteIds: [],
+        rule: { op: 'AND', operands: [], minXp: 200 },
+      },
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
+  it('skips saving a rule when neither prerequisites nor minimum XP are provided', () => {
+    mount({ kind: 'section', sectionId: '' });
+
+    fixture.componentInstance.create({
+      title: 'Unidad sin regla',
+      description: '',
+      isVisible: false,
+    });
+
+    expect(syncSections).not.toHaveBeenCalled();
+    expect(saveUnitRules).not.toHaveBeenCalled();
+    expect(navigateByUrl).toHaveBeenCalledWith(RETURN_URL);
+  });
+
   it('leaves right away when nothing was typed', () => {
     mount();
 
