@@ -64,7 +64,6 @@ import {
   dimensionRows,
   failureOf,
   itemsFor,
-  lastReply,
   missingKeyOf,
   progressText,
   quickOptionsOf,
@@ -160,16 +159,18 @@ export class CalibrationCopilotPageComponent {
   readonly journeyOpen = signal(false);
   /** The confirmation before starting the conversation again is open. */
   readonly restartOpen = signal(false);
+  /** The confirmation before rejecting the pending proposal is open. */
+  readonly rejectOpen = signal(false);
   /** When the resumed conversation started, in the screen's language; null for a new one. */
   readonly resumedFromText = computed(() => {
     const from = this.store.resumedFrom();
     if (!from) return null;
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: 'numeric',
-      month: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(from));
+    return this.formatDate(from);
+  });
+  /** When the conversation expires, in the screen's language; null while loading. */
+  readonly expiresText = computed(() => {
+    const expires = this.session()?.expires_at;
+    return expires ? this.formatDate(expires) : null;
   });
   readonly introDismissed = signal(false);
   /** Narrow screens: which of the two columns is shown. */
@@ -350,13 +351,24 @@ export class CalibrationCopilotPageComponent {
       ? this.translate('calibrationCopilot.nearLimit', { left: this.store.turnsLeft() })
       : null,
   );
-  /** The copilot's last answer, announced by the polite live region. */
-  readonly lastAnswer = computed(() => lastReply(this.session()));
+  /** The conversation reached its message limit: the composer is off and the panel says why. */
+  readonly limitReached = computed(() => {
+    const session = this.session();
+    return session !== null && session.turn_count >= session.turn_limit;
+  });
 
-  readonly saveBusy = this.store.saving;
-  readonly saveLabel = computed(() =>
-    this.translate(this.store.saving() ? 'calibrationCopilot.saving' : 'calibrationCopilot.saved'),
-  );
+  readonly saveLabel = computed(() => {
+    switch (this.store.saveState()) {
+      case 'saving':
+        return this.translate('calibrationCopilot.saving');
+      case 'saved':
+        return this.translate('calibrationCopilot.saved');
+      case 'error':
+        return this.translate('calibrationCopilot.saveError');
+      default:
+        return this.translate('calibrationCopilot.saveIdle');
+    }
+  });
   readonly tabOptions = computed<GenericSegmentedOption[]>(() => [
     { value: 'guide', label: this.translate('calibrationCopilot.tabs.guide') },
     { value: 'assistant', label: this.translate('calibrationCopilot.tabs.assistant') },
@@ -434,10 +446,18 @@ export class CalibrationCopilotPageComponent {
     this.introDismissed.set(true);
   }
 
+  /** "Empezar": closes the intro and takes the teacher to the composer, showing it on narrow screens. */
+  startIntro(): void {
+    this.dismissIntro();
+    this.showAssistantOnNarrow();
+    afterNextRender(() => this.panel()?.focusComposer(), { injector: this.injector });
+  }
+
   acceptProposal(): void {
     const proposal = this.pendingProposal();
     const edits = this.editing();
     if (proposal && !this.store.saving()) {
+      this.showAssistantOnNarrow();
       this.store.editDraft(
         [{ op: 'accept_proposal', proposal_id: proposal.id, ...(edits ? { ops: edits } : {}) }],
         () => {
@@ -448,6 +468,20 @@ export class CalibrationCopilotPageComponent {
         },
       );
     }
+  }
+
+  /** Asks before rejecting: rejecting a proposal is a recorded decision of the step. */
+  rejectProposal(): void {
+    if (this.pendingProposal() && !this.store.saving()) this.rejectOpen.set(true);
+  }
+
+  confirmReject(): void {
+    const proposal = this.pendingProposal();
+    this.rejectOpen.set(false);
+    if (!proposal) return;
+    this.proposalEdits.set(null);
+    this.proposalEditId.set(null);
+    this.store.editDraft([{ op: 'reject_proposal', proposal_id: proposal.id }]);
   }
 
   editProposal(): void {
@@ -552,9 +586,11 @@ export class CalibrationCopilotPageComponent {
         this.store.editDraft([{ op: 'confirm_case_notes', case: event.index }]);
         return;
       case 'generate':
+        this.showAssistantOnNarrow();
         this.store.generateCases(caseTargets(draft?.dimensions ?? [], event.count ?? 6));
         return;
       case 'rehearse':
+        this.showAssistantOnNarrow();
         this.store.rehearse(event.index ?? undefined);
         return;
       case 'skipRehearsal':
@@ -617,6 +653,7 @@ export class CalibrationCopilotPageComponent {
   /** "Pedir cambio": the composer gets the focus and the next message carries the path. */
   askChange(path: string, label: string): void {
     this.focus.set({ path, label });
+    this.showAssistantOnNarrow();
     afterNextRender(() => this.panel()?.focusComposer(), { injector: this.injector });
   }
 
@@ -627,6 +664,7 @@ export class CalibrationCopilotPageComponent {
   /** Sends the composer's text, with the change request when there is one. */
   send(): void {
     const focus = this.focus();
+    this.showAssistantOnNarrow();
     this.store.send(this.store.composer(), focus?.path ?? null);
     this.focus.set(null);
   }
@@ -665,11 +703,32 @@ export class CalibrationCopilotPageComponent {
   }
 
   handoff(): void {
+    this.showAssistantOnNarrow();
     this.store.handoff();
   }
 
   /** Narrow screens: the tab the segmented control picked. */
   setTab(value: string): void {
     if (value === 'guide' || value === 'assistant') this.tab.set(value);
+  }
+
+  /** On narrow screens the assistant column is hidden: an action that needs its feedback shows it. */
+  private showAssistantOnNarrow(): void {
+    if (
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(width < 52rem)').matches
+    ) {
+      this.tab.set('assistant');
+    }
+  }
+
+  private formatDate(value: string): string {
+    return new Intl.DateTimeFormat(this.i18n.locale(), {
+      day: 'numeric',
+      month: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(value));
   }
 }

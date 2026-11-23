@@ -946,7 +946,7 @@
       "PAIRING_CODE_INVALID": "The code expired or was already used. Ask the professor for a new one.",
       "SCANNER_NOT_ENABLED": "This phone is not enabled to scan passes.",
       "SCANNER_NOT_FOUND": "That phone is no longer enabled.",
-      "COPILOT_VALIDATION": "I could not understand that request. Check the text (up to 2000 characters) and try again.",
+      "COPILOT_VALIDATION": "We could not apply the change because some data is not valid. Review what you wrote in this step and try again.",
       "COPILOT_AI_DISABLED": "AI is turned off for this course, so the assistant cannot help. You can keep working with the manual method.",
       "COPILOT_SESSION_NOT_FOUND": "We could not find this conversation. Start a new one.",
       "COPILOT_TURN_NOT_FOUND": "We could not find that answer. Refresh the page.",
@@ -955,10 +955,10 @@
       "COPILOT_TURN_IN_PROGRESS": "I am still answering your previous message. Wait a moment.",
       "COPILOT_STAGE_INCOMPLETE": "This step must be finished before you go on.",
       "COPILOT_SESSION_EXPIRED": "This conversation has expired. Start a new one or use the manual method.",
-      "COPILOT_TURN_LIMIT_REACHED": "This conversation has reached its message limit. You can hand over what you have or use the manual method.",
+      "COPILOT_TURN_LIMIT_REACHED": "This conversation reached the message limit. Finish the current step and approve the summary, or switch to the manual method.",
       "COPILOT_QUOTA_EXCEEDED": "This course has run out of AI credit. You can keep working with the manual method.",
       "COPILOT_PROVIDER_UNAVAILABLE": "I could not answer right now. Your work is saved.",
-      "COPILOT_INVALID_RESPONSE": "I did not understand the answer. Could you say it another way?",
+      "COPILOT_INVALID_RESPONSE": "The assistant returned an answer we could not interpret. You can retry.",
       "CHALLENGE_RUBRIC_NOT_INHERITABLE": "This challenge cannot inherit the course rubric because the course has no active calibration. Choose its own rubric or calibrate the course first.",
       "RUBRIC_BUNDLE_INVALID": "The calibration did not pass validation. Review what you built and try again.",
       "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Turn on the organization's code agent to use student keys.",
@@ -47745,12 +47745,21 @@
       "noSkills": "Continue without guidance",
       "title": "Assistant proposal",
       "accept": "Accept",
-      "pendingHint": "Review and accept or edit the proposal before continuing.",
+      "reject": "Reject",
+      "rejectTitle": "Reject the proposal",
+      "rejectBody": "This assistant proposal is discarded and is not applied to the draft. Do you want to reject it?",
+      "rejectCancel": "Cancel",
+      "rejectConfirm": "Reject",
+      "pendingHint": "Review and accept, edit or reject the proposal before continuing.",
       "criteriaCount": "{{ count }} criteria"
     },
     "title": "Calibration assistant",
     "saving": "Saving…",
     "saved": "Saved",
+    "saveIdle": "No changes",
+    "saveError": "Could not save",
+    "expires": "This conversation expires on {{ date }}.",
+    "limitReached": "You reached the message limit of this conversation. Finish the current step and approve the summary to move to the final review.",
     "turnCounter": "Message {{ n }} of {{ max }}",
     "nearLimit": "{{ left }} messages left in this conversation.",
     "thinking": "Thinking…",
@@ -47770,7 +47779,8 @@
       "rehearsal": "Rehearsal",
       "summary": "Summary",
       "done": "Done",
-      "abandoned": "Abandoned"
+      "abandoned": "Abandoned",
+      "unknown": "Step"
     },
     "phaseGroups": {
       "define": "What you evaluate",
@@ -47790,7 +47800,8 @@
       "CASES_COUNT": "You wrote the practice conversations",
       "CASE_NOTES_CONFIRMED": "You confirmed the notes of each conversation",
       "REHEARSAL_DONE": "You rehearsed the conversations",
-      "SUMMARY_APPROVED": "You approved the summary"
+      "SUMMARY_APPROVED": "You approved the summary",
+      "unknown": "Step requirement"
     },
     "caseStatus": {
       "toReview": "To review",
@@ -47801,6 +47812,7 @@
       "done": "Rehearsed",
       "stale": "Rehearsal out of date",
       "skipped": "Rehearsal skipped",
+      "unknown": "Rehearsal without status",
       "doubtful": "{{ gap }} points or more away from the target: {{ names }}"
     },
     "notices": {
@@ -47817,6 +47829,7 @@
       "back": "Back",
       "abandon": "Start over",
       "handoff": "Go to final review",
+      "handoffBusy": "Sending to review…",
       "requestProposal": "Request the proposal",
       "continueWaitHint": "Wait for the assistant to finish before continuing."
     },

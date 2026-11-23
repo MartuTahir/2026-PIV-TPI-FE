@@ -7,7 +7,12 @@ import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CALIBRATION_SCOPE } from '../../data-access/authoring-scope';
 import { SessionView, TurnView } from '../../data-access/copilot/copilot.models';
-import { CopilotNotice, CopilotStore, SkillProblem } from '../../data-access/copilot/copilot.store';
+import {
+  CopilotNotice,
+  CopilotSaveState,
+  CopilotStore,
+  SkillProblem,
+} from '../../data-access/copilot/copilot.store';
 import { CourseEvaluatorSkillsService } from '../../data-access/evaluator-skills-api';
 import { EvaluatorSkill } from '../../data-access/evaluator-skills.models';
 import { sessionView, turnView } from '../../data-access/copilot/copilot.testing';
@@ -55,6 +60,8 @@ interface FakeStoreOptions {
   readonly loading?: boolean;
   readonly composer?: string;
   readonly resumedFrom?: string | null;
+  readonly saving?: boolean;
+  readonly saveState?: CopilotSaveState;
 }
 
 /**
@@ -83,6 +90,7 @@ interface FakeStore {
   composer: WritableSignal<string>;
   loading: WritableSignal<boolean>;
   saving: WritableSignal<boolean>;
+  saveState: WritableSignal<CopilotSaveState>;
   resumedFrom: WritableSignal<string | null>;
   handedOffDraftId: WritableSignal<string | null>;
   hasPendingTurn: Signal<boolean>;
@@ -128,7 +136,8 @@ function fakeStore(options: FakeStoreOptions = {}): FakeStore {
     optimisticText,
     composer: signal(options.composer ?? ''),
     loading: signal(options.loading ?? false),
-    saving: signal(false),
+    saving: signal(options.saving ?? false),
+    saveState: signal<CopilotSaveState>(options.saveState ?? 'idle'),
     resumedFrom: signal<string | null>(options.resumedFrom ?? null),
     handedOffDraftId: signal<string | null>(null),
     hasPendingTurn,
@@ -432,6 +441,28 @@ describe('CalibrationCopilotPageComponent', () => {
     expect(store.send).toHaveBeenCalledWith('Que el peso sea menor', 'proposal:p-1');
   });
 
+  describe('rejecting a pending proposal', () => {
+    it('asks first, and rejects it by its id through the existing PATCH only on confirm', () => {
+      setUp({ session: sessionView({ stage: 'FOCUS', pending_proposals: [PENDING_FOCUS] }) });
+      buttonWith('calibrationCopilot.proposal.reject')?.click();
+      fixture.detectChanges();
+      expect(text()).toContain('calibrationCopilot.proposal.rejectBody');
+      expect(store.editDraft).not.toHaveBeenCalled();
+
+      buttonWith('calibrationCopilot.proposal.rejectConfirm')?.click();
+      expect(store.editDraft).toHaveBeenCalledWith([{ op: 'reject_proposal', proposal_id: 'p-1' }]);
+    });
+
+    it('does not reject it when the teacher cancels', () => {
+      setUp({ session: sessionView({ stage: 'FOCUS', pending_proposals: [PENDING_FOCUS] }) });
+      buttonWith('calibrationCopilot.proposal.reject')?.click();
+      fixture.detectChanges();
+      buttonWith('calibrationCopilot.proposal.rejectCancel')?.click();
+      fixture.detectChanges();
+      expect(store.editDraft).not.toHaveBeenCalled();
+    });
+  });
+
   it('says in teacher words how many cases of each level a criterion lacks', () => {
     setUp({
       session: sessionView({
@@ -489,6 +520,36 @@ describe('CalibrationCopilotPageComponent', () => {
   it('shows the count of messages of the conversation', () => {
     setUp({ session: sessionView({ turn_count: 12, turn_limit: 40 }) });
     expect(text()).toContain('calibrationCopilot.chat.counter');
+  });
+
+  it('tells when the conversation expires, so the teacher is not surprised by it', () => {
+    setUp({ session: sessionView({ expires_at: '2026-12-16T12:00:00Z' }) });
+    expect(text()).toContain('calibrationCopilot.expires');
+  });
+
+  it('says the real state of the last write: no changes, saving, saved or could not save', () => {
+    setUp();
+    expect(text()).toContain('calibrationCopilot.saveIdle');
+    expect(text()).not.toContain('calibrationCopilot.saved');
+
+    store.saveState.set('saving');
+    fixture.detectChanges();
+    expect(text()).toContain('calibrationCopilot.saving');
+
+    store.saveState.set('saved');
+    fixture.detectChanges();
+    expect(text()).toContain('calibrationCopilot.saved');
+
+    store.saveState.set('error');
+    fixture.detectChanges();
+    expect(text()).toContain('calibrationCopilot.saveError');
+    expect(text()).not.toContain('calibrationCopilot.saved');
+  });
+
+  it('explains the message limit and offers the manual method once it is reached', () => {
+    setUp({ session: sessionView({ turn_count: 40, turn_limit: 40 }) });
+    expect(text()).toContain('calibrationCopilot.limitReached');
+    expect(buttonWith('calibrationCopilot.chat.otherMethod')).toBeTruthy();
   });
 
   it('keeps "Continuar" disabled until the server says the checklist of the stage is complete', () => {
@@ -587,6 +648,14 @@ describe('CalibrationCopilotPageComponent', () => {
     const chip = [...root(fixture).querySelectorAll('.chip')][0] as HTMLButtonElement;
     chip.click();
     expect(store.send).toHaveBeenCalledWith('Todo el curso');
+  });
+
+  it('announces the copilot answer once: the chat log already is a live region', () => {
+    setUp({
+      session: sessionView({ turns: [turnView({ author: 'COPILOT', text: 'Respuesta única' })] }),
+    });
+    const occurrences = text().split('Respuesta única').length - 1;
+    expect(occurrences).toBe(1);
   });
 
   it('sends the composer text with the path of a change request, and clears the request', () => {
@@ -851,6 +920,42 @@ describe('CalibrationCopilotPageComponent', () => {
     fixture.componentInstance.setTab('assistant');
     fixture.detectChanges();
     expect(layout.getAttribute('data-tab')).toBe('assistant');
+  });
+
+  it('shows the assistant on narrow screens when a guide action starts a turn', () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (): { matches: boolean; addEventListener: () => void } => ({
+        matches: true,
+        addEventListener: () => undefined,
+      }),
+    });
+    try {
+      setUp({ session: WITH_DIMENSION });
+      fixture.componentInstance.onItem({ type: 'generate' });
+      expect(fixture.componentInstance.tab()).toBe('assistant');
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, value: original });
+    }
+  });
+
+  it('shows the assistant on narrow screens when a change request needs the composer', () => {
+    const original = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (): { matches: boolean; addEventListener: () => void } => ({
+        matches: true,
+        addEventListener: () => undefined,
+      }),
+    });
+    try {
+      setUp();
+      fixture.componentInstance.askChange('dimensions[claridad].name', 'Claridad');
+      expect(fixture.componentInstance.tab()).toBe('assistant');
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, value: original });
+    }
   });
 
   it('opens the journey map and moves to a task the map picks', () => {

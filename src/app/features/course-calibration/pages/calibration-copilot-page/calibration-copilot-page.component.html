@@ -6,9 +6,18 @@
     </div>
     <div class="tools">
       <p class="save" role="status">
-        <span class="dot" [class.is-busy]="saveBusy()" aria-hidden="true"></span>
+        <span
+          class="dot"
+          [class.is-busy]="store.saveState() === 'saving'"
+          [class.is-error]="store.saveState() === 'error'"
+          [class.is-idle]="store.saveState() === 'idle'"
+          aria-hidden="true"
+        ></span>
         <span>{{ saveLabel() }}</span>
       </p>
+      @if (expiresText(); as date) {
+        <p class="expires">{{ 'calibrationCopilot.expires' | t: { date } }}</p>
+      }
       <button
         genericButton
         variant="secondary"
@@ -48,6 +57,15 @@
     (confirmed)="restart()"
   />
 
+  <generic-confirm-modal
+    [(open)]="rejectOpen"
+    [title]="'calibrationCopilot.proposal.rejectTitle' | t"
+    [message]="'calibrationCopilot.proposal.rejectBody' | t"
+    [cancelLabel]="'calibrationCopilot.proposal.rejectCancel' | t"
+    [confirmLabel]="'calibrationCopilot.proposal.rejectConfirm' | t"
+    (confirmed)="confirmReject()"
+  />
+
   @if (showIntro()) {
     <section class="intro" aria-labelledby="copilot-intro-title">
       <h2 id="copilot-intro-title">{{ 'calibrationCopilot.intro.title' | t }}</h2>
@@ -56,7 +74,7 @@
       <p>{{ 'calibrationCopilot.intro.frozen' | t }}</p>
       <p>{{ 'calibrationCopilot.intro.doubt' | t }}</p>
       <div class="intro-actions">
-        <button genericButton variant="primary" type="button" (click)="dismissIntro()">
+        <button genericButton variant="primary" type="button" (click)="startIntro()">
           {{ 'calibrationCopilot.intro.continue' | t }}
         </button>
         <button genericButton variant="ghost" type="button" (click)="dismissIntro()">
@@ -143,11 +161,15 @@
                         type="number"
                         [label]="'calibrationCopilot.edit.weight' | t"
                         [value]="'' + op.weight"
+                        [min]="1"
+                        [max]="100"
                         (valueChange)="editProposalField(i, 'weight', $event)"
                       />
                       <generic-textarea
                         [label]="'calibrationCopilot.proposal.criterion' | t"
                         [value]="op.description"
+                        [maxLength]="1000"
+                        [showCount]="true"
                         (valueChange)="editProposalField(i, 'description', $event)"
                       />
                     } @else {
@@ -172,6 +194,8 @@
                               ('calibrationCopilot.proposal.behavior' | t)
                             "
                             [value]="text.behavior"
+                            [maxLength]="1000"
+                            [showCount]="true"
                             (valueChange)="editProposalLevel(i, level, 'behavior', $event)"
                           />
                           <generic-textarea
@@ -181,6 +205,8 @@
                               ('calibrationCopilot.proposal.example' | t)
                             "
                             [value]="text.example"
+                            [maxLength]="1000"
+                            [showCount]="true"
                             (valueChange)="editProposalLevel(i, level, 'example', $event)"
                           />
                         } @else {
@@ -198,11 +224,14 @@
                       <generic-input
                         [label]="'calibrationCopilot.edit.name' | t"
                         [value]="op.name"
+                        [maxlength]="120"
                         (valueChange)="editProposalField(i, 'name', $event)"
                       />
                       <generic-textarea
                         [label]="'calibrationCopilot.proposal.guidance' | t"
                         [value]="op.markdown"
+                        [maxLength]="4000"
+                        [showCount]="true"
                         (valueChange)="editProposalField(i, 'markdown', $event)"
                       />
                     } @else {
@@ -271,6 +300,15 @@
               <button genericButton variant="secondary" type="button" (click)="askProposal()">
                 {{ 'calibrationCopilot.edit.askChange' | t }}
               </button>
+              <button
+                genericButton
+                variant="ghost"
+                type="button"
+                [disabled]="store.saving()"
+                (click)="rejectProposal()"
+              >
+                {{ 'calibrationCopilot.proposal.reject' | t }}
+              </button>
             </div>
           </section>
         }
@@ -304,6 +342,7 @@
         [focusLabel]="focus()?.label ?? null"
         [counter]="counter()"
         [nearLimit]="nearLimit()"
+        [limitReached]="limitReached()"
         [progress]="progress()"
         [canSend]="canSend()"
         [guideMode]="session()?.guide_mode ?? null"
@@ -318,11 +357,10 @@
         (requestProposal)="requestProposal()"
         (otherMethod)="otherMethod()"
         (reload)="reload()"
+        (restart)="restartOpen.set(true)"
       />
     </section>
   </div>
-
-  <p class="visually-hidden" aria-live="polite">{{ lastAnswer() }}</p>
 
   <app-copilot-journey-map
     [open]="journeyOpen()"

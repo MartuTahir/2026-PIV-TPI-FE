@@ -67,7 +67,12 @@
       [disabled]="!approved() || handingOff()"
       (click)="handoff.emit()"
     >
-      {{ 'calibrationCopilot.actions.handoff' | t }}
+      {{
+        (handingOff()
+          ? 'calibrationCopilot.actions.handoffBusy'
+          : 'calibrationCopilot.actions.handoff'
+        ) | t
+      }}
     </button>
   </div>
 </div>

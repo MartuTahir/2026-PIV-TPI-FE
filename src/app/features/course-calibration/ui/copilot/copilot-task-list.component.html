@@ -6,18 +6,18 @@
           <div class="head">
             <span class="ic" aria-hidden="true">{{ i + 1 }}</span>
             <span class="title">
-              <b>{{ 'calibrationCopilot.stages.' + stageKey[task.stage] | t }}</b>
+              <b>{{ 'calibrationCopilot.stages.' + stageKeyOf(task.stage) | t }}</b>
               <span class="pill info">{{ 'calibrationCopilot.taskState.current' | t }}</span>
             </span>
           </div>
           <div class="body">
-            <p class="lead">{{ 'calibrationCopilot.taskLead.' + stageKey[task.stage] | t }}</p>
+            <p class="lead">{{ 'calibrationCopilot.taskLead.' + stageKeyOf(task.stage) | t }}</p>
             <ul class="check">
               @for (item of checklist(); track item.code) {
                 <li [class.is-ok]="item.done">
                   <span class="box" aria-hidden="true">{{ item.done ? '✓' : '' }}</span>
                   <span>
-                    {{ 'calibrationCopilot.checklist.' + item.code | t }}
+                    {{ 'calibrationCopilot.checklist.' + checklistKey(item.code) | t }}
                     <span class="state">
                       {{
                         (item.done
@@ -39,7 +39,7 @@
             }
             <p class="tip">
               <generic-icon class="tip-icon" name="info" [size]="16" aria-hidden="true" />
-              <span>{{ 'calibrationCopilot.taskTip.' + stageKey[task.stage] | t }}</span>
+              <span>{{ 'calibrationCopilot.taskTip.' + stageKeyOf(task.stage) | t }}</span>
             </p>
           </div>
         </li>
@@ -47,7 +47,7 @@
         <li class="task is-done">
           <span class="ic" aria-hidden="true">✓</span>
           <span class="title">
-            <b>{{ 'calibrationCopilot.stages.' + stageKey[task.stage] | t }}</b>
+            <b>{{ 'calibrationCopilot.stages.' + stageKeyOf(task.stage) | t }}</b>
             <span class="why">{{ summaries()[task.stage] ?? '' }}</span>
           </span>
           <span class="pill good">{{ 'calibrationCopilot.taskState.done' | t }}</span>
@@ -56,7 +56,7 @@
         <li class="task is-pending">
           <span class="ic" aria-hidden="true">{{ i + 1 }}</span>
           <span class="title">
-            <b>{{ 'calibrationCopilot.stages.' + stageKey[task.stage] | t }}</b>
+            <b>{{ 'calibrationCopilot.stages.' + stageKeyOf(task.stage) | t }}</b>
           </span>
           <span class="pill">{{ 'calibrationCopilot.taskState.pending' | t }}</span>
         </li>

@@ -946,7 +946,7 @@
       "PAIRING_CODE_INVALID": "O código expirou ou já foi usado. Peça um novo ao professor.",
       "SCANNER_NOT_ENABLED": "Este celular não está habilitado para escanear passes.",
       "SCANNER_NOT_FOUND": "Esse celular não está mais habilitado.",
-      "COPILOT_VALIDATION": "Não entendi o pedido. Revise o texto (até 2000 caracteres) e tente de novo.",
+      "COPILOT_VALIDATION": "Não pudemos aplicar a mudança porque alguns dados não são válidos. Revise o que você escreveu nesta etapa e tente de novo.",
       "COPILOT_AI_DISABLED": "A IA está desativada neste curso, então o assistente não pode ajudar. Você pode continuar com o método manual.",
       "COPILOT_SESSION_NOT_FOUND": "Não encontramos esta conversa. Comece uma nova.",
       "COPILOT_TURN_NOT_FOUND": "Não encontramos essa resposta. Atualize a página.",
@@ -955,10 +955,10 @@
       "COPILOT_TURN_IN_PROGRESS": "Ainda estou respondendo à sua mensagem anterior. Espere um momento.",
       "COPILOT_STAGE_INCOMPLETE": "Esta etapa precisa ser concluída antes de continuar.",
       "COPILOT_SESSION_EXPIRED": "Esta conversa expirou. Comece uma nova ou use o método manual.",
-      "COPILOT_TURN_LIMIT_REACHED": "Esta conversa atingiu o limite de mensagens. Você pode entregar o que já foi feito ou usar o método manual.",
+      "COPILOT_TURN_LIMIT_REACHED": "Esta conversa atingiu o limite de mensagens. Conclua a etapa atual e aprove o resumo, ou use o método manual.",
       "COPILOT_QUOTA_EXCEEDED": "O saldo de IA deste curso acabou. Você pode continuar com o método manual.",
       "COPILOT_PROVIDER_UNAVAILABLE": "Não consegui responder agora. Seu trabalho está salvo.",
-      "COPILOT_INVALID_RESPONSE": "Não entendi a resposta. Pode dizer de outra forma?",
+      "COPILOT_INVALID_RESPONSE": "O assistente devolveu uma resposta que não conseguimos interpretar. Você pode tentar de novo.",
       "CHALLENGE_RUBRIC_NOT_INHERITABLE": "Este desafio não pode herdar a rubrica do curso porque o curso não tem uma calibração ativa. Escolha uma rubrica própria ou calibre o curso primeiro.",
       "RUBRIC_BUNDLE_INVALID": "A calibração não passou na validação. Revise o que foi montado e tente novamente.",
       "STUDENT_KEYS_LOCKED_BY_CODE_AGENT": "Ligue o agente de código da organização para usar chaves de alunos.",
@@ -47745,12 +47745,21 @@
       "noSkills": "Continuar sem orientações",
       "title": "Proposta do assistente",
       "accept": "Aceitar",
-      "pendingHint": "Revise e aceite ou edite a proposta antes de continuar.",
+      "reject": "Rejeitar",
+      "rejectTitle": "Rejeitar a proposta",
+      "rejectBody": "Esta proposta do assistente é descartada e não é aplicada ao rascunho. Você quer rejeitá-la?",
+      "rejectCancel": "Cancelar",
+      "rejectConfirm": "Rejeitar",
+      "pendingHint": "Revise e aceite, edite ou rejeite a proposta antes de continuar.",
       "criteriaCount": "{{ count }} critérios"
     },
     "title": "Assistente de calibração",
     "saving": "Salvando…",
     "saved": "Salvo",
+    "saveIdle": "Sem mudanças",
+    "saveError": "Não foi possível salvar",
+    "expires": "Esta conversa expira em {{ date }}.",
+    "limitReached": "Você atingiu o limite de mensagens desta conversa. Conclua a etapa atual e aprove o resumo para passar à revisão final.",
     "turnCounter": "Mensagem {{ n }} de {{ max }}",
     "nearLimit": "Restam {{ left }} mensagens nesta conversa.",
     "thinking": "Pensando…",
@@ -47770,7 +47779,8 @@
       "rehearsal": "Ensaio",
       "summary": "Resumo",
       "done": "Concluída",
-      "abandoned": "Abandonada"
+      "abandoned": "Abandonada",
+      "unknown": "Etapa"
     },
     "phaseGroups": {
       "define": "O que você avalia",
@@ -47790,7 +47800,8 @@
       "CASES_COUNT": "Você montou as conversas de teste",
       "CASE_NOTES_CONFIRMED": "Você confirmou as notas de cada conversa",
       "REHEARSAL_DONE": "Você ensaiou as conversas",
-      "SUMMARY_APPROVED": "Você aprovou o resumo"
+      "SUMMARY_APPROVED": "Você aprovou o resumo",
+      "unknown": "Requisito da etapa"
     },
     "caseStatus": {
       "toReview": "A revisar",
@@ -47801,6 +47812,7 @@
       "done": "Ensaiada",
       "stale": "Ensaio desatualizado",
       "skipped": "Ensaio omitido",
+      "unknown": "Ensaio sem estado",
       "doubtful": "{{ gap }} pontos ou mais longe do objetivo: {{ names }}"
     },
     "notices": {
@@ -47817,6 +47829,7 @@
       "back": "Voltar",
       "abandon": "Começar de novo",
       "handoff": "Ir para a revisão final",
+      "handoffBusy": "Enviando para revisão…",
       "requestProposal": "Pedir a proposta",
       "continueWaitHint": "Aguarde o assistente terminar para continuar."
     },

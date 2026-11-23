@@ -519,7 +519,7 @@ function baseFailureOf(
       return {
         tone: 'warning',
         text: translate(CODE_TEXT_KEY(notice)),
-        retry: false,
+        retry: true,
         otherMethod: false,
         reload: false,
       };
@@ -531,12 +531,28 @@ function baseFailureOf(
         otherMethod: false,
         reload: false,
       };
+    case 'COPILOT_PROPOSAL_NOT_PENDING':
+    case 'COPILOT_TURN_NOT_FOUND':
+      return {
+        tone: 'warning',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: false,
+        reload: true,
+      };
+    case 'COPILOT_SESSION_EXPIRED':
+    case 'COPILOT_SESSION_NOT_FOUND':
+      return {
+        tone: 'danger',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: true,
+        reload: false,
+        restart: true,
+      };
     case 'COPILOT_TURN_LIMIT_REACHED':
     case 'COPILOT_QUOTA_EXCEEDED':
     case 'COPILOT_AI_DISABLED':
-    case 'COPILOT_SESSION_EXPIRED':
-    case 'COPILOT_SESSION_NOT_FOUND':
-    case 'COPILOT_TURN_NOT_FOUND':
       return {
         tone: 'danger',
         text: translate(CODE_TEXT_KEY(notice)),
@@ -621,10 +637,4 @@ export function chatTarget(
     maxLength,
     available,
   };
-}
-
-/** The last answer of the copilot: announced by the polite live region. */
-export function lastReply(session: SessionView | null): string {
-  const last = [...(session?.turns ?? [])].reverse().find(turn => turn.author === 'COPILOT');
-  return last?.text ?? '';
 }

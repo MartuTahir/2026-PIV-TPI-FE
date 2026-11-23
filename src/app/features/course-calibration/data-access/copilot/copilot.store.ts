@@ -31,6 +31,13 @@ export const NEAR_LIMIT_TURNS = 35;
 export type CopilotNotice = CopilotErrorCode | 'NETWORK' | 'STILL_THINKING' | 'UNEXPECTED';
 
 /**
+ * What the header says about the last write: nothing yet, in flight, saved, or the last one failed.
+ * Only a successful write says "saved": the first load is `idle`, and a failure stays `error` until
+ * the next write starts.
+ */
+export type CopilotSaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+/**
  * The server's reason for one skill of the draft. `index` is its position in `skills[]` (the one it
  * would have if it were accepted); null when the reason is not tied to a position.
  */
@@ -124,6 +131,8 @@ export class CopilotStore {
   readonly resumedFrom = signal<string | null>(null);
   /** A write is in flight ("Guardando…"). */
   readonly saving = signal(false);
+  /** What the header tells about the last write: idle, saving, saved or error (never assumes saved). */
+  readonly saveState = signal<CopilotSaveState>('idle');
   /** The copilot's turn in progress (PENDING or RUNNING), restored after a reload too. */
   readonly pendingTurn = signal<TurnView | null>(null);
   /** The teacher's message while the server has not accepted it yet. */
@@ -186,7 +195,7 @@ export class CopilotStore {
    * @param challengeId the challenge, or null for the whole course
    */
   enter(courseId: string, challengeId: string | null = null): void {
-    this.lastRead = () => this.enter(courseId, challengeId);
+    this.lastRead = (): void => this.enter(courseId, challengeId);
     this.course = courseId;
     this.challengeId.set(challengeId);
     this.stopFollowing();
@@ -201,6 +210,7 @@ export class CopilotStore {
     this.skillProblems.set([]);
     this.loading.set(true);
     this.resumedFrom.set(null);
+    this.saveState.set('idle');
     this.api
       .activeSession(courseId, challengeId)
       .pipe(
@@ -553,7 +563,10 @@ export class CopilotStore {
     if (turn.status === 'FAILED') {
       // A failed opening has no intent to resend: the page offers requesting the proposal instead.
       this.openingFailed.set(wasOpening);
-      this.notice.set(turn.error_code ?? 'COPILOT_PROVIDER_UNAVAILABLE');
+      // A newer server may send a code this front does not know: it never becomes an i18n key.
+      this.notice.set(
+        isCopilotErrorCode(turn.error_code) ? turn.error_code : 'COPILOT_PROVIDER_UNAVAILABLE',
+      );
       return;
     }
     this.openingFailed.set(false);
@@ -590,20 +603,26 @@ export class CopilotStore {
   private mutate(request: Observable<SessionView>, onSuccess?: () => void): void {
     this.inflight += 1;
     this.saving.set(true);
+    this.saveState.set('saving');
     request
       .pipe(
         finalize(() => {
           this.inflight -= 1;
           this.saving.set(this.inflight > 0);
+          if (this.inflight > 0) this.saveState.set('saving');
         }),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
         next: session => {
           this.adopt(session);
+          this.saveState.set('saved');
           onSuccess?.();
         },
-        error: failure => this.onFailure(failure),
+        error: failure => {
+          this.saveState.set('error');
+          this.onFailure(failure);
+        },
       });
   }
 

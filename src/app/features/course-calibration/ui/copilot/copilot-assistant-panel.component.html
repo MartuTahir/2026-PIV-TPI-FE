@@ -110,6 +110,17 @@
             {{ 'calibrationCopilot.chat.otherMethod' | t }}
           </button>
         }
+        @if (fail.restart) {
+          <button
+            genericButton
+            variant="secondary"
+            size="sm"
+            type="button"
+            (click)="restart.emit()"
+          >
+            {{ 'calibrationCopilot.actions.abandon' | t }}
+          </button>
+        }
       </div>
     </div>
   }
@@ -136,6 +147,25 @@
           {{ option }}
         </button>
       }
+    </div>
+  }
+
+  @if (limitReached()) {
+    <div class="limit" role="status">
+      <generic-callout tone="warning" density="compact">
+        {{ 'calibrationCopilot.limitReached' | t }}
+      </generic-callout>
+      <div class="actions">
+        <button
+          genericButton
+          variant="secondary"
+          size="sm"
+          type="button"
+          (click)="otherMethod.emit()"
+        >
+          {{ 'calibrationCopilot.chat.otherMethod' | t }}
+        </button>
+      </div>
     </div>
   }
 

@@ -31,6 +31,8 @@ export interface CopilotFailureView {
   readonly otherMethod: boolean;
   /** Read the session again (a revision conflict). */
   readonly reload: boolean;
+  /** Start the conversation again (an expired or missing session). */
+  readonly restart?: boolean;
 }
 
 /**
@@ -65,6 +67,8 @@ export class CopilotAssistantPanelComponent {
   readonly counter = input('');
   /** Warning from 35 messages on; null before. */
   readonly nearLimit = input<string | null>(null);
+  /** The conversation reached its message limit: the composer is off and the reason is shown. */
+  readonly limitReached = input(false);
   /** The phase of the turn in progress, translated; null when nothing runs. */
   readonly progress = input<string | null>(null);
   /** Whether the composer takes a message now (the chips follow it). */
@@ -86,6 +90,7 @@ export class CopilotAssistantPanelComponent {
   readonly requestProposal = output<void>();
   readonly otherMethod = output<void>();
   readonly reload = output<void>();
+  readonly restart = output<void>();
 
   private readonly body = viewChild(AssistantChatBodyComponent);
 
