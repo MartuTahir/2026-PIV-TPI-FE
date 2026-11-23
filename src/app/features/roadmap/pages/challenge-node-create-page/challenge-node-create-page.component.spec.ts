@@ -5800,6 +5800,29 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(page.audienceReady()).toBe(true);
   });
 
+  it('goes back to «Contenido» when the composer waits for an answer, instead of hanging on «Guardando…»', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.saving.set(true);
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentHeld();
+
+    expect(page.saving()).toBe(false);
+    expect(page.step()).toBe('content');
+  });
+
+  it('ignores a held save it was not waiting for', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.saving.set(true);
+
+    page.onContentHeld();
+
+    expect(page.saving()).toBe(true);
+    expect(page.step()).toBe('review');
+  });
+
   it('offers the grading mode a grading plan needs beside the retry, only for that refusal', () => {
     reachQuizContent();
     page.step.set('review');

@@ -580,6 +580,11 @@ export class ComposeQuizPageComponent {
   readonly saved = output<string>();
   /** Embedded: the save stopped (failed or cancelled); its reason is shown here as always. */
   readonly saveFailed = output<void>();
+  /**
+   * Embedded: the save is waiting for the professor's answer in a dialog of this page (questions still
+   * to review, or a draw that changes nothing). The host brings this step into view, where the dialog is.
+   */
+  readonly saveHeld = output<void>();
   readonly isEditing = computed(() => this.edit() === '1');
   /**
    * Bumped on every finished navigation: a hand-over that reuses the same challenge id carries a
@@ -2633,12 +2638,14 @@ export class ComposeQuizPageComponent {
     // Generated questions still to review would be lost without a word: ask first.
     if (this.aiPendingCount() > 0) {
       this.aiSaveHeld.set({ challengeId });
+      if (this.embedded()) this.saveHeld.emit();
       return;
     }
     // A draw that gives every student all the questions only changes the order: the professor is asked
     // first, and the save goes on without the draw (see `saveWithoutDraw`).
     if (!withoutDraw && this.drawsAll()) {
       this.drawAllHeld.set({ challengeId });
+      if (this.embedded()) this.saveHeld.emit();
       return;
     }
     // HU51: the composition this save is about (every change to it makes a new list) and the screen it was
