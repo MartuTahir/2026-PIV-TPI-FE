@@ -986,7 +986,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
 
   /** A loaded quiz with unsaved edits whose save reports back as the real composer does. */
   function editedQuiz(): ReturnType<typeof vi.fn> {
-    const save = vi.fn(() => page.onContentSaved());
+    const save = vi.fn(() => page.onContentSaved(CREATED.id));
     Object.defineProperty(page, 'composer', {
       value: signal({
         editLoad: signal('ready'),
@@ -1112,6 +1112,117 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.confirmTurnOff();
     await settle();
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+
+  describe('saving an edited node: name, order of writes and one message', () => {
+    const other = (id: string, name: string, challengeId: string): Activity =>
+      ({
+        id,
+        name,
+        challengeId,
+        type: 'theoretical-challenge',
+        positionX: 0,
+        positionY: 0,
+      }) as Activity;
+    const failingQuiz = (submitError: string | null): void => {
+      Object.defineProperty(page, 'composer', {
+        value: signal({
+          editLoad: signal('ready'),
+          selected: signal([{}]),
+          contentProblem: signal(null),
+          totalLabel: signal('100'),
+          submitError: signal(submitError),
+          hasUnsavedComposition: () => true,
+          save: vi.fn(() => page.onContentFailed()),
+        }),
+      });
+    };
+
+    beforeEach(() => {
+      success.mockClear();
+    });
+
+    it('does not report a clash for the node being edited, even when another node of the challenge has its name', async () => {
+      store.sections.set([
+        {
+          id: UNIT_ID,
+          name: 'Unidad 1',
+          activities: [node, other('node-copy', 'Original', CREATED.id)],
+        },
+      ]);
+      expect(page.existingId()).toBe(CREATED.id);
+      expect(page.nodeNameError()).toBe('');
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('still refuses to rename the node to a name another node uses, and writes nothing', async () => {
+      store.sections.set([
+        {
+          id: UNIT_ID,
+          name: 'Unidad 1',
+          activities: [node, other('node-other', 'Punteros', 'challenge-other')],
+        },
+      ]);
+      page.form.title.set('Punteros');
+
+      expect(page.nodeNameError()).not.toBe('');
+      expect(page.titleError()).toBe(page.nodeNameError());
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).not.toHaveBeenCalled();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('says the success once when the node and the questions are saved', async () => {
+      editedQuiz();
+
+      page.submit();
+      await settle();
+
+      expect(success).toHaveBeenCalledOnce();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('does not say the success when the questions fail after the node, and says what stayed saved, once', async () => {
+      failingQuiz('La pregunta 2 no es válida.');
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+      expect(success).not.toHaveBeenCalled();
+      expect(page.errorMessage()).toBe(
+        'El desafío se guardó, pero las preguntas no: La pregunta 2 no es válida.',
+      );
+      expect(page.nodeNameError()).toBe('');
+    });
+
+    it('blocks the save before writing when the questions do not add up, with one message', async () => {
+      Object.defineProperty(page, 'composer', {
+        value: signal({
+          editLoad: signal('ready'),
+          selected: signal([{}]),
+          contentProblem: signal({ text: 'Falta una respuesta correcta.', position: 1 }),
+          totalLabel: signal('100'),
+          submitError: signal(null),
+          hasUnsavedComposition: () => true,
+          save: vi.fn(),
+        }),
+      });
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -1915,7 +2026,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
   function fillTheoretical(withQuiz = true): void {
     page.form.title.set('Recursión');
     page.form.type.set('THEORETICAL');
-    if (withQuiz) fakeComposer(null, () => page.onContentSaved());
+    if (withQuiz) fakeComposer(null, () => page.onContentSaved(CREATED.id));
   }
 
   /** Walks every step forward up to the review. */
@@ -3072,6 +3183,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       selected: signal([{}]),
       contentProblem: signal(problem),
       totalLabel: signal('100'),
+      submitError: signal<string | null>(null),
       save: vi.fn(onSave),
     };
     Object.defineProperty(page, 'composer', { value: signal(composer) });
@@ -3109,7 +3221,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     fillTheoretical();
     let fails = true;
     const composer = fakeComposer(null, () =>
-      fails ? page.onContentFailed() : page.onContentSaved(),
+      fails ? page.onContentFailed() : page.onContentSaved(CREATED.id),
     );
     reachReview();
     expect(page.contentState()).toBe('configured');
@@ -3257,6 +3369,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('publishes the challenge before leaving, so its node is enabled with it', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3277,6 +3390,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('creates the node on in one request when the roadmap keeps it waiting (#2864)', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3298,6 +3412,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('creates the node off once when an older roadmap refuses it, then enables it after publishing (#2864)', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3414,6 +3529,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('shows the refusal and retries the publication without creating anything twice', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       publishChallenge.mockReturnValueOnce(throwError(() => new Error('offline')));
@@ -3437,7 +3553,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('names the grading plan that blocks the publication and writes the mode it needs', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3476,7 +3592,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('fixes the challenge the refusal named, even when the page does not hold it in progress', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3512,7 +3628,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('keeps the reason and the action when writing the mode fails', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3542,7 +3658,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('drops the grading plan action when another reason takes the message', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3591,6 +3707,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('skips the publish request when the challenge is already published', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
@@ -3606,6 +3723,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('goes on when the challenge was already published by an earlier attempt', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       publishChallenge.mockReturnValue(
@@ -3627,6 +3745,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('keeps the page and the draft when the node could not be enabled', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       // The state read before publishing sees a draft, so the publication is requested.
@@ -3657,6 +3776,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     it('ignores a publication that answers after the page is gone', async () => {
       const pending = new Subject<Challenge>();
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3675,6 +3795,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('ignores the enable answer after the page is gone', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       let pendingOk: (() => void) | undefined;
@@ -5472,6 +5593,73 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     waitingBaseline.set(null);
     fixture.detectChanges();
     expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
+  });
+
+  it('shows the real reason of a quiz that did not save, not only the generic text (P5)', () => {
+    reachQuizContent();
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        selected: signal([{}]),
+        contentProblem: signal(null),
+        totalLabel: signal('100'),
+        submitError: signal('Las preguntas no suman el total del cuestionario.'),
+        save: vi.fn(),
+      }),
+    });
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentFailed();
+
+    expect(page.errorMessage()).toBe('Las preguntas no suman el total del cuestionario.');
+  });
+
+  it('keeps the content saved and offers a retry when the audience write fails (P6)', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+    page.audienceSelection.set({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
+    page.step.set('review');
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentSaved(CREATED.id);
+    // The write is running: the button stays off, so a second click cannot save the content again.
+    expect(page.saving()).toBe(true);
+    http
+      .expectOne(
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(page.audienceFailedFor()).toBe(CREATED.id);
+    expect(page.errorMessage()).toBe('');
+    expect(page.saving()).toBe(false);
+    // The notice lives in «Contenido»: a save launched from «Revisión» goes back there to show it.
+    expect(page.step()).toBe('content');
+
+    page.retryAudience();
+    http
+      .expectOne(
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
+
+    expect(page.audienceFailedFor()).toBeNull();
+  });
+
+  it('warns that the stored audience could not be read, instead of showing «Todos» as if it were true', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+
+    (page as unknown as { loadPersistedAudience(id: string): void }).loadPersistedAudience(
+      CREATED.id,
+    );
+    http
+      .expectOne(
+        req => req.method === 'GET' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(page.audienceReadFailed()).toBe(true);
+    expect(page.audienceReady()).toBe(true);
   });
 
   it('offers the grading mode a grading plan needs beside the retry, only for that refusal', () => {

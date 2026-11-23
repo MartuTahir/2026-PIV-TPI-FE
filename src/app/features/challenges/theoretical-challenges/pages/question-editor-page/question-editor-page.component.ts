@@ -42,6 +42,7 @@ import {
   needsConfirmation,
   recalculatesNothing,
   parseBackendError,
+  hasAffectedDeliveries,
   summarizeImpacts,
   TheoryItem,
   TheoryItemRequest,
@@ -509,8 +510,15 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
               this.update(Number(activeId), { ...dto, recalculationConfirmed: true }, true);
               return;
             }
+            const summary = summarizeImpacts([impact]);
+            // Nothing recalculates (no delivery, answer or content is affected): there is nothing to
+            // confirm, so it saves with the confirmation the panel would have asked for, with no reason.
+            if (!hasAffectedDeliveries(summary)) {
+              this.update(Number(activeId), { ...dto, recalculationConfirmed: true });
+              return;
+            }
             this.pendingEdit = dto;
-            this.impact.set(summarizeImpacts([impact]));
+            this.impact.set(summary);
             this.reason.set('');
             this.isConfirmOpen.set(true);
           },
