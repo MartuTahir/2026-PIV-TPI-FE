@@ -1369,6 +1369,9 @@ export class ReviewAuthoringWorkbenchComponent {
 
   /** The diff of the file the editor shows, when it carries changes to review. */
   protected readonly selectedFileDiff = computed(() => {
+    // While a refresh is on its way there is no current diff: showing the previous one would
+    // read as if it belonged to the content now on screen.
+    if (!this.hasCurrentPreview()) return null;
     const file = this.selectedFile();
     if (!file) return null;
     return (
@@ -1387,6 +1390,8 @@ export class ReviewAuthoringWorkbenchComponent {
 
   /** The diff of the selected finding's file, the one its lines are anchored on. */
   protected readonly findingDiff = computed(() => {
+    // Same rule as the file editor: the anchor composer never plants on a diff that is not current.
+    if (!this.hasCurrentPreview()) return null;
     const file = this.selectedFindingFile();
     if (!file) return null;
     return (

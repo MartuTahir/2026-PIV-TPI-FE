@@ -82,7 +82,7 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
         of({
           files: [
             {
-              path: 'src/main/java/DiscountPolicy.java',
+              path: 'src/main/java/com/example/discounts/DiscountPolicy.java',
               status: 'ADDED',
               additions: 1,
               deletions: 0,
@@ -249,6 +249,25 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     // The content changed: the diff is off until the automatic fetch lands.
     expect(component.hasCurrentPreview()).toBe(false);
     expect(service.preview).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not keep the previous diff on screen while a refresh is on its way', () => {
+    call<void>('loadExample');
+    fixture.detectChanges();
+    call<void>('preview');
+
+    // The preview covers the second example file, so the editor has a diff to show.
+    call<void>('selectFile', 1);
+    expect(call<unknown>('selectedFileDiff')).not.toBeNull();
+
+    call<void>('updateFileModified', 1, 'class DiscountPolicy {}');
+    fixture.detectChanges();
+
+    // No diff belongs to the content now on screen: the section says it is being fetched again
+    // instead of drawing the previous one as if it were current.
+    expect(component.hasCurrentPreview()).toBe(false);
+    expect(call<unknown>('selectedFileDiff')).toBeNull();
+    expect(call<boolean>('awaitingDiff')).toBe(true);
   });
 
   it('refreshes the diff by itself once the files change', () => {
