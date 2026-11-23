@@ -42,7 +42,7 @@ const PARTICIPANTS: CohortParticipant[] = [
   `,
 })
 class HostComponent {
-  readonly cohort = 'cohort';
+  cohort = 'cohort';
   initial: ChallengeAudienceSelection = { mode: 'ALL', groups: [], students: [] };
   last: ChallengeAudienceSelection | null = null;
   valid: boolean | null = null;
@@ -67,8 +67,10 @@ describe('ChallengeAudiencePickerComponent', () => {
   let rosterLoading: boolean;
 
   const stubs = {
-    listGroups: vi.fn(() => resource(GROUPS, groupsError)),
-    listAllStudents: vi.fn(() => ({
+    listGroups: vi.fn((_cohortId: () => string | undefined, _options?: unknown) =>
+      resource(GROUPS, groupsError),
+    ),
+    listAllStudents: vi.fn((_cohortId: () => string | undefined, _options?: unknown) => ({
       students: signal(PARTICIPANTS),
       loading: signal(rosterLoading),
       error: signal(rosterError),
@@ -94,6 +96,38 @@ describe('ChallengeAudiencePickerComponent', () => {
     rosterError = null;
     rosterLoading = false;
     vi.clearAllMocks();
+  });
+
+  it('lists the groups and the students of the cohort it receives', () => {
+    create();
+    const [groupsCohort, groupsOptions] = stubs.listGroups.mock.calls[0];
+    const [rosterCohort, rosterOptions] = stubs.listAllStudents.mock.calls[0];
+    expect(groupsCohort()).toBe('cohort');
+    expect(rosterCohort()).toBe('cohort');
+    expect(groupsOptions).toEqual({ quiet: true });
+    expect(rosterOptions).toEqual({ quiet: true });
+  });
+
+  it('offers no groups link without a cohort', () => {
+    create();
+    host.cohort = '';
+    fixture.detectChanges();
+    fixture.detectChanges();
+    expect(picker().querySelector('a.manage-groups')).toBeNull();
+  });
+
+  it('links the groups of the cohort in a new tab under "some"', () => {
+    create();
+    expect(picker().querySelector('a.manage-groups')).toBeNull();
+    const pickerInstance = fixture.debugElement.children[0]
+      .componentInstance as ChallengeAudiencePickerComponent;
+    pickerInstance.setMode('RESTRICTED');
+    fixture.detectChanges();
+    const link = picker().querySelector('a.manage-groups');
+    expect(link?.textContent?.trim()).toBe('Crear o editar grupos del curso');
+    expect(link?.getAttribute('href')).toBe('/courses/cohort/groups');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener');
   });
 
   it('opens in "all students" when nothing was picked, and emits nothing until changed', () => {

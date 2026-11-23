@@ -473,6 +473,16 @@ export class CohortGradesService {
     });
   }
 
+  /**
+   * The theoretical challenges of a course, in roadmap order: the list to switch between them.
+   * A failure reaches the caller, so the page can say the list did not load.
+   */
+  theoreticalChallenges(cohortId: string): Observable<GradebookColumn[]> {
+    return this.roadmapColumns(cohortId).pipe(
+      map(columns => columns.filter(column => column.contentType === 'THEORETICAL')),
+    );
+  }
+
   /** A cohort without a roadmap answers 404: it simply has no challenge columns yet. Uncached for legacy callers. */
   private roadmapColumns(cohortId: string): Observable<GradebookColumn[]> {
     const endpoint = GRADEBOOK_ROADMAP_ENDPOINT.replace('{cohortId}', encodeURIComponent(cohortId));
@@ -490,7 +500,7 @@ export class CohortGradesService {
    * Cached roadmap columns for the paged gradebook only (TTL 60 s, 404 is never cached).
    * Cleared by resetGradebookCaches().
    */
-  private pagedRoadmapColumns(cohortId: string): Observable<GradebookColumn[]> {
+  pagedRoadmapColumns(cohortId: string): Observable<GradebookColumn[]> {
     const cached = this.roadmapCache.get(cohortId);
     if (cached && cached.expiresAt > Date.now()) {
       return of(cached.columns);

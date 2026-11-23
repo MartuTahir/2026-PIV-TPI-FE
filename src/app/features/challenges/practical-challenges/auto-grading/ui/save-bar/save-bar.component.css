@@ -46,6 +46,13 @@
   z-index: 30;
 }
 
+/* Without the bar the button sits at the corner of the page, where the assistant bubble floats:
+   it moves left of the bubble (3.5rem wide) so both stay reachable. */
+.to-top-btn.is-bare {
+  right: calc(3.5rem + var(--space-4, 1rem));
+  bottom: var(--space-2, 0.5rem);
+}
+
 /*
  * ui-review: UI-004; the kit has no icon-only button, so the back-to-top control is the square
  * 36px button of the mock instead of a wide labelled one.

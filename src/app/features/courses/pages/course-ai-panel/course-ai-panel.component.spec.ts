@@ -1,5 +1,6 @@
 import { AdminCourseCatalogService } from '../../../admin/data-access/admin-course-catalog.service';
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
@@ -37,6 +38,8 @@ import {
 import { PracticalGraderModelsService } from '../../../admin/slices/10-llm-models/data-access/practical-grader-models.service';
 import { LlmFunctionCardComponent } from '../../../admin/slices/10-llm-models/ui/llm-function-card/llm-function-card.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CourseAiFunction } from '../../data-access/personal-key-row.models';
 import { CourseAiPanelComponent } from './course-ai-panel.component';
 
@@ -67,9 +70,11 @@ describe('CourseAiPanelComponent', () => {
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let graderModels: ReturnType<typeof fakeHttpResource<PracticalGraderModelsAnswer>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+  let cohort: ReturnType<typeof signal<CourseCohortDetail | null>>;
 
   beforeEach(() => {
     roles = ['PROFESSOR'];
+    cohort = signal<CourseCohortDetail | null>(null);
   });
 
   function render(
@@ -139,6 +144,7 @@ describe('CourseAiPanelComponent', () => {
           useValue: { entries: () => [], ensureLoaded: vi.fn() },
         },
         { provide: ToastService, useValue: toast },
+        { provide: CohortContextFacade, useValue: { cohort } },
         {
           provide: TokenStoreService,
           useValue: {
@@ -594,6 +600,7 @@ describe('CourseAiPanelComponent', () => {
     expect(models['probePersonalKey']).toHaveBeenCalledWith('c1', 'tutor');
     expect(toast.success).toHaveBeenCalledWith('Tu key volvió a funcionar', 'Tutor');
     expect(activations.reload).toHaveBeenCalled();
+    expect(aiFunctions.reload).toHaveBeenCalled();
     expect(panel.busy().tutor).toBe(false);
   });
 
@@ -718,6 +725,71 @@ describe('CourseAiPanelComponent', () => {
     expect(panel.errorCodes().agent).toBe('LLM_PERSONAL_KEY_TERMS_REQUIRED');
     expect(terms.reload).toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('aRefusalTheDrawerAnswersReadsTheUsesAgain_becauseAnotherTeacherChangedThem', () => {
+    render();
+    models['activatePersonalKey'].mockReturnValueOnce(
+      throwError(() => refusal(409, 'LLM_PERSONAL_KEY_REPLACE_CONFIRMATION_REQUIRED')),
+    );
+    panel.pick('agent', 'k1|llama-3.3-70b-versatile');
+
+    panel.activate('agent', OPTIONS);
+
+    expect(activations.reload).toHaveBeenCalled();
+    expect(aiFunctions.reload).toHaveBeenCalled();
+  });
+
+  it('aMissingOrChangedActivationReadsTheUsesAgain_andStillTellsTheTeacher', () => {
+    render();
+    models['deactivatePersonalKey'].mockReturnValueOnce(
+      throwError(() => refusal(409, 'LLM_PERSONAL_KEY_CHANGED')),
+    );
+    models['deactivatePersonalKey'].mockReturnValueOnce(
+      throwError(() => refusal(404, 'LLM_PERSONAL_KEY_NOT_FOUND')),
+    );
+
+    panel.deactivate('tutor');
+    expect(activations.reload).toHaveBeenCalledTimes(1);
+    expect(aiFunctions.reload).toHaveBeenCalledTimes(1);
+    panel.deactivate('tutor');
+    expect(activations.reload).toHaveBeenCalledTimes(2);
+    expect(aiFunctions.reload).toHaveBeenCalledTimes(2);
+    expect(toast.error).toHaveBeenCalledTimes(2);
+  });
+
+  it('aServerFailureDoesNotReadTheUsesAgain', () => {
+    render();
+    models['deactivatePersonalKey'].mockReturnValueOnce(throwError(() => refusal(503, 'X')));
+
+    panel.deactivate('tutor');
+
+    expect(activations.reload).not.toHaveBeenCalled();
+    expect(aiFunctions.reload).not.toHaveBeenCalled();
+  });
+
+  it('turningTheCourseAiOnOrOffReadsTheFunctionStatusesAgain', () => {
+    cohort.set({ id: 'c1', aiEnabled: true, authoringEnabled: false } as CourseCohortDetail);
+    render();
+    expect(aiFunctions.reload).not.toHaveBeenCalled();
+
+    // A refresh of the same cohort with the same switches is not a change.
+    cohort.set({ id: 'c1', aiEnabled: true, authoringEnabled: false } as CourseCohortDetail);
+    TestBed.tick();
+    expect(aiFunctions.reload).not.toHaveBeenCalled();
+
+    cohort.set({ id: 'c1', aiEnabled: false, authoringEnabled: false } as CourseCohortDetail);
+    TestBed.tick();
+    expect(aiFunctions.reload).toHaveBeenCalledTimes(1);
+
+    cohort.set({ id: 'c1', aiEnabled: false, authoringEnabled: true } as CourseCohortDetail);
+    TestBed.tick();
+    expect(aiFunctions.reload).toHaveBeenCalledTimes(2);
+
+    // Another course in the context says nothing about this one.
+    cohort.set({ id: 'c2', aiEnabled: true, authoringEnabled: true } as CourseCohortDetail);
+    TestBed.tick();
+    expect(aiFunctions.reload).toHaveBeenCalledTimes(2);
   });
 
   it('aForbiddenDeactivationTellsTheDrawer', () => {
@@ -1114,6 +1186,31 @@ describe('CourseAiPanelComponent', () => {
       const text = item('TUTOR', root).textContent;
       expect(text).toContain('Cambia el 15/12/2026');
       expect(text).toContain('API key del docente');
+    });
+
+    it('readsTheStatusesAgainOnceTheScheduledChangeComesIntoForce', () => {
+      const start = Date.now();
+      render([MY_KEY], [], undefined, [
+        {
+          ...base,
+          pendingChange: {
+            mode: 'TEACHER_KEY_ONLY',
+            effectiveAt: new Date(start + 60_000).toISOString(),
+          },
+        },
+      ]);
+      expect(aiFunctions.reload).not.toHaveBeenCalled();
+
+      // The tab was hidden while the date passed: showing it again reads the cards.
+      const clock = vi.spyOn(Date, 'now').mockReturnValue(start + 120_000);
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+      clock.mockRestore();
+
+      expect(aiFunctions.reload).toHaveBeenCalledTimes(1);
     });
 
     it('showsTheFallbackBalanceWithItsCapAndPeriod', () => {

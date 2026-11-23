@@ -6,9 +6,9 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { finalize, map } from 'rxjs';
 import {
   GenericButton,
   GenericCallout,
@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { gradeScaleOf, formatInScale } from '../../data-access/grade-scale';
 import {
@@ -73,9 +74,23 @@ export class RecalculationConflictsPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly service = inject(RecalculationConflictsService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  /** The course of the link (`?cohortId=`); empty when the page is opened on its own. */
+  private readonly cohortFromUrl = toSignal(
+    inject(ActivatedRoute).queryParamMap.pipe(map(params => params.get('cohortId') ?? '')),
+    { initialValue: '' },
+  );
+  /**
+   * QA H-02: the course the conflicts are read from, as the integrity review picks it: the one in
+   * the URL, else the active course of the context (the last one the professor opened), else none.
+   */
+  protected readonly activeCourseId = computed(() => {
+    const fromUrl = this.cohortFromUrl();
+    return fromUrl !== '' ? fromUrl : (this.cohortContext.cohort()?.id ?? '');
+  });
 
-  protected readonly totals = this.service.totalGrades;
-  protected readonly points = this.service.pointsConflicts;
+  protected readonly totals = this.service.totalGradesFor(this.activeCourseId);
+  protected readonly points = this.service.pointsConflictsFor(this.activeCourseId);
 
   /** The decision the professor is confirming, if any. */
   protected readonly choosing = signal<PendingChoice | null>(null);
@@ -148,6 +163,12 @@ export class RecalculationConflictsPageComponent {
     this.choosing.set(null);
   }
 
+  /** Reads both lists again after a decision. */
+  protected reloadLists(): void {
+    this.totals.reload();
+    this.points.reload();
+  }
+
   /** The professor confirmed: sends the decision and reloads both lists. */
   protected confirmChoice(): void {
     const pick = this.choosing();
@@ -167,12 +188,12 @@ export class RecalculationConflictsPageComponent {
               ? 'recalculationConflicts.keptNotice'
               : 'recalculationConflicts.usedCalculatedNotice',
           );
-          this.service.reload();
+          this.reloadLists();
         },
         error: () => {
           this.choosing.set(null);
           this.failed.set(true);
-          this.service.reload();
+          this.reloadLists();
         },
       });
   }

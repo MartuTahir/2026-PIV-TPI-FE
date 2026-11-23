@@ -1,6 +1,6 @@
 # Guía de Uso: Proxy de Desarrollo (`proxy.conf.json`)
 
-En este proyecto **no existe una capa intermedia de BFF**. Para el desarrollo local, el Angular Dev Server utiliza `proxy.conf.json` para redirigir las peticiones HTTP que hace el navegador hacia los microservicios correspondientes.
+En este proyecto **no existe una capa intermedia de BFF**. Para el desarrollo local, el Angular Dev Server utiliza `proxy.conf.json` (cargado por `proxy.conf.cjs`) para redirigir las peticiones HTTP que hace el navegador hacia los microservicios correspondientes.
 
 ---
 
@@ -22,6 +22,8 @@ Cada grupo tiene asignada una ruta en `proxy.conf.json`. Si tu equipo está desa
 4. Guardá el archivo y reiniciá `npm run dev` (los cambios en `proxy.conf.json` requieren reiniciar el servidor de Angular).
 
 > 💡 **Tip para probar solo**: Si estás en el equipo de **Banco (Tema 08)**, solo levantás tu backend de Banco en tu máquina. Las rutas `/api/v1/bank` y `/api/v1/ledger` irán a tu microservicio. El resto de las rutas del sistema no te molestarán.
+
+> 💡 **Identidad de la sesión**: `npm run dev` arranca con `proxy.conf.cjs`, que carga `proxy.conf.json` y solo le suma las rutas que tienen que llevar la identidad de quien inició sesión (leída de las cookies `fu_dev_uid` y `fu_dev_roles`): `/api/notifications` y `/api/llm/v1/help`. Así, el Centro de Ayuda muestra el manual del rol con el que entraste y no el docente fijo de `/api/llm`. Los cambios de puerto se siguen haciendo en `proxy.conf.json`.
 
 > 💡 **Tip para Mercado (Tema 09)**: `tpi-market` corre en el puerto `8084` bajo la ruta `/api/market` (sin versión `/v1`). En `proxy.conf.json` viene configurado con el rol `STUDENT` para validar el flujo completo de alumno (vitrina de ofertas, stock, compra y manejo de errores de reserva). Si necesitás gestionar el catálogo o plantillas como docente, cambiá `X-User-Roles` a `PROFESSOR` o `PROFESSOR,STUDENT`.
 
@@ -145,6 +147,25 @@ npm run dev:grading-plan                       # front en :4201 con environment.
 `dev:grading-plan` usa la configuración `grading-plan` de `angular.json` (proxy `proxy.conf.practical-mock.cjs`, /api -> :8001). Si el mock corre en otro puerto, pasá `MOCK_SERVER_PORT`. Para la misma pantalla con el flag apagado seguí usando `npm run dev:sql`.
 
 Qué probar: agregar una dimensión, un criterio del catálogo o un criterio de IA; "Ajustar a 100 %"; elegir un nivel como punto de partida; guardar un plan con un criterio de IA (queda como candidato) y aprobar su prompt (se activa). El mock responde 409 si el candidato cambió, 400 `VALIDATION_ERROR` con el campo si un peso está fuera de rango y un 400 genérico si los pesos no suman 100.
+
+## ⚙️ Desafío práctico: pestaña "Ejecución y límites" (auto-grading) con mocks
+
+La pestaña **Ejecución y límites** (perfil, límites, pruebas, importar desde archivo) solo aparece si el profesor tiene el permiso `sandbox.grading-profile.read`, y el desafío tiene que traer un `tests/grading.yml`. El mock lo sirve desde `mock-server/auto-grading-authoring-api.mjs` (perfil, destino de ejecución y validación del `grading.yml`, en memoria).
+
+```bash
+PRACTICAL_AUTHORING_MOCK=1 npm run mock:calibration   # login de plataforma + permisos de profesor con sandbox en :8001
+npm run dev:sql                                       # front con proxy.conf.practical-mock.cjs (/api -> :8001)
+```
+
+1. Entrá a `http://localhost:4200` como `profesor@utn.edu.ar` / `profesor123` (código 2FA `000000`).
+2. Abrí `/challenges/practical/edit/demo-auto-grading?origin=course&courseCohortId=11111111-1111-4111-8111-111111111111` y elegí la pestaña **Ejecución y límites**.
+
+Qué hay que saber:
+
+- Usá `mock:calibration` (`--calibration`): con `mock:auth` a secas el login de plataforma responde 404, y con `CREATE_CHALLENGE_PREVIEW=1` el profesor no tiene `sandbox.grading-profile.read`, así que la pestaña no aparece.
+- `demo-auto-grading` es el desafío con `tests/grading.yml` y dos clases de test (`BasicGraphTest`, `CyclesTest`). En `demo-ready` la pestaña dice "Configuración no disponible" porque no tiene ese archivo.
+- La flecha azul junto a "Agregar prueba" abre "Una por cada clase del repo…" e "Importar desde archivo…" (`.json` o `.csv`, hasta 1 MB); el ⋮ de la tarjeta "Ejecución" solo abre "Ver YAML y cambios".
+- Guardar pide el mensaje del commit; el borrador de cambios sin guardar queda en el navegador (`localStorage`) hasta que se guarda.
 
 ## 💬 Comunidad (Tema 11): navegar bajo la pestaña del curso solo con mocks
 

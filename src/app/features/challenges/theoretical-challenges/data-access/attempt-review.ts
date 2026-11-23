@@ -462,6 +462,8 @@ export const buildAttemptReview = (
     scale,
     correctCount: questions.filter(question => question.outcome === 'correct').length,
     correctionVisible,
+    // Same condition as each question's key: the note hides only when the key is really shown.
+    answersRevealed: correctionVisible && feedback?.answersRevealed === true,
     submittedAnswersVisible,
     correctionRelease:
       CHALLENGE_CORRECTION_RELEASE_OPTIONS.find(

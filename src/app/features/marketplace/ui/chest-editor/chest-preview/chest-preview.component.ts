@@ -24,7 +24,6 @@ import { ChestEditorFormValue } from '../../../data-access/chest-editor-form';
 import { ChestEditorPrizeItem } from '../../../data-access/chest-editor-prizes';
 import { ChestRaritiesView } from '../../../data-access/chest-editor-rarities';
 import { chestIconOf } from '../../../data-access/chest-icon';
-import { CHEST_PRIZE_BLOCK_KEYS } from '../../../data-access/chest-prize-offers';
 import { formatProbability } from '../../../data-access/chest.models';
 import { formatCoinAmount } from '../../../data-access/coin-amount.format';
 import { chestRarityBadgeStyle, chestRarityLabelKey, chestRarityTone } from '../../chest-rarity';
@@ -132,14 +131,6 @@ export class ChestPreviewComponent {
 
   protected rarityLabel(item: ChestEditorPrizeItem): string {
     return this.i18n.t(chestRarityLabelKey(item.rarity));
-  }
-
-  protected blockedText(item: ChestEditorPrizeItem): string {
-    return item.blockedReason
-      ? this.i18n.t('marketplace.chests.editor.preview.blockedPrize', {
-          reason: this.i18n.t(CHEST_PRIZE_BLOCK_KEYS[item.blockedReason]),
-        })
-      : '';
   }
 
   /**

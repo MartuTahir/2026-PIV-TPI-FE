@@ -3,13 +3,16 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { HttpGenericService } from '../../../core/http';
+import { HEATMAP_PAGE_SIZE } from './cohort-grades-summary.view';
 import { CohortGradesService } from './cohort-grades.service';
 import {
   CourseGradeMatrix,
   GradebookColumn,
-  GradebookContext,
-  GradebookSnapshot,
+  GradebookPage,
+  GradebookPageQuery,
 } from './cohort-grades.models';
+import { EngineGradesSummaryDto } from './cohort-grades-summary.models';
 import { CohortGradesSummaryService } from './cohort-grades-summary.service';
 
 const settle = async (): Promise<void> => {
@@ -17,14 +20,14 @@ const settle = async (): Promise<void> => {
   TestBed.tick();
 };
 
-const column: GradebookColumn = {
-  challengeId: 'c1',
-  title: 'Quiz 1',
+const column = (challengeId: string, mandatory = true): GradebookColumn => ({
+  challengeId,
+  title: 'Quiz ' + challengeId,
   sectionId: 's1',
   sectionName: 'Unit 1',
-  mandatory: true,
+  mandatory,
   approvalThreshold: null,
-};
+});
 
 const matrix: CourseGradeMatrix = {
   courseId: 'cohort-1',
@@ -52,25 +55,76 @@ const matrix: CourseGradeMatrix = {
   ],
 };
 
-const snapshot: GradebookSnapshot = {
-  columns: [column],
+const firstPage: GradebookPage = {
+  columns: [column('c1')],
   students: [
     { userId: 'ana', fullName: 'Ana', studentNumber: null, groupIds: [] },
     { userId: 'bruno', fullName: 'Bruno', studentNumber: null, groupIds: [] },
   ],
   matrix,
+  pagination: { page: 0, size: HEATMAP_PAGE_SIZE, totalElements: 30, totalPages: 3 },
 };
+
+const dto = (over: Partial<EngineGradesSummaryDto> = {}): EngineGradesSummaryDto => ({
+  courseId: 'cohort-1',
+  generatedAt: '2026-10-31T10:00:00Z',
+  status: 'AVAILABLE',
+  rule: 'AVERAGE_MANDATORY',
+  approvalThreshold: 60,
+  students: {
+    total: 30,
+    approved: 10,
+    failed: 5,
+    inProgress: 5,
+    notStarted: 10,
+    pendingCorrectionAttempts: 4,
+  },
+  finalScore: {
+    average: 71.5,
+    median: 72,
+    distribution: { '0-19': 1, '20-39': 2, '40-59': 3, '60-79': 4, '80-100': 5 },
+  },
+  challenges: [
+    {
+      challengeId: 'c1',
+      title: 'Quiz c1',
+      mandatory: true,
+      approvalRatePct: 99,
+      averageAttempts: 1.5,
+      avgResolutionSeconds: 90,
+      lateSubmissions: 2,
+      pendingCorrection: 4,
+      annulledAttempts: 1,
+      passed: 6,
+      failed: 2,
+      submitted: 12,
+    },
+  ],
+  ...over,
+});
 
 describe('CohortGradesSummaryService', () => {
   let service: CohortGradesSummaryService;
-  let loadGradebook: ReturnType<
-    typeof vi.fn<(context: GradebookContext) => Observable<GradebookSnapshot>>
+  let loadGradebookPage: ReturnType<
+    typeof vi.fn<(query: GradebookPageQuery) => Observable<GradebookPage>>
   >;
+  const pagedRoadmapColumns = vi.fn();
+  const rosterPage = vi.fn();
+  const get = vi.fn();
 
   beforeEach(() => {
-    loadGradebook = vi.fn((_context: GradebookContext) => of(snapshot));
+    loadGradebookPage = vi.fn((_query: GradebookPageQuery) => of(firstPage));
+    pagedRoadmapColumns.mockReset().mockReturnValue(of([column('c1'), column('c2', false)]));
+    rosterPage.mockReset().mockReturnValue(of({ totalElements: 30 }));
+    get.mockReset().mockReturnValue(of(dto()));
     TestBed.configureTestingModule({
-      providers: [{ provide: CohortGradesService, useValue: { loadGradebook } }],
+      providers: [
+        {
+          provide: CohortGradesService,
+          useValue: { loadGradebookPage, pagedRoadmapColumns, rosterPage },
+        },
+        { provide: HttpGenericService, useValue: { get } },
+      ],
     });
     service = TestBed.inject(CohortGradesSummaryService);
   });
@@ -81,20 +135,29 @@ describe('CohortGradesSummaryService', () => {
     const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
     await settle();
 
-    expect(loadGradebook).not.toHaveBeenCalled();
+    expect(get).not.toHaveBeenCalled();
+    expect(loadGradebookPage).not.toHaveBeenCalled();
     expect(resource.value()).toBeUndefined();
   });
 
-  it('summaryResource_cohortKnown_readsTheGradebookOfThatCohort', async () => {
+  it('summaryReadsTheEngineAggregateWithEnrolledCount', async () => {
     const cohortId = signal<string | undefined>('cohort-1');
 
     TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
     await settle();
 
-    expect(loadGradebook).toHaveBeenCalledWith({ cohortId: 'cohort-1' });
+    // The enrolled students are one participants read of a single row: only its total matters.
+    expect(rosterPage).toHaveBeenCalledWith({ cohortId: 'cohort-1', page: 0, size: 1 });
+    const [url, options] = get.mock.calls[0] as [string, { params: Record<string, unknown> }];
+    expect(url).toBe('/engine-challenge/courses/cohort-1/grades/summary');
+    expect(options.params).toEqual({
+      challenge_ids: 'c1,c2',
+      mandatory_challenge_ids: 'c1',
+      enrolled_count: 30,
+    });
   });
 
-  it('summaryResource_answer_isTheE1ShapedSummaryOfTheCohort', async () => {
+  it('summaryResource_answer_isTheEngineSummaryOfTheCohort', async () => {
     const cohortId = signal<string | undefined>('cohort-1');
 
     const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
@@ -102,8 +165,45 @@ describe('CohortGradesSummaryService', () => {
 
     const summary = resource.value()?.summary;
     expect(summary?.courseId).toBe('cohort-1');
-    expect(summary?.source).toBe('local');
-    expect(summary?.students).toMatchObject({ total: 2, approved: 1, notStarted: 1 });
+    expect(summary?.source).toBe('engine');
+    expect(summary?.students).toMatchObject({ total: 30, approved: 10, notStarted: 10 });
+    expect(summary?.finalScore.average).toBe(71.5);
+  });
+
+  it('approvalRateUsesPassedOverDecided', async () => {
+    get.mockReturnValue(
+      of(
+        dto({
+          challenges: [
+            { ...dto().challenges[0], challengeId: 'c1', passed: 6, failed: 2 },
+            { ...dto().challenges[0], challengeId: 'c2', passed: 0, failed: 0 },
+          ],
+        }),
+      ),
+    );
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
+    await settle();
+
+    // The rate of the server (99) is ignored: it is computed from the counts shown next to it.
+    expect(resource.value()?.summary.challenges.map(c => c.approvalRatePct)).toEqual([75, null]);
+  });
+
+  it('heatmapReadsOnlyTheFirstPage', async () => {
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
+    await settle();
+
+    expect(loadGradebookPage).toHaveBeenCalledTimes(1);
+    expect(loadGradebookPage).toHaveBeenCalledWith({
+      cohortId: 'cohort-1',
+      page: 0,
+      size: HEATMAP_PAGE_SIZE,
+    });
+    // The roster total is the one of the whole cohort, not of the page that was read.
+    expect(resource.value()?.gradebook.total).toBe(30);
   });
 
   it('summaryResource_answer_carriesTheRosterRowsForTheHeatmap', async () => {
@@ -120,8 +220,37 @@ describe('CohortGradesSummaryService', () => {
     ]);
   });
 
+  it('summaryResource_courseWithoutChallenges_doesNotAskTheEngine', async () => {
+    pagedRoadmapColumns.mockReturnValue(of([]));
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
+    await settle();
+
+    expect(get).not.toHaveBeenCalled();
+    expect(resource.value()?.summary).toMatchObject({
+      status: 'NO_DATA',
+      students: { total: 30, notStarted: 30 },
+    });
+  });
+
+  it('submissionsResource_readsTheSummaryAndTheColumnsWithoutTheGradebook', async () => {
+    const cohortId = signal<string | undefined>('cohort-1');
+
+    const resource = TestBed.runInInjectionContext(() => service.submissionsResource(cohortId));
+    await settle();
+
+    expect(loadGradebookPage).not.toHaveBeenCalled();
+    expect(resource.value()?.columns.map(c => c.challengeId)).toEqual(['c1', 'c2']);
+    expect(resource.value()?.summary.challenges[0]).toMatchObject({
+      submitted: 12,
+      passed: 6,
+      pendingCorrection: 4,
+    });
+  });
+
   it('summaryResource_readFails_reportsTheError', async () => {
-    loadGradebook.mockReturnValue(throwError(() => new Error('boom')));
+    get.mockReturnValue(throwError(() => new Error('boom')));
     const cohortId = signal<string | undefined>('cohort-1');
 
     const resource = TestBed.runInInjectionContext(() => service.summaryResource(cohortId));
@@ -138,7 +267,11 @@ describe('CohortGradesSummaryService', () => {
     cohortId.set('cohort-2');
     await settle();
 
-    expect(loadGradebook).toHaveBeenLastCalledWith({ cohortId: 'cohort-2' });
+    expect(loadGradebookPage).toHaveBeenLastCalledWith({
+      cohortId: 'cohort-2',
+      page: 0,
+      size: HEATMAP_PAGE_SIZE,
+    });
     expect(resource.value()?.summary.courseId).toBe('cohort-2');
   });
 });

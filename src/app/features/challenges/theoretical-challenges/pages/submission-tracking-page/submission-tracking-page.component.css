@@ -187,24 +187,6 @@ generic-table {
   margin-block-end: var(--space-2);
 }
 
-.audience-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.audience-meta {
-  margin: 0;
-  color: var(--tpi-text-secondary);
-}
-
-.audience-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 16px;
-}
-
 .reopenings {
   display: flex;
   flex-direction: column;
@@ -289,4 +271,76 @@ generic-table {
 .batch-failures {
   margin: var(--space-2) 0 0;
   padding-inline-start: var(--space-4);
+}
+
+.results {
+  min-width: 0;
+}
+
+.results:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+}
+
+.sort {
+  min-width: 13rem;
+}
+
+.pagination {
+  display: block;
+  width: 100%;
+}
+
+.history-detail {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+}
+
+.history-title,
+.history-empty {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.history-title {
+  font-weight: 600;
+}
+
+.history-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-sm);
+}
+
+.history-number {
+  font-weight: 600;
+  min-width: 6rem;
+}
+
+.history-note {
+  margin-inline-start: var(--space-1);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
 }

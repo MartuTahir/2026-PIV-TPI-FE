@@ -53,6 +53,7 @@ class GradingYamlPanelStubComponent {
   readonly publishedYaml = input<string | null>(null);
   readonly cardsCount = input<number>(0);
   readonly cardErrors = input<readonly unknown[]>([]);
+  readonly blockedReason = input<string | null>(null);
   readonly targetChange = input<unknown>(null);
   readonly retiredIds = input<readonly string[]>([]);
   readonly review = output<void>();
@@ -601,9 +602,9 @@ describe('AutoGradingPageComponent', () => {
       fixture.componentRef.setInput('challengeId', 'c-1');
       fixture.detectChanges();
 
-      expect(host().querySelector('[data-testid="budget-scope"]')?.textContent).toContain(
-        'assistantUsageBudget.scope',
-      );
+      const scope = host().querySelector('[data-testid="budget-scope"]');
+      expect(scope?.tagName.toLowerCase()).toBe('app-help-hint');
+      expect(scope?.closest('.auto-grading-card-head')).not.toBeNull();
       expect(card()?.getAttribute('aria-labelledby')).toBe(
         host().querySelector('[data-testid="budget-card"] generic-title')?.getAttribute('id'),
       );
@@ -1693,6 +1694,77 @@ suites: []
   });
 
   describe('yaml panel (HU-9.3-T3)', () => {
+    const PANEL_CARD: TestCard = {
+      uid: 'card-1',
+      typeId: 'methods',
+      name: 'Suma',
+      id: 'suma',
+      idEdited: false,
+      points: 100,
+      scoring: 'proportional',
+      visibility: 'tests',
+      className: 'ej4.SumaTest',
+      methods: ['suma'],
+      collapsed: false,
+    };
+
+    const yamlPanel = (): GradingYamlPanelStubComponent =>
+      fixture.debugElement.query(
+        element => element.componentInstance instanceof GradingYamlPanelStubComponent,
+      ).componentInstance as GradingYamlPanelStubComponent;
+
+    it('tells the panel why the page cannot save when no card carries a field error', () => {
+      applyGradingYamlMock.mockImplementation(() => undefined);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
+      cardsSignal.set([{ ...PANEL_CARD, className: '' }]);
+      canSaveSignal.set(false);
+      saveReasonSignal.set('Corregí los errores marcados en las pruebas.');
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(yamlPanel().blockedReason()).toBe('Corregí los errores marcados en las pruebas.');
+    });
+
+    it('passes no reason to the panel while the page can save', () => {
+      applyGradingYamlMock.mockImplementation(() => undefined);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
+      cardsSignal.set([PANEL_CARD]);
+      canSaveSignal.set(true);
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+      fixture.detectChanges();
+
+      expect(yamlPanel().blockedReason()).toBeNull();
+    });
+
+    it('delegates to onBlockedSave and closes the drawer when review is emitted from the yaml panel', () => {
+      const blockedSpy = vi.spyOn(fixture.componentInstance, 'onBlockedSave');
+      fixture.componentInstance.yamlDrawerOpen.set(true);
+
+      fixture.componentInstance.onYamlReview();
+
+      expect(fixture.componentInstance.yamlDrawerOpen()).toBe(false);
+      expect(blockedSpy).toHaveBeenCalled();
+    });
+
+    it('offers the to-top button even when the host hides the save bar', () => {
+      applyGradingYamlMock.mockImplementation(() => undefined);
+      statusSignal.set('loaded');
+      profilesSignal.set([SAMPLE_PROFILE]);
+      selectedProfileIdSignal.set(SAMPLE_PROFILE.id);
+      cardsSignal.set([PANEL_CARD]);
+      fixture.componentRef.setInput('showSaveBar', false);
+      fixture.componentInstance.showToTop.set(true);
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+      expect(host.querySelector('#editor-bar')).toBeNull();
+      expect(host.querySelector('#to-top')).not.toBeNull();
+    });
+
     it('compares the text the Save writes, with the comments the patch keeps', () => {
       statusSignal.set('loaded');
       profilesSignal.set([SAMPLE_PROFILE]);

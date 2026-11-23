@@ -45,8 +45,8 @@ export interface QuizEditSeed {
  * Turns the quiz as it was saved into the composer's state.
  *
  * The questions of a saved quiz are the quiz's own copies, which are read and edited by `itemId`
- * like a bank question, so each one comes back as a bank selection. Their points stay fixed: the
- * composer would otherwise spread them evenly the first time the professor added or removed one.
+ * like a bank question, so each one comes back as a bank selection. Their saved points come back as
+ * they were: the composer only spreads the points again when the professor adds or removes one.
  * The backend sends the points on 100 (HU71); they come back in the quiz's own scale, the one the
  * composer reads and saves them in.
  * @param content the quiz as the owning professor reads it to edit it
@@ -61,7 +61,6 @@ export function quizEditSeed(content: TeacherContent): QuizEditSeed {
       key: `bank-${question.itemVersionId}`,
       item: savedQuestion(question),
       pointsInput: formatCents(toScaleCents(question.points, scale)),
-      locked: true,
       ...(question.drawRule === undefined ? {} : { drawRule: question.drawRule }),
     })),
     navigation: content.navigation ?? 'FREE',

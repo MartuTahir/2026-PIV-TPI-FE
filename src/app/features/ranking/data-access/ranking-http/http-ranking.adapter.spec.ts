@@ -18,7 +18,6 @@ import { HttpRankingAdapter, rankingFailureOf } from './http-ranking.adapter';
 const COURSE = 'cccccccc-0000-0000-0000-000000000001';
 const ME = '11111111-2222-3333-4444-555555555555';
 const URL = `${environment.apiUrl}/roadmap/courses/${COURSE}/ranking`;
-const ENROLLMENTS_URL = `${environment.apiUrl}/course/course-cohorts/${COURSE}/enrollments?page=0&size=100`;
 const STUDENTS_URL = `${environment.apiUrl}/course/course-cohorts/${COURSE}/participants?role=STUDENT&page=0&size=100`;
 
 /** A row exactly as tpi-roadmap serialises it: snake_case, nulls of the row omitted. */
@@ -82,7 +81,6 @@ describe('HttpRankingAdapter', () => {
     expect(request.request.method).toBe('GET');
     request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
     http.expectOne(STUDENTS_URL).flush({ content: [] });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
     expect(await pending).toMatchObject({
       role: 'TEACHER',
@@ -120,7 +118,6 @@ describe('HttpRankingAdapter', () => {
       }),
     );
     http.expectOne(STUDENTS_URL).flush({ content: [] });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
     expect(await pending).toMatchObject({
       role: 'TEACHER',
@@ -158,7 +155,6 @@ describe('HttpRankingAdapter', () => {
       }),
     );
     http.expectOne(STUDENTS_URL).flush({ content: [] });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
     http.expectOne(req => req.url.endsWith('/users/profile/u1')).flush(null);
     http.expectOne(req => req.url.endsWith('/users/profile/u2')).flush(null);
 
@@ -253,7 +249,6 @@ describe('HttpRankingAdapter', () => {
     const staff = envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 });
     const roster = (): void => {
       http.expectOne(STUDENTS_URL).flush({ content: [], total_pages: 1 });
-      http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
     };
 
     const first = firstValueFrom(adapter.getRanking(COURSE));
@@ -265,7 +260,6 @@ describe('HttpRankingAdapter', () => {
     http.expectOne(req => req.url.startsWith(URL)).flush(staff);
     await second;
     http.expectNone(STUDENTS_URL);
-    http.expectNone(ENROLLMENTS_URL);
   });
 
   it('does not keep a roster that could not be read', async () => {
@@ -274,13 +268,11 @@ describe('HttpRankingAdapter', () => {
     const first = firstValueFrom(adapter.getRanking(COURSE));
     http.expectOne(URL).flush(staff);
     http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
     await first;
 
     const second = firstValueFrom(adapter.getRanking(COURSE));
     http.expectOne(URL).flush(staff);
     http.expectOne(STUDENTS_URL).flush({ content: [], total_pages: 1 });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
     await second;
   });
 
@@ -303,7 +295,6 @@ describe('HttpRankingAdapter', () => {
         { user_id: 'u3', groups: [] },
       ],
     });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
     const view = (await pending) as StaffRankingView;
 
     expect(view.groupMembers).toEqual([
@@ -313,37 +304,72 @@ describe('HttpRankingAdapter', () => {
     expect(view.identityIncomplete).toBe(false);
   });
 
-  it.each([
-    ['the participants', 503, 200],
-    ['the enrolments', 200, 503],
-  ])(
-    'flags the staff view as incomplete when %s cannot be read and a row lacks its name',
-    async (_what, students, files) => {
-      const pending = firstValueFrom(adapter.getRanking(COURSE));
-
-      http.expectOne(URL).flush(
-        envelope({
-          role: 'STAFF',
-          rows: [wireRow(1, { student_id: 'u1' })],
-          cutoffs: null,
-          total_enrolled: 1,
-        }),
-      );
-      const answer = (url: string, status: number): void =>
-        http.expectOne(url).flush(status === 200 ? { content: [], total_pages: 1 } : null, {
-          status,
-          statusText: status === 200 ? 'OK' : 'Unavailable',
-        });
-      answer(STUDENTS_URL, students);
-      answer(ENROLLMENTS_URL, files);
+  it('combines all pages of a roadmap ranking with the roster of its course', async () => {
+    const pending = firstValueFrom(
+      adapter.getRoadmapRanking('roadmap-123', ' group-7 ', {
+        courseCohortId: COURSE,
+        query: { page: 0, size: 1, sort: 'xp,desc', q: ' Ana ', zone: 'p10', allPages: true },
+      }),
+    );
+    const url = new URLSearchParams({
+      group_id: 'group-7',
+      page: '0',
+      size: '1',
+      sort: 'xp,desc',
+      q: 'Ana',
+      zone: 'p10',
+    });
+    const respondWithPage = (page: number, student: string): void => {
+      url.set('page', String(page));
       http
-        .expectOne(req => req.url.endsWith('/users/profile/u1'))
-        .flush(null, { status: 404, statusText: 'Not Found' });
-      const view = (await pending) as StaffRankingView;
+        .expectOne(`${environment.apiUrl}/roadmap/roadmaps/roadmap-123/ranking?${url.toString()}`)
+        .flush(
+          envelope({
+            role: 'STAFF',
+            rows: [wireRow(page + 1, { student_id: student })],
+            cutoffs: null,
+            total_enrolled: 2,
+            page,
+            size: 1,
+            total_elements: 2,
+            total_pages: 2,
+          }),
+        );
+    };
+    respondWithPage(0, 'u1');
+    http.expectNone(STUDENTS_URL);
+    respondWithPage(1, 'u2');
+    http.expectOne(STUDENTS_URL).flush({
+      content: [{ user_id: 'u2', first_name: 'Ana', groups: [{ id: 'group-7', name: '7' }] }],
+    });
+    http.expectOne(req => req.url.endsWith('/users/profile/u1')).flush(null);
+    http.expectOne(req => req.url.endsWith('/users/profile/u2')).flush(null);
+    expect(await pending).toMatchObject({
+      role: 'TEACHER',
+      rows: [{ studentId: 'u1' }, { studentId: 'u2', name: 'Ana' }],
+      groupMembers: [{ id: 'group-7', name: '7', memberIds: ['u2'] }],
+    });
+  });
 
-      expect(view.identityIncomplete).toBe(true);
-    },
-  );
+  it('flags the staff view as incomplete when the participants cannot be read and a row lacks its name', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: 'u1' })],
+        cutoffs: null,
+        total_enrolled: 1,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http
+      .expectOne(req => req.url.endsWith('/users/profile/u1'))
+      .flush(null, { status: 404, statusText: 'Not Found' });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.identityIncomplete).toBe(true);
+  });
 
   it('does not flag the staff view when the profiles already gave every name and file number', async () => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
@@ -357,7 +383,6 @@ describe('HttpRankingAdapter', () => {
       }),
     );
     http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
-    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
     http
       .expectOne(req => req.url.endsWith('/users/profile/u1'))
       .flush({
@@ -388,7 +413,6 @@ describe('HttpRankingAdapter', () => {
       }),
     );
     http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
-    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
     http
       .expectOne(req => req.url.endsWith(`/users/profile/u1/cohorts/${COURSE}`))
       .flush({ id: 'u1', first_names: 'Lucía', last_names: 'Pérez', avatar_url: null });
@@ -404,7 +428,6 @@ describe('HttpRankingAdapter', () => {
       .expectOne(URL)
       .flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
     http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
-    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
     const view = (await pending) as StaffRankingView;
 
     expect(view.identityIncomplete).toBe(false);
@@ -492,7 +515,7 @@ describe('HttpRankingAdapter', () => {
     });
   });
 
-  it('names the staff rows from Courses, the file number from the enrolment and the photo from Users', async () => {
+  it('names the staff rows and the file number from Courses and the photo from Users', async () => {
     const pending = firstValueFrom(adapter.getRanking(COURSE));
 
     http.expectOne(URL).flush(
@@ -505,19 +528,16 @@ describe('HttpRankingAdapter', () => {
     );
     const students = http.expectOne(STUDENTS_URL);
     expect(students.request.method).toBe('GET');
+    // The participant already carries the file number of the enrolment, so no second read.
     students.flush({
       content: [
         {
           user_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
           first_name: 'Lucía',
           last_name: 'Pérez',
+          student_number: '51234',
         },
       ],
-    });
-    // The file number comes from the enrolment, by the same student id the ranking sends.
-    http.expectOne(ENROLLMENTS_URL).flush({
-      content: [{ student_id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', student_number: '51234' }],
-      total_pages: 1,
     });
     // The Users profile brings the photo.
     const profile = http.expectOne(req =>
@@ -553,7 +573,6 @@ describe('HttpRankingAdapter', () => {
     );
     // Courses down: the table still shows, with the short id in place of the name.
     http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
-    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 403, statusText: 'Forbidden' });
     http
       .expectOne(req => req.url.includes('/users/profile/'))
       .flush(null, { status: 404, statusText: 'Not Found' });
@@ -626,7 +645,6 @@ describe('HttpRankingAdapter', () => {
     const requests = [
       ranking,
       http.expectOne(STUDENTS_URL),
-      http.expectOne(ENROLLMENTS_URL),
       http.expectOne(req => req.url.includes('/users/profile/')),
       http.expectOne(req => req.url.endsWith('/progress')),
     ];
@@ -670,7 +688,6 @@ describe('HttpRankingAdapter', () => {
     expect(request.request.method).toBe('GET');
     request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
     http.expectOne(STUDENTS_URL).flush({ content: [] });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
     expect(await pending).toMatchObject({ role: 'TEACHER' });
   });
@@ -682,7 +699,6 @@ describe('HttpRankingAdapter', () => {
     expect(request.request.method).toBe('GET');
     request.flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
     http.expectOne(STUDENTS_URL).flush({ content: [] });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
     expect(await pending).toMatchObject({ role: 'TEACHER' });
   });
@@ -701,7 +717,6 @@ describe('HttpRankingAdapter', () => {
       }),
     );
     http.expectOne(STUDENTS_URL).flush({ content: [] });
-    http.expectOne(ENROLLMENTS_URL).flush({ content: [], total_pages: 1 });
 
     const view = await pending;
     expect(view.availableGroups).toEqual(groups);

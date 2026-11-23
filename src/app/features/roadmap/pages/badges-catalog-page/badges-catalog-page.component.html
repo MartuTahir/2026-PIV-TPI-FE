@@ -31,7 +31,12 @@
 
 <!-- The student sees their own badges of the course; the catalog is the professor's -->
 @if (isStudent()) {
-  <app-student-badges [courseCohortId]="courseCohortId()" [nodes]="nodes()" [view]="mineView()" />
+  <app-student-badges
+    [courseCohortId]="courseCohortId()"
+    [nodes]="nodes()"
+    [view]="mineView()"
+    [refreshTrigger]="studentBadgeRefresh()"
+  />
 } @else {
   @if (roles.role() === 'TEACHER') {
     <div class="badge-actions">
@@ -175,6 +180,7 @@
                         name="valor"
                         [min]="1"
                         [max]="valueMax() ?? undefined"
+                        [appWholeNumber]="valueMax()"
                         [label]="'badges.catalog.value' | t"
                         [hint]="valueHint()"
                         [error]="valueError()"
@@ -721,6 +727,7 @@
             [name]="'suggested-' + item.key"
             [min]="1"
             [max]="item.max"
+            [appWholeNumber]="item.max"
             [step]="1"
             [label]="item.valueLabel"
             [ariaDescribedBy]="'suggested-name-' + item.key"

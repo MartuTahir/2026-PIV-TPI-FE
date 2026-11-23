@@ -103,17 +103,6 @@
                   "with": "src/environments/grading-plan.preview.ts"
                 }
               ]
-            },
-            "help-mock": {
-              "optimization": false,
-              "extractLicenses": false,
-              "sourceMap": true,
-              "fileReplacements": [
-                {
-                  "replace": "src/environments/environment.ts",
-                  "with": "src/environments/help-manual.preview.ts"
-                }
-              ]
             }
           },
           "defaultConfiguration": "production"
@@ -126,14 +115,14 @@
             },
             "development": {
               "buildTarget": "app:build:development",
-              "proxyConfig": "proxy.conf.json"
+              "proxyConfig": "proxy.conf.cjs"
             },
             "grading-plan": {
               "buildTarget": "app:build:grading-plan",
               "proxyConfig": "proxy.conf.practical-mock.cjs"
             },
             "help-mock": {
-              "buildTarget": "app:build:help-mock",
+              "buildTarget": "app:build:development",
               "proxyConfig": "proxy.conf.help-mock.cjs"
             }
           },

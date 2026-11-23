@@ -126,8 +126,10 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
   let cohort: WritableSignal<{ id: string; aiEnabled?: boolean; courseBaseName?: string } | null>;
   let cohortLoading: WritableSignal<boolean>;
   let cohortError: WritableSignal<string | null>;
+  let cohortReload: Mock;
 
   beforeEach(() => {
+    cohortReload = vi.fn();
     const value = signal<DraftView | undefined>(undefined);
     resource = {
       value,
@@ -164,7 +166,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
         { provide: ItemCategoryService, useValue: categoryService },
         {
           provide: CohortContextFacade,
-          useValue: { cohort, isLoading: cohortLoading, error: cohortError },
+          useValue: { cohort, isLoading: cohortLoading, error: cohortError, reload: cohortReload },
         },
       ],
     });
@@ -963,11 +965,18 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       expect(requests[0]).toMatchObject({ aiCorrection: false });
     });
 
-    it('imports with the AI correction off when the course could not be read', () => {
+    it('says the AI is not confirmed and still imports the open questions by key terms', () => {
       cohort.set(null);
       cohortError.set('No se pudo cargar el curso');
       importItem.mockReturnValue(of({ item: { itemId: 10 }, created: true }));
       const fixture = render(approvedDraft());
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('[data-course-ai-unconfirmed]')?.textContent).toContain(
+        'se importan igual y se corrigen por términos clave',
+      );
+      click(fixture, 'Reintentar');
+      expect(cohortReload).toHaveBeenCalled();
 
       importAll(fixture);
 

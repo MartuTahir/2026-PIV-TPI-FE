@@ -27,7 +27,6 @@ import { ACCOUNTING_ENDPOINTS } from '../../../accounting/data-access/accounting
 import type { BackendAccountState } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import type { CohortParticipant as GroupParticipant } from '../../../courses/data-access/cohort-groups.models';
 import type { CohortParticipantPageResponse } from '../../../courses/data-access/cohort-participant.models';
-import type { EnrollmentPageResponse } from '../../../courses/data-access/enrollment.models';
 import { AvatarService } from '../../../roadmap/data-access/avatar/avatar.service';
 import {
   RankingAccount,
@@ -57,15 +56,16 @@ function identityOf(p: GroupParticipant & { studentNumber?: string | null }): St
 }
 
 /**
- * Identity of each staff row: Courses first (enrolment data), then the Users profile for what is
- * missing (file number, names) and for the photo, which only Users has.
+ * Identity of each staff row: Courses first, then the Users profile for what is missing and for
+ * the photo, which only Users has. The participant already carries the file number of the
+ * enrolment (`student_number`, a COALESCE over the enrolment and the roster), so there is no
+ * second read of Courses to fill it in.
  */
 function merge(
   people: ReadonlyMap<string, StudentIdentity>,
   profiles: ReadonlyMap<string, PublicProfile>,
-  fileNumbers: ReadonlyMap<string, string>,
 ): ReadonlyMap<string, StudentIdentity> {
-  const ids = new Set([...people.keys(), ...profiles.keys(), ...fileNumbers.keys()]);
+  const ids = new Set([...people.keys(), ...profiles.keys()]);
   const all = new Map<string, StudentIdentity>();
   for (const id of ids) {
     const known = people.get(id);
@@ -73,8 +73,7 @@ function merge(
     all.set(id, {
       name: firstFilled(known?.name, profile?.firstNames),
       lastName: firstFilled(known?.lastName, profile?.lastNames),
-      // The enrolment keeps the file number by the same student id the ranking uses.
-      fileNumber: firstFilled(fileNumbers.get(id), known?.fileNumber, profile?.legajo),
+      fileNumber: firstFilled(known?.fileNumber, profile?.legajo),
       photoUrl: profile?.avatarUrl ?? null,
     });
   }
@@ -93,7 +92,7 @@ const ROADMAP_API_PREFIX = '/roadmap';
 const PARTICIPANTS_PAGE_SIZE = 100;
 
 /**
- * How long the roster of a course (names, groups, file numbers) is kept. It does not depend on the
+ * How long the roster of a course (names, file numbers, groups) is kept. It does not depend on the
  * page, the order or the search, so a table change reuses it instead of reading every page of
  * Courses again; a minute is short enough to see a new enrolment.
  */
@@ -106,16 +105,9 @@ interface CohortStudents {
   failed: boolean;
 }
 
-/** The file number of each enrolled student (`fileNumbers()`). */
-interface CohortFileNumbers {
-  byId: ReadonlyMap<string, string>;
-  failed: boolean;
-}
-
 /** What Courses says about a course, read together. */
 interface CohortRoster {
   students: CohortStudents;
-  fileNumbers: CohortFileNumbers;
 }
 
 /**
@@ -211,14 +203,14 @@ export class HttpRankingAdapter extends RankingDataPort {
   ): Observable<StaffRankingView> {
     const ids = view.rows.map(row => row.studentId).filter((id): id is string => !!id);
     return forkJoin([this.roster(courseCohortId), this.profiles(ids, courseCohortId)]).pipe(
-      map(([{ students, fileNumbers }, profiles]): StaffRankingView => {
-        const identities = merge(students.people, profiles, fileNumbers.byId);
+      map(([{ students }, profiles]): StaffRankingView => {
+        const identities = merge(students.people, profiles);
         return {
           ...(toRankingView(view, this.self(), identities) as StaffRankingView),
           groupMembers: students.groups,
           // A failed read only matters when some row ended up without its name or file number.
           identityIncomplete:
-            (students.failed || fileNumbers.failed) &&
+            students.failed &&
             ids.some(id => {
               const identity = identities.get(id);
               return !identity?.name || !identity.fileNumber;
@@ -237,19 +229,13 @@ export class HttpRankingAdapter extends RankingDataPort {
   private roster(courseCohortId: string): Observable<CohortRoster> {
     const cached = this.rosters.get(courseCohortId);
     if (cached && Date.now() - cached.readAt < ROSTER_TTL_MS) return cached.read;
-    const read: Observable<CohortRoster> = forkJoin([
-      this.students(courseCohortId),
-      this.fileNumbers(courseCohortId),
-    ]).pipe(
-      tap(([students, fileNumbers]) => {
-        if (
-          (students.failed || fileNumbers.failed) &&
-          this.rosters.get(courseCohortId)?.read === read
-        ) {
+    const read: Observable<CohortRoster> = this.students(courseCohortId).pipe(
+      tap(students => {
+        if (students.failed && this.rosters.get(courseCohortId)?.read === read) {
           this.rosters.delete(courseCohortId);
         }
       }),
-      map(([students, fileNumbers]): CohortRoster => ({ students, fileNumbers })),
+      map(students => ({ students })),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
     this.rosters.set(courseCohortId, { readAt: Date.now(), read });
@@ -298,6 +284,7 @@ export class HttpRankingAdapter extends RankingDataPort {
     options?: RoadmapRankingOptions,
   ): Observable<RankingView> {
     const query = options?.query;
+    const courseCohortId = options?.courseCohortId;
     const url = `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/ranking`;
     return this.rankingPage(url, groupId, query).pipe(
       switchMap(view => {
@@ -311,7 +298,11 @@ export class HttpRankingAdapter extends RankingDataPort {
         }
         return this.remainingStaffPages(url, groupId, query, view);
       }),
-      map(view => toRankingView(view, this.self())),
+      switchMap(view =>
+        isStaffRanking(view) && courseCohortId
+          ? this.mapStaffRanking(view, courseCohortId)
+          : of(toRankingView(view, this.self())),
+      ),
       catchError((error: unknown) =>
         throwError(() => new RankingLoadError(rankingFailureOf(error), { cause: error })),
       ),
@@ -356,35 +347,6 @@ export class HttpRankingAdapter extends RankingDataPort {
           failed: true,
         }),
       ),
-    );
-  }
-
-  /**
-   * File number of each enrolled student, by student id, from the cohort enrolments of Courses
-   * (`GET /course/course-cohorts/{id}/enrollments`): the legajo declared when enrolling, keyed by
-   * the same `studentId` the ranking sends. Every page is read; on failure the map is empty and `failed` says so.
-   */
-  private fileNumbers(courseCohortId: string): Observable<CohortFileNumbers> {
-    const page = (n: number): Observable<EnrollmentPageResponse> =>
-      this.http.get<EnrollmentPageResponse>(
-        `/course/course-cohorts/${encodeURIComponent(courseCohortId)}/enrollments?page=${n}&size=${PARTICIPANTS_PAGE_SIZE}`,
-        quiet(),
-      );
-    return page(0).pipe(
-      switchMap(first => {
-        const rest = Array.from({ length: Math.max(first.totalPages ?? 1, 1) - 1 }, (_, i) =>
-          page(i + 1),
-        );
-        return rest.length ? forkJoin(rest).pipe(map(more => [first, ...more])) : of([first]);
-      }),
-      map(pages => {
-        const byId = new Map<string, string>();
-        for (const e of pages.flatMap(p => p?.content ?? [])) {
-          if (e.studentId && e.studentNumber?.trim()) byId.set(e.studentId, e.studentNumber.trim());
-        }
-        return { byId, failed: false };
-      }),
-      catchError(() => of({ byId: new Map<string, string>(), failed: true })),
     );
   }
 

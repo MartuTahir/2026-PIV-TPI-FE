@@ -1,8 +1,8 @@
 <app-page
   [title]="'challengeVariants.recalculation.title' | t"
   [subtitle]="subtitle()"
-  [backLink]="['/challenges', 'practical', 'edit', challengeId()]"
-  [backLabel]="'challengeVariants.recalculation.back' | t"
+  [backLink]="backLink()"
+  [backLabel]="backLabelKey() | t"
   [focusTitle]="true"
 >
   <generic-page-loading

@@ -197,6 +197,8 @@
       alignment="start"
       [width]="300"
       [animateClose]="false"
+      [closeOnOutsideClick]="false"
+      [closeOnFocusOut]="false"
     >
       <span popoverTrigger class="node-menu-trigger">
         <generic-icon name="book" [size]="16" />
@@ -566,7 +568,9 @@
           <app-icon-3d [iconKey]="towerIcon(challenge()!.moduleId)" [size]="40" />
         </p>
         <generic-title [level]="2" class="hud-title">
-          {{ 'hexWorld.challengeTitle' | t: { title: challenge()!.title } }}
+          {{
+            lockedChallengeTitle() ?? ('hexWorld.challengeTitle' | t: { title: challenge()!.title })
+          }}
         </generic-title>
         @if (isStudentSession()) {
           <!-- Only towers without a challenge of the Motor open this panel for a student. -->
@@ -628,6 +632,16 @@
               [lockedTitle]="contentAvailabilityCopy()?.title"
               [lockedBody]="contentAvailabilityCopy()?.body"
             />
+            @if (lockedContentEntry(); as locked) {
+              <app-locked-node-reason
+                class="hud-text"
+                [node]="locked"
+                [nodes]="unitEntries()"
+                [names]="visibleNodeNames()"
+                [fogged]="foggedNodeInfo()"
+                [prerequisiteIds]="prerequisiteIdsByNode()"
+              />
+            }
             @if (unlockedNodeDetail(); as d) {
               <!-- One action per card: the material opens from the reading panel (T-33.4). -->
               <generic-button
@@ -707,7 +721,22 @@
             <app-icon-3d [iconKey]="towerIcon(nearTower()!.moduleId)" [size]="40" />
           }
         </p>
-        <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
+        <!-- HU-05 CA2: a locked tower says what is missing, never its own name. -->
+        @if (lockedTowerEntry(); as locked) {
+          <generic-title [level]="2" class="hud-title">
+            {{ 'hexWorld.lockedNode.challengeTitle' | t }}
+          </generic-title>
+          <app-locked-node-reason
+            class="hud-text"
+            [node]="locked"
+            [nodes]="unitEntries()"
+            [names]="visibleNodeNames()"
+            [fogged]="foggedNodeInfo()"
+            [prerequisiteIds]="prerequisiteIdsByNode()"
+          />
+        } @else {
+          <generic-title [level]="2" class="hud-title">{{ nearTower()!.title }}</generic-title>
+        }
         @if (activityOf(nearTower()!.moduleId)?.livesPolicy === 'RECOVERY') {
           <p class="hud-text">{{ 'roadmapLabels.livesPolicy.RECOVERY' | t }}</p>
           <p class="hud-hint">{{ 'hexWorld.recoveryAvailability' | t }}</p>
@@ -1000,7 +1029,7 @@
 
     @if (loading()) {
       <div class="hex-overlay">
-        <app-avatar-run-loader [biome]="currentBiome()" />
+        <app-avatar-run-loader bare [biome]="currentBiome()" />
       </div>
     }
     @if (error()) {

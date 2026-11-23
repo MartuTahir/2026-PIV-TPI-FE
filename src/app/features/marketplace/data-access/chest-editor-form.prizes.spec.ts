@@ -180,27 +180,15 @@ describe('chest-editor-form: prizes step (US-14145, #14154)', () => {
     const i18n = spanishI18n;
 
     it('asks for at least one prize', () => {
-      expect(validateChestPrizesStep(form(), [], i18n())).toEqual({
+      expect(validateChestPrizesStep(form(), i18n())).toEqual({
         prizes: 'Elegí al menos un premio para el cofre.',
       });
-    });
-
-    it('names the saved prizes that have to be replaced', () => {
-      const result = validateChestPrizesStep(
-        form({ prizes: [prize({ id: 1 })] }),
-        ['XP de fin de semana', 'Turbo'],
-        i18n(),
-      );
-
-      expect(result.prizes).toBe(
-        'Quitá XP de fin de semana, Turbo: los boosts por tiempo no pueden ser premio.',
-      );
     });
 
     it(`refuses more than ${MAX_CHEST_PRIZES} prizes`, () => {
       const prizes = Array.from({ length: MAX_CHEST_PRIZES + 1 }, (_, i) => prize({ id: i + 1 }));
 
-      expect(validateChestPrizesStep(form({ prizes }), [], i18n()).prizes).toBe(
+      expect(validateChestPrizesStep(form({ prizes }), i18n()).prizes).toBe(
         'Un cofre puede tener hasta 100 premios.',
       );
     });

@@ -199,7 +199,7 @@ describe('CohortLayoutPageComponent', () => {
     expect(fixture.componentInstance.hiddenTabs()).toContain('parameters');
   });
 
-  it('hides the parameters tab when the user lacks a write role in the cohort (read-only professor)', () => {
+  it('shows the parameters tab to a read-only professor, who reads them without editing', () => {
     can.mockReturnValue(true);
     facade.membership.set({
       courseCohortId: 'cohort-300',
@@ -207,7 +207,7 @@ describe('CohortLayoutPageComponent', () => {
       canRead: true,
       canWrite: false,
     });
-    expect(fixture.componentInstance.hiddenTabs()).toContain('parameters');
+    expect(fixture.componentInstance.hiddenTabs()).not.toContain('parameters');
   });
 
   it('keeps the parameters tab visible for a TA (global STUDENT role but PROFESSOR cohort membership with can_write)', () => {

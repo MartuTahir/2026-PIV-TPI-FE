@@ -157,10 +157,10 @@
           invalidWeightRange()
             ? ('theoryForm.weightsRange' | t)
             : negativeWeightsSum() < 0
-              ? ('theoryForm.weightsBar' | t: { sum: formatWeight(positiveWeightsSum()) }) +
+              ? ('theoryForm.weightsBar' | t: { sum: formatShare(positiveWeightsSum()) }) +
                 ' · ' +
-                ('theoryForm.weightsBarNegative' | t: { sum: formatWeight(-negativeWeightsSum()) })
-              : ('theoryForm.weightsBar' | t: { sum: formatWeight(positiveWeightsSum()) })
+                ('theoryForm.weightsBarNegative' | t: { sum: formatShare(-negativeWeightsSum()) })
+              : ('theoryForm.weightsBar' | t: { sum: formatShare(positiveWeightsSum()) })
         "
         [valueText]="null"
       />

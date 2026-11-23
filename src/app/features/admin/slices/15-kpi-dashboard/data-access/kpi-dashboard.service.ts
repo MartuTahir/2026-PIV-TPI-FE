@@ -1,6 +1,5 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
-import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -14,6 +13,60 @@ export const KPI_ENDPOINT = '/backoffice/reports/platform';
 
 /** Endpoint to download the platform KPIs: the consolidated and one row per course (ADMIN). */
 export const PLATFORM_KPIS_EXPORT_ENDPOINT = '/backoffice/reports/platform/kpis/export';
+
+/**
+ * One page of the KPIs by course (ADMIN). POST because the screen may send thousands of course
+ * ids; it only reads.
+ */
+export const COURSE_KPIS_PAGE_ENDPOINT = '/backoffice/reports/platform/courses/query';
+
+/** Columns the Backoffice sorts the KPIs by course by; the name is sorted by the screen. */
+export type CourseKpiSortColumn =
+  | 'course_id'
+  | 'satisfied_pct'
+  | 'detractor_pct'
+  | 'responses'
+  | 'abstentions'
+  | 'nps'
+  | 'participation'
+  | 'status';
+
+/** What a page of the KPIs by course asks for. */
+export interface CourseKpiPageQuery {
+  /**
+   * Courses to list, in the order to show them when no sort is given; null lists every course.
+   * The names and dates of the courses live in Courses, so the screen resolves its search here.
+   */
+  courseIds: readonly string[] | null;
+  sort: { column: CourseKpiSortColumn; direction: 'asc' | 'desc' } | null;
+  /** Zero-based page. */
+  page: number;
+  size: number;
+}
+
+/** One page of the KPIs by course and the total of the matching courses. */
+export interface CourseKpiPage {
+  items: CsatKpi[];
+  total: number;
+}
+
+/** Body of the page request; the interceptor turns its keys into snake_case. */
+export function courseKpiPageBody(query: CourseKpiPageQuery): Record<string, unknown> {
+  return {
+    ...(query.courseIds === null ? {} : { courseIds: [...query.courseIds] }),
+    ...(query.sort === null ? {} : { sort: `${query.sort.column},${query.sort.direction}` }),
+    page: query.page,
+    size: query.size,
+  };
+}
+
+/** Reads the page envelope of the Backoffice, already in camelCase. */
+export function toCourseKpiPage(raw: unknown): CourseKpiPage {
+  const envelope = (raw ?? {}) as { content?: unknown; totalElements?: unknown };
+  const items = Array.isArray(envelope.content) ? (envelope.content as CsatKpi[]) : [];
+  const total = typeof envelope.totalElements === 'number' ? envelope.totalElements : items.length;
+  return { items, total };
+}
 
 /**
  * Builds the endpoint to download a course's KPIs in any format (HU22).
@@ -63,8 +116,9 @@ export function kpiExportFileName(
 }
 
 /**
- * Data-access service of the KPI dashboard slice (HU13 / #322): the platform
- * CSAT KPIs consolidated from every course, reserved to the ADMIN.
+ * The platform CSAT KPIs of every course (HU13 / #322), reserved to the ADMIN: the overview and
+ * the teacher panel read the whole list. It reads as soon as it exists; the KPI dashboard page reads
+ * only what it shows through `CsatKpiReadService`.
  */
 @Injectable({ providedIn: 'root' })
 export class KpiDashboardService {
@@ -113,22 +167,4 @@ export class KpiDashboardService {
       list.find(entry => entry.courseId === null || entry.courseId === 'ALL') ?? list[0] ?? null;
     return consolidated ? { ...consolidated, courseId: null } : null;
   });
-
-  /**
-   * Downloads the KPIs of a course, or of the platform, in a format (HU22). The KPIs have no
-   * period, so no date travels with the request. The page words any failure in its own toast (a
-   * refused one included), so the global toast is skipped.
-   *
-   * @param courseId course identifier; null downloads the platform
-   * @param format file format
-   * @returns an Observable emitting the file as a Blob
-   */
-  downloadKpisExport(courseId: string | null, format: ReportExportFormat): Observable<Blob> {
-    const endpoint =
-      courseId === null ? PLATFORM_KPIS_EXPORT_ENDPOINT : courseKpisExportEndpoint(courseId);
-    return this.httpService.getBlob(endpoint, {
-      params: { format },
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-    });
-  }
 }

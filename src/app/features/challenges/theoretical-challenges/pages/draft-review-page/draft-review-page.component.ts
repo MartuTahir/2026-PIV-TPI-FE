@@ -52,7 +52,10 @@ import { ItemCategoryService } from '../../data-access/item-category.service';
 
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
-import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
+import {
+  cohortContextAiPermission,
+  cohortContextAiUnreadable,
+} from '../../../utils/course-ai-permission';
 import { TheoryTranslate } from '../../data-access/theory-translate';
 
 import {
@@ -398,6 +401,20 @@ export const filterQuestions = (questions: DraftQuestion[], filter: DraftFilter)
                   </generic-button>
                 </li>
               </ul>
+              @if (courseAiUnconfirmedForOpen()) {
+                <!-- The course could not be read: its open questions go by key terms only. -->
+                <generic-callout
+                  tone="warning"
+                  density="compact"
+                  data-course-ai-unconfirmed
+                  [title]="'theoryForm.courseAiUnconfirmedTitle' | t"
+                >
+                  <p>{{ 'theoretical.draftReview.courseAiUnconfirmed' | t }}</p>
+                  <generic-button variant="secondary" size="sm" (click)="retryCourseAi()">
+                    {{ 'theoryForm.courseAiRetry' | t }}
+                  </generic-button>
+                </generic-callout>
+              }
               <div class="add-actions">
                 <generic-button variant="ghost" [disabled]="locked()" (click)="openVersion()">
                   {{ 'theoretical.draftReview.openVersion' | t }}
@@ -683,10 +700,26 @@ export class DraftReviewPageComponent {
 
   /**
    * Whether the course is still being read: the import waits for it, so an open question never goes
-   * to the bank before the page knows whether to ask its AI correction. A failed read does not hold
-   * it: the questions then go without the AI correction.
+   * to the bank before the page knows whether to ask its AI correction.
    */
   protected readonly courseLoading = computed(() => this.courseAi() === 'checking');
+
+  /**
+   * Whether the course was read but it is not known if it has AI (the read failed, or came back
+   * without saying it) while open questions wait to be imported. The import is never blocked: they go
+   * with the AI correction off and are corrected by key terms. The page says so and offers to read
+   * the course again. Without open questions nothing depends on it.
+   */
+  protected readonly courseAiUnconfirmedForOpen = computed(
+    () =>
+      cohortContextAiUnreadable(this.cohortId(), this.course) &&
+      this.importable().some(question => question.type === 'OPEN_ANSWER'),
+  );
+
+  /** Reads the course again, to know whether its open questions ask the AI correction. */
+  protected retryCourseAi(): void {
+    this.course.reload();
+  }
 
   /** The latest version of the draft (E4). */
   protected readonly draftResource = this.generator.draftResource(

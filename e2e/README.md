@@ -1,3 +1,22 @@
+# Running every browser suite
+
+The suites need three different servers, so they run in three groups. Every spec
+asserts the Spanish copy: `playwright.config.ts` sets the browser locale to
+`es-AR`, because the app boots in the browser's language when it supports it.
+
+That locale is global: a new spec that asserts English (or the fallback language)
+runs in Spanish too unless it overrides it with `test.use({ locale: 'en-US' })`
+at the top of its `describe`.
+
+| Group                                   | Servers                                                                                            | Command                                                                    |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Most specs                              | `ng serve` (4200) and `npm run mock:auth` (8001); the runner starts both when they are not running | `npx playwright test --grep-invert "calibration\|grading-plan"`            |
+| Grading plan (`grading-plan-*.spec.ts`) | `npm run dev:grading-plan` (4201, `gradingPlanEnabled: true`) and the auth mock                    | `E2E_BASE_URL=http://127.0.0.1:4201 npx playwright test e2e/grading-plan-` |
+| Calibration (`calibration-*.spec.ts`)   | `npm run mock:calibration` and `npm run dev:calibration-mock` (4200), started by hand              | see «Calibration copilot browser check» below                              |
+
+The grading plan specs fail on the default dev server: `environment.ts` keeps the
+grading plan off, so the rubric tab never shows its summary panel.
+
 # Dynamic parameter browser check
 
 Run `npm run test:e2e:parameters` after `npm install`. The Playwright runner starts
@@ -31,12 +50,12 @@ starts one) and starts the authentication mock (`npm run mock:auth`, port 8001)
 when it is not running. The specs log in as the mock PROFESSOR
 (`profesor@utn.edu.ar`, 2FA bypass `000000`).
 
-| Spec                           | Screen and flows                                                                                                                                                                         |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `learning-map-editor.spec.ts`  | `/roadmap/teacher/course/:id/graph`: regions and cards, node selection, inspector head and «Conexiones», «Desbloqueo» (Automático / Con requisitos, «+ Agregar»), «Guardar», «Descartar» |
-| `learning-map-relate.spec.ts`  | «Relacionar»: a real mouse drag from a card's handle to another card, the quick type picker, cancelled and refused drops; the relation view («Eliminar relación», «Deshacer»)            |
-| `prerequisites-screen.spec.ts` | `/roadmap/teacher/course/:id/requirements?owner=section…`: checking units, Todas / Cualquiera, «+ XP mínimo», «Guardar y volver», the chevron and «Combinar condiciones»                 |
-| `roadmap-teacher.fixtures.ts`  | Shared fixture: login, the stateful fake backend and map helpers (not a spec)                                                                                                            |
+| Spec                           | Screen and flows                                                                                                                                                                                                                                                         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `learning-map-editor.spec.ts`  | `/roadmap/teacher/course/:id/map`: regions, cards and the saved arrow beside the course summary; a selected card's popover and read-only connections; «Regla de nodo» from the ⋮ menu (first requirement, «Cualquiera» with «+ XP mínimo», «Descartar», an emptied rule) |
+| `learning-map-relate.spec.ts`  | A real mouse drag from the port of the selected card to another card, which saves «requiere» at once; drops refused on the card itself and on a cycle; an arrow's relation, «Editar regla» and removing the requirement there                                            |
+| `prerequisites-screen.spec.ts` | `/roadmap/teacher/course/:id/requirements?owner=section…`: checking units, Todos / Cualquiera, «+ XP mínimo», «Guardar y volver», the chevron and «Combinar condiciones»                                                                                                 |
+| `roadmap-teacher.fixtures.ts`  | Shared fixture: login, the stateful fake backend and map and prerequisites helpers (not a spec)                                                                                                                                                                          |
 
 No backend is called. `roadmap-teacher.fixtures.ts` intercepts every `/api/**`
 request except the auth mock's `/api/users/**` with `page.route`: the roadmap
@@ -47,8 +66,11 @@ records every rule write with its exact wire body for the assertions. Any
 request it does not know is answered 404 and fails the test, so a new backend
 call shows up here first.
 
-The drag runs with real `page.mouse` events after the cards stop moving
-(`settledBox`), and reads the target box again once the button is down. The
+The node inspector is read-only: a node's rule is edited on the prerequisites
+screen (`owner=node`), which «Regla de nodo» and a relation's «Editar regla» open.
+The drag runs with real `page.mouse` events from the port only the selected card
+draws, after the cards stop moving (`settledBox`), and reads the target box again
+once the button is down. The
 default viewport of these specs is 1600 × 1000, so no card sits in the 48 px
 auto-pan band of the map edges.
 

@@ -7,6 +7,7 @@ import { Subject, finalize, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import {
   BadgeCatalog,
@@ -18,6 +19,10 @@ import {
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
+import {
+  RecoveryEventsService,
+  type RecoveryStreamEvent,
+} from '../../data-access/recovery/recovery-events.service';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
 import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import { BadgesCatalogPageComponent } from './badges-catalog-page.component';
@@ -136,6 +141,7 @@ describe('BadgesCatalogPageComponent', () => {
   let component: BadgesCatalogPageComponent;
   let badgesDataMock: BadgesDataPortMock;
   let storeCourseCohortIdSpy: ReturnType<typeof vi.fn>;
+  let emitBadgeEvent: (payload: unknown) => void;
 
   const COURSE_ID = 'cohort-abc-123';
   const SAMPLE_BADGE: BadgeCatalog = {
@@ -153,6 +159,7 @@ describe('BadgesCatalogPageComponent', () => {
     initialBadges = [SAMPLE_BADGE],
     role: 'TEACHER' | 'STUDENT' = 'TEACHER',
   ): Promise<void> {
+    emitBadgeEvent = () => undefined;
     badgesDataMock = {
       catalogResource: BadgesDataPort.prototype.catalogResource,
       getCatalog: vi.fn(() => of(initialBadges)),
@@ -181,6 +188,20 @@ describe('BadgesCatalogPageComponent', () => {
       imports: [BadgesCatalogPageComponent],
       providers: [
         { provide: PermissionsService, useValue: permissionsStub },
+        {
+          provide: RecoveryEventsService,
+          useValue: {
+            subscribe: vi.fn(
+              (
+                _courseId: string,
+                listener: (type: RecoveryStreamEvent, payload: unknown) => void,
+              ) => {
+                emitBadgeEvent = payload => listener('badges_changed', payload);
+                return vi.fn();
+              },
+            ),
+          },
+        },
         provideRouter([
           { path: 'roadmap/badges/:id', component: BadgesCatalogPageComponent },
           { path: 'badges/:id', component: BadgesCatalogPageComponent },
@@ -190,6 +211,10 @@ describe('BadgesCatalogPageComponent', () => {
         { provide: BadgesDataPort, useValue: badgesDataMock },
         { provide: RoadmapRoleService, useValue: roleServiceMock },
         { provide: RoadmapStore, useValue: storeMock },
+        {
+          provide: AuthService,
+          useValue: { currentUser: signal({ id: 'student-1' }) },
+        },
       ],
     }).compileComponents();
 
@@ -207,6 +232,36 @@ describe('BadgesCatalogPageComponent', () => {
       expect(page.querySelector('app-student-badges')).not.toBeNull();
       expect(page.textContent).toContain('Mis insignias');
       expect(page.textContent).not.toContain('Pionero');
+    });
+
+    it('refreshes own badges from the course event in the page container', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const calls = badgesDataMock.getStudentBadges.mock.calls.length;
+
+      emitBadgeEvent({ change: 'awarded', student_id: 'student-2' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls);
+
+      emitBadgeEvent({ change: 'awarded', student_id: 'student-1' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 1);
+    });
+
+    it('refreshes own badges from a badge event of the student stream, which has no student_id', async () => {
+      await setup([SAMPLE_BADGE], 'STUDENT');
+      await harness.navigateByUrl(`/roadmap/badges/${COURSE_ID}`);
+      harness.detectChanges();
+      const calls = badgesDataMock.getStudentBadges.mock.calls.length;
+
+      emitBadgeEvent({ change: 'awarded' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 1);
+
+      emitBadgeEvent({ change: 'catalog' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStudentBadges).toHaveBeenCalledTimes(calls + 2);
     });
 
     it('has an info button beside the title that says what the badges are for', async () => {
@@ -1589,6 +1644,49 @@ describe('BadgesCatalogPageComponent', () => {
       await harness.fixture.whenStable();
 
       expect(badgesDataMock.getStats).toHaveBeenCalledWith(COURSE_ID);
+    });
+
+    it('does not reload the catalog when a badge is awarded', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      const catalogCalls = badgesDataMock.getCatalog.mock.calls.length;
+      emitBadgeEvent({ change: 'awarded', student_id: 'student-1' });
+      await harness.fixture.whenStable();
+
+      expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(catalogCalls);
+      expect(badgesDataMock.getStats).not.toHaveBeenCalled();
+      expect(comp.statsOpen()).toBe(false);
+    });
+
+    it('reloads the catalog when the badge catalog changes', async () => {
+      await open([SAMPLE_BADGE]);
+      const catalogCalls = badgesDataMock.getCatalog.mock.calls.length;
+      emitBadgeEvent({ change: 'catalog' });
+      await harness.fixture.whenStable();
+
+      expect(badgesDataMock.getCatalog).toHaveBeenCalledTimes(catalogCalls + 1);
+      expect(badgesDataMock.getStats).not.toHaveBeenCalled();
+    });
+
+    it('reloads statistics for a badge event only while their section is open', async () => {
+      const comp = await open([SAMPLE_BADGE]);
+      emitBadgeEvent({ change: 'awarded' });
+      await harness.fixture.whenStable();
+      expect(badgesDataMock.getStats).not.toHaveBeenCalled();
+
+      comp.statsOpen.set(true);
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+      const statsCalls = badgesDataMock.getStats.mock.calls.length;
+      vi.useFakeTimers();
+      try {
+        emitBadgeEvent({ change: 'awarded' });
+        await vi.advanceTimersByTimeAsync(2000);
+        harness.detectChanges();
+
+        expect(badgesDataMock.getStats).toHaveBeenCalledTimes(statsCalls + 1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('offers the statistics only to a teacher', async () => {

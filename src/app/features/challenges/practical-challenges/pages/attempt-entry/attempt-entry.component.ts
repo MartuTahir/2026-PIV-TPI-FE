@@ -15,7 +15,11 @@ import { GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
-import { AttemptDetail, ChallengeType } from '../../data-access/practical-challenges.models';
+import {
+  AttemptDetail,
+  ChallengeType,
+  PracticalChallengeDetail,
+} from '../../data-access/practical-challenges.models';
 import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
@@ -55,7 +59,7 @@ const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
       <app-attempt-launch-page
         [attemptId]="attemptId()"
         [attemptResource]="attemptResource()"
-        [challengeResource]="challengeResource"
+        [challengeResource]="resolvedChallengeResource()"
         [starting]="starting()"
         [automaticStart]="keepLaunch()"
       />
@@ -91,12 +95,22 @@ export class AttemptEntryComponent {
     const value = resource.hasValue() ? resource.value() : undefined;
     return value?.id === this.attemptId() ? value : undefined;
   });
-  /** Challenge detail read here and handed to the launch page, so it is read once. */
-  readonly challengeResource = this.challenges.challengeContextResource(
-    () => this.attempt()?.practicalChallengeId,
+  /**
+   * Challenge detail read by the opening page and handed over, so an attempt never reads it
+   * twice. Without it the entry reads the challenge itself, as it did on its own.
+   */
+  readonly challengeResource = input<HttpResourceRef<PracticalChallengeDetail | undefined>>();
+  /** Challenge detail read here only when nobody handed one over. */
+  private readonly ownChallengeResource = this.challenges.challengeContextResource(() =>
+    this.challengeResource() ? undefined : this.attempt()?.practicalChallengeId,
+  );
+  /** Challenge detail of the attempt, whichever side of the page owns the read. */
+  private readonly resolvedChallengeResource = computed(
+    () => this.challengeResource() ?? this.ownChallengeResource,
   );
   private readonly challenge = computed(() => {
-    const value = this.challengeResource.hasValue() ? this.challengeResource.value() : undefined;
+    const resource = this.resolvedChallengeResource();
+    const value = resource.hasValue() ? resource.value() : undefined;
     return value?.id === this.attempt()?.practicalChallengeId ? value : undefined;
   });
 
@@ -121,7 +135,7 @@ export class AttemptEntryComponent {
       return 'launch';
     const attempt = this.attempt();
     if (!attempt) return this.keepLaunch() ? 'launch' : 'resolving';
-    if (!attempt.practicalChallengeId || this.challengeResource.error()) return 'launch';
+    if (!attempt.practicalChallengeId || this.resolvedChallengeResource().error()) return 'launch';
     const challenge = this.challenge();
     if (!challenge) return this.keepLaunch() ? 'launch' : 'resolving';
     return challenge.type === ChallengeType.SokobanCodeGates ? 'sokoban' : 'launch';

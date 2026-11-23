@@ -166,4 +166,12 @@ describe('SaveBarComponent', () => {
     btn?.click();
     expect(toTopSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the to-top button without the bar when the host embeds the page with its own save', () => {
+    fixture.componentRef.setInput('barVisible', false);
+    setInputs({ status: 'none', showToTop: true });
+
+    expect(host().querySelector('#editor-bar')).toBeNull();
+    expect(host().querySelector('#to-top')?.classList.contains('is-bare')).toBe(true);
+  });
 });

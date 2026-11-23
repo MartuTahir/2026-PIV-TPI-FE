@@ -37,6 +37,7 @@ describe('KeyTermsPanelComponent', () => {
     matchedTerms: ['herencia'],
     missingTerms: ['polimorfismo'],
     aiFailed: false,
+    aiFailedReason: null,
   });
 
   beforeEach(() => {
@@ -55,7 +56,7 @@ describe('KeyTermsPanelComponent', () => {
       byTerms(),
       { kind: 'noMaterial' },
       { kind: 'none' },
-      { kind: 'unavailable' },
+      { kind: 'unavailable', reason: null },
       { kind: 'review' },
     ] as const) {
       show({ view });

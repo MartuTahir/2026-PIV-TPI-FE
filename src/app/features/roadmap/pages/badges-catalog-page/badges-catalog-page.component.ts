@@ -65,6 +65,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { WholeNumberFieldDirective } from '../../../../core/ui/whole-number-field/whole-number-field.directive';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import {
   persistViewMode,
@@ -100,6 +101,9 @@ import {
   ruleKey,
 } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { RecoveryEventsService } from '../../data-access/recovery/recovery-events.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { debounceBurst } from '../../data-access/recovery/event-burst';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-catalog-card.component';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
@@ -282,6 +286,7 @@ function createErrorKey(err: unknown, editing = false): string {
     GenericTextarea,
     GenericTitle,
     GenericViewToggle,
+    WholeNumberFieldDirective,
     HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
@@ -300,6 +305,8 @@ export class BadgesCatalogPageComponent {
   protected readonly isStudent = computed(() => this.roles.role() === 'STUDENT');
   protected readonly store = inject(RoadmapStore);
   private readonly data = inject(BadgesDataPort);
+  private readonly events = inject(RecoveryEventsService);
+  private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly permissions = inject(PermissionsService);
 
@@ -346,6 +353,41 @@ export class BadgesCatalogPageComponent {
   private readonly accounting = inject(AccountingService, { optional: true });
 
   constructor() {
+    effect(onCleanup => {
+      const courseId = this.courseCohortId();
+      const studentId = this.auth.currentUser()?.id;
+      if (!this.isStudent() || !courseId || !studentId) return;
+      const unsubscribe = this.events.subscribe(courseId, (type, payload) => {
+        if (
+          type === 'resync' ||
+          (type === 'badges_changed' && isBadgeEventForStudent(payload, studentId))
+        )
+          this.studentBadgeRefresh.update(count => count + 1);
+      });
+      onCleanup(unsubscribe);
+    });
+    effect(onCleanup => {
+      const courseId = this.courseCohortId();
+      if (this.isStudent() || !this.permissions.can('manageBadges') || !courseId) return;
+      const reloadStats = debounceBurst(() => {
+        if (this.statsOpen()) this.stats.reload();
+      });
+      const unsubscribe = this.events.subscribe(courseId, (type, payload) => {
+        if (type === 'resync') {
+          this.catalog.reload();
+          reloadStats();
+          return;
+        }
+        if (type !== 'badges_changed') return;
+        // `awarded` reaches staff each time a student earns a badge: it moves the statistics, not the catalog.
+        if (!isAwardedEvent(payload)) this.catalog.reload();
+        reloadStats();
+      });
+      onCleanup(() => {
+        unsubscribe();
+        reloadStats.cancel();
+      });
+    });
     inject(BreadcrumbService).bindPageCrumbs(() => {
       if (!this.isStudent()) return [];
       const cohortId = this.courseCohortId();
@@ -380,6 +422,7 @@ export class BadgesCatalogPageComponent {
 
   /** Cards or list of «Mis insignias»; the toggle sits in the header, next to the title. */
   protected readonly mineView = signal<ViewMode>(readPersistedViewMode(MINE_VIEW_KEY, 'cards'));
+  protected readonly studentBadgeRefresh = signal(0);
 
   protected onMineViewChange(mode: ViewMode): void {
     this.mineView.set(mode);
@@ -1629,4 +1672,16 @@ export class BadgesCatalogPageComponent {
   }
 
   private readonly paintedIcons = new Map<string, GenericIcon>();
+}
+
+/** A badge was earned by a student: Roadmap sends `change: awarded`; a catalog edit sends `catalog`. */
+function isAwardedEvent(payload: unknown): boolean {
+  return (payload as { change?: unknown } | null)?.change === 'awarded';
+}
+
+/** Only an award for this student (or a course-wide catalog event) invalidates their badges. */
+function isBadgeEventForStudent(payload: unknown, studentId: string): boolean {
+  if (typeof payload !== 'object' || payload === null) return false;
+  const eventStudentId = (payload as { student_id?: unknown }).student_id;
+  return eventStudentId === undefined || eventStudentId === studentId;
 }

@@ -233,7 +233,7 @@ export function buildBoard(): Board {
           context.fillStyle = '#7a6a4c';
           context.textAlign = 'left';
           context.font = `800 ${px(0.3)}px ${family}`;
-          context.fillText(String(row.position), px(COL.place), mid);
+          if (!row.omitPosition) context.fillText(String(row.position), px(COL.place), mid);
           // The compact API omits distant metrics. Draw blurred markers across every column.
           context.save();
           context.filter = `blur(${px(0.045)}px)`;
