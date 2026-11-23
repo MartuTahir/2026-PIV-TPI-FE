@@ -10,6 +10,8 @@ const BOARD_DEPTH = 0.08;
 const BOARD_Y = 1.05;
 const POST_HEIGHT = 1.4;
 
+// ui-review: colors of a 3D mesh and of the canvas painted on it (in-game scenery, not UI theme
+// tokens): Three.js and the 2D canvas take literal colors and cannot read CSS variables.
 const WOOD = 0x8b5a2b;
 const WOOD_DARK = 0x5c3a1a;
 /** Board face: parchment for the start, a warm gold for the end of the unit. */

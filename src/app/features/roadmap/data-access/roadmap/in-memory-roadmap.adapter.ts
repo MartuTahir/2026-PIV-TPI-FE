@@ -404,6 +404,8 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     const section = roadmap && this.section(roadmap, sectionId);
     if (!roadmap || !section)
       return throwError(() => new RoadmapApiError(`Section ${sectionId} not found`, 404));
+    // The same default names the backend gives a restored start and end (BoundaryNodeService): they
+    // are data of the course, not copy of the screen, so they are not translated.
     const defaults: Record<NodeBoundary, string> = { start: 'Bienvenidos', end: 'Felicitaciones' };
     const created = (['start', 'end'] as const)
       .filter(boundary => !section.activities.some(activity => activity.boundary === boundary))

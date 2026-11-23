@@ -51,6 +51,7 @@ interface World3dInternals {
   nodeSpots: Map<string, unknown>;
   boundarySigns: Map<string, unknown>;
   interactionSymbols: Map<unknown, unknown>;
+  contentIcons: Map<unknown, unknown>;
   interactionBuildings: Map<string, THREE.Object3D>;
   colliders: unknown[];
   walk: Set<string>;
@@ -232,6 +233,7 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       internals.nodeSpots = new Map();
       internals.boundarySigns = new Map();
       internals.interactionSymbols = new Map();
+      internals.contentIcons = new Map();
       internals.interactionBuildings = new Map();
       internals.colliders = [];
       internals.walk = new Set();
