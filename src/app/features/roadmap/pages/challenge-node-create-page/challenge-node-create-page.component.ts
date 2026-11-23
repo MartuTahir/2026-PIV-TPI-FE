@@ -3522,8 +3522,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     );
     this.prerequisiteIds.set(draft.prerequisiteIds);
     this.prerequisiteMode.set(draft.prerequisiteMode);
-    this.examMode.set(draft.examMode ?? false);
+    this.examMode.set(false);
     this.lastItemEffects = draft.lastItemEffects;
+    // Through the same path as the switch, so a restored exam also empties the node's own items.
+    if (draft.examMode) this.setExamMode(true);
     this.reached.set(Math.max(draft.reached, Math.max(0, this.wizardSteps().indexOf('content'))));
     this.progress.set(draft.progress);
     this.step.set('content');
@@ -3901,11 +3903,21 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.examMode.set(on);
     // An exam takes no life and allows no items; with no life there are no free attempts either.
     if (on && !wasOn) {
-      this.setItemsAllowed('off');
+      const before = this.form.settings();
       const retriesBefore = { form: this.form.retries(), node: this.nodeRetries() };
+      const settingsBefore = {
+        itemsAllowed: before.itemsAllowed,
+        allowedItemEffects: before.allowedItemEffects,
+        maxItemsPerAttempt: before.maxItemsPerAttempt,
+        cooldownMinutes: before.cooldownMinutes,
+        retryPenaltyPercent: before.retryPenaltyPercent,
+        countedAttempt: before.countedAttempt,
+      };
+      this.setItemsAllowed('off');
       this.clearRetries();
       this.examNodeEffects = {
         retries: retriesBefore,
+        settings: settingsBefore,
         effects: this.nodeEffects(),
         inherited: this.nodeEffectsInherited(),
         reset: this.nodeEffectsReset(),
@@ -3924,12 +3936,23 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       this.nodeEffectsTouched.set(back.touched);
       this.form.retries.set(back.retries.form);
       this.nodeRetries.set(back.retries.node);
+      // The challenge's own item switch and attempt rules go back as they were too.
+      this.form.settings.update(current => ({ ...current, ...back.settings }));
     }
   }
 
   /** What the node's own items and attempts were before an exam emptied them, for when the exam is turned off. */
   private examNodeEffects: {
     retries: { form: string; node: string };
+    settings: Pick<
+      ChallengeSettings,
+      | 'itemsAllowed'
+      | 'allowedItemEffects'
+      | 'maxItemsPerAttempt'
+      | 'cooldownMinutes'
+      | 'retryPenaltyPercent'
+      | 'countedAttempt'
+    >;
     effects: ItemEffect[];
     inherited: boolean;
     reset: boolean;

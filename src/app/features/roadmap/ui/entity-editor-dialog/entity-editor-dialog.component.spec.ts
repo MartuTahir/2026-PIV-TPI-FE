@@ -3574,6 +3574,40 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
     expect(component.snapshot().allowedItemEffects).toBeUndefined();
   });
 
+  it('empties the items of a node that opens as an exam, or becomes one through the type selector', async () => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
+    });
+    const fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    const component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', false);
+    fixture.componentRef.setInput('initialTitle', 'Examen');
+    fixture.componentRef.setInput('initialNodeType', 'boss');
+    fixture.componentRef.setInput(
+      'initialChallengeId',
+      CHALLENGE_POOL.PRACTICAL.challenges[0].challengeId,
+    );
+    fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
+    await fixture.whenStable();
+
+    // Saved without an item list: it must not open (and save) with the whole catalogue.
+    expect(component.isExam()).toBe(true);
+    expect(component.itemEffects()).toEqual([]);
+    // The empty list is the one thing an exam accepts.
+    component.setItemEffects([]);
+    expect(component.itemEffects()).toEqual([]);
+
+    // Leaving the exam through the type selector gives the earlier items back, once.
+    component.changeNodeType('practical-challenge');
+    expect(component.itemEffects().length).toBeGreaterThan(0);
+    component.changeNodeType('boss');
+    expect(component.itemEffects()).toEqual([]);
+    component.changeNodeType('practical-challenge');
+    expect(component.itemEffects().length).toBeGreaterThan(0);
+  });
+
   it('keeps exam items empty through item reset actions and makes the picker inert', async () => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],

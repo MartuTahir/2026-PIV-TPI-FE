@@ -1685,6 +1685,9 @@ export class EntityEditorDialogComponent implements OnInit {
     // empty one) is kept as it is.
     const initialEffects = this.initialItemEffects();
     this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
+    this.itemEffectsBeforeExam = null;
+    // A node that opens as an exam never keeps items, whatever it was saved with.
+    this.syncExamItems(false, this.isExam());
     if (this.isExam() && !this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
       this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
     }
@@ -2949,7 +2952,9 @@ export class EntityEditorDialogComponent implements OnInit {
    * challenge; going back to the saved type restores the saved one.
    */
   changeNodeType(type: NodeType): void {
+    const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(type);
+    this.syncExamItems(wasExam, type === 'boss');
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
     if (type === 'boss') {
@@ -3240,15 +3245,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.nodeType() === target) return;
     const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(target);
-    // An exam allows no items. Emptying the list (not just hiding the picker) is what keeps a node that
-    // inherited the whole catalogue from saving «no restriction»; the earlier choice comes back with the type.
-    if (isExam && !wasExam) {
-      this.itemEffectsBeforeExam = this.itemEffects();
-      this.itemEffects.set([]);
-    } else if (!isExam && wasExam && this.itemEffectsBeforeExam) {
-      this.itemEffects.set(this.itemEffectsBeforeExam);
-      this.itemEffectsBeforeExam = null;
-    }
+    this.syncExamItems(wasExam, isExam);
     if (isExam) {
       this.livesPolicy.set('STANDARD');
       if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
@@ -3259,6 +3256,22 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** The items the node allowed before it became an exam, for when it stops being one. */
   private itemEffectsBeforeExam: ItemEffect[] | null = null;
+
+  /**
+   * An exam allows no items. Emptying the list (not just hiding the picker) is what keeps a node
+   * that inherited the whole catalogue from saving «no restriction». It runs wherever the type
+   * becomes or stops being an exam (the switch, the type selector, a node loaded as an exam), so
+   * no path leaves the items on; the earlier choice comes back when the type leaves the exam.
+   */
+  private syncExamItems(wasExam: boolean, isExam: boolean): void {
+    if (isExam && !wasExam) {
+      this.itemEffectsBeforeExam = this.itemEffects();
+      this.itemEffects.set([]);
+    } else if (!isExam && wasExam) {
+      if (this.itemEffectsBeforeExam) this.itemEffects.set(this.itemEffectsBeforeExam);
+      this.itemEffectsBeforeExam = null;
+    }
+  }
 
   /** Modality of the linked challenge, or of the current type when nothing is linked yet. */
   private challengeModality(): NodeType {
@@ -3379,8 +3392,8 @@ export class EntityEditorDialogComponent implements OnInit {
    * @param effects effects ticked in the picker
    */
   setItemEffects(effects: ItemEffect[]): void {
-    // An exam allows no items.
-    if (this.isExam()) return;
+    // An exam allows no items: it only takes the empty list.
+    if (this.isExam() && effects.length > 0) return;
     const inherited = this.inheritedItemEffects();
     const same =
       effects.length === inherited.length && inherited.every(effect => effects.includes(effect));
