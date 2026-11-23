@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
+import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import {
   GenericAtRiskStudentsWidget,
@@ -108,6 +109,7 @@ const LAYOUT_KEY = 'widgets';
     GenericTodayClassWidget,
     HomeBentoComponent,
     HomeWidgetTemplate,
+    OverlayFocusDirective,
     TPipe,
   ],
   // The widgets' reads use the roadmap port of the dashboard route.
