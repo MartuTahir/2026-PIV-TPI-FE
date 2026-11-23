@@ -18,6 +18,7 @@ import {
   GenericEmptyState,
   GenericInput,
   GenericPageLoading,
+  GenericSectionCard,
   GenericSelect,
   type GenericSelectOption,
   GenericTextarea,
@@ -93,6 +94,7 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
     GenericEmptyState,
     GenericInput,
     GenericPageLoading,
+    GenericSectionCard,
     GenericSelect,
     GenericTextarea,
     TPipe,
@@ -202,14 +204,13 @@ const DEFAULT_LIMITS: VpcrSubmissionLimits = {
         }
 
         @if (current.conventions.length) {
-          <section class="section card">
-            <h2>{{ 'vpcr.conventions' | t }}</h2>
-            <ul>
+          <generic-section-card [title]="'vpcr.conventions' | t" [headingLevel]="2">
+            <ul class="conventions">
               @for (convention of current.conventions; track convention) {
                 <li>{{ convention }}</li>
               }
             </ul>
-          </section>
+          </generic-section-card>
         }
 
         <section class="section">

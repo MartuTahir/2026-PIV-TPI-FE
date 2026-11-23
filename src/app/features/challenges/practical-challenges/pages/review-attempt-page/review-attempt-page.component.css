@@ -21,6 +21,30 @@
   white-space: pre-wrap;
 }
 
+/*
+ * The conventions list. The marker lives in the list's own padding, so it never crosses the card's
+ * edge, and a wrapped line starts under the text instead of under the bullet. The tone of the
+ * bullet is the one muted step the theme has: a smaller `font-size` on the marker alone would be a
+ * literal value no token covers.
+ */
+.conventions {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  max-width: 68ch;
+}
+
+.conventions li {
+  overflow-wrap: anywhere;
+}
+
+.conventions li + li {
+  margin-top: var(--space-2);
+}
+
+.conventions li::marker {
+  color: var(--text-secondary);
+}
+
 .card {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
