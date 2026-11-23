@@ -47693,7 +47693,7 @@
       },
       "account": {
         "title": "Tu cuenta",
-        "body": "Tu perfil, tu personaje, tus ítems y cómo se ve la plataforma."
+        "body": "Tocá tu avatar para abrir tu perfil, tu personaje y las opciones de la plataforma."
       },
       "courses": {
         "title": "Entremos a un curso",
@@ -47701,7 +47701,7 @@
       },
       "noCourses": {
         "title": "Tus cursos",
-        "body": "Cuando te sumen a un curso, va a aparecer acá. Mientras, armá tu personaje desde tu cuenta."
+        "body": "Cuando tengas un curso disponible, vas a poder entrar desde su tarjeta. Mientras, armá tu personaje desde tu cuenta."
       },
       "hud": {
         "title": "Tus recursos",
