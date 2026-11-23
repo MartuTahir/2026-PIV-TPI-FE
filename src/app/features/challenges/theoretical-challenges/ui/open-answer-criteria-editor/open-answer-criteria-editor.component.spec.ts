@@ -100,12 +100,15 @@ describe('OpenAnswerCriteriaEditorComponent (D24)', () => {
   it('accepts three shares of 33,33 as 100, within the 0,05 tolerance', () => {
     const fixture = render([row('a', 33.33), row('b', 33.33), row('c', 33.33)]);
 
+    expect(text(fixture)).toContain('Suma: 100 / 100');
+    expect(text(fixture)).not.toContain('99,99');
     expect(text(fixture)).not.toContain('Los pesos tienen que sumar 100');
   });
 
   it('warns while the sum is 99,9', () => {
     const fixture = render([row('a', 50), row('b', 49.9)]);
 
+    expect(text(fixture)).toContain('Suma: 99,9 / 100');
     expect(text(fixture)).toContain('Los pesos tienen que sumar 100');
   });
 

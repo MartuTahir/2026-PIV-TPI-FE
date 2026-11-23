@@ -193,8 +193,16 @@ export class OpenAnswerCriteriaEditorComponent {
     () => this.sumHundredths() > FULL_WEIGHT_HUNDREDTHS && !addsUpToFull(this.sumHundredths()),
   );
 
-  /** The sum on screen, with the separators of the active language. */
-  protected readonly sumText = computed(() => this.format(this.sumHundredths()));
+  /**
+   * The sum on screen, with the separators of the active language. Criteria within the 0,05 the
+   * back accepts read as 100: three rows of 33,33 show "100 / 100", not "99,99 / 100". The back
+   * adds the rest to the heaviest criterion before grading, so 100 is what the AI receives.
+   */
+  protected readonly sumText = computed(() =>
+    this.format(
+      !this.isPenalties() && this.sumIsValid() ? FULL_WEIGHT_HUNDREDTHS : this.sumHundredths(),
+    ),
+  );
 
   /** How far the sum is from 100, in the same format. */
   protected readonly gapText = computed(() =>
