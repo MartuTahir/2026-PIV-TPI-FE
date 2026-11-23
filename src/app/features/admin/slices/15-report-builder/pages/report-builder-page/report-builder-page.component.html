@@ -115,12 +115,17 @@
           [loading]="running()"
           [courseNames]="courses.names()"
           [challengeNames]="challenges.names()"
+          [runId]="runId()"
+          [dimensionOptions]="dimensionOptions()"
+          [optionsState]="dimensionOptionsState()"
+          (queryChange)="onResultsQueryChange($event)"
+          (retryOptions)="retryDimensionOptions()"
         >
           <!-- The file is the report on screen, so it is offered right under its heading; an empty
                report has nothing to download. Only an ADMIN asks for files (same rule as the
                export tab). -->
           @if (canExportReports && displayedConfig(); as config) {
-            @if (result.rows.length > 0) {
+            @if ((result.unfilteredElements ?? result.totalElements) > 0) {
               <app-report-download-section [definition]="config" />
             }
           }

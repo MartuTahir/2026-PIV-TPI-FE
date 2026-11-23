@@ -98,6 +98,12 @@ describe('ModerationAuditStore', () => {
   let store: ModerationAuditStore;
   let resource: FakeResource<ModerationAuditPage | undefined>;
   let capturedQuery: (() => ModerationAuditQuery | undefined) | undefined;
+  let communityServiceMock: { moderationAuditPage: ReturnType<typeof vi.fn> };
+  let communityStoreMock: {
+    currentCohortId: typeof currentCohortId;
+    me: typeof meSignal;
+    isLoading: typeof isLoadingSignal;
+  };
 
   const currentCohortId = signal<string | null>('cohort-1');
   const meSignal = signal<CohortMe | null>(me());
@@ -111,7 +117,7 @@ describe('ModerationAuditStore', () => {
     meSignal.set(me());
     isLoadingSignal.set(false);
 
-    const communityServiceMock = {
+    communityServiceMock = {
       moderationAuditPage: vi.fn(
         (
           queryFn: () => ModerationAuditQuery | undefined,
@@ -122,7 +128,7 @@ describe('ModerationAuditStore', () => {
       ),
     };
 
-    const communityStoreMock = {
+    communityStoreMock = {
       currentCohortId,
       me: meSignal,
       isLoading: isLoadingSignal,
@@ -215,6 +221,44 @@ describe('ModerationAuditStore', () => {
     const q = capturedQuery?.();
     expect(q?.page).toBe(3);
     expect(q?.size).toBe(PAGE_SIZE.dense);
+  });
+
+  it('clamps sizes exceeding 50 to the maximum', () => {
+    store.selectPage(3);
+    store.setPageSize(100);
+
+    expect(store.pageSize()).toBe(50);
+    expect(store.page()).toBe(0);
+    const q = capturedQuery?.();
+    expect(q?.page).toBe(0);
+    expect(q?.size).toBe(50);
+  });
+
+  it('ignores non-finite sizes and truncates decimals', () => {
+    store.selectPage(3);
+
+    store.setPageSize(Number.NaN);
+    expect(store.pageSize()).toBe(20);
+    expect(store.page()).toBe(3);
+
+    store.setPageSize(15.8);
+    expect(store.pageSize()).toBe(15);
+    expect(store.page()).toBe(0);
+  });
+
+  it('clamps stored preference on startup if it exceeds the backend limit', () => {
+    localStorage.setItem('tpi.pageSize.community.moderation.audit', '100');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        ModerationAuditStore,
+        { provide: CommunityService, useValue: communityServiceMock },
+        { provide: CommunityStore, useValue: communityStoreMock },
+      ],
+    });
+    const freshStore = TestBed.inject(ModerationAuditStore);
+    expect(freshStore.pageSize()).toBe(20);
+    expect(localStorage.getItem('tpi.pageSize.community.moderation.audit')).toBe('20');
   });
 
   it('applies action filter and resets page to 0', () => {

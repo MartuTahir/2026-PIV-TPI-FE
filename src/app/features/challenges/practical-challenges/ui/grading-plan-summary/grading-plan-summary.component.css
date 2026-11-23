@@ -99,9 +99,3 @@
   display: grid;
   gap: 0.25rem;
 }
-
-.recalc {
-  display: grid;
-  gap: 0.25rem;
-  justify-items: start;
-}

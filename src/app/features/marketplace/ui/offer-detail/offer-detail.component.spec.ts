@@ -153,7 +153,7 @@ describe('OfferDetailComponent', () => {
       ['Precio', '350 monedas'],
       ['Disponibilidad', 'Quedan 8 de 10'],
       ['Efecto', 'Multiplica por 2 la XP que ganás'],
-      ['Cuándo aplica', 'Durante 60 minutos desde que lo activás'],
+      ['Cuándo aplica', 'Durante 60 minutos desde que lo equipás'],
       ['Consumo', 'Solo se gasta si aprobás'],
     ]);
   });

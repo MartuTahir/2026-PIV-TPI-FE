@@ -5,8 +5,8 @@ export const environment = {
   // Professor MCP server address shown by the agent access tutorial; the app never calls it.
   agentMcpServerUrl: 'https://aulaquest-mcp.marketplace-utn.tech/mcp',
   // Help Center reads the manual of the person's audience from llm-service (`/api/llm/v1/help/features`).
-  // Off in production until the endpoints are deployed; `npm run dev:help-mock` turns it on locally.
-  helpFromManual: false,
+  // `false` goes back to the hand-written guides (`HELP_GUIDES`).
+  helpFromManual: true,
   // Organization logo (SYS-07). Supported by the backend since V44; the settings form exposes it.
   organizationLogoEnabled: true,
   // Public OAuth client id of the Google sign-in (not a secret). The backend checks it against the token's
@@ -33,8 +33,8 @@ export const environment = {
   // are confirmed, as requested in tpi-course#287. Client-side shuffling cannot protect network data.
   surveyCommentsEnabled: false,
   // "Mi cuaderno" lets the student choose the key (course or own) and the model it answers with.
-  // Off until llm-service ships `PUT .../agent/notebook/key` and the `key` choice fields.
-  notebookKeyChoiceEnabled: false,
+  // Needs llm-service with `PUT .../agent/notebook/key`: set it to false to hide the choice again.
+  notebookKeyChoiceEnabled: true,
   // Virtual peer code review (VPCR). Off until its screens are visually validated (see environment.ts).
   vpcrEnabled: false,
 };

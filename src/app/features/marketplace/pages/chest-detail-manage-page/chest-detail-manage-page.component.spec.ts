@@ -348,6 +348,49 @@ describe('ChestDetailManagePageComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'chests']);
   });
 
+  describe('in the side panel', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('returnTo', 'chests');
+      fixture.detectChanges();
+    });
+
+    it('draws the chest without the page header or its back link', () => {
+      expect(host().querySelector('app-page')).toBeNull();
+      expect(host().querySelector('app-back-link')).toBeNull();
+      expect(host().classList.contains('is-embedded')).toBe(true);
+      expect(host().querySelector('.embedded-title')?.textContent).toContain('Cofre en Borrador');
+      expect(host().querySelector('generic-card')).not.toBeNull();
+    });
+
+    it('keeps the status and the actions, with Editar pointing at the edit form', () => {
+      expect(host().querySelector('.embedded-head generic-badge')).not.toBeNull();
+      const edit = host().querySelector('.embedded-head a');
+      expect(edit?.getAttribute('href')).toBe('/courses/C1/market/chests/55/edit');
+      expect(host().querySelector('.embedded-head .head-actions')?.textContent).toContain(
+        'Descartar borrador',
+      );
+    });
+
+    it('returns to the section it was opened from after discarding the draft', () => {
+      component.onDelete();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'chests']);
+    });
+
+    it('returns to the catalog when the route says so', () => {
+      fixture.componentRef.setInput('returnTo', '');
+      component.onDelete();
+
+      expect(router.navigate).toHaveBeenCalledWith(['/courses', 'C1', 'market']);
+    });
+  });
+
+  it('keeps the page header outside the side panel', () => {
+    expect(host().querySelector('app-page')).not.toBeNull();
+    expect(host().classList.contains('is-embedded')).toBe(false);
+  });
+
   it('does not render discard button for non-draft chests', () => {
     chestSignal.set({ ...MOCK_CHEST_DRAFT, status: 'PUBLISHED' });
     fixture.detectChanges();

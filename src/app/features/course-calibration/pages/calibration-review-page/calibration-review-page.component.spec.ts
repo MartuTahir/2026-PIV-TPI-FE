@@ -108,7 +108,24 @@ describe('CalibrationReviewPageComponent', () => {
         {
           provide: CalibrationModelsService,
           useValue: {
-            modelsResource: () => fakeResource({ default_deployment_id: 'model', items: [] }),
+            modelsResource: () =>
+              fakeResource({
+                default_deployment_id: 'model',
+                items: [
+                  {
+                    id: 'model',
+                    provider_key: 'actual',
+                    model_id: 'current',
+                    source: 'COURSE_ASSIGNED',
+                  },
+                  {
+                    id: 'candidate',
+                    provider_key: 'deepseek',
+                    model_id: 'candidate',
+                    source: 'CANDIDATE',
+                  },
+                ],
+              }),
           },
         },
         provideRouter([]),
@@ -163,6 +180,25 @@ describe('CalibrationReviewPageComponent', () => {
   }
 
   beforeEach(() => TestBed.resetTestingModule());
+
+  it('offers the current model and candidate and sends the chosen candidate', () => {
+    render();
+    expect(page.modelOptions().map(option => option.label)).toEqual([
+      expect.stringContaining('actual · current'),
+      expect.stringContaining('deepseek · candidate'),
+    ]);
+    page.modelId.set('candidate');
+    page.calibrate();
+    expect(api.startRun).toHaveBeenCalledWith('c1', 'd1', expect.any(String), 'candidate');
+  });
+
+  it('does not start when the selected model is unavailable', () => {
+    render();
+    page.modelId.set('missing');
+    expect(page.canCalibrate()).toBe(false);
+    page.calibrate();
+    expect(api.startRun).not.toHaveBeenCalled();
+  });
 
   it('shows the dimensions with weight and levels, the skills and one card per case in order', () => {
     render(false);
@@ -224,7 +260,7 @@ describe('CalibrationReviewPageComponent', () => {
   it('calibrates from the draft and follows the run, remembering the draft', () => {
     render();
     page.calibrate();
-    expect(api.startRun).toHaveBeenCalledWith('c1', 'd1', expect.any(String));
+    expect(api.startRun).toHaveBeenCalledWith('c1', 'd1', expect.any(String), 'model');
     expect(navigate).toHaveBeenCalledWith(
       ['/courses', 'c1', 'ai-consumption', 'calibration', 'runs', 'run-9'],
       { queryParams: { draft: 'd1' } },
@@ -241,6 +277,17 @@ describe('CalibrationReviewPageComponent', () => {
 
     page.calibrate();
     expect(api.startRun.mock.calls[1][2]).toBe(api.startRun.mock.calls[0][2]);
+  });
+
+  it('starts with a new key when another model is chosen after a lost answer', () => {
+    render();
+    api.startRun.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    page.calibrate();
+
+    page.modelId.set('candidate');
+    page.calibrate();
+    expect(api.startRun.mock.calls[1][3]).toBe('candidate');
+    expect(api.startRun.mock.calls[1][2]).not.toBe(api.startRun.mock.calls[0][2]);
   });
 
   it.each([

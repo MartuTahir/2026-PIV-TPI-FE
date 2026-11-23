@@ -67,6 +67,7 @@ import {
 } from '../../data-access/manual-correction.models';
 import {
   SuggestionView,
+  aiUnavailableNoticeKeys,
   canAcceptSuggestion,
   isSuspectAnswer,
   suggestionView,
@@ -617,12 +618,31 @@ interface GroupDeadline {
 
                         <!-- HU96: the AI suggestion right under the answer, with what can be done with it. -->
                         @if (aiNoteOf(answer); as note) {
-                          <p class="ai-note">
+                          <p class="ai-note" data-ai-note>
                             <generic-icon name="bot" [size]="16" label="" />
                             <span>
-                              {{ note | t }}
+                              @for (key of note; track key; let first = $first) {
+                                @if (!first) {
+                                  &ngsp;
+                                }
+                                {{ key | t }}
+                              }
                             </span>
                           </p>
+                          <!-- The wait for the suggestion reached its limit: a way to read it again. -->
+                          @if (suggestionStalled(answer)) {
+                            <div class="ai-note-actions">
+                              <generic-button
+                                variant="secondary"
+                                size="sm"
+                                data-suggestion-refresh
+                                [disabled]="service.pending.isLoading()"
+                                (click)="refreshSuggestion()"
+                              >
+                                {{ 'manualCorrection.suggestion.refresh' | t }}
+                              </generic-button>
+                            </div>
+                          }
                         } @else if (hasAiBlock(answer)) {
                           @let view = viewOf(answer.item);
                           <generic-card class="ai-card" padding="md">
@@ -1423,6 +1443,12 @@ interface GroupDeadline {
 
       .ai-note generic-icon {
         flex: none;
+      }
+
+      /* The refresh of a suggestion that is taking long, aligned with the text of its note. */
+      .ai-note-actions {
+        margin-top: var(--space-2);
+        padding-left: calc(16px + var(--space-2));
       }
 
       /* HU96: the AI suggestion: its header, the points with the actions, then why and by criterion. */
@@ -2831,9 +2857,11 @@ export class ManualCorrectionPageComponent {
    * HU96: the one-line note shown instead of the AI card when the suggestion leaves nothing to act on:
    * no suggestion to accept or read, no suspect answer and no handoff to warn about.
    * @param answer the answer, graded in this visit or not
-   * @returns the text key of the note, or null when the full card is needed
+   * Without a suggestion, it says why the AI could not grade it and what to do.
+   * @param answer the answer, graded in this visit or not
+   * @returns the text keys of the note in order, or null when the full card is needed
    */
-  protected aiNoteOf(answer: QueueAnswer): string | null {
+  protected aiNoteOf(answer: QueueAnswer): readonly string[] | null {
     if (
       this.isSuspect(answer.item) ||
       (answer.item.handedToAi && !answer.graded) ||
@@ -2841,10 +2869,35 @@ export class ManualCorrectionPageComponent {
     ) {
       return null;
     }
-    const kind = this.viewOf(answer.item).kind;
-    return kind === 'requested' || kind === 'unavailable' || kind === 'noMaterial'
-      ? `manualCorrection.suggestion.${kind}`
+    const view = this.viewOf(answer.item);
+    if (view.kind === 'unavailable') {
+      return aiUnavailableNoticeKeys(view);
+    }
+    if (this.suggestionStalled(answer)) {
+      return ['manualCorrection.suggestion.requested', 'manualCorrection.suggestion.stalled'];
+    }
+    return view.kind === 'requested' || view.kind === 'noMaterial'
+      ? [`manualCorrection.suggestion.${view.kind}`]
       : null;
+  }
+
+  /**
+   * Whether the page stopped waiting for this answer's suggestion: it is still on its way, but past
+   * the limit of the polling. The service keeps retrying the AI for a while.
+   * @param answer the answer, graded in this visit or not
+   * @returns true for an ungraded answer whose suggestion is still being prepared
+   */
+  protected suggestionStalled(answer: QueueAnswer): boolean {
+    return (
+      !answer.graded && this.suggestionWaitEnded() && this.viewOf(answer.item).kind === 'requested'
+    );
+  }
+
+  /** Reads the queue now and waits again for the suggestions still on their way. */
+  protected refreshSuggestion(): void {
+    this.suggestionWaitEnded.set(false);
+    this.suggestionPollRound.update(round => round + 1);
+    this.service.reload();
   }
 
   /**

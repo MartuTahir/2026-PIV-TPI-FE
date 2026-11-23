@@ -11,6 +11,8 @@ import 'monaco-editor/languages/definitions/sql/register';
 import 'monaco-editor/languages/definitions/typescript/register';
 import 'monaco-editor/languages/definitions/xml/register';
 import 'monaco-editor/languages/definitions/yaml/register';
+// editor.api ships without the hover: line marks explain themselves on hover (`LineMark.detail`).
+import 'monaco-editor/editor/contrib/hover/browser/hoverContribution';
 
 /**
  * Registers the web workers used by Monaco with the module worker pattern

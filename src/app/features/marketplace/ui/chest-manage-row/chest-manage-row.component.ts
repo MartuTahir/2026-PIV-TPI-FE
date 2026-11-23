@@ -79,7 +79,7 @@ const ROW_VARIANTS: Readonly<Record<ChestAction, CurrentButtonVariant>> = {
         </div>
 
         <!-- Stretched link: the whole row opens the detail; the actions stay above it. -->
-        <a class="chest-title-link" [routerLink]="detailLink()">
+        <a class="chest-title-link" [routerLink]="openLink()">
           <h3 class="chest-title" [attr.title]="chest().name">{{ chest().name }}</h3>
         </a>
 
@@ -197,6 +197,11 @@ export class ChestManageRowComponent {
 
   protected readonly editLink = computed(() =>
     this.link(this.courseId(), 'chests', this.chest().chestId, 'edit'),
+  );
+
+  /** The row opens the editor in the side panel when the chest can be edited, its detail otherwise. */
+  protected readonly openLink = computed(() =>
+    this.actions().some(item => item.action === 'edit') ? this.editLink() : this.detailLink(),
   );
 
   protected readonly statusTone = computed<Tone>(

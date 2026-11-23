@@ -230,3 +230,9 @@ h1 {
     flex-wrap: wrap;
   }
 }
+
+/* In the side panel: the panel pads its body already, so give part of it back. */
+.detail-page.is-embedded {
+  gap: var(--space-3);
+  margin-block: calc(-1 * var(--space-4));
+}

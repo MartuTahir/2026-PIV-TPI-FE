@@ -24,11 +24,21 @@ import { pollUntil } from '../../../../core/http/polling';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { PublicationFreezeRejectedError } from '../../../challenges/data-access/publication-freeze-rejected.error';
 import type { Challenge, ChallengeType } from '../../../challenges/types/challenge-response';
-import type { ChallengeProvisioningStatusResponse } from '../../../challenges/practical-challenges/data-access/challenge-authoring.models';
+import type {
+  ChallengeContentStatus,
+  ChallengeProvisioningStatusResponse,
+  TemplateSyncRequest,
+} from '../../../challenges/practical-challenges/data-access/challenge-authoring.models';
 import {
   ChallengeAuthoringService,
+  TEMPLATE_SOURCE_HEADER,
   challengeListEndpoint,
+  contentStatusEndpoint,
+  templateFilesEndpoint,
+  templateRefsFromHeaders,
+  templateSyncEndpoint,
 } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
+import type { WorkspaceFileDto } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
 import { isChallengeProvisioningConflict } from '../../../challenges/practical-challenges/data-access/challenge-provisioning.poller';
 import { CONTENTS_PATH } from '../../../challenges/theoretical-challenges/data-access/content-catalog.service';
 import type {
@@ -53,6 +63,7 @@ import type {
   PracticalChallengeCreateBody,
   RoadmapNodeCreateBody,
 } from './course-import.mapper';
+import type { CourseImportTemplateBase } from './course-import.template';
 
 /** Header of the Idempotency-Key the backend reads on the create endpoints. */
 const IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key';
@@ -135,6 +146,17 @@ export class CoursePublishRefusedError extends Error {
 }
 
 /**
+ * The template of a practical challenge is still the base snapshot, or its `main` commit is not
+ * served yet: the repository is not really READY for its content, so the step waits for a new run.
+ */
+export class CoursePracticalTemplateNotReadyError extends Error {
+  constructor() {
+    super('The practical challenge template is not served yet');
+    this.name = 'CoursePracticalTemplateNotReadyError';
+  }
+}
+
+/**
  * The repository of a practical challenge could not be provisioned: the backend marked it FAILED and
  * it cannot be retried, or it failed again after the one retry the import makes.
  */
@@ -144,6 +166,12 @@ export class CoursePracticalProvisioningFailedError extends Error {
     this.name = 'CoursePracticalProvisioningFailedError';
   }
 }
+
+/**
+ * Sha of a branch that does not exist. The backend reads a missing ref as this value, so a missing
+ * `tests` branch is sent as it is. A missing `main` is never sent: a READY repository has one.
+ */
+const NO_COMMIT_SHA = '0'.repeat(40);
 
 /** Statuses that are an answer about the identity or the pace, not about the content. */
 const NOT_A_CONTENT_REFUSAL: ReadonlySet<number> = new Set([401, 403, 429]);
@@ -386,6 +414,57 @@ export class CourseImportStepsClient {
           : throwError(() => error),
       ),
     );
+  }
+
+  /**
+   * Reads the base template of a practical challenge with the commits it is served at. A snapshot,
+   * or a read without a `main` commit, is not the repository yet: it fails with
+   * `CoursePracticalTemplateNotReadyError`. A missing `tests` commit is the branch not existing.
+   * @param challengeId the Motor challenge
+   * @throws CoursePracticalTemplateNotReadyError when the template is not served yet
+   */
+  getTemplateFiles(challengeId: string): Observable<CourseImportTemplateBase> {
+    return this.httpService
+      .getResponse<WorkspaceFileDto[]>(templateFilesEndpoint(challengeId), {
+        context: skipErrorToast(),
+      })
+      .pipe(
+        map(response => {
+          const [main, tests] = templateRefsFromHeaders(response.headers);
+          const snapshot =
+            response.headers.get(TEMPLATE_SOURCE_HEADER)?.toUpperCase() === 'SNAPSHOT';
+          if (snapshot || main.sha === null) throw new CoursePracticalTemplateNotReadyError();
+          return {
+            files: response.body ?? [],
+            mainSha: main.sha,
+            testsSha: tests.sha ?? NO_COMMIT_SHA,
+          };
+        }),
+      );
+  }
+
+  /**
+   * Commits the template files of a practical challenge over the commits they were read at. The
+   * backend answers a stale commit with 409; the caller reads the template again.
+   * @param challengeId the Motor challenge
+   * @param body the composed files, the expected commits and the operation id
+   */
+  syncTemplate(challengeId: string, body: TemplateSyncRequest): Observable<void> {
+    return this.httpService
+      .post<unknown, TemplateSyncRequest>(templateSyncEndpoint(challengeId), body, {
+        context: skipErrorToast(),
+      })
+      .pipe(map((): void => undefined));
+  }
+
+  /**
+   * Reads whether the authoring content of a practical challenge is complete, and what is missing.
+   * @param challengeId the Motor challenge
+   */
+  contentStatus(challengeId: string): Observable<ChallengeContentStatus> {
+    return this.httpService.get<ChallengeContentStatus>(contentStatusEndpoint(challengeId), {
+      context: skipErrorToast(),
+    });
   }
 
   /**

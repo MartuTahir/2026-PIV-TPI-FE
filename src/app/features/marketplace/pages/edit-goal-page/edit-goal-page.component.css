@@ -43,3 +43,9 @@ h1 {
   align-items: center;
   gap: var(--space-2);
 }
+
+/* In the side panel: the panel pads its body already, so give part of it back. */
+.editor-page.is-embedded {
+  gap: var(--space-3);
+  margin-block: calc(-1 * var(--space-4));
+}

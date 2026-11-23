@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { GenericInput } from '@2026-p4-fe/ui';
 
@@ -103,5 +103,119 @@ describe('WholeNumberFieldDirective', () => {
     input.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  describe('on a number field with a stepper', () => {
+    @Component({
+      imports: [GenericInput, WholeNumberFieldDirective],
+      template: `
+        <generic-input
+          type="number"
+          [appWholeNumber]="max()"
+          [value]="value()"
+          (valueChange)="value.set($event)"
+        />
+      `,
+    })
+    class NumberHostComponent {
+      readonly value = signal('');
+      readonly max = signal<number | null>(300);
+    }
+
+    let numberFixture: ComponentFixture<NumberHostComponent>;
+    let field: HTMLInputElement;
+
+    function createNumber(value: string, max: number | null = 300): void {
+      numberFixture = TestBed.createComponent(NumberHostComponent);
+      numberFixture.componentInstance.value.set(value);
+      numberFixture.componentInstance.max.set(max);
+      numberFixture.detectChanges();
+      field = (numberFixture.nativeElement as HTMLElement).querySelector('input')!;
+    }
+
+    /** Types as the browser does on a number field: beforeinput, the change, then input. */
+    function type(next: string): void {
+      field.dispatchEvent(
+        new InputEvent('beforeinput', { data: '0', inputType: 'insertText', bubbles: true }),
+      );
+      field.value = next;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    it('keeps a value within the maximum', () => {
+      createNumber('30');
+      type('300');
+
+      expect(field.value).toBe('300');
+      expect(numberFixture.componentInstance.value()).toBe('300');
+    });
+
+    it('puts back the previous value when the keystroke passes the maximum', () => {
+      createNumber('300');
+      type('3000');
+
+      expect(field.value).toBe('300');
+      expect(numberFixture.componentInstance.value()).toBe('300');
+    });
+
+    it('falls back to the maximum when the previous value did not fit either', () => {
+      createNumber('9999');
+      type('99999');
+
+      expect(field.value).toBe('300');
+      expect(numberFixture.componentInstance.value()).toBe('300');
+    });
+
+    /** Changes the value as the native stepper or an arrow key does: an input with no beforeinput. */
+    function step(next: string): void {
+      field.value = next;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    it('limits a stepper change from a preloaded maximum to the maximum, never emptying it', () => {
+      createNumber('300');
+      step('301');
+
+      expect(field.value).toBe('300');
+      expect(numberFixture.componentInstance.value()).toBe('300');
+    });
+
+    it('does not put back the value of an earlier keystroke on a later stepper change', () => {
+      createNumber('20');
+      type('25');
+      numberFixture.componentInstance.value.set('290');
+      numberFixture.detectChanges();
+      step('301');
+
+      expect(field.value).toBe('300');
+      expect(numberFixture.componentInstance.value()).toBe('300');
+    });
+
+    it('puts back the previous value on decimals, signs and exponents', () => {
+      for (const typed of ['1.5', '-1', '1e2']) {
+        createNumber('5');
+        type(typed);
+
+        expect(field.value).toBe('5');
+        expect(numberFixture.componentInstance.value()).toBe('5');
+      }
+    });
+
+    it('puts back the previous value when the browser cannot read the text as a number', () => {
+      createNumber('1');
+      vi.spyOn(field, 'validity', 'get').mockReturnValueOnce({ badInput: true } as ValidityState);
+      type('');
+      vi.restoreAllMocks();
+
+      expect(field.value).toBe('1');
+      expect(numberFixture.componentInstance.value()).toBe('1');
+    });
+
+    it('leaves the field alone without a maximum', () => {
+      createNumber('300', null);
+      type('3000');
+
+      expect(field.value).toBe('3000');
+    });
   });
 });

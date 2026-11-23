@@ -6,7 +6,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, Observable, of, Subject, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, of, ReplaySubject, Subject, throwError } from 'rxjs';
 import { GenericPagination } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
@@ -21,6 +21,11 @@ import {
   spanishSubset,
 } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
+import { EVENT_BURST_MS } from '../../../roadmap/data-access/recovery/event-burst';
+import {
+  RecoveryEventsService,
+  type RecoveryStreamEvent,
+} from '../../../roadmap/data-access/recovery/recovery-events.service';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
@@ -201,6 +206,7 @@ function internals(c: RankingPageComponent): {
   onGroupChange(value: string): void;
   onSearchChange(q: string): void;
   loading(): boolean;
+  view(): StaffRankingView | null | undefined;
   groupOptions(): { id: string; name: string }[];
   podiumRows: RankingPageComponent['podiumRows'];
   studentRows: RankingPageComponent['studentRows'];
@@ -481,6 +487,120 @@ describe('RankingPageComponent', () => {
     fixture.detectChanges();
     // All the remaining students share second place, so none has a P10 zone.
     expect(cells('first-child')).toHaveLength(0);
+  });
+
+  it('reads the ranking again, once, after a burst of staff or student stream events', async () => {
+    try {
+      let emit: (type: RecoveryStreamEvent) => void = () => undefined;
+      const unsubscribe = vi.fn<() => void>();
+      const initial = new ReplaySubject<StaffRankingView>(1);
+      const refreshed = new Subject<StaffRankingView>();
+      const getRanking = vi.fn((): Observable<StaffRankingView> =>
+        getRanking.mock.calls.length === 1 ? initial : refreshed,
+      );
+      TestBed.configureTestingModule({
+        imports: [RankingPageComponent],
+        providers: [
+          provideSystemSettingsTesting(),
+          provideRouter([]),
+          provideSpanishI18n(),
+          IN_COURSE,
+          { provide: RankingDataPort, useValue: { getRanking } },
+          {
+            provide: RecoveryEventsService,
+            useValue: {
+              subscribe: (
+                _courseId: string,
+                listener: (type: RecoveryStreamEvent) => void,
+              ): (() => void) => {
+                emit = listener;
+                return unsubscribe;
+              },
+            },
+          },
+        ],
+      });
+      const fixture = TestBed.createComponent(RankingPageComponent);
+      const element = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(getRanking).toHaveBeenCalledTimes(1);
+      initial.next(staffOf(3));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(internals(fixture.componentInstance).view()).toEqual(staffOf(3));
+      expect(internals(fixture.componentInstance).lines()).toHaveLength(3);
+      const previousContent = element.textContent;
+      vi.useFakeTimers();
+      const initialReads = getRanking.mock.calls.length;
+
+      // Staff hear `progress_changed`, students `ranking_changed`; any other event is not about the ranking.
+      emit('progress_changed');
+      emit('ranking_changed');
+      emit('badges_changed');
+      emit('progress_changed');
+      await vi.advanceTimersByTimeAsync(EVENT_BURST_MS - 1);
+      fixture.detectChanges();
+      expect(getRanking).toHaveBeenCalledTimes(initialReads);
+
+      await vi.advanceTimersByTimeAsync(1);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(getRanking).toHaveBeenCalledTimes(initialReads + 1);
+      expect(element.querySelector('.page-loading')).toBeNull();
+      expect(element.textContent).toBe(previousContent);
+      refreshed.error(new RankingLoadError('unavailable'));
+      fixture.detectChanges();
+      expect(element.querySelector('.page-loading')).toBeNull();
+      expect(element.textContent).toBe(previousContent);
+      expect(element.querySelector('generic-empty-state')).toBeNull();
+
+      fixture.destroy();
+      expect(unsubscribe).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never draws the ranking of another query while the new one loads, and shows its failure', async () => {
+    const first = new ReplaySubject<StaffRankingView>(1);
+    const second = new Subject<StaffRankingView>();
+    const getRanking = vi.fn((): Observable<StaffRankingView> =>
+      getRanking.mock.calls.length === 1 ? first : second,
+    );
+    TestBed.configureTestingModule({
+      imports: [RankingPageComponent],
+      providers: [
+        provideSystemSettingsTesting(),
+        provideRouter([]),
+        provideSpanishI18n(),
+        IN_COURSE,
+        { provide: RankingDataPort, useValue: { getRanking } },
+        {
+          provide: RecoveryEventsService,
+          useValue: { subscribe: (): (() => void) => (): void => undefined },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(RankingPageComponent);
+    const page = internals(fixture.componentInstance);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(page.view()).toBeUndefined();
+    first.next(staffOf(3));
+    await fixture.whenStable();
+    expect(page.view()).toEqual(staffOf(3));
+
+    page.page.set(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(getRanking.mock.calls.length).toBeGreaterThan(1);
+    expect(page.view()).toBeUndefined();
+    second.error(new RankingLoadError('unavailable'));
+    fixture.detectChanges();
+    expect(page.view()).toBeNull();
   });
 
   it('draws a profile photo only once it loads, and the initials for a broken one', async () => {

@@ -78,7 +78,7 @@
           <strong>{{ when(due) }}</strong>
         }
         .
-      } @else if (tasks().length > 0) {
+      } @else if (todo().length > 0) {
         {{ 'homeSummary.professor.summary.otherPending' | t }}
       } @else {
         {{ 'homeSummary.professor.summary.clear' | t: { count: totalCourses() } }}
@@ -94,7 +94,7 @@
         @for (stat of stats(); track stat.key) {
           <li [class.zero]="stat.value === 0">
             @if (stat.link && stat.value > 0) {
-              <a [routerLink]="stat.link">
+              <a [routerLink]="stat.link" [queryParams]="stat.queryParams">
                 <generic-stat
                   [label]="'homeSummary.professor.stats.' + stat.key | t"
                   [value]="stat.value"
@@ -122,7 +122,7 @@
         {{ 'homeSummary.professor.tasks.title' | t }}
       </generic-title>
     </div>
-    @if (tasks().length === 0) {
+    @if (todo().length === 0) {
       <div class="done">
         <generic-text [muted]="true">{{ 'homeSummary.professor.tasks.doneBody' | t }}</generic-text>
       </div>
@@ -165,16 +165,13 @@
       <generic-title [level]="2" id="courses-heading">
         {{ 'homeSummary.professor.dashboard.title' | t }}
       </generic-title>
-      <div class="head-actions">
-        @if (canOpenPanel()) {
+      @if (canOpenPanel()) {
+        <div class="head-actions">
           <a genericButton variant="ghost" size="sm" routerLink="/admin/reports/teacher">
             {{ 'homeSummary.professor.dashboard.panel' | t }}
           </a>
-        }
-        <a genericButton variant="ghost" size="sm" routerLink="/courses">
-          {{ 'dashboard.viewCourses' | t }}
-        </a>
-      </div>
+        </div>
+      }
     </div>
 
     <ul class="rows courses">

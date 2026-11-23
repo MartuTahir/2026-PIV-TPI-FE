@@ -400,10 +400,10 @@ describe('AttemptSummaryComponent', () => {
       expect(host.querySelector('.summary-earned.has-lives')).toBeNull();
     });
 
-    it('says no item was consumed when the attempt consumed none', () => {
+    it('says the student entered without items when the attempt consumed none', () => {
       const host = render(GRADED, PASSED);
 
-      expect(text(host.querySelector('.earned-items'))).toBe('Sin ítems consumidos');
+      expect(text(host.querySelector('.earned-items'))).toBe('Entraste sin ítems en este intento.');
       expect(host.querySelector('.earned-chip')).toBeNull();
     });
 
@@ -456,6 +456,20 @@ describe('AttemptSummaryComponent', () => {
       );
     });
 
+    it('says the student entered without items when Motor lists none', () => {
+      const host = render(GRADED, PASSED, NO_ITEMS);
+
+      expect(text(host.querySelector('.earned-items'))).toBe('Entraste sin ítems en este intento.');
+    });
+
+    it('says the items are not verifiable, not entered, when Accounting cannot tell them', () => {
+      const host = render(GRADED, { ...PASSED, itemsStatus: 'UNKNOWN' }, NO_ITEMS);
+
+      expect(text(host.querySelector('.earned-items'))).toBe(
+        i18n.t('attemptResult.reward.notVerifiable'),
+      );
+    });
+
     it('says the items are still being read while their summary loads', () => {
       const host = render(GRADED, PASSED, null, { itemsLoading: true });
 
@@ -493,6 +507,20 @@ describe('AttemptSummaryComponent', () => {
       expect(host.querySelector('generic-card')).toBeNull();
       expect(text(host)).not.toContain('Nota del intento');
       expect(text(host)).toContain(i18n.t('practicalReview.tabs.openTechnical'));
+    });
+
+    it('leaves "Ver mis respuestas" out where the page shows the answers on a tab', () => {
+      const host = render(
+        result('UNDER_REVIEW', {
+          correction: 'DEFERRED',
+          items: [{ itemVersionId: 10, pointsObtained: null, pointsPossible: 25 }],
+        }),
+        { kind: 'pending-manual' },
+      );
+      fixture.componentRef.setInput('canViewAnswers', false);
+      fixture.detectChanges();
+
+      expect(text(host)).not.toContain(i18n.t('theoretical.attempt.result.viewAnswers'));
     });
   });
 

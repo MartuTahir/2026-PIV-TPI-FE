@@ -50,6 +50,7 @@ describe('cohortMembershipGuard', () => {
   let sessionRoles: string[];
   let hasMembershipErrorFor: ReturnType<typeof vi.fn>;
   let setMembershipFailure: ReturnType<typeof vi.fn>;
+  let setMembership: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     canEditRoadmap = false;
@@ -57,6 +58,7 @@ describe('cohortMembershipGuard', () => {
     membershipService = new CohortMembershipServiceStub();
     hasMembershipErrorFor = vi.fn(() => false);
     setMembershipFailure = vi.fn();
+    setMembership = vi.fn();
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
@@ -67,7 +69,7 @@ describe('cohortMembershipGuard', () => {
           useValue: {
             hasMembershipErrorFor,
             setMembershipFailure,
-            setMembership: vi.fn(),
+            setMembership,
             loadCohort: vi.fn(),
           },
         },
@@ -189,7 +191,7 @@ describe('cohortMembershipGuard', () => {
       ).toBe(true);
     });
 
-    it('still denies the authoring page to a GESTOR without a membership', async () => {
+    it('opens the authoring page to a GESTOR without a teaching assignment so it can say so', async () => {
       canEditRoadmap = true;
       sessionRoles = ['GESTOR'];
       membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 403 }));
@@ -198,6 +200,22 @@ describe('cohortMembershipGuard', () => {
         { cohortId: 'cohort-1' },
         'general/sections/:sectionId/challenge/new',
       );
+
+      expect(result).toBe(true);
+      expect(setMembership).toHaveBeenCalledWith({
+        courseCohortId: 'cohort-1',
+        role: 'GESTOR',
+        canRead: true,
+        canWrite: false,
+      });
+    });
+
+    it('still sends a GESTOR without a membership to access-denied outside authoring pages', async () => {
+      canEditRoadmap = true;
+      sessionRoles = ['GESTOR'];
+      membershipService.nextResponse = throwError(() => new HttpErrorResponse({ status: 403 }));
+
+      const result = await runGuard({ cohortId: 'cohort-1' }, 'general/roadmap');
 
       expect((result as UrlTree).toString()).toBe(ACCESS_DENIED_PATH);
     });

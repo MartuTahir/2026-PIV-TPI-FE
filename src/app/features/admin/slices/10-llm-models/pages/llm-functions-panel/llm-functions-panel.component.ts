@@ -27,7 +27,6 @@ import {
   of,
   Subscription,
   switchMap,
-  tap,
   throwError,
   toArray,
 } from 'rxjs';
@@ -101,7 +100,6 @@ import {
   SingleAssignment,
 } from '../../data-access/function-models.models';
 import { EvaluationTeamSectionComponent } from '../evaluation-team-section/evaluation-team-section.component';
-import { PracticalGraderModelsSectionComponent } from '../practical-grader-models-section/practical-grader-models-section.component';
 import { FunctionModelsService } from '../../data-access/function-models.service';
 import { EvaluatorSlot, evaluatorSlotsOf, placesFull } from '../../data-access/evaluator-slots';
 import { ChatModerationCardComponent } from '../../ui/chat-moderation-card/chat-moderation-card.component';
@@ -190,7 +188,6 @@ interface OpenFunctionChat {
     GenericTitle,
     GenericViewToggle,
     EvaluationTeamSectionComponent,
-    PracticalGraderModelsSectionComponent,
     LlmFunctionCardComponent,
     RouterLink,
     TPipe,
@@ -219,6 +216,8 @@ export class LlmFunctionsPanelComponent {
   readonly scope = input.required<LlmScope>();
   readonly functionFilter = input<LlmFunction | null>(null);
   readonly inlineModelEditor = input(false);
+  /** Forwarded to chain cards on the function page to render the summary + drawer flow. */
+  readonly modelSummary = input(false);
   /**
    * The mode policies when the host screen already read them (the function screen does): the panel
    * then reads none. `undefined` means nobody hands them over and the panel reads its own.
@@ -232,7 +231,6 @@ export class LlmFunctionsPanelComponent {
   /** The card of the function screen, whose model editor the page saves with its own bar. */
   private readonly inlineCard = viewChild(LlmFunctionCardComponent);
   /** Reads its own catalog: a model registered here must show up in its list too. */
-  private readonly practicalGraderModels = viewChild(PracticalGraderModelsSectionComponent);
   /** The saved principal model, as the card names it. */
   readonly principalLabel = computed(() => this.inlineCard()?.activeModelLabel() ?? '');
   readonly modelDirty = computed(() => this.inlineCard()?.dirty() ?? false);
@@ -245,9 +243,12 @@ export class LlmFunctionsPanelComponent {
   discardModel(): void {
     this.inlineCard()?.discard();
   }
-  /** Saves the model; the end comes through `modelSaved`. Nothing happens when it is not dirty. */
-  saveModel(): void {
-    this.inlineCard()?.save();
+  /**
+   * Saves the model; the end comes through `modelSaved`. Returns `false` when the save did not
+   * start (nothing to save, busy or blocked): then `modelSaved` never comes.
+   */
+  saveModel(): boolean {
+    return this.inlineCard()?.save() ?? false;
   }
 
   private readonly courseId = computed(() => {
@@ -313,8 +314,6 @@ export class LlmFunctionsPanelComponent {
     };
   /** The overview only: a function screen shows neither the chat moderator nor the override counts. */
   private readonly isOverview = (): boolean => this.isGlobal() && !this.functionFilter();
-  /** The models admitted for practical grading are chosen on the general global page only. */
-  readonly showsPracticalGraderModels = computed(() => this.isOverview());
   /** The team of the organization is only edited from the platform overview. */
   readonly showsEvaluationTeam = computed(() => this.isOverview());
   private readonly keys = computed<LlmScope>(() => this.scope());
@@ -1394,10 +1393,7 @@ export class LlmFunctionsPanelComponent {
         }
         return this.providers
           .registerModel(this.keys(), choice.credentialId, choice.modelId, choice.kind ?? undefined)
-          .pipe(
-            tap(() => this.practicalGraderModels()?.reloadCards()),
-            map(model => model.id),
-          );
+          .pipe(map(model => model.id));
       }),
       toArray(),
     );

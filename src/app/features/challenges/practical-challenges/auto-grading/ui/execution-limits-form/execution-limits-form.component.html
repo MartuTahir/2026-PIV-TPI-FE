@@ -10,6 +10,7 @@
     />
     <app-help-hint
       class="execution-limits-form-profile-help"
+      appHelpHintBesideTitle="label"
       data-help-topic="profile"
       [topic]="help.profile"
     />
@@ -79,6 +80,8 @@
           [labelHidden]="true"
           [placeholder]="'autoGrading.limitOther' | t"
           [ariaDescribedBy]="timeoutDescribedBy()"
+          [invalid]="timeoutCustomError() !== ''"
+          [touched]="true"
           [disabled]="disabled()"
           [value]="timeoutCustomValue()"
           (valueChange)="onTimeoutCustomChange($event)"
@@ -137,6 +140,8 @@
           [labelHidden]="true"
           [placeholder]="'autoGrading.limitOther' | t"
           [ariaDescribedBy]="memoryDescribedBy()"
+          [invalid]="memoryCustomError() !== ''"
+          [touched]="true"
           [disabled]="disabled()"
           [value]="memoryCustomValue()"
           (valueChange)="onMemoryCustomChange($event)"

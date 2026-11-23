@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  untracked,
+} from '@angular/core';
 
 import {
   GenericButton,
@@ -29,6 +39,9 @@ import { ListFilterBarComponent } from '../../../../../../shared/ui/list-filter-
 
 import {
   ReportDimension,
+  ReportDimensionFilter,
+  ReportMetric,
+  ReportRange,
   ReportRunResponse,
   RiskLevel,
 } from '../../../../data-access/reports.models';
@@ -40,18 +53,39 @@ import {
   NO_FILTERS,
   ReportRangeFilter,
   ReportTableFilters,
-  ReportTableRow,
   activeFilterCount,
   activeRangeCount,
-  distinctValues,
   normalizeText,
-  rowMatches,
+  parseBound,
 } from '../../data-access/report-table-filter';
 import { hasSurveyMetric } from '../../data-access/cohort-metrics';
 import { REPORT_BUILDER_HELP_TOPICS } from '../../help-topics';
 
 /** Shown in a cell when the backend has no value for that metric and group. */
 export const MISSING_VALUE = '—';
+
+/** The values a dimension of the report takes, by dimension: the value the engine groups by and its text. */
+/** Whether the values of the dimensions of a report are known, on their way or failed. */
+export type ReportOptionsState = 'ready' | 'loading' | 'error';
+
+export type ReportDimensionOptions = Partial<
+  Record<ReportDimension, readonly GenericSelectOption[]>
+>;
+
+/**
+ * What the table asks the Backoffice for: the page and its filters. The engine filters every row
+ * before it cuts the page, so the page and the total cover the whole report.
+ */
+export interface ReportResultsQuery {
+  /** Zero-based page. */
+  page: number;
+  size: number;
+  /** The value chosen in each dimension select. */
+  include?: ReportDimensionFilter[];
+  /** The search, resolved to the values of each dimension whose text matches it. */
+  includeAny?: ReportDimensionFilter[];
+  ranges?: ReportRange[];
+}
 
 /** A select of the filter bar: one dimension of the report and the values it takes. */
 interface DimensionFilter {
@@ -68,11 +102,13 @@ interface MetricRange {
 }
 
 /**
- * Presentational result of a report run (15-T8): every row of the report, the data freshness and
- * the metrics whose source contract is not available yet. The builder loads the whole report, so
- * this component searches, filters and pages it locally: the filter bar above the table, the pager
- * (with the rows per page) right under it. The help of the survey metrics sits beside the heading.
- * Whatever the host projects goes between the heading and the notices (the download of the file).
+ * Presentational result of a report run (15-T8): one page of the report, the data freshness and
+ * the metrics whose source contract is not available yet. The search, the selects and the bounds of
+ * the filter bar travel to the Backoffice (`queryChange`), which filters and pages every row: the
+ * names of courses and challenges live in other services, so the search is resolved here over the
+ * texts of the values each dimension takes (`dimensionOptions`) and sent as those values. The
+ * help of the survey metrics sits beside the heading. Whatever the host projects goes between the
+ * heading and the notices (the download of the file).
  */
 @Component({
   selector: 'app-report-results',
@@ -102,11 +138,14 @@ export class ReportResultsComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
-  /** The report as the page loaded it: every row, up to the cap of the builder. */
+  /** The page of the report the Backoffice answered for the query on screen. */
   readonly response = input.required<ReportRunResponse>();
 
   /** True while the report loads; marks the results busy for assistive technology. */
   readonly loading = input(false);
+
+  /** Run on display: a new run starts with no search, no filter and the first page. */
+  readonly runId = input(0);
 
   /** Resolved course names by id, when the caller has them. */
   readonly courseNames = input<ReadonlyMap<string, string>>(new Map());
@@ -114,18 +153,77 @@ export class ReportResultsComponent {
   /** Resolved challenge titles by id, when the caller has them. */
   readonly challengeNames = input<ReadonlyMap<string, string>>(new Map());
 
+  /**
+   * The values each dimension takes, for its select and for the search. A dimension whose values
+   * are not known yet, or could not be read, is left out: the search never sends it.
+   */
+  readonly dimensionOptions = input<ReportDimensionOptions>({});
+
+  /** Whether the values a dimension is missing are still on their way or could not be read. */
+  readonly optionsState = input<ReportOptionsState>('ready');
+
+  /** Asks again for the values that could not be read. */
+  readonly retryOptions = output<void>();
+
+  /** The page and the filters to ask for; emitted whenever they change. */
+  readonly queryChange = output<ReportResultsQuery>();
+
   protected readonly help = REPORT_BUILDER_HELP_TOPICS;
 
   /** Rows per page to choose from. */
   protected readonly pageSizeOptions = PAGE_SIZE_OPTIONS.dense;
 
-  /** Search and filters in force. */
-  protected readonly filters = signal<ReportTableFilters>(NO_FILTERS);
+  /** Search and filters in force; a new run clears them. */
+  protected readonly filters = linkedSignal<number, ReportTableFilters>({
+    source: () => this.runId(),
+    computation: () => NO_FILTERS,
+  });
 
-  /** Zero-based page asked for; the one shown is clamped to the rows left by the filters. */
-  private readonly requestedPage = signal(0);
+  /** Zero-based page asked for; a new run, a filter or a new size goes back to the first. */
+  private readonly requestedPage = linkedSignal<unknown, number>({
+    source: () => ({ run: this.runId(), filters: this.filters(), size: this.pageSize() }),
+    computation: () => 0,
+  });
 
   protected readonly pageSize = persistedPageSize(PAGE_SIZE.dense);
+
+  /** The query of the table, as the Backoffice reads it. */
+  private readonly query = computed<ReportResultsQuery>(
+    () => {
+      const filters = this.filters();
+      const { groupBy, metrics } = this.response();
+      return {
+        page: this.requestedPage(),
+        size: this.pageSize(),
+        ...optional('include', includeOf(filters, groupBy)),
+        ...optional('includeAny', searchOf(filters.query, groupBy, this.dimensionOptions())),
+        ...optional('ranges', rangesOf(filters, metrics)),
+      };
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  /**
+   * Why the search leaves some dimension out: its values are on their way, or could not be read.
+   * Null when nothing is typed or every dimension can be searched, so a search that matches nothing
+   * is never mistaken for one that could not be made.
+   */
+  protected readonly searchNotice = computed<'loading' | 'error' | null>(() => {
+    if (this.filters().query.trim() === '' || this.optionsState() === 'ready') {
+      return null;
+    }
+    const options = this.dimensionOptions();
+    return this.response().groupBy.some(dimension => options[dimension] === undefined)
+      ? (this.optionsState() as 'loading' | 'error')
+      : null;
+  });
+
+  constructor() {
+    effect(() => {
+      const query = this.query();
+      untracked(() => this.queryChange.emit(query));
+    });
+  }
 
   /** Dimension columns first, then one column per metric, in the order requested. */
   readonly columns = computed<GenericTableColumn[]>(() => {
@@ -143,8 +241,8 @@ export class ReportResultsComponent {
     ];
   });
 
-  /** Every row of the report as the table draws it and the filters read it. */
-  protected readonly tableRows = computed<ReportTableRow[]>(() => {
+  /** The rows of the page on screen: what the table draws. */
+  readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const { groupBy, metrics, rows } = this.response();
     const names: DimensionNames = {
@@ -153,48 +251,29 @@ export class ReportResultsComponent {
     };
     return rows.map(row => {
       const cells: Record<string, string | number> = {};
-      const dimensions: Record<string, string> = {};
-      const values: Record<string, number | null> = {};
       for (const dimension of groupBy) {
-        const text = dimensionCell(dimension, row.dimensions[dimension], names, this.i18n);
-        cells[dimension] = text;
-        dimensions[dimension] = text;
+        cells[dimension] = dimensionCell(dimension, row.dimensions[dimension], names, this.i18n);
       }
       for (const metric of metrics) {
-        const value = row.values[metric] ?? null;
-        cells[metric] = value ?? MISSING_VALUE;
-        values[metric] = value;
+        cells[metric] = row.values[metric] ?? MISSING_VALUE;
       }
-      return {
-        cells,
-        dimensions,
-        values,
-        haystack: normalizeText(Object.values(dimensions).join(' ')),
-      };
+      return cells;
     });
   });
 
-  /** The rows left by the search and the filters. */
-  private readonly matchingRows = computed(() =>
-    this.tableRows().filter(row => rowMatches(row, this.filters())),
+  /** Rows the search and the filters leave, on every page. */
+  protected readonly total = computed(() => this.response().totalElements);
+
+  /**
+   * Whether the report itself has no row, before any filter: then there is nothing to filter. A
+   * Backoffice that predates `unfiltered_elements` is read by its total.
+   */
+  protected readonly reportEmpty = computed(
+    () => (this.response().unfilteredElements ?? this.response().totalElements) === 0,
   );
 
-  /** How many rows the search and the filters leave. */
-  protected readonly total = computed(() => this.matchingRows().length);
-
-  /** Page on screen, zero-based. */
-  protected readonly page = computed(() => {
-    const last = Math.max(0, Math.ceil(this.total() / this.pageSize()) - 1);
-    return Math.min(this.requestedPage(), last);
-  });
-
-  /** The rows of the page on screen: what the table draws. */
-  readonly rows = computed<GenericTableRow[]>(() => {
-    const start = this.page() * this.pageSize();
-    return this.matchingRows()
-      .slice(start, start + this.pageSize())
-      .map(row => row.cells);
-  });
+  /** Page on screen, zero-based, as the Backoffice answered it. */
+  protected readonly page = computed(() => this.response().page);
 
   /** Everything fits in the smallest page: no pager. */
   protected readonly showPager = computed(() => this.total() > PAGE_SIZE_OPTIONS.dense[0]);
@@ -205,20 +284,15 @@ export class ReportResultsComponent {
   /** Metrics with a bound in force; they live in the disclosure of the bar. */
   protected readonly activeRanges = computed(() => activeRangeCount(this.filters()));
 
-  /** One select per dimension of the report, with the values the rows take. */
+  /** One select per dimension of the report, with the values it takes. */
   protected readonly dimensionFilters = computed<DimensionFilter[]>(() => {
-    const lang = this.i18n.lang();
+    this.i18n.lang();
     const all: GenericSelectOption = { value: '', label: this.i18n.t('common.filters.all') };
+    const options = this.dimensionOptions();
     return this.response().groupBy.map(dimension => ({
       dimension,
       label: dimensionLabel(dimension, this.i18n),
-      options: [
-        all,
-        ...distinctValues(this.tableRows(), dimension, lang).map(text => ({
-          value: text,
-          label: text,
-        })),
-      ],
+      options: [all, ...(options[dimension] ?? [])],
     }));
   });
 
@@ -258,11 +332,6 @@ export class ReportResultsComponent {
   /** Whether the run has a survey metric, which is what the help beside the heading explains. */
   protected readonly hasSurvey = computed(() => hasSurveyMetric(this.response().metrics));
 
-  /** True when the report has more rows than the builder loads: what is shown is the first part. */
-  protected readonly truncated = computed(
-    () => this.response().totalElements > this.response().rows.length,
-  );
-
   /** The metrics and the grouping of the report, read under the heading. */
   protected readonly subtitle = computed(() => {
     this.i18n.lang();
@@ -286,7 +355,6 @@ export class ReportResultsComponent {
 
   protected onQueryChange(query: string): void {
     this.filters.update(current => ({ ...current, query }));
-    this.requestedPage.set(0);
   }
 
   protected onDimensionChange(dimension: string, chosen: string | undefined): void {
@@ -294,7 +362,6 @@ export class ReportResultsComponent {
       ...current,
       dimensions: { ...current.dimensions, [dimension]: chosen ?? '' },
     }));
-    this.requestedPage.set(0);
   }
 
   /** Sets one bound ("min" or "max") of the range filter of a metric column. */
@@ -303,12 +370,10 @@ export class ReportResultsComponent {
       ...current,
       ranges: { ...current.ranges, [metric]: { ...this.rangeOf(metric), [bound]: value } },
     }));
-    this.requestedPage.set(0);
   }
 
   protected clearFilters(): void {
     this.filters.set(NO_FILTERS);
-    this.requestedPage.set(0);
   }
 
   protected onPageChange(page: number): void {
@@ -318,9 +383,67 @@ export class ReportResultsComponent {
   protected onPageSizeChange(size: number): void {
     if (parsePageSize(size, 0) > 0) {
       this.pageSize.set(size);
-      this.requestedPage.set(0);
     }
   }
+}
+
+/** The field only when it has something to say, so an empty filter is not sent. */
+function optional<K extends string, T>(key: K, value: T[]): Partial<Record<K, T[]>> {
+  return value.length > 0 ? ({ [key]: value } as Partial<Record<K, T[]>>) : {};
+}
+
+/** The value chosen in each select of a dimension of the report. */
+function includeOf(
+  filters: ReportTableFilters,
+  groupBy: readonly ReportDimension[],
+): ReportDimensionFilter[] {
+  return groupBy
+    .filter(dimension => (filters.dimensions[dimension] ?? '') !== '')
+    .map(dimension => ({ dimension, values: [filters.dimensions[dimension]] }));
+}
+
+/**
+ * The search as the Backoffice reads it: for each dimension, the values whose text holds the
+ * search, accents and case aside. A row stays when one dimension matches. A search that matches no
+ * value of any dimension still sends the dimensions, empty, so no row stays. A dimension whose
+ * values are unknown is left out, and with none known nothing is sent: an empty list would keep no
+ * row and read as "no match".
+ */
+function searchOf(
+  query: string,
+  groupBy: readonly ReportDimension[],
+  options: ReportDimensionOptions,
+): ReportDimensionFilter[] {
+  const needle = normalizeText(query);
+  if (needle === '') {
+    return [];
+  }
+  return groupBy
+    .filter(dimension => options[dimension] !== undefined)
+    .map(dimension => ({
+      dimension,
+      values: (options[dimension] ?? [])
+        .filter(option => normalizeText(option.label).includes(needle))
+        .map(option => String(option.value)),
+    }));
+}
+
+/** The bounds typed for each metric column that are numbers. */
+function rangesOf(filters: ReportTableFilters, metrics: readonly ReportMetric[]): ReportRange[] {
+  const ranges: ReportRange[] = [];
+  for (const metric of metrics) {
+    const range = filters.ranges[metric];
+    const min = range ? parseBound(range.min) : null;
+    const max = range ? parseBound(range.max) : null;
+    if (min !== null || max !== null) {
+      ranges.push({
+        metric,
+        ...(min === null ? {} : { min }),
+        ...(max === null ? {} : { max }),
+      });
+    }
+  }
+  return ranges;
 }
 
 /** Names resolved by the caller for the dimensions that only carry an id. */
@@ -335,7 +458,7 @@ interface DimensionNames {
  * placeholder (never its id), and the week its raw value. A challenge without
  * a resolved title, the backend's `UNKNOWN` included, reads as unidentified.
  */
-function dimensionCell(
+export function dimensionCell(
   dimension: ReportDimension,
   value: string | null | undefined,
   names: DimensionNames,

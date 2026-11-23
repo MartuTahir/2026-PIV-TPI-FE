@@ -198,7 +198,8 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
 
     expect(host.querySelector('app-integrity-contact-form')).not.toBeNull();
     expect(host.textContent).toContain('ya fue descartada o confirmada');
-    expect(button(host, 'Actualizar historial')).toBeTruthy();
+    // A read that succeeded shows no retry action.
+    expect(button(host, 'Reintentar')).toBeUndefined();
   });
 
   it('reads the contact history of an open alert and shows the contacts it has', () => {
@@ -259,7 +260,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
   it('distinguishes loading, failed history and a successful empty query', () => {
     create();
     const host = fixture.nativeElement as HTMLElement;
-    expect(button(host, 'Consultando historial').disabled).toBe(true);
+    expect(button(host, 'Reintentar')).toBeUndefined();
     expect(host.textContent).not.toContain('no contiene contactos');
     httpMock
       .expectOne(req => req.url.endsWith(HISTORY_URL))
@@ -267,7 +268,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
     fixture.detectChanges();
     expect(host.textContent).toContain('No pudimos consultar los contactos');
     expect(host.textContent).not.toContain('no contiene contactos');
-    button(host, 'Actualizar historial').click();
+    button(host, 'Reintentar').click();
     fixture.detectChanges();
     httpMock.expectOne(req => req.url.endsWith(HISTORY_URL)).flush([]);
     fixture.detectChanges();
@@ -277,9 +278,11 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
   it('preserves older history as pending when a refresh fails', () => {
     mount(HISTORY);
     const host = fixture.nativeElement as HTMLElement;
-    button(host, 'Actualizar historial').click();
+    expect(button(host, 'Reintentar')).toBeUndefined();
+    type(host, 'Nuevo mensaje');
+    sendButton(host).click();
+    httpMock.expectOne(req => req.url.endsWith(CONTACT_URL)).error(new ProgressEvent('error'));
     fixture.detectChanges();
-    expect(host.textContent).toContain('La consulta anterior está pendiente');
     httpMock
       .expectOne(req => req.url.endsWith(HISTORY_URL))
       .flush({}, { status: 503, statusText: 'Failure' });
@@ -287,6 +290,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
     expect(host.textContent).toContain('Pasá por mi consulta.');
     expect(host.textContent).toContain('No pudimos consultar los contactos');
     expect(host.textContent).toContain('La consulta anterior está pendiente');
+    expect(button(host, 'Reintentar')).toBeTruthy();
   });
 
   it('refreshes after an uncertain contact without clearing or automatically resending the message', () => {
@@ -375,7 +379,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
     expect(host.textContent).toContain('La consulta anterior está pendiente');
     expect(host.textContent).toContain('Pasá por mi consulta.');
     expect(host.textContent).not.toContain('Internal history diagnostic');
-    button(host, 'Actualizar historial').click();
+    button(host, 'Reintentar').click();
     fixture.detectChanges();
     httpMock.expectOne(req => req.url.endsWith(HISTORY_URL)).flush([]);
     fixture.detectChanges();

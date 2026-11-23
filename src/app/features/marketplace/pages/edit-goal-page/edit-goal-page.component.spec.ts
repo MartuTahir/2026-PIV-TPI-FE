@@ -174,6 +174,45 @@ describe('EditGoalPageComponent', () => {
     expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
   });
 
+  describe('embedded in the side panel', () => {
+    async function renderEmbedded(): Promise<void> {
+      await renderAs('PROFESSOR');
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('returnTo', 'goals');
+      fixture.detectChanges();
+      http.expectOne('/api/market/courses/C1/goals/10').flush(sampleGoal);
+      http
+        .expectOne('/api/market/courses/C1/catalog/manage?purpose=GOAL_REWARD&page=0&size=20')
+        .flush(catalogPage([]));
+      http.expectOne('/api/market/templates').flush([]);
+      await settle();
+    }
+
+    it('draws no page header or back link and edits in the single layout', async () => {
+      await renderEmbedded();
+
+      const host = elementOf(fixture);
+      expect(host.querySelector('h1')).toBeNull();
+      expect(host.querySelector('app-back-link')).toBeNull();
+      expect(host.querySelector('.goal-form.is-single')).not.toBeNull();
+    });
+
+    it('goes back to the section list on cancel and after saving', async () => {
+      await renderEmbedded();
+      const navigateSpy = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+      fixture.componentInstance.goBack();
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
+      navigateSpy.mockClear();
+
+      fixture.componentInstance.onSubmit({ request: { title: 'Otra' }, asDraft: false });
+      http.expectOne('/api/market/courses/C1/goals/10').flush({ ...sampleGoal, title: 'Otra' });
+      await settle();
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'C1', 'market', 'goals']);
+    });
+  });
+
   describe('save and publish a draft goal (Task-11816)', () => {
     const draftGoal: GoalProfessorView = {
       ...sampleGoal,

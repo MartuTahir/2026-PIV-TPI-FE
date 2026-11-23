@@ -73,8 +73,8 @@ export const cohortMembershipGuard: CanActivateFn = route => {
     /^general\/(?:sections\/:sectionId\/)?(?:(?:content|challenge|subsection)\/new|(?:content|challenge)\/:nodeId\/edit)$/.test(
       childPath,
     );
+  const gestor = authoringPath && tokenStore.roles().includes('GESTOR');
   if (authoringPath) {
-    const gestor = tokenStore.roles().includes('GESTOR');
     if (!gestor && permissions.can('editRoadmap')) {
       cohortFacade.loadCohort(cohortId);
       return true;
@@ -89,6 +89,18 @@ export const cohortMembershipGuard: CanActivateFn = route => {
     }),
     catchError((error: unknown): Observable<boolean | ReturnType<Router['parseUrl']>> => {
       if (isMembershipAccessDenied(error)) {
+        if (gestor && errorStatus(error) === 403) {
+          // A GESTOR without a teaching assignment gets the page's actionable message, not the
+          // generic access-denied one: a read-only membership makes the page explain it.
+          cohortFacade.setMembership({
+            courseCohortId: cohortId,
+            role: 'GESTOR',
+            canRead: true,
+            canWrite: false,
+          });
+          cohortFacade.loadCohort(cohortId);
+          return of(true);
+        }
         return of(router.parseUrl(ACCESS_DENIED_PATH));
       }
       // A server or network failure is not a missing permission: open the cohort so its layout

@@ -1,193 +1,205 @@
 import {
+  accessPanel,
+  arrows,
+  candidates,
   card,
   expect,
-  footerStatus,
-  inspector,
+  map,
+  MAP_URL,
+  nodePopover,
+  nodeRequirementsUrl,
+  nodeRow,
   openLearningMap,
+  PAGE_LOAD_TIMEOUT,
+  sidePanel,
   test,
   TEST_TIMEOUT,
-  unlockOption,
+  unitRow,
 } from './roadmap-teacher.fixtures';
+import type { Page } from '@playwright/test';
+
+/** Opens the prerequisites of a node directly, as «Regla de nodo» does, and waits for its list. */
+async function openNodeRule(page: Page, nodeId: string, name: string): Promise<void> {
+  await page.goto(nodeRequirementsUrl(nodeId));
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Prerrequisitos de ${name}`, {
+    timeout: PAGE_LOAD_TIMEOUT,
+  });
+  await expect(unitRow(page, 'Fundamentos')).toBeVisible();
+}
 
 /**
- * The teacher's learning map (`/roadmap/teacher/course/:id/graph`, «Mapa de aprendizaje» tab):
- * regions and cards on the map, and the node view of the inspector with its «Desbloqueo» tab,
- * per-node drafts and the footer that saves or discards them.
+ * The teacher's learning map (`/roadmap/teacher/course/:id/map`, «Mapa de aprendizaje» tab):
+ * regions and cards, the course summary beside them, the popover and read-only inspector of a
+ * selected node, and the node rule that «Regla de nodo» (⋮ menu) edits on the prerequisites screen.
  *
- * Sources: docs/roadmap/learning-map-editor.md («What the map shows») and
- * docs/roadmap/learning-map-inspector.md («Node view», «Unlock tab», «Add requirement popover»,
- * «Drafts and saving»). Every request is answered by the fake backend of
- * `roadmap-teacher.fixtures.ts`; rule writes are asserted with their exact wire body.
+ * Every request is answered by the fake backend of `roadmap-teacher.fixtures.ts`; rule writes are
+ * asserted with their exact wire body.
  */
 test.describe('learning map editor', () => {
   test.describe.configure({ timeout: TEST_TIMEOUT });
   test.use({ viewport: { width: 1600, height: 1000 } });
 
-  test.beforeEach(async ({ page, backend }) => {
-    void backend;
-    await openLearningMap(page);
-  });
-
   /*
-   * Flow: opening the tab draws the course as regions, cards and the saved REQUIRES arrow, and the
-   * inspector opens on the first node with a saved rule.
-   * Source: learning-map-editor.md «What the map shows»; graph-editor-page `selectedId` (first node
-   * with a rule); learning-map-inspector.md «Node view» (head and Conexiones).
    * Given a course of four units and seven nodes where «Condicionales» requires «Variables y tipos»
    * When the teacher opens «Mapa de aprendizaje»
-   * Then every unit is a region with its node count, every node a card, one solid arrow is drawn,
-   *   and the inspector shows «Condicionales» with its status line and one incoming connection.
+   * Then every unit is a region with its cards, the only saved rule is one arrow and the card says
+   *   what unlocks it, and the side panel sums up the course while nothing is selected.
    */
-  test('draws regions, cards and the saved arrow, and opens the first node with a rule', async ({
-    page,
-  }) => {
-    const map = page.getByRole('group', { name: 'Mapa de aprendizaje del curso' });
-    // «1 nodo» or «1 nodos»: today the count has no singular form, which these checks do not pin.
-    for (const [name, count] of [
-      ['Fundamentos', /\b3 nodos\b/],
-      ['Estructuras de datos', /\b2 nodos\b/],
-      ['Algoritmos', /\b1 nodos?\b/],
-      ['Proyecto integrador', /\b1 nodos?\b/],
-    ] as const) {
-      const region = map.getByRole('region', { name });
-      await expect(region).toBeVisible();
-      await expect(region).toContainText(count);
-    }
-    await expect(card(page, 'n-2')).toContainText('Condicionales');
-    await expect(card(page, 'n-2')).toContainText('Desafío práctico');
-    // The lock glyph marks the only node with an unlock rule.
-    await expect(page.locator('[data-node] .card-lock')).toHaveCount(1);
-    await expect(card(page, 'n-2').locator('.card-lock')).toHaveCount(1);
-    await expect(page.locator('svg.edges path.edge')).toHaveCount(1);
-
-    const panel = inspector(page);
-    await expect(panel.getByRole('heading', { level: 3, name: 'Condicionales' })).toBeVisible();
-    await expect(panel).toContainText('Desafío práctico · Fundamentos');
-    await expect(panel.locator('.unlock-state')).toContainText('1 requisito');
-    await expect(card(page, 'n-2')).toHaveAttribute('aria-pressed', 'true');
-
-    const toggle = panel.getByRole('button', { name: /^Conexiones/ });
-    await expect(toggle).toContainText('1');
-    await toggle.click();
-    const connections = panel.locator('#graph-connections');
-    await expect(connections.getByRole('heading', { name: 'Entrantes' })).toBeVisible();
-    await expect(connections.locator('[data-relation-key]')).toHaveCount(1);
-    await expect(connections).toContainText('Variables y tipos');
-    await expect(footerStatus(page)).toHaveText('Guardado');
-    await expect(panel.getByRole('button', { name: 'Guardar', exact: true })).toBeDisabled();
-  });
-
-  /*
-   * Flow: pressing a card selects it; the inspector head follows with name, «type · unit», one
-   * status line and, when there are any, «Conexiones».
-   * Source: learning-map-inspector.md «Node view» (Head and Conexiones rows).
-   * Given the map is open on «Condicionales»
-   * When the teacher presses «Bucles», then «Variables y tipos»
-   * Then «Bucles» reads «Se desbloquea automáticamente» with no connections, and «Variables y
-   *   tipos» lists «Condicionales» under «Salientes».
-   */
-  test('selecting a node shows its name, status line and connections', async ({ page }) => {
-    const panel = inspector(page);
-    await card(page, 'n-3').click();
-    await expect(card(page, 'n-3')).toHaveAttribute('aria-pressed', 'true');
-    await expect(panel.getByRole('heading', { level: 3, name: 'Bucles' })).toBeVisible();
-    await expect(panel).toContainText('Desafío teórico · Fundamentos');
-    await expect(panel.locator('.unlock-state')).toContainText('Se desbloquea automáticamente');
-    await expect(panel.getByRole('button', { name: /^Conexiones/ })).toHaveCount(0);
-
-    await card(page, 'n-1').click();
-    await expect(panel.getByRole('heading', { level: 3, name: 'Variables y tipos' })).toBeVisible();
-    await panel.getByRole('button', { name: /^Conexiones/ }).click();
-    const connections = panel.locator('#graph-connections');
-    await expect(connections.getByRole('heading', { name: 'Salientes' })).toBeVisible();
-    await expect(connections).toContainText('Condicionales');
-  });
-
-  /*
-   * Flow: «Con requisitos», the «+ Agregar» popover search and «Guardar» write a node's first rule.
-   * Source: learning-map-inspector.md «Unlock tab» (steps 1 and 4), «Add requirement popover»
-   * (accent-insensitive search, click adds at once, popover stays open, «Listo») and «Drafts and
-   * saving»; wire body per rule-wire.contract.spec.ts (flat rule → BackendRulesRequest).
-   * Given «Bucles» unlocks automatically
-   * When the teacher picks «Con requisitos», searches «VARIAB» in «+ Agregar», adds «Variables y
-   *   tipos», closes with «Listo» and presses «Guardar»
-   * Then the footer reads «Sin guardar» until the save, and PATCH /api/roadmap/nodes/n-3/rules goes
-   *   with { mode: AND, prerequisite_node_ids: [n-1] }; the card gets its lock and arrow.
-   */
-  test('adds a requirement from the «+ Agregar» popover and saves the rule', async ({
+  test('draws regions, cards and the saved arrow beside the course summary', async ({
     page,
     backend,
   }) => {
-    const panel = inspector(page);
-    await card(page, 'n-3').click();
-    await panel.getByRole('tab', { name: 'Desbloqueo' }).click();
-    await expect(panel.getByRole('radio', { name: 'Automático' })).toBeChecked();
-    await expect(panel.getByRole('button', { name: 'Agregar requisito' })).toHaveCount(0);
+    void backend;
+    await openLearningMap(page);
 
-    await unlockOption(page, 'Con requisitos').click();
-    await expect(panel).toContainText('Todavía no hay requisitos.');
-    await panel.getByRole('button', { name: 'Agregar requisito' }).click();
+    await expect(page.getByRole('main')).toContainText('4 unidades');
+    await expect(page.getByRole('main')).toContainText('7 nodos');
+    await expect(page.getByRole('main')).toContainText('1 prerrequisito');
+    for (const [name, count] of [
+      ['Fundamentos', 3],
+      ['Estructuras de datos', 2],
+      ['Algoritmos', 1],
+      ['Proyecto integrador', 1],
+    ] as const) {
+      const region = map(page).getByRole('region', { name });
+      await expect(region).toBeVisible();
+      await expect(region.getByRole('listitem')).toHaveCount(count);
+    }
+    await expect(card(page, 'n-2')).toContainText('Condicionales');
+    await expect(card(page, 'n-2')).toContainText('Desafío práctico');
+    await expect(card(page, 'n-2')).toHaveAccessibleName(/Se desbloquea con Variables y tipos/);
+    await expect(card(page, 'n-3')).toHaveAccessibleName(/Sin prerrequisitos/);
+    await expect(arrows(page)).toHaveCount(1);
+    await expect(arrows(page)).toHaveAccessibleName('«Condicionales» requiere «Variables y tipos»');
 
-    const search = page.getByRole('searchbox', { name: 'Buscar nodo' });
-    await expect(search).toBeVisible();
-    await search.fill('VARIAB');
-    const row = page.locator('.picker-row', { hasText: 'Variables y tipos' });
-    await expect(row).toHaveCount(1);
-    await expect(page.locator('.picker-row')).toHaveCount(1);
-    await row.click();
-    // Added at once; the popover stays open on the same results.
-    await expect(row).toHaveAttribute('aria-pressed', 'true');
-    await expect(row).toContainText('Ya está en la regla');
-    await page.getByRole('button', { name: 'Listo' }).click();
-    await expect(search).toBeHidden();
-
-    await expect(panel.locator('.requirement-list')).toContainText('Variables y tipos');
-    await expect(footerStatus(page)).toContainText('Sin guardar');
-    await expect(card(page, 'n-3')).toContainText('sin guardar');
-    await expect(page.locator('svg.edges path.pending-link')).toHaveCount(1);
-    expect(backend.ruleWrites).toEqual([]);
-
-    await panel.getByRole('button', { name: 'Guardar', exact: true }).click();
-
-    await expect
-      .poll(() => backend.lastWriteTo('/api/roadmap/nodes/n-3/rules'))
-      .toEqual({ mode: 'AND', prerequisite_node_ids: ['n-1'] });
-    expect(backend.ruleWrites).toHaveLength(1);
-    await expect(footerStatus(page)).toHaveText('Guardado');
-    await expect(card(page, 'n-3').locator('.card-lock')).toHaveCount(1);
-    await expect(card(page, 'n-3')).not.toContainText('sin guardar');
-    await expect(page.locator('svg.edges path.edge')).toHaveCount(2);
+    const summary = sidePanel(page, 'Programación I');
+    await expect(summary.getByRole('heading', { name: 'Programación I' })).toBeVisible();
+    // Nodos, Relaciones and Secciones come first; the keyboard shortcuts follow.
+    await expect(summary.getByRole('definition').nth(0)).toHaveText('7');
+    await expect(summary.getByRole('definition').nth(1)).toHaveText('1');
+    await expect(summary.getByRole('definition').nth(2)).toHaveText('4');
+    await expect(page.getByRole('status').filter({ hasText: 'Todo guardado' })).toBeVisible();
   });
 
   /*
-   * Flow: «Cualquiera» plus a minimum XP cannot travel as a flat list, so the rule goes as a tree.
-   * Source: learning-map-inspector.md «Unlock tab» (steps 2 and 3); rule-wire.contract.spec.ts
-   * («min_xp on the root group», BackendRuleTreeRequest).
-   * Given «Condicionales» requires «Variables y tipos»
-   * When the teacher adds «Bucles», switches «Cumplimiento» to «Cualquiera», types 120 in «XP
-   *   mínimo» and saves
-   * Then PATCH /api/roadmap/nodes/n-2/rules goes with { rule: { op: OR, operands: [n-1, n-3],
-   *   min_xp: 120 } }, leaves in course order.
+   * Given the map is open
+   * When the teacher presses «Bucles», then «Variables y tipos»
+   * Then the card is pressed and its popover offers «Editar», «Cambiar» and its ⋮ menu; the side
+   *   panel reads the node (type, unit) with «Conexiones»: «Bucles» has none, «Variables y tipos»
+   *   unlocks «Condicionales». Nothing is written.
    */
-  test('saves «Cualquiera» with a minimum XP as a rule tree', async ({ page, backend }) => {
-    const panel = inspector(page);
-    await expect(panel.getByRole('heading', { level: 3, name: 'Condicionales' })).toBeVisible();
-    await panel.getByRole('button', { name: 'Agregar requisito' }).click();
-    await page.getByRole('searchbox', { name: 'Buscar nodo' }).fill('bucles');
-    await page.locator('.picker-row', { hasText: 'Bucles' }).click();
-    await page.getByRole('button', { name: 'Listo' }).click();
+  test('selecting a node opens its popover and its read-only connections', async ({
+    page,
+    backend,
+  }) => {
+    await openLearningMap(page);
 
-    const match = panel.getByRole('group', { name: 'Cumplimiento' });
+    await card(page, 'n-3').click();
+    await expect(card(page, 'n-3')).toHaveAttribute('aria-pressed', 'true');
+    const popover = nodePopover(page);
+    await expect(popover).toContainText('Bucles');
+    await expect(popover).toContainText('Desafío teórico');
+    await expect(popover.getByRole('button', { name: 'Editar' })).toBeVisible();
+    await expect(popover.getByRole('button', { name: 'Cambiar' })).toBeVisible();
+    await expect(popover.getByRole('button', { name: 'Acciones de Bucles' })).toBeVisible();
+
+    const loops = sidePanel(page, 'Bucles');
+    await expect(loops.getByRole('heading', { level: 3, name: 'Bucles' })).toBeVisible();
+    await expect(loops).toContainText('Desafío teórico');
+    await expect(loops).toContainText('Fundamentos');
+    await expect(loops.getByRole('region', { name: 'Necesita' })).toContainText(
+      'Todavía no hay conexiones aquí.',
+    );
+
+    await card(page, 'n-1').click();
+    const variables = sidePanel(page, 'Variables y tipos');
+    await expect(
+      variables.getByRole('heading', { level: 3, name: 'Variables y tipos' }),
+    ).toBeVisible();
+    await expect(variables.getByRole('region', { name: 'Desbloquea' })).toContainText(
+      'Condicionales',
+    );
+    expect(backend.ruleWrites).toEqual([]);
+  });
+
+  /*
+   * Given «Bucles» unlocks automatically
+   * When the teacher opens «Regla de nodo» from its ⋮ menu, unfolds «Fundamentos» (its own unit,
+   *   which cannot be picked whole), checks «Variables y tipos» and presses «Guardar y volver»
+   * Then nothing is written until the save, PATCH /api/roadmap/nodes/n-3/rules goes as a one-leaf
+   *   tree, and back on the map «Bucles» says what unlocks it and a second arrow is drawn.
+   */
+  test('«Regla de nodo» in the ⋮ menu saves the first requirement of a node', async ({
+    page,
+    backend,
+  }) => {
+    await openLearningMap(page);
+    await card(page, 'n-3').click();
+    await nodePopover(page).getByRole('button', { name: 'Acciones de Bucles' }).click();
+    await page.getByRole('menuitem', { name: 'Regla de nodo' }).click();
+
+    await expect(page).toHaveURL(/\/requirements\?owner=node&id=n-3&/, {
+      timeout: PAGE_LOAD_TIMEOUT,
+    });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Prerrequisitos de Bucles', {
+      timeout: PAGE_LOAD_TIMEOUT,
+    });
+    // Its own unit holds the node: it cannot be required whole, only its other nodes.
+    await expect(unitRow(page, 'Fundamentos')).toBeDisabled();
+    const panel = accessPanel(page);
+    await expect(panel).toContainText('Ningún elemento seleccionado');
+    await expect(panel).toContainText('El nodo estará disponible automáticamente.');
+
+    await page.getByRole('button', { name: 'Ver el contenido de Fundamentos' }).click();
+    await nodeRow(page, 's-1', 'Variables y tipos').click();
+    await expect(nodeRow(page, 's-1', 'Variables y tipos')).toHaveAttribute('aria-pressed', 'true');
+    await expect(panel).toContainText('1 nodo seleccionado');
+    await expect(panel).toContainText('Requiere Variables y tipos');
+    await expect(panel.locator('.foot-status')).toContainText('Cambios sin guardar');
+    expect(backend.ruleWrites).toEqual([]);
+
+    await panel.getByRole('button', { name: 'Guardar y volver' }).click();
+
+    await expect
+      .poll(() => backend.lastWriteTo('/api/roadmap/nodes/n-3/rules'))
+      .toEqual({ rule: { op: 'AND', operands: [{ element_id: 'n-1' }] } });
+    expect(backend.ruleWrites).toHaveLength(1);
+    await expect(page).toHaveURL(`${MAP_URL}?requirementsUpdated=n-3`, {
+      timeout: PAGE_LOAD_TIMEOUT,
+    });
+    await expect(card(page, 'n-3')).toHaveAccessibleName(/Se desbloquea con Variables y tipos/, {
+      timeout: PAGE_LOAD_TIMEOUT,
+    });
+    await expect(arrows(page)).toHaveCount(2);
+  });
+
+  /*
+   * Given «Condicionales» requires «Variables y tipos»
+   * When the teacher adds «Bucles», switches «¿Qué debe completar?» to «Cualquiera», adds «+ XP
+   *   mínimo» with 120 and saves
+   * Then PATCH /api/roadmap/nodes/n-2/rules goes as a tree with `min_xp` on its root.
+   */
+  test('«Cualquiera» with a minimum XP saves the node rule as a tree', async ({
+    page,
+    backend,
+  }) => {
+    await openNodeRule(page, 'n-2', 'Condicionales');
+    const panel = accessPanel(page);
+    await expect(panel).toContainText('1 nodo seleccionado');
+
+    await page.getByRole('button', { name: 'Ver el contenido de Fundamentos' }).click();
+    await nodeRow(page, 's-1', 'Bucles').click();
+    await expect(panel).toContainText('2 nodos seleccionados');
+    const match = panel.getByRole('group', { name: '¿Qué debe completar?' });
     await match.getByRole('button', { name: 'Cualquiera' }).click();
     await expect(match.getByRole('button', { name: 'Cualquiera' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+    await panel.getByRole('button', { name: '+ XP mínimo' }).click();
     await panel.getByRole('spinbutton', { name: 'XP mínimo (opcional)' }).fill('120');
-    await expect(panel.locator('.requirement-list .requirement')).toHaveCount(2);
-    await expect(footerStatus(page)).toContainText('Sin guardar');
 
-    await panel.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await panel.getByRole('button', { name: 'Guardar y volver' }).click();
 
     await expect
       .poll(() => backend.lastWriteTo('/api/roadmap/nodes/n-2/rules'))
@@ -198,60 +210,64 @@ test.describe('learning map editor', () => {
           min_xp: 120,
         },
       });
-    await expect(footerStatus(page)).toHaveText('Guardado');
   });
 
   /*
-   * Flow: «Automático» empties the draft as an unsaved change and «Descartar» restores the saved
-   * rule without any request.
-   * Source: learning-map-inspector.md «Unlock tab» (`stashedDraft`) and «Node view» (footer
-   * «Descartar» only when there are changes).
    * Given «Condicionales» requires «Variables y tipos» (saved)
-   * When the teacher picks «Automático», then presses «Descartar»
-   * Then the requirements disappear with «Sin guardar», and after discarding «Con requisitos» is
-   *   back with «Variables y tipos», the footer reads «Guardado» and nothing was written.
+   * When the teacher unchecks it, then presses «Descartar»
+   * Then the rule empties with «Cambios sin guardar», and discarding brings the saved requirement
+   *   back with «Guardado» and nothing written.
    */
-  test('«Automático» drafts an open node and «Descartar» restores the saved rule', async ({
-    page,
-    backend,
-  }) => {
-    const panel = inspector(page);
-    await expect(panel.getByRole('heading', { level: 3, name: 'Condicionales' })).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Descartar' })).toHaveCount(0);
+  test('«Descartar» restores the saved rule without writing', async ({ page, backend }) => {
+    await openNodeRule(page, 'n-2', 'Condicionales');
+    const panel = accessPanel(page);
+    await candidates(page)
+      .getByRole('button', { name: /^Seleccionados/ })
+      .click();
+    await page.getByRole('button', { name: /^Variables y tipos/ }).click();
 
-    await unlockOption(page, 'Automático').click();
-
-    await expect(panel.getByRole('radio', { name: 'Automático' })).toBeChecked();
-    await expect(panel.locator('.requirement-list')).toHaveCount(0);
-    await expect(panel.getByRole('group', { name: 'Cumplimiento' })).toHaveCount(0);
-    await expect(footerStatus(page)).toContainText('Sin guardar');
-    await expect(card(page, 'n-2')).toContainText('sin guardar');
+    await expect(panel).toContainText('Ningún elemento seleccionado');
+    await expect(panel).toContainText('Sin prerrequisitos');
+    await expect(panel.locator('.foot-status')).toContainText('Cambios sin guardar');
 
     await panel.getByRole('button', { name: 'Descartar' }).click();
 
-    await expect(panel.getByRole('radio', { name: 'Con requisitos' })).toBeChecked();
-    await expect(panel.locator('.requirement-list')).toContainText('Variables y tipos');
-    await expect(footerStatus(page)).toHaveText('Guardado');
+    await expect(panel).toContainText('1 nodo seleccionado');
+    await expect(panel).toContainText('Requiere Variables y tipos');
+    await expect(panel.locator('.foot-status')).toHaveText('Guardado');
     await expect(panel.getByRole('button', { name: 'Descartar' })).toHaveCount(0);
-    await expect(card(page, 'n-2')).not.toContainText('sin guardar');
     expect(backend.ruleWrites).toEqual([]);
   });
 
   /*
-   * Flow: removing the last requirement with its × keeps the node in «Con requisitos».
-   * Source: learning-map-inspector.md «Casos borde» («Removing the last requirement in Con
-   * requisitos»).
    * Given «Condicionales» requires only «Variables y tipos»
-   * When the teacher presses «Quitar requisito Variables y tipos»
-   * Then «Con requisitos» stays checked with the empty-list hint, and the footer reads «Sin guardar».
+   * When the teacher unchecks it and saves
+   * Then PATCH /api/roadmap/nodes/n-2/rules goes with an empty tree and, back on the map, the node
+   *   opens on entering and its arrow is gone.
    */
-  test('removing the last requirement keeps «Con requisitos»', async ({ page, backend }) => {
-    const panel = inspector(page);
-    await panel.getByRole('button', { name: 'Quitar requisito Variables y tipos' }).click();
+  test('unchecking the last requirement saves an empty rule and opens the node', async ({
+    page,
+    backend,
+  }) => {
+    await openNodeRule(page, 'n-2', 'Condicionales');
+    const panel = accessPanel(page);
+    await candidates(page)
+      .getByRole('button', { name: /^Seleccionados/ })
+      .click();
+    await page.getByRole('button', { name: /^Variables y tipos/ }).click();
+    await expect(panel).toContainText('El nodo estará disponible automáticamente.');
 
-    await expect(panel.getByRole('radio', { name: 'Con requisitos' })).toBeChecked();
-    await expect(panel).toContainText('Todavía no hay requisitos.');
-    await expect(footerStatus(page)).toContainText('Sin guardar');
-    expect(backend.ruleWrites).toEqual([]);
+    await panel.getByRole('button', { name: 'Guardar y volver' }).click();
+
+    await expect
+      .poll(() => backend.lastWriteTo('/api/roadmap/nodes/n-2/rules'))
+      .toEqual({ rule: { op: 'AND', operands: [] } });
+    await expect(page).toHaveURL(`${MAP_URL}?requirementsUpdated=n-2`, {
+      timeout: PAGE_LOAD_TIMEOUT,
+    });
+    await expect(card(page, 'n-2')).toHaveAccessibleName(/Sin prerrequisitos/, {
+      timeout: PAGE_LOAD_TIMEOUT,
+    });
+    await expect(arrows(page)).toHaveCount(0);
   });
 });

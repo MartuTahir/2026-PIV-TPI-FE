@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { expect } from 'vitest';
 
+import { GenericDrawer } from '@2026-p4-fe/ui';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { ModelChoice } from '../../data-access/function-models.models';
+import { FunctionDraft, ModelChoice } from '../../data-access/function-models.models';
 import { ChatModerationCardComponent } from './chat-moderation-card.component';
 
 const classifier = (
@@ -49,15 +52,80 @@ describe('ChatModerationCardComponent', () => {
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ') ?? '';
 
-  it('showsItsNameAndTheTwoSelectors', () => {
+  const footerButton = (host: HTMLElement, label: string): HTMLButtonElement | undefined =>
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.drawer-actions button')).find(
+      button => button.textContent?.trim() === label,
+    );
+
+  const confirmDialogButton = (host: HTMLElement, label: string): HTMLButtonElement | undefined =>
+    Array.from(host.querySelectorAll<HTMLButtonElement>('generic-confirm-modal button')).find(
+      button => button.textContent?.trim() === label,
+    );
+
+  it('showsReadOnlyCredentialNoCourseLineSummaryLayoutAndAddButtonWithoutConnectors', () => {
     const host = render({ choices: CHOICES });
     card.drawerOpen.set(true);
     fixture.detectChanges();
 
-    expect(text(host)).toContain('Moderador del chat');
-    expect(text(host)).toContain('Principal');
-    expect(text(host)).toContain('Respaldo');
+    const drawer = fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
+    expect(drawer.title()).toBe('Moderador del chat');
+    expect(drawer.subtitle()).toBe(
+      'El principal se usa primero; si falla o agota cuota, se prueba el siguiente.',
+    );
+
+    const drawerBody = host.querySelector<HTMLElement>('.summary-drawer');
+    expect(drawerBody).not.toBeNull();
+    const drawerText = text(drawerBody!);
+    expect(drawerText).toContain('Credencial de API');
+    expect(drawerText).toContain('Organización');
+    expect(drawerText).toContain('Siempre usa la key de la organización.');
+    expect(drawerText).toContain(
+      'No se personaliza por curso: aplica igual en toda la plataforma.',
+    );
+    expect(drawerText).toContain('Modelo principal');
+    expect(drawerText).toContain('Respaldos');
+    expect(drawerText).toContain('Se usan en este orden si el anterior falla o agota cuota.');
+
+    const addBtn = host.querySelector<HTMLButtonElement>('.tier-add-btn');
+    expect(addBtn?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '+ Agregar modelo de respaldo (0 / 1)',
+    );
+    expect(host.querySelectorAll('generic-select').length).toBe(1);
+    expect(host.querySelector('.backup-card')).toBeNull();
+    expect(host.querySelector('.backup-handle')).toBeNull();
+    expect(host.querySelector('.tier-connector')).toBeNull();
+    expect(host.querySelector('.connector-badge')).toBeNull();
+    expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
+    expect(footerButton(host, 'Cancelar')).toBeDefined();
+  });
+
+  it('showsPrimerRespaldoWithQuitarWhenBackupIsAdded_andRemovesItOnQuitar', () => {
+    const host = render({ choices: CHOICES });
+    card.drawerOpen.set(true);
+    fixture.detectChanges();
+
+    host.querySelector<HTMLButtonElement>('.tier-add-btn')?.click();
+    fixture.detectChanges();
+
+    const backupCard = host.querySelector<HTMLElement>('.backup-card');
+    expect(backupCard).not.toBeNull();
+    expect(text(backupCard!)).toContain('Primer respaldo');
+    expect(text(backupCard!)).toContain('Quitar');
     expect(host.querySelectorAll('generic-select').length).toBe(2);
+    expect(host.querySelector('.tier-add-btn')).toBeNull();
+    expect(host.querySelector('.backup-handle')).toBeNull();
+    expect(host.querySelector('.tier-connector')).toBeNull();
+    expect(host.querySelector('.connector-badge')).toBeNull();
+    expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
+
+    host.querySelector<HTMLButtonElement>('.tier-remove-btn button')?.click();
+    fixture.detectChanges();
+
+    expect(host.querySelector('.backup-card')).toBeNull();
+    expect(host.querySelector('.tier-add-btn')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      '+ Agregar modelo de respaldo (0 / 1)',
+    );
   });
 
   it('failedToLoad_saysSoAndOffersRetry_withoutSelectorsThatWouldReplaceTheAssignment', () => {
@@ -123,6 +191,9 @@ describe('ChatModerationCardComponent', () => {
       card.drawerOpen.set(true);
       fixture.detectChanges();
 
+      expect(selects(host).length).toBe(1);
+      host.querySelector<HTMLButtonElement>('.tier-add-btn')?.click();
+      fixture.detectChanges();
       expect(selects(host).length).toBe(2);
       expect(card.principalOptions().map(option => option.value)).toEqual([
         'p2|omni-moderation-latest',
@@ -142,19 +213,30 @@ describe('ChatModerationCardComponent', () => {
       expect(card.backupOptions()[0].badge).toBeDefined();
     });
 
-    it('savesThePrincipalAndTheBackup_afterAChange', () => {
-      const host = render({ choices: CHOICES });
+    it('aplicarStaysDisabledWithoutChanges_andEmitsSaveRequestedAfterAChange', () => {
+      const host = render({
+        choices: CHOICES,
+        saved: { principal: 'p2|omni-moderation-latest', backups: [] },
+      });
       card.drawerOpen.set(true);
       fixture.detectChanges();
-      const saved: unknown[] = [];
-      card.saveRequested.subscribe(draft => saved.push(draft));
+      const saved: FunctionDraft[] = [];
+      card.saveRequested.subscribe(draft => {
+        saved.push(draft);
+        fixture.componentRef.setInput('busy', true);
+      });
+
+      expect(footerButton(host, 'Guardar')).toBeUndefined();
+      expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
 
       card.pickPrincipal('p1|openai/gpt-oss-safeguard-20b');
       card.pickBackup('p2|omni-moderation-latest');
       fixture.detectChanges();
       expect(card.dirty()).toBe(true);
-      expect(text(host)).toContain('Guardar');
-      card.save();
+      expect(footerButton(host, 'Aplicar')?.disabled).toBe(false);
+
+      footerButton(host, 'Aplicar')?.click();
+      fixture.detectChanges();
 
       expect(saved).toEqual([
         {
@@ -162,6 +244,17 @@ describe('ChatModerationCardComponent', () => {
           backups: ['p2|omni-moderation-latest'],
         },
       ]);
+      expect(card.drawerOpen()).toBe(true);
+      expect(footerButton(host, 'Guardando…')?.disabled).toBe(true);
+
+      fixture.componentRef.setInput('busy', false);
+      fixture.componentRef.setInput('saved', {
+        principal: 'p1|openai/gpt-oss-safeguard-20b',
+        backups: ['p2|omni-moderation-latest'],
+      });
+      fixture.detectChanges();
+
+      expect(card.drawerOpen()).toBe(false);
     });
 
     it('goesWithoutBackup_whenItIsCleared', () => {
@@ -194,6 +287,7 @@ describe('ChatModerationCardComponent', () => {
 
       expect(saved).toEqual([]);
       expect(card.sameModel()).toBe(true);
+      expect(footerButton(host, 'Aplicar')?.disabled).toBe(true);
       expect(text(host)).toContain('tienen que ser modelos distintos');
     });
 
@@ -210,7 +304,7 @@ describe('ChatModerationCardComponent', () => {
       const tested: string[] = [];
       card.testRequested.subscribe(ref => tested.push(ref));
       const probar = (): HTMLButtonElement[] =>
-        [...host.querySelectorAll('generic-button')]
+        [...host.querySelectorAll('.left-actions generic-button')]
           .map(button => button.querySelector('button'))
           .filter(
             (button): button is HTMLButtonElement => button?.textContent?.trim() === 'Probar',
@@ -256,10 +350,18 @@ describe('ChatModerationCardComponent', () => {
     });
 
     it('closingTheDrawerWithUnsavedChanges_asksFirst', () => {
-      render({
+      const host = render({
         choices: CHOICES,
         saved: { principal: 'p1|openai/gpt-oss-safeguard-20b', backups: [] },
       });
+      card.drawerOpen.set(true);
+      fixture.detectChanges();
+
+      footerButton(host, 'Cancelar')?.click();
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(false);
+      expect(card.drawerOpen()).toBe(false);
+
       card.drawerOpen.set(true);
       card.pickPrincipal('p2|omni-moderation-latest');
       fixture.detectChanges();
@@ -267,12 +369,27 @@ describe('ChatModerationCardComponent', () => {
       // The kit drawer closes itself on X, Esc and the backdrop, then says so.
       card.drawerOpen.set(false);
       card.requestClose();
+      fixture.detectChanges();
 
       expect(card.drawerOpen()).toBe(true);
       expect(card.confirmingDiscard()).toBe(true);
       expect(card.principal()).toBe('p2|omni-moderation-latest');
 
-      card.confirmDiscard();
+      const keepEditingBtn = confirmDialogButton(host, 'Seguir editando');
+      expect(keepEditingBtn).toBeDefined();
+      keepEditingBtn?.click();
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(false);
+      expect(card.drawerOpen()).toBe(true);
+
+      footerButton(host, 'Cancelar')?.click();
+      fixture.detectChanges();
+      expect(card.confirmingDiscard()).toBe(true);
+
+      const discardBtn = confirmDialogButton(host, 'Descartar');
+      expect(discardBtn).toBeDefined();
+      discardBtn?.click();
+      fixture.detectChanges();
 
       expect(card.principal()).toBe('p1|openai/gpt-oss-safeguard-20b');
       expect(card.drawerOpen()).toBe(false);

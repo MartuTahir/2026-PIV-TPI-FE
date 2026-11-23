@@ -1,12 +1,14 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Observable, from, map, mergeMap, of, switchMap, toArray } from 'rxjs';
+import { Observable, forkJoin, from, map, mergeMap, of, switchMap, toArray } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import {
+  ReportConfig,
+  ReportDimension,
   ReportMetricInfo,
   ReportRunRequest,
   ReportRunResponse,
@@ -30,6 +32,24 @@ const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
  * TODO(backoffice#364): one call with every row once the backend accepts a bigger page.
  */
 const CONCURRENT_PAGES = 1;
+
+/**
+ * Metric the values of a dimension are read with: it groups by any dimension and needs none, and
+ * a report grouped by week or challenge only has activity metrics, so the run is always valid.
+ */
+const DIMENSION_VALUES_METRIC = 'ACTIVE_STUDENTS';
+
+/** Values of one dimension read at most: the largest page the engine accepts. */
+const DIMENSION_VALUES_SIZE = 1000;
+
+/** What the values of some dimensions of a report are read for. */
+export interface DimensionValuesRequest {
+  config: ReportConfig;
+  dimensions: ReportDimension[];
+}
+
+/** The values each dimension takes in a report, as the engine groups by them. */
+export type DimensionValues = Partial<Record<ReportDimension, string[]>>;
 
 /**
  * Data access of the dynamic report builder (US-15 phase 2, 15-T8), against
@@ -73,6 +93,73 @@ export class ReportBuilderService {
     return rxResource({
       params: request,
       stream: ({ params }) => this.runWholeReport(params),
+    });
+  }
+
+  /**
+   * Runs one page of a report whenever the request changes: the Backoffice filters, sorts and pages
+   * every row first (`sort`, `include`, `exclude`, `ranges`), so only the rows on screen travel and
+   * `totalElements` counts the whole report. `undefined` means nothing to run yet.
+   *
+   * @param request reactive source of the request, with its page, size, order and filters
+   */
+  runPageResource(
+    request: () => ReportRunRequest | undefined,
+  ): ResourceRef<ReportRunResponse | undefined> {
+    return rxResource({
+      params: request,
+      stream: ({ params }) =>
+        this.httpService.post<ReportRunResponse, ReportRunRequest>(REPORT_RUN_ENDPOINT, params, {
+          context: quiet(),
+        }),
+    });
+  }
+
+  /**
+   * The values some dimensions take in a report, for the selects and the search of its table:
+   * one short run per dimension, grouped by it alone (one row per value), in the same course and
+   * period. The table then asks for its page with those values, never for every row.
+   *
+   * @param request reactive source of the report and the dimensions; undefined asks nothing
+   */
+  dimensionValuesResource(
+    request: () => DimensionValuesRequest | undefined,
+  ): ResourceRef<DimensionValues | undefined> {
+    return rxResource({
+      params: request,
+      stream: ({ params }) => {
+        if (params.dimensions.length === 0) {
+          return of({});
+        }
+        return forkJoin(
+          params.dimensions.map(dimension =>
+            this.httpService
+              .post<ReportRunResponse, ReportRunRequest>(
+                REPORT_RUN_ENDPOINT,
+                {
+                  templateId: null,
+                  config: {
+                    ...params.config,
+                    metrics: [DIMENSION_VALUES_METRIC],
+                    groupBy: [dimension],
+                  },
+                  page: 0,
+                  size: DIMENSION_VALUES_SIZE,
+                  sort: [dimension],
+                },
+                { context: quiet() },
+              )
+              .pipe(
+                map(answer => [
+                  dimension,
+                  answer.rows
+                    .map(row => row.dimensions[dimension]?.trim() ?? '')
+                    .filter(value => value !== ''),
+                ]),
+              ),
+          ),
+        ).pipe(map(entries => Object.fromEntries(entries) as DimensionValues));
+      },
     });
   }
 

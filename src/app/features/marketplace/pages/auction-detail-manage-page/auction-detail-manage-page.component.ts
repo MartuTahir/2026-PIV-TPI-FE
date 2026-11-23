@@ -130,12 +130,12 @@ function isPendingBidsConflict(error: unknown): boolean {
     @if (forbidden()) {
       <app-manage-forbidden-state />
     } @else {
-      <section class="page">
+      <section class="page" [class.is-embedded]="embedded()">
         <generic-page-loading
           [loading]="detail.isLoading() && !detail.hasValue()"
           [title]="'marketplace.professor.auctions.detail.loading' | t"
         />
-        @if (notFound() || errorMessage()) {
+        @if (!embedded() && (notFound() || errorMessage())) {
           <!-- The error state names no heading; the page still needs its h1. -->
           <h1 class="tpi-sr-only">
             {{ 'marketplace.professor.auctions.detail.titleFallback' | t }}
@@ -174,12 +174,19 @@ function isPendingBidsConflict(error: unknown): boolean {
           <div class="head-block">
             <header class="page-head">
               <div class="head-text">
-                <app-back-link
-                  [to]="sectionLink()"
-                  [label]="'marketplace.professor.auctions.backToSection' | t"
-                />
-                <h1>{{ auction.name }}</h1>
-                <p class="subtitle">{{ courseName() ?? '' }}</p>
+                <!-- In the side panel the panel's own close button leads back to the list. -->
+                @if (!embedded()) {
+                  <app-back-link
+                    [to]="sectionLink()"
+                    [label]="'marketplace.professor.auctions.backToSection' | t"
+                  />
+                }
+                @if (embedded()) {
+                  <h2 class="embedded-title">{{ auction.name }}</h2>
+                } @else {
+                  <h1>{{ auction.name }}</h1>
+                  <p class="subtitle">{{ courseName() ?? '' }}</p>
+                }
               </div>
               @if (!readOnly()) {
                 <div class="head-tools">
@@ -402,6 +409,10 @@ export class AuctionDetailManagePageComponent {
 
   readonly courseId = input.required<string>();
   readonly auctionId = input.required<string>();
+  /** Rendered inside the section's side panel (route data), not as a page of its own. */
+  readonly embedded = input(false);
+  /** Section the detail returns to (`auctions`); leave out for the auctions list. */
+  readonly returnTo = input<string | undefined>(undefined);
 
   protected readonly courseName = this.context.courseName(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
@@ -453,7 +464,9 @@ export class AuctionDetailManagePageComponent {
     );
   });
 
-  protected readonly sectionLink = computed(() => this.link(this.courseId(), 'auctions'));
+  protected readonly sectionLink = computed(() =>
+    this.link(this.courseId(), this.returnTo() ?? 'auctions'),
+  );
   protected readonly editLink = computed(() => [...this.sectionLink(), this.auctionId(), 'edit']);
 
   protected readonly description = computed(() => this.auction()?.lot?.description ?? '');

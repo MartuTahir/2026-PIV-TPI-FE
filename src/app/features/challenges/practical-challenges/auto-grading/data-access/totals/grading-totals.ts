@@ -54,40 +54,6 @@ export function splitEvenly(n: number): number[] | null {
   return Array.from({ length: n }, () => weight);
 }
 
-/**
- * Scales every weight by `100 / sum` so they keep their proportions and add up to exactly 100 with
- * 2 decimals. Works in hundredths: each weight is rounded down and the
- * cents left over go one by one to the weights that lost the largest fraction (ties to the first
- * card). A weight that ends below 1 is kept as computed; the per-card minimum error reports it.
- * @param weights current weight of each card, in order
- * @returns the rescaled weights, or `null` when there are none or any is not a number above 0
- */
-export function rescaleToTotal(weights: readonly number[]): number[] | null {
-  if (weights.length === 0 || weights.some(weight => !Number.isFinite(weight) || weight <= 0)) {
-    return null;
-  }
-
-  const totalCents = WEIGHT_TOTAL * 100;
-  const sum = weights.reduce((acc, weight) => acc + weight, 0);
-  const exact = weights.map(weight => (weight * totalCents) / sum);
-  const cents = exact.map(value => Math.floor(value + 1e-9));
-  let remainder = totalCents - cents.reduce((acc, value) => acc + value, 0);
-
-  // Largest dropped fraction first; the stable sort keeps the first card first on ties.
-  const order = exact
-    .map((value, index) => ({ index, dropped: Math.round((value - cents[index]) * 1e6) }))
-    .sort((a, b) => b.dropped - a.dropped);
-  for (const { index } of order) {
-    if (remainder <= 0) {
-      break;
-    }
-    cents[index] += 1;
-    remainder -= 1;
-  }
-
-  return cents.map(value => value / 100);
-}
-
 /** The weights do not add up to {@link WEIGHT_TOTAL}: by how much, and in which direction. */
 export interface WeightsSumError {
   /** `over` when they add up to more than 100, `missing` when to less. */

@@ -31,6 +31,7 @@ import type {
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
@@ -39,6 +40,7 @@ import {
 } from '@2026-p4-fe/ui';
 import type { GenericSelectOption, ItemSlotState } from '@2026-p4-fe/ui';
 
+import { isNotActivatedTtl } from '../../data-access/item-ttl';
 import { sectionOfRow, sectionOfScope } from '../../data-access/accounting.models';
 import type {
   AccountingItem,
@@ -159,6 +161,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     CdkDropListGroup,
     GenericButton,
     GenericButtonStyle,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericDrawer,
@@ -324,6 +327,42 @@ export class EconomyInventoryComponent {
     above: false,
     align: 'center',
   });
+
+  /** Pending TTL item to equip after the student confirms the start of its countdown. */
+  protected readonly pendingTtlEquip = signal<{
+    itemId: string;
+    slot: BagSlot;
+    item: AccountingItem;
+  } | null>(null);
+  protected readonly confirmTtlOpen = signal(false);
+  protected readonly confirmTtlTitle = computed(() => {
+    const pending = this.pendingTtlEquip();
+    return pending
+      ? this.i18n.t('accounting.inventory.ttlConfirm.title', { name: pending.item.name })
+      : '';
+  });
+  protected readonly confirmTtlMessage = computed(() => {
+    const pending = this.pendingTtlEquip();
+    return pending
+      ? this.i18n.t('accounting.inventory.ttlConfirm.message', {
+          n: pending.item.durationMinutes ?? 0,
+        })
+      : '';
+  });
+
+  protected confirmTtlEquip(): void {
+    const pending = this.pendingTtlEquip();
+    this.confirmTtlOpen.set(false);
+    this.pendingTtlEquip.set(null);
+    if (pending) {
+      this.equipInto(pending.itemId, pending.slot, true);
+    }
+  }
+
+  protected cancelTtlEquip(): void {
+    this.confirmTtlOpen.set(false);
+    this.pendingTtlEquip.set(null);
+  }
 
   /** Last unit equipped or removed, by any means; the 3D backpack takes it in or gives it back. */
   protected readonly stashMove = signal<StashMove | null>(null);
@@ -616,7 +655,7 @@ export class EconomyInventoryComponent {
     if (!target || this.saving()) return;
     const anchor = this.slotAnchor();
     // A unit that was taken in the meantime (a challenge spent it) leaves nothing to place: say so.
-    if (!this.equipInto(itemId, target))
+    if (!this.equipInto(itemId, target) && !this.confirmTtlOpen())
       this.notice.set(this.i18n.t('accounting.inventory.noFreeSlot'));
     this.target.set(null);
     afterNextRender(() => anchor?.querySelector<HTMLElement>('button')?.focus(), {
@@ -891,7 +930,9 @@ export class EconomyInventoryComponent {
     const selected = this.selected();
     if (selected?.from !== 'pool' || !selected.slot) return;
     this.equipInto(selected.item.id, selected.slot);
-    this.focusPopup();
+    if (!this.confirmTtlOpen()) {
+      this.focusPopup();
+    }
   }
 
   /**
@@ -1059,18 +1100,24 @@ export class EconomyInventoryComponent {
 
   /**
    * Keeps a page as large as the list: the columns its grid draws times the rows of tiles that fit
-   * its height. Stacked on a small screen the list grows with its page, so the page stays fixed.
+   * its height. Stacked on a small screen, or in the menu strip, the list grows with its page, so
+   * the page stays fixed.
    */
   private fitPageToList(): void {
     const list = this.results()?.nativeElement;
     if (!list || typeof ResizeObserver === 'undefined') return;
     const fit = (): void => {
+      const style = getComputedStyle(list);
+      const columns = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+      // The menu strip has no height of its own: it grows with its page, so a page is a few rows.
+      if (this.menuLayout()) {
+        this.pageSize.set(columns * MIN_POOL_ROWS);
+        return;
+      }
       if (window.matchMedia(STACKED_LAYOUT).matches) {
         this.pageSize.set(POOL_PAGE_SIZE);
         return;
       }
-      const style = getComputedStyle(list);
-      const columns = style.gridTemplateColumns.split(' ').filter(Boolean).length || 1;
       const gap = parseFloat(style.rowGap) || 0;
       const room =
         list.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
@@ -1110,7 +1157,7 @@ export class EconomyInventoryComponent {
   }
 
   /** Puts a free unit of the item in the slot; `false` when there is none to place. */
-  private equipInto(itemId: string, slot: BagSlot): boolean {
+  private equipInto(itemId: string, slot: BagSlot, confirmed = false): boolean {
     const entry = this.stock().get(itemId);
     const unit = entry?.free[0];
     if (!entry || !unit) return false;
@@ -1118,6 +1165,11 @@ export class EconomyInventoryComponent {
       this.notice.set(
         this.i18n.t('accounting.inventory.rejected.ACCOUNTING_ITEM_DUPLICATE_EFFECT_IN_ROW'),
       );
+      return false;
+    }
+    if (!confirmed && isNotActivatedTtl(entry.item)) {
+      this.pendingTtlEquip.set({ itemId, slot, item: entry.item });
+      this.confirmTtlOpen.set(true);
       return false;
     }
     const next = placeUnit(this.layout(), unit, entry.item, slot);

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -9,6 +17,8 @@ import {
   GenericIcon,
   GenericInput,
   GenericModal,
+  GenericRadioGroup,
+  type GenericRadioOption,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -35,9 +45,9 @@ const METHOD_NAMES: Record<AttendanceMethod, string> = {
 };
 
 /**
- * Today's class at the top of the attendance module: the ways of taking attendance while there is
- * none running, and the way back to it while there is. Opening a second class of the same kind on
- * the same day asks first.
+ * Today's class at the top of the attendance module: the ways of taking attendance, and the way
+ * back to the class still running. Opening another class of a kind the day already has asks first,
+ * and lets the professor pick which of those classes to continue instead.
  */
 @Component({
   selector: 'app-attendance-today-card',
@@ -51,6 +61,7 @@ const METHOD_NAMES: Record<AttendanceMethod, string> = {
     GenericIcon,
     GenericInput,
     GenericModal,
+    GenericRadioGroup,
     OverlayFocusDirective,
     HelpHintComponent,
     TPipe,
@@ -96,32 +107,32 @@ const METHOD_NAMES: Record<AttendanceMethod, string> = {
             >
               {{ 'courses.attendance.today.resume' | t }}
             </a>
-          } @else {
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="!canWrite() || isOpening()"
-              (click)="openList('MANUAL')"
-            >
-              {{ openingLabel('MANUAL') | t }}
-            </generic-button>
-            <generic-button
-              variant="secondary"
-              size="sm"
-              [disabled]="!canWrite() || isOpening()"
-              (click)="openList('QR_EXIT')"
-            >
-              {{ openingLabel('QR_EXIT') | t }}
-            </generic-button>
-            <generic-button
-              variant="primary"
-              size="sm"
-              [disabled]="!canWrite() || isOpening()"
-              (click)="openList('QR')"
-            >
-              {{ openingLabel('QR') | t }}
-            </generic-button>
           }
+          <!-- Another class can be opened the same day, even while one is running. -->
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canWrite() || isOpening()"
+            (click)="openList('MANUAL')"
+          >
+            {{ openingLabel('MANUAL') | t }}
+          </generic-button>
+          <generic-button
+            variant="secondary"
+            size="sm"
+            [disabled]="!canWrite() || isOpening()"
+            (click)="openList('QR_EXIT')"
+          >
+            {{ openingLabel('QR_EXIT') | t }}
+          </generic-button>
+          <generic-button
+            [variant]="runningClass() ? 'secondary' : 'primary'"
+            size="sm"
+            [disabled]="!canWrite() || isOpening()"
+            (click)="openList('QR')"
+          >
+            {{ openingLabel('QR') | t }}
+          </generic-button>
         </div>
       </section>
 
@@ -140,7 +151,18 @@ const METHOD_NAMES: Record<AttendanceMethod, string> = {
       [closeLabel]="'courses.common.close' | t"
       (closed)="dismissExisting()"
     >
-      <p>{{ 'courses.attendance.start.existing.body' | t }}</p>
+      @if (existingOptions().length > 1) {
+        <p>{{ 'courses.attendance.start.existing.bodyMany' | t }}</p>
+        <generic-radio-group
+          name="attendance-existing-class"
+          orientation="vertical"
+          [label]="'courses.attendance.start.existing.pickLabel' | t"
+          [options]="existingOptions()"
+          [(value)]="selectedExistingId"
+        />
+      } @else {
+        <p>{{ 'courses.attendance.start.existing.body' | t }}</p>
+      }
       <generic-input
         [label]="'courses.attendance.start.existing.labelField' | t"
         [hint]="'courses.attendance.start.existing.labelHint' | t"
@@ -251,6 +273,26 @@ export class AttendanceTodayCardComponent {
   protected readonly errorMessage = signal('');
   /** Classes the cohort already has today; the dialog shows while there are any. */
   protected readonly existingClasses = signal<AttendanceClass[]>([]);
+  /** Class of today to continue; the latest one until the professor picks another. */
+  protected readonly selectedExistingId = linkedSignal(
+    () => this.existingClasses().at(-1)?.id ?? '',
+  );
+  /** Today's classes of that kind, numbered in the order they were opened. */
+  protected readonly existingOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    return this.existingClasses().map((item, index) => ({
+      value: item.id,
+      label: this.i18n.t('courses.attendance.start.existing.option', {
+        number: index + 1,
+        method: this.methodName(item),
+      }),
+      description: this.i18n.t(
+        item.status === 'OPEN'
+          ? 'courses.attendance.start.existing.running'
+          : 'courses.attendance.start.existing.closed',
+      ),
+    }));
+  });
   protected readonly newLabel = signal('');
   /** Way of taking attendance the professor is opening a class for. */
   private pendingMethod: AttendanceMethod = 'MANUAL';
@@ -323,9 +365,9 @@ export class AttendanceTodayCardComponent {
 
   protected continueExisting(): void {
     const existing = this.existingClasses();
-    const latest = existing[existing.length - 1];
+    const chosen = existing.find(item => item.id === this.selectedExistingId()) ?? existing.at(-1);
     this.existingClasses.set([]);
-    if (latest) this.goToList(latest);
+    if (chosen) this.goToList(chosen);
   }
 
   protected createAnother(): void {

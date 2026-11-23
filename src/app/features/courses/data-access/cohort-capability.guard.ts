@@ -38,9 +38,8 @@ export interface CohortCapabilityGuardOptions {
  * `course.attendances.read` nor `course.cohort.configure` and every request of those tabs is a 403.
  * The redirect stays inside the cohort, on a tab the member can open.
  *
- * For write tabs (such as parameters), it also validates that the member holds a cohort write role,
- * so a student whose global role holds `course.cohort.configure` (to enable TA duties elsewhere)
- * is denied access in cohorts where they are only an enrolled student.
+ * With `requireWriteRole`, it also validates that the member holds a cohort write role, for tabs
+ * that only make sense to someone who can change the cohort.
  */
 export function cohortCapabilityGuard(
   capability: Capability,
@@ -63,7 +62,7 @@ export function cohortCapabilityGuard(
     const fallbackUrl = (): ReturnType<Router['createUrlTree']> =>
       router.createUrlTree(['/courses', id, fallbackTab]);
 
-    const requireWrite = options?.requireWriteRole ?? capability === 'configureCohortParameters';
+    const requireWrite = options?.requireWriteRole === true;
 
     const checkWriteRole = (membership: CohortMembershipResponse | null | undefined): boolean =>
       hasCohortWriteRole(membership, cohortFacade.cohort(), authService.currentUser()?.role);

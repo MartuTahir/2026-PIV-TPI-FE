@@ -8,6 +8,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -19,6 +20,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../../core/organization/organization-route.util';
 import { CohortGroupsService } from '../../../../courses/data-access/cohort-groups.service';
 import { CohortParticipant } from '../../../../courses/data-access/cohort-groups.models';
 import {
@@ -78,6 +83,7 @@ export class ChallengeAudiencePickerComponent implements OnInit {
 
   private readonly groupsService = inject(CohortGroupsService);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
 
   readonly mode = signal<ChallengeAudienceMode>('ALL');
   readonly tab = signal<PickerTab>('groups');
@@ -170,6 +176,15 @@ export class ChallengeAudiencePickerComponent implements OnInit {
   setMode(value: string): void {
     this.mode.set(value === 'RESTRICTED' ? 'RESTRICTED' : 'ALL');
     this.emit();
+  }
+
+  /**
+   * The groups page of the cohort, in the organization of the current URL, to open in a new tab:
+   * the picker keeps the picks while the professor creates the groups there.
+   */
+  manageGroupsHref(): string {
+    const path = `/courses/${encodeURIComponent(this.courseCohortId())}/groups`;
+    return scopeOrganizationPath(organizationPathPrefix(this.router.url), path);
   }
 
   setTab(value: string): void {

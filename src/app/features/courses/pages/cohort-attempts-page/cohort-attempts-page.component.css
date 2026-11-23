@@ -16,10 +16,6 @@ generic-search-field {
   min-width: 0;
 }
 
-.refresh-attempts {
-  --text-primary: var(--text-muted);
-}
-
 /* The funnel and its "clear filters" button travel together when the toolbar wraps. */
 .filter-group {
   display: inline-flex;

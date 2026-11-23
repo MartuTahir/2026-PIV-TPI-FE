@@ -21,6 +21,10 @@ import { COHORT_SURVEY_COMMENTS_ENABLED } from '../../data-access/cohort-survey-
 import { dayInStudentZone, lastIsoWeeksRange } from '../../data-access/cohort-xp-weeks';
 import { CohortDashboardPageComponent } from './cohort-dashboard-page.component';
 import { CohortDashboardFiltersState } from './cohort-dashboard-filters.state';
+import {
+  RecoveryEventsService,
+  type RecoveryStreamEvent,
+} from '../../../roadmap/data-access/recovery/recovery-events.service';
 
 /** The cohort of the shared context, with the dates the default period comes from. */
 interface LoadedCohort {
@@ -268,6 +272,8 @@ describe('CohortDashboardPageComponent', () => {
   let rosterRead: (cohortId: string) => Observable<CohortParticipant[]>;
   /** Value of COHORT_SURVEY_COMMENTS_ENABLED for the next page created; on, as outside production. */
   let surveyCommentsSwitch: boolean;
+  let emitRoadmapEvent: (type: RecoveryStreamEvent) => void;
+  let unsubscribeRoadmapEvents: ReturnType<typeof vi.fn>;
 
   const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const text = (): string => el().textContent ?? '';
@@ -332,6 +338,8 @@ describe('CohortDashboardPageComponent', () => {
     routeQuery = new BehaviorSubject(convertToParamMap({}));
     rosterRead = (): Observable<CohortParticipant[]> => of(ROSTER);
     surveyCommentsSwitch = true;
+    emitRoadmapEvent = () => undefined;
+    unsubscribeRoadmapEvents = vi.fn();
 
     await TestBed.configureTestingModule({
       imports: [CohortDashboardPageComponent],
@@ -344,6 +352,15 @@ describe('CohortDashboardPageComponent', () => {
           useValue: { watch: (): (() => void) => () => undefined },
         },
         provideRouter([]),
+        {
+          provide: RecoveryEventsService,
+          useValue: {
+            subscribe: vi.fn((_courseId: string, listener: (type: RecoveryStreamEvent) => void) => {
+              emitRoadmapEvent = listener;
+              return unsubscribeRoadmapEvents;
+            }),
+          },
+        },
         {
           provide: ActivatedRoute,
           useValue: { parent: { paramMap: routeCohort }, queryParamMap: routeQuery },
@@ -409,6 +426,34 @@ describe('CohortDashboardPageComponent', () => {
     expect(
       el().querySelector('app-cohort-xp-timeline app-dashboard-accessible-chart'),
     ).not.toBeNull();
+  });
+
+  it('reloads the XP timeline once for a burst of progress events and unsubscribes on destroy', async () => {
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    vi.useFakeTimers();
+    try {
+      emitRoadmapEvent('progress_changed');
+      emitRoadmapEvent('progress_changed');
+      emitRoadmapEvent('progress_changed');
+      await vi.advanceTimersByTimeAsync(2000);
+      fixture.detectChanges();
+
+      const reload = http.expectOne(req => req.url === timelineUrl('cohort-a'));
+      const progressReload = http.expectOne(req => req.url === progressUrl('cohort-a'));
+      expect(http.match(req => req.url === timelineUrl('cohort-a')).length).toBe(0);
+      expect(http.match(req => req.url === progressUrl('cohort-a')).length).toBe(0);
+      reload.flush(wireTimeline('cohort-a'));
+      progressReload.flush(wireProgress('cohort-a'));
+      fixture.detectChanges();
+      fixture.destroy();
+
+      expect(unsubscribeRoadmapEvents).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('page_header_hasTheHelpOfTheSummaryBesideTheTitleAndNotInsideIt', () => {

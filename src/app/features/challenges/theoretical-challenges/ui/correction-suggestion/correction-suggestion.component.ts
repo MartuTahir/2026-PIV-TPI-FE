@@ -17,17 +17,19 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
-import { SuggestionView } from '../../data-access/correction-suggestion.rules';
+import {
+  aiUnavailableNoticeKeys,
+  SuggestionView,
+} from '../../data-access/correction-suggestion.rules';
 
 type RubricView = Extract<SuggestionView, { kind: 'rubric' }>;
 type TermsView = Extract<SuggestionView, { kind: 'terms' }>;
 
 let nextId = 0;
 
-/** The one-line message of each case without a usable suggestion. */
+/** The one-line message of each case without a usable suggestion; `unavailable` says why. */
 const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
   requested: 'manualCorrection.suggestion.requested',
-  unavailable: 'manualCorrection.suggestion.unavailable',
   noMaterial: 'manualCorrection.suggestion.noMaterial',
   review: 'manualCorrection.suggestion.review',
 };
@@ -421,10 +423,20 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
       </div>
     } @else if (terms(); as terms) {
       <div class="suggestion">
-        @if (terms.aiFailed) {
-          <!-- The AI failed: this is the fallback by key terms, so it is flagged before the verdict. -->
+        @if (aiFailedKeys(); as keys) {
+          <!--
+            The AI failed: this is the fallback by key terms, so it is flagged before the verdict,
+            with why the AI could not grade it.
+          -->
           <generic-callout tone="warning" density="compact">
-            <p>{{ 'manualCorrection.suggestion.aiFailedTerms' | t }}</p>
+            <p data-ai-unavailable>
+              @for (key of keys; track key; let first = $first) {
+                @if (!first) {
+                  &ngsp;
+                }
+                {{ key | t }}
+              }
+            </p>
           </generic-callout>
         }
         <span class="source">{{ 'manualCorrection.suggestion.termsSource' | t }}</span>
@@ -474,9 +486,16 @@ const NOTICE_KEYS: Partial<Record<SuggestionView['kind'], string>> = {
           <p class="private">{{ 'manualCorrection.suggestion.private' | t }}</p>
         }
       </div>
-    } @else if (noticeKey(); as key) {
+    } @else if (noticeKeys(); as keys) {
       <generic-callout tone="info" density="compact">
-        <p>{{ key | t }}</p>
+        <p>
+          @for (key of keys; track key; let first = $first) {
+            @if (!first) {
+              &ngsp;
+            }
+            {{ key | t }}
+          }
+        </p>
       </generic-callout>
     }
     <!-- Without a rubric score there is no bar to sit by: the actions close the suggestion. -->
@@ -557,8 +576,19 @@ export class CorrectionSuggestionComponent {
     return view.kind === 'terms' ? view : null;
   });
 
+  /** Why the AI could not grade an answer suggested by key terms, then what to do; or null. */
+  protected readonly aiFailedKeys = computed((): readonly string[] | null => {
+    const view = this.view();
+    return view.kind === 'terms' ? aiUnavailableNoticeKeys(view) : null;
+  });
+
   /** The message of a case without a usable suggestion; none for an answer without one. */
-  protected readonly noticeKey = computed(
-    (): string | null => NOTICE_KEYS[this.view().kind] ?? null,
-  );
+  protected readonly noticeKeys = computed((): readonly string[] | null => {
+    const view = this.view();
+    if (view.kind === 'unavailable') {
+      return aiUnavailableNoticeKeys(view);
+    }
+    const key = NOTICE_KEYS[view.kind];
+    return key ? [key] : null;
+  });
 }
