@@ -2003,13 +2003,10 @@ export class ReviewAuthoringWorkbenchComponent {
       this.showProblems(['vpcr.validation.prNumberInvalid']);
       return;
     }
-    // The service refuses a publication without a title or a statement. They are not edited
-    // here — they arrive from the creation screen — so this only guards an aggregate that came
-    // in empty, and the author fixes it back on that screen. The PR title and its two distinct
-    // branches are the data of the review itself; the author and the number stay optional.
+    // The PR title and its two distinct branches are the data of the review itself; the author
+    // and the number stay optional. Whether the challenge identity (title, statement) is complete
+    // is the service's answer, not this screen's: it is authored on the creation screen.
     const required: string[] = [];
-    if (!this.title().trim()) required.push('vpcr.validation.titleRequired');
-    if (!this.statement().trim()) required.push('vpcr.validation.statementRequired');
     if (!this.prTitle().trim()) required.push('vpcr.checklist.prTitle');
     const head = this.headBranch().trim();
     const base = this.baseBranch().trim();

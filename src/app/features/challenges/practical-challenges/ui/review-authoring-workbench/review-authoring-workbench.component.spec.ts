@@ -346,15 +346,16 @@ describe('ReviewAuthoringWorkbenchComponent', () => {
     expect(service.markReady).not.toHaveBeenCalled();
   });
 
-  it('blocks READY without the title and the statement the service requires', () => {
+  it('no longer blocks READY on the identity the creation screen owns', () => {
     call<void>('loadExample');
     component.title.set('   ');
     component.statement.set('');
     call<void>('markReady');
 
-    expect(component.problemKeys()).toContain('vpcr.validation.titleRequired');
-    expect(component.problemKeys()).toContain('vpcr.validation.statementRequired');
-    expect(service.markReady).not.toHaveBeenCalled();
+    expect(component.problemKeys()).not.toContain('vpcr.validation.titleRequired');
+    expect(component.problemKeys()).not.toContain('vpcr.validation.statementRequired');
+    // The example findings have no anchor yet: the publication is refused for that, not this.
+    expect(component.problemKeys()).toContain('vpcr.validation.findingRequired');
   });
 
   it('reloads the authoring aggregate after publishing, so the header leaves DRAFT', () => {
