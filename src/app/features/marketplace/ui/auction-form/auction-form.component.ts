@@ -544,7 +544,7 @@ let nextLegendGroup = 0;
     <!-- The source of the lot: a base template, or an offer of the course shop as it is. -->
     <ng-template #lotSource>
       @if (sourceLocked()) {
-        <!-- tpi-market keeps the source of a saved auction (tpi-market#450): it is said, not offered. -->
+        <!-- A scheduled auction keeps its source (tpi-market#450): it is said, not offered. -->
         <p class="hint lot-source">
           {{
             t('sourceLockedNote', {
@@ -882,8 +882,8 @@ export class AuctionFormComponent {
   /** Editing an existing auction: the last step saves instead of creating. */
   readonly editing = input(false);
   /**
-   * The lot keeps its source and its shop offer: tpi-market refuses to change them on a saved
-   * auction (tpi-market#450). A template can still be swapped for another template.
+   * The lot keeps its source and its shop offer: a draft can change them, a scheduled auction
+   * cannot (tpi-market#450). A template can still be swapped for another template.
    */
   readonly sourceLocked = input(false);
   readonly saving = input(false);

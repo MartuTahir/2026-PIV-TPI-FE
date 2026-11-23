@@ -534,7 +534,7 @@ describe('AuctionFormComponent', () => {
       expect(text()).not.toContain('Multiplicador');
     });
 
-    it('keeps the source and the offer of a saved auction, saying why', () => {
+    it('keeps the source and the offer of a scheduled auction, saying why', () => {
       fixture.componentRef.setInput('offers', OFFERS);
       fixture.componentRef.setInput('sourceLocked', true);
       fixture.componentInstance.patch({ source: 'OFFER', offerId: 120, itemType: 'BOOST_COINS' });
@@ -542,7 +542,7 @@ describe('AuctionFormComponent', () => {
 
       expect(button('Plantilla base')).toBeFalsy();
       expect(text()).toContain(
-        'Origen del ítem: Oferta de la tienda. No se puede cambiar en una subasta guardada.',
+        'Origen del ítem: Oferta de la tienda. No se puede cambiar en una subasta programada.',
       );
       const radios = Array.from(
         elementOf(fixture).querySelectorAll<HTMLInputElement>('input[type=radio]'),

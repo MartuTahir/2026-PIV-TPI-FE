@@ -11237,7 +11237,7 @@
           "sourceLabel": "Origem do item",
           "sourceTemplate": "Template base",
           "sourceOffer": "Oferta da loja",
-          "sourceLockedNote": "Origem do item: {{ source }}. Não pode ser alterada em um leilão salvo.",
+          "sourceLockedNote": "Origem do item: {{ source }}. Não pode ser alterada em um leilão programado.",
           "offerLabel": "Oferta da loja para leiloar",
           "offerSearchLabel": "Buscar oferta",
           "offerSearchPlaceholder": "Busque por nome ou descrição",
