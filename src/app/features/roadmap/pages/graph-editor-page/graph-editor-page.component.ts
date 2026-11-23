@@ -45,6 +45,7 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { reloadAfterWrite } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { injectCourseName } from '../../data-access/course-name';
@@ -1901,7 +1902,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   onRepositoryDrawerFinished(): void {
     this.repositoryDrawerUnitId.set(null);
     this.store.reload();
-    this.cohortContents.reload();
+    reloadAfterWrite(this.cohortContents, this.injector);
     this.store.loadMaterials();
     const trigger = this.creationTrigger;
     this.creationTrigger = null;
@@ -1960,7 +1961,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   /** Partial batch progress: reload roadmap and contents while keeping the wizard open. */
   onResourceWizardProgressed(): void {
     this.store.reload();
-    this.cohortContents.reload();
+    reloadAfterWrite(this.cohortContents, this.injector);
     this.store.loadMaterials();
   }
 

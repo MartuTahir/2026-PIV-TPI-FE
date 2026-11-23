@@ -119,6 +119,8 @@ interface Mounted {
   updateRelation: ReturnType<typeof vi.fn>;
   removeRelation: ReturnType<typeof vi.fn>;
   sectionsSignal: ReturnType<typeof signal<Section[]>>;
+  contentsLoading: ReturnType<typeof signal<boolean>>;
+  contentsReload: ReturnType<typeof vi.fn>;
 }
 
 function mount(
@@ -144,6 +146,8 @@ function mount(
   const removeRelation = vi.fn();
   const sectionsSignal = signal(sections);
   const contentsSignal = signal(initialContents);
+  const contentsLoading = signal(false);
+  const contentsReload = vi.fn((): boolean => !contentsLoading());
   const roadmapStatus = signal<'ready' | 'missing' | 'error'>('ready');
   const listReload = vi.fn();
   const createRoadmap = vi.fn(() => of({}));
@@ -161,8 +165,8 @@ function mount(
             hasValue: (): boolean => true,
             value: contentsSignal,
             error: signal(null),
-            isLoading: signal(false),
-            reload: vi.fn(),
+            isLoading: contentsLoading,
+            reload: contentsReload,
           }),
           getContent: vi.fn((id: string) => of(contentsSignal().find(item => item.id === id))),
         },
@@ -284,6 +288,8 @@ function mount(
     updateRelation,
     removeRelation,
     sectionsSignal,
+    contentsLoading,
+    contentsReload,
   };
 }
 
@@ -1468,5 +1474,25 @@ describe('GraphEditorPageComponent creation entry points', () => {
     for (const [, extras] of navigate.mock.calls) {
       expect(extras?.queryParams?.['returnUrl']).toBe(graphUrl);
     }
+  });
+
+  it('queues a cohortContents reload via reloadAfterWrite when a write finishes mid-load', () => {
+    const { page, view, contentsLoading, contentsReload } = mount({});
+    contentsLoading.set(true);
+
+    page.onResourceWizardProgressed();
+    expect(contentsReload).toHaveBeenCalledTimes(1);
+
+    contentsLoading.set(false);
+    view.detectChanges();
+    expect(contentsReload).toHaveBeenCalledTimes(2);
+
+    contentsLoading.set(true);
+    page.onRepositoryDrawerFinished();
+    expect(contentsReload).toHaveBeenCalledTimes(3);
+
+    contentsLoading.set(false);
+    view.detectChanges();
+    expect(contentsReload).toHaveBeenCalledTimes(4);
   });
 });
