@@ -912,6 +912,9 @@ export class MainLayoutComponent {
           return;
         }
         lastPath = path;
+        // The scroll lives in the shell scroller: a new screen starts at its top, not mid-page.
+        const scroller = this.shellBody()?.nativeElement.parentElement;
+        if (scroller) scroller.scrollTop = 0;
         this.main().nativeElement.focus({ preventScroll: true });
       });
   }
