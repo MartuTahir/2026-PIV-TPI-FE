@@ -430,6 +430,12 @@ export class VpcrDiffViewerComponent {
   protected onDragMove(event: MouseEvent): void {
     const start = this.dragStart;
     if (!start) return;
+    // A release outside the window never reaches the document: with no button down the press is
+    // over, so hovering a line must not keep moving the range on its own.
+    if (event.buttons === 0) {
+      this.dragStart = null;
+      return;
+    }
     if (!this.dragMoved) {
       const distance = Math.hypot(event.clientX - start.x, event.clientY - start.y);
       if (distance < DRAG_THRESHOLD_PX) return;

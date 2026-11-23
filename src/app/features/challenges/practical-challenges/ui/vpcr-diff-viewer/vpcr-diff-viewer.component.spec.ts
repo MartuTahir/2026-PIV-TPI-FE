@@ -196,6 +196,25 @@ describe('VpcrDiffViewerComponent', () => {
     expect(ranges).not.toHaveBeenCalled();
     expect(toggled).toHaveBeenCalledTimes(1);
   });
+
+  it('stops the drag when no button is down, after a release outside the window', () => {
+    fixture.componentRef.setInput('toggleMode', true);
+    const ranges = vi.fn();
+    component.rangePicked.subscribe(ranges);
+
+    stubElementFromPoint(rowAt('src/Main.java', 2));
+    const row = lineRow();
+    call('beginDrag', mouseEvent(0, 0, row), 'src/Main.java', file.hunks[0].lines[1]);
+    call('onDragMove', mouseEvent(0, 30));
+    expect(ranges).toHaveBeenCalledTimes(1);
+
+    // The release happened outside the window, so no mouseup reaches the document: the next move
+    // arrives with no button down and must not keep moving the range on hover.
+    call('onDragMove', { ...mouseEvent(0, 60), buttons: 0 });
+    call('onDragMove', mouseEvent(0, 90));
+
+    expect(ranges).toHaveBeenCalledTimes(1);
+  });
 });
 
 /** A detached row-shaped element: `closest('button.line')` must resolve it, as on screen. */
