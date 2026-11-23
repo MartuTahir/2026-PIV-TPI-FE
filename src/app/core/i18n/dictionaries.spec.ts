@@ -80,6 +80,20 @@ describe('translation dictionaries', () => {
     },
   );
 
+  it('names the guidelines of SKILLS_NOT_INHERITABLE in the words of the rest of the screen', () => {
+    const textOf = (dictionary: unknown): string =>
+      flattenEntries(dictionary).find(
+        ([key]) => key === 'errors.byCode.SKILLS_NOT_INHERITABLE',
+      )?.[1] ?? '';
+
+    expect(textOf(es)).toContain('pautas');
+    expect(textOf(es)).not.toContain('skills');
+    expect(textOf(pt)).toContain('orientações');
+    expect(textOf(pt)).not.toContain('skills');
+    expect(textOf(en)).toContain('guidelines');
+    expect(textOf(en)).not.toContain('skills');
+  });
+
   it('have no empty translations', () => {
     for (const dictionary of [es, en, pt]) {
       const values = JSON.stringify(dictionary).match(/:\s*""/g);
