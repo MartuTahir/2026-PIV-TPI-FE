@@ -999,7 +999,15 @@ export class CourseImportOrchestrator {
     return defer(() => {
       const { challenge } = entry;
       const key = stepKeys.publish(challenge.ref);
-      if (ctx.done.has(key)) return EMPTY;
+      if (ctx.done.has(key)) {
+        // Published by an earlier run that did not know the template: its code and tests still load.
+        return challenge.type === 'PRACTICAL' &&
+          challenge.template !== undefined &&
+          contentReady &&
+          !ctx.done.has(stepKeys.template(challenge.ref))
+          ? this.templateOnly(ctx, challenge, challengeId, challenge.template)
+          : EMPTY;
+      }
       const step: StepRef = { stepKey: key, kind: 'publish' };
       if (
         challenge.type === 'PRACTICAL' &&
@@ -1085,6 +1093,27 @@ export class CourseImportOrchestrator {
         this.templateChange(ctx, challenge, challengeId, template),
         defer(() => this.publishAfterTemplate(ctx, entry, spec)),
       ),
+    );
+  }
+
+  /**
+   * Loads the template of a practical whose publication is already recorded: waits for its repository
+   * and runs `template:{ref}` alone, leaving the publication as it is.
+   */
+  private templateOnly(
+    ctx: RunContext,
+    challenge: ImportPracticalChallenge,
+    challengeId: string,
+    template: ImportPracticalTemplate,
+  ): Observable<CourseImportChange> {
+    const spec: StepSpec<void> = {
+      stepKey: stepKeys.template(challenge.ref),
+      kind: 'template',
+      failure: { status: 'failed', code: TEMPLATE_REJECTED_CODE },
+      request: () => this.client.awaitRepository(challengeId),
+    };
+    return this.publishPractical(ctx, spec, challengeId, () =>
+      this.templateChange(ctx, challenge, challengeId, template),
     );
   }
 

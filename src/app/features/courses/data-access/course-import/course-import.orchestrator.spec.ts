@@ -1970,6 +1970,46 @@ describe('CourseImportOrchestrator', () => {
       expect(statusOf(lastOf(states), 'publish:p1')?.status).toBe('done');
       expect(lastOf(states).phase).toBe('completed');
     });
+
+    it('loads the template of a practical an earlier run already published', () => {
+      const RESOURCES: Readonly<Record<string, string>> = {
+        'github:g1': 'content-g1',
+        'challenge:d1': 'ch-d1',
+        'theory-item:q1': '101',
+        'theory-item:q2': '102',
+        'theory-content:d1': 'tc-1',
+        'roadmap-node:d1': 'node-ch-d1',
+        'challenge:p1': 'ch-p1',
+        'practical:p1': 'ch-p1',
+        'roadmap-node:p1': 'node-ch-p1',
+      };
+      const steps: CourseImportStepRecord[] = buildExpectedSteps(TEMPLATE_DOC).map(stepKey => {
+        if (stepKey === 'template:p1') return { stepKey, service: 'practical', status: 'PENDING' };
+        return {
+          stepKey,
+          service: 'engine',
+          status: 'COMPLETED',
+          ...(RESOURCES[stepKey] ? { resourceId: RESOURCES[stepKey] } : {}),
+        };
+      });
+      const route = withTemplate();
+      const resumed: Route = request =>
+        request.method === 'GET' && pathOf(request) === PREFIX
+          ? ok(importResponse(steps, { payload: createRequestFor(TEMPLATE_DOC).payload }))
+          : route(request);
+
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumed);
+
+      expect(log.some(entry => entry.line === `POST ${BASE}/template/sync`)).toBe(true);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
   });
 
   describe('a life recovery challenge of a document stored before system-managed recovery', () => {
