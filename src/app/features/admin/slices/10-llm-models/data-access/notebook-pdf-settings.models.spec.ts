@@ -9,6 +9,7 @@ import {
   pdfValuesOf,
   samePdfValues,
   validateNotebookPdf,
+  withServiceFields,
 } from './notebook-pdf-settings.models';
 
 function problem(errors: ProblemDetails['errors']): ProblemDetails {
@@ -115,6 +116,43 @@ describe('notebook PDF settings', () => {
       );
       expect(pdfServerErrors(error)).toEqual({});
       expect(pdfServerErrors(new HttpErrorResponse({ status: 422 }))).toEqual({});
+    });
+  });
+
+  describe('withServiceFields', () => {
+    const previous = {
+      pdfEnabled: false,
+      pdfMaxPages: 10,
+      serviceEnabled: false,
+      technicalMaxPages: 40,
+      updatedAt: '2026-11-20T10:00:00Z',
+    };
+
+    it('keeps what the service said about itself when the answer leaves it out', () => {
+      expect(withServiceFields({ pdfEnabled: true, pdfMaxPages: 12 }, previous)).toEqual({
+        pdfEnabled: true,
+        pdfMaxPages: 12,
+        serviceEnabled: false,
+        technicalMaxPages: 40,
+      });
+    });
+
+    it('takes the answer when it repeats them, and never keeps an old change date', () => {
+      const saved = withServiceFields(
+        { pdfEnabled: true, pdfMaxPages: 12, serviceEnabled: true, technicalMaxPages: 100 },
+        previous,
+      );
+      expect(saved.serviceEnabled).toBe(true);
+      expect(saved.technicalMaxPages).toBe(100);
+      expect(saved.updatedAt).toBeUndefined();
+    });
+
+    it('works without a previous answer', () => {
+      const saved = withServiceFields({ pdfEnabled: true, pdfMaxPages: 12 }, null);
+      expect(saved.pdfEnabled).toBe(true);
+      expect(saved.pdfMaxPages).toBe(12);
+      expect(saved.serviceEnabled).toBeUndefined();
+      expect(saved.technicalMaxPages).toBeUndefined();
     });
   });
 });

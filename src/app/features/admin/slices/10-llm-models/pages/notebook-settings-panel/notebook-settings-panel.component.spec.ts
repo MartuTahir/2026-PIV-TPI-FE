@@ -383,5 +383,17 @@ describe('NotebookSettingsPanelComponent', () => {
 
       expect(side()).toContain('Hasta 8 hojas');
     });
+
+    it('says the pages are missing instead of an empty count', async () => {
+      const { element, fixture } = await render();
+
+      pdfSectionOf(fixture).setEnabled(true);
+      pdfSectionOf(fixture).setMaxPages('');
+      fixture.detectChanges();
+
+      const side = element.querySelector('.preview')?.textContent ?? '';
+      expect(side).toContain('admin.llm.notebookSettings.pdf.preview.noPages');
+      expect(side).not.toContain('admin.llm.notebookSettings.pdf.preview.pages');
+    });
   });
 });

@@ -27,6 +27,7 @@ import {
   pdfValuesOf,
   samePdfValues,
   validateNotebookPdf,
+  withServiceFields,
   type NotebookPdfErrors,
   type NotebookPdfField,
   type NotebookPdfSettings,
@@ -39,7 +40,8 @@ const PREFIX = 'admin.llm.notebookSettings.pdf';
 /** What the side summary of the notebook tab shows of the PDF summaries. */
 export interface NotebookPdfPreview {
   readonly enabled: boolean;
-  readonly maxPages: number;
+  /** `null` while the field is empty or not a number: the summary says it is missing. */
+  readonly maxPages: number | null;
 }
 
 /**
@@ -103,7 +105,9 @@ export class NotebookPdfSettingsSectionComponent {
   /** What the side summary shows, following the edits; `null` until the values load. */
   readonly preview = computed<NotebookPdfPreview | null>(() => {
     const draft = this.draft();
-    return draft ? { enabled: draft.pdfEnabled, maxPages: draft.pdfMaxPages } : null;
+    if (!draft) return null;
+    const pages = draft.pdfMaxPages;
+    return { enabled: draft.pdfEnabled, maxPages: Number.isFinite(pages) ? pages : null };
   });
 
   /** The translated message of a field, or '' when it is valid. */
@@ -149,7 +153,7 @@ export class NotebookPdfSettingsSectionComponent {
     this.service.savePdf(draft).subscribe({
       next: stored => {
         this.saving.set(false);
-        this.remote.set(stored);
+        this.remote.set(withServiceFields(stored, this.baseline()));
         this.saved.set(true);
       },
       error: (error: unknown) => {

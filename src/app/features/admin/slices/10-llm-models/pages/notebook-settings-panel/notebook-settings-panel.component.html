@@ -350,13 +350,12 @@
             <div>
               <dt>{{ 'admin.llm.notebookSettings.pdf.preview.label' | t }}</dt>
               <dd>
-                @if (pdf.enabled) {
-                  {{
-                    'admin.llm.notebookSettings.pdf.preview.pages'
-                      | t: { pages: text(pdf.maxPages) }
-                  }}
-                } @else {
+                @if (!pdf.enabled) {
                   {{ 'admin.llm.notebookSettings.pdf.preview.off' | t }}
+                } @else if (pdf.maxPages === null) {
+                  {{ 'admin.llm.notebookSettings.pdf.preview.noPages' | t }}
+                } @else {
+                  {{ 'admin.llm.notebookSettings.pdf.preview.pages' | t: { pages: pdf.maxPages } }}
                 }
               </dd>
             </div>

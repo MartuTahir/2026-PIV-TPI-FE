@@ -262,4 +262,31 @@ describe('NotebookPdfSettingsSectionComponent', () => {
 
     expect(element.textContent).toContain('Último cambio: 23/11/2026 10:00');
   });
+
+  it('keeps the service warning and cap after a save whose answer leaves them out', async () => {
+    service.pdfSettings.mockReturnValue(
+      of({ ...stored, serviceEnabled: false, technicalMaxPages: 40 }),
+    );
+    service.savePdf.mockReturnValue(of({ pdfEnabled: true, pdfMaxPages: 12 }));
+    const { section, element, detect } = await render();
+
+    section.setEnabled(true);
+    section.setMaxPages('12');
+    section.save();
+    await detect();
+
+    expect(section.dirty()).toBe(false);
+    expect(section.serviceOff()).toBe(true);
+    expect(section.technicalMax()).toBe(40);
+    expect(element.textContent).toContain(`${PREFIX}.serviceOff`);
+  });
+
+  it('says the pages are missing in the preview while the field is empty', async () => {
+    const { section } = await render();
+
+    section.setEnabled(true);
+    section.setMaxPages('');
+
+    expect(section.preview()).toEqual({ enabled: true, maxPages: null });
+  });
 });

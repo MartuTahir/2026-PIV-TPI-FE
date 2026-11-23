@@ -19112,6 +19112,7 @@
           "preview": {
             "label": "Resúmenes en PDF",
             "off": "Apagado",
+            "noPages": "Falta el máximo de hojas",
             "pages": "Hasta {{ pages }} hojas"
           }
         },

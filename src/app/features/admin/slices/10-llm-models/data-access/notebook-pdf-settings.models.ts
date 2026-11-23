@@ -59,6 +59,22 @@ export function validateNotebookPdf(
   return {};
 }
 
+/**
+ * What a save answered, keeping what the service said before about itself when the answer leaves
+ * it out: the flag and the technical cap describe the service, not the saved values, so a `PUT`
+ * that does not repeat them must not drop the warning or the cap.
+ */
+export function withServiceFields(
+  saved: NotebookPdfSettings,
+  previous: NotebookPdfSettings | null,
+): NotebookPdfSettings {
+  return {
+    ...saved,
+    serviceEnabled: saved.serviceEnabled ?? previous?.serviceEnabled,
+    technicalMaxPages: saved.technicalMaxPages ?? previous?.technicalMaxPages,
+  };
+}
+
 /** Only the editable values, for the request and the dirty check. */
 export function pdfValuesOf(settings: NotebookPdfSettingsValues): NotebookPdfSettingsValues {
   return { pdfEnabled: settings.pdfEnabled, pdfMaxPages: settings.pdfMaxPages };

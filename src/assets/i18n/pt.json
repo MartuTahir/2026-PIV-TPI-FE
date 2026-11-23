@@ -19112,6 +19112,7 @@
           "preview": {
             "label": "Resumos em PDF",
             "off": "Desligado",
+            "noPages": "Falta o máximo de páginas",
             "pages": "Até {{ pages }} páginas"
           }
         },
