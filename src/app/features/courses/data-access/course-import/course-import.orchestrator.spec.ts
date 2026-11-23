@@ -26,7 +26,12 @@ import {
   type CourseImportElementState,
   type CourseImportRunState,
 } from './course-import.orchestrator';
-import { COURSE_IMPORT_FORMAT, type CourseImportDocument } from './course-import.schema';
+import {
+  COURSE_IMPORT_FORMAT,
+  type CourseImportDocument,
+  type ImportPracticalChallenge,
+  type ImportPracticalTemplate,
+} from './course-import.schema';
 
 const IMPORT_ID = '3f2b8d6e-6c1a-4f5e-9d0a-1b2c3d4e5f60';
 const COHORT_ID = 'coh-1';
@@ -52,6 +57,8 @@ const FULL_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       sections: [
         {
           ref: 'u1s1',
@@ -105,6 +112,8 @@ const MATERIAL_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       challenges: [],
       sections: [
         {
@@ -130,6 +139,8 @@ const EMPTY_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       challenges: [],
       sections: [
         {
@@ -1698,6 +1709,322 @@ describe('CourseImportOrchestrator', () => {
       expect(log.some(entry => entry.line.includes('node-ch-d1'))).toBe(false);
       expect(log.some(entry => entry.line.includes('/challenges/ch-p1/estado'))).toBe(true);
       expect(statusOf(lastOf(states), 'publish:d1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+  });
+
+  describe('the template of a practical challenge', () => {
+    const TEMPLATE: ImportPracticalTemplate = {
+      starterFiles: [{ path: 'src/main/java/ar/edu/utn/Gcd.java', content: '// TODO' }],
+      visibleTests: [
+        {
+          path: 'src/test/java/ar/edu/utn/visible/GcdVisibleTest.java',
+          content: 'class GcdVisibleTest {}',
+        },
+      ],
+      hiddenTests: [
+        {
+          path: 'tests/src/test/java/ar/edu/utn/hidden/GcdHiddenTest.java',
+          content: 'class GcdHiddenTest {}',
+        },
+      ],
+    };
+
+    /** The practical of FULL_DOC, carrying the template. */
+    const TEMPLATE_DOC: CourseImportDocument = {
+      ...FULL_DOC,
+      units: [
+        {
+          ...FULL_DOC.units[0],
+          challenges: [
+            FULL_DOC.units[0].challenges[0],
+            {
+              ...(FULL_DOC.units[0].challenges[1] as ImportPracticalChallenge),
+              template: TEMPLATE,
+            },
+          ],
+        },
+      ],
+    };
+
+    const BASE = '/practical-challenge/challenges/ch-p1';
+    const ENGINE_ESTADO = 'PATCH /engine-challenge/challenges/ch-p1/estado';
+    const BASE_FILES = [
+      { path: 'pom.xml', content: '<project/>' },
+      { path: 'tests/grading.yml', content: 'schemaVersion: 0' },
+    ];
+
+    /** What the template endpoints answer; every other endpoint is the happy route. */
+    interface TemplateScenario {
+      readonly read?: Reply;
+      readonly sync?: readonly Reply[];
+      readonly status?: Reply;
+    }
+
+    function withTemplate(scenario: TemplateScenario = {}): Route {
+      let syncs = 0;
+      return request => {
+        const path = pathOf(request);
+        if (request.method === 'GET' && path === `${BASE}/template/files`) {
+          return (
+            scenario.read ?? {
+              status: 200,
+              body: BASE_FILES,
+              headers: { 'X-Template-Main-Sha': 'a'.repeat(40) },
+            }
+          );
+        }
+        if (request.method === 'POST' && path === `${BASE}/template/sync`) {
+          return scenario.sync?.[syncs++] ?? ok({});
+        }
+        if (request.method === 'GET' && path === `${BASE}/content/status`) {
+          return scenario.status ?? ok({ complete: true, missing: [] });
+        }
+        return happyRoute(request);
+      };
+    }
+
+    it('plans template:{ref} after practical:{ref} and before publish:{ref}', () => {
+      const keys = buildExpectedSteps(TEMPLATE_DOC);
+      expect(keys.indexOf('template:p1')).toBe(keys.indexOf('practical:p1') + 1);
+      expect(keys.indexOf('publish:p1')).toBeGreaterThan(keys.indexOf('template:p1'));
+    });
+
+    it('loads the template, then publishes once its content is complete', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate());
+
+      const lines = log.map(entry => entry.line);
+      expect(lines.indexOf(`POST ${BASE}/template/sync`)).toBeGreaterThan(
+        lines.lastIndexOf(`GET ${BASE}/provisioning-status`),
+      );
+      expect(lines.indexOf(ENGINE_ESTADO)).toBeGreaterThan(
+        lines.indexOf(`GET ${BASE}/content/status`),
+      );
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')?.status).toBe('done');
+      expect(statusOf(last, 'publish:p1')?.status).toBe('done');
+      expect(last.phase).toBe('completed');
+    });
+
+    it('commits the document files over the base, with the grading descriptor of its hidden tests', () => {
+      collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate());
+
+      const body = bodyOf(`POST ${BASE}/template/sync`) as {
+        files: { path: string; content: string }[];
+        expectedRefs: unknown;
+        commitMessage: string;
+        operationId: string;
+      };
+      const files = new Map(body.files.map(file => [file.path, file.content]));
+      expect(files.get('pom.xml')).toBe('<project/>');
+      expect(files.get('src/main/java/ar/edu/utn/Gcd.java')).toBe('// TODO');
+      expect(files.get('tests/grading.yml')).toContain(
+        'classes: [ar.edu.utn.hidden.GcdHiddenTest]',
+      );
+      expect(body.expectedRefs).toEqual([
+        { ref: 'refs/heads/main', sha: 'a'.repeat(40) },
+        { ref: 'refs/heads/tests', sha: '0'.repeat(40) },
+      ]);
+      expect(body.commitMessage).toBe('Import del curso: contenido de Practico');
+      expect(body.operationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]/);
+    });
+
+    it('keeps the template PENDING while the repository serves its snapshot, and does not publish', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(
+        withTemplate({
+          read: { status: 200, body: [], headers: { 'X-Template-Source': 'SNAPSHOT' } },
+        }),
+      );
+
+      expect(log.some(entry => entry.line === `POST ${BASE}/template/sync`)).toBe(false);
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_NOT_READY',
+      });
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE',
+      });
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it('keeps the template PENDING with the missing pieces when its content is incomplete', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ status: ok({ complete: false, missing: ['tests', 'codigo base'] }) }));
+
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'PENDING',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE',
+        errorDetail: 'tests, codigo base',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(statusOf(last, 'publish:p1')?.status).toBe('pending');
+      expect(last.phase).toBe('incomplete');
+    });
+
+    it('reads the template again and sends it once more when a commit moved (409)', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ sync: [refused(409, { code: 'STALE_REFS' }), ok({})] }));
+
+      const lines = log.map(entry => entry.line);
+      expect(lines.filter(line => line === `GET ${BASE}/template/files`)).toHaveLength(2);
+      expect(lines.filter(line => line === `POST ${BASE}/template/sync`)).toHaveLength(2);
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('sends the second attempt after a 409 with a new operation id', () => {
+      collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ sync: [refused(409, { code: 'STALE_REFS' }), ok({})] }));
+
+      const ids = log
+        .filter(entry => entry.line === `POST ${BASE}/template/sync`)
+        .map(entry => (entry.body as { operationId: string }).operationId);
+      expect(ids).toHaveLength(2);
+      expect(ids[1]).not.toBe(ids[0]);
+    });
+
+    it('fails the template when the repository refuses its content, and keeps the publication pending', () => {
+      const states = collect(orchestrator.start(createRequestFor(TEMPLATE_DOC)));
+      serve(withTemplate({ sync: [refused(422, { detail: 'El paquete no coincide' })] }));
+
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'FAILED',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED',
+      });
+      const last = lastOf(states);
+      expect(statusOf(last, 'template:p1')).toMatchObject({
+        status: 'failed',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_REJECTED',
+        errorDetail: 'El paquete no coincide',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(statusOf(last, 'publish:p1')).toMatchObject({
+        status: 'pending',
+        errorCode: 'COURSE_IMPORT_PRACTICAL_CONTENT_INCOMPLETE',
+      });
+    });
+
+    it('loads the template even when the publication is off, and then skips the publication', () => {
+      const states = collect(
+        orchestrator.start(createRequestFor(TEMPLATE_DOC), { publish: false }),
+      );
+      serve(withTemplate());
+
+      expect(log.some(entry => entry.line === `POST ${BASE}/template/sync`)).toBe(true);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(bodyOf(stepPath('publish:p1'))).toEqual({ service: 'engine', status: 'SKIPPED' });
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('does not touch the template endpoints of a practical without template', () => {
+      const states = collect(orchestrator.start(createRequestFor(FULL_DOC)));
+      serve();
+
+      expect(log.some(entry => entry.line.includes('/template/'))).toBe(false);
+      expect(log.some(entry => entry.line.includes('/content/status'))).toBe(false);
+      expect(buildExpectedSteps(FULL_DOC)).not.toContain('template:p1');
+      expect(statusOf(lastOf(states), 'publish:p1')?.status).toBe('done');
+    });
+
+    it('skips a template an earlier run completed, and publishes', () => {
+      const RESOURCES: Readonly<Record<string, string>> = {
+        'github:g1': 'content-g1',
+        'challenge:d1': 'ch-d1',
+        'theory-item:q1': '101',
+        'theory-item:q2': '102',
+        'theory-content:d1': 'tc-1',
+        'roadmap-node:d1': 'node-ch-d1',
+        'challenge:p1': 'ch-p1',
+        'practical:p1': 'ch-p1',
+        'roadmap-node:p1': 'node-ch-p1',
+      };
+      const steps: CourseImportStepRecord[] = buildExpectedSteps(TEMPLATE_DOC).map(stepKey => {
+        if (stepKey === 'publish:p1') return { stepKey, service: 'engine', status: 'PENDING' };
+        return {
+          stepKey,
+          service: 'engine',
+          status: 'COMPLETED',
+          ...(RESOURCES[stepKey] ? { resourceId: RESOURCES[stepKey] } : {}),
+        };
+      });
+      const route = withTemplate();
+      const resumed: Route = request =>
+        request.method === 'GET' && pathOf(request) === PREFIX
+          ? ok(importResponse(steps, { payload: createRequestFor(TEMPLATE_DOC).payload }))
+          : route(request);
+
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumed);
+
+      expect(log.some(entry => entry.line.includes('/template/'))).toBe(false);
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(true);
+      expect(statusOf(lastOf(states), 'publish:p1')?.status).toBe('done');
+      expect(lastOf(states).phase).toBe('completed');
+    });
+
+    it('loads the template of a practical an earlier run already published', () => {
+      const RESOURCES: Readonly<Record<string, string>> = {
+        'github:g1': 'content-g1',
+        'challenge:d1': 'ch-d1',
+        'theory-item:q1': '101',
+        'theory-item:q2': '102',
+        'theory-content:d1': 'tc-1',
+        'roadmap-node:d1': 'node-ch-d1',
+        'challenge:p1': 'ch-p1',
+        'practical:p1': 'ch-p1',
+        'roadmap-node:p1': 'node-ch-p1',
+      };
+      const steps: CourseImportStepRecord[] = buildExpectedSteps(TEMPLATE_DOC).map(stepKey => {
+        if (stepKey === 'template:p1') return { stepKey, service: 'practical', status: 'PENDING' };
+        return {
+          stepKey,
+          service: 'engine',
+          status: 'COMPLETED',
+          ...(RESOURCES[stepKey] ? { resourceId: RESOURCES[stepKey] } : {}),
+        };
+      });
+      const route = withTemplate();
+      const resumed: Route = request =>
+        request.method === 'GET' && pathOf(request) === PREFIX
+          ? ok(importResponse(steps, { payload: createRequestFor(TEMPLATE_DOC).payload }))
+          : route(request);
+
+      const states = collect(orchestrator.resume(IMPORT_ID));
+      serve(resumed);
+
+      expect(log.some(entry => entry.line === `POST ${BASE}/template/sync`)).toBe(true);
+      expect(bodyOf(stepPath('template:p1'))).toEqual({
+        service: 'practical',
+        status: 'COMPLETED',
+      });
+      expect(log.some(entry => entry.line === ENGINE_ESTADO)).toBe(false);
+      expect(statusOf(lastOf(states), 'template:p1')?.status).toBe('done');
       expect(lastOf(states).phase).toBe('completed');
     });
   });

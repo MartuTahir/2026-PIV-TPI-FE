@@ -26,6 +26,10 @@ class HttpStub {
     this.calls.push({ method: 'GET', url, options });
     return of({});
   }
+  getBlob(url: string, options?: RequestOptions): Observable<Blob> {
+    this.calls.push({ method: 'GET blob', url, options });
+    return of(new Blob());
+  }
   post(url: string, body: unknown, options?: RequestOptions): Observable<object> {
     this.calls.push({ method: 'POST', url, body, options });
     return of({});
@@ -237,6 +241,28 @@ describe('NotebookService', () => {
     expect(http.calls.every(c => c.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 
+  it('reads the original of an own file as a blob, quietly', () => {
+    const { http, service } = setup();
+    service.sourceFile('c1', 's 1').subscribe();
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'GET blob /llm/courses/c1/agent/notebook/sources/s%201/file',
+    ]);
+    expect(http.calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('chooses the key with PUT .../key, quiet and traced', () => {
+    const { http, service } = setup();
+    service.setKeyChoice('c 1', 'course').subscribe();
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'PUT /llm/courses/c%201/agent/notebook/key',
+    ]);
+    expect(http.calls[0].body).toEqual({ source: 'course' });
+    const headers = http.calls[0].options?.headers as Record<string, string>;
+    expect(headers['traceparent']).toMatch(/^00-/);
+    expect(headers['X-Request-Id']).toBeTruthy();
+    expect(http.calls[0].options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('reads, saves and resets the default profile or the one of a conversation', () => {
     const { http, service } = setup();
     const conversation = signal<string | undefined>(undefined);
@@ -256,5 +282,45 @@ describe('NotebookService', () => {
       'DELETE /llm/courses/c1/agent/notebook/profile',
     ]);
     expect(http.calls[0].body).toEqual({ tone: 'formal', saveAsDefault: true });
+  });
+
+  it('manages summary plans, requests PDF generation and downloads PDF files quietly', () => {
+    const { http, service } = setup();
+    const planInput = {
+      title: 'Plan v1',
+      goal: 'Repasar',
+      level: 'intermediate' as const,
+      sections: [{ id: 's1', title: 'Kafka' }],
+      emphasis: ['Kafka'],
+      exclude: ['Docker'],
+      version: 1,
+    };
+    const pdfReq = {
+      name: 'Resumen',
+      pages: 4,
+      pageSize: 'a4' as const,
+      fontSize: 'normal' as const,
+      cover: true,
+      toc: true,
+      sourcesList: true,
+    };
+
+    service.getSummaryPlan('c1', 'm1').subscribe();
+    service.updateSummaryPlan('c1', 'm1', planInput).subscribe();
+    service.requestPdf('c1', 'm1', pdfReq, 'idem-123').subscribe();
+    service.downloadPdf('c1', 's1').subscribe();
+
+    expect(http.calls.map(c => `${c.method} ${c.url}`)).toEqual([
+      'GET /llm/courses/c1/agent/notebook/messages/m1/summary-plan',
+      'PUT /llm/courses/c1/agent/notebook/messages/m1/summary-plan',
+      'POST /llm/courses/c1/agent/notebook/messages/m1/summary-pdf',
+      'GET blob /llm/courses/c1/agent/notebook/sources/s1/file',
+    ]);
+    expect(http.calls[1].body).toEqual(planInput);
+    expect(http.calls[2].body).toEqual(pdfReq);
+    expect(http.calls[2].options?.headers).toEqual(
+      expect.objectContaining({ 'Idempotency-Key': 'idem-123' }),
+    );
+    expect(http.calls.every(c => c.options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
   });
 });

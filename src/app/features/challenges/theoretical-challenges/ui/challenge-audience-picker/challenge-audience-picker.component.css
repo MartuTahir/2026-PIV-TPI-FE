@@ -34,6 +34,11 @@
   overflow-y: auto;
 }
 
+.manage-groups {
+  align-self: flex-start;
+  font-size: var(--fs-small);
+}
+
 .chosen {
   display: flex;
   flex-direction: column;

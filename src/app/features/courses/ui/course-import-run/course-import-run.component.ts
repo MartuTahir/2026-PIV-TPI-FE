@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { Observable, take } from 'rxjs';
+import { Observable, catchError, of, switchMap, take } from 'rxjs';
 
 import {
   GenericButton,
@@ -31,8 +31,28 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { errorStatus } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CourseContentService } from '../../data-access/course-content.service';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
 import type { CourseImportElementKind } from '../../data-access/course-import/course-import.api.models';
+import {
+  ImportFileContent,
+  ImportFileMatch,
+  ImportFileUploadState,
+  ImportFilePlace,
+  ImportFilesPlan,
+  importFileTitle,
+  importPlaceText,
+  importPlacesOf,
+  normalizeFileName,
+  planImportFiles,
+  uploadImportFiles,
+} from '../../data-access/course-import/course-import.files';
+import {
+  ResourceNodesResult,
+  ResourceSource,
+  createResourceNodes,
+} from '../../data-access/course-import/course-import.resources';
+import { CourseImportStepsClient } from '../../data-access/course-import/course-import.steps.client';
 import { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
 import {
   COURSE_IMPORT_GIT_LINK_COURSE,
@@ -46,7 +66,10 @@ import {
   buildCourseImportRequest,
   documentOfPayload,
 } from '../../data-access/course-import/course-import.mapper';
-import type { CourseImportDocument } from '../../data-access/course-import/course-import.schema';
+import type {
+  CourseImportDocument,
+  ImportPendingFile,
+} from '../../data-access/course-import/course-import.schema';
 
 /** Groups the report is split into, in the order they are shown. */
 type ElementGroupKey = 'course' | 'github' | 'roadmap' | 'challenges';
@@ -64,6 +87,7 @@ const GROUP_OF: Readonly<Record<CourseImportElementKind, ElementGroupKey>> = {
   'theory-item': 'challenges',
   'theory-content': 'challenges',
   practical: 'challenges',
+  template: 'challenges',
   publish: 'challenges',
 };
 
@@ -228,6 +252,8 @@ export class CourseImportRunComponent implements OnInit {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly contents = inject(CourseContentService);
+  private readonly steps = inject(CourseImportStepsClient);
 
   /** The document and the reviewed form to create a new course from. */
   readonly submission = input<CourseImportSubmission | null>(null);
@@ -248,6 +274,18 @@ export class CourseImportRunComponent implements OnInit {
 
   private importId = '';
   private runSubscription: { unsubscribe(): void } | null = null;
+  /** The delivered files matched to the document, kept until the import stops. */
+  private filesPlan: ImportFilesPlan | null = null;
+  private uploadSubscription: { unsubscribe(): void } | null = null;
+
+  /** Progress of the upload of the delivered files; null when there is none to upload. */
+  readonly fileUpload = signal<ImportFileUploadState | null>(null);
+  /** The roadmap nodes of the resources (links, videos and files), once they were placed. */
+  readonly resourceNodes = signal<ResourceNodesResult | null>(null);
+  readonly resourceNodesRunning = signal(false);
+  readonly fileUploadRunning = signal(false);
+  /** Pending files uploaded during this run, as {@link fileKeyOf}: they leave the pending list. */
+  private readonly uploadedFileKeys = signal<ReadonlySet<string>>(new Set());
 
   readonly phase = computed(() => this.state().phase);
   readonly running = computed(() => this.phase() === 'running');
@@ -419,10 +457,22 @@ export class CourseImportRunComponent implements OnInit {
   /** Refs of the challenges waiting for GitHub: their practical is not a repository failure. */
   readonly gitWaitingRefs = computed(() => new Set(this.gitPending().map(element => element.ref)));
 
-  /** Every practical challenge needs its tests and starter, so all of them are listed. */
-  readonly practicalElements = computed(() =>
-    this.elements().filter(element => element.kind === 'practical'),
-  );
+  /**
+   * The practical challenges that still need their tests and starter written by hand. One whose
+   * document carries its template gets them from the import, so it is not listed.
+   */
+  readonly practicalElements = computed(() => {
+    const withTemplate = new Set(
+      (this.document()?.units ?? []).flatMap(unit =>
+        unit.challenges
+          .filter(challenge => 'template' in challenge && challenge.template)
+          .map(challenge => challenge.ref),
+      ),
+    );
+    return this.elements().filter(
+      element => element.kind === 'practical' && !withTemplate.has(element.ref),
+    );
+  });
 
   readonly unplacedChallenges = computed(() =>
     this.pendingElements().filter(element => element.kind === 'roadmap-node'),
@@ -441,22 +491,84 @@ export class CourseImportRunComponent implements OnInit {
   /** Announced politely: the progress while it runs, the outcome once it stopped. */
   readonly liveText = computed(() => (this.running() ? this.progressText() : this.title()));
 
-  /** Pending files of the document, per unit and section. */
+  /** Pending files of the document, per unit and section; the uploaded ones are left out. */
   readonly pendingFiles = computed<readonly PendingFileView[]>(() => {
     const doc = this.document();
     if (!doc) return [];
+    const uploaded = this.uploadedFileKeys();
+    const places = this.places();
+    const groupOf = (
+      unitRef: string,
+      sectionRef: string,
+      pendingFiles: readonly ImportPendingFile[],
+    ): PendingFileView => ({
+      key: `${unitRef}/${sectionRef}`,
+      heading: this.placeText(places.get(sectionRef)),
+      files: pendingFiles
+        .filter(file => !uploaded.has(fileKeyOf(unitRef, sectionRef, file.name)))
+        .map(file => ({ name: file.name, description: file.description ?? '' })),
+    });
     return doc.units.flatMap(unit =>
-      unit.sections
-        .filter(section => section.pendingFiles.length > 0)
-        .map(section => ({
-          key: `${unit.ref}/${section.ref}`,
-          heading: `${unit.name} · ${section.name}`,
-          files: section.pendingFiles.map(file => ({
-            name: file.name,
-            description: file.description ?? '',
-          })),
-        })),
+      [
+        // The unit's own files go to the unit's section; a unit ref is never a subsection ref.
+        groupOf(unit.ref, unit.ref, unit.pendingFiles),
+        ...unit.sections.map(section => groupOf(unit.ref, section.ref, section.pendingFiles)),
+      ].filter(group => group.files.length > 0),
     );
+  });
+
+  /** Place of each section ref of the document, for the screens that show where a file goes. */
+  readonly places = computed<ReadonlyMap<string, ImportFilePlace>>(() => {
+    const doc = this.document();
+    return doc ? importPlacesOf(doc) : new Map<string, ImportFilePlace>();
+  });
+
+  /** Where a file of the document goes, in words: the unit, and its subsection when it has one. */
+  placeText(place: ImportFilePlace | undefined): string {
+    this.i18n.lang();
+    return importPlaceText(place, (key, params) => this.i18n.t(key, params));
+  }
+
+  /** Files of the upload already settled, uploaded or failed. */
+  readonly filesProcessed = computed(() => {
+    const upload = this.fileUpload();
+    return upload ? upload.done + upload.failed.length : 0;
+  });
+  readonly filesTotal = computed(() => this.fileUpload()?.total ?? 0);
+
+  readonly filesUploadText = computed(() => {
+    this.i18n.lang();
+    const upload = this.fileUpload();
+    if (!upload) return '';
+    if (upload.current) {
+      return this.i18n.t(`${RUN_KEYS}.files.uploading`, {
+        position: this.filesProcessed() + 1,
+        total: upload.total,
+        name: upload.current,
+      });
+    }
+    return this.i18n.t(`${RUN_KEYS}.files.uploadingCount`, {
+      done: this.filesProcessed(),
+      total: upload.total,
+    });
+  });
+
+  readonly filesSummaryText = computed(() => {
+    this.i18n.lang();
+    const upload = this.fileUpload();
+    return this.i18n.t(`${RUN_KEYS}.files.summary`, {
+      done: upload?.done ?? 0,
+      total: upload?.total ?? 0,
+    });
+  });
+
+  readonly resourcesSummaryText = computed(() => {
+    this.i18n.lang();
+    const result = this.resourceNodes();
+    return this.i18n.t(`${RUN_KEYS}.resources.summary`, {
+      created: result?.created ?? 0,
+      total: result?.total ?? 0,
+    });
   });
 
   readonly hasPendingWork = computed(
@@ -501,9 +613,9 @@ export class CourseImportRunComponent implements OnInit {
   });
 
   constructor() {
-    // Warns before the tab is closed or reloaded while the import runs.
+    // Warns before the tab is closed or reloaded while the import or its file upload runs.
     effect(onCleanup => {
-      if (!this.running() || typeof window === 'undefined') return;
+      if (!(this.running() || this.fileUploadRunning()) || typeof window === 'undefined') return;
       const handler = (event: BeforeUnloadEvent): void => {
         event.preventDefault();
         event.returnValue = '';
@@ -576,9 +688,17 @@ export class CourseImportRunComponent implements OnInit {
     this.run(this.orchestrator.resume(this.importId, { continueWithoutPracticals: true }));
   }
 
+  /**
+   * "Go to the course": the link navigates, but when the run was opened from the course page itself
+   * the drawer would stay over it. Once the import stopped it closes; while it runs it stays.
+   */
+  closeWhenStopped(): void {
+    if (!this.running()) this.close();
+  }
+
   /** Closing while the import runs asks first; once it stopped, it closes right away. */
   requestClose(): void {
-    if (this.running()) {
+    if (this.running() || this.fileUploadRunning()) {
       this.leaveConfirmOpen.set(true);
       return;
     }
@@ -594,6 +714,9 @@ export class CourseImportRunComponent implements OnInit {
   private close(): void {
     this.runSubscription?.unsubscribe();
     this.runSubscription = null;
+    this.uploadSubscription?.unsubscribe();
+    this.uploadSubscription = null;
+    this.fileUploadRunning.set(false);
     this.open.set(false);
     this.closed.emit();
   }
@@ -602,6 +725,9 @@ export class CourseImportRunComponent implements OnInit {
     const importId = crypto.randomUUID();
     this.importId = importId;
     this.document.set(submission.document);
+    this.filesPlan = submission.files?.length
+      ? planImportFiles(submission.document, submission.files)
+      : null;
     const request = buildCourseImportRequest(submission.document, {
       importId,
       subject: submission.subject,
@@ -642,8 +768,112 @@ export class CourseImportRunComponent implements OnInit {
         }));
         this.finished.emit(this.state());
       },
-      complete: () => this.finished.emit(this.state()),
+      complete: () => this.onRunStopped(),
     });
+  }
+
+  /**
+   * Once the import stopped with its course created, the delivered files go to their sections. The
+   * run is reported as finished after the upload, so whoever listens reads the course with its files.
+   * An interrupted run uploads nothing: the files wait for the run to be resumed.
+   */
+  private onRunStopped(): void {
+    const state = this.state();
+    const matched = this.filesPlan?.matched ?? [];
+    const stopped = state.phase === 'completed' || state.phase === 'incomplete';
+    if (!stopped || !state.cohortId) {
+      this.finished.emit(state);
+      return;
+    }
+    this.filesPlan = null;
+    // The resources are placed even without files: links and videos already live in their sections.
+    if (matched.length === 0) {
+      this.createResources(state.cohortId, []);
+      return;
+    }
+    this.uploadFiles(state.cohortId, matched);
+  }
+
+  private uploadFiles(cohortId: string, matched: readonly ImportFileMatch[]): void {
+    this.fileUploadRunning.set(true);
+    this.fileUpload.set({ total: matched.length, done: 0, failed: [], uploaded: [], contents: [] });
+    this.uploadSubscription = this.api
+      .get(this.importId)
+      .pipe(
+        take(1),
+        // Without the sections every file fails with its reason, and the run still ends.
+        catchError(() => of(null)),
+        switchMap(response =>
+          uploadImportFiles(this.contents, cohortId, response?.sectionIds ?? {}, matched),
+        ),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: upload => this.fileUpload.set(upload),
+        complete: () => {
+          this.uploadedFileKeys.update(keys => {
+            const next = new Set(keys);
+            for (const match of this.fileUpload()?.uploaded ?? []) {
+              next.add(fileKeyOf(match.unitRef, match.sectionRef, match.pending.name));
+            }
+            return next;
+          });
+          this.fileUploadRunning.set(false);
+          this.uploadSubscription = null;
+          this.createResources(cohortId, this.fileUpload()?.contents ?? []);
+        },
+      });
+  }
+
+  /**
+   * Places the resources as roadmap nodes once the files are uploaded. The run is reported as
+   * finished after it, so whoever listens reads the course with its nodes. A failure never blocks the
+   * finish: the resources stay in their sections, and the summary lists the ones without a node.
+   */
+  private createResources(cohortId: string, contents: readonly ImportFileContent[]): void {
+    this.resourceNodes.set(null);
+    this.resourceNodesRunning.set(true);
+    this.api
+      .get(this.importId)
+      .pipe(
+        take(1),
+        // Without the sections nothing can be placed; the summary then reports no resource.
+        catchError(() => of(null)),
+        switchMap(response => {
+          const sectionIds = response?.sectionIds ?? {};
+          const files: ResourceSource[] = contents.flatMap(item => {
+            const courseSectionId = sectionIds[item.match.sectionRef];
+            return courseSectionId
+              ? [
+                  {
+                    contentId: item.contentId,
+                    title: importFileTitle(item.match.file.name),
+                    courseSectionId,
+                  },
+                ]
+              : [];
+          });
+          return createResourceNodes(this.steps, this.contents, {
+            importId: this.importId,
+            cohortId,
+            doc: this.document(),
+            sectionIds,
+            materialIds: response?.materialIds ?? {},
+            files,
+          });
+        }),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: result => this.resourceNodes.set(result),
+        error: () => this.endResources(),
+        complete: () => this.endResources(),
+      });
+  }
+
+  private endResources(): void {
+    this.resourceNodesRunning.set(false);
+    this.finished.emit(this.state());
   }
 
   private viewOf(element: CourseImportElementState): ElementView {
@@ -746,6 +976,11 @@ export class CourseImportRunComponent implements OnInit {
         return 'runningTitle';
     }
   }
+}
+
+/** Identifies a pending file of the document, to tell the uploaded ones apart. */
+function fileKeyOf(unitRef: string, sectionRef: string, fileName: string): string {
+  return `${unitRef}/${sectionRef}/${normalizeFileName(fileName)}`;
 }
 
 /** Suggested action of an element that is not done, by the kind of work it is. */

@@ -272,6 +272,8 @@ export function bugFixPreviewRequestProblem(
       return `${KEY}.previewSuiteWithoutComponent`;
     case 'GRADING_SUITE_IN_SUPPORT_COMPONENT':
       return `${KEY}.previewSuiteInSupportComponent`;
+    case 'GRADING_SUITE_MAP_UNWRITABLE':
+      return `${KEY}.previewSuiteMapUnwritable`;
     case HIDDEN_TESTS_UNSELECTED:
       return hiddenTestsUnselectedKey(failure);
   }

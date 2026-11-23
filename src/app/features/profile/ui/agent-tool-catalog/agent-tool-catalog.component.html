@@ -24,52 +24,96 @@
         [value]="scope()"
         (valueChange)="selectScope($event)"
       />
+      <p class="results" role="status">
+        {{ 'profile.agentAccess.install.tools.results' | t: { count: shown(), total: total() } }}
+      </p>
     </div>
-    <generic-text size="sm" [muted]="true">
-      {{ 'profile.agentAccess.scopes.hint' | t }}
-    </generic-text>
-    <p class="results" role="status">
-      {{ 'profile.agentAccess.install.tools.results' | t: { count: shown(), total: total() } }}
-    </p>
-
-    <div class="groups">
-      @for (group of groups(); track group.id) {
-        <generic-disclosure
-          [title]="'profile.agentAccess.install.tools.groups.' + group.id | t"
-          [count]="group.tools.length"
-          density="compact"
-          titleVariant="heading"
-          [open]="searching()"
+    <ul class="legend" role="list">
+      <li>
+        <generic-badge
+          size="sm"
+          [tone]="badges['agent.read'].tone"
+          [appearance]="badges['agent.read'].appearance"
         >
-          <ul class="tool-list" role="list">
-            @for (tool of group.tools; track tool.name) {
-              <li>
-                <generic-list-item [title]="tool.name" [meta]="tool.descriptionKey | t">
-                  <generic-badge
-                    trailing
-                    size="sm"
-                    [tone]="badges[tool.scope].tone"
-                    [appearance]="badges[tool.scope].appearance"
-                  >
-                    {{ badges[tool.scope].labelKey | t }}
-                  </generic-badge>
-                </generic-list-item>
-              </li>
-            }
-          </ul>
-        </generic-disclosure>
-      } @empty {
-        <generic-empty-state
-          [title]="'profile.agentAccess.install.tools.emptyTitle' | t"
-          [description]="'profile.agentAccess.install.tools.emptyText' | t"
+          {{ badges['agent.read'].labelKey | t }}
+        </generic-badge>
+      </li>
+      <li>
+        <generic-badge
+          size="sm"
+          [tone]="badges['agent.draft'].tone"
+          [appearance]="badges['agent.draft'].appearance"
         >
-          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
-            {{ 'profile.agentAccess.install.tools.clear' | t }}
-          </generic-button>
-        </generic-empty-state>
-      }
-    </div>
+          {{ badges['agent.draft'].labelKey | t }}
+        </generic-badge>
+        <generic-text size="sm" [muted]="true">
+          {{ 'profile.agentAccess.scopes.hint' | t }}
+        </generic-text>
+      </li>
+    </ul>
   </generic-section-card>
+
+  <div class="groups">
+    @for (group of cards(); track group.id) {
+      <generic-card class="group-card" padding="sm" [fill]="true">
+        <div class="group-head">
+          <generic-icon class="group-icon" [name]="groupIcons[group.id]" [size]="20" />
+          <generic-title class="group-title" [level]="3">
+            {{ 'profile.agentAccess.install.tools.groups.' + group.id | t }}
+          </generic-title>
+          <generic-badge class="group-count" tone="neutral" appearance="outline" size="sm">
+            {{ group.tools.length }}
+          </generic-badge>
+        </div>
+        <div class="group-summary">
+          @if (group.drafts) {
+            <generic-badge
+              size="sm"
+              [tone]="badges['agent.draft'].tone"
+              [appearance]="badges['agent.draft'].appearance"
+            >
+              {{ group.drafts }} {{ badges['agent.draft'].labelKey | t }}
+            </generic-badge>
+          }
+          @if (group.reads) {
+            <generic-badge
+              size="sm"
+              [tone]="badges['agent.read'].tone"
+              [appearance]="badges['agent.read'].appearance"
+            >
+              {{ group.reads }} {{ badges['agent.read'].labelKey | t }}
+            </generic-badge>
+          }
+        </div>
+        <ul class="tool-list" role="list">
+          @for (tool of group.tools; track tool.name) {
+            <li class="tool" [class.draft]="tool.scope === 'agent.draft'">
+              <generic-list-item [title]="tool.descriptionKey | t" [meta]="tool.name">
+                <generic-badge
+                  trailing
+                  size="sm"
+                  [tone]="badges[tool.scope].tone"
+                  [appearance]="badges[tool.scope].appearance"
+                >
+                  {{ badges[tool.scope].labelKey | t }}
+                </generic-badge>
+              </generic-list-item>
+            </li>
+          }
+        </ul>
+      </generic-card>
+    } @empty {
+      <generic-empty-state
+        class="groups-empty"
+        [title]="'profile.agentAccess.install.tools.emptyTitle' | t"
+        [description]="'profile.agentAccess.install.tools.emptyText' | t"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+          {{ 'profile.agentAccess.install.tools.clear' | t }}
+        </generic-button>
+      </generic-empty-state>
+    }
+  </div>
 
   <generic-section-card
     [title]="'profile.agentAccess.install.cannot.title' | t"

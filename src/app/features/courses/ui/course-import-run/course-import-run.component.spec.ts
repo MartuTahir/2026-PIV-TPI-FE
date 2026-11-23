@@ -2,11 +2,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FakeI18nPort, provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { I18nPort } from '../../../../core/i18n';
+import type { CourseContent } from '../../data-access/course-content.models';
+import { CourseContentService } from '../../data-access/course-content.service';
 import { CourseImportApi } from '../../data-access/course-import/course-import.api';
+import { CourseImportStepsClient } from '../../data-access/course-import/course-import.steps.client';
 import type { CourseImportResponse } from '../../data-access/course-import/course-import.api.models';
 import { buildCourseImportRequest } from '../../data-access/course-import/course-import.mapper';
 import type { CourseImportSubmission } from '../../data-access/course-import/course-import-submission';
@@ -58,6 +61,8 @@ const DOCUMENT: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad 1',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       challenges: [
         {
           ref: 'p1',
@@ -141,6 +146,8 @@ describe('CourseImportRunComponent', () => {
   let fixture: ComponentFixture<CourseImportRunComponent>;
   let orchestrator: OrchestratorStub;
   let api: { get: ReturnType<typeof vi.fn> };
+  let contents: { publish: Mock; readContentsBySection: Mock; updateContent: Mock };
+  let steps: { readRoadmap: Mock; createContentNode: Mock; linkNodeContent: Mock };
 
   const textOf = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
@@ -176,11 +183,25 @@ describe('CourseImportRunComponent', () => {
         } satisfies CourseImportResponse),
       ),
     };
+    contents = {
+      publish: vi.fn(() => of({ id: 'content-1' } as unknown as CourseContent)),
+      readContentsBySection: vi.fn(() => of({})),
+      updateContent: vi.fn(() => of({} as CourseContent)),
+    };
+    steps = {
+      readRoadmap: vi.fn(() =>
+        of({ id: 'r', courseId: 'cohort-1', archived: false, sections: [] }),
+      ),
+      createContentNode: vi.fn(() => of({ data: { id: 'node-1' } })),
+      linkNodeContent: vi.fn(() => of({})),
+    };
     TestBed.configureTestingModule({
       imports: [CourseImportRunComponent],
       providers: [
         { provide: CourseImportOrchestrator, useValue: orchestrator },
         { provide: CourseImportApi, useValue: api },
+        { provide: CourseContentService, useValue: contents },
+        { provide: CourseImportStepsClient, useValue: steps },
         provideFakeI18n(),
         provideRouter([]),
       ],
@@ -237,6 +258,35 @@ describe('CourseImportRunComponent', () => {
     expect(textOf()).toContain('courses.import.run.pending.files');
     expect(textOf()).toContain('courses.import.run.pending.practicals');
     expect(textOf()).toContain('courses.import.run.pending.practicalRepoMissing');
+  });
+
+  it('does not list a practical whose document carries its template as needing tests', () => {
+    const withTemplate: CourseImportSubmission = {
+      ...SUBMISSION,
+      document: {
+        ...DOCUMENT,
+        units: DOCUMENT.units.map(unit => ({
+          ...unit,
+          challenges: unit.challenges.map(challenge => ({
+            ...challenge,
+            template: {
+              starterFiles: [{ path: 'src/main/java/ar/edu/utn/A.java', content: 'x' }],
+              visibleTests: [],
+              hiddenTests: [
+                { path: 'tests/src/test/java/ar/edu/utn/hidden/ATest.java', content: 'x' },
+              ],
+            },
+          })),
+        })),
+      },
+    };
+    render({ submission: withTemplate });
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.detectChanges();
+
+    expect(textOf()).not.toContain('courses.import.run.pending.practicals');
   });
 
   it('never calls the course complete while anything is pending', () => {
@@ -472,6 +522,30 @@ describe('CourseImportRunComponent', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
+  it('closes the drawer when "Go to the course" is used after the run stopped', () => {
+    render({ submission: SUBMISSION });
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+
+    orchestrator.current.next(stateOf('incomplete', ELEMENTS_WITH_PENDING));
+    orchestrator.current.complete();
+    fixture.componentInstance.closeWhenStopped();
+
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the drawer open on "Go to the course" while the run goes on', () => {
+    render({ submission: SUBMISSION });
+    const closed = vi.fn();
+    fixture.componentInstance.closed.subscribe(closed);
+
+    orchestrator.current.next(stateOf('running', ELEMENTS_RUNNING));
+    fixture.detectChanges();
+    fixture.componentInstance.closeWhenStopped();
+
+    expect(closed).not.toHaveBeenCalled();
+  });
+
   it('shows the dictionary text of a failed element code, and the raw code next to it', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -479,6 +553,8 @@ describe('CourseImportRunComponent', () => {
       providers: [
         { provide: CourseImportOrchestrator, useValue: orchestrator },
         { provide: CourseImportApi, useValue: api },
+        { provide: CourseContentService, useValue: contents },
+        { provide: CourseImportStepsClient, useValue: steps },
         provideRouter([]),
         {
           provide: I18nPort,
@@ -714,6 +790,152 @@ describe('CourseImportRunComponent', () => {
       fixture.componentInstance.linkGit();
 
       expect(navigate).toHaveBeenCalledWith(['/profile'], { queryParams: { tab: 'account' } });
+    });
+  });
+
+  describe('delivered files', () => {
+    const PNG = new File(['png'], 'diagrama-clases.png', { type: 'image/png' });
+
+    const TWO_FILES_DOCUMENT: CourseImportDocument = {
+      ...DOCUMENT,
+      units: [
+        {
+          ...DOCUMENT.units[0],
+          sections: [
+            {
+              ...DOCUMENT.units[0].sections[0],
+              pendingFiles: [{ name: 'a.png' }, { name: 'b.png' }],
+            },
+          ],
+        },
+      ],
+    };
+
+    const sectionsResponse = {
+      importId: 'imp-1',
+      cohortId: 'cohort-1',
+      status: 'COMPLETED',
+      sectionIds: { s1: 'sec-1' },
+      materialIds: {},
+      steps: [],
+    } as unknown as CourseImportResponse;
+
+    beforeEach(() => {
+      api.get.mockReturnValue(of(sectionsResponse));
+    });
+
+    it('uploads nothing when no file was delivered', () => {
+      render({ submission: SUBMISSION });
+      const finished = vi.fn();
+      fixture.componentInstance.finished.subscribe(finished);
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(contents.publish).not.toHaveBeenCalled();
+      // Nothing to place either: no roadmap node is created for an empty import.
+      expect(steps.createContentNode).not.toHaveBeenCalled();
+      expect(finished).toHaveBeenCalledTimes(1);
+      expect(textOf()).toContain('courses.import.run.pending.files');
+    });
+
+    it('uploads the matched file into its section when the import stopped, and drops it from the pending list', () => {
+      render({ submission: { ...SUBMISSION, files: [PNG] } });
+      const finished = vi.fn();
+      fixture.componentInstance.finished.subscribe(finished);
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(contents.publish).toHaveBeenCalledWith(
+        'cohort-1',
+        { type: 'FILE', title: 'diagrama-clases', file: PNG },
+        'sec-1',
+      );
+      expect(finished).toHaveBeenCalledWith(expect.objectContaining({ phase: 'completed' }));
+      expect(textOf()).not.toContain('courses.import.run.pending.files');
+      expect(textOf()).toContain('courses.import.run.files.summary');
+    });
+
+    it('uploads a file of the unit itself into the unit section, and drops it from the pending list', () => {
+      const unitDocument: CourseImportDocument = {
+        ...DOCUMENT,
+        units: [{ ...DOCUMENT.units[0], pendingFiles: [{ name: 'programa.pdf' }] }],
+      };
+      const PDF = new File(['pdf'], 'programa.pdf', { type: 'application/pdf' });
+      api.get.mockReturnValue(of({ ...sectionsResponse, sectionIds: { u1: 'sec-u1' } }));
+      render({ submission: { ...SUBMISSION, document: unitDocument, files: [PDF] } });
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(contents.publish).toHaveBeenCalledWith(
+        'cohort-1',
+        { type: 'FILE', title: 'programa', file: PDF },
+        'sec-u1',
+      );
+      expect(textOf()).not.toContain('programa.pdf');
+    });
+
+    it('shows the file being sent while the upload runs', () => {
+      const pending = new Subject<CourseContent>();
+      contents.publish.mockReturnValue(pending.asObservable());
+      render({ submission: { ...SUBMISSION, files: [PNG] } });
+      const finished = vi.fn();
+      fixture.componentInstance.finished.subscribe(finished);
+
+      orchestrator.current.next(stateOf('completed', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(textOf()).toContain('courses.import.run.files.uploading');
+      expect(finished).not.toHaveBeenCalled();
+
+      pending.next({ id: 'content-1' } as unknown as CourseContent);
+      pending.complete();
+      fixture.detectChanges();
+
+      expect(finished).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps uploading the other files after one fails and lists the failed one', () => {
+      contents.publish.mockImplementation((_cohortId: string, draft: { title: string }) =>
+        draft.title === 'a'
+          ? throwError(() => new Error('boom'))
+          : of({ id: 'content-b' } as unknown as CourseContent),
+      );
+      const second = new File(['b'], 'b.png', { type: 'image/png' });
+      const first = new File(['a'], 'a.png', { type: 'image/png' });
+      render({
+        submission: { ...SUBMISSION, document: TWO_FILES_DOCUMENT, files: [first, second] },
+      });
+
+      orchestrator.current.next(stateOf('incomplete', ALL_DONE));
+      orchestrator.current.complete();
+      fixture.detectChanges();
+
+      expect(contents.publish).toHaveBeenCalledTimes(2);
+      expect(textOf()).toContain(
+        'a.png · courses.import.run.files.place.section · courses.import.run.files.errors.upload',
+      );
+      expect(textOf()).toContain('courses.import.run.files.summary');
+      expect(textOf()).toContain('courses.import.run.files.failedHint');
+    });
+
+    it('uploads nothing when the import is interrupted, and the files wait for the resume', () => {
+      render({ submission: { ...SUBMISSION, files: [PNG] } });
+
+      orchestrator.current.next(
+        stateOf('interrupted', ELEMENTS_RUNNING, {
+          fatalError: { code: 'COURSE_IMPORT_UNEXPECTED' },
+        }),
+      );
+      orchestrator.current.complete();
+
+      expect(contents.publish).not.toHaveBeenCalled();
     });
   });
 });

@@ -133,6 +133,7 @@
       (pageSizeChange)="pageSizeChange.emit($event)"
       [pageSizeOptions]="pageSizeOptions"
       allowCustomPageSize
+      [maxPageSize]="maxPageSize"
       [total]="total()"
       [noun]="'community.moderators.table.noun' | t"
       [showingLabel]="'common.pagination.showing' | t"

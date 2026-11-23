@@ -30,7 +30,7 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
 3. **Horas**: `HH:mm` no relógio de 24 horas (por exemplo `19:00`). A `horaFim` é posterior à `horaInicio`.
 4. **Referências** (`ref`): curtas e únicas em todo o documento, somente letras, números, hífen e sublinhado, até 32 caracteres. Use `u1` para unidades, `u1s1` para seções, `m1` para materiais, `c1` para questionários, `qz1` para perguntas de questionário, `d1` para desafios e `tq1` para perguntas de desafio teórico.
 5. **Materiais** (`tipo`): somente `ENLACE`, `VIDEO` ou `REPOSITORIO_GITHUB`. As URLs começam com `https://`. Um `REPOSITORIO_GITHUB` aponta para um repositório **público** do `github.com` (`https://github.com/dono/repo`); os privados não podem ser importados, o docente os adiciona depois pela página do curso.
-6. **Arquivos**: os arquivos que o docente enviará depois vão em `arquivosPendentes` da seção. Nunca como material com URL.
+6. **Materiais e arquivos no nível da unidade ou da seção**: cada unidade pode ter `materiais` e `arquivosPendentes` próprios, além dos de suas seções. Regra: o que pertence a toda a unidade (programa da unidade, quadro, bibliografia geral) vai na unidade; o que corresponde a um tema ou aula vai na seção. Os arquivos que o docente enviará depois vão em `arquivosPendentes` da unidade ou da seção a que pertencem, nunca como material com URL. Se o docente te entregar arquivos (por exemplo, um PDF), coloque-os com o **nome original exato**, com a extensão (por exemplo `guia-componentes.pdf`), e avise o docente para arrastar esses mesmos arquivos junto com o JSON na etapa «Arquivos» da importação.
 7. **Desafios teóricos** (`tipo`: `TEORICO`): pelo menos uma pergunta. Cada pergunta indica seu `tipo`:
    - `MULTIPLA_ESCOLHA`: pelo menos duas `opcoes`, e pelo menos uma com `"correta": true`.
    - `VERDADEIRO_FALSO`: `resposta` booleana (`true` ou `false`).
@@ -51,6 +51,13 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
      - Um `frontend` diferente de `none` só com `JAVA` ou `CSHARP`.
    - Os stacks de C# existem: `aspnet-core` e `aspnet-core-efcore-sqlite`, com `linguagem` `CSHARP` e a tecnologia `csharp`.
    - Os desafios práticos só são criados se o curso tiver a sua organização do GitHub vinculada, o que se faz nas configurações do curso depois de criado; caso contrário, ficam pendentes até vincular e tentar a importação novamente.
+   - `modelo`, opcional: o código e os testes com que o desafio prático começa. Só é aceito com `linguagem` `JAVA`, `tipoPratico` `ALGORITHMS_WITH_AUTOMATIC_TESTS`, sem `stack` e com `frontend` e `persistencia` `none` (ou sem essas chaves). Tem três listas de arquivos `{caminho, conteudo}`:
+     - `codigoBase`: de 1 a 20 arquivos em `src/main/java/ar/edu/utn/`. Um esqueleto com as assinaturas e um `// TODO` onde vai a solução. Deve COMPILAR, mas NÃO resolver o enunciado (por exemplo, devolver `0`).
+     - `testesVisiveis`: de 0 a 10 arquivos em `src/test/java/ar/edu/utn/visible/`. São os exemplos que o aluno vê.
+     - `testesOcultos`: de 1 a 10 arquivos em `tests/src/test/java/ar/edu/utn/hidden/`. Eles definem a nota, então cobrem casos limite: zero, negativos, vazios e valores grandes, e não só o caso feliz.
+     - Os testes usam JUnit 5 e `@Test`, e só a API pública do código base: não dependem de detalhes internos, para que qualquer solução correta passe.
+     - Cada arquivo declara o pacote da sua pasta (`package ar.edu.utn.hidden;`). A classe de um teste oculto tem o mesmo nome do seu arquivo (`GcdHiddenTest.java` declara `class GcdHiddenTest`). Nenhum caminho usa `..`, `\` ou `//`.
+     - No máximo 5 arquivos por desafio prático. A dificuldade (`BASICO`, `MEDIO` ou `AVANCADO`) deve corresponder ao exercício real.
 9. **Valores do desafio**: `dificuldade` é `BASICO`, `MEDIO` ou `AVANCADO`. `tentativas` é um inteiro maior ou igual a 0. `limiarAprovacao` está entre 0 e 100.
 10. **Turma**: `visibilidade` é `PUBLICA` ou `PRIVADA`. `modalidade` é `PRESENCIAL`, `VIRTUAL` ou `HIBRIDA`. `cor` tem a forma `#RRGGBB`. `professores` são endereços de e-mail. `iaHabilitada` é `true` ou `false`. `biomas` é opcional: uma lista, sem repetidos e não vazia, com os biomas disponíveis para a turma. Valores válidos: `MEADOW`, `DESERT`, `SNOW`, `LAVA`, `SPACE`, `JAPAN`, `ZOMBIE`, `CYBERPUNK`, `CEMETERY`, `PIRATE_ISLAND`. Se você não escrever `biomas`, todos ficam disponíveis.
 11. **Sem HTML**: nenhum texto contém tags nem o caractere `<`. Escreva texto simples.
@@ -60,7 +67,7 @@ Você vai criar um arquivo JSON que descreve um curso completo para a plataforma
 15. **Nomes de unidades, seções e títulos de desafios**: pelo menos 3 caracteres.
 16. **Perguntas de questionário** (`opcoes`): entre 2 e 10 opções, e ao menos uma com `"correta": true`. O mesmo vale para `MULTIPLA_ESCOLHA` dos desafios teóricos.
 17. **Quantidades máximas**: 30 unidades, 100 seções, 500 materiais, 100 desafios e 1000 perguntas no total. O arquivo não passa de 512 KB.
-18. **Publicação e recuperação de vidas**: ao importar, os desafios são publicados e ficam acessíveis aos alunos automaticamente (o docente pode desligar essa opção na tela de revisão). Um desafio prático só é publicado quando seu conteúdo está completo (modelo e testes); isso o docente completa no editor, então o desafio fica sem publicar até lá. Isso não é um erro do JSON. Não gere desafios nem nós com `livesPolicy: "RECOVERY"`: a plataforma cria e gerencia as recuperações de vida automaticamente.
+18. **Publicação e recuperação de vidas**: ao importar, os desafios são publicados e ficam acessíveis aos alunos automaticamente (o docente pode desligar essa opção na tela de revisão). Um desafio prático sem `modelo` fica sem publicar até que o docente complete seu conteúdo no editor; isso não é um erro do JSON. Um desafio prático com `modelo` válido é publicado ao importar. Não gere desafios nem nós com `livesPolicy: "RECOVERY"`: a plataforma cria e gerencia as recuperações de vida automaticamente.
 19. **Antes de responder com o JSON**, confira cada regra desta lista com o seu rascunho. Se algo não cumprir, corrija ou pergunte ao docente.
 
 ## Descrição do curso

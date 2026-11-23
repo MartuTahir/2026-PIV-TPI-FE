@@ -381,7 +381,7 @@ const isQuiet = (view: QuestionView): boolean =>
                     }
                     @if (view.question.snapshots.length) {
                       <section class="block" [attr.aria-labelledby]="'playback-' + view.scope">
-                        <h3 [id]="'playback-' + view.scope">{{ 'integrity.player.title' | t }}</h3>
+                        <h3 [id]="'playback-' + view.scope">{{ 'integrity.answer.title' | t }}</h3>
                         <app-integrity-snapshot-player
                           [snapshots]="view.question.snapshots"
                           [events]="view.question.events"

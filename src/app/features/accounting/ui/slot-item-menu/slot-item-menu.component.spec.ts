@@ -64,6 +64,22 @@ describe('SlotItemMenuComponent', () => {
     expect(buttons()[0].getAttribute('aria-label')).toBe('Potenciador de XP, 2 de 2 usos');
   });
 
+  it('shows TTL text for unactivated and activated items', () => {
+    fixture.componentRef.setInput('choices', [
+      { item: item('Poción de XP', { durationMinutes: 15, expiresAt: null }), free: 1 },
+      {
+        item: item('Poción Activa', { durationMinutes: 15, expiresAt: '2026-11-22T18:00:00Z' }),
+        free: 1,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(buttons()[0].querySelector('.uses')?.textContent?.trim()).toBe(
+      'Se activa al equiparlo · dura 15 minutos',
+    );
+    expect(buttons()[1].querySelector('.uses')?.textContent?.trim()).toContain('Vence');
+  });
+
   it('reports the item pressed', () => {
     const chosen = vi.fn();
     fixture.componentInstance.chosen.subscribe(chosen);

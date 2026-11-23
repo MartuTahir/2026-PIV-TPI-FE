@@ -318,6 +318,15 @@ describe('ComposeQuizPageComponent', () => {
           request.flush(request.request.url.includes('/groups') ? [] : { content: [] });
         }
       }
+      // The stored audience of a saved quiz is read when it opens: everyone, unless a spec answers it.
+      for (const request of http.match(
+        req =>
+          req.method === 'GET' &&
+          req.url.endsWith('/audience') &&
+          req.url.includes('/by-challenge/'),
+      )) {
+        request.flush({ mode: 'ALL', groups: [], students: [], updatedBy: null, updatedAt: null });
+      }
       http.verify();
     } finally {
       fixture?.destroy();
@@ -799,15 +808,14 @@ describe('ComposeQuizPageComponent', () => {
       await start([firstQuestion, secondQuestion]);
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
-      page.setSelectionPoints('bank-10', '70');
       const random = vi.spyOn(Math, 'random').mockReturnValue(0);
 
       page.shuffleQuestions();
       random.mockRestore();
 
       expect(page.selected().map(selection => [selection.key, selection.pointsInput])).toEqual([
-        ['bank-20', '30,00'],
-        ['bank-10', '70'],
+        ['bank-20', '50,00'],
+        ['bank-10', '50,00'],
       ]);
       page.listView.set('cards');
       fixture.detectChanges();
@@ -1056,7 +1064,7 @@ describe('ComposeQuizPageComponent', () => {
   });
 
   describe('points', () => {
-    it('splits the full score by itself as questions come and go', async () => {
+    it('shares the full score out evenly as questions come and go', async () => {
       await start([firstQuestion, secondQuestion, thirdQuestion]);
 
       page.addItem(firstQuestion);
@@ -1065,258 +1073,30 @@ describe('ComposeQuizPageComponent', () => {
       page.addItem(secondQuestion);
       page.addItem(thirdQuestion);
       expect(points()).toEqual(['33,33', '33,33', '33,33']);
+      expect(page.totalLabel()).toBe('100,00');
       expect(page.canSave()).toBe(true);
 
       page.removeSelection('bank-20');
       expect(points()).toEqual(['50,00', '50,00']);
     });
 
-    it('offers as points only the values the other questions leave', async () => {
-      await start([firstQuestion, secondQuestion, thirdQuestion]);
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.addItem(thirdQuestion);
-      const values = (index: number): string[] =>
-        (page.pointsLimits().get(page.questionRows()[index].key)?.options ?? []).map(
-          option => option.value,
-        );
-
-      expect(values(0)).toContain('33,33');
-      expect(values(0)).toContain('95,00');
-      expect(values(0)).not.toContain('100,00');
-
-      // Fixed at 50,00: the two free questions keep 1 cent each, so the others top out at 45,00.
-      page.setSelectionPoints('bank-10', '50');
-      expect(values(0)).toContain('50,00');
-      expect(values(1).at(-1)).toBe('45,00');
-      expect(values(1)).not.toContain('50,00');
-    });
-
-    it('offers 20 steps of 5 points on the scale of 100, the usual shares and the value of the question', async () => {
-      await start([firstQuestion, secondQuestion, thirdQuestion]);
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.addItem(thirdQuestion);
-      const values = page.pointsLimits().get(page.questionRows()[0].key)?.options ?? [];
-
-      expect(values.map(option => option.value)).toEqual(
-        expect.arrayContaining(['5,00', '10,00', '25,00', '33,33', '75,00', '95,00']),
-      );
-      expect(values.map(option => option.value).filter(text => text.endsWith(',00'))).toHaveLength(
-        19,
-      );
-    });
-
-    it('offers the full score as the most of a quiz of one question, with its usual shares', async () => {
+    it('gives a quiz of one question its full score', async () => {
       await start([firstQuestion]);
       page.addItem(firstQuestion);
-      const values = (page.pointsLimits().get(page.questionRows()[0].key)?.options ?? []).map(
-        option => option.value,
-      );
 
-      expect(values.at(-1)).toBe('100,00');
-      expect(values).toContain('33,33');
-      expect(values).toHaveLength(21);
+      expect(points()).toEqual(['100,00']);
     });
 
-    it('gives the most a question may take, which the free-typed points may not pass', async () => {
-      await start([firstQuestion, secondQuestion, thirdQuestion]);
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.addItem(thirdQuestion);
-      page.setSelectionPoints('bank-10', '40');
-
-      // Its own value does not count: bank-10 leaves 1 cent to each of the two free questions.
-      expect(page.pointsLimits().get('bank-10')?.maxCents).toBe(10000 - 2);
-      // bank-20 leaves the 40,00 of bank-10 and 1 cent to the free question.
-      expect(page.pointsLimits().get('bank-20')?.maxCents).toBe(10000 - 4000 - 1);
-    });
-
-    it('keeps a typed score fixed and splits the rest among the others', async () => {
-      await start([firstQuestion, secondQuestion, thirdQuestion]);
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.addItem(thirdQuestion);
-
-      page.setSelectionPoints('bank-10', '40');
-
-      expect(points()).toEqual(['40', '30,00', '30,00']);
-      expect(page.questionRows()[0].locked).toBe(true);
-
-      page.toggleLock('bank-10');
-      expect(points()).toEqual(['33,33', '33,33', '33,33']);
-    });
-
-    it('fixes a free-typed value as a typed one: the others split what is left, and the value is an option', async () => {
-      await start([firstQuestion, secondQuestion, thirdQuestion]);
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.addItem(thirdQuestion);
-
-      page.setSelectionPoints('bank-10', '12,25');
-
-      // 87,75 left for two: rounded shares never pass the full score, so the last gives a cent.
-      expect(points()).toEqual(['12,25', '43,88', '43,87']);
-      expect(page.questionRows()[0].locked).toBe(true);
-      expect(
-        (page.pointsLimits().get('bank-10')?.options ?? []).map(option => option.value),
-      ).toContain('12,25');
-    });
-
-    it('keeps a fixed score on screen while the others absorb the difference, through each edit', async () => {
-      const fourthQuestion: TheoryItemSummary = {
-        ...firstQuestion,
-        itemId: 5,
-        itemVersionId: 50,
-        statement: 'Dijkstra no admite pesos negativos.',
-        type: 'TRUE_FALSE',
-      };
-      await start([firstQuestion, secondQuestion, thirdQuestion, fourthQuestion]);
-      for (const item of [firstQuestion, secondQuestion, thirdQuestion, fourthQuestion]) {
-        page.addItem(item);
-      }
-      expect(points()).toEqual(['25,00', '25,00', '25,00', '25,00']);
-
-      // Typing "40" goes through "4"; the value that counts is the one the professor ends with.
-      page.setSelectionPoints('bank-10', '4');
-      page.setSelectionPoints('bank-10', '40');
-      expect(page.questionRows()[0].pointsInput).toBe('40');
-      expect(points()).toEqual(['40', '20,00', '20,00', '20,00']);
-
-      // An incomplete decimal ("40,") is not a value yet: the others keep their split.
-      page.setSelectionPoints('bank-10', '40,');
-      expect(points()).toEqual(['40,', '20,00', '20,00', '20,00']);
-      page.setSelectionPoints('bank-10', '40,5');
-      expect(points()).toEqual(['40,5', '19,83', '19,83', '19,83']);
-
-      // Editing the fixed score distributes the remainder without letting the rounded shares exceed 100.
-      page.setSelectionPoints('bank-10', '35');
-      expect(points()).toEqual(['35', '21,67', '21,67', '21,66']);
-
-      // Removing a question keeps the fixed score as well.
-      page.removeSelection('bank-50');
-      expect(points()).toEqual(['35', '32,50', '32,50']);
-
-      // Giving the fixed score back splits the whole again: 3 x 33,33 is 99,99, accepted and shown as 100.
-      page.toggleLock('bank-10');
-      expect(points()).toEqual(['33,33', '33,33', '33,33']);
-      expect(page.totalLabel()).toBe('100,00');
-      expect(page.canSave()).toBe(true);
-
-      // "Repartir equitativamente" frees every row and splits them again, without forcing the 100.
-      page.setSelectionPoints('bank-10', '70');
-      page.splitPointsEvenly();
-      expect(points()).toEqual(['33,33', '33,33', '33,33']);
-      expect(page.questionRows().every(row => !row.locked)).toBe(true);
-    });
-
-    it('accepts a sum within the tolerance of the full score and refuses one outside it', async () => {
-      await start([firstQuestion, secondQuestion, thirdQuestion]);
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.addItem(thirdQuestion);
-      page.setSelectionPoints('bank-10', '33,33');
-      page.setSelectionPoints('bank-20', '33,33');
-      expect(points()).toEqual(['33,33', '33,33', '33,34']);
-      expect(page.canSave()).toBe(true);
-
-      // 3 questions tolerate a cent: 99,96 and 99,98 are refused, 99,99 is accepted.
-      page.setSelectionPoints('bank-40', '33,30');
-      expect(page.canSave()).toBe(false);
-      expect(page.problem()?.text).toContain('Faltan');
-      page.setSelectionPoints('bank-40', '33,32');
-      expect(page.canSave()).toBe(false);
-      page.setSelectionPoints('bank-40', '33,33');
-      expect(page.totalLabel()).toBe('100,00');
-      expect(page.sumWithinTolerance()).toBe(true);
-      expect(page.canSave()).toBe(true);
-    });
-
-    it('gives every question the same score again when asked to split evenly', async () => {
+    it('has no points to type: the row only shows the share, with no lock nor custom value', async () => {
       await start();
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
-      page.setSelectionPoints('bank-10', '70');
-
-      page.splitPointsEvenly();
-
-      expect(points()).toEqual(['50,00', '50,00']);
-      expect(page.questionRows().every(row => !row.locked)).toBe(true);
-    });
-
-    it('says what is missing and where, when fixed scores do not reach the total', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.setSelectionPoints('bank-10', '40');
-      page.setSelectionPoints('bank-20', '40');
       fixture.detectChanges();
 
-      expect(page.canSave()).toBe(false);
-      expect(page.problem()?.position).toBe(1);
-      expect(page.problem()?.text).toContain('Faltan');
-      expect(page.stepperSteps()[1].locked).toBe(true);
-    });
-
-    it('says the score passes the total before asking for points on the automatic rows', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.setSelectionPoints('bank-10', '120');
-      fixture.detectChanges();
-
-      expect(points()).toEqual(['120', '0,00']);
-      expect(page.problem()?.text).toContain('supera el total');
-      expect(page.problem()?.position).toBe(1);
-    });
-
-    it('rejects an overshoot even when it is within the rounding tolerance', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.setSelectionPoints('bank-10', '50,01');
-      page.setSelectionPoints('bank-20', '50,00');
-      fixture.detectChanges();
-
-      expect(page.totalLabel()).toBe('100,01');
-      expect(page.problem()?.text).toContain('supera el total');
-      expect(page.canSave()).toBe(false);
-    });
-
-    it('tells the footer why the quiz cannot be saved and where to look', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      page.addItem(secondQuestion);
-      page.setSelectionPoints('bank-10', '40');
-      page.setSelectionPoints('bank-20', '40');
-      fixture.detectChanges();
-
-      const reason = element.querySelector('.page-footer .blocked-reason');
-      expect(reason?.textContent).toContain('Faltan');
-      const jump = vi.spyOn(page, 'jumpToQuestion');
-      reason?.querySelector('button')!.click();
-      expect(jump).toHaveBeenCalledWith(1);
-    });
-
-    it('embedded, leaves the reason out of the footer: the page that holds it says it on going on', async () => {
-      fixture.componentRef.setInput('embedded', true);
-      await start();
-      page.addItem(firstQuestion);
-      page.setSelectionPoints('bank-10', '40');
-      fixture.detectChanges();
-
-      expect(page.contentProblem()).not.toBeNull();
-      expect(element.querySelector('.page-footer .footer-message')).toBeNull();
-    });
-
-    it('flags an invalid score on its own row', async () => {
-      await start();
-      page.addItem(firstQuestion);
-
-      page.setSelectionPoints('bank-10', 'abc');
-
-      expect(page.questionRows()[0].pointsError).toBe('No válido');
-      expect(page.problem()?.position).toBe(1);
+      expect(page.questionRows().map(row => row.pointsInput)).toEqual(['50,00', '50,00']);
+      expect(element.querySelector('.lock-toggle')).toBeNull();
+      expect(element.querySelector('.points-custom')).toBeNull();
+      expect(element.querySelector('.split-tool')).toBeNull();
     });
   });
 
@@ -1820,14 +1600,10 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.questionRows().map(row => row.key)).toEqual(['bank-20', 'bank-10']);
       expect(page.moveQuestion(1, 1)).toBe(false);
 
-      page.setSelectionPoints('bank-20', '40');
-      page.setSelectionPoints('bank-10', '40');
       fixture.detectChanges();
 
-      expect(page.contentProblem()?.text).toBe(
-        'Los puntajes deben sumar 100,00. Faltan 20,00: asignalos o usá «Repartir equitativamente».',
-      );
-      expect(element.querySelector('.score-error')?.textContent).toContain('Faltan 20,00');
+      expect(page.questionRows().map(row => row.pointsInput)).toEqual(['50,00', '50,00']);
+      expect(page.contentProblem()).toBeNull();
     });
   });
 
@@ -2600,14 +2376,11 @@ describe('ComposeQuizPageComponent', () => {
       );
     });
 
-    it('persists a 99,99 total as exact weights and rejects a 100,01 overshoot', async () => {
+    it('persists an even split of three questions as exact points, the last one taking the cent', async () => {
       await start();
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
       page.addItem(thirdQuestion);
-      for (const key of page.selected().map(selection => selection.key)) {
-        page.setSelectionPoints(key, '33.33');
-      }
 
       expect(page.contentProblem()).toBeNull();
       page.save();
@@ -2617,12 +2390,6 @@ describe('ComposeQuizPageComponent', () => {
         { itemVersionId: 20, order: 2, points: 33.33 },
         { itemVersionId: 40, order: 3, points: 33.34 },
       ]);
-
-      page.setSelectionPoints(page.selected()[2].key, '33.35');
-      expect(page.contentProblem()).not.toBeNull();
-      compose.mockClear();
-      page.save();
-      expect(compose).not.toHaveBeenCalled();
     });
 
     it('reopens a new question with what the professor wrote', async () => {
@@ -2941,6 +2708,25 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.submitting()).toBe(false);
     });
 
+    it('a recalculation that touches no delivery saves at once: no panel, confirmed with no reason', async () => {
+      previewImpact.mockReturnValue(
+        of({ ...recalculationImpact(), estimatedSubmissions: 0, affectedContents: [] }),
+      );
+      await start();
+      editBank(firstQuestion, 'Nuevo enunciado sin entregas afectadas');
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(page.isConfirmOpen()).toBe(false);
+      expect(element.querySelector('app-recalculation-confirm [role="dialog"]')).toBeNull();
+      expect(updateItem).toHaveBeenCalledTimes(1);
+      const sent = updateItem.mock.calls[0][1] as TheoryItemRequest;
+      expect(sent.recalculationConfirmed).toBe(true);
+      expect(sent.reason).toBeUndefined();
+      expect(compose).toHaveBeenCalled();
+    });
+
     it('confirming flags only the edits that recalculate, with the reason, and composes', async () => {
       previewImpact.mockImplementation((itemId: number) =>
         of(itemId === 1 ? recalculation : erratum),
@@ -3246,7 +3032,7 @@ describe('ComposeQuizPageComponent', () => {
         '/courses/786b5411-3abe-42a7-a49d-f42f64d6d001/roadmap',
         { state: { createdChallengeForNode: { nodeUnitId: 'unit-1', challengeId } } },
       );
-      expect(navigate).not.toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('with several recalculating questions shows each one with its own count (F2b)', async () => {
@@ -3278,7 +3064,7 @@ describe('ComposeQuizPageComponent', () => {
   describe('saving', () => {
     it('composes through the existing contract and goes to the quiz list', async () => {
       await start();
-      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
 
@@ -3298,8 +3084,8 @@ describe('ComposeQuizPageComponent', () => {
         courseCohortId,
         undefined,
       );
-      expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/quizzes']);
-      expect(page.canLeave('/challenges/theoretical/quizzes')).toBe(true);
+      expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${courseCohortId}/general`);
+      expect(page.canLeave('/courses')).toBe(true);
     });
 
     it('creates a new question in the bank before composing the quiz', async () => {
@@ -3986,6 +3772,24 @@ describe('ComposeQuizPageComponent', () => {
         statement: `Pregunta ${index + 1}`,
       }));
 
+    it('shows the draw note inline, not as a modal, while K is every question', async () => {
+      await start();
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(3);
+      fixture.detectChanges();
+
+      expect(page.drawsAll()).toBe(true);
+      expect(element.querySelector('.draw-all-notice')?.textContent).toContain(
+        'solo cambia el orden',
+      );
+
+      page.onDrawCountChange(2);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.draw-all-notice')).toBeNull();
+    });
+
     it('turns on with the same points for every question and 3 each student by default', async () => {
       await start();
       [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
@@ -4049,6 +3853,141 @@ describe('ComposeQuizPageComponent', () => {
       // Still 2 each: three questions are worth 50 each, one student gets two of them.
       expect(page.drawAmount()).toBe(2);
       expect(points()).toEqual(['50,00', '50,00', '50,00']);
+    });
+
+    it('asks first when the draw gives every student all the questions, and saves nothing yet', async () => {
+      await start();
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(3);
+
+      page.save();
+      fixture.detectChanges();
+
+      expect(page.drawAllHeld()).not.toBeNull();
+      expect(compose).not.toHaveBeenCalled();
+      expect(element.textContent).toContain('El sorteo no cambia nada');
+      expect(element.textContent).toContain(
+        'Con esta configuración todos los alumnos van a ver todas las preguntas: solo cambia el orden. ¿Querés continuar?',
+      );
+    });
+
+    it('tells the host that the save is waiting for an answer, when embedded', async () => {
+      await start();
+      fixture.componentRef.setInput('embedded', true);
+      const held = vi.fn();
+      page.saveHeld.subscribe(held);
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(3);
+
+      page.save();
+
+      expect(page.drawAllHeld()).not.toBeNull();
+      expect(held).toHaveBeenCalledTimes(1);
+    });
+
+    it('continuing saves without any draw rule and keeps the random order as configured', async () => {
+      await start();
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(3);
+      page.save();
+
+      page.saveWithoutDraw();
+
+      expect(page.drawAllHeld()).toBeNull();
+      expect(compose).toHaveBeenCalledTimes(1);
+      const [, items, , , , shuffled, , drawRules] = compose.mock.calls[0] as [
+        string,
+        { drawRule?: number }[],
+        string,
+        string,
+        string,
+        boolean,
+        string,
+        unknown,
+      ];
+      expect(items.every(item => item.drawRule === undefined)).toBe(true);
+      expect(drawRules).toBeUndefined();
+      expect(shuffled).toBe(page.randomOrder());
+      expect(page.submitError()).toBeNull();
+    });
+
+    it('going back saves nothing and leaves the composition as it was', async () => {
+      await start();
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(3);
+      page.save();
+
+      page.cancelDrawAll();
+      fixture.detectChanges();
+
+      expect(page.drawAllHeld()).toBeNull();
+      expect(compose).not.toHaveBeenCalled();
+      expect(page.randomDraw()).toBe(true);
+      expect(page.drawAmount()).toBe(3);
+    });
+
+    it('a draw below the total with an open question names the reason the teacher gets', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      await createOpenAnswer('Explicá con un ejemplo.');
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(1);
+      compose.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: {
+                code: 'THEORY_CONTENT_DRAW_RULE_INVALID',
+                message: 'draw_rules: content.draw_rule.teacher_review_not_allowed',
+              },
+            }),
+        ),
+      );
+
+      page.save();
+
+      expect(page.submitError()).toBe(
+        'Las preguntas de respuesta abierta no pueden entrar en el sorteo: las corrige el profesor. Dejalas fuera del sorteo o quitá el sorteo.',
+      );
+    });
+
+    it('reads the draw reason from the structured field errors too', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      await createOpenAnswer('Explicá con un ejemplo.');
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(1);
+      compose.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 422,
+              error: {
+                code: 'THEORY_CONTENT_DRAW_RULE_INVALID',
+                errors: [
+                  {
+                    field: 'items',
+                    code: 'THEORY_CONTENT_DRAW_RULE_INVALID',
+                    params: { rule: 'teacher_review_not_allowed' },
+                  },
+                ],
+              },
+            }),
+        ),
+      );
+
+      page.save();
+
+      expect(page.submitError()).toBe(
+        'Las preguntas de respuesta abierta no pueden entrar en el sorteo: las corrige el profesor. Dejalas fuera del sorteo o quitá el sorteo.',
+      );
     });
 
     it('lets an open question into the draw, with the same rule and points as the rest', async () => {
@@ -4125,7 +4064,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.drawMore()).toBe(17);
     });
 
-    it('goes back to the automatic split and to fixed questions when it is turned off', async () => {
+    it('shares the points out evenly again when the draw is turned off', async () => {
       await start();
       page.addItem(firstQuestion);
       page.addItem(secondQuestion);
@@ -4222,21 +4161,21 @@ describe('ComposeQuizPageComponent', () => {
 
       it('sends the pool back from the switch, not as it was read', async () => {
         await startEditing(poolQuiz());
-        page.onDrawCountChange(3);
+        page.onDrawCountChange(2);
 
         page.save();
 
         const [, body] = update.mock.calls[0] as [string, { content: Record<string, unknown> }];
-        expect(body.content['drawRules']).toEqual([{ rule: 1, drawCount: 3 }]);
+        expect(body.content['drawRules']).toEqual([{ rule: 1, drawCount: 2 }]);
         expect(body.content['shuffleQuestions']).toBe(true);
         expect(body.content['items']).toEqual([
-          { itemVersionId: 71, order: 1, points: 33.33, drawRule: 1 },
-          { itemVersionId: 72, order: 2, points: 33.33, drawRule: 1 },
-          { itemVersionId: 73, order: 3, points: 33.33, drawRule: 1 },
+          { itemVersionId: 71, order: 1, points: 50, drawRule: 1 },
+          { itemVersionId: 72, order: 2, points: 50, drawRule: 1 },
+          { itemVersionId: 73, order: 3, points: 50, drawRule: 1 },
         ]);
       });
 
-      it('turns the pool off into fixed questions when the professor switches it off', async () => {
+      it('turns the pool off into questions of the quiz, shared out evenly, when the professor switches it off', async () => {
         await startEditing(poolQuiz());
         page.onRandomDrawChange(false);
 
@@ -4267,6 +4206,36 @@ describe('ComposeQuizPageComponent', () => {
 
         expect(page.drawBlocked()).toBe('wizard');
         expect(element.querySelector('.draw-field')).toBeNull();
+      });
+
+      it('never sends a draw rule for a wizard quiz, even one read with rules', async () => {
+        await startEditing(poolQuiz({ quizMode: 'WIZARD' }));
+
+        page.save();
+
+        const [, body] = update.mock.calls[0] as [string, { content: Record<string, unknown> }];
+        expect(body.content['drawRules']).toBeUndefined();
+      });
+
+      it('names the draw rule the backend refused, not the generic draw text', async () => {
+        await startEditing(poolQuiz());
+        page.onDrawCountChange(2);
+        update.mockReturnValueOnce(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                status: 422,
+                error: {
+                  code: 'THEORY_CONTENT_DRAW_RULE_INVALID',
+                  message: 'draw_rules: content.draw_rule.not_enough_questions',
+                },
+              }),
+          ),
+        );
+
+        page.save();
+
+        expect(page.submitError()).toBe('Pediste sortear más preguntas de las que hay.');
       });
     });
   });
@@ -4351,20 +4320,6 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.questionRows()[0].pendingBankWrite).toBe(true);
       expect(page.hasUnsavedComposition()).toBe(true);
-    });
-
-    it('offers the steps of 0,50 and the shares of a quiz graded on 10 up to what is left of it', async () => {
-      loadForEdit.mockReturnValue(loaded());
-
-      await startEditing();
-
-      // The other question is fixed at 4,00: the first may take 6,00 at most.
-      const options = (page.pointsLimits().get('bank-71')?.options ?? []).map(
-        option => option.value,
-      );
-      expect(options).toEqual(expect.arrayContaining(['0,50', '3,33', '6,00']));
-      expect(options).not.toContain('6,50');
-      expect(options.at(-1)).toBe('6,00');
     });
 
     it('opens a quiz that already has attempts and says they keep their version', async () => {
@@ -4457,32 +4412,7 @@ describe('ComposeQuizPageComponent', () => {
           submittedAttempts: 0,
           content: {
             ...savedQuiz,
-            questions: [
-              { ...first, drawRule: 1 },
-              { ...second, drawRule: 1 },
-            ],
-            drawRules: [{ rule: 1, drawCount: 1 }],
-          },
-        }),
-      );
-      await startEditing();
-
-      page.save();
-
-      const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
-      expect(sent?.content.items.map(item => item.drawRule)).toEqual([1, 1]);
-      expect(sent?.content.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
-    });
-
-    it('sends back the question pool of the quiz, so replacing it keeps the draw', async () => {
-      const [first, second] = savedQuiz.questions;
-      loadForEdit.mockReturnValue(
-        of({
-          challengeId,
-          openAttempts: 0,
-          submittedAttempts: 0,
-          content: {
-            ...savedQuiz,
+            quizMode: 'STANDARD',
             questions: [
               { ...first, drawRule: 1 },
               { ...second, drawRule: 1 },
@@ -4761,6 +4691,61 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.editLoad()).toBe('failed');
       expect(page.selected()).toEqual([]);
+    });
+
+    describe('audience of a saved quiz (P6)', () => {
+      const stored = (mode: 'ALL' | 'RESTRICTED', groupIds: string[] = []) => ({
+        mode,
+        groups: groupIds.map(id => ({ id, name: 'Comisión A' })),
+        students: [],
+        updatedBy: null,
+        updatedAt: null,
+      });
+      const audienceUrl = (req: { url: string }): boolean =>
+        req.url.endsWith(`/by-challenge/${challengeId}/audience`);
+
+      it('offers the audience picker when editing, starting from the stored audience', async () => {
+        loadForEdit.mockReturnValue(loaded());
+        await startEditing();
+        http
+          .expectOne(req => req.method === 'GET' && audienceUrl(req))
+          .flush(stored('RESTRICTED', ['g-1']));
+        fixture.detectChanges();
+        page.goToStep(1);
+        fixture.detectChanges();
+
+        const picker = fixture.debugElement.query(By.directive(ChallengeAudiencePickerComponent));
+        expect(picker).toBeTruthy();
+        const component = picker.componentInstance as ChallengeAudiencePickerComponent;
+        expect(component.mode()).toBe('RESTRICTED');
+        expect(component.groupIds()).toEqual(['g-1']);
+      });
+
+      it('does not write the audience again when the professor did not change it', async () => {
+        loadForEdit.mockReturnValue(loaded());
+        await startEditing();
+        http.expectOne(req => req.method === 'GET' && audienceUrl(req)).flush(stored('ALL'));
+
+        page.save();
+
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(http.match(req => req.method === 'PUT')).toEqual([]);
+      });
+
+      it('writes the audience only when the professor changed it, after the quiz is saved', async () => {
+        loadForEdit.mockReturnValue(loaded());
+        await startEditing();
+        http.expectOne(req => req.method === 'GET' && audienceUrl(req)).flush(stored('ALL'));
+
+        page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
+        page.save();
+
+        expect(update).toHaveBeenCalledTimes(1);
+        const put = http.expectOne(req => req.method === 'PUT' && audienceUrl(req));
+        expect(put.request.body).toEqual({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
+        put.flush(stored('RESTRICTED', ['g-1']));
+        expect(page.audienceSaveFailed()).toBe(false);
+      });
     });
   });
 

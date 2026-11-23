@@ -117,6 +117,7 @@ import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadm
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
 import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
+import { ItemCategoryService } from '../../../challenges/theoretical-challenges/data-access/item-category.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -245,13 +246,6 @@ const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
       />
     } @else {
       <section class="course-page">
-        @if (showBackToHome()) {
-          <div class="back-to-home">
-            <a genericButton variant="secondary" size="sm" [routerLink]="backofficeHomeLink()">
-              {{ 'admin.backoffice.nav.backToHome' | t }}
-            </a>
-          </div>
-        }
         <header class="page-header" [class.page-header-admin]="showBackToHome()">
           <div class="page-titles">
             <h1>
@@ -652,6 +646,7 @@ export class CourseListPageComponent implements LeaveConfirmable {
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
   private readonly questionBank = inject(TheoryBankService);
+  private readonly questionCategories = inject(ItemCategoryService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
@@ -1441,6 +1436,8 @@ export class CourseListPageComponent implements LeaveConfirmable {
                       switchMap(questions =>
                         cloneSelectedCourseQuestions(
                           this.questionBank,
+                          this.questionCategories,
+                          event.originCohortId,
                           questions,
                           new Set(questionIds),
                           cloned.id,

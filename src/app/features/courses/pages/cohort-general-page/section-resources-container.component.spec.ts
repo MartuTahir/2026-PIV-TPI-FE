@@ -577,6 +577,7 @@ describe('SectionResourcesContainerComponent', () => {
         origin: 'course',
         courseCohortId: 'cohort-1',
         sectionId: 'section-1',
+        nodeId: 'node-1',
         returnUrl: router.url,
       },
     });

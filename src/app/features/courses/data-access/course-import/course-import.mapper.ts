@@ -15,6 +15,7 @@ import type {
   CourseImportCreateRequest,
   CourseImportElementKind,
   CourseImportPayload,
+  CourseImportPayloadUnit,
   CourseImportSubjectRef,
 } from './course-import.api.models';
 import { ROADMAP_SYNC_STEP_KEY, stepKeys } from './course-import.api.models';
@@ -359,12 +360,16 @@ function challengePayload(challenge: ImportChallenge): ImportChallenge {
     frontend: challenge.frontend,
     persistence: challenge.persistence,
     practicalType: challenge.practicalType,
+    template: challenge.template,
   });
 }
 
-/** A unit of the payload, with its sections and its challenges. */
-function unitPayload(unit: ImportUnit): ImportUnit {
-  return dropUndefined<ImportUnit>({
+/**
+ * A unit of the payload, with its sections and its challenges. The unit's own materials and pending
+ * files are left out: Courses does not know them, the front creates them after the import.
+ */
+function unitPayload(unit: ImportUnit): CourseImportPayloadUnit {
+  return dropUndefined<CourseImportPayloadUnit>({
     ref: unit.ref,
     name: unit.name,
     description: unit.description,
@@ -413,6 +418,9 @@ export function documentOfPayload(payload: CourseImportPayload): CourseImportDoc
     units: payload.units.map(unit => ({
       ...unit,
       isVisible: unit.isVisible ?? true,
+      // Courses does not keep the unit's own materials or pending files: they are not in the payload.
+      materials: [],
+      pendingFiles: [],
       challenges: unit.challenges ?? [],
       sections: (unit.sections ?? []).map(section => ({
         ...section,
@@ -522,6 +530,9 @@ function challengeSteps(challenge: ImportChallenge, unitRef: string): CourseImpo
     });
   } else {
     steps.push({ stepKey: stepKeys.practical(ref), kind: 'practical', ref, challengeRef: ref });
+    if (challenge.template !== undefined) {
+      steps.push({ stepKey: stepKeys.template(ref), kind: 'template', ref, challengeRef: ref });
+    }
   }
   steps.push({
     stepKey: stepKeys.roadmapNode(ref),

@@ -69,7 +69,7 @@ describe('MarketBenefitComponent', () => {
       summary: 'x2 · Por tiempo: 60 min',
       lines: [
         { label: 'Efecto', value: 'Multiplica por 2 la XP que ganás' },
-        { label: 'Cuándo aplica', value: 'Durante 60 minutos desde que lo activás' },
+        { label: 'Cuándo aplica', value: 'Durante 60 minutos desde que lo equipás' },
       ],
     };
 

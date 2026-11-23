@@ -13,11 +13,51 @@ each event type renders, what the erasure notice shows, and which states the det
 take. It is derived from the backend read model and the shared event catalog; the frontend
 never invents payload shapes that the backend does not write.
 
+## Explorar proceso: the process explorer (2026-11-22)
+
+The sub-tab no longer lists raw events. `app-evidence-process-explorer` (in `ui/evidence-process-explorer/`) reads
+the attempt as **moments**, built only from what the screen already has: the full timeline snapshot (`TimelineItem[]`
+with `preview`), the summary (`sessions`, `gaps`, `flags`) and the AI usage read. No new endpoint is called and no
+payload is read to draw a row; payloads stay lazy and are shown by the existing `app-evidence-event-detail`.
+
+- **A moment** is one thing that happened, as a teacher would tell it: an AI turn with what it did, an agent edit with
+  its resolution, a command with its output, a time away from the app, a push, a stretch without signals (gap). It is
+  built from one or more recorded events and nothing is removed from the evidence (`data-access/evidence-moments.ts`,
+  types in `evidence-moments.models.ts`). Capture bookkeeping (heartbeats, starter files, snapshots, bare focus events,
+  reads of one agent turn) is **technical**: hidden until "Eventos técnicos" is on, a search is typed, or one is selected.
+- **Phases** (`tramos`) group the list: the start, before the AI, one per AI turn, after the AI, the work, the delivery.
+- **Signals vs technical notes.** `evidenceSignalSections(flags)` splits the flags: `review` and `integrity` are shown
+  as signals (the signal board pages them two at a time, each with "Ver en el recorrido"); `technical` ones sit in a
+  collapsed "Notas técnicas" disclosure. A row carries a signal badge only for review flags; `CLOCK_SKEW` and the like
+  never badge a row. Signals orient the review, they do not prove misconduct.
+- **Lanes.** The swimlanes draw every moment by category (AI, files, terminal, focus, session) over time, with zoom,
+  presets (whole attempt, work with the AI, delivery), drag to pan and keyboard steps. They dim what the filters hide.
+- **Filters** are one fixed-height row under the app header: search (subject, paths, commands, questions: never
+  translated text), category chips with counts, "Solo señales" and "Eventos técnicos". Toggling never reflows.
+- **Fixed work area.** The list and the inspector have a height tied to the viewport and each scrolls inside, so
+  selecting a moment never changes the page height. Below 1100px (container query) they stack with automatic heights.
+- **Keyboard.** `j` / `k` next and previous visible moment, `/` search, `c` cite the selected moment, `0`-`5` all /
+  AI / files / terminal / focus / session. Ignored in a text field or with ctrl, meta or alt.
+- **References.** A flag in the header, a signal, a link of another tab (`onTelemetryReference`) asks the explorer to
+  reveal an event (`revealEventId`); it selects the moment, scrolls the work area into view and focuses the inspector.
+  When the snapshot is complete and holds no such event the explorer answers `revealHandled(false)` and the page falls
+  back to the legacy chronology.
+- **Marks from the screen.** The teacher cites moments (a gap cannot be cited), a tray counts them and a
+  `GenericDrawer` holds the form (motive, severity, rationale 20-2000 characters, the cited list). Severity above
+  `OBSERVATION` needs two or more cited events, at most 100 events. The page saves it with
+  `ReviewMarksService.create(attemptId, mark, true)` and `confirm: false` (`saveMark`), reloads "Mis marcas" and bumps
+  `markSavedTick`, which empties the tray and the form. The quick mark of the legacy chronology (`saveQuickMark`) uses
+  the same write.
+- **Legacy fallback.** While `chartSelection` is set (an exact reference with no moment, or a chart bar) the page shows
+  the previous trail instead: header, the "filters applied / clear" bar, `app-evidence-timeline` with its remote paging
+  and the quick mark modal. Clearing the selection returns to the explorer. The legacy timeline is unchanged; the notice,
+  the three stat cards and the "flagged only" view left this tab (the strip and the signal board replace them).
+
 ## Explorar proceso and Origen y proceso (2026-11-20)
 
 The two tabs no longer repeat each other (design: `docs/superpowers/specs/2026-11-19-evidence-process-tabs-design.md`).
 
-- **Explorar proceso** is the attempt step by step: the signal notice, the stat band and the trail. The band
+- **Explorar proceso** (as of 2026-11-22 the section above; the rest of this list describes the legacy chronology) was the attempt step by step: the signal notice, the stat band and the trail. The band
   keeps its captured activity; the AI spend lives in Origen y proceso only. The evidence summary chart left
   this tab: the trail and Origen y proceso tell the same.
 - **One row per AI turn.** A turn is the row of the request that opened it, named by the student's question
@@ -621,7 +661,7 @@ remains unverified.
 
 `check:fast`, TypeScript and `git diff --check` pass. Full `npm run verify` reaches the
 repository-wide token gate and stops on literal font sizes already present at HEAD
-in `challenge-create-page.component.css`, `challenge-detail-page.component.css` and
+in `challenge-create-page.component.css`, `challenge-detail-page.component.css` (page removed on 2026-11-22) and
 `ui/field-help/field-help.component.css` outside the evidence slice. Those files have
 no working-tree changes. This is not a successful full-repository verification; its
 remaining stages, including the complete repository test suite, have not run.

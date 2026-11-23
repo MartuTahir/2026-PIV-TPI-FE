@@ -52,7 +52,7 @@
               (course.color | visionColor) ?? 'var(--category-' + categoryOf(course.id) + ')'
             "
           >
-            @if (statsLoading() && !course.stats) {
+            @if (homeLoading() || (statsLoading() && !course.stats)) {
               <generic-skeleton variant="card" />
             } @else {
               <generic-course-card
@@ -94,3 +94,85 @@
     </div>
   }
 </section>
+
+<app-home-bento
+  role="student"
+  [layout]="layout()"
+  [loading]="homeLoading()"
+  (layoutChange)="saveLayout($event)"
+>
+  <ng-template appHomeWidget="calendar" let-size let-preview="preview" let-menu="menu">
+    <generic-calendar-widget
+      [size]="size"
+      [month]="calendarMonth()"
+      [today]="today"
+      [locale]="lang()"
+      [events]="calendarEvents()"
+      [loading]="calendarLoading()"
+      [showMenu]="!preview"
+      (monthChange)="calendarMonth.set($event)"
+      (menu)="menu()"
+    />
+  </ng-template>
+  <ng-template appHomeWidget="grades" let-size let-preview="preview" let-menu="menu">
+    <generic-graded-work-widget
+      [size]="size"
+      [title]="widgetTitle('grades')"
+      [actionLabel]="'homeSummary.student.widgets.grades.action' | t"
+      [courses]="gradesCourses()"
+      [selectedCourseId]="gradesCourseId()"
+      [grades]="grades()"
+      [loading]="gradesLoading()"
+      [locale]="lang()"
+      [showMenu]="!preview"
+      (courseChange)="gradesCourseId.set($event)"
+      (viewAll)="openGrades()"
+      (menu)="menu()"
+    />
+  </ng-template>
+  <ng-template appHomeWidget="attendance" let-size let-preview="preview" let-menu="menu">
+    <generic-attendance-widget
+      [size]="size"
+      [title]="widgetTitle('attendance')"
+      [minimum]="attendanceMinimum"
+      [courses]="attendance()"
+      [loading]="attendanceLoading()"
+      [showMenu]="!preview"
+      (openCourse)="openAttendance($event)"
+      (menu)="menu()"
+    />
+  </ng-template>
+  <ng-template appHomeWidget="surveys" let-preview="preview" let-menu="menu">
+    <generic-pending-surveys-widget
+      [title]="widgetTitle('surveys')"
+      [surveys]="surveys()"
+      [loading]="surveysLoading()"
+      [locale]="lang()"
+      [showMenu]="!preview"
+      (respond)="openSurvey($event)"
+      (menu)="menu()"
+    />
+  </ng-template>
+  <ng-template appHomeWidget="backpack" let-preview="preview" let-menu="menu">
+    <generic-backpack-widget
+      [courses]="backpack()"
+      [selectedCourseId]="backpackCourseId()"
+      [loading]="backpackLoading()"
+      [showMenu]="!preview"
+      (courseChange)="backpackCourseId.set($event)"
+      (open)="openBackpack($event)"
+      (menu)="menu()"
+    >
+      <!-- The 3D backpack of the inventory; Three.js loads only once the widget is on screen. -->
+      @if (backpackCourseName(); as courseName) {
+        <span backpack class="backpack-3d">
+          @defer (on viewport) {
+            <app-home-backpack-3d [courseName]="courseName" />
+          } @placeholder {
+            <span></span>
+          }
+        </span>
+      }
+    </generic-backpack-widget>
+  </ng-template>
+</app-home-bento>

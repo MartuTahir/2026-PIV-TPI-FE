@@ -91,7 +91,7 @@ describe('offer effect texts', () => {
 
       expect(values(boost)).toEqual([
         'Multiplica por 2 la XP que ganás',
-        'Durante 60 minutos desde que lo activás',
+        'Durante 60 minutos desde que lo equipás',
       ]);
     });
 
@@ -101,7 +101,7 @@ describe('offer effect texts', () => {
         configuration: { boostMode: 'TTL', durationMinutes: 1 },
       });
 
-      expect(values(boost)).toEqual(['Durante 1 minuto desde que lo activás']);
+      expect(values(boost)).toEqual(['Durante 1 minuto desde que lo equipás']);
     });
 
     it('explains an attempt-bound coins boost with a decimal multiplier', () => {

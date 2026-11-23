@@ -351,20 +351,42 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       expect(walkway.openIndex()).toBe(1);
     });
 
-    it('waits at the door, not stuck, when nothing is left to go back to: E asks again', () => {
+    it('walks back to the last question after "Seguir jugando" when nothing is left, and stays there with no dialog', () => {
       render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
       reachTheDoor();
+      // The station the walk ends at: the private stand point of the last question.
+      const station = (
+        walkway as unknown as { questionStandX(index: number, side: -1 | 1): number }
+      ).questionStandX(2, -1);
 
       walkway.cancelExit();
+      runUntil(() => walkway.playerX() === station);
 
-      expect(walkway.confirmingExit()).toBe(false);
+      expect(walkway.playerX()).toBe(station);
+      expect(walkway.standingAtLast()).toBe(true);
       expect(walkway.openIndex()).toBeNull();
-      expect(walkway.waitingAtDoor()).toBe(true);
+      expect(walkway.confirmingExit()).toBe(false);
+      expect(walkway.waitingAtDoor()).toBe(false);
       expect(walkway.promptLabel()).not.toBeNull();
 
+      // Nothing walks it back to the mailbox by itself, and the confirmation does not come back.
+      runUntil(() => false, 3);
+
+      expect(walkway.playerX()).toBe(station);
+      expect(walkway.confirmingExit()).toBe(false);
+    });
+
+    it('walks to the door again from the last question with E, and asks there', () => {
+      render('FREE', { 1: { value: true }, 2: { value: true }, 3: { value: true } });
+      reachTheDoor();
+      walkway.cancelExit();
+      runUntil(() => walkway.standingAtLast());
+
       walkway.onKeyDown(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      runUntil(() => walkway.confirmingExit());
 
       expect(walkway.confirmingExit()).toBe(true);
+      expect(walkway.standingAtLast()).toBe(false);
       expect(walkway.waitingAtDoor()).toBe(false);
     });
 

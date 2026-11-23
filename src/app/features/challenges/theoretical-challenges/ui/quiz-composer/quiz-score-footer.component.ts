@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -45,8 +46,8 @@ export function scoreTone(
 /**
  * The footer of the composer's question step: one row, in this order: how the student moves
  * through the quiz, whether each student gets only some of the questions, whether they come in a
- * random order, the score bar, "Repartir equitativamente"
- * and "Revisar y guardar". Presentational: the page owns the points, the settings and the steps.
+ * random order, the score bar and "Revisar y guardar". Presentational: the page owns the points,
+ * the settings and the steps.
  */
 @Component({
   selector: 'app-quiz-score-footer',
@@ -74,6 +75,8 @@ export class QuizScoreFooterComponent {
    * projected under them. Same inputs and outputs as the bar; nothing else changes.
    */
   readonly wizard = input(false);
+  /** Read-only view: disables quiz behavior selects and hides point-splitting actions. */
+  readonly readOnly = input(false, { transform: booleanAttribute });
   /** The sum of the points, in cents of the scale. */
   readonly totalCents = input.required<number>();
   /** The full score, in cents of the scale. */
@@ -82,8 +85,8 @@ export class QuizScoreFooterComponent {
   readonly withinTolerance = input(false);
   readonly totalLabel = input.required<string>();
   readonly fullScoreLabel = input.required<string>();
-  /** Whether the quiz has questions to split the score among. */
-  readonly canSplit = input(false);
+  /** Whether the quiz has questions to score: the bar shows only then. */
+  readonly hasQuestions = input(false);
   readonly navigationOptions = input.required<GenericSelectOption[]>();
   readonly navigation = input.required<string>();
   /** Whether each attempt draws its own question order (HU100). */
@@ -145,26 +148,34 @@ export class QuizScoreFooterComponent {
       disabled,
     });
     const draw = this.drawMode();
+    const locked = this.readOnly();
     return [
-      field('navigation', this.navigation() === 'FORWARD_ONLY' ? 'forward' : 'free', [
-        'free',
-        'forward',
-      ]),
+      field(
+        'navigation',
+        this.navigation() === 'FORWARD_ONLY' ? 'forward' : 'free',
+        ['free', 'forward'],
+        locked,
+      ),
       // A draw gives each student their own order: the select says so and does not move.
-      field('order', draw || this.randomOrder() ? 'random' : 'same', ['same', 'random'], draw),
-      field('perStudent', draw ? 'draw' : 'all', ['all', 'draw'], this.drawDisabled()),
+      field(
+        'order',
+        draw || this.randomOrder() ? 'random' : 'same',
+        ['same', 'random'],
+        locked || draw,
+      ),
+      field('perStudent', draw ? 'draw' : 'all', ['all', 'draw'], locked || this.drawDisabled()),
     ];
   });
 
   /** A select of «Cómo se responde» changed: the same outputs the bar's controls emit. */
   onAnswerChange(id: string, value: string): void {
+    if (this.readOnly()) return;
     if (id === 'navigation')
       this.navigationChange.emit(value === 'forward' ? 'FORWARD_ONLY' : 'FREE');
     else if (id === 'order') this.randomOrderChange.emit(value === 'random');
     else if (id === 'perStudent') this.drawModeChange.emit(value === 'draw');
   }
 
-  readonly split = output<void>();
   readonly navigationChange = output<string>();
   readonly randomOrderChange = output<boolean>();
   /** "Revisar y guardar": on to the review. */

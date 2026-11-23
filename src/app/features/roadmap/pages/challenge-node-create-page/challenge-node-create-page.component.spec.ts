@@ -685,9 +685,16 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
 
   it('walks the steps with «Siguiente» while editing, until the review only saves', () => {
     const host = fixture.nativeElement as HTMLElement;
-    const nextButton = (): HTMLElement | null =>
-      host.querySelector('[data-testid="edit-next-step"]');
+    const nextButton = (): HTMLElement | null => host.querySelector('[data-testid="next-step"]');
     expect(page.step()).toBe('challenge');
+    expect(page.steps().map(step => step.label)).toEqual([
+      'Desafío',
+      'Reglas',
+      'Curso',
+      'Contenido',
+      'Revisión',
+    ]);
+    expect(host.querySelector('.cn-actions')?.textContent).not.toContain('Guardar');
 
     nextButton()?.dispatchEvent(new MouseEvent('click'));
     fixture.detectChanges();
@@ -696,6 +703,9 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.goTo(4);
     fixture.detectChanges();
     expect(nextButton()).toBeNull();
+    expect(host.querySelector('.cn-rv')).not.toBeNull();
+    expect(host.querySelector('.cn-grid-review')).toBeNull();
+    expect(host.querySelector('.cn-actions')?.textContent).toContain('Guardar');
   });
 
   it('does not ask to discard an untouched existing challenge after opening its steps', () => {
@@ -741,10 +751,8 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(page.hasUnsavedChanges()).toBe(false);
   });
 
-  it('shows the linked challenge definition pre-filled and locks its type', () => {
-    const card = (fixture.nativeElement as HTMLElement).querySelector(
-      'app-challenge-definition-card',
-    );
+  it('shows the linked challenge basics pre-filled and locks its type', () => {
+    const card = (fixture.nativeElement as HTMLElement).querySelector('app-challenge-basics-card');
     expect(card).not.toBeNull();
     expect(page.source()).toBe('new');
     expect(page.form.title()).toBe(CREATED.title);
@@ -974,6 +982,15 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     expect(updateChallenge.mock.calls[0][1].title).toBe('Updated challenge');
   });
 
+  it('saves zero retries on an existing node set to no lives', async () => {
+    page.setLivesMode('NONE');
+    expect(page.nodeRetries()).toBe('0');
+    page.submit();
+    await settle();
+
+    expect(store.saveNodeEdit.mock.calls.at(-1)?.[2]).toMatchObject({ allowedRetries: 0 });
+  });
+
   it('unlocks every step and returns to the first invalid one on save', () => {
     expect(page.steps().every(step => !step.locked)).toBe(true);
     page.goTo(4);
@@ -1001,7 +1018,7 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
 
   /** A loaded quiz with unsaved edits whose save reports back as the real composer does. */
   function editedQuiz(): ReturnType<typeof vi.fn> {
-    const save = vi.fn(() => page.onContentSaved());
+    const save = vi.fn(() => page.onContentSaved(CREATED.id));
     Object.defineProperty(page, 'composer', {
       value: signal({
         editLoad: signal('ready'),
@@ -1127,6 +1144,117 @@ describe('ChallengeNodeCreatePageComponent — edit mode', () => {
     page.confirmTurnOff();
     await settle();
     expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+  });
+
+  describe('saving an edited node: name, order of writes and one message', () => {
+    const other = (id: string, name: string, challengeId: string): Activity =>
+      ({
+        id,
+        name,
+        challengeId,
+        type: 'theoretical-challenge',
+        positionX: 0,
+        positionY: 0,
+      }) as Activity;
+    const failingQuiz = (submitError: string | null): void => {
+      Object.defineProperty(page, 'composer', {
+        value: signal({
+          editLoad: signal('ready'),
+          selected: signal([{}]),
+          contentProblem: signal(null),
+          totalLabel: signal('100'),
+          submitError: signal(submitError),
+          hasUnsavedComposition: () => true,
+          save: vi.fn(() => page.onContentFailed()),
+        }),
+      });
+    };
+
+    beforeEach(() => {
+      success.mockClear();
+    });
+
+    it('does not report a clash for the node being edited, even when another node of the challenge has its name', async () => {
+      store.sections.set([
+        {
+          id: UNIT_ID,
+          name: 'Unidad 1',
+          activities: [node, other('node-copy', 'Original', CREATED.id)],
+        },
+      ]);
+      expect(page.existingId()).toBe(CREATED.id);
+      expect(page.nodeNameError()).toBe('');
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('still refuses to rename the node to a name another node uses, and writes nothing', async () => {
+      store.sections.set([
+        {
+          id: UNIT_ID,
+          name: 'Unidad 1',
+          activities: [node, other('node-other', 'Punteros', 'challenge-other')],
+        },
+      ]);
+      page.form.title.set('Punteros');
+
+      expect(page.nodeNameError()).not.toBe('');
+      expect(page.titleError()).toBe(page.nodeNameError());
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).not.toHaveBeenCalled();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('says the success once when the node and the questions are saved', async () => {
+      editedQuiz();
+
+      page.submit();
+      await settle();
+
+      expect(success).toHaveBeenCalledOnce();
+      expect(page.errorMessage()).toBe('');
+    });
+
+    it('does not say the success when the questions fail after the node, and says what stayed saved, once', async () => {
+      failingQuiz('La pregunta 2 no es válida.');
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).toHaveBeenCalledOnce();
+      expect(success).not.toHaveBeenCalled();
+      expect(page.errorMessage()).toBe(
+        'El desafío se guardó, pero las preguntas no: La pregunta 2 no es válida.',
+      );
+      expect(page.nodeNameError()).toBe('');
+    });
+
+    it('blocks the save before writing when the questions do not add up, with one message', async () => {
+      Object.defineProperty(page, 'composer', {
+        value: signal({
+          editLoad: signal('ready'),
+          selected: signal([{}]),
+          contentProblem: signal({ text: 'Falta una respuesta correcta.', position: 1 }),
+          totalLabel: signal('100'),
+          submitError: signal(null),
+          hasUnsavedComposition: () => true,
+          save: vi.fn(),
+        }),
+      });
+
+      page.submit();
+      await settle();
+
+      expect(store.saveNodeEdit).not.toHaveBeenCalled();
+      expect(success).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -1335,6 +1463,15 @@ describe('ChallengeNodeCreatePageComponent — how the AI helps on an edited nod
       timeLimitMinutes: 30,
       aiLocked: true,
     };
+
+    it('keeps zero free attempts on «inherit all» for a saved node without lives', async () => {
+      await edit(locked);
+      page.setLivesMode('NONE');
+
+      page.inheritNodeRules();
+
+      expect(page.nodeRetries()).toBe('0');
+    });
 
     it('resets the other rules on «inherit all» and leaves every AI field as it was', async () => {
       await edit(locked);
@@ -1702,7 +1839,7 @@ describe('ChallengeNodeCreatePageComponent — prerequisites of a recovery node'
 
 describe('ChallengeNodeCreatePageComponent — change challenge', () => {
   it('opens the existing challenge picker', async () => {
-    await createPage({ realTemplate: true });
+    await createPage({ mountStep1: true });
     store.sections.set([
       {
         id: UNIT_ID,
@@ -1727,8 +1864,16 @@ describe('ChallengeNodeCreatePageComponent — change challenge', () => {
     fixture.detectChanges();
     expect(page.step()).toBe('challenge');
     expect(page.source()).toBe('existing');
+    const basics = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent))
+      .componentInstance as ChallengeBasicsCardComponent;
+    expect(basics.readOnly()).toBe(true);
+    basics.changeExisting.emit();
+    fixture.detectChanges();
+    expect(page.existingDrawerOpen()).toBe(true);
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('app-searchable-select'),
+      (fixture.nativeElement as HTMLElement).querySelector(
+        'app-existing-challenge-drawer generic-drawer',
+      ),
     ).not.toBeNull();
   });
 });
@@ -1922,7 +2067,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
   function fillTheoretical(withQuiz = true): void {
     page.form.title.set('Recursión');
     page.form.type.set('THEORETICAL');
-    if (withQuiz) fakeComposer(null, () => page.onContentSaved());
+    if (withQuiz) fakeComposer(null, () => page.onContentSaved(CREATED.id));
   }
 
   /** Walks every step forward up to the review. */
@@ -2132,6 +2277,126 @@ describe('ChallengeNodeCreatePageComponent', () => {
     for (let step = 0; step < 3; step++) page.next();
     expect(page.step()).toBe('content');
   }
+
+  describe('the agentic tutor of a bug-fixing or refactoring challenge', () => {
+    const BUG_FIXING = 'BUG_FIXING';
+
+    /** Reaches «Contenido» with the AI on and the given tutor chosen in «Reglas». */
+    function reachContentWithTutor(tutorMode: 'SOCRATIC_TUTOR' | 'ASSISTED' | 'AGENT'): void {
+      page.form.settings.update(settings => ({ ...settings, llmAllowed: true, tutorMode }));
+      reachPracticalContent();
+    }
+
+    beforeEach(() => success.mockClear());
+
+    it('warns when bug fixing is picked with the agentic tutor, and only then', () => {
+      reachContentWithTutor('AGENT');
+      expect(page.agenticTutorWarning()).toBeNull();
+
+      page.chooseModality(BUG_FIXING);
+      expect(page.agenticTutorWarning()).toBe('BUG_FIXING');
+
+      page.form.settings.update(settings => ({ ...settings, tutorMode: 'SOCRATIC_TUTOR' }));
+      expect(page.agenticTutorWarning()).toBeNull();
+
+      page.form.settings.update(settings => ({
+        ...settings,
+        tutorMode: 'AGENT',
+        llmAllowed: false,
+      }));
+      expect(page.agenticTutorWarning()).toBeNull();
+    });
+
+    it.each([
+      ['SOCRATIC_TUTOR', 'Tutor socrático'],
+      ['ASSISTED', 'Asistido'],
+    ] as const)(
+      'switches the tutor to %s on the spot, says so and leaves the step as it was',
+      (tutorMode, name) => {
+        reachContentWithTutor('AGENT');
+        page.chooseModality(BUG_FIXING);
+
+        page.useRecommendedTutor(tutorMode);
+
+        expect(page.form.settings().tutorMode).toBe(tutorMode);
+        expect(page.form.settings().llmAllowed).toBe(true);
+        expect(page.step()).toBe('content');
+        expect(page.form.practicalType()).toBe(BUG_FIXING);
+        expect(page.agenticTutorWarning()).toBeNull();
+        expect(success).toHaveBeenCalledTimes(1);
+        expect(success.mock.calls[0][0]).toContain(name);
+      },
+    );
+
+    it('shows the tutor picked in the warning when the teacher goes back to «Reglas»', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+      page.useRecommendedTutor('ASSISTED');
+
+      page.back();
+      page.back();
+
+      expect(page.step()).toBe('rules');
+      expect(page.form.settings().tutorMode).toBe('ASSISTED');
+    });
+
+    it('keeps the agentic tutor when the teacher says so, until another modality is picked', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+
+      page.keepAgenticTutor();
+
+      expect(page.form.settings().tutorMode).toBe('AGENT');
+      expect(page.agenticTutorWarning()).toBeNull();
+      expect(success).not.toHaveBeenCalled();
+
+      page.chooseModality(BUG_FIXING);
+      expect(page.agenticTutorWarning()).toBeNull();
+
+      page.chooseModality('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      page.chooseModality(BUG_FIXING);
+      expect(page.agenticTutorWarning()).toBe('BUG_FIXING');
+    });
+
+    it('warns a refactoring challenge too, worded for refactoring', () => {
+      reachContentWithTutor('AGENT');
+
+      page.chooseModality('REFACTORING');
+
+      expect(page.agenticTutorWarning()).toBe('REFACTORING');
+      expect(page.agenticTutorTexts()).toEqual({
+        title: 'El tutor agéntico refactoriza el código si se lo piden',
+        body: expect.stringContaining('En un desafío de refactorización') as string,
+      });
+      expect(page.agenticTutorPending()).toBe(true);
+
+      page.useRecommendedTutor('SOCRATIC_TUTOR');
+
+      expect(page.form.settings().tutorMode).toBe('SOCRATIC_TUTOR');
+      expect(page.agenticTutorWarning()).toBeNull();
+      expect(page.agenticTutorPending()).toBe(false);
+    });
+
+    it('words the warning of a bug-fixing challenge for bug fixing', () => {
+      reachContentWithTutor('AGENT');
+
+      page.chooseModality(BUG_FIXING);
+
+      expect(page.agenticTutorTexts()?.title).toBe(
+        'El tutor agéntico resuelve el bug si se lo piden',
+      );
+    });
+
+    it('keeps the agentic tutor of a bug-fixing challenge out of a refactoring one', () => {
+      reachContentWithTutor('AGENT');
+      page.chooseModality(BUG_FIXING);
+      page.keepAgenticTutor();
+
+      page.chooseModality('REFACTORING');
+
+      expect(page.agenticTutorWarning()).toBe('REFACTORING');
+    });
+  });
 
   it('asks the practical modality and technologies in «Contenido», not on the first step', () => {
     page.form.title.set('Parcial');
@@ -3225,6 +3490,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
       contentProblem: signal(problem),
       totalLabel: signal('100'),
       hasUnsavedComposition: () => false,
+      submitError: signal<string | null>(null),
       save: vi.fn(onSave),
     };
     Object.defineProperty(page, 'composer', { value: signal(composer) });
@@ -3262,7 +3528,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     fillTheoretical();
     let fails = true;
     const composer = fakeComposer(null, () =>
-      fails ? page.onContentFailed() : page.onContentSaved(),
+      fails ? page.onContentFailed() : page.onContentSaved(CREATED.id),
     );
     reachReview();
     expect(page.contentState()).toBe('configured');
@@ -3452,6 +3718,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('publishes the challenge before leaving, so its node is enabled with it', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3472,6 +3739,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('creates the node on in one request when the roadmap keeps it waiting (#2864)', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3493,6 +3761,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('creates the node off once when an older roadmap refuses it, then enables it after publishing (#2864)', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3616,6 +3885,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('shows the refusal and retries the publication without creating anything twice', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       publishChallenge.mockReturnValueOnce(throwError(() => new Error('offline')));
@@ -3639,7 +3909,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('names the grading plan that blocks the publication and writes the mode it needs', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3678,7 +3948,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('fixes the challenge the refusal named, even when the page does not hold it in progress', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3714,7 +3984,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('keeps the reason and the action when writing the mode fails', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3744,7 +4014,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('drops the grading plan action when another reason takes the message', async () => {
       fillTheoretical();
-      fakeComposer(null, () => page.onContentSaved());
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3793,6 +4063,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('skips the publish request when the challenge is already published', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'PUBLISHED' }));
@@ -3808,6 +4079,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('goes on when the challenge was already published by an earlier attempt', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       publishChallenge.mockReturnValue(
@@ -3829,6 +4101,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('keeps the page and the draft when the node could not be enabled', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       // The state read before publishing sees a draft, so the publication is requested.
@@ -3859,6 +4132,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     it('ignores a publication that answers after the page is gone', async () => {
       const pending = new Subject<Challenge>();
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       getChallenge.mockReturnValue(of({ ...CREATED, status: 'DRAFT' }));
@@ -3877,6 +4151,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     it('ignores the enable answer after the page is gone', async () => {
       fillTheoretical();
+      fakeComposer(null, () => page.onContentSaved(CREATED.id));
       page.setPublishVisible(true);
       reachReview();
       let pendingOk: (() => void) | undefined;
@@ -4665,7 +4940,7 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
       SPRING_PLAIN,
       { ...SPRING, id: 'java-down', available: false, reasonCode: 'STACK_NOT_ENABLED' },
     ]);
-    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'CHALLENGE_TYPE_UNSUPPORTED' });
     fixture.detectChanges();
 
     expect(offeredIds(stackSelectors()[0])).toEqual([SPRING.id]);
@@ -4694,14 +4969,14 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     showGeneratedRows();
     selection().stackOptions.set([SPRING, SPRING_PLAIN]);
     selection().chosenStackId.set(SPRING_PLAIN.id);
-    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'PERSISTENCE_CONFLICT' });
+    selection().stackBlocks.set({ [SPRING_PLAIN.id]: 'CHALLENGE_TYPE_UNSUPPORTED' });
     fixture.detectChanges();
 
     const notice = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-testid="cn-chosen-stack-unavailable"]',
     );
     expect(notice?.textContent?.trim()).toBe(
-      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Este stack no incluye la base de datos que ya elegiste. Elegí otro stack o quitalo.',
+      '«Spring Boot · sin base de datos» no se puede usar con lo elegido: Refactorización no admite un stack con H2 en memoria. Elegí otro stack o quitalo.',
     );
   });
 
@@ -5697,6 +5972,96 @@ describe('ChallengeNodeCreatePageComponent — the room of the quiz in «Conteni
     expect(host().querySelector('[data-testid="review-baseline-wait"]')).toBeNull();
   });
 
+  it('shows the real reason of a quiz that did not save, not only the generic text (P5)', () => {
+    reachQuizContent();
+    Object.defineProperty(page, 'composer', {
+      value: signal({
+        selected: signal([{}]),
+        contentProblem: signal(null),
+        totalLabel: signal('100'),
+        submitError: signal('Las preguntas no suman el total del cuestionario.'),
+        save: vi.fn(),
+      }),
+    });
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentFailed();
+
+    expect(page.errorMessage()).toBe('Las preguntas no suman el total del cuestionario.');
+  });
+
+  it('keeps the content saved and offers a retry when the audience write fails (P6)', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+    page.audienceSelection.set({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
+    page.step.set('review');
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentSaved(CREATED.id);
+    // The write is running: the button stays off, so a second click cannot save the content again.
+    expect(page.saving()).toBe(true);
+    http
+      .expectOne(
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(page.audienceFailedFor()).toBe(CREATED.id);
+    expect(page.errorMessage()).toBe('');
+    expect(page.saving()).toBe(false);
+    // The notice lives in «Contenido»: a save launched from «Revisión» goes back there to show it.
+    expect(page.step()).toBe('content');
+
+    page.retryAudience();
+    http
+      .expectOne(
+        req => req.method === 'PUT' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush({ mode: 'RESTRICTED', groups: [], students: [], updatedBy: null, updatedAt: null });
+
+    expect(page.audienceFailedFor()).toBeNull();
+  });
+
+  it('warns that the stored audience could not be read, instead of showing «Todos» as if it were true', () => {
+    reachQuizContent();
+    const http = TestBed.inject(HttpTestingController);
+
+    (page as unknown as { loadPersistedAudience(id: string): void }).loadPersistedAudience(
+      CREATED.id,
+    );
+    http
+      .expectOne(
+        req => req.method === 'GET' && req.url.endsWith(`/by-challenge/${CREATED.id}/audience`),
+      )
+      .flush('boom', { status: 500, statusText: 'Server Error' });
+
+    expect(page.audienceReadFailed()).toBe(true);
+    expect(page.audienceReady()).toBe(true);
+  });
+
+  it('goes back to «Contenido» when the composer waits for an answer, instead of hanging on «Guardando…»', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.saving.set(true);
+    (page as unknown as { awaitingContent: boolean }).awaitingContent = true;
+
+    page.onContentHeld();
+
+    expect(page.saving()).toBe(false);
+    expect(page.step()).toBe('content');
+  });
+
+  it('ignores a held save it was not waiting for', () => {
+    reachQuizContent();
+    page.step.set('review');
+    page.saving.set(true);
+
+    page.onContentHeld();
+
+    expect(page.saving()).toBe(true);
+    expect(page.step()).toBe('review');
+  });
+
   it('offers the grading mode a grading plan needs beside the retry, only for that refusal', () => {
     reachQuizContent();
     page.step.set('review');
@@ -5962,6 +6327,117 @@ describe('ChallengeNodeCreatePageComponent — «Siguiente» button', () => {
       ['/challenges', 'practical', 'edit', CREATED.id],
       expect.anything(),
     );
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the agentic tutor warning of bug fixing and refactoring', () => {
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const byTestId = (id: string): HTMLElement | null =>
+    host().querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    page.publishVisible.set(false);
+    page.form.settings.update(settings => ({
+      ...settings,
+      llmAllowed: true,
+      tutorMode: 'AGENT',
+    }));
+    reachPracticalContent();
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    success.mockClear();
+  });
+
+  it('shows the warning under the modality with its three choices once bug fixing is picked', () => {
+    expect(byTestId('agentic-tutor-warning')).toBeNull();
+
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    const callout = byTestId('agentic-tutor-warning');
+    // The kit components are unknown elements here: the title is the bound property.
+    expect(callout?.title).toBe('El tutor agéntico resuelve el bug si se lo piden');
+    expect(callout?.textContent).toContain('Recomendamos el tutor socrático o el asistido');
+    expect(byTestId('agentic-tutor-socratic')?.textContent?.trim()).toBe('Usar tutor socrático');
+    expect(byTestId('agentic-tutor-assisted')?.textContent?.trim()).toBe('Usar asistido');
+    expect(byTestId('agentic-tutor-keep')?.textContent?.trim()).toBe('Mantener agéntico');
+  });
+
+  it('changes the tutor from its button and hides the warning without leaving «Contenido»', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    byTestId('agentic-tutor-assisted')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.form.settings().tutorMode).toBe('ASSISTED');
+    expect(page.step()).toBe('content');
+    expect(byTestId('agentic-tutor-warning')).toBeNull();
+    expect(success).toHaveBeenCalledWith(
+      'Listo: el tutor de IA ahora es «Asistido». Lo podés cambiar en «Reglas».',
+    );
+  });
+
+  it('sits in the column of the modality, not across the whole row', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    const callout = byTestId('agentic-tutor-warning');
+    expect(callout?.closest('.cn-practical-row > .field')).not.toBeNull();
+    expect(callout?.classList).toContain('cn-tutor-warning');
+    expect(callout?.querySelectorAll('.cn-tutor-actions generic-button').length).toBe(3);
+  });
+
+  it('keeps «Armar en el editor» off, and says why, until the warning is answered', async () => {
+    const next = (): HTMLButtonElement | null =>
+      host().querySelector<HTMLButtonElement>('[data-testid="next-step"]');
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+
+    expect(next()?.textContent?.trim()).toBe('Armar en el editor');
+    expect(next()?.disabled).toBe(true);
+    expect(byTestId('agentic-tutor-pending-hint')?.textContent?.trim()).toBe(
+      'Para armarlo en el editor, primero elegí qué tutor de IA usar en la advertencia de la modalidad.',
+    );
+
+    // The guard behind the button does not build it either.
+    page.advance();
+    await settle();
+    expect(page.generating()).toBe(false);
+
+    byTestId('agentic-tutor-keep')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.form.settings().tutorMode).toBe('AGENT');
+    expect(byTestId('agentic-tutor-pending-hint')).toBeNull();
+    expect(page.agenticTutorPending()).toBe(false);
+  });
+
+  it('frees «Armar en el editor» once a recommended tutor is picked', () => {
+    page.chooseModality('BUG_FIXING');
+    fixture.detectChanges();
+    expect(page.agenticTutorPending()).toBe(true);
+
+    byTestId('agentic-tutor-socratic')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(page.agenticTutorPending()).toBe(false);
+    expect(byTestId('agentic-tutor-pending-hint')).toBeNull();
+  });
+
+  it('shows the refactoring wording and blocks «Armar en el editor» for a refactoring challenge', () => {
+    page.chooseModality('REFACTORING');
+    fixture.detectChanges();
+
+    const callout = byTestId('agentic-tutor-warning');
+    expect(callout?.title).toBe('El tutor agéntico refactoriza el código si se lo piden');
+    expect(callout?.textContent).toContain('En un desafío de refactorización');
+    expect(host().querySelector<HTMLButtonElement>('[data-testid="next-step"]')?.disabled).toBe(
+      true,
+    );
+    expect(byTestId('agentic-tutor-pending-hint')).not.toBeNull();
   });
 });
 
@@ -6519,8 +6995,8 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     expect(page.xpFor('CUSTOM')).toBeNull();
   });
 
-  it('keeps rendering the old step-1 grid in edit mode', async () => {
-    await createPage({ realTemplate: true });
+  it('uses the creation wizard layout across all five steps in edit mode while locking linked type', async () => {
+    await createPage({ mountStep1: true });
     const node: Activity = {
       id: 'node-edit',
       name: 'Original',
@@ -6536,11 +7012,176 @@ describe('ChallengeNodeCreatePageComponent — step 1 redesign (2.3c-2.3f)', () 
     await settle();
     fixture.detectChanges();
 
-    expect(host().querySelector('.cn-grid.cn-grid-side')).not.toBeNull();
-    expect(host().querySelector('app-challenge-definition-card')).not.toBeNull();
-    expect(host().querySelector('generic-icon-picker')).not.toBeNull();
-    expect(host().querySelector('.cn-preview')).not.toBeNull();
-    expect(host().querySelector('app-challenge-basics-card')).toBeNull();
+    // Step 1: shared basics card without legacy source segmented bar, linked type locked.
+    expect(host().querySelector('app-challenge-basics-card')).not.toBeNull();
+    expect(host().querySelector('app-challenge-definition-card')).toBeNull();
+    expect(host().querySelector('.cn-source')).toBeNull();
+    const card = fixture.debugElement.query(By.directive(ChallengeBasicsCardComponent))
+      .componentInstance as ChallengeBasicsCardComponent;
+    expect(card.typeLocked()).toBe(true);
+
+    // Step 2: both node and challenge scopes share ChallengeRulesStepComponent (no legacy grid).
+    page.step.set('rules');
+    fixture.detectChanges();
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-items')).toBeNull();
+    page.setRuleScope('challenge');
+    fixture.detectChanges();
+    expect(host().querySelector('app-challenge-rules-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-items')).toBeNull();
+
+    // Step 3: single-card wizard course layout (no legacy two-card grid).
+    page.step.set('course');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-course-step')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-even')).toBeNull();
+
+    // Step 4: theoretical composer uses wizard layout.
+    page.step.set('content');
+    fixture.detectChanges();
+    const composer = host().querySelector<HTMLElement & { wizard?: boolean }>(
+      'app-compose-quiz-page',
+    );
+    expect(composer?.wizard).toBe(true);
+
+    // Step 5: wizard review layout with 4 step blocks and Guardar action.
+    page.step.set('review');
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('.cn-grid-review')).toBeNull();
+    expect(host().querySelectorAll('.cn-rv-block').length).toBe(4);
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+  });
+
+  it('reuses the exact five-step wizard in read-only detail mode with zero mutations even for authors', async () => {
+    await createPage({ mountStep1: true });
+    const node: Activity = {
+      id: 'node-view',
+      name: 'Desafío visible',
+      type: 'theoretical-challenge',
+      challengeId: CREATED.id,
+      isMandatory: true,
+      available: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unidad 1', activities: [node] }]);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    // Distinct from author permissions: professor has write permissions, yet readOnly disables writes.
+    expect(page.permissions.can('authorChallenges')).toBe(true);
+    expect(page.isReadOnly()).toBe(true);
+    expect(page.canWrite()).toBe(false);
+    expect(page.hasNodeContext()).toBe(true);
+    expect(page.pageTitle()).toBe('Detalle de desafío');
+
+    // All 5 steps are unlocked and directly navigable.
+    expect(page.steps().map(step => step.label)).toEqual([
+      'Desafío',
+      'Reglas',
+      'Curso',
+      'Contenido',
+      'Revisión',
+    ]);
+    expect(page.steps().every(step => !step.locked)).toBe(true);
+
+    for (let i = 0; i < 5; i++) {
+      page.goTo(i);
+      fixture.detectChanges();
+      expect(page.stepIndex()).toBe(i);
+    }
+
+    // Step 5 review has no save/create button and no publish toggle button.
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('[data-testid="review-publish"] generic-button')).toBeNull();
+    expect(host().querySelector('.cn-actions')?.textContent).not.toContain('Guardar');
+    expect(host().querySelector('.cn-actions')?.textContent).not.toContain('Crear');
+
+    // Enforce readOnly in every mutation handler.
+    const initialTitle = page.form.title();
+    page.setBasicsType('PRACTICAL');
+    page.setSource('replacement');
+    page.setPublishVisible(false);
+    page.setLivesMode('NONE');
+    page.setNodeRetries('3');
+    page.resetRules();
+    page.inheritNodeRules();
+    page.generatePractical();
+    page.editPracticalContent();
+    page.submit();
+    await settle();
+
+    expect(page.form.title()).toBe(initialTitle);
+    expect(page.form.type()).toBe('THEORETICAL');
+    expect(page.publishVisible()).toBe(true);
+    expect(page.hasUnsavedChanges()).toBe(false);
+    expect(page.canLeave('/courses')).toBe(true);
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
+    expect(createChallenge).not.toHaveBeenCalled();
+    expect(updateChallenge).not.toHaveBeenCalled();
+    expect(publishChallenge).not.toHaveBeenCalled();
+  });
+
+  it('ignores a stale node context belonging to a different challenge in read-only detail', async () => {
+    await createPage({ mountStep1: true });
+    const node: Activity = {
+      id: 'stale-node',
+      name: 'Another challenge',
+      type: 'theoretical-challenge',
+      challengeId: 'another-challenge',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    store.sections.set([{ id: UNIT_ID, name: 'Unit', activities: [node] }]);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.componentRef.setInput('nodeId', node.id);
+    fixture.detectChanges();
+    await settle();
+
+    expect(page.resolvedChallengeId()).toBe(CREATED.id);
+    expect(page.hasNodeContext()).toBe(false);
+    expect(page.node()).toBeUndefined();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+  });
+
+  it('handles missing course/node context explicitly in read-only detail without fabricating a node', async () => {
+    await createPage({ mountStep1: true });
+    store.sections.set([]);
+    fixture.componentRef.setInput('cohortId', '');
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.componentRef.setInput('challengeId', CREATED.id);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+
+    expect(page.isReadOnly()).toBe(true);
+    expect(page.hasNodeContext()).toBe(false);
+    expect(page.nodeMissing()).toBe(false);
+    expect(page.unitMissing()).toBe(false);
+    expect(page.steps().every(step => !step.locked)).toBe(true);
+
+    // Step 3 explicitly reports missing course node context instead of fabricated dates.
+    page.goTo(2);
+    fixture.detectChanges();
+    expect(host().textContent).toContain('Sin contexto de curso');
+    expect(host().querySelector('.cn-course-step')).toBeNull();
+
+    // Step 5 review stays accessible with no fabricated visibility toggle.
+    page.goTo(4);
+    fixture.detectChanges();
+    expect(host().querySelector('.cn-rv')).not.toBeNull();
+    expect(host().querySelector('[data-testid="review-publish"]')).toBeNull();
+    expect(store.saveNodeEdit).not.toHaveBeenCalled();
+    expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
   });
 });
 
@@ -6590,6 +7231,105 @@ describe('ChallengeNodeCreatePageComponent — the course step of the wizard (Fi
     expect(page.livesShown()).toBe('NONE');
     expect(page.form.settings().itemsAllowed).toBe(false);
     expect(page.form.retries()).toBe('0');
+  });
+
+  it('keeps an exam mandatory and its items off, whatever was chosen before', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.isMandatory.set(false);
+    page.setExamMode(true);
+
+    expect(page.mandatoryEffective()).toBe(true);
+    page.setItemsAllowed('on');
+    expect(page.form.settings().itemsAllowed).toBe(false);
+
+    // Back to a plain challenge the earlier choice is still there.
+    page.setExamMode(false);
+    expect(page.mandatoryEffective()).toBe(false);
+  });
+
+  it("empties the node's own items and attempts for an exam, and gives them back when it is turned off", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setNodeRetries('3');
+    expect(page.nodeEffectsInherited()).toBe(true);
+
+    page.setExamMode(true);
+    expect(page.nodeRetries()).toBe('');
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsInherited()).toBe(false);
+    page.setNodeItemEffects(['XP_MULTIPLIER']);
+    page.setItemEffects(['XP_MULTIPLIER']);
+    expect(page.nodeEffects()).toEqual([]);
+
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
+    expect(page.nodeEffects().length).toBeGreaterThan(0);
+    expect(page.nodeRetries()).toBe('3');
+  });
+
+  it('keeps zero attempts for an exam through «Heredar todas», with the same criterion as clearRetries', () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setExamMode(true);
+
+    page.inheritNodeRules();
+
+    // A new node reads the form's retries (0 for an exam); `clearRetries` leaves it blank too.
+    expect(page.nodeRetries()).toBe('');
+    expect(page.form.retries()).toBe('0');
+    expect(page.nodeEffects()).toEqual([]);
+  });
+
+  it("gives back the challenge's item switch and attempt rules when the exam is turned off", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    page.setItemsAllowed('on');
+    page.form.retries.set('3');
+    page.form.settings.update(settings => ({
+      ...settings,
+      cooldownMinutes: 30,
+      retryPenaltyPercent: 10,
+      countedAttempt: 'LAST',
+    }));
+    const before = page.form.settings();
+
+    page.setExamMode(true);
+    expect(page.form.settings().itemsAllowed).toBe(false);
+    expect(page.form.settings().cooldownMinutes).toBe(0);
+
+    page.setExamMode(false);
+    const after = page.form.settings();
+    expect(after.itemsAllowed).toBe(true);
+    expect(after.allowedItemEffects).toEqual(before.allowedItemEffects);
+    expect(after.cooldownMinutes).toBe(30);
+    expect(after.retryPenaltyPercent).toBe(10);
+    expect(after.countedAttempt).toBe('LAST');
+    expect(page.form.retries()).toBe('3');
+  });
+
+  it("empties the node's own items when an exam comes back from a draft", () => {
+    page.form.title.set('Recursión');
+    page.form.type.set('THEORETICAL');
+    const internals = page as unknown as {
+      writeDraft(): boolean;
+      readDraft(): unknown;
+      restoreDraft(draft: unknown): void;
+    };
+    page.setExamMode(true);
+    expect(internals.writeDraft()).toBe(true);
+    const draft = internals.readDraft();
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
+
+    internals.restoreDraft(draft);
+
+    expect(page.examOn()).toBe(true);
+    expect(page.nodeEffects()).toEqual([]);
+    expect(page.nodeEffectsInherited()).toBe(false);
+    // And turning it off afterwards gives the node its items back.
+    page.setExamMode(false);
+    expect(page.nodeEffectsInherited()).toBe(true);
   });
 
   it('drops the free attempts when «No consume vida» is chosen', () => {

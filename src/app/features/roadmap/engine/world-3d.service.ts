@@ -969,6 +969,8 @@ export class World3dService {
   private interactionMarker: InteractionMarker | null = null;
   private interactionTarget: WorldInteractionTarget | null = null;
   private readonly interactionBuildings = new Map<string, THREE.Object3D>();
+  /** Floating icons are scene siblings of their models; keep explicit ownership for replacement. */
+  private readonly interactionSymbols = new Map<THREE.Object3D, readonly THREE.Object3D[]>();
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -3092,6 +3094,7 @@ export class World3dService {
         this.scene.add(icon);
         this.groupAdd(m.moduleId, icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
+        this.interactionSymbols.set(g, [icon]);
         const target = this.barrierTargets.get(`module:${m.moduleId}`);
         if (target) this.barrierTargets.set(target.id, { ...target, adornments: [icon] });
       }
@@ -3106,6 +3109,7 @@ export class World3dService {
         icon.position.set(x, iy, z);
         this.scene.add(icon);
         this.iconFloaters.push({ obj: icon, baseY: iy, phase: Math.random() * 6 });
+        this.interactionSymbols.set(g, [...(this.interactionSymbols.get(g) ?? []), icon]);
       }
       tick();
     }
@@ -3185,6 +3189,7 @@ export class World3dService {
       this.scene.add(spr);
       this.groupAdd(x.moduleId, spr);
       this.floaters.push({ s: spr, y: iconY, p: Math.random() * 6 });
+      this.interactionSymbols.set(g, [spr]);
       // A read content node gets the same mark as a passed tower, smaller (see setNodeStates)
       const annexBox = new THREE.Box3().setFromObject(g);
       const annexSize = annexBox.getSize(new THREE.Vector3());
@@ -4195,7 +4200,7 @@ export class World3dService {
   /** Select the same nearby destination that the page offers in its interaction prompt. */
   setInteractionTarget(target: WorldInteractionTarget | null): void {
     this.interactionTarget = target;
-    this.updateInteractionMarker(0);
+    this.updateInteractionMarker(this.clock.elapsedTime);
   }
 
   private updateInteractionMarker(t: number): void {
@@ -4226,7 +4231,11 @@ export class World3dService {
     }
     if (!object && !this.interactionMarker) return;
     this.interactionMarker ??= new InteractionMarker(this.scene);
-    this.interactionMarker.setTarget(object);
+    this.interactionMarker.setTarget(
+      object,
+      object ? this.interactionSymbols.get(object) : undefined,
+      this.effectsOn && !this.reducedMotion,
+    );
     this.interactionMarker.update(t, this.effectsOn && !this.reducedMotion);
   }
 
@@ -7912,6 +7921,7 @@ export class World3dService {
     this.interactionMarker = null;
     this.interactionTarget = null;
     this.interactionBuildings.clear();
+    this.interactionSymbols.clear();
 
     this.scene.clear();
     this.tabletopBg?.dispose();

@@ -1916,7 +1916,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     ]);
   });
 
-  it('exits a clean standalone editor to the basic data of the challenge without a back link', async () => {
+  it('exits a clean standalone editor to the courses without a back link', async () => {
     fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
     render([{ path: 'Main.java', content: 'class Main {}' }]);
     await fixture.whenStable();
@@ -1928,13 +1928,13 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(host.querySelector('.challenge-heading a')).toBeNull();
     expect(exit.disabled).toBe(false);
-    expect(exit.textContent?.trim()).toBe('Volver a la edición');
-    expect(fixture.componentInstance.exitHint()).toContain('datos básicos');
+    expect(exit.textContent?.trim()).toBe('Volver al curso');
+    expect(fixture.componentInstance.exitHint()).toContain('vuelve al curso');
 
     exit.click();
     fixture.detectChanges();
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+    expect(navigate).toHaveBeenCalledWith(['/courses'], {
       state: undefined,
     });
   });
@@ -3125,6 +3125,27 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(api.retryStoredBugFixBaseline).toHaveBeenCalledTimes(1);
       expect(api.syncTemplate).not.toHaveBeenCalled();
       expect(fixture.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('puts each help button right after the action it explains', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenRun({ status: 'FAILED' });
+      renderBugFixing();
+      const host = fixture.nativeElement as HTMLElement;
+      const preview = host.querySelector('button.rerun-baseline')!;
+      const previewHelp = host.querySelector('[data-testid="preview-help"]')!;
+      const retryHelp = host.querySelector('[data-testid="retry-stored-help"]')!;
+
+      expect(preview.nextElementSibling).toBe(previewHelp);
+      expect(previewHelp.querySelector('button')?.getAttribute('aria-label')).toContain(
+        'Probar el borrador corre los tests',
+      );
+      expect(retryHelp.previousElementSibling?.textContent?.trim()).toBe(
+        'Reintentar validación guardada',
+      );
+      expect(retryHelp.querySelector('button')?.getAttribute('aria-label')).toContain(
+        'Vuelve a correr la validación guardada',
+      );
     });
 
     it('drops the answer of a saved-validation retry once the page is gone', () => {
@@ -4969,7 +4990,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     page.cancelHeader();
     await fixture.whenStable();
     expect(page.discardTarget()).toBeNull();
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+    expect(navigate).toHaveBeenCalledWith(['/courses'], {
       state: undefined,
     });
     navigate.mockClear();
@@ -4998,7 +5019,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
     expect(page.draftFiles()).toEqual([{ path: 'Main.java', content: 'main' }]);
     expect(readAuthoringDraft(TestBed.inject(DRAFT_STORAGE), 'challenge-1')).toBeNull();
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+    expect(navigate).toHaveBeenCalledWith(['/courses'], {
       state: undefined,
     });
     expect(api.syncTemplate).not.toHaveBeenCalled();
@@ -5297,7 +5318,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(editor().pendingChanges() > 0).toBe(false);
       expect(host.querySelector('.challenge-heading .status-dirty')).toBeNull();
       expect(navigate).toHaveBeenCalledTimes(1);
-      expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+      expect(navigate).toHaveBeenCalledWith(['/courses'], {
         state: undefined,
       });
     });
@@ -5678,7 +5699,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
         expect(fixture.componentInstance.rubricDirty()).toBe(false);
         expect(statusText(host)).toContain('Sin cambios');
         expect(navigate).toHaveBeenCalledTimes(1);
-        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-1', 'edit'], {
+        expect(navigate).toHaveBeenCalledWith(['/courses'], {
           state: undefined,
         });
       });

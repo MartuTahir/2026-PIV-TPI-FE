@@ -56,6 +56,11 @@ import {
 import { AppDateTimePipe } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
@@ -189,7 +194,6 @@ import {
   AiCorrectorRubricService,
   type CorrectorRubricStatus,
 } from '../../data-access/ai-corrector/ai-corrector-rubric.service';
-import { QuizEditActionComponent } from '../../../challenges/ui/quiz-edit-action/quiz-edit-action.component';
 import {
   QuizEditAvailability,
   offersQuizEdit,
@@ -363,13 +367,6 @@ export interface EditorResult {
   aiRoles?: AiRole[] | null;
 }
 
-/** Edit the challenge of the node at the Motor: the form to give back, and which challenge. */
-export interface EditChallengeRequest {
-  readonly result: EditorResult;
-  readonly challengeTitle: string;
-  readonly challengeType: 'PRACTICAL' | 'THEORETICAL';
-}
-
 /**
  * A new reading coming back from uploading its resource: the dialog links it on its own once the
  * unit's files show one that was not there when the teacher left (`knownIds`).
@@ -424,7 +421,6 @@ const CHALLENGE_CHANGE_LABELS: Readonly<Record<string, string>> = {
     NgTemplateOutlet,
     AppDateTimePipe,
     AllowedItemsPickerComponent,
-    QuizEditActionComponent,
     OverlayFocusDirective,
     GenericBadge,
     GenericButton,
@@ -550,11 +546,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly isNew = input(false);
   /** Whether the current role can complete the authoring flow this button starts. */
   readonly canCreateChallenge = input(false);
-  /**
-   * Whether the dialog offers to create a new challenge. The course content creates challenges on
-   * their own page, so its node dialog only picks or edits one.
-   */
-  readonly offersNewChallenge = input(true);
   readonly challengeAuthoring = input(false);
   /**
    * The editor sits inside a page that draws its own title and steps (the node creation pages):
@@ -633,14 +624,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly retryMaterials = output<void>();
   /** The teacher asks to read the Motor challenge pool again after it failed (HU-47). */
   readonly retryChallengePool = output<void>();
-  /**
-   * The teacher asks to author a new challenge for this node, starting from what the dialog
-   * already holds (node name, description and node type); the entry URL locks that modality.
-   * A non-empty node name becomes the Motor challenge title.
-   */
-  readonly createChallenge = output<EditorResult>();
-  /** The teacher asks to edit the challenge chosen on the node, at the Motor. */
-  readonly editChallenge = output<EditChallengeRequest>();
   /** Another challenge was picked (or the type cleared it): the host reads its Motor retries. */
   readonly challengeSelected = output<string>();
 
@@ -800,6 +783,14 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly url = signal('');
   readonly nodeType = signal<NodeType>('theory');
   readonly challengeId = signal('');
+  private readonly currentUrl = injectCurrentUrl();
+  /** Read-only page of the chosen challenge, scoped to the active organization. */
+  readonly challengeViewHref = computed(() =>
+    scopeOrganizationPath(
+      organizationPathPrefix(this.currentUrl()),
+      `/challenges/${encodeURIComponent(this.challengeId())}/view`,
+    ),
+  );
   /**
    * Motor preview of the linked challenge: statement, retries, level and time limit (T-37).
    * Teaching staff may read the preview of any challenge (issue #302). The resource cancels the
@@ -1694,6 +1685,9 @@ export class EntityEditorDialogComponent implements OnInit {
     // empty one) is kept as it is.
     const initialEffects = this.initialItemEffects();
     this.itemEffects.set([...(initialEffects ?? ITEM_EFFECTS)]);
+    this.itemEffectsBeforeExam = null;
+    // A node that opens as an exam never keeps items, whatever it was saved with.
+    this.syncExamItems(false, this.isExam());
     if (this.isExam() && !this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
       this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
     }
@@ -2958,7 +2952,9 @@ export class EntityEditorDialogComponent implements OnInit {
    * challenge; going back to the saved type restores the saved one.
    */
   changeNodeType(type: NodeType): void {
+    const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(type);
+    this.syncExamItems(wasExam, type === 'boss');
     const restoredId = type === this.initialNodeType() ? this.initialChallengeId() : '';
     this.challengeId.set(restoredId);
     if (type === 'boss') {
@@ -3031,7 +3027,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (hasMandatoryChoice(this.nodeType())) {
       parts.push(
         this.i18n.t(
-          this.isMandatory()
+          this.isMandatory() || this.isExam()
             ? 'entityEditor.nodeOptions.summaryMandatory'
             : 'entityEditor.nodeOptions.summaryOptional',
         ),
@@ -3247,12 +3243,33 @@ export class EntityEditorDialogComponent implements OnInit {
   setExam(isExam: boolean): void {
     const target: NodeType = isExam ? 'boss' : this.challengeModality();
     if (this.nodeType() === target) return;
+    const wasExam = this.nodeType() === 'boss';
     this.nodeType.set(target);
+    this.syncExamItems(wasExam, isExam);
     if (isExam) {
       this.livesPolicy.set('STANDARD');
       if (!this.timeLimitField().trim() && this.defaultExamTimeLimitMinutes()) {
         this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
       }
+    }
+  }
+
+  /** The items the node allowed before it became an exam, for when it stops being one. */
+  private itemEffectsBeforeExam: ItemEffect[] | null = null;
+
+  /**
+   * An exam allows no items. Emptying the list (not just hiding the picker) is what keeps a node
+   * that inherited the whole catalogue from saving «no restriction». It runs wherever the type
+   * becomes or stops being an exam (the switch, the type selector, a node loaded as an exam), so
+   * no path leaves the items on; the earlier choice comes back when the type leaves the exam.
+   */
+  private syncExamItems(wasExam: boolean, isExam: boolean): void {
+    if (isExam && !wasExam) {
+      this.itemEffectsBeforeExam = this.itemEffects();
+      this.itemEffects.set([]);
+    } else if (!isExam && wasExam) {
+      if (this.itemEffectsBeforeExam) this.itemEffects.set(this.itemEffectsBeforeExam);
+      this.itemEffectsBeforeExam = null;
     }
   }
 
@@ -3375,6 +3392,8 @@ export class EntityEditorDialogComponent implements OnInit {
    * @param effects effects ticked in the picker
    */
   setItemEffects(effects: ItemEffect[]): void {
+    // An exam allows no items: it only takes the empty list.
+    if (this.isExam() && effects.length > 0) return;
     const inherited = this.inheritedItemEffects();
     const same =
       effects.length === inherited.length && inherited.every(effect => effects.includes(effect));
@@ -3389,7 +3408,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (this.retriesOrigin() === 'own') groups.push('retries');
     if (this.difficultyOrigin() === 'own') groups.push('difficulty');
     if (this.supportsAiConfig() && this.aiOrigin() === 'own') groups.push('ai');
-    if (!this.itemEffectsInherited()) groups.push('items');
+    if (!this.isExam() && !this.itemEffectsInherited()) groups.push('items');
     return groups;
   });
 
@@ -3527,7 +3546,7 @@ export class EntityEditorDialogComponent implements OnInit {
   }
 
   /**
-   * Sends the teacher to the rubric of the linked challenge, in a new tab so the node being edited
+   * Sends the teacher to the rubric tab of the linked challenge's editor, in a new tab so the node being edited
    * is not lost. The rubric belongs to the practical challenge, not to the node.
    */
   openCorrectorRubric(): void {
@@ -3535,15 +3554,13 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!challengeId) return;
     const view = this.document.defaultView;
     const query = new URLSearchParams();
+    query.set('tab', 'rubric');
     if (this.courseCohortId()) {
       query.set('origin', 'course');
       query.set('courseCohortId', this.courseCohortId() ?? '');
     }
     if (view?.location) query.set('returnUrl', `${view.location.pathname}${view.location.search}`);
-    const search = query.toString();
-    const url =
-      `/challenges/practical/rubric/${encodeURIComponent(challengeId)}` +
-      (search ? `?${search}` : '');
+    const url = `/challenges/practical/edit/${encodeURIComponent(challengeId)}?${query.toString()}`;
     view?.open(url, '_blank', 'noopener');
     this.correctorPopoverOpen.set(false);
   }
@@ -3597,7 +3614,7 @@ export class EntityEditorDialogComponent implements OnInit {
         this.setAiOrigin('inherit');
         break;
       case 'items':
-        this.itemEffects.set([...ITEM_EFFECTS]);
+        if (!this.isExam()) this.itemEffects.set([...ITEM_EFFECTS]);
         break;
       case 'lives':
         break;
@@ -3610,7 +3627,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.setRetriesOrigin('inherit');
     this.setDifficultyOrigin('inherit');
     this.setAiOrigin('inherit');
-    this.itemEffects.set([...ITEM_EFFECTS]);
+    if (!this.isExam()) this.itemEffects.set([...ITEM_EFFECTS]);
   }
 
   // ------------------------------------------------------------------ challenge selection
@@ -4488,33 +4505,10 @@ export class EntityEditorDialogComponent implements OnInit {
     return option?.xp ?? FALLBACK_XP_BY_DIFFICULTY[this.difficulty()] ?? 0;
   });
 
-  /**
-   * Hands the current choices to challenge creation without saving the node. A blank node name
-   * leaves the challenge title blank even when the same-name option is checked.
-   */
+  /** Whether the role may author the challenge of the node (gates the quiz-edit rules below). */
   readonly canAuthorChallenge = computed(
     () => this.kind() === 'node' && this.supportsChallengeConfig() && this.canCreateChallenge(),
   );
-
-  /** Whether this dialog offers to create a new challenge for the node. */
-  readonly canCreateNewChallenge = computed(
-    () => this.canAuthorChallenge() && this.offersNewChallenge(),
-  );
-
-  requestNewChallenge(): void {
-    if (!this.canCreateNewChallenge() || this.challengeAuthoring()) return;
-    this.createChallenge.emit(this.snapshot());
-  }
-
-  /** Leaves to the Motor to edit the chosen challenge; the form is handed over as it is. */
-  requestEditChallenge(): void {
-    if (!this.canAuthorChallenge() || this.challengeAuthoring() || !this.challengeId()) return;
-    this.editChallenge.emit({
-      result: this.snapshot(),
-      challengeTitle: this.selectedChallengeLabel(),
-      challengeType: this.createdChallengeType(),
-    });
-  }
 
   /**
    * Saving is offered from the start: a first attempt with something missing shows what, next to
@@ -4615,7 +4609,7 @@ export class EntityEditorDialogComponent implements OnInit {
       url: this.url(),
       nodeType: this.nodeType(),
       challengeId: this.challengeId(),
-      isMandatory: this.isMandatory(),
+      isMandatory: this.isMandatory() || this.isExam(),
       livesPolicy: this.livesPolicy(),
       available: this.available(),
       iconKey: this.iconKey(),

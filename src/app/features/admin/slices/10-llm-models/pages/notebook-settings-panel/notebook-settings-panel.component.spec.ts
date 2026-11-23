@@ -47,7 +47,10 @@ type Panel = NotebookSettingsPanelComponent & {
   setSwitch: (field: 'notebookEnabled' | 'studentKeyEnabled', checked: boolean) => void;
   setPeriod: (value: string) => void;
   setDay: (value: string) => void;
-  setQuestion: (field: 'limit' | 'resetHour' | 'resetMinute', value: string) => void;
+  setQuestion: (
+    field: 'limit' | 'resetHour' | 'resetMinute' | 'studentKeyDailyLimit',
+    value: string,
+  ) => void;
   setFiles: (field: 'maxFiles' | 'maxFileMb' | 'maxLinksAndNotes', value: string) => void;
   setTeacherQuestions: (period: 'DAILY' | 'WEEKLY' | 'MONTHLY', value: string) => void;
   setTeacherFiles: (field: 'maxFiles' | 'maxFileMb' | 'maxLinksAndNotes', value: string) => void;
@@ -259,6 +262,49 @@ describe('NotebookSettingsPanelComponent', () => {
       'admin.llm.notebookSettings.errors.max',
     );
     expect(panel.invalid()).toBe(true);
+  });
+
+  it('hides the daily cap of the own key with a backend that does not send it', async () => {
+    const { element } = await render();
+    expect(element.textContent).not.toContain('admin.llm.notebookSettings.questions.ownKeyCap');
+  });
+
+  it('edits the daily cap of the own key between 1 and the top, 1000 by default', async () => {
+    const withCap = { ...values, questions: { ...values.questions, studentKeyDailyLimit: 300 } };
+    service.settings.mockReturnValue(of({ ...stored, ...withCap, serviceDefaults: withCap }));
+    service.save.mockReturnValue(of({ ...stored, ...withCap }));
+    const { panel, element } = await render();
+    expect(element.textContent).toContain('admin.llm.notebookSettings.questions.ownKeyCap');
+
+    panel.setQuestion('studentKeyDailyLimit', '1001');
+    expect(panel.errorOf('questions.studentKeyDailyLimit')).toBe(
+      'admin.llm.notebookSettings.errors.max',
+    );
+    panel.setQuestion('studentKeyDailyLimit', '0');
+    expect(panel.errorOf('questions.studentKeyDailyLimit')).toBe(
+      'admin.llm.notebookSettings.errors.min',
+    );
+    panel.save();
+    expect(service.save).not.toHaveBeenCalled();
+
+    panel.setQuestion('studentKeyDailyLimit', '450');
+    expect(panel.invalid()).toBe(false);
+    panel.save();
+    const sent = service.save.mock.calls[0][0] as NotebookSettingsValues;
+    expect(sent.questions.studentKeyDailyLimit).toBe(450);
+  });
+
+  it('takes the top of the daily cap of the own key from the backend when it sends one', async () => {
+    const withCap = { ...values, questions: { ...values.questions, studentKeyDailyLimit: 300 } };
+    const technical = { ...stored.technical, maxStudentKeyDailyLimit: 500 };
+    service.settings.mockReturnValue(of({ ...stored, ...withCap, technical }));
+    const { panel } = await render();
+    panel.setQuestion('studentKeyDailyLimit', '501');
+    expect(panel.errorOf('questions.studentKeyDailyLimit')).toBe(
+      'admin.llm.notebookSettings.errors.max',
+    );
+    panel.setQuestion('studentKeyDailyLimit', '500');
+    expect(panel.errorOf('questions.studentKeyDailyLimit')).toBe('');
   });
 
   it('does nothing without changes', async () => {

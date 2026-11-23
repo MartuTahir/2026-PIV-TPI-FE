@@ -135,6 +135,23 @@ describe('InventoryItemPopupComponent', () => {
     expect(host.querySelector('[role="dialog"]')?.textContent).toContain('Escudo');
   });
 
+  it('shows not-activated TTL text when the item has durationMinutes and no expiresAt', () => {
+    open({
+      from: 'pool',
+      free: 1,
+      item: { ...SHIELD, durationMinutes: 30, expiresAt: null },
+    });
+    expect(host.textContent).toContain('Se activa al equiparlo · dura 30 minutos');
+  });
+
+  it('shows activated TTL text with formatted expiration date when expiresAt is set', () => {
+    open({
+      from: 'slot',
+      item: { ...SHIELD, durationMinutes: 30, expiresAt: '2026-11-22T18:00:00Z' },
+    });
+    expect(host.textContent).toContain('Vence');
+  });
+
   it('points its arrow down when it opens above the tile', () => {
     open({ from: 'pool', above: true, align: 'end' });
     const popup = host.querySelector('.popup');
