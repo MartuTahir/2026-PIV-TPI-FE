@@ -279,6 +279,17 @@ describe('CalibrationReviewPageComponent', () => {
     expect(api.startRun.mock.calls[1][2]).toBe(api.startRun.mock.calls[0][2]);
   });
 
+  it('starts with a new key when another model is chosen after a lost answer', () => {
+    render();
+    api.startRun.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    page.calibrate();
+
+    page.modelId.set('candidate');
+    page.calibrate();
+    expect(api.startRun.mock.calls[1][3]).toBe('candidate');
+    expect(api.startRun.mock.calls[1][2]).not.toBe(api.startRun.mock.calls[0][2]);
+  });
+
   it.each([
     ['PROVIDER_LIMITS_UNAVAILABLE', 'providerLimits'],
     ['CALIBRATED_PROVIDER_UNAVAILABLE', 'noEvaluator'],

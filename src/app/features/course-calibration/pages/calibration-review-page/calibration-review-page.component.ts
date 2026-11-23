@@ -568,9 +568,13 @@ export class CalibrationReviewPageComponent implements LeaveConfirmable {
     if (!courseId || !this.canCalibrate()) return;
     this.calibrating.set(true);
     this.runProblem.set(null);
+    // The key belongs to the draft and the model: a retry after a lost answer replays the same
+    // run, while choosing another model is a new start (the server refuses a key reused with
+    // another model).
+    const modelId = this.modelId();
     this.runKeys
-      .send(this.draftId(), key =>
-        this.bundleApi.startRun(courseId, this.draftId(), key, this.modelId()),
+      .send(`${this.draftId()}|${modelId}`, key =>
+        this.bundleApi.startRun(courseId, this.draftId(), key, modelId),
       )
       .pipe(
         finalize(() => this.calibrating.set(false)),
