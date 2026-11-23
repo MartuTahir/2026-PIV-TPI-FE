@@ -18752,7 +18752,10 @@
           "limit": "Perguntas por aluno",
           "at": "às",
           "hs": "h",
-          "timeError": "Preencha a hora (0 a 23) e os minutos (0 a 59)."
+          "timeError": "Preencha a hora (0 a 23) e os minutos (0 a 59).",
+          "ownKeyCap": "Limite diário com key própria",
+          "ownKeyCapHint": "Perguntas por dia de um aluno que responde com a própria key. Não usa créditos nem o limite acima. Máximo {{ max }}.",
+          "perDay": "por dia"
         },
         "files": {
           "title": "Arquivos",
@@ -18786,7 +18789,8 @@
           "of": "{{ used }} de {{ total }}",
           "size": "Tamanho máximo",
           "renews": "Renova",
-          "links": "Links e notas"
+          "links": "Links e notas",
+          "ownKeyCap": "Limite diário com a key dele"
         },
         "errors": {
           "min": "Digite um número inteiro válido.",
@@ -25404,7 +25408,6 @@
       "sunset": "Pôr do sol",
       "night": "Noite",
       "back": "Voltar para Meus Cursos",
-      "backToCourses": "Voltar para Meus Cursos",
       "loading": "Carregando doca...",
       "sidebar": {
         "aria": "Conteúdo do curso",
@@ -25668,7 +25671,6 @@
         "professorPrefix": "Prof. {{ name }}",
         "saveFailed": "Falha ao salvar o personagem. Verifique sua conexão e tente novamente."
       },
-      "backToCourse": "Voltar ao curso",
       "sceneAria": "Cenário 3D interativo do cais",
       "errorTitle": "Não conseguimos iniciar o cais 3D",
       "errorInit": "Seu navegador ou dispositivo não oferece suporte à aceleração 3D WebGL.",
@@ -27656,12 +27658,12 @@
         "cancelled": "Você cancelou a pergunta. Ela não foi descontada da sua cota.",
         "interactionLimit": "Você chegou ao limite de interações. Ele é restabelecido {{ when }}.",
         "interactionLimitNoTime": "Você chegou ao limite de interações. Tente de novo quando ele for restabelecido.",
-        "keyFailed": "Sua key de {{ provider }} falhou ({{ reason }}). Revise-a ou remova-a para continuar com a do curso.",
+        "keyFailed": "Sua key de {{ provider }} falhou ({{ reason }}). Revise-a no seu perfil ou escolha a key do curso.",
         "settings": "Configurações",
         "dailyCapLimit": "Você chegou ao limite diário com sua key. Ele é restabelecido {{ when }}.",
         "dailyCapLimitNoTime": "Você chegou ao limite diário com sua key. Tente de novo quando ele for restabelecido.",
         "keyFailedReason": {
-          "invalid_key": "Sua key de {{ provider }} foi recusada. Revise-a ou remova-a.",
+          "invalid_key": "Sua key de {{ provider }} foi recusada. Revise-a no seu perfil ou escolha a key do curso.",
           "rate_limited": "Sua key de {{ provider }} está limitada pelo provedor. Tente daqui a pouco.",
           "quota_exhausted": "Sua key de {{ provider }} ficou sem saldo."
         },
@@ -27846,7 +27848,9 @@
           "quota_exhausted": "a cota da sua key acabou",
           "other": "erro do provedor"
         },
-        "noCourseModel": "O curso ainda não tem um modelo para o caderno."
+        "noCourseModel": "O curso ainda não tem um modelo para o caderno.",
+        "failing": "Sua key não está respondendo. Revise-a no seu perfil ou escolha a key do curso.",
+        "useCourse": "Usar a key do curso"
       },
       "labels": {
         "manage": "Etiquetas",
@@ -27913,23 +27917,35 @@
           "ownSummary": "Sem interações do curso nem créditos · limite diário {{ cap }}",
           "ownMissing": "Você ainda não cadastrou uma key no seu perfil.",
           "periodHint": "Trocar de key não reinicia suas interações do período.",
-          "soon": "Em breve você vai poder escolher com qual key responde.",
           "model": "Modelo com sua key",
           "modelHint": "Só os modelos que seu professor habilitou para keys de alunos.",
           "keysTitle": "Suas keys",
           "keysHint": "Cadastre, troque ou remova suas keys no seu perfil.",
-          "manage": "Gerenciar minhas keys"
+          "manage": "Gerenciar minhas keys",
+          "ownSummaryNoCap": "Sem interações do curso nem créditos",
+          "ownFailing": "Sua key não está respondendo. Revise-a no seu perfil ou escolha a key do curso.",
+          "ownFailingTag": "Não responde",
+          "ownSwitchOff": "Neste curso seu professor não permite usar keys próprias.",
+          "failingNotice": "Enquanto você responder com sua key, o caderno não vai conseguir responder. Nunca trocamos de key por você."
         }
       },
-      "sourceText": {
-        "title": "Fonte própria",
-        "subtitle": "Texto lido do arquivo, somente leitura",
-        "loading": "Carregando o texto…",
-        "notice": "É o texto lido do arquivo, o que o agente usa: não é o arquivo original e não inclui os blocos de código nem os fragmentos muito curtos.",
+      "viewer": {
+        "title": "Pré-visualização · {{ name }}",
+        "close": "Fechar",
+        "loading": "Carregando a pré-visualização…",
+        "failed": "Não conseguimos abrir a pré-visualização. Tente de novo.",
         "page": "Página {{ number }}",
         "empty": "Ainda não há texto lido desta fonte.",
-        "failed": "Não conseguimos abrir o texto da fonte. Tente de novo.",
-        "close": "Fechar"
+        "notice": {
+          "notOriginal": "Esta fonte foi adicionada antes de guardarmos os arquivos originais: você vê o texto que lemos dele, sem formatação, imagens nem blocos de código.",
+          "otherFormat": "O navegador não consegue mostrar este formato: você vê o texto que lemos do arquivo. Você pode baixar o original.",
+          "link": "É o texto que lemos da página, não o site. Para vê-lo como é, abra o link original."
+        },
+        "externalOnly": "Este link não pode ser mostrado aqui. Abra-o no site dele.",
+        "noViewer": "Este material não pode ser mostrado aqui.",
+        "openLink": "Abrir link original",
+        "download": "Baixar original",
+        "newTab": "Abrir em nova aba"
       },
       "summary": {
         "region": "Resumo e plano",
@@ -29087,6 +29103,7 @@
     "finishEmptyTitle": "Você não respondeu nenhuma pergunta",
     "finishEmptyMessage": "A tentativa foi entregue sem respostas. Você pode ver o resultado ou voltar.",
     "finishEmptyResult": "Ver resultado",
+    "finishSummary": "Ver resumo",
     "finishGrade": "Nota {{ grade }}",
     "finishReviewTitle": "Questionário entregue!",
     "finishReviewOne": "Falta corrigir 1 resposta aberta.",
@@ -29869,10 +29886,12 @@
       },
       "BOOST_XP": {
         "used": "O boost de experiência foi aplicado.",
+        "noGain": "Você não ganhou XP nesta tentativa, então o boost não teve nada para multiplicar.",
         "kept": "Não foi usado e mantém suas cargas."
       },
       "BOOST_COINS": {
         "used": "O boost de moedas foi aplicado.",
+        "noGain": "Você não ganhou moedas nesta tentativa, então o boost não teve nada para multiplicar.",
         "kept": "Não foi usado e mantém suas cargas."
       }
     },
@@ -33212,6 +33231,7 @@
         "charge": "Uma carga foi consumida: restam {{ left }}/{{ max }}.",
         "loading": "Lendo os itens da tentativa…",
         "pending": "Ainda estamos confirmando se algum item foi consumido.",
+        "awaitingReview": "Seus itens ficam reservados até o professor corrigir: aí você vê quais foram usados.",
         "noNews": "Ainda não há novidades dos seus itens; a confirmação continua em andamento.",
         "used": "Usado nesta tentativa.",
         "netSpent": "Cargas líquidas gastas: {{ count }}"
@@ -47855,7 +47875,9 @@
         "DAILY": "por dia",
         "WEEKLY": "por semana",
         "MONTHLY": "por mês"
-      }
+      },
+      "ownKeyCap": "Limite diário com key própria",
+      "ownKeyCapHint": "Para os alunos que respondem com a própria key."
     },
     "weekDay": {
       "1": "Segunda-feira",
@@ -47912,10 +47934,24 @@
       "files": "Arquivos",
       "size": "Tamanho máximo",
       "renews": "Renovam",
-      "daily": "todos os dias às {{ time }}",
-      "onDay": "{{ day }} às {{ time }}",
       "foot": "O que você não mudar segue os valores da instituição.",
-      "links": "Links e notas"
+      "links": "Links e notas",
+      "ownKeyCap": "Limite diário com a key dele",
+      "renewsAt": "{{ when }} · {{ time }}",
+      "every": {
+        "daily": "Todos os dias",
+        "monthDay": "Todo dia {{ day }}",
+        "lastDay": "Todo fim de mês",
+        "week": {
+          "1": "Toda segunda-feira",
+          "2": "Toda terça-feira",
+          "3": "Toda quarta-feira",
+          "4": "Toda quinta-feira",
+          "5": "Toda sexta-feira",
+          "6": "Todo sábado",
+          "7": "Todo domingo"
+        }
+      }
     },
     "pdf": {
       "title": "Resumos em PDF",

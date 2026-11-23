@@ -122,6 +122,28 @@
             (valueChange)="setQuestion('limit', $event)"
           />
         </div>
+        @if (values.questions.studentKeyDailyLimit !== undefined) {
+          <div class="row">
+            <div class="text">
+              <p class="name">{{ 'admin.llm.notebookSettings.questions.ownKeyCap' | t }}</p>
+              <p class="hint">
+                {{
+                  'admin.llm.notebookSettings.questions.ownKeyCapHint' | t: { max: ownKeyCapMax() }
+                }}
+              </p>
+            </div>
+            <generic-input
+              class="number"
+              type="number"
+              [stepper]="false"
+              [ariaLabel]="'admin.llm.notebookSettings.questions.ownKeyCap' | t"
+              [unit]="'admin.llm.notebookSettings.questions.perDay' | t"
+              [value]="text(values.questions.studentKeyDailyLimit)"
+              [error]="errorOf('questions.studentKeyDailyLimit')"
+              (valueChange)="setQuestion('studentKeyDailyLimit', $event)"
+            />
+          </div>
+        }
       </generic-section-card>
 
       <generic-section-card
@@ -290,6 +312,12 @@
               }}
             </dd>
           </div>
+          @if (values.questions.studentKeyDailyLimit !== undefined) {
+            <div>
+              <dt>{{ 'admin.llm.notebookSettings.preview.ownKeyCap' | t }}</dt>
+              <dd>{{ text(values.questions.studentKeyDailyLimit) }}</dd>
+            </div>
+          }
           <div>
             <dt>{{ 'admin.llm.notebookSettings.files.title' | t }}</dt>
             <dd>

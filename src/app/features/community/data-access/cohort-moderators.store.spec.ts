@@ -484,6 +484,44 @@ describe('CohortModeratorsStore', () => {
     expect(store.page()).toBe(2);
   });
 
+  it('clamps sizes exceeding 50 to the maximum', () => {
+    const store = setup();
+    store.load();
+    store.selectPage(2);
+
+    store.setPageSize(100);
+
+    expect(store.page()).toBe(0);
+    expect(store.pageSize()).toBe(50);
+    expect(moderators.list).toHaveBeenLastCalledWith(
+      'cohort-1',
+      expect.objectContaining({ page: 0, size: 50 }),
+    );
+  });
+
+  it('ignores non-finite sizes and truncates decimals', () => {
+    const store = setup();
+    store.load();
+    store.selectPage(2);
+    const calls = moderators.list.mock.calls.length;
+
+    store.setPageSize(Number.NaN);
+    expect(store.pageSize()).toBe(PAGE_SIZE.dense);
+    expect(store.page()).toBe(2);
+    expect(moderators.list).toHaveBeenCalledTimes(calls);
+
+    store.setPageSize(14.6);
+    expect(store.pageSize()).toBe(14);
+    expect(store.page()).toBe(0);
+  });
+
+  it('clamps stored preference on startup if it exceeds the backend limit', () => {
+    localStorage.setItem('tpi.pageSize.community.moderators', '100');
+    const store = setup();
+    expect(store.pageSize()).toBe(20);
+    expect(localStorage.getItem('tpi.pageSize.community.moderators')).toBe('20');
+  });
+
   it('keeps the total and the active students of the whole cohort from the page', () => {
     moderators.list.mockReturnValue(
       of({ ...historyOf([moderator('1')]), total: 37, activeStudentIds: ['student-9'] }),

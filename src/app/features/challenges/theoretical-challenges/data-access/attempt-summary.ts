@@ -149,6 +149,13 @@ export interface AttemptItemsView {
   consumed: readonly ConsumedItem[];
   /** Accounting had not settled the attempt: whether some item was spent is still unknown. */
   pending: boolean;
+  /**
+   * The items the attempt entered with and kept (a shield that did not have to absorb a failure),
+   * for the recap; the summary lists only the consumed ones. Absent when the source does not say.
+   */
+  kept?: readonly ConsumedItem[];
+  /** A professor still grades the attempt: its items stay reserved until the grade arrives. */
+  awaitingReview?: boolean;
 }
 
 /**
@@ -226,6 +233,23 @@ export function itemsPendingNoteKey(
   return waiting && !expired
     ? 'attemptResult.reward.items.pending'
     : 'attemptResult.reward.items.noNews';
+}
+
+/**
+ * The note under the items column: while a professor grades the attempt its items stay reserved,
+ * which is not a failed read nor a late confirmation; otherwise {@link itemsPendingNoteKey}.
+ * @param items   the items column, or null when it could not be read
+ * @param waiting whether the attempt still has no final result
+ * @param expired whether the wait ran out (see {@link itemsWaitExpired})
+ * @returns the i18n key of the note, or null when there is nothing to note
+ */
+export function itemsNoteKey(
+  items: AttemptItemsView | null,
+  waiting: boolean,
+  expired: boolean,
+): string | null {
+  if (items?.awaitingReview) return 'attemptResult.reward.items.awaitingReview';
+  return itemsPendingNoteKey(items?.pending === true, waiting, expired);
 }
 
 /** A duration split for display. */

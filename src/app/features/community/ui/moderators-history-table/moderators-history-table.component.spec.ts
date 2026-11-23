@@ -280,19 +280,15 @@ describe('ModeratorsHistoryTableComponent', () => {
     const pager = fixture.debugElement.query(By.directive(GenericPagination))
       .componentInstance as GenericPagination;
 
-    expect(pager.pageSizeOptions()).toEqual([20, 50, 100]);
+    expect(pager.pageSizeOptions()).toEqual([20, 50]);
     expect(sizeTrigger().getAttribute('aria-label')).toContain('common.pagination.pageSize');
     expect(sizeTrigger().textContent).toContain('20');
 
     sizeTrigger().click();
     fixture.detectChanges();
     const options = sizeOptions();
-    expect(options.slice(0, 3).map(option => option.textContent?.trim())).toEqual([
-      '20',
-      '50',
-      '100',
-    ]);
-    expect(options.length).toBe(4);
+    expect(options.slice(0, 2).map(option => option.textContent?.trim())).toEqual(['20', '50']);
+    expect(options.length).toBe(3);
 
     options[1].click();
     fixture.detectChanges();

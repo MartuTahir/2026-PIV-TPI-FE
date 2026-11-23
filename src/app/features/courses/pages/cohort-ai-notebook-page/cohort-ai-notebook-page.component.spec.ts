@@ -1,9 +1,12 @@
 import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
+
+import { GenericInput } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -18,6 +21,7 @@ import {
   ownKeyFixture,
   pdfSettingsFixture,
   settingsFixture,
+  withOwnCap,
 } from './notebook-course-settings.testing';
 
 @Component({ selector: 'app-course-ai-header', template: '<div class="header-stub"></div>' })
@@ -130,6 +134,41 @@ describe('CohortAiNotebookPageComponent', () => {
     expect(toast.success).toHaveBeenCalled();
   });
 
+  it('edits the daily cap of the own key up to the institution value with the teacher key', async () => {
+    await render(withOwnCap(ownKeyFixture()));
+    expect(text()).toContain('Tope diario con key propia');
+    expect(text()).toContain('Referencia de la institución: 300 · máximo 300');
+    page.update('ownCap', '350');
+    fixture.detectChanges();
+    page.save();
+    expect(api.save).not.toHaveBeenCalled();
+    expect(text()).toContain('Entre 1 y 300.');
+
+    page.update('ownCap', '200');
+    fixture.detectChanges();
+    page.save();
+    expect(api.save).toHaveBeenCalledWith(
+      'c-1',
+      expect.objectContaining({ studentKeyDailyLimit: 200 }),
+    );
+  });
+
+  it('only shows the daily cap of the own key with the institution key', async () => {
+    await render(withOwnCap(settingsFixture()));
+    expect(text()).toContain('Tope diario con key propia');
+    expect(text()).not.toContain('Referencia de la institución: 300');
+    const cap = fixture.debugElement
+      .queryAll(By.directive(GenericInput))
+      .map(item => item.componentInstance as GenericInput)
+      .find(item => item.label() === 'Tope diario con key propia');
+    expect(cap?.disabled()).toBe(true);
+  });
+
+  it('hides the daily cap of the own key with a backend that does not have it', async () => {
+    await render(ownKeyFixture());
+    expect(text()).not.toContain('Tope diario con key propia');
+  });
+
   it('does not save a file size over the upload limit', async () => {
     await render(ownKeyFixture());
     page.update('mb', '26');
@@ -171,10 +210,21 @@ describe('CohortAiNotebookPageComponent', () => {
     await render(ownKeyFixture());
     page.pickPeriod('MONTHLY');
     expect(page.draft()).toEqual(expect.objectContaining({ limit: '800', day: '1' }));
-    expect(page.nextReset()).toBe('El 1 de cada mes a las 00:00');
+    expect(page.nextReset()).toBe('Cada día 1 · 00:00 hs');
     expect(page.dayOptions()).toHaveLength(32);
     page.update('day', '30');
-    expect(page.nextReset()).toBe('El 30 de cada mes a las 00:00');
+    expect(page.nextReset()).toBe('Cada día 30 · 00:00 hs');
+    page.update('day', '0');
+    expect(page.nextReset()).toBe('Cada fin de mes · 00:00 hs');
+  });
+
+  it('says when the questions renew in the same shape for the three periods', async () => {
+    await render(ownKeyFixture());
+    expect(page.nextReset()).toBe('Cada lunes · 00:00 hs');
+    page.pickPeriod('DAILY');
+    page.update('hour', '8');
+    page.update('minute', '30');
+    expect(page.nextReset()).toBe('Todos los días · 08:30 hs');
   });
 
   it('resets to the institution and discards local changes', async () => {

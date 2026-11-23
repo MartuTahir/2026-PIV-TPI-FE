@@ -445,6 +445,41 @@ describe('ModerationQueueStore', () => {
       expect(pageQuery()?.page).toBe(3);
       expect(pageQuery()?.size).toBe(PAGE_SIZE.dense);
     });
+
+    it('clamps sizes exceeding the backend maximum to 50', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(3);
+
+      store.setPageSize(100);
+
+      expect(store.pageSize()).toBe(50);
+      expect(store.page()).toBe(0);
+      expect(pageQuery()?.size).toBe(50);
+    });
+
+    it('ignores non-finite sizes and truncates decimals', () => {
+      const store = load();
+      communityStore.setCohortId('cohort-1');
+      communityStore.setMe(me());
+      store.selectPage(3);
+
+      store.setPageSize(Number.NaN);
+      expect(store.pageSize()).toBe(20);
+      expect(store.page()).toBe(3);
+
+      store.setPageSize(12.7);
+      expect(store.pageSize()).toBe(12);
+      expect(store.page()).toBe(0);
+    });
+
+    it('clamps stored preference on startup if it exceeds the backend limit', () => {
+      localStorage.setItem('tpi.pageSize.community.moderation.reports', '100');
+      const store = load();
+      expect(store.pageSize()).toBe(20);
+      expect(localStorage.getItem('tpi.pageSize.community.moderation.reports')).toBe('20');
+    });
   });
 
   describe('setSearch', () => {
