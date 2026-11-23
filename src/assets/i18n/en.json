@@ -2729,6 +2729,7 @@
       "sessionExpired": "Your session has expired. Sign in again to continue.",
       "forbidden": "You do not have permission to perform this action on the challenge.",
       "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again.",
+      "archived": "This challenge is archived, so it can no longer be changed. Go back to the challenge list to review its status.",
       "gitNotConfigured": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again."
@@ -4945,6 +4946,335 @@
           "rejected": "Rejected",
           "reverted": "Reverted"
         }
+      }
+    },
+    "explorer": {
+      "stats": {
+        "filterLabel": "Filter by this topic",
+        "session": {
+          "hint": "{{ from }} → {{ to }} · {{ sessions }}"
+        },
+        "away": {
+          "label": "Away from the app",
+          "ofOne": "in 1 exit",
+          "ofMany": "in {{ count }} exits",
+          "hint": "{{ percent }} % of the session length"
+        },
+        "ai": {
+          "label": "AI assistant",
+          "ofOne": "request",
+          "ofMany": "requests",
+          "stepsOne": "1 step",
+          "stepsMany": "{{ count }} steps",
+          "failedOne": "1 with an error",
+          "failedMany": "{{ count }} with an error"
+        },
+        "code": {
+          "label": "Delivered code",
+          "none": "No delivery",
+          "acceptedOne": "1 agent change accepted",
+          "acceptedMany": "{{ count }} agent changes accepted",
+          "ownLinesOne": "1 own line",
+          "ownLinesMany": "{{ count }} own lines"
+        },
+        "runs": {
+          "label": "Runs",
+          "byAgentOne": "1 launched by the agent",
+          "byAgentMany": "{{ count }} launched by the agent",
+          "buildOne": "1 build",
+          "buildMany": "{{ count }} builds",
+          "test": "{{ count }} test runs",
+          "server": "{{ count }} server runs"
+        }
+      },
+      "signals": {
+        "titleOne": "1 signal to review",
+        "titleMany": "{{ count }} signals to review",
+        "helpLabel": "What signals are",
+        "helpTitle": "What signals are",
+        "range": "{{ from }}–{{ to }} of {{ total }}",
+        "previous": "Previous signals",
+        "next": "Next signals",
+        "limit": "What it does not prove: {{ limit }}",
+        "view": "See in the trail",
+        "viewShort": "See",
+        "viewNote": "See in the trail: {{ name }}"
+      },
+      "lanes": {
+        "title": "Student trail",
+        "ariaLabel": "Trail in lanes. With the left and right arrows you move to the previous or next moment; the detail opens in the panel. The list below has the same content as text.",
+        "range": "{{ date }} · {{ from }} → {{ to }}",
+        "presetsLabel": "Visible stretch",
+        "presets": {
+          "all": "Whole attempt",
+          "ia": "Work with the AI",
+          "end": "Delivery"
+        },
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "shortcuts": {
+          "label": "Keyboard shortcuts",
+          "title": "Shortcuts",
+          "step": "Previous / next moment",
+          "zoom": "Zoom the trail in / out",
+          "all": "See the whole attempt",
+          "pointer": "On the trail you can also drag to move along it and use Ctrl + wheel to change the scale."
+        },
+        "lanes": {
+          "focus": "App focus",
+          "ai": "AI assistant",
+          "files": "Files",
+          "terminal": "Terminal",
+          "session": "Session and delivery",
+          "team": "Device signal"
+        },
+        "kinds": {
+          "turn": "Request to the AI",
+          "aiEvent": "Assistant event",
+          "agentReads": "Agent reads",
+          "agentEdit": "Agent edit",
+          "fileChange": "File change",
+          "editorInput": "Editor input",
+          "starterLoad": "Starter code load",
+          "fileSnapshot": "File copy",
+          "command": "Command",
+          "preview": "Preview",
+          "focusAway": "App focus",
+          "focusEvent": "Focus event",
+          "push": "Delivery",
+          "gap": "Evidence continuity",
+          "heartbeats": "Device signal",
+          "session": "Session"
+        },
+        "turn": "Request {{ number }}",
+        "turnError": "Request {{ number }} · error",
+        "away": "away · {{ duration }}",
+        "awayFor": "Away from the app · {{ duration }}",
+        "gapFor": "No signal · {{ duration }}",
+        "noSignal": "no signal"
+      },
+      "filters": {
+        "label": "Filter the trail",
+        "searchLabel": "Search the trail",
+        "searchPlaceholder": "Search a file, command or request…",
+        "clear": "Clear the search",
+        "chipsLabel": "Filter by kind of moment",
+        "chips": {
+          "all": "All",
+          "ai": "AI assistant",
+          "files": "Files",
+          "terminal": "Terminal",
+          "focus": "App focus",
+          "session": "Session and delivery"
+        },
+        "signalsOnly": "Only signals",
+        "technical": "Technical events",
+        "technicalHidden": "{{ count }} technical events hidden",
+        "technicalShown": "{{ count }} technical events shown"
+      },
+      "list": {
+        "label": "Moments of the process",
+        "phases": {
+          "start": "Session start",
+          "beforeAi": "Before the first request to the AI",
+          "turn": "Request {{ n }} to the agent",
+          "afterAi": "After the last request",
+          "work": "Work",
+          "delivery": "Delivery"
+        },
+        "desc": {
+          "start": "Consent, session and loading of the starter code.",
+          "delivery": "Code submission, closing of the attempt and end of the session.",
+          "idle": "{{ duration }} with no edits or runs recorded",
+          "active": "{{ duration }}",
+          "away": "time away from the app: {{ duration }}",
+          "editsOne": "1 accepted edit",
+          "editsMany": "{{ count }} accepted edits",
+          "runsOne": "1 run",
+          "runsMany": "{{ count }} runs",
+          "readOnlyOne": "Read only: 1 file",
+          "readOnlyMany": "Read only: {{ count }} files",
+          "noActions": "No edits or runs recorded",
+          "ended": "completed",
+          "endedError": "ended with an error",
+          "endedCap": "reached the limit",
+          "endedCancelled": "was cancelled"
+        },
+        "actors": {
+          "student": "Student",
+          "agent": "AI agent",
+          "server": "Server",
+          "system": "System"
+        },
+        "kinds": {
+          "turn": "Request {{ n }} to the agent",
+          "aiEvent": "Assistant event",
+          "agentReads": "Agent reads",
+          "agentEdit": "Agent edit",
+          "fileChange": "File change",
+          "editorInput": "Editor input",
+          "starterLoad": "Starter code",
+          "fileSnapshot": "File copy",
+          "commandAgent": "Agent command",
+          "commandStudent": "Student command",
+          "runByAgent": "{{ run }} launched by the agent",
+          "runByStudent": "{{ run }} launched by the student",
+          "preview": "Preview",
+          "focusAway": "App focus",
+          "focusEvent": "App focus",
+          "push": "Code delivery",
+          "gap": "Evidence continuity",
+          "heartbeats": "Device signal",
+          "session": "Session"
+        },
+        "titles": {
+          "agentReadsOne": "The agent read 1 file",
+          "agentReadsMany": "The agent read {{ count }} files",
+          "starterLoad": "Loading of the starter code",
+          "focusBrief": "Momentary window switch",
+          "focusAway": "Away from the app · {{ duration }}",
+          "gap": "No device signal · {{ duration }}",
+          "heartbeats": "Signals that the device stayed connected"
+        },
+        "meta": {
+          "stepsOne": "1 step",
+          "stepsMany": "{{ count }} steps",
+          "actionsOne": "1 action",
+          "actionsMany": "{{ count }} actions",
+          "readsOnly": "No changes to the code",
+          "range": "{{ from }} → {{ to }}",
+          "recordsOne": "1 record",
+          "recordsMany": "{{ count }} records"
+        },
+        "badges": {
+          "accepted": "Accepted",
+          "rejected": "Rejected",
+          "modified": "Modified",
+          "completed": "Completed",
+          "error": "Ended with an error",
+          "cap": "Reached the limit",
+          "cancelled": "Cancelled",
+          "finished": "Finished",
+          "finishedIn": "Finished · {{ duration }}",
+          "unfinished": "No end recorded",
+          "signalOne": "1 signal",
+          "signalMany": "{{ count }} signals"
+        },
+        "row": {
+          "signalsAriaOne": "1 signal to review",
+          "signalsAriaMany": "{{ count }} signals to review",
+          "cited": "Cited in a mark"
+        },
+        "duration": {
+          "underSecond": "under 1 s"
+        },
+        "footer": {
+          "summaryOne": "1 moment · summary of {{ events }} of {{ total }} records",
+          "summaryMany": "{{ count }} moments · summary of {{ events }} of {{ total }} records",
+          "order": "Chronological order"
+        },
+        "empty": {
+          "title": "No moment matches",
+          "description": "Try another search or remove filters.",
+          "clear": "Clear filters"
+        },
+        "loading": "Loading the moments of the process",
+        "failed": {
+          "title": "The process could not be loaded",
+          "detail": "The records are still stored. Try again in a few seconds."
+        }
+      },
+      "inspector": {
+        "label": "Evidence of the selected moment",
+        "summary": {
+          "title": "Summary of the process",
+          "heading": "What happened in this attempt, stretch by stretch",
+          "hint": "Pick a stretch, a moment from the list or a mark in the lanes to see its evidence.",
+          "viewPhase": "View this stretch",
+          "viewPhaseAria": "View the stretch: {{ title }}"
+        },
+        "cite": "Cite in a mark",
+        "cited": "Cited",
+        "close": "Close the detail",
+        "why": {
+          "title": "Why this moment was marked",
+          "limit": "What it does not prove: {{ text }}"
+        },
+        "turn": {
+          "asked": "What the student asked",
+          "did": "What the agent did",
+          "readOnly": "In this request the agent did not edit files or run commands. Reads recorded: {{ count }}.",
+          "noActions": "No other actions are recorded in this request.",
+          "view": "View request {{ n }}"
+        },
+        "command": {
+          "title": "Command"
+        },
+        "focusHint": "The app reported that it lost the focus. It does not identify another application nor prove any misconduct.",
+        "meanwhile": {
+          "title": "What was recorded meanwhile",
+          "none": "No other activity is recorded during this interval.",
+          "onlySession": "Session events only.",
+          "turnsOne": "1 request to the agent",
+          "turnsMany": "{{ count }} requests to the agent",
+          "editsOne": "1 agent edit",
+          "editsMany": "{{ count }} agent edits",
+          "runsOne": "1 run",
+          "runsMany": "{{ count }} runs"
+        },
+        "origin": "Origin of the record",
+        "evidence": {
+          "title": "Recorded evidence",
+          "more": "and {{ count }} more records of the same type."
+        },
+        "position": "{{ position }} of {{ total }} moments",
+        "outOfFilter": "Outside the current filter",
+        "facts": {
+          "wentAway": "Left",
+          "cameBack": "Came back",
+          "timeAway": "Time away",
+          "lastBeat": "Last heartbeat",
+          "signalBack": "Signal back",
+          "noSignal": "No signal",
+          "status": "Status",
+          "proposedChange": "Proposed change",
+          "lines": "Lines",
+          "decision": "Decision",
+          "operation": "Operation",
+          "runKind": "Type",
+          "launchedBy": "Launched by",
+          "outcome": "Result",
+          "duration": "Duration",
+          "steps": "Steps",
+          "actions": "Actions",
+          "edits": "Edits",
+          "commands": "Commands",
+          "reads": "Reads",
+          "count": "Count"
+        }
+      },
+      "marks": {
+        "trayLabel": "Moments cited for a mark",
+        "citedOne": "{{ count }} moment cited",
+        "citedMany": "{{ count }} moments cited",
+        "clear": "Remove",
+        "create": "Create mark",
+        "rationaleHint": "Between 20 and 2000 characters.",
+        "citedTitle": "Cited facts",
+        "tooLong": "The rationale allows up to {{ max }} characters.",
+        "tooMany": "A mark can cite up to {{ max }} facts. Remove some and save again."
+      },
+      "shell": {
+        "loading": {
+          "title": "Gathering the attempt's trail",
+          "description": "We are reading the records; in a moment you will see them in order."
+        },
+        "error": {
+          "title": "We could not load the trail",
+          "description": "The evidence of the attempt did not finish arriving. Try again in a few seconds."
+        },
+        "visibleOne": "1 moment visible",
+        "visibleMany": "{{ count }} moments visible"
       }
     }
   },
@@ -32099,6 +32429,7 @@
       "validation": "We could not prepare the attempt with these values. Return to the course node and open it from there.",
       "missing": "This challenge is no longer available. Return to the course and refresh the roadmap.",
       "exhausted": "You have no attempts left for this challenge.",
+      "activeAttempt": "You already submitted an attempt of this challenge and it is still awaiting correction. You can open another one once the correction is done.",
       "insufficientLives": "This attempt stakes a life and you have none free. You can try again once you have a free life.",
       "contentPending": "The teacher has not finished validating this challenge yet. Try again later.",
       "cooldown": "You cannot open another attempt yet. Wait a few minutes and try again.",
@@ -33237,7 +33568,8 @@
       },
       "xp": {
         "none": "You did not earn XP in this attempt.",
-        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt."
+        "alreadyApproved": "You did not earn XP or coins in this attempt: you had already passed this challenge and the reward was granted in that attempt.",
+        "ideTutorial": "This challenge is the IDE tutorial: it is for practice and grants no XP or coins."
       },
       "lives": {
         "lost": "You lost a life.",
@@ -34234,8 +34566,6 @@
         "simulate": "Try it with a sample student",
         "advanced": "Show advanced options",
         "advancedHint": "Priority of each evaluation.",
-        "recalculate": "Recalculate grades of earlier attempts",
-        "recalculateHint": "Recalculates the published grades with the version in use. It does not run the code or the AI again, nor create new feedback.",
         "checks": {
           "what": "What is checked",
           "whatOne": "1 thing to grade",
@@ -45445,13 +45775,20 @@
         "draftNotice": "Continuing creates a draft and opens it in its editor. Once you save its content and finish creation, the challenge is published with the visibility chosen for this course.",
         "buildInEditor": "Build in the editor"
       },
-      "bugFixingTutor": {
-        "title": "The agentic tutor fixes the bug when asked",
-        "body": "In a bug-fixing challenge, the agentic tutor fixes the bug as soon as the student asks it to. We recommend the Socratic or the assisted tutor, which guide without solving it. You can change it here, without going back to «Rules».",
+      "agenticTutor": {
+        "bugFixing": {
+          "title": "The agentic tutor fixes the bug when asked",
+          "body": "In a bug-fixing challenge, the agentic tutor fixes the bug as soon as the student asks it to. We recommend the Socratic or the assisted tutor, which guide without solving it. You can change it here, without going back to «Rules»."
+        },
+        "refactoring": {
+          "title": "The agentic tutor refactors the code when asked",
+          "body": "In a refactoring challenge, the agentic tutor rewrites the code as soon as the student asks it to. We recommend the Socratic or the assisted tutor, which guide without solving it. You can change it here, without going back to «Rules»."
+        },
         "useSocratic": "Use Socratic tutor",
         "useAssisted": "Use assisted",
         "keepAgent": "Keep agentic",
-        "changed": "Done: the AI tutor is now «{{ tutor }}». You can change it in «Rules»."
+        "changed": "Done: the AI tutor is now «{{ tutor }}». You can change it in «Rules».",
+        "blocked": "To build it in the editor, first choose which AI tutor to use in the warning under the modality."
       },
       "practicalEdit": {
         "title": "Practical content",

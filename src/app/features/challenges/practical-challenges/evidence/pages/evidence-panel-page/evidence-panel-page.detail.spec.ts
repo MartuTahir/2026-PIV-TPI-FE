@@ -149,6 +149,9 @@ describe('EvidencePanelPageComponent detail wiring', () => {
 
   /** Emits the timeline output the detail action fires, exercising the binding. */
   const requestDetailFromTimeline = (): void => {
+    // The timeline of the legacy trail only mounts while a chart selection is active.
+    component.onChartSelection({ type: null });
+    fixture.detectChanges();
     const debug = fixture.debugElement.query(By.directive(EvidenceTimelineComponent));
     const timeline = debug.componentInstance as EvidenceTimelineComponent;
     timeline.detailRequested.emit(component.items()[0]);
@@ -452,6 +455,10 @@ describe('EvidencePanelPageComponent detail reads (#6440)', () => {
   };
 
   const requestDetail = (): void => {
+    // The legacy chronology shows the detail of any event; the explorer needs a selected moment.
+    component.onChartSelection({ type: null });
+    fixture.detectChanges();
+    TestBed.tick();
     component.onDetailRequested(component.items()[0]);
     fixture.detectChanges();
     TestBed.tick();

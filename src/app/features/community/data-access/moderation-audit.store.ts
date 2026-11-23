@@ -1,9 +1,10 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import { persistedPageSize } from '../../../core/pagination';
+import { persistPageSize, persistedPageSize } from '../../../core/pagination';
 import { CommunityService } from './community.service';
 import { CommunityStore } from './community.store';
 import {
+  COMMUNITY_MAX_PAGE_SIZE,
   MODERATION_AUDIT_PAGE_SIZE,
   type ModerationAuditItem,
   type ModerationAuditQuery,
@@ -78,6 +79,16 @@ export class ModerationAuditStore {
   readonly error = this.pageQuery.error;
 
   constructor() {
+    // If a previously stored preference exceeds the backend cap (e.g. 100), clamp back to default.
+    if (this.pageSize() > COMMUNITY_MAX_PAGE_SIZE) {
+      this.pageSize.set(MODERATION_AUDIT_PAGE_SIZE);
+      persistPageSize(
+        MODERATION_AUDIT_PAGE_SIZE,
+        MODERATION_AUDIT_PAGE_SIZE,
+        'community.moderation.audit',
+      );
+    }
+
     effect(() => {
       if (!this.pageQuery.hasValue()) return;
       const answered = this.pageQuery.value();
@@ -105,8 +116,10 @@ export class ModerationAuditStore {
    * @param size Records per page the pager picked.
    */
   setPageSize(size: number): void {
-    if (this.pageSize() === size) return;
-    this.pageSize.set(size);
+    if (!Number.isFinite(size)) return;
+    const clamped = Math.min(Math.max(1, Math.trunc(size)), COMMUNITY_MAX_PAGE_SIZE);
+    if (this.pageSize() === clamped) return;
+    this.pageSize.set(clamped);
     this.page.set(0);
   }
 
