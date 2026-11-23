@@ -160,8 +160,6 @@ export class ChestStepPrizesComponent {
   readonly picker = input<OfferPicker | null>(null);
   /** The offers of the visible page, with their catalog card. */
   readonly offers = input<readonly ChestPickerOffer[]>([]);
-  /** Names of the saved prizes that cannot stay in the chest. */
-  readonly blockedPrizeNames = input<readonly string[]>([]);
   readonly isFrozen = input(false);
   readonly touched = input(false);
   /** A side panel has no room for cards: the offers go in rows, whatever the saved view is. */
@@ -253,9 +251,7 @@ export class ChestStepPrizesComponent {
   readonly shownView = computed<ViewMode>(() => (this.compact() ? 'list' : this.viewMode()));
 
   protected readonly error = computed<string>(() =>
-    this.touched()
-      ? (validateChestPrizesStep(this.form(), this.blockedPrizeNames(), this.i18n).prizes ?? '')
-      : '',
+    this.touched() ? (validateChestPrizesStep(this.form(), this.i18n).prizes ?? '') : '',
   );
 
   protected readonly full = computed(() => this.form().prizes.length >= MAX_CHEST_PRIZES);

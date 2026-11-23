@@ -10907,9 +10907,6 @@
           "INACTIVE": "pausada",
           "EXPIRED": "vencida"
         },
-        "blocked": {
-          "TTL_BOOST": "boost por tempo"
-        },
         "noEligible": "Nenhuma oferta do curso pode ser prêmio ainda. Crie uma oferta de escudo, vida ou boost para usá-la no baú.",
         "createOffer": "Criar uma oferta",
         "loadFailedTitle": "Não foi possível carregar as ofertas do curso",
@@ -11297,7 +11294,7 @@
             "title": "Prêmios do baú",
             "step1": "São as ofertas do curso que podem sair ao abrir o baú; você pode adicionar até 100.",
             "step2": "O baú guarda uma cópia de cada oferta: se depois você editá-la ou pausá-la, o baú não muda.",
-            "step3": "Boosts por tempo não podem ser dados como prêmio."
+            "step3": "Qualquer item do curso pode ser prêmio, inclusive os boosts por tempo."
           },
           "rarities": {
             "title": "Raridades e pesos",
@@ -11319,8 +11316,7 @@
           "prizesCountMany": "{{ count }} prêmios",
           "noPrizes": "Nenhum prêmio ainda",
           "prizesTitle": "Prêmios do baú",
-          "removeAria": "Remover {{ name }} do baú",
-          "blockedPrize": "Precisa ser removido: {{ reason }}"
+          "removeAria": "Remover {{ name }} do baú"
         },
         "errors": {
           "nameRequired": "O nome é obrigatório.",
@@ -11330,8 +11326,7 @@
           "priceRange": "O preço deve ser um número inteiro entre 1 e 999.999 moedas.",
           "limitMaxRequired": "Insira um número inteiro maior que zero.",
           "prizesRequired": "Escolha pelo menos um prêmio para o baú.",
-          "prizesTooMany": "Um baú pode ter até {{ max }} prêmios.",
-          "prizesBlocked": "Remova {{ names }}: boosts por tempo não podem ser prêmio."
+          "prizesTooMany": "Um baú pode ter até {{ max }} prêmios."
         },
         "review": {
           "hint": "Revise o baú antes de salvá-lo ou publicá-lo. Para mudar algo, volte à sua etapa com as etapas acima.",

@@ -93,7 +93,6 @@ describe('ChestPreviewComponent', () => {
       kind: 'shield',
       icon: { shape: 1, variant: 'default' },
       rarity: 'RARE',
-      blockedReason: null,
       ...overrides,
     });
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -122,12 +121,6 @@ describe('ChestPreviewComponent', () => {
         'Quitar Premio 1 del cofre',
         'Quitar Premio 2 del cofre',
       ]);
-    });
-
-    it('says why a saved prize has to go', () => {
-      render([item(1, { blockedReason: 'TTL_BOOST' })]);
-
-      expect(text()).toContain('Hay que quitarlo: boost por tiempo');
     });
 
     it('has no remove buttons when the prizes are fixed', () => {
