@@ -1,17 +1,12 @@
-/* Painted as the AI panel of the professor's Origen y proceso tab: tinted figures, then the lists. */
+/* The figures of the attempt, then what went well and what to improve (feedback-columns.css). */
 :host {
   display: grid;
   gap: var(--space-4);
   min-width: 0;
 }
 
-p,
-h3,
-ul {
-  margin: 0;
-}
-
 .note {
+  margin: 0;
   color: var(--tpi-text-secondary);
 }
 
@@ -19,66 +14,4 @@ ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   gap: var(--space-3);
-}
-
-/* The palette of the process screen: the kit's categorical tokens. */
-.stat-sky {
-  --stat-color: var(--category-1);
-}
-
-.stat-pink {
-  --stat-color: var(--category-2);
-}
-
-.stat-lime {
-  --stat-color: var(--category-3);
-}
-
-.stat-orange {
-  --stat-color: var(--category-4);
-}
-
-.stat[class*='stat-'] {
-  --border-subtle: color-mix(in srgb, var(--stat-color) 70%, var(--tpi-text));
-  --bg-surface: color-mix(in srgb, var(--stat-color) 9%, var(--tpi-surface));
-}
-
-.feedback {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
-  gap: var(--space-4);
-}
-
-.feedback-col {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-}
-
-.feedback-label {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-
-.feedback ul {
-  display: grid;
-  gap: var(--space-2);
-  padding: 0;
-  list-style: none;
-}
-
-.feedback li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  gap: var(--space-2);
-}
-
-.feedback-icon-good {
-  color: var(--tpi-success);
-}
-
-.feedback-icon-warn {
-  color: var(--tpi-warning);
 }

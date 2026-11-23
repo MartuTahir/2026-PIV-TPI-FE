@@ -13,11 +13,15 @@ const MAX_PER_KIND = 3;
 const PERCENT = 100;
 const DECIMALS = 10;
 
-/** A figure of the attempt as the professor's AI panel paints it: icon, tint, label key and value. */
+/**
+ * A figure of the attempt: icon, label key and value, and the kit tone of its number. What the
+ * student spent of the AI (requests, turns) reads in `primary`; what it left in the code (own code,
+ * verified changes) in `gold`. The tone colors the number only, through the kit's own input.
+ */
 interface UsageTile {
   readonly key: 'prompts' | 'turns' | 'ownCode' | 'verified';
   readonly icon: GenericIconName;
-  readonly tint: 'sky' | 'lime' | 'pink' | 'orange';
+  readonly tone: 'primary' | 'gold';
   readonly label: string;
   readonly value: string | number;
 }
@@ -38,7 +42,7 @@ const percentText = (ratio: number | null | undefined): string =>
   selector: 'app-ai-usage-feedback',
   imports: [GenericIcon, GenericStat, TPipe],
   templateUrl: './ai-usage-feedback.component.html',
-  styleUrl: './ai-usage-feedback.component.css',
+  styleUrls: ['../../../../../shared/ui/feedback-columns.css', './ai-usage-feedback.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AiUsageFeedbackComponent {
@@ -53,37 +57,36 @@ export class AiUsageFeedbackComponent {
   readonly summary = computed(() => this.feedback().summary ?? null);
   readonly ownCode = computed(() => percentText(this.summary()?.ownCodeRatio));
   readonly verified = computed(() => percentText(this.summary()?.verifiedChangesRatio));
-  /** The four figures, framed and tinted in the order of the professor's AI panel. */
+  /** The four figures in the order of the professor's AI panel, each with its icon and tone. */
   readonly tiles = computed<readonly UsageTile[]>(() => {
     const summary = this.summary();
-    const key = 'practicalReview.aiUsageFeedback.summary';
     return [
       {
         key: 'prompts',
         icon: 'chat',
-        tint: 'sky',
-        label: `${key}.prompts`,
+        tone: 'primary',
+        label: 'practicalReview.aiUsageFeedback.summary.prompts',
         value: summary?.promptsTotal ?? 0,
       },
       {
         key: 'turns',
         icon: 'bot',
-        tint: 'lime',
-        label: `${key}.turns`,
+        tone: 'primary',
+        label: 'practicalReview.aiUsageFeedback.summary.turns',
         value: summary?.turnsTotal ?? 0,
       },
       {
         key: 'ownCode',
         icon: 'user',
-        tint: 'pink',
-        label: `${key}.ownCode`,
+        tone: 'gold',
+        label: 'practicalReview.aiUsageFeedback.summary.ownCode',
         value: this.ownCode(),
       },
       {
         key: 'verified',
         icon: 'check',
-        tint: 'orange',
-        label: `${key}.verified`,
+        tone: 'gold',
+        label: 'practicalReview.aiUsageFeedback.summary.verified',
         value: this.verified(),
       },
     ];

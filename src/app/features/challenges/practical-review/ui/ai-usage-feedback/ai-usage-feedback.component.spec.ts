@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 
+import { GenericIcon, GenericStat } from '@2026-p4-fe/ui';
 import { describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -26,14 +28,22 @@ const FEEDBACK: AiUsageFeedback = {
 };
 
 describe('AiUsageFeedbackComponent', () => {
-  const render = (feedback: AiUsageFeedback): HTMLElement => {
+  const create = (feedback: AiUsageFeedback): ComponentFixture<AiUsageFeedbackComponent> => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
-    const fixture: ComponentFixture<AiUsageFeedbackComponent> =
-      TestBed.createComponent(AiUsageFeedbackComponent);
+    const fixture = TestBed.createComponent(AiUsageFeedbackComponent);
     fixture.componentRef.setInput('feedback', feedback);
     fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+    return fixture;
   };
+  const render = (feedback: AiUsageFeedback): HTMLElement =>
+    create(feedback).nativeElement as HTMLElement;
+
+  /** The icon names the kit draws inside one list, read from the components themselves. */
+  const iconsIn = (fixture: ComponentFixture<AiUsageFeedbackComponent>, testId: string): string[] =>
+    fixture.debugElement
+      .queryAll(By.css(`[data-testid="${testId}"] li`))
+      .flatMap(item => item.queryAll(By.directive(GenericIcon)))
+      .map(icon => (icon.componentInstance as GenericIcon).name());
 
   it('shows the summary numbers: requests, turns, own code and verified changes', () => {
     const text = render(FEEDBACK).textContent ?? '';
@@ -45,36 +55,35 @@ describe('AiUsageFeedbackComponent', () => {
     expect(text).toContain('17 %');
   });
 
-  it('paints the four figures as the AI panel of the professor: icon and tint each, in order', () => {
-    const stats = [...render(FEEDBACK).querySelectorAll('generic-stat')];
+  it('gives each figure its icon and the kit tone of its number, in the professor order', () => {
+    const fixture = create(FEEDBACK);
+    const stats = fixture.debugElement
+      .queryAll(By.directive(GenericStat))
+      .map(stat => stat.componentInstance as GenericStat);
 
-    expect(stats.map(stat => stat.getAttribute('data-metric'))).toEqual([
-      'prompts',
-      'turns',
-      'ownCode',
-      'verified',
+    expect(stats.map(stat => stat.label())).toEqual([
+      'Pedidos al asistente',
+      'Turnos',
+      'Código propio',
+      'Cambios verificados',
     ]);
-    expect(stats.map(stat => /stat-(\w+)/.exec(stat.className)?.[1])).toEqual([
-      'sky',
-      'lime',
-      'pink',
-      'orange',
-    ]);
+    expect(stats.map(stat => stat.icon())).toEqual(['chat', 'bot', 'user', 'check']);
+    expect(stats.map(stat => stat.tone())).toEqual(['primary', 'primary', 'gold', 'gold']);
   });
 
-  it('marks each strength with a check and each thing to improve with an alert', () => {
+  it('draws a check beside each strength and an alert beside each thing to improve', () => {
+    const fixture = create(FEEDBACK);
+
+    expect(iconsIn(fixture, 'ai-usage-strengths')).toEqual(['check', 'check', 'check']);
+    expect(iconsIn(fixture, 'ai-usage-improvements')).toEqual(['alert', 'alert', 'alert']);
+  });
+
+  it('keeps both lists announced as lists although they have no bullets', () => {
     const root = render(FEEDBACK);
 
-    const strengthIcons = root.querySelectorAll(
-      '[data-testid="ai-usage-strengths"] li generic-icon',
-    );
-    const improveIcons = root.querySelectorAll(
-      '[data-testid="ai-usage-improvements"] li generic-icon',
-    );
-    expect(strengthIcons.length).toBe(3);
-    expect(improveIcons.length).toBe(3);
-    expect(strengthIcons[0].classList.contains('feedback-icon-good')).toBe(true);
-    expect(improveIcons[0].classList.contains('feedback-icon-warn')).toBe(true);
+    for (const testId of ['ai-usage-strengths', 'ai-usage-improvements']) {
+      expect(root.querySelector(`[data-testid="${testId}"] ul`)?.getAttribute('role')).toBe('list');
+    }
   });
 
   it('lists at most three strengths and three things to improve, in tú, with params', () => {

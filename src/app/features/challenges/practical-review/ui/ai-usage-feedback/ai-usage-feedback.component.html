@@ -7,7 +7,7 @@
     @for (tile of tiles(); track tile.key) {
       <generic-stat
         [attr.data-metric]="tile.key"
-        [class]="'stat stat-' + tile.tint"
+        [tone]="tile.tone"
         [icon]="tile.icon"
         [label]="tile.label | t"
         [value]="tile.value"
@@ -15,14 +15,14 @@
     }
   </section>
   @if (strengths().length > 0 || improvements().length > 0) {
-    <div class="feedback">
+    <div class="feedback-columns">
       @if (strengths().length > 0) {
-        <section class="feedback-col" data-testid="ai-usage-strengths">
-          <h3 class="feedback-label">{{ 'practicalReview.aiUsageFeedback.strengths' | t }}</h3>
-          <ul>
+        <section class="feedback-column" data-testid="ai-usage-strengths">
+          <h3 class="feedback-heading">{{ 'practicalReview.aiUsageFeedback.strengths' | t }}</h3>
+          <ul role="list">
             @for (item of strengths(); track item.code) {
               <li>
-                <generic-icon class="feedback-icon feedback-icon-good" name="check" [size]="16" />
+                <generic-icon class="feedback-good" name="check" [size]="16" />
                 <span>{{ textOf(item) }}</span>
               </li>
             }
@@ -30,12 +30,12 @@
         </section>
       }
       @if (improvements().length > 0) {
-        <section class="feedback-col" data-testid="ai-usage-improvements">
-          <h3 class="feedback-label">{{ 'practicalReview.aiUsageFeedback.improvements' | t }}</h3>
-          <ul>
+        <section class="feedback-column" data-testid="ai-usage-improvements">
+          <h3 class="feedback-heading">{{ 'practicalReview.aiUsageFeedback.improvements' | t }}</h3>
+          <ul role="list">
             @for (item of improvements(); track item.code) {
               <li>
-                <generic-icon class="feedback-icon feedback-icon-warn" name="alert" [size]="16" />
+                <generic-icon class="feedback-warn" name="alert" [size]="16" />
                 <span>{{ textOf(item) }}</span>
               </li>
             }
