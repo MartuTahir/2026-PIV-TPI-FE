@@ -124,7 +124,9 @@ interface Bug {
         font-size: var(--fs-micro);
       }
       .game.fill {
-        height: 100%;
+        width: min(100%, 100cqh);
+        aspect-ratio: 1;
+        margin-inline: auto;
       }
       header,
       footer {
@@ -363,10 +365,7 @@ export class BugGuardComponent implements AfterViewInit, OnDestroy {
           : this.ratio() === '21 / 9'
             ? 21 / 9
             : 16 / 9;
-    const h =
-      this.fill() && c.clientWidth
-        ? Math.max(260, (600 * c.clientHeight) / c.clientWidth)
-        : 600 / aspect;
+    const h = 600 / aspect;
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
     const w = c.clientWidth * dpr;
     const hh = c.clientHeight * dpr;

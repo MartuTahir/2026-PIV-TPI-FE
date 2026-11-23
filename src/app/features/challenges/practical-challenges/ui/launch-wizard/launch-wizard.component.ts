@@ -630,7 +630,7 @@ const COPY_FEEDBACK_MS = 1_500;
                     </div>
                   </div>
 
-                  <!-- Band 3: Full-width panoramic Bug Guard filling remaining height -->
+                  <!-- Band 3: Centered Bug Guard within the remaining space -->
                   @if (state() === 'empty' || state() === 'live' || state() === 'preparing') {
                     <div class="waiting waiting-game" data-testid="waiting">
                       <div class="waiting-head" role="status" aria-describedby="waiting-game-foot">
@@ -641,7 +641,7 @@ const COPY_FEEDBACK_MS = 1_500;
                         </div>
                         <p class="retro">{{ 'attemptLaunch.wizard.link.waiting' | t }}</p>
                       </div>
-                      <app-bug-guard class="bug-guard" ratio="21 / 9" [fill]="true" />
+                      <app-bug-guard class="bug-guard" ratio="1 / 1" [fill]="true" />
                       <p id="waiting-game-foot" class="tpi-sr-only">
                         {{ 'attemptLaunch.wizard.link.waitingBody.' + guide().launch | t }}
                       </p>

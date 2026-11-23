@@ -704,7 +704,7 @@
   gap: 8px;
 }
 
-/* ---------- Stage 2: Band 3 (full-width panoramic Bug Guard) ---------- */
+/* ---------- Stage 2: Band 3 (centered Bug Guard) ---------- */
 .s3-pending {
   display: flex;
   flex: 1;
@@ -803,6 +803,7 @@
 
 .bug-guard {
   display: block;
+  container-type: size;
   flex: 1;
   width: 100%;
   min-width: 0;
