@@ -674,6 +674,39 @@ describe('EvidenceProcessExplorerComponent', () => {
       expect(unresolved).not.toHaveBeenCalled();
     });
 
+    it('keeps the pick of the user over a reveal still waiting for its page', () => {
+      fixture.componentRef.setInput('complete', false);
+      fixture.componentRef.setInput('loading', true);
+      fixture.componentRef.setInput('items', items.slice(0, 2));
+      fixture.detectChanges();
+      component.revealEvent('e-util');
+      fixture.detectChanges();
+
+      component.select(moment('e-main').id);
+      fixture.componentRef.setInput('items', items);
+      fixture.componentRef.setInput('complete', true);
+      fixture.detectChanges();
+
+      expect(component.selected()).toBe(moment('e-main'));
+    });
+
+    it('drops a waiting reveal when another attempt is opened', () => {
+      fixture.componentRef.setInput('complete', false);
+      fixture.componentRef.setInput('loading', true);
+      fixture.componentRef.setInput('items', items.slice(0, 2));
+      fixture.detectChanges();
+      component.revealEvent('e-util');
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('attemptId', 'attempt-2');
+      fixture.detectChanges();
+      fixture.componentRef.setInput('items', items);
+      fixture.componentRef.setInput('complete', true);
+      fixture.detectChanges();
+
+      expect(component.selectedId()).toBeNull();
+    });
+
     it('asks the page to fall back when the snapshot settles without that event', () => {
       const unresolved = vi.fn();
       component.revealUnresolved.subscribe(unresolved);

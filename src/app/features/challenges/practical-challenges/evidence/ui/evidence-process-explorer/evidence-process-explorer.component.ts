@@ -260,6 +260,11 @@ export class EvidenceProcessExplorerComponent {
         }
       });
     });
+    // Another attempt starts over: nothing asked for the previous one is waiting any more.
+    effect(() => {
+      this.attemptId();
+      untracked(() => this.pendingReveal.set(null));
+    });
     // An event asked from inside (a signal) that the snapshot did not hold yet: wait for it.
     effect(() => {
       const eventId = this.pendingReveal();
@@ -298,6 +303,8 @@ export class EvidenceProcessExplorerComponent {
   select(id: string, options: SelectOptions = {}): void {
     const moment = this.moments().find(item => item.id === id);
     if (!moment) return;
+    // A pick of the user wins over a reveal still waiting for its page; a reveal is the exception.
+    if (!options.reveal) this.pendingReveal.set(null);
     if (moment.technical && !this.showTechnical()) this.showTechnical.set(true);
     if (!momentMatches(moment, this.filters())) this.clearFilters();
     const open = this.selectedItem();
@@ -331,6 +338,7 @@ export class EvidenceProcessExplorerComponent {
 
   /** The inspector closes: nothing is selected and the payload read is dropped. */
   closeInspector(): void {
+    this.pendingReveal.set(null);
     this.selectedId.set(null);
     this.detailClosed.emit();
   }
@@ -364,7 +372,10 @@ export class EvidenceProcessExplorerComponent {
         item.gap !== null &&
         (item.gap === gap || (item.gap.fromAt === gap.fromAt && item.gap.toAt === gap.toAt)),
     );
-    if (moment) this.select(moment.id, { reveal: true, focusInspector: true });
+    if (moment) {
+      this.pendingReveal.set(null);
+      this.select(moment.id, { reveal: true, focusInspector: true });
+    }
   }
 
   /** Cites or uncites the selected moment; a gap or a tutor record has no assessment event to cite. */

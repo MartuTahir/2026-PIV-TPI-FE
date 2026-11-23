@@ -25,7 +25,6 @@ import type {
   EvidenceProcessStats,
 } from './evidence-moments.models';
 import { evidenceSignalCategory } from './evidence-review-signals';
-import { focusAbsences, totalAbsenceMs } from './evidence-work-profile';
 
 /** Everything the process explorer needs to derive its moments, phases and figures. */
 export interface EvidenceProcessInput {
@@ -864,8 +863,13 @@ function planPhases(
   endAllMs: number,
   deliveryStartMs: number | null,
 ): PhasePlan {
-  const startEnd = firstStartMs + STARTER_LOAD_WINDOW_MS;
   const turns = moments.filter(moment => moment.kind === 'turn');
+  // The start phase never reaches into the first turn: phases do not overlap, so the list keeps
+  // the moments in time order from one phase to the next.
+  const startEnd = Math.max(
+    firstStartMs,
+    Math.min(firstStartMs + STARTER_LOAD_WINDOW_MS, turns[0]?.startMs ?? Number.POSITIVE_INFINITY),
+  );
   const phases: EvidencePhase[] = [
     {
       id: 'start',
@@ -933,10 +937,14 @@ function assignPhases(
 ): { moments: EvidenceMoment[]; phases: EvidencePhase[] } {
   const middle = plan.phases.filter(phase => phase.kind !== 'start' && phase.kind !== 'delivery');
   const startPhase = plan.phases[0];
+  const hasTurns = moments.some(moment => moment.kind === 'turn');
   const pick = (moment: EvidenceMoment): string => {
     if (moment.turnNumber !== null) return `turn-${moment.turnNumber}`;
     if (deliveryStartMs !== null && moment.startMs >= deliveryStartMs) return 'delivery';
-    if (moment.startMs <= startPhase.startMs + STARTER_LOAD_WINDOW_MS) return startPhase.id;
+    const inStart = hasTurns
+      ? moment.startMs < startPhase.endMs
+      : moment.startMs <= startPhase.startMs + STARTER_LOAD_WINDOW_MS;
+    if (inStart) return startPhase.id;
     let chosen = middle[0];
     for (const phase of middle) if (phase.startMs <= moment.startMs) chosen = phase;
     return chosen.id;
@@ -954,6 +962,47 @@ function assignPhases(
     phase => used.has(phase.id) || (phase.id === home && result.some(m => m.phaseId === home)),
   );
   return { moments: result, phases: kept };
+}
+
+/**
+ * The time away, paired per session as the focus moments are: a loss pairs with the next gain of its
+ * own session, and a loss still open is closed at the last event read or at the end of its session,
+ * whichever comes first, so it never runs into another session.
+ */
+function sessionAbsences(
+  items: readonly TimelineItem[],
+  sessionEnds: ReadonlyMap<string, number>,
+): { count: number; ms: number } {
+  const focus = items
+    .filter(entry => entry.type === 'APP_FOCUS_LOST' || entry.type === 'APP_FOCUS_GAINED')
+    .map(entry => ({ entry, ms: Date.parse(entry.serverTs) }))
+    .filter(({ ms }) => Number.isFinite(ms))
+    .sort((left, right) => left.ms - right.ms);
+  const lastMs = items.reduce((max, entry) => {
+    const ms = Date.parse(entry.serverTs);
+    return Number.isFinite(ms) ? Math.max(max, ms) : max;
+  }, Number.NEGATIVE_INFINITY);
+  const open = new Map<string, number>();
+  let count = 0;
+  let ms = 0;
+  const close = (session: string, from: number, to: number): void => {
+    const end = Math.min(to, sessionEnds.get(session) ?? to);
+    count += 1;
+    ms += Math.max(0, end - from);
+  };
+  for (const { entry, ms: at } of focus) {
+    const session = entry.sessionId;
+    if (entry.type === 'APP_FOCUS_LOST') {
+      if (!open.has(session)) open.set(session, at);
+    } else {
+      const from = open.get(session);
+      if (from === undefined) continue;
+      open.delete(session);
+      close(session, from, at);
+    }
+  }
+  for (const [session, from] of open) close(session, from, Math.max(from, lastMs));
+  return { count, ms };
 }
 
 function buildStats(
@@ -975,7 +1024,12 @@ function buildStats(
     sessionMs += Math.max(0, end - start);
     lastEndMs = Math.max(lastEndMs ?? end, end);
   }
-  const absences = focusAbsences(items);
+  const sessionEnds = new Map<string, number>();
+  for (const session of sessions) {
+    const end = session.endedAt === null ? nowMs : Date.parse(session.endedAt);
+    if (Number.isFinite(end)) sessionEnds.set(session.sessionId, end);
+  }
+  const absences = sessionAbsences(items, sessionEnds);
   const turns = moments.filter(moment => moment.kind === 'turn');
   const submitted = [...moments]
     .reverse()
@@ -986,17 +1040,22 @@ function buildStats(
   const started = items.filter(item => item.type === 'RUN_STARTED');
   const runsOfKind = (kind: string): number =>
     started.filter(item => item.preview?.detail === kind).length;
-  const turnSteps = turns.reduce((sum, turn) => sum + (turn.facts.steps ?? 0), 0);
+  const knownSteps = turns
+    .map(turn => turn.facts.steps)
+    .filter((steps): steps is number => steps !== null && Number.isFinite(steps));
+  // Without a single turn that tells its steps, the figure is unknown, not zero.
+  const turnSteps =
+    knownSteps.length > 0 ? knownSteps.reduce((sum, steps) => sum + steps, 0) : null;
   return {
     sessionMs,
     sessionCount: sessions.length,
     sessionOngoing: ongoing,
     firstStartMs: starts.length > 0 ? Math.min(...starts) : firstItemMs,
     lastEndMs: sessions.length > 0 ? lastEndMs : lastItemMs,
-    awayMs: totalAbsenceMs(absences),
-    awayCount: absences.length,
+    awayMs: sessions.length > 0 ? Math.min(sessionMs, absences.ms) : absences.ms,
+    awayCount: absences.count,
     aiRequests: turns.length,
-    aiSteps: finiteOrNull(aiUsage?.steps) ?? (turns.length > 0 ? turnSteps : null),
+    aiSteps: finiteOrNull(aiUsage?.steps) ?? turnSteps,
     aiFailedTurns: turns.filter(turn => turn.facts.turnReason === 'error').length,
     submittedAddedLines: submitted ? submitted.facts.addedLines : null,
     submittedRemovedLines: submitted ? submitted.facts.removedLines : null,

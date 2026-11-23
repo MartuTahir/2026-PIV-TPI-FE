@@ -355,6 +355,24 @@ describe('buildEvidenceProcess', () => {
     expect(model.phases.map(phase => phase.id)).toContain('turn-2');
   });
 
+  it('keeps the AI steps unknown when no turn tells them, and sums the known ones', () => {
+    const unknown = buildEvidenceProcess(
+      input([item('AI_REQUEST', 20, 'q1', { preview: { subject: 'x', turnId: 'T1' } })]),
+    );
+    expect(unknown.stats.aiRequests).toBe(1);
+    expect(unknown.stats.aiSteps).toBeNull();
+
+    const mixed = buildEvidenceProcess(
+      input([
+        item('AI_REQUEST', 10, 'tq'),
+        item('AI_RESPONSE', 12, 'tr'),
+        item('AI_REQUEST', 50, 'aq', { preview: { turnId: 'T9' } }),
+      ]),
+    );
+    expect(mixed.moments.map(moment => moment.facts.steps)).toEqual([1, null]);
+    expect(mixed.stats.aiSteps).toBe(1);
+  });
+
   it('keeps a rejection outside any turn as an AI event', () => {
     const model = buildEvidenceProcess(input([item('AI_REJECTED', 20, 'rej')]));
     expect(byId(model.moments, 'rej')).toMatchObject({ kind: 'aiEvent', category: 'ai' });
@@ -382,6 +400,41 @@ describe('buildEvidenceProcess', () => {
       expect(open.facts.durationMs).toBe(30_000);
       expect(model.stats.awayMs).toBe(60_000);
       expect(model.stats.awayCount).toBe(2);
+    });
+
+    it('bounds an open loss by the end of its own session', () => {
+      const s2: EvidenceSession = {
+        sessionId: 's2',
+        state: 'CLOSED',
+        startedAt: iso(300),
+        endedAt: iso(900),
+        chainVerdict: 'OK',
+      };
+      const model = buildEvidenceProcess(
+        input(
+          [
+            item('APP_FOCUS_LOST', 100, 'lost', { session: 's1' }),
+            item('FILE_CHANGED', 800, 'fc', {
+              session: 's2',
+              preview: { subject: 'a.ts', detail: 'MODIFY' },
+            }),
+          ],
+          { sessions: [SESSION, s2] },
+        ),
+      );
+      expect(model.stats.awayMs).toBe(500_000);
+      expect(model.stats.awayMs).toBeLessThanOrEqual(model.stats.sessionMs);
+      expect(model.stats.awayMs / model.stats.sessionMs).toBeLessThanOrEqual(1);
+    });
+
+    it('never reports more time away than the session lasted', () => {
+      const short: EvidenceSession = { ...SESSION, endedAt: iso(50) };
+      const model = buildEvidenceProcess(
+        input([item('APP_FOCUS_LOST', 10, 'lost'), item('APP_FOCUS_GAINED', 500, 'gained')], {
+          sessions: [short],
+        }),
+      );
+      expect(model.stats.awayMs).toBeLessThanOrEqual(model.stats.sessionMs);
     });
 
     it('leaves a gain that pairs with nothing as a technical focus event', () => {
@@ -548,6 +601,30 @@ describe('buildEvidenceProcess', () => {
   });
 
   describe('phases', () => {
+    it('does not let the start phase overlap the first turn, so moments stay in time order', () => {
+      const model = buildEvidenceProcess(
+        input([
+          item('AI_REQUEST', 10, 'tq', { preview: { subject: 'help' } }),
+          item('AI_RESPONSE', 12, 'tr'),
+          item('FILE_CHANGED', 25, 'fc', { preview: { subject: 'a.ts', detail: 'MODIFY' } }),
+        ]),
+      );
+      const turn = byId(model.moments, 'tq');
+      const edit = byId(model.moments, 'fc');
+      const rank = new Map(model.phases.map((phase, index) => [phase.id, index]));
+      expect(rank.get(turn.phaseId)).toBeLessThanOrEqual(rank.get(edit.phaseId) ?? -1);
+      expect(edit.phaseId).not.toBe('start');
+      model.phases.slice(1).forEach((phase, index) => {
+        expect(phase.startMs).toBeGreaterThanOrEqual(model.phases[index].endMs);
+      });
+      const phased = [...model.moments].sort(
+        (a, b) => (rank.get(a.phaseId) ?? 0) - (rank.get(b.phaseId) ?? 0) || a.startMs - b.startMs,
+      );
+      expect(phased.map(moment => moment.id)).toEqual(
+        [...model.moments].sort((a, b) => a.startMs - b.startMs).map(moment => moment.id),
+      );
+    });
+
     it('uses a single work phase when there are no turns', () => {
       const model = buildEvidenceProcess(
         input([
