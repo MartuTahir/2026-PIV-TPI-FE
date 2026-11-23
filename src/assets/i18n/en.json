@@ -18592,7 +18592,8 @@
           "none": "There is no scheduled change to cancel.",
           "fallbackOn": "With the organization fallback, no limit.",
           "fallbackCapped": "With the organization fallback, up to {{ amount }} USD {{ period }}.",
-          "fallbackOff": "Without the organization fallback."
+          "fallbackOff": "Without the organization fallback.",
+          "replacedOnSave": "Saving another change replaces this one."
         },
         "fallback": {
           "title": "Backup with the organization API key",

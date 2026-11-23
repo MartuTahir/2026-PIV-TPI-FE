@@ -18592,7 +18592,8 @@
           "none": "Não há mudança programada para cancelar.",
           "fallbackOn": "Com a reserva da organização, sem limite.",
           "fallbackCapped": "Com a reserva da organização, até {{ amount }} USD {{ period }}.",
-          "fallbackOff": "Sem a reserva da organização."
+          "fallbackOff": "Sem a reserva da organização.",
+          "replacedOnSave": "Se você salvar outra alteração, ela substitui esta."
         },
         "fallback": {
           "title": "Reserva com a API key da organização",

@@ -15,6 +15,7 @@
         @if (pendingFallbackLine(); as fallbackLine) {
           <p class="pending-body">{{ fallbackLine }}</p>
         }
+        <p class="pending-body">{{ 'admin.llm.policy.pending.replacedOnSave' | t }}</p>
         <!-- The cancel endpoint is the organization one: a course exception has none. -->
         @if (!courseId() && !courseIds()?.length) {
           <generic-button

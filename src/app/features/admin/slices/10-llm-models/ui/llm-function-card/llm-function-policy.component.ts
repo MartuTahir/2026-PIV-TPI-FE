@@ -210,9 +210,13 @@ export class LlmFunctionPolicyComponent {
     };
   });
   readonly mode = linkedSignal<FunctionMode>(() => this.stored().mode);
+  /**
+   * "Now" while the credential stays the one stored: there are no teachers to warn, so a change
+   * of the fallback or the cap needs no 7-day wait. A new credential starts on the default date.
+   */
   readonly effectiveChoice = linkedSignal<EffectiveChoice>(() => {
     this.current();
-    return 'default';
+    return this.defaultEffectiveChoice();
   });
   readonly scheduledAt = linkedSignal<string>(() => {
     this.current();
@@ -509,6 +513,11 @@ export class LlmFunctionPolicyComponent {
     }
   }
 
+  /** @returns "now" when the mode picked is the one stored, else the default date */
+  private defaultEffectiveChoice(): EffectiveChoice {
+    return this.mode() === this.stored().mode ? 'now' : 'default';
+  }
+
   /** @returns the date a change takes effect when the admin picks none */
   private defaultEffectiveAt(): Date {
     const date = new Date();
@@ -547,7 +556,7 @@ export class LlmFunctionPolicyComponent {
     this.capAmount.set(stored.cap);
     this.capPeriod.set(stored.capPeriod);
     this.holdHours.set(stored.hold);
-    this.effectiveChoice.set('default');
+    this.effectiveChoice.set(this.defaultEffectiveChoice());
     this.scheduledAt.set('');
     this.reason.set('');
     this.submitted.set(false);

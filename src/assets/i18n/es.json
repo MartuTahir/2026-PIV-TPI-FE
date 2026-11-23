@@ -18592,7 +18592,8 @@
           "none": "No hay un cambio programado para cancelar.",
           "fallbackOn": "Con respaldo de la organización, sin límite.",
           "fallbackCapped": "Con respaldo de la organización, hasta {{ amount }} USD {{ period }}.",
-          "fallbackOff": "Sin respaldo de la organización."
+          "fallbackOff": "Sin respaldo de la organización.",
+          "replacedOnSave": "Si guardás otro cambio, reemplaza a este."
         },
         "fallback": {
           "title": "Respaldo con la API key de la organización",

@@ -770,9 +770,41 @@ describe('LlmFunctionPolicyComponent', () => {
     cmp.onEffective('default');
 
     expect(cmp.limitDirty()).toBe(true);
-    expect(cmp.changes().map(line => line.label)).toContain('Credencial de API');
-    expect(cmp.changes().length).toBeGreaterThan(1);
+    expect(cmp.changes().map(line => line.label)).toEqual([
+      'Credencial de API',
+      'Respaldo con la API key de la organización',
+      'Límite de gasto',
+    ]);
     expect(cmp.dirty()).toBe(true);
+  });
+
+  it('defaultsToNowWhileTheCredentialStaysTheStoredOne', () => {
+    models.savePolicy.mockReturnValue(of(policy({ mode: 'TEACHER_KEY_ONLY' })));
+    render('TUTOR', policy({ mode: 'TEACHER_KEY_ONLY', fallbackToOrganization: true }));
+    expect(cmp.effectiveChoice()).toBe('now');
+    expect(cmp.effectiveLine()).toBe('Rige al aplicar.');
+
+    cmp.onFallback(false);
+    cmp.reason.set('Sin respaldo desde ya');
+    cmp.save();
+
+    const body = models.savePolicy.mock.calls[0]?.[1];
+    expect(body?.mode).toBe('TEACHER_KEY_ONLY');
+    expect(body?.fallbackToOrganization).toBe(false);
+    expect(body?.effectiveAt).toBeDefined();
+    expect(new Date(body?.effectiveAt ?? '').getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('startsANewCredentialOnTheDefaultDate_andGoesBackToNowWithTheStoredOne', () => {
+    render('TUTOR', policy({ mode: 'TEACHER_KEY_ONLY' }));
+    cmp.onMode('OFF');
+    expect(cmp.effectiveChoice()).toBe('default');
+    cmp.onMode('TEACHER_KEY_ONLY');
+    expect(cmp.effectiveChoice()).toBe('now');
+
+    cmp.onMode('OFF');
+    cmp.resetForm();
+    expect(cmp.effectiveChoice()).toBe('now');
   });
 
   it('sendsTheFallbackOffForAScheduledChange_whenTheOrganizationHasNoModel', () => {
@@ -837,6 +869,7 @@ describe('LlmFunctionPolicyComponent', () => {
     fixture.detectChanges();
     expect(cmp.pendingFallbackLine()).toContain('5 USD');
     expect(text(host)).toContain(cmp.pendingFallbackLine());
+    expect(text(host)).toContain('Si guardás otro cambio, reemplaza a este.');
 
     fixture.componentRef.setInput(
       'policy',
