@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../../../../../core/pagination';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -82,6 +83,7 @@ interface PickerItem {
     GenericPagination,
     GenericSearchField,
     GenericSegmented,
+    OverlayFocusDirective,
     TPipe,
   ],
   templateUrl: './challenge-audience-picker.component.html',
