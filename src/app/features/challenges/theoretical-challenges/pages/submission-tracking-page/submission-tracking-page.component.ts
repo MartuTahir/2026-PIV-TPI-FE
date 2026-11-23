@@ -42,6 +42,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../core/format/regional-format.service';
+import { valueOr } from '../../../../../core/http/safe-resource';
 import { TPipe } from '../../../../../core/i18n';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { ChallengeAudienceService } from '../../data-access/challenge-audience.service';
@@ -266,7 +267,8 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
    * this one, the same number the rectification and the history show.
    */
   protected readonly quizVersion = computed(() => {
-    const numbers = (this.quizHistory.value() ?? []).map(entry => entry.versionNumber);
+    // A failed history read leaves the version unknown (the engine's number is shown): value() would throw.
+    const numbers = (valueOr(this.quizHistory, undefined) ?? []).map(entry => entry.versionNumber);
     return numbers.length > 0 ? Math.max(...numbers) : undefined;
   });
 

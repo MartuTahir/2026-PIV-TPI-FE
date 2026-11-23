@@ -104,6 +104,8 @@ import {
   ChallengeAudienceSelection,
   EVERYONE_AUDIENCE,
   audienceToSelection,
+  hasPicks,
+  isRestricted,
   sameAudience,
 } from '../../data-access/challenge-audience.models';
 import { ChallengeAudiencePickerComponent } from '../../ui/challenge-audience-picker/challenge-audience-picker.component';
@@ -1553,7 +1555,19 @@ export class ComposeQuizPageComponent {
     if (!id || !UUID_PATTERN.test(id)) {
       return { text: this.i18n.t('myQuiz.validation.missingChallenge'), position: null };
     }
+    if (this.audienceNobody()) {
+      return { text: this.i18n.t('challengeAudience.nobodyPicked'), position: null };
+    }
     return this.contentProblem();
+  });
+
+  /**
+   * «Solo algunos» with no group and no student picked, in the picker this page shows: the audience
+   * service refuses it, so it is said here before the quiz is saved, not as a failed save after it.
+   */
+  readonly audienceNobody = computed(() => {
+    const selection = this.audienceSelection();
+    return !!this.audienceCohortId() && isRestricted(selection) && !hasPicks(selection);
   });
 
   /**

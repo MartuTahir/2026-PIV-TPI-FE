@@ -4530,6 +4530,22 @@ describe('ComposeQuizPageComponent', () => {
         expect(http.match(req => req.method === 'PUT')).toEqual([]);
       });
 
+      it('does not let the quiz be saved with «some» chosen and nobody picked, and says why', async () => {
+        loadForEdit.mockReturnValue(loaded());
+        await startEditing();
+        http.expectOne(req => req.method === 'GET' && audienceUrl(req)).flush(stored('ALL'));
+        expect(page.canSave()).toBe(true);
+
+        page.onAudienceChange({ mode: 'RESTRICTED', groups: [], students: [] });
+
+        expect(page.audienceNobody()).toBe(true);
+        expect(page.canSave()).toBe(false);
+        expect(page.problem()?.text).toContain('No marcaste ningún grupo ni alumno');
+
+        page.onAudienceChange({ mode: 'RESTRICTED', groups: ['g-1'], students: [] });
+        expect(page.canSave()).toBe(true);
+      });
+
       it('writes the audience only when the professor changed it, after the quiz is saved', async () => {
         loadForEdit.mockReturnValue(loaded());
         await startEditing();
