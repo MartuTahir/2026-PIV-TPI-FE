@@ -1,12 +1,12 @@
 # SDD (backend): resúmenes en PDF del cuaderno, lo que la configuración necesita de `tpi-llm`
 
-| | |
-|---|---|
-| **Repositorio** | `tpi-llm` (`llm-service`) |
-| **Revisado sobre** | `origin/develop` `5a010628a` (2026-11-23), OpenAPI 4.131.0; `tpi-system-compose` `main` `e90bc37` (2026-11-23) |
-| **Diseño de origen** | SDD 22 (`docs/03-capacidades-de-ia/rag-e-ingesta/22-sdd-cuaderno-resumen-pdf.md`), D13, D14, Q11, Q12, §14 |
-| **Front relacionado** | [`docs/SPEC-admin-notebook-pdf-settings.md`](../SPEC-admin-notebook-pdf-settings.md) |
-| **Tipo de cambio** | Aditivo en el contrato; un cambio de despliegue (B0) |
+|                       |                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Repositorio**       | `tpi-llm` (`llm-service`)                                                                                      |
+| **Revisado sobre**    | `origin/develop` `5a010628a` (2026-11-23), OpenAPI 4.131.0; `tpi-system-compose` `main` `e90bc37` (2026-11-23) |
+| **Diseño de origen**  | SDD 22 (`docs/03-capacidades-de-ia/rag-e-ingesta/22-sdd-cuaderno-resumen-pdf.md`), D13, D14, Q11, Q12, §14     |
+| **Front relacionado** | [`docs/SPEC-admin-notebook-pdf-settings.md`](../SPEC-admin-notebook-pdf-settings.md)                           |
+| **Tipo de cambio**    | Aditivo en el contrato; un cambio de despliegue (B0)                                                           |
 
 El front suma la sección «Resúmenes en PDF» en la pestaña Cuaderno del ADMIN sobre
 `GET`/`PUT /admin/notebook/settings/pdf`, que ya existen. **La pantalla funciona con el contrato actual.** Estos
@@ -19,11 +19,11 @@ trata todos los campos nuevos como opcionales, así que se pueden publicar en cu
 
 Para que el alumno pueda crear un PDF, tienen que estar prendidas tres llaves, en este orden:
 
-| # | Llave | Dónde vive | Quién la cambia | Default |
-|---|---|---|---|---|
-| 1 | Bandera del servicio `llm.agent.notebook.pdf.enabled` | `application.yml:903` ← `LLM_NOTEBOOK_PDF_ENABLED` | Operación (despliegue) | `false` |
-| 2 | `pdf_enabled` de la organización | `llm.notebook_platform_settings.pdf_enabled` (V331) | ADMIN, `PUT /admin/notebook/settings/pdf` | `false` (sin fila: `fallback = Platform(false, 10)`) |
-| 3 | `pdf_enabled` del curso | `llm.notebook_course_settings.pdf_enabled` (V331, nullable) | Docente, `PUT /courses/{id}/agent/notebook/settings/pdf` | `null` (toma la organización) |
+| #   | Llave                                                 | Dónde vive                                                  | Quién la cambia                                          | Default                                              |
+| --- | ----------------------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------------------------- |
+| 1   | Bandera del servicio `llm.agent.notebook.pdf.enabled` | `application.yml:903` ← `LLM_NOTEBOOK_PDF_ENABLED`          | Operación (despliegue)                                   | `false`                                              |
+| 2   | `pdf_enabled` de la organización                      | `llm.notebook_platform_settings.pdf_enabled` (V331)         | ADMIN, `PUT /admin/notebook/settings/pdf`                | `false` (sin fila: `fallback = Platform(false, 10)`) |
+| 3   | `pdf_enabled` del curso                               | `llm.notebook_course_settings.pdf_enabled` (V331, nullable) | Docente, `PUT /courses/{id}/agent/notebook/settings/pdf` | `null` (toma la organización)                        |
 
 Dónde se combinan:
 
@@ -42,14 +42,14 @@ Dónde se combinan:
 
 ### 2.1 Evidencia
 
-| Lugar | ¿Pasa `LLM_NOTEBOOK_PDF_ENABLED`? | Detalle |
-|---|---|---|
-| `compose.yaml` (local), servicio `llm-service` | **No** | `environment:` lista cada variable a mano; no hay `env_file`. Sí pasa `LLM_NOTEBOOK_ENABLED` (línea 87) |
-| `compose.server.yaml` (servidor), servicio `llm-service` | **No** | Mismo esquema, sin `env_file`. Sí pasa `LLM_NOTEBOOK_ENABLED` (línea 110). `SPRING_PROFILES_ACTIVE=prod` |
-| `application-prod.yml` | **No** | No menciona el cuaderno ni el PDF |
-| Vault (ADR-027) | **No** | Solo guarda credenciales (`LLM_CREDENTIALS_STORE: vault`), no propiedades |
-| `tpi-system-compose` (`main`, actualizado) | **No** | Ninguna variable `LLM_NOTEBOOK*`; el `llm-service` no se levanta desde ahí |
-| Historia | — | La variable solo existe en `application.yml`, desde `7fa3cc1de` (2026-11-22, «wip(cuaderno): PDF renderer, worker and controllers») |
+| Lugar                                                    | ¿Pasa `LLM_NOTEBOOK_PDF_ENABLED`? | Detalle                                                                                                                             |
+| -------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `compose.yaml` (local), servicio `llm-service`           | **No**                            | `environment:` lista cada variable a mano; no hay `env_file`. Sí pasa `LLM_NOTEBOOK_ENABLED` (línea 87)                             |
+| `compose.server.yaml` (servidor), servicio `llm-service` | **No**                            | Mismo esquema, sin `env_file`. Sí pasa `LLM_NOTEBOOK_ENABLED` (línea 110). `SPRING_PROFILES_ACTIVE=prod`                            |
+| `application-prod.yml`                                   | **No**                            | No menciona el cuaderno ni el PDF                                                                                                   |
+| Vault (ADR-027)                                          | **No**                            | Solo guarda credenciales (`LLM_CREDENTIALS_STORE: vault`), no propiedades                                                           |
+| `tpi-system-compose` (`main`, actualizado)               | **No**                            | Ninguna variable `LLM_NOTEBOOK*`; el `llm-service` no se levanta desde ahí                                                          |
+| Historia                                                 | —                                 | La variable solo existe en `application.yml`, desde `7fa3cc1de` (2026-11-22, «wip(cuaderno): PDF renderer, worker and controllers») |
 
 Como docker compose solo le pasa al contenedor las variables de `environment:`, **agregar
 `LLM_NOTEBOOK_PDF_ENABLED=true` al `.env` del servidor no tiene efecto**. Hoy la bandera vale `false` en todos los
@@ -59,12 +59,12 @@ compose.
 
 ### 2.2 Qué ve cada persona hoy, aunque el ADMIN y el docente lo prendan
 
-| Persona | Pantalla | Qué ve | ¿Es verdad? |
-|---|---|---|---|
-| ADMIN | Cuaderno → Resúmenes en PDF | `pdf_enabled: true`, 200 al guardar | No: no rige |
-| Docente | Cuaderno del curso → Resúmenes en PDF | Sin el aviso «La institución apagó los PDF», interruptor prendido, `effective.pdf_enabled: true` | No: no rige |
-| Alumno | Cuaderno → panel Resumen | «Crear PDF» deshabilitado con «Los PDF no están habilitados en este curso.» (`pdf.enabled: false`) | Sí, pero culpa al curso |
-| Alumno (con `/pdf` o un pedido directo) | — | 409 `LLM_NOTEBOOK_PDF_DISABLED`, «El curso no permite crear resúmenes en PDF» | Sí, con la causa equivocada |
+| Persona                                 | Pantalla                              | Qué ve                                                                                             | ¿Es verdad?                 |
+| --------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------- |
+| ADMIN                                   | Cuaderno → Resúmenes en PDF           | `pdf_enabled: true`, 200 al guardar                                                                | No: no rige                 |
+| Docente                                 | Cuaderno del curso → Resúmenes en PDF | Sin el aviso «La institución apagó los PDF», interruptor prendido, `effective.pdf_enabled: true`   | No: no rige                 |
+| Alumno                                  | Cuaderno → panel Resumen              | «Crear PDF» deshabilitado con «Los PDF no están habilitados en este curso.» (`pdf.enabled: false`) | Sí, pero culpa al curso     |
+| Alumno (con `/pdf` o un pedido directo) | —                                     | 409 `LLM_NOTEBOOK_PDF_DISABLED`, «El curso no permite crear resúmenes en PDF»                      | Sí, con la causa equivocada |
 
 Nadie desde la configuración puede saber por qué no funciona. Este es el caso de tu reporte, y va a pasar aunque
 el front ya tenga la pantalla del ADMIN.
@@ -76,8 +76,8 @@ el front ya tenga la pantalla del ADMIN.
 En `compose.yaml` y `compose.server.yaml`, servicio `llm-service`, junto a `LLM_NOTEBOOK_ENABLED`:
 
 ```yaml
-      # Resumen en PDF del cuaderno (SDD 22): apagado por defecto; además rigen el ADMIN y el docente.
-      LLM_NOTEBOOK_PDF_ENABLED: "${LLM_NOTEBOOK_PDF_ENABLED:-false}"
+# Resumen en PDF del cuaderno (SDD 22): apagado por defecto; además rigen el ADMIN y el docente.
+LLM_NOTEBOOK_PDF_ENABLED: '${LLM_NOTEBOOK_PDF_ENABLED:-false}'
 ```
 
 (En `compose.yaml` sin comillas, igual que la línea de al lado.) Con el default en `false` no cambia ningún
@@ -109,11 +109,11 @@ Decisiones:
 
 `enabledRules()` hoy no distingue las tres llaves. Se pide:
 
-| Caso | `params.reason` | `detail` |
-|---|---|---|
-| Bandera del servicio apagada | `SERVICE` | «Los resúmenes en PDF no están disponibles en este momento» |
-| Organización apagada | `ORGANIZATION` | «La institución no permite crear resúmenes en PDF» |
-| Curso apagado | `COURSE` | «El curso no permite crear resúmenes en PDF» |
+| Caso                         | `params.reason` | `detail`                                                    |
+| ---------------------------- | --------------- | ----------------------------------------------------------- |
+| Bandera del servicio apagada | `SERVICE`       | «Los resúmenes en PDF no están disponibles en este momento» |
+| Organización apagada         | `ORGANIZATION`  | «La institución no permite crear resúmenes en PDF»          |
+| Curso apagado                | `COURSE`        | «El curso no permite crear resúmenes en PDF»                |
 
 Mismo código (`LLM_NOTEBOOK_PDF_DISABLED`) y mismo estado (409): es aditivo. Opcional, en la misma línea:
 `pdf.disabled_reason` (nullable) en `GET /courses/{id}/agent/notebook`, para que el alumno lea la causa sin tener
@@ -148,16 +148,16 @@ NotebookPlatformPdfSettings:
   type: object
   required: [pdf_enabled, pdf_max_pages]
   properties:
-    pdf_enabled: {type: boolean}
-    pdf_max_pages: {type: integer, minimum: 1}
-    service_enabled: {type: boolean, readOnly: true}         # B1
-    technical_max_pages: {type: integer, readOnly: true}     # B2
-    updated_at: {type: string, format: date-time, nullable: true, readOnly: true}  # B3
-    updated_by: {type: string, format: uuid, nullable: true, readOnly: true}       # B3
+    pdf_enabled: { type: boolean }
+    pdf_max_pages: { type: integer, minimum: 1 }
+    service_enabled: { type: boolean, readOnly: true } # B1
+    technical_max_pages: { type: integer, readOnly: true } # B2
+    updated_at: { type: string, format: date-time, nullable: true, readOnly: true } # B3
+    updated_by: { type: string, format: uuid, nullable: true, readOnly: true } # B3
 NotebookCoursePdfSettings:
   # suma, de solo lectura:
-  service_enabled: {type: boolean}       # B1
-  technical_max_pages: {type: integer}   # B2
+  service_enabled: { type: boolean } # B1
+  technical_max_pages: { type: integer } # B2
 # 409 LLM_NOTEBOOK_PDF_DISABLED suma params.reason: SERVICE | ORGANIZATION | COURSE    # B1b
 # 422 en los dos PUT /pdf: field=pdf_max_pages, params.max = technical_max_pages       # B2
 ```
@@ -182,10 +182,10 @@ NotebookCoursePdfSettings:
 
 ## 7. Prioridad
 
-| Pedido | Bloquea | Prioridad |
-|---|---|---|
-| B0 | Que el PDF funcione en cualquier ambiente | **Alta: sin esto nada de la configuración tiene efecto** |
-| B1 | Que el ADMIN y el docente sepan que no rige | Alta |
-| B1b | Que el alumno lea la causa real | Media |
-| B2 | Que el máximo configurado sea alcanzable | Media |
-| B3 | Auditoría en pantalla | Baja |
+| Pedido | Bloquea                                     | Prioridad                                                |
+| ------ | ------------------------------------------- | -------------------------------------------------------- |
+| B0     | Que el PDF funcione en cualquier ambiente   | **Alta: sin esto nada de la configuración tiene efecto** |
+| B1     | Que el ADMIN y el docente sepan que no rige | Alta                                                     |
+| B1b    | Que el alumno lea la causa real             | Media                                                    |
+| B2     | Que el máximo configurado sea alcanzable    | Media                                                    |
+| B3     | Auditoría en pantalla                       | Baja                                                     |
