@@ -4,7 +4,6 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, catchError, forkJoin, from, map, mergeMap, of, timeout, toArray } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
-import { PermissionsService } from '../../../core/services/permissions.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { APPEALS_PATH } from '../../challenges/theoretical-challenges/data-access/appeal-queue.service';
 import type { PendingAppeal } from '../../challenges/theoretical-challenges/data-access/appeal.models';
@@ -17,12 +16,6 @@ import {
 } from '../../courses/data-access/cohort-dashboard.service';
 import type { RoadmapCohortProgressWire } from '../../courses/data-access/cohort-progress.models';
 import type { CourseCohortItem } from '../../courses/data-access/course-cohort.models';
-import {
-  type PracticalIntegritySummary,
-  type TheorySubmissionsSummary,
-  practicalIntegritySummaryPath,
-  theorySubmissionsSummaryPath,
-} from '../../courses/data-access/submissions-summary.models';
 import { cohortDisplayName } from '../../courses/data-access/cohort-settings.models';
 import { ProfessorCourseOverview } from './professor-overview.models';
 
@@ -51,9 +44,6 @@ export function mostUrgentContentId(items: readonly PendingByContent[] | null): 
   return (dated[0] ?? open[0])?.contentId ?? null;
 }
 
-/** Challenges of the submissions summary read at once, as the Entregas page does. */
-const SUMMARY_PAGE_SIZE = 100;
-
 /**
  * Challenges with answers waiting for the professor. A challenge can hold several contents, so the
  * contents are grouped by their challenge; one the service sends without it counts on its own.
@@ -69,53 +59,14 @@ export function challengesToGrade(items: readonly PendingByContent[] | null): nu
 }
 
 /**
- * Challenges with open appeals, the count the "Ver desafíos con apelaciones" button of Entregas
- * shows: each row of the summary is one challenge, or one quiz linked to none.
- *
- * @param summary the theoretical submissions summary of the course
- * @returns how many challenges have appeals, or `null` when the summary could not be read
- */
-export function challengesWithAppeals(summary: TheorySubmissionsSummary | null): number | null {
-  if (!summary) return null;
-  return summary.challenges.content.filter(row => row.openAppeals > 0).length;
-}
-
-/**
- * Challenges with integrity alerts in either backend, the count the "Ver desafíos con alertas"
- * button of Entregas shows: a challenge with alerts in both counts once.
- *
- * @param theory the theoretical summary; its alerts are null without the permission to read them
- * @param practical the practical integrity summary, or null when it was not or could not be read
- * @returns how many challenges have alerts, or `null` when neither backend could tell
- */
-export function challengesWithAlerts(
-  theory: TheorySubmissionsSummary | null,
-  practical: PracticalIntegritySummary | null,
-): number | null {
-  const theoryKnown = !!theory && theory.totals.openAlerts !== null;
-  if (!theoryKnown && !practical) return null;
-  const ids = new Set<string>();
-  (theoryKnown ? theory.challenges.content : []).forEach((row, index) => {
-    // A quiz linked to no challenge is a challenge of its own.
-    if ((row.openAlerts ?? 0) > 0) ids.add(row.challengeId ?? `unlinked-${index}`);
-  });
-  for (const row of practical?.challenges ?? []) {
-    if (row.attemptsWithSimilarityAlert > 0) ids.add(row.challengeId);
-  }
-  return ids.size;
-}
-
-/**
  * Reads what the professor home shows of each course.
  *
- * There is no endpoint for every course together, so each course costs four reads, five when the
- * account may see the practical evidence (its alerts).
+ * There is no endpoint for every course together, so each course costs four reads.
  * ponytail: one fan-out per course, replace it with a backend summary when there is one.
  */
 @Injectable({ providedIn: 'root' })
 export class ProfessorOverviewService {
   private readonly http = inject(HttpGenericService);
-  private readonly permissions = inject(PermissionsService);
 
   /** Overview of the given courses. A read that fails leaves only its own values as `null`. */
   overview(
@@ -145,19 +96,8 @@ export class ProfessorOverviewService {
       answers: this.read<PendingByContent[]>(PENDING_BY_CONTENT_PATH, params),
       // The appeals themselves, for the oldest one and the widget of the home.
       appeals: this.read<PendingAppeal[]>(APPEALS_PATH, params),
-      // Grouped by challenge, as Entregas counts them, instead of one per appeal.
-      submissions: this.read<TheorySubmissionsSummary>(theorySubmissionsSummaryPath(id), {
-        page: '0',
-        size: String(SUMMARY_PAGE_SIZE),
-      }),
-      // Only an account that may see the practical evidence asks for its alerts.
-      practical: this.permissions.can('viewAttemptEvidence')
-        ? this.read<PracticalIntegritySummary>(practicalIntegritySummaryPath(id), {
-            limit: String(SUMMARY_PAGE_SIZE),
-          })
-        : of(null),
     }).pipe(
-      map(({ summary, progress, answers, appeals, submissions, practical }) => {
+      map(({ summary, progress, answers, appeals }) => {
         const wire = progress?.data ?? null;
         const dues = (answers ?? [])
           .map(item => item.nextTeacherDueAt ?? item.nextDueAt)
@@ -172,8 +112,7 @@ export class ProfessorOverviewService {
           pendingChallenges: challengesToGrade(answers),
           answersContentId: mostUrgentContentId(answers),
           nextDueAt: dues[0] ?? null,
-          appeals: challengesWithAppeals(submissions),
-          alerts: challengesWithAlerts(submissions, practical),
+          appeals: appeals?.length ?? null,
           requests: summary ? (summary.enrollments.byStatus.PENDING ?? 0) : null,
           pendingByContent: answers,
           pendingAppeals: appeals,

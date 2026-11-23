@@ -49,7 +49,7 @@ import {
 import { ProfessorWidgetsService, WidgetCourse } from '../../data-access/professor-widgets.service';
 import { HomeBentoComponent, HomeWidgetTemplate } from '../home-bento/home-bento.component';
 import { CourseCohortItem } from '../../../courses/data-access/course-cohort.models';
-import { professorTotals } from '../../data-access/professor-overview.models';
+import { professorTotals, runningCoursesFirst } from '../../data-access/professor-overview.models';
 import { ProfessorOverviewService } from '../../data-access/professor-overview.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -61,6 +61,12 @@ import {
 
 /** Courses the home reads at most: each one costs several requests (see the service). */
 const VISIBLE_COURSES = 8;
+
+/** Today as `YYYY-MM-DD` in the professor's time zone. */
+function localDay(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 
 const DAY_MS = 86_400_000;
 
@@ -122,7 +128,9 @@ export class ProfessorHomeComponent {
     return this.i18n.t('dashboard.greetingNamed', { name: `${user.firstName} ${user.lastName}` });
   });
 
-  protected readonly visible = computed(() => this.cohorts().slice(0, VISIBLE_COURSES));
+  protected readonly visible = computed(() =>
+    runningCoursesFirst(this.cohorts(), localDay(new Date())).slice(0, VISIBLE_COURSES),
+  );
   protected readonly overview = inject(ProfessorOverviewService).overview(this.visible);
   protected readonly courses = computed(() =>
     this.overview.hasValue() ? (this.overview.value() ?? []) : [],

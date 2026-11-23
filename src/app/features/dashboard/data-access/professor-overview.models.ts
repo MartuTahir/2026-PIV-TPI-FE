@@ -1,3 +1,5 @@
+import type { CourseCohortItem } from '../../courses/data-access/course-cohort.models';
+
 import type { PendingAppeal } from '../../challenges/theoretical-challenges/data-access/appeal.models';
 import type { PendingByContent } from '../../challenges/theoretical-challenges/data-access/manual-correction.models';
 
@@ -15,8 +17,6 @@ export interface ProfessorCourseOverview {
   /** Closest deadline of the pending answers (ISO-8601 UTC). */
   readonly nextDueAt: string | null;
   readonly appeals: number | null;
-  /** Challenges with integrity alerts (theoretical signals or practical similarity). */
-  readonly alerts?: number | null;
   readonly requests: number | null;
   /** Pending answers by content, as read; the home widgets list them. `null` when unread. */
   readonly pendingByContent?: readonly PendingByContent[] | null;
@@ -63,4 +63,30 @@ export function professorTotals(courses: readonly ProfessorCourseOverview[]): Pr
     active: reporting.length > 0 ? sum(reporting.map(course => course.active)) : null,
     enrolled: reporting.length > 0 ? sum(reporting.map(course => course.enrolled)) : null,
   };
+}
+
+const dayOf = (iso: string): string => iso.slice(0, 10);
+
+/**
+ * The courses the home reads first: the ones being taught today, which hold the answers and the
+ * appeals, then the ones still to start, then the finished ones; each group keeps the order it
+ * came in. The list arrives newest first, so courses of the next term would fill the few the home
+ * reads and leave out the running ones.
+ *
+ * @param cohorts the courses of the professor, in the order the list sends them
+ * @param today the current day (`YYYY-MM-DD`)
+ * @returns the same courses, the running ones first
+ */
+export function runningCoursesFirst(
+  cohorts: readonly CourseCohortItem[],
+  today: string,
+): CourseCohortItem[] {
+  const rank = (cohort: CourseCohortItem): number => {
+    if (dayOf(cohort.startDate) > today) return 1;
+    return dayOf(cohort.endDate) < today ? 2 : 0;
+  };
+  return cohorts
+    .map((cohort, index) => ({ cohort, index, rank: rank(cohort) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(entry => entry.cohort);
 }
