@@ -349,7 +349,8 @@ export class RoadmapSectionNodesComponent {
   readonly canWrite = input(true);
   /** Whether the course has the platform AI on: with it off the node editor locks the AI switch. */
   readonly aiEnabled = input(true);
-  /** Whether the dialog may start the challenge authoring flow this page cannot complete for GESTOR. */
+  /** Whether the dialog may start the challenge authoring flow (a GESTOR needs an assignment). */
+  readonly canAuthorChallenges = computed(() => this.permissions.can('authorChallenges'));
   /** Emitted when a challenge node is clicked (typically by a student). */
   readonly openChallenge = output<Activity>();
 

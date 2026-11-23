@@ -97,7 +97,8 @@
       "nodeFailed": "El recurso se subió, pero no se pudo agregar a la unidad: {{ reason }}. Probá de nuevo: no se sube otra vez.",
       "uploadFailed": "No se pudo subir el archivo: {{ reason }}. Elegilo otra vez.",
       "partialDone": "Se agregaron {{ created }} de {{ total }}.",
-      "itemFailed": "«{{ name }}»:"
+      "itemFailed": "«{{ name }}»:",
+      "duplicateName": "Ya hay un recurso con ese nombre en la unidad. Elegí otro nombre."
     },
     "file": {
       "heading": "Archivo",
@@ -45567,10 +45568,18 @@
       "loadError": "No pudimos traer tus desafíos. Probá de nuevo.",
       "required": "Elegí el desafío que vas a agregar.",
       "pickHint": "Buscalo por su nombre: se suma a la sección con el ícono que elegiste.",
+      "linkOnly": "Su contenido y sus reglas no se editan acá: solo se copia a este curso y se configura el nodo.",
       "filterLabel": "Filtrar por tipo",
       "filters": {
         "all": "Todos"
       }
+    },
+    "copy": {
+      "noticeTitle": "Se copiará a este curso",
+      "notice": "El desafío se copia a este curso al agregarlo: el original y sus otros cursos no cambian.",
+      "pendingTitle": "Copiando el desafío",
+      "pending": "Estamos copiando el desafío a este curso. El nodo se crea apenas termine.",
+      "completed": "El desafío ya se copió a este curso."
     },
     "icon": {
       "title": "Ícono en el mapa",
@@ -45789,10 +45798,16 @@
       "enableFailed": "El desafío quedó publicado, pero el nodo no se habilitó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "hideFailed": "El desafío quedó publicado, pero el nodo no se ocultó. Tocá «Reintentar»: no se crea ni se publica de nuevo.",
       "contentFailed": "El desafío y su nodo se guardaron, pero las preguntas no: revisalas en «Contenido» y volvé a intentar.",
+      "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo.",
+      "noAssignment": "No estás asignado a esta cohorte. Pedile a un administrador que te asigne como docente para agregar desafíos.",
+      "challengeUnreadable": "No pudimos leer este desafío: puede que ya no exista o que no tengas acceso. Elegí otro.",
+      "copyFailed": "No pudimos copiar el desafío a este curso. Probá de nuevo.",
+      "copyForbidden": "No podés copiar este desafío a la cohorte: no estás asignado a ella o no sos autor del original.",
+      "copyUnavailable": "El servicio de desafíos no está disponible ahora. Probá de nuevo en unos minutos.",
+      "copyStillPending": "La copia sigue en curso. Esperá un momento y volvé a intentar.",
       "editNotLoaded": "No se pudo cargar el desafío para editarlo. Recargá la página y volvé a intentar. No se guardó nada.",
       "editContentPartial": "El desafío se guardó, pero las preguntas no: {{ reason }}",
-      "editGeneralPartial": "El nodo se guardó, pero los datos generales del desafío no: {{ reason }}",
-      "draftFailed": "El navegador no dejó guardar la página para volver a ella. Probá de nuevo."
+      "editGeneralPartial": "El nodo se guardó, pero los datos generales del desafío no: {{ reason }}"
     },
     "leaveDraft": "El desafío ya se creó en borrador y no se agrega a la sección. Queda en el «Catálogo de desafíos», donde podés seguir editándolo o archivarlo.",
     "toast": {
