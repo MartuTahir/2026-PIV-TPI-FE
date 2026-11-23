@@ -57,6 +57,29 @@ describe('translation dictionaries', () => {
     },
   );
 
+  it.each([
+    'COPILOT_RUBRIC_INCOMPLETE',
+    'COPILOT_REHEARSAL_SETUP_UNAVAILABLE',
+    'SKILLS_NOT_INHERITABLE',
+  ])(
+    'translate the copilot code %s in every language, without its technical name or the provider text',
+    code => {
+      for (const [language, dictionary] of [
+        ['Spanish', es],
+        ['English', en],
+        ['Portuguese', pt],
+      ] as const) {
+        const entries = new Map(flattenEntries(dictionary));
+        const text = entries.get(`errors.byCode.${code}`);
+        expect(text, `${language} ${code}`).toBeTruthy();
+        expect(text, `${language} ${code}`).not.toBe(
+          entries.get('errors.byCode.COPILOT_PROVIDER_UNAVAILABLE'),
+        );
+        expect(text, `${language} ${code}`).not.toMatch(/[A-Z]{2,}_[A-Z]/);
+      }
+    },
+  );
+
   it('have no empty translations', () => {
     for (const dictionary of [es, en, pt]) {
       const values = JSON.stringify(dictionary).match(/:\s*""/g);

@@ -356,6 +356,21 @@ describe('CopilotStore', () => {
     expect(store.hasPendingTurn()).toBe(false);
   });
 
+  it.each(['COPILOT_RUBRIC_INCOMPLETE', 'COPILOT_REHEARSAL_SETUP_UNAVAILABLE'] as const)(
+    'shows the own notice of the turn code %s, not the provider message',
+    code => {
+      setUp();
+      store.enter('c-1');
+      store.composer.set('Hola');
+      api.turn.mockReturnValue(of(finished(sessionView(), { status: 'FAILED', error_code: code })));
+
+      store.send('Hola');
+      vi.advanceTimersByTime(5_000);
+
+      expect(store.notice()).toBe(code);
+    },
+  );
+
   it('never turns an unknown turn error code into an i18n key', () => {
     setUp();
     store.enter('c-1');
@@ -504,6 +519,22 @@ describe('CopilotStore', () => {
       store.editDraft([{ op: 'select_skill', key: 'nada' }]);
       store.goToStage('FOCUS');
       expect(store.skillProblems()).toEqual([]);
+    });
+
+    it('tells a challenge that inherits skills of a course without calibration with its own notice', () => {
+      setUp();
+      store.enter('c-1');
+      api.patchDraft.mockReturnValue(
+        throwError(() =>
+          copilotValidationFailure([{ path: '/patch/0/inherit', code: 'SKILLS_NOT_INHERITABLE' }]),
+        ),
+      );
+
+      store.editDraft([{ op: 'set_skills_decision', inherit: true }]);
+
+      expect(store.notice()).toBe('SKILLS_NOT_INHERITABLE');
+      expect(store.skillProblems()).toEqual([]);
+      expect(store.fieldProblems()).toEqual([]);
     });
 
     it('keeps the generic notice when a validation error has no skill reason', () => {

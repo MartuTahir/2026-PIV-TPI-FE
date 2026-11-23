@@ -160,10 +160,41 @@ describe('copilot page view builders', () => {
       });
     });
 
+    it('tells a rubric that is not complete with its own text, and nothing to retry', () => {
+      expect(failureOf('COPILOT_RUBRIC_INCOMPLETE', translate)).toMatchObject({
+        tone: 'warning',
+        text: 'errors.byCode.COPILOT_RUBRIC_INCOMPLETE',
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      });
+    });
+
+    it('tells a rehearsal the evaluation team cannot take, and offers the manual method', () => {
+      expect(failureOf('COPILOT_REHEARSAL_SETUP_UNAVAILABLE', translate)).toMatchObject({
+        tone: 'danger',
+        text: 'errors.byCode.COPILOT_REHEARSAL_SETUP_UNAVAILABLE',
+        retry: false,
+        otherMethod: true,
+        reload: false,
+      });
+    });
+
+    it('tells a challenge that inherits skills without calibration with its own text, and nothing to retry', () => {
+      expect(failureOf('SKILLS_NOT_INHERITABLE', translate)).toMatchObject({
+        tone: 'warning',
+        text: 'errors.byCode.SKILLS_NOT_INHERITABLE',
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      });
+    });
+
     it('covers every code the contract lists', () => {
       const codes: CopilotErrorCode[] = [...COPILOT_ERROR_CODES];
-      // 15 at contract v1 plus COPILOT_STAGE_INVALID and COPILOT_SESSION_FINISHED (phase 3).
-      expect(codes.length).toBe(17);
+      // 15 at contract v1, COPILOT_STAGE_INVALID and COPILOT_SESSION_FINISHED (phase 3), and the three
+      // codes of D5: the two a turn of cases can end with and SKILLS_NOT_INHERITABLE (422 of a draft edit).
+      expect(codes.length).toBe(20);
     });
   });
 

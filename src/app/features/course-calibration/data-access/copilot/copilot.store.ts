@@ -204,6 +204,29 @@ export function handoffProblemOf(failure: unknown): CopilotErrorCode | null {
 }
 
 /**
+ * @param failure a rejected `PATCH .../draft`
+ * @returns `SKILLS_NOT_INHERITABLE` when its `errors[]` says a challenge chose the course skills
+ *   while the course has no active calibration (path `/patch/{i}/inherit`); null otherwise. Those
+ *   paths are neither a skill nor a field, so the other readers of `errors[]` leave them out.
+ */
+export function skillsInheritProblemOf(failure: unknown): 'SKILLS_NOT_INHERITABLE' | null {
+  const errors = failureAnswer(failure)?.body?.['errors'];
+  if (!Array.isArray(errors)) return null;
+  for (const entry of errors as readonly unknown[]) {
+    const record = (entry ?? {}) as Record<string, unknown>;
+    const path = record['path'] ?? record['field'];
+    if (
+      record['code'] === 'SKILLS_NOT_INHERITABLE' &&
+      typeof path === 'string' &&
+      /^\/patch\/\d+\/inherit$/.test(path)
+    ) {
+      return 'SKILLS_NOT_INHERITABLE';
+    }
+  }
+  return null;
+}
+
+/**
  * State of the calibration copilot screen: one session of one course (and challenge). The store is
  * the only source of truth of the screen; the screen is a set of presentational components. Provided
  * by the page, so leaving it drops the state; the progress itself lives on the server.
@@ -954,6 +977,12 @@ export class CopilotStore {
       if (cases.length > 0) {
         this.caseProblems.set(cases);
         this.notice.set(null);
+        return;
+      }
+      // A challenge that inherits the skills of a course without calibration: the banner says so.
+      const inherit = skillsInheritProblemOf(failure);
+      if (inherit) {
+        this.notice.set(inherit);
         return;
       }
     }

@@ -126,7 +126,11 @@ export function isCopilotTurnNotice(value: unknown): value is CopilotTurnNotice 
   return typeof value === 'string' && (COPILOT_TURN_NOTICES as readonly string[]).includes(value);
 }
 
-/** The copilot's error codes: the HTTP ones of the contract plus the two a turn can end with. */
+/**
+ * The copilot's error codes: the HTTP ones of the contract plus the ones a turn can end with. A turn
+ * code the front does not list falls back to the provider message, so every code a turn can end
+ * with has to be here.
+ */
 export const COPILOT_ERROR_CODES = [
   'COPILOT_VALIDATION',
   'COPILOT_AI_DISABLED',
@@ -145,10 +149,18 @@ export const COPILOT_ERROR_CODES = [
   'COPILOT_QUOTA_EXCEEDED',
   'COPILOT_PROVIDER_UNAVAILABLE',
   'COPILOT_INVALID_RESPONSE',
+  // A turn of cases whose draft does not have its three levels in some criterion (no generation nor
+  // rehearsal starts). The teacher completes the rubric.
+  'COPILOT_RUBRIC_INCOMPLETE',
+  // A turn of rehearsal whose evaluation team is not set up for the course.
+  'COPILOT_REHEARSAL_SETUP_UNAVAILABLE',
   // 422 of the handoff: B3 rejected the bundle. A challenge that inherits the rubric of a course
   // with no active calibration is told apart by its entry in `errors[]` (see the store).
   'RUBRIC_BUNDLE_INVALID',
   'CHALLENGE_RUBRIC_NOT_INHERITABLE',
+  // 422 of a draft edit: a challenge chose to inherit the skills of a course with no active
+  // calibration. Sent in `errors[]` with path `/patch/{i}/inherit` (see the store).
+  'SKILLS_NOT_INHERITABLE',
 ] as const;
 export type CopilotErrorCode = (typeof COPILOT_ERROR_CODES)[number];
 

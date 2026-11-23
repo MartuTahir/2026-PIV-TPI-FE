@@ -622,6 +622,25 @@ function baseFailureOf(
         otherMethod: true,
         reload: false,
       };
+    case 'COPILOT_RUBRIC_INCOMPLETE':
+    case 'SKILLS_NOT_INHERITABLE':
+      // The teacher fixes the draft (the criteria, or the skills chosen): sending again changes nothing.
+      return {
+        tone: 'warning',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: false,
+        reload: false,
+      };
+    case 'COPILOT_REHEARSAL_SETUP_UNAVAILABLE':
+      // The evaluation team is not set up for this course: the teacher cannot fix it from here.
+      return {
+        tone: 'danger',
+        text: translate(CODE_TEXT_KEY(notice)),
+        retry: false,
+        otherMethod: true,
+        reload: false,
+      };
     default:
       return {
         tone: 'warning',
