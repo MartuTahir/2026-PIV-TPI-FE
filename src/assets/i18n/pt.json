@@ -27360,6 +27360,8 @@
         "bar": "Filtros de entregas"
       },
       "appealed": {
+        "title": "Desafios com recursos",
+        "description": "Alunos que pediram a revisão da nota e ainda não tiveram resposta. Abra o acompanhamento de cada desafio para ver o que foi contestado.",
         "show": "Ver desafios com recursos ({{ count }})",
         "error": {
           "title": "Não foi possível carregar os recursos",
@@ -27367,6 +27369,8 @@
         }
       },
       "flagged": {
+        "title": "Desafios com alertas",
+        "description": "Entregas com sinais para revisar, como semelhança com outras entregas ou texto colado. Um alerta não prova uma falta: abra o acompanhamento de cada desafio para revisá-lo.",
         "show": "Ver desafios com alertas ({{ count }})",
         "error": {
           "title": "Não foi possível carregar as entregas a revisar",
@@ -38874,10 +38878,12 @@
         "title": "Para atender",
         "doneBody": "Nada para corrigir ou responder.",
         "answers": "Desafios sem corrigir: {{ count }}",
-        "appeals": "Recursos: {{ count }}",
+        "appeals": "Desafios com recursos: {{ count }}",
+        "alerts": "Desafios com alertas: {{ count }}",
         "requests": "Pedidos de inscrição: {{ count }}",
         "answersAction": "Corrigir",
         "appealsAction": "Revisar",
+        "alertsAction": "Revisar",
         "requestsAction": "Ver",
         "due": "Vence {{ when }}",
         "overdue": "Venceu em {{ date }}",
@@ -38916,7 +38922,8 @@
       },
       "stats": {
         "challenges": "Desafios sem corrigir",
-        "appeals": "Recursos",
+        "appeals": "Desafios com recursos",
+        "alerts": "Desafios com alertas",
         "requests": "Pedidos de inscrição",
         "active": "Alunos ativos nesta semana",
         "firstDue": "o primeiro vence {{ when }}",

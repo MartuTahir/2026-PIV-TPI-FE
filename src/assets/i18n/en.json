@@ -27259,6 +27259,8 @@
         "bar": "Submission filters"
       },
       "appealed": {
+        "title": "Challenges with appeals",
+        "description": "Students who asked to review their grade and have no answer yet. Open the tracking of each challenge to see what was appealed.",
         "show": "View challenges with appeals ({{ count }})",
         "error": {
           "title": "The appeals could not be loaded",
@@ -27266,6 +27268,8 @@
         }
       },
       "flagged": {
+        "title": "Challenges with alerts",
+        "description": "Submissions with signals worth a look, such as similarity to other submissions or pasted text. An alert does not prove misconduct: open the tracking of each challenge to review it.",
         "show": "View challenges with alerts ({{ count }})",
         "error": {
           "title": "The submissions to review could not be loaded",
@@ -38756,10 +38760,12 @@
         "title": "To do",
         "doneBody": "Nothing to grade or answer.",
         "answers": "Challenges to grade: {{ count }}",
-        "appeals": "Appeals: {{ count }}",
+        "appeals": "Challenges with appeals: {{ count }}",
+        "alerts": "Challenges with alerts: {{ count }}",
         "requests": "Enrollment requests: {{ count }}",
         "answersAction": "Grade",
         "appealsAction": "Review",
+        "alertsAction": "Review",
         "requestsAction": "See",
         "due": "Due {{ when }}",
         "overdue": "Overdue since {{ date }}",
@@ -38798,7 +38804,8 @@
       },
       "stats": {
         "challenges": "Challenges to grade",
-        "appeals": "Appeals",
+        "appeals": "Challenges with appeals",
+        "alerts": "Challenges with alerts",
         "requests": "Enrollment requests",
         "active": "Active students this week",
         "firstDue": "the first one is due {{ when }}",
