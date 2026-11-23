@@ -245,3 +245,8 @@
   align-items: end;
   gap: var(--space-3);
 }
+
+/* Under the statement, left aligned: it opens the code block in its place. */
+.add-code {
+  align-self: flex-start;
+}

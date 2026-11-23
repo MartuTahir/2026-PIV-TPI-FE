@@ -853,6 +853,11 @@ export class TheoryItemFormComponent {
 
   readonly codeLanguageOptions: GenericSelectOption[] = [...STATEMENT_CODE_LANGUAGES];
 
+  /** Opens a code block under the statement, in the language picked last (Java by default). */
+  addCode(): void {
+    this.hasCode.set(true);
+  }
+
   /** Takes the code out of the statement. */
   removeCode(): void {
     this.hasCode.set(false);

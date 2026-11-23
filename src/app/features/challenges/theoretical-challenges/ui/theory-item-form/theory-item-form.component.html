@@ -31,10 +31,7 @@
     />
   </fieldset>
 
-  <!--
-    Code belongs to the practical challenges, so a theoretical question no longer adds it. A
-    question saved with code still shows it, so the professor can edit or remove it.
-  -->
+  <!-- Code the student reads to answer: it travels inside the statement as a fence, never run. -->
   @if (hasCode()) {
     <fieldset class="form-section statement-code">
       <legend class="section-legend">{{ 'theoryForm.code' | t }}</legend>
@@ -57,6 +54,11 @@
         (valueChange)="codeSource.set($event)"
       />
     </fieldset>
+  } @else {
+    <generic-button class="add-code" variant="ghost" size="sm" (click)="addCode()">
+      <generic-icon name="plus" [size]="14" aria-hidden="true" />
+      {{ 'theoryForm.addCode' | t }}
+    </generic-button>
   }
 </div>
 

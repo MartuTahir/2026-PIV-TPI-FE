@@ -778,13 +778,19 @@ describe('TheoryItemFormComponent', () => {
         button.textContent?.includes(text),
       );
 
-    it('does not offer code for a new question: code belongs to the practical challenges', () => {
+    it('offers a code block under the statement, without a code field until asked', () => {
       const { fixture, component } = render('SHORT_ANSWER');
       const el = fixture.nativeElement as HTMLElement;
-
       expect(el.querySelector('.statement-code')).toBeNull();
-      expect(buttons(el, 'Agregar código')).toEqual([]);
-      expect(component.hasCode()).toBe(false);
+
+      buttons(el, 'Bloque de código')[0].click();
+      fixture.detectChanges();
+
+      expect(component.hasCode()).toBe(true);
+      expect(el.querySelector('.statement-code textarea')).not.toBeNull();
+      expect(el.querySelector('.statement-code generic-select')).not.toBeNull();
+      // The block replaces its button until it is removed.
+      expect(buttons(el, 'Bloque de código')).toEqual([]);
     });
 
     it('sends the code inside the statement, as a fence the backend stores as text', () => {
