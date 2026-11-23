@@ -5319,6 +5319,9 @@
       "refactoringBaselineInvalid": "Não publicado: o código inicial não passa em todos os testes de regressão ou não foi possível calcular suas métricas. Abra o conteúdo, verifique se compila e se cada teste passa sem ser ignorado, e salve novamente.",
       "baselineFailed": "Não publicado: a validação contra o código original não pôde ser concluída (por exemplo, o código ou os testes não compilam). Abra o conteúdo, revise os erros e salve novamente.",
       "compositionNotPublishable": "A composição do desafio não pode ser publicada como está. Revise os componentes e a composição; se for um desafio de Java com frontend avaliado criado antes da última atualização, ele precisa ser recriado.",
+      "hiddenTestOutsideComponent": "Há um teste privado fora da pasta do componente. Em um desafio com stack os testes privados ficam em tests/components/api/ (por exemplo tests/components/api/src/test/java/…); abra o conteúdo, mova-o para lá e salve novamente.",
+      "hiddenTestSyntaxError": "Um teste privado não compila porque não é código válido. Abra o conteúdo, corrija o teste privado e salve novamente.",
+      "poolVariantsNotPublishable": "O desafio tem variantes, e desafios com variantes ainda não podem ser publicados. Remova as variantes e salve novamente.",
       "forbidden": "Você não tem permissão para publicar este desafio.",
       "incomplete": "Para publicar o desafio, preencha o enunciado e o conteúdo obrigatório.",
       "unavailable": "Não foi possível publicar o desafio. Por favor, tente novamente em alguns instantes."
@@ -27684,9 +27687,9 @@
     },
     "editedChallenge": {
       "title": "O desafio mudou",
-      "bodyOne": "1 tentativa entregue foi corrigida com uma versão anterior do desafio. Você pode recalcular a nota; nada muda até você confirmar.",
-      "bodyMany": "{{ count }} tentativas entregues foram corrigidas com uma versão anterior do desafio. Você pode recalcular as notas; nada muda até você confirmar.",
-      "action": "Revisar e recalcular",
+      "bodyOne": "1 tentativa entregue foi avaliada com testes ou uma rubrica que o desafio não tem mais. Você pode reavaliá-la; nada muda até você confirmar.",
+      "bodyMany": "{{ count }} tentativas entregues foram avaliadas com testes ou uma rubrica que o desafio não tem mais. Você pode reavaliá-las; nada muda até você confirmar.",
+      "action": "Revisar e reavaliar",
       "dismiss": "Agora não"
     },
     "submissions": {
@@ -27739,7 +27742,8 @@
         "type": "Tipo",
         "submitted": "Entregaram",
         "passed": "Aprovados",
-        "pending": "Pendentes de correção"
+        "pending": "Pendentes de correção",
+        "retest": "Recorreção"
       },
       "types": {
         "PRACTICAL": "Prático",
@@ -27753,6 +27757,12 @@
       "error": {
         "title": "Não foi possível carregar as entregas",
         "description": "Tente novamente em alguns instantes."
+      },
+      "retest": {
+        "outdated": "{{ count }} com versão anterior · Recorrigir",
+        "running": "Recorrigindo {{ done }}/{{ total }}",
+        "awaitingAi": "A IA vai pontuar",
+        "ready": "Pronto para confirmar"
       },
       "filters": {
         "bar": "Filtros de entregas"
@@ -43984,20 +43994,16 @@
       "studentNumber": "Matrícula {{ number }}"
     },
     "options": {
-      "reasonLabel": "Motivo da reavaliação",
-      "reasonHelp": "Fica registrado no lote e em cada revisão de nota. Até 2000 caracteres.",
-      "reasonRequired": "Escreva o motivo para pedir a reavaliação.",
-      "rubricLabel": "Avaliar com a rubrica atual do desafio",
-      "rubricHelp": "Por padrão cada tentativa mantém a rubrica com a qual começou. Ative só se você mudou a rubrica e quer aplicá-la a estas tentativas.",
-      "reinferLabel": "Pedir de novo a nota à IA se o que ela vê mudou",
-      "reinferHelp": "Só para tentativas com plano de avaliação. Se os resultados dos testes mudaram, os critérios de IA são pontuados de novo. Gasta cota de IA e você poderá autorizar antes, vendo quantas chamadas são."
+      "reasonLabel": "Motivo (opcional)",
+      "reasonHelp": "Fica registrado no lote e em cada revisão de nota. Se você deixar vazio, é preenchido com a versão publicada. Até 2000 caracteres."
     },
     "request": {
       "submit": "Reavaliar tentativas",
       "submitting": "Pedindo a reavaliação…",
       "failed": "Não conseguimos pedir a reavaliação. Tente de novo; se já tinha sido pedida, é o mesmo lote.",
       "conflict": "Não há tentativas para reavaliar ou já existe um pedido com outros dados.",
-      "notFound": "Não encontramos o desafio ou você não é quem o criou."
+      "notFound": "Não encontramos o desafio, ou você não é docente da turma dele.",
+      "forbidden": "Você pode ver as reavaliações desta turma, mas pedi-las, autorizar a IA ou confirmá-las cabe a um professor ou coordenador da turma."
     },
     "skipReason": {
       "ADJUSTED_BY_PROFESSOR": "Um professor já definiu a nota à mão; ela não é sobrescrita.",
@@ -44024,6 +44030,7 @@
       "retryOneAttempt": "Executar de novo a tentativa de {{ student }}, {{ attempt }}",
       "retryFailed": "Não conseguimos reenfileirar a tentativa.",
       "confirmedBy": "Confirmado em {{ date }}.",
+      "confirmedTitle": "Lote confirmado em {{ date }}",
       "summary": {
         "total": "Tentativas",
         "ready": "Com nota nova",
@@ -44034,7 +44041,7 @@
         "failed": "Falharam",
         "skipped": "Não corrigidas",
         "firstGraded": "Primeira nota",
-        "awaitingAi": "Esperam a IA"
+        "awaitingAi": "Aguardam a IA"
       },
       "column": {
         "student": "Aluno",
@@ -44055,7 +44062,7 @@
       "status": {
         "QUEUED": "Na fila",
         "CLAIMED": "Executando",
-        "DISPATCHED": "Pronta para confirmar",
+        "DISPATCHED": "Em andamento",
         "SKIPPED": "Não corrigida",
         "FAILED": "Falhou",
         "UNCHANGED": "Sem mudanças",
@@ -44066,27 +44073,63 @@
         "GRADED": "Com a primeira nota"
       },
       "aiState": {
-        "AWAITING_AUTHORIZATION": "Espera sua autorização",
+        "AWAITING_AUTHORIZATION": "Aguardando a IA",
         "RUNNING": "A IA está pontuando",
         "READY": "Pontuada de novo",
         "UNAVAILABLE": "Não pôde ser pontuada"
       },
       "excludeRow": "Deixar de fora a tentativa de {{ student }}",
-      "noNewGrade": "Sem nota nova"
-    },
-    "ai": {
-      "title": "Falta sua autorização para usar a IA",
-      "body": "Os resultados dos testes mudaram, então os critérios de IA de {{ attempts }} precisam ser pontuados de novo. São {{ calls }} no total e gastam a cota de IA do curso. Até você autorizar, nenhuma nota do lote é confirmada.",
-      "attempts": "{{ count }} tentativas",
-      "attemptsOne": "1 tentativa",
-      "calls": "{{ count }} chamadas",
-      "callsOne": "1 chamada",
-      "authorize": "Autorizar {{ count }} chamadas",
-      "authorizeOne": "Autorizar 1 chamada",
-      "authorizing": "Autorizando…",
-      "awaiting": "A IA espera sua autorização para pontuar de novo.",
-      "failed": "Não conseguimos autorizar o gasto. Tente de novo.",
-      "running": "A IA está pontuando as tentativas autorizadas. Esta tela se atualiza sozinha."
+      "noNewGrade": "Sem nota nova",
+      "updateFailed": "Não conseguimos atualizar o estado. Mostramos o último que lemos e continuamos tentando sozinhos.",
+      "updatedLive": "Atualizado às {{ time }}. Atualiza sozinho, não precisa recarregar.",
+      "updatedAt": "Atualizado às {{ time }}.",
+      "pendingGrade": "Aguardando o resultado…",
+      "awaitingAiGrade": "Aguardando a IA",
+      "progress": {
+        "label": "Tentativas já concluídas",
+        "value": "{{ done }} de {{ total }}"
+      },
+      "steps": {
+        "requested": "Pedido",
+        "running": "Os testes rodam",
+        "ai": "A IA pontua",
+        "review": "Você revisa e confirma",
+        "applied": "Notas aplicadas"
+      },
+      "phase": {
+        "RUNNING": {
+          "label": "Executando as tentativas",
+          "detail": "{{ done }} de {{ total }} concluídas. Nenhuma nota mudou ainda."
+        },
+        "AI_RUNNING": {
+          "label": "A IA está pontuando",
+          "detail": "Os testes já rodaram; a IA está pontuando os critérios que precisam. Nenhuma nota mudou ainda."
+        },
+        "AWAITING_AI": {
+          "label": "A IA vai pontuar",
+          "detail": "Os testes já rodaram. A IA vai pontuar os critérios que precisam: você não precisa fazer nada. Nenhuma nota mudou ainda."
+        },
+        "READY": {
+          "label": "Pronto para confirmar",
+          "detail": "As {{ total }} tentativas terminaram. Revise como muda cada nota e confirme o lote: só então elas são aplicadas.",
+          "nothing": "O lote terminou sem notas novas para aplicar. Confirme-o para fechá-lo."
+        },
+        "CONFIRMED": {
+          "label": "Notas aplicadas",
+          "detail": "O lote está confirmado."
+        }
+      },
+      "stage": {
+        "WAITING": "Na fila",
+        "RUNNING": "Rodando os testes",
+        "AI_RUNNING": "A IA está pontuando",
+        "FIRST_RUNNING": "Avaliando (primeira nota)",
+        "AWAITING_AI": "A IA vai pontuar",
+        "READY": "Pronta para confirmar",
+        "FIRST_GRADED": "Recebeu sua primeira nota",
+        "FAILED": "Falhou",
+        "SKIPPED": "Não foi reavaliada"
+      }
     },
     "confirm": {
       "button": "Confirmar e aplicar as notas",
@@ -44109,7 +44152,7 @@
       "submit": "Aplicar as notas",
       "submitting": "Aplicando…",
       "failed": "Não conseguimos confirmar o lote. Confira o estado e tente de novo.",
-      "notReady": "Ainda não dá para confirmar: há tentativas executando ou esperando a autorização da IA.",
+      "notReady": "Ainda não pode ser confirmado: há tentativas rodando ou aguardando a IA.",
       "nothing": "Não há notas novas para aplicar."
     },
     "gradeReview": {
@@ -44136,7 +44179,8 @@
       },
       "status": {
         "open": "Aberto",
-        "confirmed": "Confirmado"
+        "confirmed": "Confirmado",
+        "running": "Em andamento ({{ done }}/{{ total }})"
       },
       "openOne": "Abrir o lote de {{ date }}",
       "current": "Você está vendo",
@@ -44144,11 +44188,48 @@
     },
     "back": "Voltar ao desafio",
     "notice": {
-      "title": "Há tentativas corrigidas com versões anteriores",
-      "body": "{{ count }} tentativas entregues foram corrigidas com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-las de novo; nada muda até você confirmar.",
-      "bodyOne": "1 tentativa entregue foi corrigida com testes ou uma rubrica que o desafio não tem mais. Você pode corrigi-la de novo; nada muda até você confirmar.",
-      "action": "Reavaliar tentativas",
-      "open": "Reavaliar tentativas"
+      "batchTitle": "Reavaliação de tentativas",
+      "openBatch": "Ver a reavaliação",
+      "batch": {
+        "RUNNING": "Há uma reavaliação em andamento: {{ done }} de {{ total }} tentativas concluídas. Nenhuma nota muda até você confirmá-la.",
+        "AI_RUNNING": "A IA está pontuando as tentativas da reavaliação. Nenhuma nota muda até você confirmá-la.",
+        "AWAITING_AI": "A IA vai pontuar a reavaliação. Nenhuma nota muda até você confirmar.",
+        "READY": "A reavaliação terminou. Revise as notas e confirme-as."
+      }
+    },
+    "publish": {
+      "title": "Publicando a nova versão",
+      "publishing": "Publicando a nova versão do desafio…",
+      "failed": "As alterações foram salvas, mas a nova versão não pôde ser publicada.",
+      "retry": "Tentar novamente",
+      "skip": "Continuar sem publicar",
+      "done": "Nova versão publicada"
+    },
+    "published": {
+      "title": "Entregas com uma versão anterior",
+      "headline": "Você publicou a versão {{ revision }}. Entregas corrigidas com uma versão anterior: {{ count }}.",
+      "none": "Você publicou a versão {{ revision }}. Nenhuma entrega precisa ser recorrigida.",
+      "sandbox": "Rodam de novo no sandbox: {{ attempts }}.",
+      "ai": "A IA pode ter que pontuar de novo {{ attempts }}, até {{ calls }}.",
+      "authorizes": "Pedir a recorreção autoriza esse gasto.",
+      "attempts": "{{ count }} entregas",
+      "attemptsOne": "1 entrega",
+      "calls": "{{ count }} chamadas",
+      "callsOne": "1 chamada",
+      "retestNow": "Recorrigir agora",
+      "requesting": "Pedindo a recorreção…",
+      "detail": "Ver detalhes",
+      "continue": "Continuar"
+    },
+    "plan": {
+      "title": "O que o sistema vai fazer",
+      "outdated": "A versão {{ revision }} está publicada e {{ attempts }} foram corrigidas com uma versão anterior.",
+      "sandbox": "Rodam de novo no sandbox: {{ attempts }}.",
+      "ai": "A IA pode ter que pontuar de novo {{ attempts }}, até {{ calls }}. Pedir a recorreção autoriza esse gasto.",
+      "attempts": "{{ count }} entregas",
+      "attemptsOne": "1 entrega",
+      "calls": "{{ count }} chamadas",
+      "callsOne": "1 chamada"
     }
   },
   "calibrationFlow": {

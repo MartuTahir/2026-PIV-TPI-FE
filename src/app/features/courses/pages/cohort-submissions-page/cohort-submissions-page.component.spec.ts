@@ -4,10 +4,16 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
-import { vi } from 'vitest';
+import { of, throwError } from 'rxjs';
+import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import {
+  CohortRetestEntry,
+  CohortRetestOverview,
+} from '../../../challenges/practical-challenges/retest/data-access/challenge-retest.models';
+import { ChallengeRetestService } from '../../../challenges/practical-challenges/retest/data-access/challenge-retest.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { GradebookSnapshot } from '../../data-access/cohort-grades.models';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -16,6 +22,17 @@ import type {
   TheorySubmissionsSummary,
 } from '../../data-access/submissions-summary.models';
 import { CohortSubmissionsPageComponent } from './cohort-submissions-page.component';
+
+const retestEntry = (over: Partial<CohortRetestEntry> = {}): CohortRetestEntry => ({
+  challengeId: 'c1',
+  publishedRevision: 2,
+  outdated: 0,
+  openBatchId: null,
+  openBatchPhase: null,
+  done: 0,
+  total: 0,
+  ...over,
+});
 
 const snapshot = (): GradebookSnapshot => ({
   columns: [
@@ -69,12 +86,17 @@ const snapshot = (): GradebookSnapshot => ({
   },
 });
 
+/** What the retest column holds when the challenge has nothing to say. */
+const noRetest = { retest: '', retestKind: null, retestBatch: null };
+
 describe('CohortSubmissionsPageComponent', () => {
   let fixture: ComponentFixture<CohortSubmissionsPageComponent>;
   const value = signal<GradebookSnapshot | undefined>(undefined);
   const status = signal<'loading' | 'resolved' | 'error'>('loading');
   const reload = vi.fn();
   let granted = new Set<string>();
+  const overview = signal<CohortRetestOverview>({ challenges: [] });
+  const cohortOverview = vi.fn((_cohortId: string) => of(overview()));
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
   const heading = (): string =>
@@ -87,7 +109,9 @@ describe('CohortSubmissionsPageComponent', () => {
     value.set(undefined);
     status.set('loading');
     reload.mockReset();
-    granted = new Set(['readTheoreticalChallenges', 'viewAttemptEvidence']);
+    granted = new Set(['readTheoreticalChallenges', 'viewAttemptEvidence', 'retestAttempts']);
+    overview.set({ challenges: [] });
+    cohortOverview.mockClear();
     await TestBed.configureTestingModule({
       imports: [CohortSubmissionsPageComponent],
       providers: [
@@ -96,6 +120,7 @@ describe('CohortSubmissionsPageComponent', () => {
         provideHttpClientTesting(),
         provideSpanishI18n(),
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
+        { provide: ChallengeRetestService, useValue: { cohortOverview } },
         {
           provide: PermissionsService,
           useValue: { can: (capability: string): boolean => granted.has(capability) },
@@ -132,6 +157,7 @@ describe('CohortSubmissionsPageComponent', () => {
         submitted: 1,
         passed: 0,
         pending: 1,
+        ...noRetest,
       },
       {
         id: 'c1',
@@ -141,6 +167,7 @@ describe('CohortSubmissionsPageComponent', () => {
         submitted: 0,
         passed: 0,
         pending: 0,
+        ...noRetest,
       },
     ]);
     expect(text()).toContain('Entregas');
@@ -327,6 +354,7 @@ describe('CohortSubmissionsPageComponent', () => {
       'submitted',
       'passed',
       'pending',
+      'retest',
     ]);
     expect(fixture.componentInstance.tableRows().map(row => row['id'])).toEqual(['c2', 'c1']);
     expect(heading()).toBe('Desafíos con alertas');
@@ -516,6 +544,124 @@ describe('CohortSubmissionsPageComponent', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('Este curso todavía no tiene desafíos');
+  });
+
+  describe('the retest of each challenge', () => {
+    const retestOf = (id: string): Record<string, unknown> | undefined =>
+      fixture.componentInstance.tableRows().find(row => row['id'] === id);
+
+    function show(...entries: CohortRetestEntry[]): void {
+      overview.set({ challenges: entries });
+      value.set(snapshot());
+      status.set('resolved');
+      fixture.detectChanges();
+    }
+
+    it('reads the overview of the course once, with the cohort of the page', () => {
+      show(retestEntry());
+
+      expect(cohortOverview).toHaveBeenCalledTimes(1);
+      expect(cohortOverview).toHaveBeenCalledWith('cohort-1');
+    });
+
+    it('says how many attempts have a version before and leads to the retest', () => {
+      show(retestEntry({ outdated: 4 }));
+
+      expect(retestOf('c1')).toMatchObject({
+        retest: '4 con versión anterior · Recorregir',
+        retestKind: 'outdated',
+      });
+      const link = (fixture.nativeElement as HTMLElement).querySelector(
+        'a[href="/challenges/practical/retest/c1"]',
+      );
+      expect(link?.textContent).toContain('Recorregir');
+    });
+
+    it('says how far a running batch is', () => {
+      show(retestEntry({ openBatchId: 'b1', openBatchPhase: 'RUNNING', done: 3, total: 10 }));
+
+      expect(retestOf('c1')).toMatchObject({
+        retest: 'Recorrigiendo 3/10',
+        retestKind: 'running',
+        retestBatch: 'b1',
+      });
+    });
+
+    it('says the AI is scoring, with no action to take', () => {
+      show(retestEntry({ openBatchId: 'b1', openBatchPhase: 'AWAITING_AI', outdated: 2 }));
+
+      expect(retestOf('c1')).toMatchObject({
+        retest: 'La IA está por puntuar',
+        retestKind: 'awaitingAi',
+      });
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          'a[href^="/challenges/practical/retest/c1"]',
+        ),
+      ).toBeNull();
+    });
+
+    it('says a batch is ready to confirm and opens it', () => {
+      show(retestEntry({ openBatchId: 'b1', openBatchPhase: 'READY', outdated: 2 }));
+
+      expect(retestOf('c1')).toMatchObject({
+        retest: 'Listo para confirmar',
+        retestKind: 'ready',
+        retestBatch: 'b1',
+      });
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          'a[href="/challenges/practical/retest/c1?batch=b1"]',
+        ),
+      ).not.toBeNull();
+    });
+
+    it('shows no label when there is nothing to say or the overview cannot be read', () => {
+      cohortOverview.mockReturnValueOnce(throwError(() => new Error('404')));
+      show(retestEntry({ outdated: 4 }));
+
+      expect(retestOf('c1')).toMatchObject(noRetest);
+      expect(retestOf('c2')).toMatchObject(noRetest);
+    });
+
+    describe('while a batch runs', () => {
+      afterEach(() => vi.useRealTimers());
+
+      async function refreshAfter5Seconds(entry: CohortRetestEntry): Promise<void> {
+        // The page the suite already built would read the overview too: only the one under the fake clock counts.
+        fixture.destroy();
+        vi.useFakeTimers();
+        fixture = TestBed.createComponent(CohortSubmissionsPageComponent);
+        show(entry);
+        await vi.advanceTimersByTimeAsync(5_000);
+        fixture.detectChanges();
+        await vi.advanceTimersByTimeAsync(0);
+      }
+
+      it('reads the overview again every five seconds', async () => {
+        await refreshAfter5Seconds(
+          retestEntry({ openBatchId: 'b1', openBatchPhase: 'RUNNING', done: 1, total: 4 }),
+        );
+
+        expect(cohortOverview).toHaveBeenCalledTimes(2);
+      });
+
+      it('does not read it again when no batch is running', async () => {
+        await refreshAfter5Seconds(retestEntry({ outdated: 3 }));
+
+        expect(cohortOverview).toHaveBeenCalledTimes(1);
+      });
+
+      it('stops reading it when the page is destroyed', async () => {
+        await refreshAfter5Seconds(retestEntry({ openBatchId: 'b1', openBatchPhase: 'RUNNING' }));
+        fixture.destroy();
+        cohortOverview.mockClear();
+
+        await vi.advanceTimersByTimeAsync(20_000);
+
+        expect(cohortOverview).not.toHaveBeenCalled();
+      });
+    });
   });
 
   it('offers a retry when the gradebook cannot be read', () => {
