@@ -1652,12 +1652,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
     });
     effect(() => this.world3d.setControlsBlocked(this.controlsLocked()));
-    // The reading asked from the list opens when the character reaches that chest.
+    // The reading asked from the list opens when the character reaches that chest, under the same
+    // rule as the chest card's «Leer»: only once the backend detail says the node is unlocked.
     effect(() => {
       const wanted = this.pendingRead();
       const marker = this.near();
-      if (!wanted || marker?.attachmentId !== wanted || this.reading() || this.talk()) return;
+      if (!wanted || marker?.attachmentId !== wanted) return;
+      if (this.reading() || this.talk()) {
+        this.pendingRead.set(null);
+        return;
+      }
+      // The detail loads as the chest card shows; until then it is not known if it can be read.
+      if (this.nodeDetail.isLoading()) return;
       this.pendingRead.set(null);
+      // Locked, outside its dates or failed: the chest card on screen says why, and nothing opens.
+      if (this.unlockedNodeDetail()?.id !== wanted) return;
       this.startReading(marker);
     });
     effect(() => {
@@ -2536,6 +2545,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * walk short with the keyboard) and repeats the fog message.
    */
   protected pickNode(nodeId: string): void {
+    // Any other pick cancels a reading asked before and never reached; the same node keeps it.
+    if (this.pendingRead() !== nodeId) this.pendingRead.set(null);
     this.closeContents();
     this.world3d.setSelectedNode(nodeId);
     this.world3d.focusNode(nodeId);
@@ -2599,6 +2610,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected navigateFromNodeMenu(nodeId: string): void {
     // Any other trip cancels a reading asked before and never reached.
     this.pendingRead.set(null);
+    this.walkFromNodeMenu(nodeId);
+  }
+
+  private walkFromNodeMenu(nodeId: string): void {
     this.closeNodeMenuDetail();
     this.pickNode(nodeId);
     void this.router.navigate(['/roadmap/play', this.aid(), this.activeUnitId()], {
@@ -2615,19 +2630,23 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
    * at its chest, opens the reading, so the material is still opened there before finishing.
    */
   protected readFromNodeMenu(nodeId: string): void {
-    const marker = this.near();
-    if (marker?.attachmentId === nodeId) {
+    // Asked first: the pick below keeps it for this node, and a trip that cannot be made drops it.
+    this.pendingRead.set(nodeId);
+    if (this.near()?.attachmentId === nodeId) {
+      // Already at the chest: the arrival effect opens it once its detail is known.
       this.closeNodeMenuDetail();
-      this.startReading(marker);
       return;
     }
-    this.navigateFromNodeMenu(nodeId);
-    this.pendingRead.set(nodeId);
+    this.walkFromNodeMenu(nodeId);
   }
 
   /** Walks to a node of the list, or says why it cannot (fog or no place in the map). */
   private goToNode(nodeId: string): void {
     const trip = this.world3d.goToNode(nodeId);
+    // A trip that goes nowhere never reaches the chest: a reading asked for it is dropped.
+    if ((trip === 'fogged' || trip === 'nowhere') && this.pendingRead() === nodeId) {
+      this.pendingRead.set(null);
+    }
     if (trip === 'fogged') {
       // The fog marks the blocked nodes on a road that is still walkable; the message names what
       // this node waits for, outside itself.

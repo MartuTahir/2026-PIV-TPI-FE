@@ -678,6 +678,28 @@ describe('UnitNodeListComponent', () => {
     expect(row.lastElementChild?.className).toContain('availability-chip');
   });
 
+  it('keeps the state of an open exam next to its storm cloud, for screen readers', () => {
+    const exam: UnitNodeEntry = {
+      id: 'e-1',
+      type: 'boss',
+      status: 'enabled',
+      title: 'Parcial',
+      isMandatory: true,
+    };
+    const el = render([exam]);
+    const rows: NodeRow[] = [];
+    fixtures.get(el)!.componentInstance.detailsRequested.subscribe(row => rows.push(row));
+    fixtures.get(el)!.componentRef.setInput('compact', true);
+    fixtures.get(el)!.detectChanges();
+    el.querySelector<HTMLButtonElement>('.node-details')!.click();
+
+    const row = el.querySelector('.compact-node')!;
+    expect(row.querySelector('.exam-cloud')).not.toBeNull();
+    expect(rows[0].statusLabel).toBeTruthy();
+    const hidden = Array.from(row.querySelectorAll('.visually-hidden')).map(e => e.textContent);
+    expect(hidden).toContain(rows[0].statusLabel);
+  });
+
   describe('what the student lacks for a node rule (HU-59 CA4, T-59.3)', () => {
     const done: UnitNodeEntry = { ...read, id: 'a', title: 'Variables' };
     const open: UnitNodeEntry = { ...pending, id: 'b', title: 'Condicionales' };

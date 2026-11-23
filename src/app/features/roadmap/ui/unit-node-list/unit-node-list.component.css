@@ -250,7 +250,7 @@
   border-radius: var(--radius-control);
 }
 
-/* Name and chip share one block that takes what the buttons leave; it never pushes them out. */
+/* The name takes what the buttons leave on its line; it never pushes them out. */
 .compact-node-copy {
   flex: 1 1 0;
   min-width: 0;
@@ -310,9 +310,12 @@
   white-space: normal;
 }
 
-/* The written notice takes a line of its own under the row, aligned with the icons, so the date is never squeezed. */
+/*
+ * The written notice always takes a line of its own under the row, so the date is never squeezed
+ * and the name never shrinks to make room for it: a full-line basis cannot share the first line.
+ */
 .compact-node > .availability-chip {
-  flex: 0 0 auto;
+  flex: 0 0 100%;
   order: 1;
 }
 

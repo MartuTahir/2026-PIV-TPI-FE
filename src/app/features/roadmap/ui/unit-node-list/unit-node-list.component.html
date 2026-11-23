@@ -12,7 +12,7 @@
       >
         @if (row.isExam && row.group === 'open') {
           <!-- An open exam wears the storm cloud in the icon column, where the others have theirs. -->
-          <generic-tooltip [text]="'roadmapLabels.nodeType.boss' | t">
+          <generic-tooltip [text]="('roadmapLabels.nodeType.boss' | t) + ' · ' + row.statusLabel">
             <span
               class="exam-cloud"
               role="img"
@@ -20,6 +20,8 @@
             >
               <app-exam-cloud aria-hidden="true" />
             </span>
+            <!-- The exam keeps the state the other icons carry (attempts, pending...) for screen readers. -->
+            <span class="visually-hidden">{{ row.statusLabel }}</span>
           </generic-tooltip>
         } @else {
           <generic-tooltip [text]="row.statusLabel">
