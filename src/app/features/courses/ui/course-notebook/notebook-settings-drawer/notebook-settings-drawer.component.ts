@@ -30,9 +30,10 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
-  NOTEBOOK_STUDENT_KEY_DAILY_CAP,
   NotebookAnswerLength,
   NotebookDepth,
+  NotebookKeyReason,
+  NotebookKeySource,
   NotebookProfile,
   NotebookProfileInput,
   NotebookTeachingStyle,
@@ -45,9 +46,6 @@ const DISPLAY_NAME = /^[\p{L}\p{N} .'-]*$/u;
 /** The two tabs of the settings: how the assistant explains, and the key it answers with. */
 export type NotebookSettingsTab = 'assistant' | 'key';
 
-/** Which key answers: the course's or the student's own. */
-export type NotebookKeyChoice = 'course' | 'student';
-
 type OptionField = 'tone' | 'teachingStyle' | 'depth' | 'answerLength';
 
 /** "Guardar" after "Restablecer de cero": which saved profiles to drop. */
@@ -57,6 +55,27 @@ export interface NotebookProfileRestore {
   /** The conversation has a profile of its own; an inherited one has nothing to drop. */
   readonly ownProfile: boolean;
 }
+
+/**
+ * What "Guardar" applies; only what changed is present. The key goes first: if it cannot be
+ * chosen, nothing else is saved.
+ */
+export interface NotebookSettingsChanges {
+  /** The key chosen, when it is not the one that was chosen. */
+  readonly key?: NotebookKeySource;
+  /** The profile to save (`PUT .../profile`). */
+  readonly profile?: NotebookProfileInput;
+  /** "Restablecer de cero": the saved profiles to drop instead of saving a blank one. */
+  readonly restore?: NotebookProfileRestore;
+}
+
+/** Reasons that keep the own key from answering at all in the course: it cannot be chosen. */
+const OWN_KEY_BLOCKED: readonly NotebookKeyReason[] = [
+  'SWITCH_OFF',
+  'NO_KEY',
+  'PROVIDER_MISMATCH',
+  'NO_COURSE_MODEL',
+];
 
 /** What the student is editing in "Asistente"; nothing of it is saved until "Guardar". */
 export interface NotebookAssistantDraft {
@@ -186,30 +205,43 @@ export class NotebookSettingsDrawerComponent {
   readonly saving = input(false);
   /** Message of the last failed save, already translated. */
   readonly error = input<string | null>(null);
-  /** The key that answers now. */
-  readonly keySource = input<NotebookKeyChoice>('course');
+  /** The tab each opening starts on: "Usar la key del curso" in the chat opens on the key. */
+  readonly startTab = input<NotebookSettingsTab>('assistant');
+  /** The key the student chose. */
+  readonly keySource = input<NotebookKeySource>('course');
   readonly hasOwnKey = input(false);
+  /** Why the own key does not answer (`key.reason`), if it does not. */
+  readonly keyReason = input<NotebookKeyReason | null>(null);
+  /** Providers the course models run on, already joined ("OpenAI, Anthropic"). */
+  readonly courseProviders = input('');
+  /** Interactions a day with the own key; `null` when the backend does not say it. */
+  readonly ownDailyLimit = input<number | null>(null);
   /** What the course key gives, already written ("Interacciones 34/40 · créditos 12.50"). */
   readonly courseKeySummary = input('');
-  /** Choosing the key and the model needs a backend that can save it; until then it only shows. */
+  /** Choosing the key needs a backend that can save it; with the flag off it only shows. */
   readonly keyChoiceEnabled = input(false);
   /** Models the teacher enabled for the student keys; empty until the backend sends them. */
   readonly studentModels = input<readonly string[]>([]);
 
-  readonly save = output<NotebookProfileInput>();
   /**
-   * "Guardar" after "Restablecer de cero": drop what was saved (`DELETE .../profile`) instead of
-   * saving a blank one, so a conversation inherits the default again and the default goes back to
-   * the base. Sent with the loaded profile, so it says whether there is one of its own.
+   * "Guardar" with something changed: the key chosen, the profile, or what "Restablecer de cero"
+   * drops (`DELETE .../profile`) instead of saving a blank profile, so a conversation inherits the
+   * default again and the default goes back to the base.
    */
-  readonly restore = output<NotebookProfileRestore>();
+  readonly save = output<NotebookSettingsChanges>();
   readonly reloadProfile = output<void>();
   /** The student confirmed leaving for their keys in the profile. */
   readonly manageKeys = output<void>();
 
   protected readonly tab = signal<NotebookSettingsTab>('assistant');
   protected readonly draft = signal<NotebookAssistantDraft | null>(null);
-  protected readonly keyDraft = signal<NotebookKeyChoice>('course');
+  protected readonly keyDraft = signal<NotebookKeySource>('course');
+  /** The key shown when the drawer opened: "Guardar" sends the key only if it changed. */
+  private readonly keyStart = signal<NotebookKeySource>('course');
+  /** Another key was chosen than the one shown on opening. */
+  protected readonly keyChanged = computed(
+    () => this.keyChoiceEnabled() && this.keyDraft() !== this.keyStart(),
+  );
   protected readonly modelDraft = signal('');
   protected readonly resetOpen = signal(false);
   protected readonly leaveOpen = signal(false);
@@ -270,6 +302,17 @@ export class NotebookSettingsDrawerComponent {
     });
   });
 
+  /** The own key cannot answer in the course at all: no key, another provider, switched off. */
+  protected readonly ownBlocked = computed(() => {
+    const reason = this.keyReason();
+    return !this.hasOwnKey() || (reason !== null && OWN_KEY_BLOCKED.includes(reason));
+  });
+
+  /** The own key is chosen but its provider rejects it; it stays chosen until the student says. */
+  protected readonly ownFailing = computed(
+    () => !this.ownBlocked() && this.keyReason() === 'KEY_FAILING',
+  );
+
   protected readonly keyOptions = computed<GenericOptionCard[]>(() => {
     const course = this.courseKeySummary();
     return [
@@ -279,16 +322,7 @@ export class NotebookSettingsDrawerComponent {
         icon: 'users',
         ...(course ? { description: course } : {}),
       },
-      {
-        value: 'student',
-        title: this.i18n.t('courses.notebook.settings.key.own'),
-        icon: 'key',
-        description: this.hasOwnKey()
-          ? this.i18n.t('courses.notebook.settings.key.ownSummary', {
-              cap: NOTEBOOK_STUDENT_KEY_DAILY_CAP,
-            })
-          : this.i18n.t('courses.notebook.settings.key.ownMissing'),
-      },
+      this.ownOption(),
     ];
   });
 
@@ -312,8 +346,11 @@ export class NotebookSettingsDrawerComponent {
         }
         if (!this.wasOpen) {
           this.wasOpen = true;
-          this.tab.set('assistant');
-          this.keyDraft.set(this.keySource());
+          this.tab.set(this.startTab());
+          // A chosen own key that can no longer answer shows the course key, the one in use.
+          const start = this.ownBlocked() ? 'course' : this.keySource();
+          this.keyStart.set(start);
+          this.keyDraft.set(start);
           this.modelDraft.set(this.studentModels()[0] ?? '');
         }
         if (this.draft() === null && profile) {
@@ -321,6 +358,50 @@ export class NotebookSettingsDrawerComponent {
         }
       });
     });
+  }
+
+  /** "Mi key": its daily cap, why it cannot be chosen, or that it is not answering. */
+  private ownOption(): GenericOptionCard {
+    const title = this.i18n.t('courses.notebook.settings.key.own');
+    if (this.ownBlocked()) {
+      return {
+        value: 'student',
+        title,
+        icon: 'key',
+        disabled: true,
+        disabledReason: this.ownBlockedReason(),
+      };
+    }
+    const cap = this.ownDailyLimit();
+    const description =
+      cap === null
+        ? this.i18n.t('courses.notebook.settings.key.ownSummaryNoCap')
+        : this.i18n.t('courses.notebook.settings.key.ownSummary', { cap });
+    if (this.ownFailing()) {
+      return {
+        value: 'student',
+        title,
+        icon: 'key',
+        description: this.i18n.t('courses.notebook.settings.key.ownFailing'),
+        tag: this.i18n.t('courses.notebook.settings.key.ownFailingTag'),
+        tagTone: 'danger',
+      };
+    }
+    return { value: 'student', title, icon: 'key', description };
+  }
+
+  private ownBlockedReason(): string {
+    const reason = this.keyReason();
+    if (!this.hasOwnKey() || reason === 'NO_KEY') {
+      return this.i18n.t('courses.notebook.settings.key.ownMissing');
+    }
+    if (reason === 'PROVIDER_MISMATCH') {
+      return this.i18n.t('courses.notebook.key.providerMismatch', {
+        providers: this.courseProviders(),
+      });
+    }
+    if (reason === 'NO_COURSE_MODEL') return this.i18n.t('courses.notebook.key.noCourseModel');
+    return this.i18n.t('courses.notebook.settings.key.ownSwitchOff');
   }
 
   protected onTab(id: string): void {
@@ -343,7 +424,8 @@ export class NotebookSettingsDrawerComponent {
   }
 
   protected pickKey(value: string | undefined): void {
-    if (this.keyChoiceEnabled() && (value === 'course' || value === 'student')) {
+    if (!this.keyChoiceEnabled()) return;
+    if (value === 'course' || (value === 'student' && !this.ownBlocked())) {
       this.keyDraft.set(value);
     }
   }
@@ -359,15 +441,22 @@ export class NotebookSettingsDrawerComponent {
   }
 
   /**
-   * Applies the draft; a draft equal to what is saved only closes, with nothing sent, and a blank
-   * one drops what was saved.
+   * Applies the drafts: the key, when another one was chosen, and the profile. A profile equal to
+   * what is saved sends nothing, and a blank one drops what was saved. Nothing changed only closes.
    */
   protected submit(): void {
     const draft = this.draft();
     const profile = this.profile();
-    if (!draft || !profile || this.nameInvalid() || this.saving()) return;
+    if (this.nameInvalid() || this.saving()) return;
+    const keyChange = this.keyChanged() ? { key: this.keyDraft() } : {};
+    // A profile that could not be read leaves the key alone to save.
+    if (!draft || !profile) {
+      if ('key' in keyChange) this.save.emit(keyChange);
+      return;
+    }
     if (sameDraft(draft, draftFromProfile(profile, this.inConversation()))) {
-      this.open.set(false);
+      if ('key' in keyChange) this.save.emit(keyChange);
+      else this.open.set(false);
       return;
     }
     if (isBlank(draft)) {
@@ -375,12 +464,12 @@ export class NotebookSettingsDrawerComponent {
         this.inheritedNotice.set(true);
         return;
       }
-      this.restore.emit({
-        everywhere: draft.saveAsDefault,
-        ownProfile: profile.source === 'conversation',
+      this.save.emit({
+        ...keyChange,
+        restore: { everywhere: draft.saveAsDefault, ownProfile: profile.source === 'conversation' },
       });
       return;
     }
-    this.save.emit(profileInput(draft, this.inConversation()));
+    this.save.emit({ ...keyChange, profile: profileInput(draft, this.inConversation()) });
   }
 }

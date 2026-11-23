@@ -171,6 +171,10 @@ export interface ImportUnit {
   readonly name: string;
   readonly description?: string;
   readonly isVisible: boolean;
+  /** Materials of the whole unit, not of one of its subsections. */
+  readonly materials: readonly ImportMaterial[];
+  /** Pending files of the whole unit, not of one of its subsections. */
+  readonly pendingFiles: readonly ImportPendingFile[];
   readonly sections: readonly ImportSection[];
   readonly challenges: readonly ImportChallenge[];
 }

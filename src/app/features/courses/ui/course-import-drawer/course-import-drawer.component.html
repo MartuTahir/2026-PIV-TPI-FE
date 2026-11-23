@@ -18,10 +18,20 @@
 
   <section
     class="step-panel fill"
-    [attr.aria-label]="'courses.import.ui.steps.prompt' | t"
-    [hidden]="activeStep() !== 'prompt'"
+    [attr.aria-label]="'courses.import.ui.steps.guide' | t"
+    [hidden]="activeStep() !== 'guide'"
   >
-    <p class="lead">{{ 'courses.import.ui.prompt.description' | t }}</p>
+    <p class="lead">{{ 'courses.import.ui.guide.description' | t }}</p>
+    <div class="row">
+      <generic-button id="copyGuide" variant="primary" size="md" (click)="copyGuide()">
+        {{ 'courses.import.ui.ai.copyGuide' | t }}
+      </generic-button>
+      <generic-button id="downloadGuide" variant="secondary" size="md" (click)="downloadGuide()">
+        {{ 'courses.import.ui.ai.downloadGuide' | t }}
+      </generic-button>
+      <span class="feedback" role="status">{{ feedback() }}</span>
+    </div>
+
     <!-- Editable viewer: the teacher may adapt the text, at the risk the warning names. -->
     <generic-textarea
       class="viewer"
@@ -46,16 +56,8 @@
       >
         {{ 'courses.import.ui.ai.restore' | t }}
       </generic-button>
-      <span class="feedback" role="status">{{ feedback() }}</span>
     </div>
-  </section>
 
-  <section
-    class="step-panel fill"
-    [attr.aria-label]="'courses.import.ui.steps.template' | t"
-    [hidden]="activeStep() !== 'template'"
-  >
-    <p class="lead">{{ 'courses.import.ui.template.description' | t }}</p>
     <!-- Editable viewer: the teacher may adapt the text, at the risk the warning names. -->
     <generic-textarea
       class="viewer"
@@ -90,13 +92,12 @@
       </generic-button>
     </div>
     <p class="hint">{{ 'courses.import.ui.ai.fallbackHint' | t }}</p>
-    <p class="feedback" role="status">{{ feedback() }}</p>
   </section>
 
   <section
     class="step-panel fill"
-    [attr.aria-label]="'courses.import.ui.steps.load' | t"
-    [hidden]="activeStep() !== 'load'"
+    [attr.aria-label]="'courses.import.ui.steps.json' | t"
+    [hidden]="activeStep() !== 'json'"
   >
     <p class="lead">{{ 'courses.import.ui.load.description' | t }}</p>
 
@@ -201,6 +202,145 @@
               }
             </ul>
           </generic-callout>
+        }
+      </div>
+    }
+  </section>
+
+  <section
+    class="step-panel fill"
+    [attr.aria-label]="'courses.import.ui.steps.files' | t"
+    [hidden]="activeStep() !== 'files'"
+  >
+    <p class="lead">{{ 'courses.import.ui.files.description' | t }}</p>
+
+    <div class="drop" (dragover)="$event.preventDefault()" (drop)="onFilesDrop($event)">
+      <b>{{ 'courses.import.ui.files.dropTitle' | t }}</b>
+      <span class="drop-sub">
+        {{ 'courses.import.ui.files.dropOr' | t }}
+        <generic-import-button
+          [accept]="acceptFiles"
+          [multiple]="true"
+          variant="link"
+          size="sm"
+          [label]="'courses.import.ui.files.chooseFiles' | t"
+          (filesSelected)="onFilesPicked($event)"
+        />
+      </span>
+    </div>
+
+    @if (files().length > 0) {
+      <ul class="item-list" [attr.aria-label]="'courses.import.ui.files.listLabel' | t">
+        @for (file of files(); track $index) {
+          <li class="item-row">
+            <span class="item-name" [title]="file.name">{{ file.name }}</span>
+            <span class="item-meta">{{ formatSize(file.size) }}</span>
+            <generic-button
+              class="remove-file"
+              variant="ghost"
+              size="sm"
+              [iconOnly]="true"
+              [destructive]="true"
+              [ariaLabel]="'courses.import.ui.files.remove' | t: { name: file.name }"
+              (click)="removeFile($index)"
+            >
+              <generic-icon name="close" [size]="16" />
+            </generic-button>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (!canApply()) {
+      <generic-callout tone="warning" [title]="'courses.import.ui.files.needJsonTitle' | t">
+        <p>{{ 'courses.import.ui.files.needJson' | t }}</p>
+        <generic-button variant="secondary" size="sm" (click)="goToStep(1)">
+          {{ 'courses.import.ui.files.goToJson' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (fileRows(); as rows) {
+      <div class="report">
+        @if (rows.declared === 0) {
+          <generic-callout tone="info">
+            <p>{{ 'courses.import.ui.files.noneDeclared' | t }}</p>
+          </generic-callout>
+        } @else {
+          <generic-callout tone="info">
+            <p>{{ 'courses.import.ui.files.hint' | t }}</p>
+          </generic-callout>
+        }
+
+        @if (rows.matched.length > 0) {
+          <p class="plan-title">
+            {{ 'courses.import.ui.files.matched' | t: { count: rows.matched.length } }}
+          </p>
+          <ul
+            class="item-list"
+            [attr.aria-label]="
+              'courses.import.ui.files.matched' | t: { count: rows.matched.length }
+            "
+          >
+            @for (file of rows.matched; track $index) {
+              <li class="item-row">
+                <code class="item-name" [title]="file.name">{{ file.name }}</code>
+                <span class="item-meta">{{ file.place }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (rows.missing.length > 0) {
+          <p class="plan-title">
+            {{ 'courses.import.ui.files.missing' | t: { count: rows.missing.length } }}
+          </p>
+          <ul
+            class="item-list"
+            [attr.aria-label]="
+              'courses.import.ui.files.missing' | t: { count: rows.missing.length }
+            "
+          >
+            @for (file of rows.missing; track $index) {
+              <li class="item-row">
+                <code class="item-name" [title]="file.name">{{ file.name }}</code>
+                <span class="item-meta">{{ file.place }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (rows.extra.length > 0) {
+          <p class="plan-title">
+            {{ 'courses.import.ui.files.extra' | t: { count: rows.extra.length } }}
+          </p>
+          <ul
+            class="item-list"
+            [attr.aria-label]="'courses.import.ui.files.extra' | t: { count: rows.extra.length }"
+          >
+            @for (name of rows.extra; track $index) {
+              <li class="item-row">
+                <code class="item-name" [title]="name">{{ name }}</code>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (rows.rejected.length > 0) {
+          <p class="plan-title">
+            {{ 'courses.import.ui.files.rejected' | t: { count: rows.rejected.length } }}
+          </p>
+          <ul
+            class="item-list"
+            [attr.aria-label]="
+              'courses.import.ui.files.rejected' | t: { count: rows.rejected.length }
+            "
+          >
+            @for (row of rows.rejected; track $index) {
+              <li class="item-row item-row-reason">
+                <code class="item-name" [title]="row.name">{{ row.name }}</code>
+                <span class="item-meta">{{ row.reason }}</span>
+              </li>
+            }
+          </ul>
         }
       </div>
     }

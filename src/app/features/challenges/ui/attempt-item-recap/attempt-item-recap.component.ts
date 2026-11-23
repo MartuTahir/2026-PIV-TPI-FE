@@ -26,9 +26,18 @@ export class AttemptItemRecapComponent {
       : 'challengeItemRecap.itemUsed';
   }
 
-  itemStatusKey(effect: string, used: boolean): string {
+  /**
+   * The sentence of what the item did.
+   * @param effect the item's effect
+   * @param used   whether it was spent in the attempt
+   * @param noGain a boost that had nothing to multiply: it says so instead of "applied"
+   */
+  itemStatusKey(effect: string, used: boolean, noGain = false): string {
     if (!Object.hasOwn(ITEM_RECAP_KINDS, effect)) {
       return used ? 'challengeItemRecap.itemUsed' : 'challengeItemRecap.itemKept';
+    }
+    if (used && noGain && effect !== 'ABSORB_FAILURE') {
+      return `challengeItemRecap.itemStatus.${effect}.noGain`;
     }
     return `challengeItemRecap.itemStatus.${effect}.${used ? 'used' : 'kept'}`;
   }

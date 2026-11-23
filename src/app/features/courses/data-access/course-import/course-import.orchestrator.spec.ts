@@ -58,6 +58,8 @@ const FULL_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       sections: [
         {
           ref: 'u1s1',
@@ -111,6 +113,8 @@ const MATERIAL_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       challenges: [],
       sections: [
         {
@@ -136,6 +140,8 @@ const EMPTY_DOC: CourseImportDocument = {
       ref: 'u1',
       name: 'Unidad uno',
       isVisible: true,
+      materials: [],
+      pendingFiles: [],
       challenges: [],
       sections: [
         {

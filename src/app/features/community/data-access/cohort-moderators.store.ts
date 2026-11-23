@@ -10,8 +10,9 @@ import {
 import { CohortParticipantsService } from '../../courses/data-access/cohort-participants.service';
 import { CohortModeratorsService } from './cohort-moderators.service';
 import { describeCommunityFailure } from './community.errors';
-import type {
+import {
   AssignModeratorRequest,
+  COMMUNITY_MAX_PAGE_SIZE,
   CohortModerator,
   ModeratorQuery,
   ModeratorSortColumn,
@@ -67,7 +68,14 @@ export class CohortModeratorsStore {
   private readonly assignments = signal<readonly CohortModerator[]>([]);
   private readonly query = signal<ModeratorQuery>({
     page: 0,
-    size: readPersistedPageSize(MODERATORS_PAGE_SIZE, 'community.moderators'),
+    size: ((): number => {
+      const stored = readPersistedPageSize(MODERATORS_PAGE_SIZE, 'community.moderators');
+      if (stored > COMMUNITY_MAX_PAGE_SIZE) {
+        persistPageSize(MODERATORS_PAGE_SIZE, MODERATORS_PAGE_SIZE, 'community.moderators');
+        return MODERATORS_PAGE_SIZE;
+      }
+      return stored;
+    })(),
     sort: 'ASSIGNED_AT',
     direction: 'DESC',
   });
@@ -251,9 +259,11 @@ export class CohortModeratorsStore {
 
   /** Changes how many assignments a page holds, from the first page; the active size is a no-op. */
   setPageSize(size: number): void {
-    if (size === untracked(this.query).size) return;
-    persistPageSize(size, MODERATORS_PAGE_SIZE, 'community.moderators');
-    this.requery({ size, page: 0 });
+    if (!Number.isFinite(size)) return;
+    const clamped = Math.min(Math.max(1, Math.trunc(size)), COMMUNITY_MAX_PAGE_SIZE);
+    if (clamped === untracked(this.query).size) return;
+    persistPageSize(clamped, MODERATORS_PAGE_SIZE, 'community.moderators');
+    this.requery({ size: clamped, page: 0 });
   }
 
   private requery(change: Partial<ModeratorQuery>): void {
