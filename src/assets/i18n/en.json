@@ -32238,6 +32238,7 @@
     "serverValidation": "Validation error on the server"
   },
   "integrityContactUi": {
+    "historyLoading": "Loading history…",
     "title": "Contact the student",
     "help": "The message is recorded in the alert history. The student notice depends on notifications being enabled.",
     "messageLabel": "Message for the student",

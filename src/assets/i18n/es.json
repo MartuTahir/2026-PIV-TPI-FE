@@ -32238,6 +32238,7 @@
     "serverValidation": "Error de validación en el servidor"
   },
   "integrityContactUi": {
+    "historyLoading": "Consultando historial…",
     "title": "Contactar al alumno",
     "help": "El mensaje queda en el historial de la alerta. El aviso al alumno depende de que esté habilitado.",
     "messageLabel": "Mensaje para el alumno",

@@ -535,7 +535,9 @@ describe('RectifyAnswersPageComponent', () => {
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1' }));
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.textContent).toContain('Este desafío no tiene respuestas abiertas o cortas para rectificar');
+    expect(host.textContent).toContain(
+      'Este desafío no tiene respuestas abiertas o cortas para rectificar',
+    );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const selects = fixture.debugElement
       .queryAll(By.directive(GenericSelect))
@@ -628,6 +630,9 @@ describe('RectifyAnswersPageComponent', () => {
     versionsValue.set([]);
     fixture.detectChanges();
     expect(fixture.componentInstance.contentId()).toBeUndefined();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'todavía no tiene intentos realizados en este curso',
+    );
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Este desafío no tiene respuestas abiertas o cortas para rectificar',
     );
@@ -923,7 +928,9 @@ describe('RectifyAnswersPageComponent', () => {
     loading.set(false);
     value.set([]);
     fixture.detectChanges();
-    expect(host.textContent).toContain('Este desafío no tiene respuestas abiertas o cortas para rectificar');
+    expect(host.textContent).toContain(
+      'Este desafío no tiene respuestas abiertas o cortas para rectificar',
+    );
     error.set(new Error('Error de red'));
     fixture.detectChanges();
     expect(host.querySelector('generic-callout')).not.toBeNull();

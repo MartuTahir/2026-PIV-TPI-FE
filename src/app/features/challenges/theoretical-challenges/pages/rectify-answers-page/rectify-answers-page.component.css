@@ -64,11 +64,10 @@
 }
 
 .more-toggle {
-  justify-self: start;
-  align-self: end;
+  place-self: end start;
 }
 
-@media (min-width: 40rem) {
+@media (width >= 40rem) {
   .filters-main {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: end;

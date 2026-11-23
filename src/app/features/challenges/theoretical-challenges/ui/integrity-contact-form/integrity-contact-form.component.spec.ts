@@ -230,5 +230,8 @@ describe('IntegrityContactFormComponent (HU117)', () => {
     fixture.componentRef.setInput('historyStatus', 'loading');
     fixture.detectChanges();
     expect(button(host, 'Reintentar')).toBeUndefined();
+    // Mientras consulta dice que consulta, y una sola vez aunque haya un historial anterior.
+    expect(host.textContent).toContain('Consultando historial');
+    expect(host.querySelectorAll('[role="status"]').length).toBe(1);
   });
 });

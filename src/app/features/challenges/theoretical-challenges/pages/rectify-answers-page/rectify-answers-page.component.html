@@ -218,7 +218,7 @@
                   <generic-badge tone="neutral" appearance="outline" size="sm">
                     {{ 'rectifyAnswers.questionTypes.' + item.questionType | t }}
                   </generic-badge>
-                  @if (item.questionNumber !== undefined) {
+                  @if (item.questionNumber) {
                     <generic-badge tone="neutral" appearance="outline" size="sm">
                       {{ 'rectifyAnswers.questionNumber' | t: { number: item.questionNumber } }}
                     </generic-badge>

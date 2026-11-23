@@ -105,8 +105,7 @@
     }
     @if (historyStatus() === 'loading') {
       <p class="contact-text" role="status">{{ 'integrityContactUi.historyLoading' | t }}</p>
-    }
-    @if (historyHasSnapshot() && historyStatus() !== 'loaded') {
+    } @else if (historyHasSnapshot() && historyStatus() !== 'loaded') {
       <p class="contact-text" role="status">{{ 'integrityContactUi.historyStale' | t }}</p>
     }
     @if (historyStatus() === 'loaded' && history().length === 0) {
