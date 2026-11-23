@@ -785,6 +785,44 @@
       "PENDING_LLM_EVALUATIONS": "El evaluador todavía tiene intentos sin nota publicada. Esperá a que se califiquen antes de archivar.",
       "NOTIFICATIONS_EXTERNAL_INVITATION_NOT_FOUND": "Esa invitación ya no está disponible: el docente pausó o cambió el grupo. Actualizá la lista.",
       "ENGINE_CHALLENGE_UNAVAILABLE": "Este desafío no está disponible para empezar un intento en este momento.",
+      "CHALLENGE_NOT_AVAILABLE_FOR_STUDENT": "Este desafío no está habilitado para vos. Si creés que es un error, consultá a tu docente.",
+      "ENGINE_ATTEMPT_ALREADY_REVERSED": "Este intento ya tiene una anulación pendiente o aplicada. Recargá la página para ver su estado.",
+      "ENGINE_ATTEMPT_NOT_SETTLED": "Este intento todavía no terminó de cerrarse, así que no se puede anular. Esperá unos minutos y volvé a intentar.",
+      "ENGINE_REVERSAL_NOT_FOUND": "Este intento no tiene ninguna anulación registrada. Recargá la página para ver su estado.",
+      "ENGINE_ARCHIVE_READINESS_UNAVAILABLE": "No pudimos verificar si el curso se puede archivar. Reintentá en unos instantes.",
+      "ENGINE_CHALLENGE_ARCHIVED": "Este desafío está archivado y ya no se puede modificar. Si necesitás cambiarlo, creá uno nuevo.",
+      "ENGINE_THEORETICAL_ARCHIVE_NOT_ALLOWED": "El servicio de desafíos teóricos no permitió archivar este desafío. Volvé a intentar más tarde o consultá con quien administra la plataforma.",
+      "ENGINE_CHALLENGE_INCOMPLETE": "El desafío todavía no tiene todo su material, así que no se puede publicar. Completalo y volvé a intentar.",
+      "ENGINE_GRADING_PLAN_MODE_CONFLICT": "Este práctico tiene un plan de corrección, que solo se aplica cuando las pruebas ponen la nota final. Cambiá la corrección a automático o quitá el plan de corrección, y volvé a intentar.",
+      "ENGINE_CHALLENGE_NOT_OWNER": "Este desafío pertenece a otro docente, así que no podés modificarlo.",
+      "ENGINE_CHALLENGE_NOT_OPEN_YET": "Este desafío todavía no abrió. Vas a poder empezarlo a partir de su fecha de apertura.",
+      "ENGINE_CHALLENGE_STALE_VERSION": "Alguien guardó una versión más nueva de este desafío mientras lo editabas. Recargá la página y volvé a aplicar tus cambios.",
+      "ENGINE_CHALLENGE_VERSION_NOT_FOUND": "No encontramos esa versión del desafío. Recargá la página y elegí una versión del listado.",
+      "ENGINE_CHALLENGE_WRITE_CONTENTION": "Se estaban guardando otros cambios en este desafío al mismo tiempo. Esperá unos segundos y volvé a intentar.",
+      "ENGINE_IDEMPOTENCY_KEY_REUSED": "Ese guardado ya se había enviado con otro contenido. Recargá la página y volvé a guardar.",
+      "ENGINE_COURSE_ACCESS_DENIED": "No tenés acceso a este curso. Si creés que es un error, consultá a tu docente o a quien administra el curso.",
+      "ENGINE_INVALID_ATTEMPT_TIMING": "Este intento está fuera del horario permitido del desafío. Revisá sus fechas de apertura y cierre.",
+      "ENGINE_LATE_DELIVERY_REJECTED": "La entrega llegó después del cierre y este desafío no acepta entregas tardías.",
+      "ENGINE_PRACTICAL_ATTEMPT_CONFLICT": "Hay otro intento práctico que choca con este. Recargá la página para retomar el que está en curso.",
+      "ENGINE_PRACTICAL_ATTEMPT_REJECTED": "El servicio de desafíos prácticos no pudo abrir el intento. Volvé a intentar más tarde y, si sigue pasando, avisale a tu docente.",
+      "ENGINE_PRACTICAL_ATTEMPT_STATE_CONFLICT": "El intento práctico está en un estado que no permite esta acción. Recargá la página para ver su estado actual.",
+      "ENGINE_PRACTICAL_WORKSPACE_FAILED": "No pudimos preparar tu espacio de trabajo y el intento no llegó a empezar. Volvé a intentar en unos minutos.",
+      "ENGINE_PUBLICATION_FREEZE_DISABLED": "El congelamiento del contenido antes de publicar no está activo en este momento. Podés publicar el desafío directamente.",
+      "ENGINE_PUBLICATION_FREEZE_NOT_PRACTICAL": "Solo los desafíos prácticos congelan su contenido antes de publicarse. Podés publicar este desafío directamente.",
+      "ENGINE_PUBLICATION_FREEZE_NOT_DRAFT": "El desafío ya no es un borrador, así que su contenido ya quedó congelado. Recargá la página para ver su estado.",
+      "ENGINE_PUBLICATION_FREEZE_OPERATION_REUSED": "Esa operación de congelamiento ya se usó para otro desafío. Recargá la página y volvé a intentar.",
+      "ENGINE_PUBLICATION_FREEZE_IDENTITY_CONFLICT": "El contenido confirmado no coincide con el que ya estaba congelado. Recargá la página y revisá el desafío antes de volver a intentar.",
+      "ENGINE_PRACTICAL_DELIVERY_NOT_SUPPORTED": "Los intentos prácticos no se entregan por esta vía. Entregá desde el espacio de trabajo del desafío.",
+      "ENGINE_PRACTICAL_CONTENT_UNCONFIRMED": "El material práctico todavía no está confirmado, así que no se puede editar. Esperá unos instantes y volvé a intentar.",
+      "ENGINE_ROADMAP_RESOURCE_NOT_FOUND": "No encontramos ese recurso en la hoja de ruta. Recargá la página y volvé a intentar.",
+      "ENGINE_SCORE_ABOVE_MAXIMUM": "La nota supera el máximo de {{ max }} puntos del desafío. Corregila y volvé a guardar.",
+      "ENGINE_THEORETICAL_ATTEMPT_CONFLICT": "Hubo un conflicto al preparar el intento teórico. Recargá la página y volvé a intentar.",
+      "ENGINE_THEORETICAL_ATTEMPT_REJECTED": "El servicio de desafíos teóricos no pudo abrir el intento. Volvé a intentar más tarde y, si sigue pasando, avisale a tu docente.",
+      "ENGINE_THEORETICAL_ATTEMPT_STATE_CONFLICT": "El intento teórico está en un estado que no permite esta acción. Recargá la página para ver su estado actual.",
+      "ENGINE_THEORETICAL_COPY_CONFLICT": "Hubo un conflicto al copiar el contenido teórico del desafío. Recargá la página y volvé a intentar.",
+      "ENGINE_THEORETICAL_COPY_ORIGIN_INVALID": "El contenido teórico que querés copiar no se puede usar como origen. Elegí otro contenido de origen.",
+      "ENGINE_THEORETICAL_COPY_REJECTED": "El servicio de desafíos teóricos no permitió copiar el contenido. Volvé a intentar más tarde.",
+      "ENGINE_THEORETICAL_DELIVERY_NOT_SUPPORTED": "Los intentos teóricos no se entregan por esta vía. Entregá desde el cuestionario del desafío.",
       "PRACTICAL_GRADING_PROMPT_APPROVAL_REQUIRED": "Este desafío todavía no está habilitado: falta que su autor apruebe la corrección automática.",
       "ROADMAP_UNAVAILABLE": "No pudimos comprobar si podés empezar este desafío ahora. Probá de nuevo en unos minutos.",
       "invalid_amount": "La cantidad de créditos no es válida. Revisá el formato y los límites permitidos antes de reintentar.",
@@ -9286,6 +9324,7 @@
       "generalSub": "El nombre y la descripción aparecen tal cual en la tienda.",
       "nameLabel": "Nombre de la oferta",
       "namePlaceholder": "Por ejemplo: Escudo rúnico de laboratorio",
+      "namePlaceholderAiCredits": "Por ejemplo: Paquete de 100 créditos de IA",
       "nameLimitReached": "Llegaste al máximo de {{ max }} caracteres. No podés escribir más.",
       "descriptionLabel": "Descripción",
       "descriptionPlaceholder": "Contá qué hace este ítem cuando un alumno lo compra",
@@ -29092,7 +29131,7 @@
     "language": "Lenguaje",
     "removeCode": "Quitar código",
     "codePlaceholder": "Pegá el código que el alumno tiene que leer",
-    "addCode": "+ Agregar código",
+    "addCode": "Agregar bloque de código",
     "mcLegend": "Opciones y clave de corrección",
     "howGraded": "Cómo se corrige",
     "weightsRange": "Cada peso tiene que ser un número de -100 a 100 %, con hasta 5 decimales",
@@ -32483,6 +32522,7 @@
   "roadmapShell": {
     "streak": "{{ n }} días de racha",
     "streakBest": "Racha máxima: {{ n }} días",
+    "streakBestShort": "máx. {{ n }}",
     "streakLost": "Sin racha"
   },
   "teacherHome": {
@@ -43085,28 +43125,21 @@
     },
     "dialogs": {
       "biome": "Cambiar bioma de la sección",
-      "rename": "Renombrar sección",
-      "newZone": "Crear subsección",
       "moveNode": "Mover nodo"
     },
     "sectionActions": {
       "biome": "Tema / bioma",
-      "rule": "Regla de sección",
+      "edit": "Editar sección",
       "menu": "Acciones de {{ name }}",
       "add": "Agregar subsección",
-      "rename": "Cambiar nombre",
       "show": "Mostrar",
       "hide": "Ocultar",
-      "up": "Subir",
-      "down": "Bajar",
       "delete": "Eliminar",
       "save": "Guardar",
       "saved": "Cambio de sección guardado.",
       "failed": "No se pudo guardar el cambio de sección.",
       "confirmDelete": "¿Eliminar esta sección y sus subsecciones?",
-      "new": "Nueva sección",
-      "created": "Sección «{{ name }}» creada y seleccionada.",
-      "createdPending": "Sección creada en el curso. Aparece en el mapa cuando el roadmap termine de sincronizar."
+      "new": "Nueva sección"
     },
     "mobile": {
       "new": "Nuevo",
@@ -43143,8 +43176,6 @@
     },
     "save": {
       "sectionTooDeep": "La sección ya alcanzó el nivel máximo de cinco. Elegí una sección menos profunda.",
-      "sectionPartial": "La sección se creó, pero el requisito no se guardó: {{ reason }}",
-      "nodePartial": "El nodo se creó, pero el requisito no se guardó: {{ reason }}",
       "unsaved": "Guardá o descartá los cambios de la regla antes de agregar un requisito.",
       "refreshFailed": "El servidor aceptó el cambio, pero no pudimos actualizar el mapa. Reintentá la lectura.",
       "saving": "Guardando el requisito…",
@@ -43181,9 +43212,10 @@
       "nodeWithoutRules": "Nodo sin reglas:",
       "nothingToReview": "No hay elementos para revisar.",
       "shortcuts": "Atajos de teclado",
-      "connect": "Conectar",
-      "newNode": "Nuevo nodo",
-      "panels": "Abrir o cerrar paneles",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "fitView": "Ajustar a la vista",
+      "deselect": "Cancelar o deseleccionar",
       "cancel": "Cancelar",
       "confirm": "Confirmar",
       "nodes": "Nodos",
@@ -43450,7 +43482,6 @@
       "collapseAria": "Colapsar «{{ unit }}»",
       "addFirstNode": "+ Agregar primer nodo",
       "showMore": "+{{ n }} más",
-      "summarise": "Resumir",
       "onPath": "Forma parte del recorrido del nodo seleccionado",
       "fit": "Ajustar",
       "zoomTools": "Zoom del mapa",
@@ -43476,8 +43507,7 @@
       "noBiome": "Sin bioma",
       "order": "Orden",
       "nodes": "Nodos",
-      "orderShort": "Orden {{ n }}",
-      "rulesShort": "Prerrequisitos"
+      "orderShort": "Orden {{ n }}"
     },
     "connections": {
       "title": "Conexiones ({{ n }})",
@@ -43573,17 +43603,11 @@
       "clearPrerequisite": "Quitar requisito",
       "contextSection": "Nuevo nodo en {{ section }}.",
       "contextPrerequisite": "Nuevo nodo en {{ section }}, con {{ prerequisite }} como requisito.",
-      "openGeneral": "Crear unidades en General",
       "noLinkedSection": "Esta sección no está vinculada a Courses; elegí un material existente.",
       "uploadFailed": "No se pudo subir el contenido. Revisá los datos y volvé a intentar.",
-      "newZone": "+ Subsección",
-      "newZoneOf": "Nueva zona de {{ name }}",
-      "zoneName": "Nombre de la zona",
-      "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
-      "createZone": "Crear zona"
+      "newZone": "+ Subsección"
     },
     "ownership": {
-      "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
       "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
       "renameZoneOf": "Editar el nombre de {{ name }}",
       "zoneDeleteTitle": "¿Borrar la subsección?",
@@ -43593,20 +43617,16 @@
       "title": "¿Qué querés crear?",
       "where": "¿Dónde va?",
       "kind": {
-        "theory": {
-          "title": "Contenido teórico",
-          "hint": "Un archivo de la sección o un link"
+        "resource": {
+          "hint": "Archivo, enlace, video o texto para la sección"
         },
-        "practical-challenge": {
-          "title": "Desafío práctico",
-          "hint": "Del banco de desafíos, con XP y dificultad"
+        "repository": {
+          "hint": "Elegí los archivos de un repositorio de GitHub para mostrar"
         },
-        "theoretical-challenge": {
-          "title": "Desafío teórico",
-          "hint": "Preguntas o cuestionario del banco"
+        "challenge": {
+          "hint": "Desafío práctico o teórico, nuevo o del banco"
         },
         "subsection": {
-          "title": "Subsección",
           "hint": "Un grupo dentro de una unidad, con sus propias reglas"
         },
         "section": {
@@ -43664,7 +43684,9 @@
     "goNamed": "Ir a {{ name }}",
     "details": "Más detalles",
     "detailsNamed": "Más detalles de {{ name }}",
-    "goPrerequisite": "Ir al requisito"
+    "goPrerequisite": "Ir al requisito",
+    "read": "Leer",
+    "reread": "Releer"
   },
   "worldMenu": {
     "sections": "Secciones del menú",
@@ -45708,6 +45730,7 @@
       "recoveryRemovePrerequisites": "Un desafío de recuperación de vida no puede tener prerrequisitos: quitá los que todavía tiene para poder guardarlo.",
       "recoveryDropsMinXp": "Al guardarlo como desafío de recuperación se quita el mínimo de {{ xp }} XP que exigía: una recuperación no tiene requisitos.",
       "examMode": "Modo examen",
+      "examModeHint": "Lo vuelve obligatorio y se rinde sin vidas, sin ítems y sin intentos de práctica. Necesita un tiempo por intento.",
       "examTimeMissing": "Un examen necesita tiempo por intento.",
       "examGoToRules": "Definilo en Reglas",
       "examNoLives": "Un examen se rinde sin vidas.",

@@ -377,6 +377,7 @@
       [names]="visibleNodeNames()"
       (dismissed)="closeNodeMenuDetail()"
       (navigate)="navigateFromNodeMenu($event)"
+      (read)="readFromNodeMenu($event)"
     />
 
     @if (dialogue(); as talk) {

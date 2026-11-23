@@ -1,5 +1,6 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input } from '@angular/core';
-import { GenericStreakFlame } from '@2026-p4-fe/ui';
+import { GenericStreakFlame, GenericTooltip } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 /**
@@ -17,26 +18,46 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
  */
 @Component({
   selector: 'app-streak',
-  imports: [GenericStreakFlame, TPipe],
+  imports: [GenericStreakFlame, GenericTooltip, NgTemplateOutlet, TPipe],
   styleUrl: './streak.component.css',
   template: `
     <span class="streak">
+      @if (showBest()) {
+        <ng-container *ngTemplateOutlet="flame" />
+        @if (max() > 0) {
+          <!-- Labelled, or the second number reads as the same streak repeated. -->
+          <generic-tooltip [text]="'roadmapShell.streakBest' | t: { n: max() }">
+            <span class="streak-max tabular">
+              {{ 'roadmapShell.streakBestShort' | t: { n: max() } }}
+            </span>
+          </generic-tooltip>
+        }
+      } @else if (max() > 0) {
+        <!-- Not written beside the flame (a tight header): the record shows on hover instead. -->
+        <generic-tooltip [text]="'roadmapShell.streakBest' | t: { n: max() }">
+          <ng-container *ngTemplateOutlet="flame" />
+        </generic-tooltip>
+      } @else {
+        <ng-container *ngTemplateOutlet="flame" />
+      }
+    </span>
+    <ng-template #flame>
       <generic-streak-flame
         [days]="current()"
         [active]="current() > 0"
         [activeLabel]="activeFlameLabel"
         [lostLabel]="'roadmapShell.streakLost' | t"
       />
-      @if (showBest() && max() > 0) {
-        <span class="streak-max tabular">{{ max() }}</span>
-      }
-    </span>
+    </ng-template>
   `,
 })
 export class StreakComponent {
   readonly current = input(0);
   readonly max = input(0);
-  /** Draws the best streak next to the flame; a screen that has no use for it turns it off. */
+  /**
+   * Draws the best streak next to the flame, labelled; a screen that has no use for it turns it off
+   * and the record stays in the tooltip of the flame only.
+   */
   readonly showBest = input(true);
 
   private readonly i18n = inject(I18nPort);

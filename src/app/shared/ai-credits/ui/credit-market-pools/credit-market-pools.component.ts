@@ -148,6 +148,8 @@ export class CreditMarketPoolsComponent {
   readonly canWrite = input(false);
   /** Route of Market's "publish offer" for this course; null hides the link. */
   readonly createLink = input<readonly string[] | null>(null);
+  /** The link opens Market's form already on the AI credits type: the package is what is created. */
+  protected readonly createParams = { type: 'AI_CREDITS' } as const;
   /** `distributable_credits` as sent; null while unknown (never blocks). */
   readonly distributable = input<string | null>(null);
   /** Pool whose replenishment the host is sending. */

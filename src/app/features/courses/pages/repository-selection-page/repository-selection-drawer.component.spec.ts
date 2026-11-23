@@ -17,6 +17,7 @@ class PanelStub {
   readonly embedded = input(false);
   readonly sectionId = input<string>();
   readonly cohortId = input<string>();
+  readonly nodeUnitId = input<string>();
   readonly finished = output<void>();
   readonly requestClose = vi.fn();
 }

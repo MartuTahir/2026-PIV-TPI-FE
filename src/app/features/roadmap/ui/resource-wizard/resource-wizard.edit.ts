@@ -1,13 +1,29 @@
-import type { TeacherIndexingNotice } from '../../../courses/data-access/course-content-indexing';
-import type { Activity } from '../../data-access/roadmap/roadmap.models';
+import { formatDate } from '@angular/common';
+import type { GenericIconName } from '@2026-p4-fe/ui';
+
+import type { I18nPort } from '../../../../core/i18n';
+import { contentPreviewKindOf } from '../../../courses/data-access/content-preview';
+import {
+  indexingOf,
+  teacherNoticeOf,
+  type ContentIndexing,
+  type TeacherIndexingNotice,
+} from '../../../courses/data-access/course-content-indexing';
+import type { CourseContent } from '../../../courses/data-access/course-content.models';
+import { isHtmlPage } from '../../../courses/data-access/html-page';
+import { contentIconName } from '../../../courses/ui/section-resource-list/section-resource-list.component';
+import type { Activity, EditableActivity } from '../../data-access/roadmap/roadmap.models';
+import { NODE_TYPE_LIST_ICON } from '../labels';
 
 import {
   emptyAvailability,
+  emptyRequirement,
   type AvailabilityDraft,
   type RequirementDraft,
   type ResourceDraft,
   type ResourceKind,
   type TextFormat,
+  type WizardPanelRow,
 } from './resource-wizard.state';
 
 /**
@@ -114,6 +130,154 @@ export function previousNodeIn(
 ): Activity | undefined {
   const index = activities.findIndex(activity => activity.id === nodeId);
   return activities.slice(0, Math.max(index, 0)).filter(canPrecede).at(-1);
+}
+
+/** Resource kind, text format, icon and indexing state derived from a Courses content item. */
+export interface WizardContentDescriptor {
+  readonly kind: 'FILE' | 'LINK' | 'VIDEO';
+  readonly richContentFormat?: TextFormat;
+  readonly icon: GenericIconName;
+  readonly indexing?: ContentIndexing;
+}
+
+/** Input shared by the simple view and the graph editor to build a {@link ResourceEditTarget}. */
+export interface BuildResourceEditTargetInput {
+  readonly rowKey: string;
+  readonly contentId: string;
+  readonly title: string;
+  readonly kind: 'FILE' | 'LINK' | 'VIDEO';
+  readonly url: string | null | undefined;
+  readonly richContentFormat?: TextFormat;
+  readonly indexing?: ContentIndexing;
+  readonly node: Activity | null;
+  readonly unitActivities: readonly Activity[];
+  readonly prerequisiteIds: readonly string[];
+  readonly canPrecede: (activity: Activity) => boolean;
+}
+
+/** Input shared by the simple view and the graph editor to build a «Así queda» panel row. */
+export interface WizardPanelRowInput {
+  readonly id: string;
+  readonly title: string;
+  readonly icon: GenericIconName;
+  readonly availableFrom?: string;
+  readonly availableUntil?: string;
+  /** Prerequisite display names, or `null` when a complex rule handles prerequisites instead. */
+  readonly prerequisiteNames: readonly string[] | null;
+  readonly i18n: I18nPort;
+}
+
+/** The kind the resource wizard edits a resource as: a text, a link, a video or a file. */
+export function wizardKindOf(resource: {
+  readonly kind: 'FILE' | 'LINK' | 'VIDEO';
+  readonly richContentFormat?: TextFormat;
+}): ResourceKind {
+  if (resource.richContentFormat) return 'text';
+  if (resource.kind === 'LINK') return 'link';
+  return resource.kind === 'VIDEO' ? 'video' : 'file';
+}
+
+/** Derives wizard kind metadata, icon and AI-indexing state from a Courses {@link CourseContent}. */
+export function wizardContentDescriptorOf(content: CourseContent): WizardContentDescriptor {
+  const richContentFormat: TextFormat | undefined =
+    content.type === 'HTML_INTERACTIVE'
+      ? 'interactive'
+      : isHtmlPage(content)
+        ? 'html'
+        : contentPreviewKindOf(content) === 'markdown'
+          ? 'markdown'
+          : undefined;
+  const kind: 'FILE' | 'LINK' | 'VIDEO' =
+    content.type === 'VIDEO_EXTERNAL' ? 'VIDEO' : content.type === 'LINK' ? 'LINK' : 'FILE';
+  const icon: GenericIconName = richContentFormat
+    ? 'book'
+    : content.type === 'FILE'
+      ? 'pdf'
+      : contentIconName(content);
+  const indexing = indexingOf(content);
+  return {
+    kind,
+    ...(richContentFormat ? { richContentFormat } : {}),
+    icon,
+    ...(indexing ? { indexing } : {}),
+  };
+}
+
+/** Icon shown in the unit list and «Así queda» panel for a node (or its linked resource). */
+export function wizardNodeIconOf(
+  node: EditableActivity,
+  resourceIcon?: GenericIconName,
+): GenericIconName {
+  if (resourceIcon) return resourceIcon;
+  return node.livesPolicy === 'RECOVERY' ? 'heart' : NODE_TYPE_LIST_ICON[node.type];
+}
+
+/** Builds the {@link ResourceEditTarget} the wizard needs to open in edit mode. */
+export function buildResourceEditTarget(input: BuildResourceEditTargetInput): ResourceEditTarget {
+  const previous = input.node
+    ? previousNodeIn(input.unitActivities, input.node.id, input.canPrecede)
+    : undefined;
+  return {
+    rowKey: input.rowKey,
+    contentId: input.contentId,
+    kind: wizardKindOf({ kind: input.kind, richContentFormat: input.richContentFormat }),
+    title: input.title,
+    // The description and the text are read from Courses when the wizard opens.
+    description: '',
+    url: input.url ?? '',
+    textFormat: input.richContentFormat ?? 'markdown',
+    node: input.node,
+    availability: input.node
+      ? availabilityOfWindow(input.node.availableFrom, input.node.availableUntil)
+      : emptyAvailability(),
+    requirement: input.node
+      ? requirementOfIds(input.prerequisiteIds, previous?.id)
+      : emptyRequirement(),
+    indexingNotice: teacherNoticeOf(input.indexing, { kind: input.kind }),
+  };
+}
+
+/** Availability summary shown in unit lists and the wizard preview: always, from, until, or range. */
+export function wizardAvailabilityText(
+  i18n: I18nPort,
+  availableFrom?: string,
+  availableUntil?: string,
+): string {
+  const fmt = (value: string): string => formatDate(value, 'dd/MM/yyyy', i18n.locale());
+  if (availableFrom && availableUntil) {
+    return i18n.t('roadmapNodes.availability.range', {
+      from: fmt(availableFrom),
+      to: fmt(availableUntil),
+    });
+  }
+  if (availableFrom) return i18n.t('roadmapNodes.availability.from', { date: fmt(availableFrom) });
+  if (availableUntil)
+    return i18n.t('roadmapNodes.availability.until', { date: fmt(availableUntil) });
+  return i18n.t('roadmapNodes.availability.always');
+}
+
+/** Requirement summary shown in unit lists and the wizard preview; null when a rule handles it. */
+export function wizardRequirementText(
+  i18n: I18nPort,
+  prerequisiteNames: readonly string[] | null,
+): string | null {
+  if (prerequisiteNames === null) return null;
+  if (prerequisiteNames.length === 0) return i18n.t('roadmapNodes.requirement.none');
+  if (prerequisiteNames.length === 1) {
+    return i18n.t('roadmapNodes.requirement.after', { name: prerequisiteNames[0] });
+  }
+  return i18n.t('roadmapNodes.requirement.afterMany', { count: prerequisiteNames.length });
+}
+
+/** Builds a row for the resource wizard's «Así queda» preview panel. */
+export function wizardPanelRowOf(input: WizardPanelRowInput): WizardPanelRow {
+  return {
+    id: input.id,
+    title: input.title,
+    icon: input.icon,
+    availability: wizardAvailabilityText(input.i18n, input.availableFrom, input.availableUntil),
+    requirement: wizardRequirementText(input.i18n, input.prerequisiteNames),
+  };
 }
 
 /** Local day (`yyyy-mm-dd`) of an ISO instant, as the date fields read it. */

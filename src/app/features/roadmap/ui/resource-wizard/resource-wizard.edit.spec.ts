@@ -1,13 +1,24 @@
+import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import type { Activity } from '../../data-access/roadmap/roadmap.models';
+import { I18nPort } from '../../../../core/i18n';
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type { CourseContent } from '../../../courses/data-access/course-content.models';
+import type { Activity, EditableActivity } from '../../data-access/roadmap/roadmap.models';
 import {
   availabilityOfWindow,
+  buildResourceEditTarget,
   draftOfTarget,
   previousNodeIn,
   requirementOfIds,
   sameAvailability,
   sameRequirement,
+  wizardAvailabilityText,
+  wizardContentDescriptorOf,
+  wizardKindOf,
+  wizardNodeIconOf,
+  wizardPanelRowOf,
+  wizardRequirementText,
   type ResourceEditTarget,
 } from './resource-wizard.edit';
 
@@ -112,5 +123,93 @@ describe('resource wizard edit helpers', () => {
 
     expect(previousNodeIn(activities, 'c', canPrecede)?.id).toBe('a');
     expect(previousNodeIn(activities, 'a', canPrecede)).toBeUndefined();
+  });
+
+  it('derives wizard kind, icon and descriptor from Courses content', () => {
+    const base: CourseContent = {
+      id: 'c1',
+      courseCohortId: 'cohort-1',
+      courseSectionId: 'sec-1',
+      type: 'FILE',
+      title: 'Guia',
+      externalUrl: null,
+      fileName: 'guia.pdf',
+      contentType: 'application/pdf',
+      size: 128,
+      status: 'READY',
+      createdDatetime: '2026-01-01T00:00:00Z',
+    };
+    expect(wizardContentDescriptorOf(base)).toMatchObject({ kind: 'FILE', icon: 'pdf' });
+    expect(
+      wizardContentDescriptorOf({
+        ...base,
+        fileName: 'notas.md',
+        contentType: 'text/markdown',
+      }),
+    ).toMatchObject({ kind: 'FILE', richContentFormat: 'markdown', icon: 'book' });
+    expect(
+      wizardContentDescriptorOf({
+        ...base,
+        type: 'HTML_INTERACTIVE',
+        fileName: 'sim.html',
+        contentType: 'text/html',
+      }),
+    ).toMatchObject({ kind: 'FILE', richContentFormat: 'interactive', icon: 'book' });
+    expect(
+      wizardContentDescriptorOf({
+        ...base,
+        type: 'VIDEO_EXTERNAL',
+        externalUrl: 'https://youtu.be/abc',
+      }),
+    ).toMatchObject({ kind: 'VIDEO', icon: 'video' });
+    expect(wizardKindOf({ kind: 'LINK' })).toBe('link');
+    expect(wizardKindOf({ kind: 'FILE', richContentFormat: 'html' })).toBe('text');
+  });
+
+  it('builds a ResourceEditTarget and wizard panel rows consistently', () => {
+    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    const i18n = TestBed.inject(I18nPort);
+    const first = activity('a') as EditableActivity;
+    const second = activity('b', {
+      availableFrom: '2026-11-20T00:00:00Z',
+      availableUntil: '2026-11-30T23:59:59Z',
+    }) as EditableActivity;
+
+    const target = buildResourceEditTarget({
+      rowKey: 'b',
+      contentId: 'c1',
+      title: 'Apunte',
+      kind: 'FILE',
+      url: null,
+      node: second,
+      unitActivities: [first, second],
+      prerequisiteIds: ['a'],
+      canPrecede: node => node.isMandatory,
+    });
+    expect(target.kind).toBe('file');
+    expect(target.requirement).toEqual({ kind: 'order', picked: ['a'] });
+    expect(wizardNodeIconOf(second, 'pdf')).toBe('pdf');
+    expect(wizardNodeIconOf({ ...second, livesPolicy: 'RECOVERY' })).toBe('heart');
+    expect(wizardAvailabilityText(i18n)).toBe(i18n.t('roadmapNodes.availability.always'));
+    expect(wizardRequirementText(i18n, null)).toBeNull();
+    expect(wizardRequirementText(i18n, ['Intro'])).toBe(
+      i18n.t('roadmapNodes.requirement.after', { name: 'Intro' }),
+    );
+    expect(
+      wizardPanelRowOf({
+        id: 'b',
+        title: 'Apunte',
+        icon: 'pdf',
+        prerequisiteNames: ['Intro', 'Tema 2'],
+        i18n,
+      }),
+    ).toEqual({
+      id: 'b',
+      title: 'Apunte',
+      icon: 'pdf',
+      availability: i18n.t('roadmapNodes.availability.always'),
+      requirement: i18n.t('roadmapNodes.requirement.afterMany', { count: 2 }),
+    });
+    TestBed.resetTestingModule();
   });
 });

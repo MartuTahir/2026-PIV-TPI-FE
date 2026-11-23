@@ -320,6 +320,24 @@ describe('ShopOfferCardComponent', () => {
       },
     );
 
+    it('says "Agotado" on the button of a sold-out AI credits package, like its stock line', () => {
+      const offer = toShopOffer(
+        i18n,
+        {
+          ...OFFER,
+          itemType: 'AI_CREDITS',
+          limitedStock: false,
+          availableStock: undefined,
+          configuration: { packagesAvailable: 0 },
+        },
+        undefined,
+      );
+      const root = render({ soldOut: true }, offer.view);
+
+      expect(notes(root)).toBe('Agotado');
+      expect(buyButton(root).textContent?.trim()).toBe('Agotado');
+    });
+
     it('says "Agotada" in the notes and on the disabled button when it is sold out', () => {
       const root = render({ soldOut: true }, SOLD_OUT);
 
